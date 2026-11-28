@@ -113,5 +113,40 @@ namespace ProjectB.Tests.EditMode
                 if (openedHere) EditorSceneManager.CloseScene(scene, true);
             }
         }
+
+        [Test]
+        public void GameplayHud_CounterPillsAndUltimateTrack_AreTranslucent_SoTheyDoNotDistract()
+        {
+            Scene loaded = SceneManager.GetSceneByPath(GameplayPath);
+            bool openedHere = !loaded.isLoaded;
+            Scene scene = openedHere ? EditorSceneManager.OpenScene(GameplayPath, OpenSceneMode.Additive) : loaded;
+            try
+            {
+                Transform hud = null;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name == "SafeAreaHUD") hud = t;
+                    }
+                }
+                Assert.IsNotNull(hud);
+
+                foreach (string path in new[] { "CoinHud", "KillsHud", "WaveHud/WaveTrack", "UltimateButton/RingTrack" })
+                {
+                    Transform t = hud.Find(path);
+                    Assert.IsNotNull(t, path);
+                    var themed = t.GetComponent<ThemedGraphic>();
+                    Assert.IsNotNull(themed, $"{path} keeps its theme binding");
+                    float alpha = (float)GetPrivate(themed, "alpha");
+                    Assert.LessOrEqual(alpha, 0.6f, $"{path} backdrop must stay translucent over the arena");
+                    Assert.GreaterOrEqual(alpha, 0.3f, $"{path} backdrop still needs enough contrast for white text");
+                }
+            }
+            finally
+            {
+                if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
     }
 }
