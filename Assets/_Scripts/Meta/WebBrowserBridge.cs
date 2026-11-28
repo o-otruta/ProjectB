@@ -14,7 +14,18 @@ namespace ProjectB.Meta
 
         [DllImport("__Internal")]
         private static extern void ProjectB_FlushStorage();
+
+        [DllImport("__Internal")]
+        private static extern void ProjectB_HideLoader();
 #endif
+
+        /// <summary>Hides the HTML loading overlay once the first real scene is on screen.</summary>
+        public static void HideLoader()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            ProjectB_HideLoader();
+#endif
+        }
 
         public static void RegisterBrowserHooks(string gameObjectName)
         {

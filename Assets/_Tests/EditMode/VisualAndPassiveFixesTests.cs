@@ -74,26 +74,22 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void DenseFog_GameplaySceneUsesDistantLinearFog_AndShaderWarmupCollectionIsPreloaded()
+        public void DenseFog_GameplaySceneUsesDistantLinearFog_AndShaderWarmupCollectionIsNotPreloaded()
         {
             ShaderVariantCollection warmup = Resources.Load<ShaderVariantCollection>(GameplayShaderWarmup.RESOURCE_PATH);
             Assert.IsNotNull(warmup, "Gameplay shader warmup collection must exist in Resources");
             Assert.Greater(warmup.variantCount, 0, "Warmup collection must contain shader variants");
 
+            // Preloaded Shaders are warmed synchronously at player startup and freeze WebGL for tens of seconds.
             UnityEngine.Object gs = GraphicsSettings.GetGraphicsSettings();
             Assert.IsNotNull(gs);
             var so = new SerializedObject(gs);
             SerializedProperty preloaded = so.FindProperty("m_PreloadedShaders");
-            bool foundInPreloaded = false;
             for (int i = 0; i < preloaded.arraySize; i++)
             {
-                if (preloaded.GetArrayElementAtIndex(i).objectReferenceValue == warmup)
-                {
-                    foundInPreloaded = true;
-                    break;
-                }
+                Assert.AreNotEqual(warmup, preloaded.GetArrayElementAtIndex(i).objectReferenceValue,
+                    "Warmup collection must not be in GraphicsSettings.m_PreloadedShaders (synchronous startup warmup)");
             }
-            Assert.IsTrue(foundInPreloaded, "ShaderVariantCollection must be registered in GraphicsSettings.m_PreloadedShaders");
 
             // Check Gameplay.unity baseline fog settings
             string activeScenePath = SceneManager.GetActiveScene().path;

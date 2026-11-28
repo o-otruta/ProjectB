@@ -10,7 +10,7 @@ namespace ProjectB.EditorScripts
 {
     /// <summary>
     /// Builds <see cref="GameplayShaderWarmup.RESOURCE_PATH"/> containing gameplay shaders
-    /// with and without <c>FOG_LINEAR</c> variants and registers it in GraphicsSettings.m_PreloadedShaders.
+    /// with and without <c>FOG_LINEAR</c> variants and keeps it out of GraphicsSettings.m_PreloadedShaders.
     /// </summary>
     public static class ShaderWarmupBuilder
     {
@@ -141,7 +141,7 @@ namespace ProjectB.EditorScripts
             }
 
             EditorUtility.SetDirty(collection);
-            RegisterInGraphicsSettings(collection);
+            RemoveFromPreloadedShaders(collection);
             AssetDatabase.SaveAssets();
             return added;
         }
@@ -159,7 +159,12 @@ namespace ProjectB.EditorScripts
             }
         }
 
-        private static void RegisterInGraphicsSettings(ShaderVariantCollection collection)
+        /// <summary>
+        /// The collection must NOT be in GraphicsSettings Preloaded Shaders: Unity warms those synchronously at player
+        /// startup on every platform, which freezes WebGL for tens of seconds. Runtime warmup is done by
+        /// <see cref="GameplayShaderWarmup"/> (skipped on WebGL).
+        /// </summary>
+        private static void RemoveFromPreloadedShaders(ShaderVariantCollection collection)
         {
             UnityEngine.Object gs = GraphicsSettings.GetGraphicsSettings();
             if (gs == null || collection == null) return;
@@ -168,25 +173,23 @@ namespace ProjectB.EditorScripts
             SerializedProperty preloaded = so.FindProperty("m_PreloadedShaders");
             if (preloaded == null || !preloaded.isArray) return;
 
-            bool alreadyPresent = false;
-            for (int i = 0; i < preloaded.arraySize; i++)
+            bool removed = false;
+            for (int i = preloaded.arraySize - 1; i >= 0; i--)
             {
-                if (preloaded.GetArrayElementAtIndex(i).objectReferenceValue == collection)
+                SerializedProperty element = preloaded.GetArrayElementAtIndex(i);
+                if (element.objectReferenceValue == collection)
                 {
-                    alreadyPresent = true;
-                    break;
+                    element.objectReferenceValue = null;
+                    preloaded.DeleteArrayElementAtIndex(i);
+                    removed = true;
                 }
             }
 
-            if (!alreadyPresent)
+            if (removed)
             {
-                int idx = preloaded.arraySize;
-                preloaded.InsertArrayElementAtIndex(idx);
-                preloaded.GetArrayElementAtIndex(idx).objectReferenceValue = collection;
                 so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(gs);
             }
-
-            EditorUtility.SetDirty(gs);
         }
     }
 }

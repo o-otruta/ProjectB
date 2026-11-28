@@ -119,14 +119,27 @@
       devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2)
     };
 
+    // The game hides the overlay via projectBLoader.hide() once the start scene has rendered (BootRouter);
+    // the timeout is only a safety net for builds without the bridge.
+    var LOADER_FALLBACK_HIDE_MS = 30000;
+    var loaderHidden = false;
+    window.projectBLoader = {
+      hide: function () {
+        if (loaderHidden) return;
+        loaderHidden = true;
+        loadingBar.style.display = "none";
+        canvas.focus();
+      }
+    };
+
     var script = document.createElement("script");
     script.src = loaderUrl;
     script.onload = function () {
       createUnityInstance(canvas, config, function (progress) {
-        progressBarFull.style.width = (100 * progress) + "%";
+        if (!loaderHidden) progressBarFull.style.width = (100 * progress) + "%";
       }).then(function (unityInstance) {
-        loadingBar.style.display = "none";
         canvas.focus();
+        setTimeout(window.projectBLoader.hide, LOADER_FALLBACK_HIDE_MS);
       }).catch(function (message) {
         console.error(message);
       });

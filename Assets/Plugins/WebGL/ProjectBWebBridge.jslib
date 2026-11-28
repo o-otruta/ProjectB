@@ -49,6 +49,14 @@ mergeInto(LibraryManager.library, {
         window.addEventListener("touchstart", onFirstGesture, { passive: true, capture: true });
     },
 
+    ProjectB_HideLoader: function() {
+        try {
+            if (window.projectBLoader && window.projectBLoader.hide) {
+                window.projectBLoader.hide();
+            }
+        } catch (err) {}
+    },
+
     ProjectB_FlushStorage: function() {
         try {
             if (typeof FS !== "undefined" && FS.syncfs) {
