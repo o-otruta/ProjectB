@@ -74,6 +74,34 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void RenderPrewarmConfig_CoversEveryCombatShaderVariant_AndInstancedBurstParticles()
+        {
+            RenderPrewarmConfig cfg = Resources.Load<RenderPrewarmConfig>(RenderPrewarmConfig.RESOURCE_PATH);
+            Assert.IsNotNull(cfg, "Resources/" + RenderPrewarmConfig.RESOURCE_PATH + " is missing — run ProjectB/Rendering/Rebuild Render Prewarm Config");
+            Assert.Greater(cfg.materials.Length, 0);
+
+            var covered = new System.Collections.Generic.HashSet<string>();
+            foreach (Material m in cfg.materials)
+            {
+                Assert.IsNotNull(m, "RenderPrewarmConfig has a null material");
+                covered.Add(ProjectB.EditorScripts.ShaderWarmupBuilder.GetVariantKey(m));
+            }
+
+            var instanced = new System.Collections.Generic.Dictionary<string, Material>();
+            foreach (Material m in ProjectB.EditorScripts.ShaderWarmupBuilder.CollectPrewarmCandidateMaterials(instanced))
+            {
+                string key = ProjectB.EditorScripts.ShaderWarmupBuilder.GetVariantKey(m);
+                Assert.IsTrue(covered.Contains(key),
+                    $"Shader variant '{key}' ({m.name}) is not prewarmed on WebGL — run ProjectB/Rendering/Rebuild Render Prewarm Config");
+            }
+
+            Material burst = AssetDatabase.LoadAssetAtPath<Material>(ProjectB.EditorScripts.ShaderWarmupBuilder.BURST_PARTICLE_MATERIAL_PATH);
+            Assert.IsNotNull(burst);
+            CollectionAssert.Contains(cfg.instancedParticleMaterials, burst,
+                "Shared burst particles (mesh + GPU instancing) must be prewarmed through a ParticleSystem");
+        }
+
+        [Test]
         public void DenseFog_GameplaySceneUsesDistantLinearFog_AndShaderWarmupCollectionIsNotPreloaded()
         {
             ShaderVariantCollection warmup = Resources.Load<ShaderVariantCollection>(GameplayShaderWarmup.RESOURCE_PATH);

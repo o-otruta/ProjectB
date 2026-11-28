@@ -23,6 +23,8 @@ namespace ProjectB.Core
             DontDestroyOnLoad(gameObject);
             SceneManager.LoadScene(ResolveStartScene(saveManager));
 
+            // Frames 1-2 of the start scene also carry FirstDrawPrewarmer's shader compiles.
+            yield return null;
             yield return null;
             yield return null;
             WebBrowserBridge.HideLoader();

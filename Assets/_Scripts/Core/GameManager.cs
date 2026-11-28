@@ -96,6 +96,8 @@ namespace ProjectB.Core
             // На мобилках vSync часто мешает targetFrameRate, поэтому отключаем его
             QualitySettings.vSyncCount = 0;
             GameplayShaderWarmup.WarmUpIfNeeded();
+            // WebGL: compile combat/VFX shader programs on the first frames (under the loading overlay), not mid-fight.
+            FirstDrawPrewarmer.RunIfNeeded();
         }
 
         private void Start()

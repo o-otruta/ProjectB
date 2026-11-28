@@ -146,6 +146,123 @@ namespace ProjectB.EditorScripts
             return added;
         }
 
+        // ---------------------------------------------------------------------------------------------
+        // WebGL first-draw prewarm (RenderPrewarmConfig)
+        // ---------------------------------------------------------------------------------------------
+
+        public const string PREWARM_CONFIG_PATH = "Assets/Resources/" + RenderPrewarmConfig.RESOURCE_PATH + ".asset";
+        public const string PREFABS_ROOT = "Assets/_Prefabs";
+        /// <summary>Shared burst ParticleSystem material created at runtime by VfxFeedbackManager (mesh + GPU instancing).</summary>
+        public const string BURST_PARTICLE_MATERIAL_PATH = "Assets/_Materials/BurstParticleMat.mat";
+
+        /// <summary>Prefab folders whose renderers are static scenery or UI (already on screen at load).</summary>
+        private static readonly string[] PrewarmExcludedPrefabFolders = { "/UI/", "/Decorations/", "/Obstacles/" };
+
+        [MenuItem("ProjectB/Rendering/Rebuild Render Prewarm Config")]
+        public static void RebuildRenderPrewarmConfigMenu()
+        {
+            RenderPrewarmConfig cfg = RebuildRenderPrewarmConfig();
+            Debug.Log($"[ShaderWarmupBuilder] {PREWARM_CONFIG_PATH}: {cfg.materials.Length} materials, " +
+                      $"{cfg.instancedParticleMaterials.Length} instanced particle materials.");
+        }
+
+        public static RenderPrewarmConfig RebuildRenderPrewarmConfig()
+        {
+            var byVariant = new SortedDictionary<string, Material>(StringComparer.Ordinal);
+            var instanced = new SortedDictionary<string, Material>(StringComparer.Ordinal);
+
+            foreach (Material mat in CollectPrewarmCandidateMaterials(instanced))
+            {
+                string key = GetVariantKey(mat);
+                if (!byVariant.ContainsKey(key)) byVariant.Add(key, mat);
+            }
+
+            string dir = Path.GetDirectoryName(PREWARM_CONFIG_PATH);
+            if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
+
+            RenderPrewarmConfig cfg = AssetDatabase.LoadAssetAtPath<RenderPrewarmConfig>(PREWARM_CONFIG_PATH);
+            if (cfg == null)
+            {
+                cfg = ScriptableObject.CreateInstance<RenderPrewarmConfig>();
+                AssetDatabase.CreateAsset(cfg, PREWARM_CONFIG_PATH);
+            }
+
+            cfg.materials = new List<Material>(byVariant.Values).ToArray();
+            cfg.instancedParticleMaterials = new List<Material>(instanced.Values).ToArray();
+            EditorUtility.SetDirty(cfg);
+            AssetDatabase.SaveAssets();
+            return cfg;
+        }
+
+        /// <summary>Shader + sorted keywords: materials with the same key compile to the same shader programs.</summary>
+        public static string GetVariantKey(Material mat)
+        {
+            string[] kws = mat.shaderKeywords ?? Array.Empty<string>();
+            var sorted = new List<string>(kws);
+            sorted.Sort(StringComparer.Ordinal);
+            return mat.shader.name + " [" + string.Join(" ", sorted) + "]";
+        }
+
+        /// <summary>
+        /// Every material of combat prefabs (enemies, projectiles, pickups, abilities, arena props) plus runtime VFX
+        /// materials (shared burst particles, damage-number font). Instanced mesh particle materials go to
+        /// <paramref name="instanced"/> as well.
+        /// </summary>
+        public static List<Material> CollectPrewarmCandidateMaterials(IDictionary<string, Material> instanced)
+        {
+            var result = new List<Material>();
+
+            foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { PREFABS_ROOT }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (IsExcludedPrefabPath(path)) continue;
+
+                GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null) continue;
+
+                foreach (Renderer r in prefab.GetComponentsInChildren<Renderer>(true))
+                {
+                    bool instancedMeshParticles = r is ParticleSystemRenderer psr
+                                                  && psr.renderMode == ParticleSystemRenderMode.Mesh
+                                                  && psr.enableGPUInstancing;
+                    foreach (Material m in r.sharedMaterials)
+                    {
+                        if (m == null || m.shader == null) continue;
+                        result.Add(m);
+                        if (instancedMeshParticles) AddInstanced(instanced, m);
+                    }
+                }
+            }
+
+            Material burst = AssetDatabase.LoadAssetAtPath<Material>(BURST_PARTICLE_MATERIAL_PATH);
+            if (burst != null)
+            {
+                result.Add(burst);
+                AddInstanced(instanced, burst);
+            }
+
+            ProjectB.UI.UiTheme theme = ProjectB.UI.UiTheme.Current;
+            if (theme != null && theme.numberMaterial != null) result.Add(theme.numberMaterial);
+
+            return result;
+        }
+
+        private static void AddInstanced(IDictionary<string, Material> instanced, Material m)
+        {
+            if (instanced == null) return;
+            string key = GetVariantKey(m);
+            if (!instanced.ContainsKey(key)) instanced.Add(key, m);
+        }
+
+        private static bool IsExcludedPrefabPath(string path)
+        {
+            for (int i = 0; i < PrewarmExcludedPrefabFolders.Length; i++)
+            {
+                if (path.IndexOf(PrewarmExcludedPrefabFolders[i], StringComparison.Ordinal) >= 0) return true;
+            }
+            return false;
+        }
+
         private static bool TryAddVariant(ShaderVariantCollection collection, Shader shader, PassType passType, string[] keywords)
         {
             try
