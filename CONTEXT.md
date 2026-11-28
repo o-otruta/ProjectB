@@ -31,7 +31,7 @@
 | Сохранения | PlayerPrefs (JSON, `IsDirty`, авто-чекпоинт забега `runInProgress`), `saveVersion = 2`; до релиза 1.0 без миграции, после 1.0 — `SaveManager.Migrate` (17.6) |
 | Тесты | Unity Test Framework 1.7.0: 30 EditMode-наборов (222 теста) + PlayMode стресс-тест (`Sprint6PlayModeStressTests`) |
 | Аналитика | GameAnalytics / `IAnalyticsService` (запланировано, 17.4) |
-| Реклама | AdMob (адаптер `AdMobAdProvider` под `#if GOOGLE_MOBILE_ADS`, UMP-согласие и SDK — 17.2) + Web-провайдер (14.5); в редакторе — `MockAdProvider` |
+| Реклама | AdMob (адаптер `AdMobAdProvider` под `#if GOOGLE_MOBILE_ADS`, UMP-согласие и SDK — 17.2) + Web-провайдер (14.5); `MockAdProvider` — только в редакторе и dev-сборках, релиз без SDK — `NullAdProvider` |
 | IAP | Unity IAP / Google Play Billing (запланировано, 17.3) |
 | Целевое API | Android: сейчас API 34+, поднять до актуального минимума Play Console в 17.1 |
 | Ориентация | Адаптивная (`OrientationPolicy`: портрет на телефонах, ландшафт для Web/планшетов) |
