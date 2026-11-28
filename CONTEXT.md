@@ -4,7 +4,7 @@
 
 ## Документация и Концепт
 
-* **Рабочее название:** ProjectB (кандидаты: **Swarm Hero**, **Swarm Hero: Voxel Survivor**)
+* **Название:** **Starlit Horde** (внутреннее имя репозитория и кода — ProjectB)
 * **Жанр:** Roguelike Survivor + Auto-battler (вдохновлено Megabonk)
 * **Платформа:** сначала Web (Poki или CrazyGames, + демо на itch.io), затем Android (Google Play), далее Galaxy Store / TapTap / Steam (Amazon — бэклог)
 * **Движок:** Unity 6, URP

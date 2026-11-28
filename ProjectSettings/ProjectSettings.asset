@@ -13,7 +13,7 @@ PlayerSettings:
   useOnDemandResources: 0
   accelerometerFrequency: 60
   companyName: Windbag
-  productName: ProjectB
+  productName: Starlit Horde
   defaultCursor: {fileID: 0}
   cursorHotspot: {x: 0, y: 0}
   m_SplashScreenBackgroundColor: {r: 0.13725491, g: 0.12156863, b: 0.1254902, a: 1}
@@ -170,9 +170,9 @@ PlayerSettings:
   androidMaxAspectRatio: 2.4
   androidMinAspectRatio: 1
   applicationIdentifier:
-    Android: com.windbag.projectb
-    Standalone: com.windbag.projectb
-    iPhone: com.windbag.projectb
+    Android: com.windbag.starlithorde
+    Standalone: com.windbag.starlithorde
+    iPhone: com.windbag.starlithorde
   buildNumber:
     Standalone: 0
     VisionOS: 0
