@@ -228,20 +228,26 @@ namespace ProjectB.Tests.EditMode
 
             Assert.AreEqual(6, skeletonEntry.minWave);
             Assert.IsFalse(WaveManager.IsMiniBossWave(skeletonEntry.minWave, config.miniBossInterval, config.bossInterval));
-            Assert.AreEqual(11, bombEntry.minWave);
+            Assert.AreEqual(9, bombEntry.minWave);
             Assert.IsFalse(WaveManager.IsMiniBossWave(bombEntry.minWave, config.miniBossInterval, config.bossInterval));
 
-            Assert.AreSame(goblinEntry, config.GetIntroEntryForWave(3));
+            Assert.AreSame(batEntry, config.GetIntroEntryForWave(3));
             Assert.AreSame(skeletonEntry, config.GetIntroEntryForWave(6));
-            Assert.AreSame(batEntry, config.GetIntroEntryForWave(7));
-            Assert.AreSame(bombEntry, config.GetIntroEntryForWave(11));
-            Assert.AreSame(orcEntry, config.GetIntroEntryForWave(14));
+            Assert.AreSame(bombEntry, config.GetIntroEntryForWave(9));
+            Assert.AreSame(orcEntry, config.GetIntroEntryForWave(12));
+            Assert.AreSame(goblinEntry, config.GetIntroEntryForWave(18));
+            foreach (var entry in config.enemySchedule)
+            {
+                if (entry != null && entry.triggerIntroWave)
+                    Assert.IsFalse(WaveManager.IsMiniBossWave(entry.minWave, config.miniBossInterval, config.bossInterval),
+                        $"{entry.enemy.name} debut W{entry.minWave} collides with a mini-boss wave");
+            }
             Assert.IsNull(config.GetIntroEntryForWave(1));
             Assert.IsNull(config.GetIntroEntryForWave(5));
             Assert.IsNull(config.GetIntroEntryForWave(10));
 
-            // Simulate Wave 3 (Goblin intro, packSize 1)
-            SimulateAndAssertIntroShare(config, wave: 3, totalEnemies: 20, expectedIntroEnemy: goblinEntry.enemy);
+            // Simulate Wave 3 (Bat intro, packSize 1)
+            SimulateAndAssertIntroShare(config, wave: 3, totalEnemies: 20, expectedIntroEnemy: batEntry.enemy);
 
             // Simulate Wave 6 (Skeleton intro, packSize 4)
             SimulateAndAssertIntroShare(config, wave: 6, totalEnemies: 24, expectedIntroEnemy: skeletonEntry.enemy);

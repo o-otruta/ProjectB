@@ -53,11 +53,14 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(weapon);
             Assert.GreaterOrEqual(weapon.range, 11f);
             Assert.GreaterOrEqual(weapon.projectileSpeed, 9f);
-            Assert.That(weapon.leadFactor, Is.InRange(0.4f, 0.8f), "Partial lead: punishes circling, a sharp turn still dodges");
+            Assert.That(weapon.leadFactor, Is.InRange(0.2f, 0.45f), "Light lead: punishes straight circling, any turn dodges");
             Assert.GreaterOrEqual(weapon.attackCooldown, 3f, "Rarer shots offset the longer range and lead (bot batch: shooters killed 12/36 at 2s)");
 
             var goblin = AssetDatabase.LoadAssetAtPath<ShootingEnemyData>("Assets/_ScriptableObjects/Enemies/GoblinData.asset");
-            Assert.Less(goblin.stopDistance, weapon.range, "Shooter must stop inside its own range");
+            Assert.IsNotNull(goblin.weaponData);
+            Assert.Less(goblin.stopDistance, goblin.weaponData.range, "Shooter must stop inside its own range");
+            Assert.Greater(goblin.weaponData.range, weapon.range, "W18 Goblin outranges the early Bat");
+            Assert.That(goblin.weaponData.leadFactor, Is.InRange(0.2f, 0.45f));
         }
 
         [Test]

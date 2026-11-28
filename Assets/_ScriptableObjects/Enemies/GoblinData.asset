@@ -12,15 +12,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cdab362492ba4ec4ea63028f65795849, type: 3}
   m_Name: GoblinData
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.ShootingEnemyData
-  hp: 28
+  hp: 70
   speed: 2.8
-  contactDamage: 5
+  contactDamage: 10
   damageCooldown: 1
   contactRadius: 1
-  xpDrop: 3
-  coinDropChance: 0.28
-  coinDrop: 1
+  xpDrop: 6
+  coinDropChance: 0.32
+  coinDrop: 2
   modelPrefab: {fileID: 1386261852905966500, guid: b0bfa03e048f3ef429ee2adc80e4721a, type: 3}
   icon: {fileID: 21300000, guid: 93ca9c5d588804c409fd44a85172d3c2, type: 3}
-  weaponData: {fileID: 11400000, guid: 9ac71db78e0b769459b6c47c7d670711, type: 2}
-  stopDistance: 8.5
+  weaponData: {fileID: 11400000, guid: 2c5abec34284fd44c993c5342ca9c3eb, type: 2}
+  stopDistance: 10

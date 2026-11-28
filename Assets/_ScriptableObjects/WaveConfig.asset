@@ -46,10 +46,10 @@ MonoBehaviour:
     triggerIntroWave: 0
     introSpawnShare: 0.5
     scalePackSizeWithWave: 1
-  - enemy: {fileID: 11400000, guid: ce3993e4a6d7430479db4af2e92e918f, type: 2}
+  - enemy: {fileID: 11400000, guid: cddf28e2f636f834591c8101af197021, type: 2}
     minWave: 3
     maxWave: 0
-    spawnWeight: 1
+    spawnWeight: 0.9
     packSize: 1
     triggerIntroWave: 1
     introSpawnShare: 0.5
@@ -62,16 +62,8 @@ MonoBehaviour:
     triggerIntroWave: 1
     introSpawnShare: 0.5
     scalePackSizeWithWave: 1
-  - enemy: {fileID: 11400000, guid: cddf28e2f636f834591c8101af197021, type: 2}
-    minWave: 7
-    maxWave: 0
-    spawnWeight: 0.9
-    packSize: 1
-    triggerIntroWave: 1
-    introSpawnShare: 0.5
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: 25a0c720dfb26e846a0f3ed9c26bf25e, type: 2}
-    minWave: 11
+    minWave: 9
     maxWave: 0
     spawnWeight: 0.7
     packSize: 1
@@ -79,7 +71,7 @@ MonoBehaviour:
     introSpawnShare: 0.5
     scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: 9b87d44779d63944c92a508b97ac792e, type: 2}
-    minWave: 14
+    minWave: 12
     maxWave: 0
     spawnWeight: 0.65
     packSize: 1
@@ -87,9 +79,17 @@ MonoBehaviour:
     introSpawnShare: 0.5
     scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: a96a65b0a728c8a43bd18ebe89e0fd87, type: 2}
-    minWave: 18
+    minWave: 14
     maxWave: 0
     spawnWeight: 0.75
+    packSize: 1
+    triggerIntroWave: 1
+    introSpawnShare: 0.5
+    scalePackSizeWithWave: 0
+  - enemy: {fileID: 11400000, guid: ce3993e4a6d7430479db4af2e92e918f, type: 2}
+    minWave: 18
+    maxWave: 0
+    spawnWeight: 0.6
     packSize: 1
     triggerIntroWave: 1
     introSpawnShare: 0.5
@@ -162,6 +162,12 @@ MonoBehaviour:
   maxWaveDuration: 30
   leashDistance: 35
   leashCheckInterval: 2
+  forwardSpawnChance: 0.45
+  forwardSpawnConeHalfAngle: 60
+  forwardSpawnMinHeroSpeed: 1.5
+  relocateTrailingEnemies: 1
+  trailingRelocateMargin: 3
+  trailingBehindDot: -0.2
   arenaPadding: 3
   maxActiveEnemies: 300
   waveEventsEnabled: 1

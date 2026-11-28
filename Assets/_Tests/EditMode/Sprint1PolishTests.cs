@@ -70,9 +70,9 @@ namespace ProjectB.Tests.EditMode
         {
             var goblin = AssetDatabase.LoadAssetAtPath<ShootingEnemyData>("Assets/_ScriptableObjects/Enemies/GoblinData.asset");
             Assert.IsNotNull(goblin, "GoblinData.asset must exist");
-            Assert.AreEqual(28, goblin.hp);
+            Assert.AreEqual(70, goblin.hp); // W18-стрелок после Shield Bearer
             Assert.AreEqual(2.8f, goblin.speed, 0.01f);
-            Assert.AreEqual(8.5f, goblin.stopDistance, 0.01f); // анти-кайт: стреляет издалека (было 5.5)
+            Assert.AreEqual(10f, goblin.stopDistance, 0.01f); // дальний стрелок W18 (было 8.5)
             Assert.IsNotNull(goblin.modelPrefab);
             Assert.IsNotNull(goblin.weaponData);
 
@@ -104,7 +104,7 @@ namespace ProjectB.Tests.EditMode
                     if (entry != null && entry.enemy == goblin)
                     {
                         hasGoblin = true;
-                        Assert.AreEqual(3, entry.minWave, "GoblinData should enter on Wave 3");
+                        Assert.AreEqual(18, entry.minWave, "GoblinData should enter on Wave 18");
                         break;
                     }
                 }

@@ -232,7 +232,8 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("SlimeData", eligible[0].enemy.name);
 
             Assert.AreEqual(2, config.GetEligibleEntriesForWave(3, eligible));
-            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "GoblinData"));
+            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "BatData"));
+            Assert.IsFalse(eligible.Exists(e => e.enemy.name == "GoblinData"), "GoblinData moved to Wave 18");
 
             Assert.AreEqual(2, config.GetEligibleEntriesForWave(5, eligible));
             Assert.IsFalse(eligible.Exists(e => e.enemy.name == "SkeletonData"), "SkeletonData shifted to Wave 6 to avoid Mini-Boss Wave 5");
@@ -242,17 +243,20 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(skelEntry);
             Assert.AreEqual(4, skelEntry.packSize);
 
-            Assert.AreEqual(4, config.GetEligibleEntriesForWave(7, eligible));
-            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "BatData"));
+            Assert.AreEqual(3, config.GetEligibleEntriesForWave(8, eligible));
+            Assert.IsFalse(eligible.Exists(e => e.enemy.name == "BombSlimeData"));
 
-            Assert.AreEqual(4, config.GetEligibleEntriesForWave(10, eligible));
-            Assert.IsFalse(eligible.Exists(e => e.enemy.name == "BombSlimeData"), "BombSlimeData shifted to Wave 11 to avoid Mini-Boss Wave 10");
-
-            Assert.AreEqual(5, config.GetEligibleEntriesForWave(11, eligible));
+            Assert.AreEqual(4, config.GetEligibleEntriesForWave(9, eligible));
             Assert.IsTrue(eligible.Exists(e => e.enemy.name == "BombSlimeData"));
 
-            Assert.AreEqual(6, config.GetEligibleEntriesForWave(14, eligible));
+            Assert.AreEqual(5, config.GetEligibleEntriesForWave(12, eligible));
             Assert.IsTrue(eligible.Exists(e => e.enemy.name == "OrcChargerData"));
+
+            Assert.AreEqual(6, config.GetEligibleEntriesForWave(14, eligible));
+            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "ShieldBearerData"));
+
+            Assert.AreEqual(7, config.GetEligibleEntriesForWave(18, eligible));
+            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "GoblinData"));
 
             // Deterministic weighted distribution across 100 normalized rolls on Wave 40
             var counts = new Dictionary<string, int>();
