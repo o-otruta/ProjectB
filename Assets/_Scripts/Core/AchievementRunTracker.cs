@@ -27,6 +27,7 @@ namespace ProjectB.Core
         private readonly SaveManager saveManager;
         private readonly HeroAbilities heroAbilities;
         private readonly HeroHealth heroHealth;
+        private readonly RunRulesConfig runRulesConfig;
 
         private readonly HashSet<string> synergiesThisRun = new HashSet<string>(StringComparer.Ordinal);
         private bool started;
@@ -45,7 +46,8 @@ namespace ProjectB.Core
             RunStatistics runStatistics = null,
             SaveManager saveManager = null,
             HeroAbilities heroAbilities = null,
-            HeroHealth heroHealth = null)
+            HeroHealth heroHealth = null,
+            RunRulesConfig runRulesConfig = null)
         {
             this.eventBus = eventBus;
             this.achievementManager = achievementManager;
@@ -53,6 +55,7 @@ namespace ProjectB.Core
             this.saveManager = saveManager;
             this.heroAbilities = heroAbilities;
             this.heroHealth = heroHealth;
+            this.runRulesConfig = runRulesConfig;
         }
 
         public void Start()
@@ -109,6 +112,8 @@ namespace ProjectB.Core
 
         private void OnEnemyDied(EnemyDiedEvent evt)
         {
+            if (evt.WasSummoned && !RunRulesConfig.GetSummonedCountsAsKill(runRulesConfig)) return;
+
             killsThisRun++;
             if (killsThisRun % KILL_REPORT_STEP == 0)
             {

@@ -106,6 +106,7 @@ namespace ProjectB.Enemies
         protected bool isMiniBoss;
         protected string activeBossId;
         private int shardRewardMultiplier = 1;
+        private bool isSummoned;
         private EnemyRuntimeModifiers runtimeModifiers;
 
         protected float EventSpeedMultiplier => runtimeModifiers != null ? runtimeModifiers.EventSpeedMultiplier : 1f;
@@ -139,7 +140,15 @@ namespace ProjectB.Enemies
         public EliteArchetype EliteType => eliteArchetype;
         public bool IsMiniBoss => isMiniBoss;
         public int ShardRewardMultiplier => shardRewardMultiplier;
+        /// <summary>Призван боссом или саммонером. Сбрасывается в <see cref="Initialize"/>.</summary>
+        public bool IsSummoned => isSummoned;
         public virtual bool IsBoss => false;
+
+        /// <summary>Помечает врага как призванного миньона (вызывать после <see cref="Initialize"/>).</summary>
+        public void MarkSummoned()
+        {
+            isSummoned = true;
+        }
         public virtual bool CanBeLeashed => true;
         public virtual string BossId => activeBossId;
 
@@ -252,6 +261,7 @@ namespace ProjectB.Enemies
             isMiniBoss = false;
             activeBossId = null;
             shardRewardMultiplier = 1;
+            isSummoned = false;
 
             ClearTint();
         }
@@ -887,7 +897,8 @@ namespace ProjectB.Enemies
                 wasBoss: IsBoss,
                 bossId: BossId,
                 eliteArchetype: eliteArchetype,
-                shardMultiplier: shardRewardMultiplier));
+                shardMultiplier: shardRewardMultiplier,
+                wasSummoned: isSummoned));
 
             OnBeforeDeathBroadcast();
             OnDied?.Invoke(this);

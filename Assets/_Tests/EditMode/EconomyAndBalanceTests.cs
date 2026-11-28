@@ -251,6 +251,152 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(fullReport.Contains("Economy & Meta Progression Simulation"));
         }
 
+        [Test]
+        public void SummonedMinions_GiveReducedXp_NoCoins_AndKillCountingFollowsConfig()
+        {
+            var bus = new GameEventBus();
+            var runStats = new RunStatistics();
+            var combo = new RunComboTracker(bus, runStats);
+
+            var heroGo = Track(new GameObject("SummonDropHero"));
+            var heroHealth = heroGo.AddComponent<HeroHealth>();
+            heroHealth.Construct(new HeroRuntimeStats(), bus, null);
+            var heroEcon = heroGo.AddComponent<HeroEconomy>();
+            heroEcon.Construct(runStats, bus);
+
+            var coinMgr = Track(new GameObject("SummonDropCoinMgr")).AddComponent<CoinManager>();
+            coinMgr.Construct(heroHealth, heroEcon);
+            coinMgr.EnsureInitialized();
+
+            var xpMgr = Track(new GameObject("SummonDropXpMgr")).AddComponent<XpManager>();
+            xpMgr.Construct(heroHealth, null);
+            xpMgr.EnsureInitialized();
+
+            var rules = Track(ScriptableObject.CreateInstance<RunRulesConfig>());
+            Assert.AreEqual(RunRulesConfig.DEFAULT_SUMMONED_XP_MULTIPLIER, rules.summonedXpMultiplier, 0.0001f);
+            Assert.AreEqual(0f, rules.summonedCoinChanceMultiplier, 0.0001f);
+            Assert.IsTrue(rules.summonedCountsAsKill, "Summoned minions count as kills by default (author decision)");
+            rules.summonedCountsAsKill = false; // checked first: the switch must exclude them from kills and combo
+
+            var deathHandler = new EnemyDeathHandler(xpMgr, coinMgr, runStats, null, bus,
+                comboTracker: combo, runRulesConfig: rules);
+            deathHandler.Start();
+
+            try
+            {
+                var minion = Track(ScriptableObject.CreateInstance<EnemyData>());
+                minion.xpDrop = 10;
+                minion.coinDrop = 1;
+                minion.coinDropChance = 1f;
+
+                // Baseline: a regular kill of the same enemy pays full XP, a coin and counts as a kill
+                int xpBefore = SumActiveXp(xpMgr);
+                bus.Publish(new EnemyDiedEvent(Vector3.zero, minion, wasElite: false));
+                FlushAllCoins();
+                Assert.AreEqual(10, SumActiveXp(xpMgr) - xpBefore);
+                Assert.AreEqual(1, runStats.CoinsEarned);
+                Assert.AreEqual(1, runStats.EnemiesKilled);
+                Assert.AreEqual(1, combo.CurrentCombo);
+
+                // Summoned kills with the switch off: <= 20% XP on average, never coins, no kills or combo
+                Random.InitState(4242);
+                const int summonedKills = 200;
+                xpBefore = SumActiveXp(xpMgr);
+                for (int i = 0; i < summonedKills; i++)
+                {
+                    bus.Publish(new EnemyDiedEvent(Vector3.zero, minion, wasElite: false, wasSummoned: true));
+                }
+                FlushAllCoins();
+
+                float avgXp = (float)(SumActiveXp(xpMgr) - xpBefore) / summonedKills;
+                Assert.LessOrEqual(avgXp, minion.xpDrop * 0.2f + 0.0001f, "Summoned minion must give at most 20% of normal XP");
+                Assert.Greater(avgXp, 0f, "Summoned minion should still drop some XP at x0.2");
+                Assert.AreEqual(1, runStats.CoinsEarned, "Summoned minions must not drop coins");
+                Assert.AreEqual(1, runStats.EnemiesKilled, "Summoned minions must not count as kills");
+                Assert.AreEqual(1, combo.CurrentCombo, "Summoned minions must not extend the combo");
+
+                // Fractional XP is rolled probabilistically: a 2 XP minion at x0.2 averages ~0.4, not a floor of 1
+                minion.xpDrop = 2;
+                Random.InitState(777);
+                xpBefore = SumActiveXp(xpMgr);
+                for (int i = 0; i < summonedKills; i++)
+                {
+                    bus.Publish(new EnemyDiedEvent(Vector3.zero, minion, wasElite: false, wasSummoned: true));
+                }
+                float avgSmallXp = (float)(SumActiveXp(xpMgr) - xpBefore) / summonedKills;
+                Assert.AreEqual(0.4f, avgSmallXp, 0.12f);
+
+                // Default: summoned kills count as kills and extend the combo, but still drop no coins
+                rules.summonedCountsAsKill = true;
+                int coinsBefore = runStats.CoinsEarned;
+                bus.Publish(new EnemyDiedEvent(Vector3.zero, minion, wasElite: false, wasSummoned: true));
+                FlushAllCoins();
+                Assert.AreEqual(2, runStats.EnemiesKilled);
+                Assert.AreEqual(coinsBefore, runStats.CoinsEarned);
+            }
+            finally
+            {
+                deathHandler.Dispose();
+            }
+        }
+
+        [Test]
+        public void WaveManager_SpawnSummonedMinion_MarksMinion_AndFlagResetsOnPoolReuse()
+        {
+            var bus = new GameEventBus();
+            var heroGo = Track(new GameObject("SummonFlagHero"));
+            var heroHealth = heroGo.AddComponent<HeroHealth>();
+            heroHealth.Construct(new HeroRuntimeStats(), bus, null);
+
+            var waveMgr = Track(new GameObject("SummonFlagWaveMgr", typeof(WaveManager))).GetComponent<WaveManager>();
+            waveMgr.Construct(heroHealth, null, bus, null, null);
+            waveMgr.EnsurePoolsInitialized();
+
+            EnemyData minionData = Track(ScriptableObject.CreateInstance<EnemyData>());
+            minionData.name = "SummonFlagMinion";
+            minionData.hp = 5;
+            minionData.speed = 1f;
+            minionData.contactDamage = 1;
+
+            bool sawSummonedDeath = false;
+            System.Action<EnemyDiedEvent> onDied = evt => sawSummonedDeath |= evt.WasSummoned;
+            bus.Subscribe(onDied);
+
+            try
+            {
+                MethodInfo summonMethod = typeof(WaveManager).GetMethod("SpawnSummonedMinion", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(summonMethod);
+                summonMethod.Invoke(waveMgr, new object[] { minionData, Vector3.forward * 5f });
+                Assert.AreEqual(1, waveMgr.EnemiesAlive);
+
+                EnemyBase minion = null;
+                foreach (EnemyBase e in waveMgr.ActiveEnemies) { minion = e; break; }
+                Assert.IsNotNull(minion);
+                Assert.IsTrue(minion.IsSummoned);
+
+                minion.TakeDamage(1000);
+                Assert.IsTrue(sawSummonedDeath, "EnemyDiedEvent must carry WasSummoned for summoned minions");
+
+                // The pooled instance is reused as a regular enemy: Initialize must clear the flag
+                minion.Initialize(minionData, heroGo.transform, null, bus);
+                Assert.IsFalse(minion.IsSummoned);
+            }
+            finally
+            {
+                bus.Unsubscribe(onDied);
+            }
+        }
+
+        private static int SumActiveXp(XpManager xpMgr)
+        {
+            int sum = 0;
+            foreach (XpCrystal crystal in xpMgr.ActiveCrystals)
+            {
+                sum += crystal.XpAmount;
+            }
+            return sum;
+        }
+
         private static void FlushAllCoins()
         {
             foreach (CoinPickup coin in Object.FindObjectsByType<CoinPickup>(FindObjectsInactive.Exclude))

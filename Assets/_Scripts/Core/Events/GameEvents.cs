@@ -53,6 +53,8 @@ namespace ProjectB.Core.Events
         public string BossId;
         public EliteArchetype EliteArchetype;
         public int ShardMultiplier;
+        /// <summary>Миньон, призванный боссом или саммонером: урезанный дроп, не считается убийством (G1).</summary>
+        public bool WasSummoned;
 
         public EnemyDiedEvent(
             Vector3 position,
@@ -62,8 +64,10 @@ namespace ProjectB.Core.Events
             bool wasBoss = false,
             string bossId = null,
             EliteArchetype eliteArchetype = EliteArchetype.None,
-            int shardMultiplier = 1)
+            int shardMultiplier = 1,
+            bool wasSummoned = false)
         {
+            WasSummoned = wasSummoned;
             Position = position;
             EnemyData = enemyData;
             WasElite = wasElite;

@@ -18,6 +18,9 @@ namespace ProjectB.Data
         public const int DEFAULT_MAX_ACTIVE_ENEMIES_FOR_SUMMON = 80;
         public const float DEFAULT_REVIVE_SAFE_RADIUS = 4.5f;
         public const float DEFAULT_REVIVE_PUSH_DISTANCE = 5.5f;
+        public const float DEFAULT_SUMMONED_XP_MULTIPLIER = 0.2f;
+        public const float DEFAULT_SUMMONED_COIN_CHANCE_MULTIPLIER = 0f;
+        public const bool DEFAULT_SUMMONED_COUNTS_AS_KILL = true;
 
         [Header("LevelUp Rerolls")]
         [Min(0)]
@@ -67,5 +70,26 @@ namespace ProjectB.Data
         [Min(0f)]
         [Tooltip("Дистанция, на которую отталкиваются враги внутри безопасного радиуса при воскрешении.")]
         public float revivePushDistance = DEFAULT_REVIVE_PUSH_DISTANCE;
+
+        [Header("Summoned Minion Rewards (anti-farm)")]
+        [Range(0f, 1f)]
+        [Tooltip("Множитель XP за миньонов, призванных боссами и Void Summoner. Дробный остаток выпадает с вероятностью (0.4 XP = 40% шанс 1 XP).")]
+        public float summonedXpMultiplier = DEFAULT_SUMMONED_XP_MULTIPLIER;
+
+        [Range(0f, 1f)]
+        [Tooltip("Множитель шанса выпадения монеты с призванных миньонов. 0 — монет нет.")]
+        public float summonedCoinChanceMultiplier = DEFAULT_SUMMONED_COIN_CHANCE_MULTIPLIER;
+
+        [Tooltip("Считать ли призванных миньонов убийствами: статистика забега, комбо, ачивки на убийства. По умолчанию — да (решение автора); фарм ограничен урезанным XP и отсутствием монет.")]
+        public bool summonedCountsAsKill = DEFAULT_SUMMONED_COUNTS_AS_KILL;
+
+        public static float GetSummonedXpMultiplier(RunRulesConfig rules) =>
+            rules != null ? Mathf.Clamp01(rules.summonedXpMultiplier) : DEFAULT_SUMMONED_XP_MULTIPLIER;
+
+        public static float GetSummonedCoinChanceMultiplier(RunRulesConfig rules) =>
+            rules != null ? Mathf.Clamp01(rules.summonedCoinChanceMultiplier) : DEFAULT_SUMMONED_COIN_CHANCE_MULTIPLIER;
+
+        public static bool GetSummonedCountsAsKill(RunRulesConfig rules) =>
+            rules != null ? rules.summonedCountsAsKill : DEFAULT_SUMMONED_COUNTS_AS_KILL;
     }
 }

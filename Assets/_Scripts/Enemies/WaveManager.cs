@@ -1409,6 +1409,7 @@ namespace ProjectB.Enemies
 
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             minion.Initialize(dataToSpawn, heroTarget, pool, eventBus, hpMultiplier, damageMultiplier);
+            minion.MarkSummoned();
 
             minion.OnDied += cachedEnemyDiedHandler;
             activeEnemies.Add(minion);
