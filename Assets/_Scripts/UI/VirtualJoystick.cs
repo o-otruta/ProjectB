@@ -181,37 +181,40 @@ namespace ProjectB.UI
             
             float limit = CurrentHandleLimit;
 
-            // Вычисляем нормализованное отклонение
+            // Нормализованное отклонение (1 = край подложки)
             Vector2 rawInput = position / limit;
+            Vector2 analog = ResolveAnalog(rawInput, deadZone);
+
+            bool fullSpeed = inputConfig == null || inputConfig.joystickAlwaysFullSpeed;
+            float minDeflection = inputConfig != null ? inputConfig.joystickMinDeflection : 0.12f;
+            Direction = ResolveDirection(rawInput, deadZone, fullSpeed, minDeflection);
+
+            // Ручка следует за пальцем (аналогово) строго в пределах визуального радиуса подложки
+            handle.anchoredPosition = analog * VisualHandleLimit;
+        }
+
+        /// <summary>Analog stick value: radial deadzone rescale, clamped to the unit circle.</summary>
+        public static Vector2 ResolveAnalog(Vector2 rawInput, float deadZone)
+        {
             float magnitude = rawInput.magnitude;
+            if (magnitude <= deadZone || magnitude <= 1e-5f) return Vector2.zero;
+            if (magnitude > 1f) return rawInput / magnitude;
+            if (deadZone <= 0f) return rawInput;
+            return rawInput * ((magnitude - deadZone) / ((1f - deadZone) * magnitude));
+        }
 
-            if (magnitude > deadZone)
-            {
-                if (magnitude > 1f)
-                {
-                    Direction = rawInput.normalized;
-                }
-                else
-                {
-                    if (deadZone > 0f)
-                    {
-                        Direction = rawInput.normalized * ((magnitude - deadZone) / (1f - deadZone));
-                    }
-                    else
-                    {
-                        Direction = rawInput;
-                    }
-                }
-            }
-            else
-            {
-                Direction = Vector2.zero;
-            }
+        /// <summary>
+        /// Movement direction fed to the hero. With <paramref name="fullSpeed"/> any deflection beyond
+        /// max(<paramref name="deadZone"/>, <paramref name="minDeflection"/>) yields a unit vector, so the hero always runs.
+        /// </summary>
+        public static Vector2 ResolveDirection(Vector2 rawInput, float deadZone, bool fullSpeed, float minDeflection)
+        {
+            if (!fullSpeed) return ResolveAnalog(rawInput, deadZone);
 
-            // Двигаем ручку джойстика строго в пределах визуального радиуса подложки
-            float visualLimit = VisualHandleLimit;
-            Vector2 handlePos = Direction * visualLimit;
-            handle.anchoredPosition = handlePos;
+            float threshold = Mathf.Max(deadZone, minDeflection);
+            float magnitude = rawInput.magnitude;
+            if (magnitude <= threshold || magnitude <= 1e-5f) return Vector2.zero;
+            return rawInput / magnitude;
         }
 
         public void OnPointerUp(PointerEventData eventData)

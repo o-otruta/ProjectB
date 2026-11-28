@@ -16,6 +16,12 @@ namespace ProjectB.Data.Platform
         [Header("Virtual Joystick")]
         public bool floatingJoystickInLandscape = true;
 
+        [Tooltip("Герой всегда бежит на полной скорости: направление виртуального джойстика нормализуется независимо от силы отклонения.")]
+        public bool joystickAlwaysFullSpeed = true;
+
+        [Tooltip("Минимальное отклонение ручки (доля радиуса), ниже которого герой стоит. Защищает от дрожания пальца у центра в режиме полной скорости.")]
+        [Range(0f, 0.5f)] public float joystickMinDeflection = 0.12f;
+
         [Header("UI Hover / Focus")]
         [Range(1f, 1.15f)] public float buttonHoverScale = 1.04f;
 
@@ -34,6 +40,7 @@ namespace ProjectB.Data.Platform
         private void OnValidate()
         {
             moveDeadzone = Mathf.Clamp(moveDeadzone, 0f, 0.5f);
+            joystickMinDeflection = Mathf.Clamp(joystickMinDeflection, 0f, 0.5f);
             buttonHoverScale = Mathf.Clamp(buttonHoverScale, 1f, 1.15f);
             cardSelectInputDelay = Mathf.Clamp(cardSelectInputDelay, 0f, 2f);
         }
