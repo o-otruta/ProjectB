@@ -236,6 +236,15 @@ namespace ProjectB.Enemies
                 maxCoord = Mathf.Max(5f, halfArena - padding);
             }
 
+            if (heroTarget != null)
+            {
+                separationSystem.SetHeroBody(heroTarget.position);
+            }
+            else
+            {
+                separationSystem.ClearHeroBody();
+            }
+
             return separationSystem.Step(activeEnemies, obstacleMask, maxCoord);
         }
 

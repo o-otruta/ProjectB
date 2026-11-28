@@ -18,6 +18,73 @@ namespace ProjectB.Enemies
         // Rigidbody цели (героя) — для упреждающей стрельбы и прыжков боссов. Кэшируется в Initialize.
         private Rigidbody targetBody;
 
+        // Тела героя и врага: враги останавливаются вплотную, а не вдавливаются в коллайдер героя
+        // (иначе физика выталкивает героя — враги его «толкают»).
+        private const float BODY_CONTACT_MARGIN = 0.05f;
+        private const float BODY_CONTACT_ATTACK_SLACK = 0.1f;
+        private Collider bodyCollider;
+        private bool bodyColliderCached;
+        private Transform heroBodyTransform;
+        private Collider heroBodyCollider;
+        private ISlowable heroSlowable;
+
+        /// <summary>Горизонтальный радиус коллайдера врага с учётом масштаба (элиты, мини-боссы).</summary>
+        public float BodyRadius
+        {
+            get
+            {
+                if (!bodyColliderCached)
+                {
+                    bodyColliderCached = true;
+                    bodyCollider = GetComponent<Collider>();
+                }
+                return GetHorizontalRadius(bodyCollider, transform);
+            }
+        }
+
+        /// <summary>Радиус коллайдера героя (0, если герой не задан).</summary>
+        public float HeroBodyRadius => heroBodyTransform != null ? GetHorizontalRadius(heroBodyCollider, heroBodyTransform) : 0f;
+
+        /// <summary>Дистанция между центрами, на которой тела врага и героя соприкасаются.</summary>
+        public float HeroContactDistance => BodyRadius + HeroBodyRadius + BODY_CONTACT_MARGIN;
+
+        private bool IsTargetingHero => heroBodyTransform != null && ReferenceEquals(target, heroBodyTransform);
+
+        private static float GetHorizontalRadius(Collider col, Transform owner)
+        {
+            if (col == null || owner == null) return 0f;
+            Vector3 s = owner.lossyScale;
+            float scale = Mathf.Max(Mathf.Abs(s.x), Mathf.Abs(s.z));
+            switch (col)
+            {
+                case CapsuleCollider capsule: return capsule.radius * scale;
+                case SphereCollider sphere: return sphere.radius * scale;
+                case BoxCollider box: return Mathf.Max(box.size.x * Mathf.Abs(s.x), box.size.z * Mathf.Abs(s.z)) * 0.5f;
+                default: return 0.5f * scale;
+            }
+        }
+
+        /// <summary>
+        /// Обрезает шаг вдоль <paramref name="dir"/> (нормализован, XZ), чтобы тело врага не заходило в тело героя.
+        /// </summary>
+        protected float ClampStepToHeroBody(Vector3 from, Vector3 dir, float step)
+        {
+            if (step <= 0f || !IsTargetingHero) return step;
+
+            Vector3 toHero = heroBodyTransform.position - from;
+            toHero.y = 0f;
+            float along = toHero.x * dir.x + toHero.z * dir.z;
+            if (along <= 0f) return step; // движемся от героя
+
+            float minDist = HeroContactDistance;
+            float minDistSq = minDist * minDist;
+            float perpSq = toHero.sqrMagnitude - along * along;
+            if (perpSq >= minDistSq) return step; // проходим мимо
+
+            float entry = along - Mathf.Sqrt(minDistSq - perpSq);
+            return Mathf.Clamp(entry, 0f, step);
+        }
+
         protected Vector3 TargetVelocityXZ
         {
             get
@@ -210,6 +277,17 @@ namespace ProjectB.Enemies
             {
                 targetBody = null;
                 if (heroTarget != null) heroTarget.TryGetComponent(out targetBody);
+            }
+            if (!ReferenceEquals(heroTarget, heroBodyTransform))
+            {
+                heroBodyTransform = heroTarget;
+                heroBodyCollider = null;
+                heroSlowable = null;
+                if (heroTarget != null)
+                {
+                    heroTarget.TryGetComponent(out heroBodyCollider);
+                    heroTarget.TryGetComponent(out heroSlowable);
+                }
             }
             target = heroTarget;
             pool = enemyPool;
@@ -747,8 +825,12 @@ namespace ProjectB.Enemies
                     }
                 }
 
-                transform.position += currentMoveDir * (EffectiveMoveSpeed * Time.deltaTime);
-                
+                float step = ClampStepToHeroBody(transform.position, currentMoveDir, EffectiveMoveSpeed * Time.deltaTime);
+                if (step > 0f)
+                {
+                    transform.position += currentMoveDir * step;
+                }
+
                 if (currentMoveDir.sqrMagnitude > 0.01f)
                 {
                     transform.rotation = Quaternion.LookRotation(currentMoveDir);
@@ -764,26 +846,46 @@ namespace ProjectB.Enemies
 
             float radius = enemyData != null ? enemyData.contactRadius : 1.0f;
             float cooldown = enemyData != null ? enemyData.damageCooldown : 1.0f;
+            // Враг останавливается вплотную к телу героя, поэтому кусать должен хотя бы с этой дистанции.
+            if (IsTargetingHero)
+            {
+                radius = Mathf.Max(radius, HeroContactDistance + BODY_CONTACT_ATTACK_SLACK);
+            }
 
-            if (distSqr <= radius * radius 
+            if (distSqr <= radius * radius
                 && Time.time >= lastDamageTime + cooldown)
             {
                 if (targetDamageable != null)
                 {
+                    bool biteLands = !targetDamageable.IsDead;
                     if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
                     {
                         string src = IsBoss && !string.IsNullOrEmpty(BossId)
                             ? BossId
                             : heroDamageSourceId;
+                        // Укус в i-frames урон не наносит — и не замедляет.
+                        biteLands &= !heroHealth.IsInvulnerable;
                         heroHealth.TakeDamage(currentDamage, src);
                     }
                     else
                     {
                         targetDamageable.TakeDamage(currentDamage);
                     }
+                    if (biteLands && IsTargetingHero)
+                    {
+                        ApplyBiteSlow();
+                    }
                     lastDamageTime = Time.time;
                 }
             }
+        }
+
+        /// <summary>Лёгкое замедление героя при прошедшем укусе (параметры — в <see cref="EnemyData"/>).</summary>
+        protected void ApplyBiteSlow()
+        {
+            if (heroSlowable == null || enemyData == null) return;
+            if (enemyData.biteSlowDuration <= 0f || enemyData.biteSlowFactor >= 0.999f) return;
+            heroSlowable.ApplySlow(enemyData.biteSlowFactor, enemyData.biteSlowDuration);
         }
 
         public virtual int Heal(int amount)

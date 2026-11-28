@@ -24,6 +24,24 @@ namespace ProjectB.Enemies
         private readonly int[] cellX = new int[MAX_ENEMIES];
         private readonly int[] cellZ = new int[MAX_ENEMIES];
 
+        private bool hasHeroBody;
+        private Vector3 heroBodyPosition;
+
+        /// <summary>
+        /// Задаёт позицию героя на следующий шаг: толчок не будет вдавливать врага в тело героя
+        /// (иначе физика выталкивает героя, и толпа его «толкает»).
+        /// </summary>
+        public void SetHeroBody(Vector3 position)
+        {
+            hasHeroBody = true;
+            heroBodyPosition = position;
+        }
+
+        public void ClearHeroBody()
+        {
+            hasHeroBody = false;
+        }
+
         public EnemySeparationSystem()
         {
             for (int i = 0; i < TABLE_SIZE; i++)
@@ -252,6 +270,11 @@ namespace ProjectB.Enemies
                     nextZ = Mathf.Clamp(nextZ, -maxArenaCoord, maxArenaCoord);
                 }
 
+                if (hasHeroBody && WouldPushIntoHero(enemy, currentPos, nextX, nextZ))
+                {
+                    continue;
+                }
+
                 enemy.transform.position = new Vector3(nextX, currentPos.y, nextZ);
                 movedCount++;
             }
@@ -262,6 +285,21 @@ namespace ProjectB.Enemies
             }
 
             return movedCount;
+        }
+
+        private bool WouldPushIntoHero(EnemyBase enemy, Vector3 currentPos, float nextX, float nextZ)
+        {
+            float contact = enemy.HeroContactDistance;
+            float contactSq = contact * contact;
+
+            float ndx = nextX - heroBodyPosition.x;
+            float ndz = nextZ - heroBodyPosition.z;
+            float nextDistSq = ndx * ndx + ndz * ndz;
+            if (nextDistSq >= contactSq) return false;
+
+            float cdx = currentPos.x - heroBodyPosition.x;
+            float cdz = currentPos.z - heroBodyPosition.z;
+            return nextDistSq < cdx * cdx + cdz * cdz;
         }
 
         private static int HashCell(int cx, int cz)

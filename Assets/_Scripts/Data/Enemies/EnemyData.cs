@@ -21,6 +21,14 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Contact damage radius")]
         public float contactRadius = 1.0f;
 
+        [Tooltip("Hero move speed multiplier applied by a landed contact bite (1 = no slow)")]
+        [Range(0.25f, 1f)]
+        public float biteSlowFactor = 0.85f;
+
+        [Tooltip("Duration of the bite slow on the hero (seconds, 0 = no slow)")]
+        [Min(0f)]
+        public float biteSlowDuration = 0.4f;
+
         [Header("Rewards")]
         [Tooltip("Amount of XP dropped on death")]
         public int xpDrop = 1;
