@@ -12,7 +12,7 @@ namespace ProjectB.EditorScripts.UiKit
     /// <summary>
     /// Editor helpers that assemble themed UI from the Sprint 13 kit: images bound to <see cref="UiColor"/> tokens,
     /// texts bound to <see cref="UiTextStyle"/>, <see cref="ThemedButton"/>s, layout groups, serialized-field wiring
-    /// and persistent click listeners. Used by <c>Sprint13SetupTool</c>.
+    /// and persistent click listeners.
     /// </summary>
     public static class UiBuilder
     {

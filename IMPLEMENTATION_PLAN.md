@@ -26,7 +26,7 @@
   │   ├── Combat/          (оружие, снаряды, урон)
   │   ├── Core/            (GameManager, DI Scopes, RunStatistics, Events/)
   │   ├── Data/            (Combat/, Enemies/, Meta/ — ScriptableObject-конфиги)
-  │   ├── Editor/          (Debug/, Generators/, SetupTools/ — инструменты и Sprint*SetupTool)
+  │   ├── Editor/          (Adaptive/, Debug/, Generators/, Input/, Localization/, UiKit/ — editor-инструменты)
   │   ├── Enemies/         (враги, элиты, боссы, WaveManager, события волн)
   │   ├── LevelUp/         (XP, карточки, UpgradeManager)
   │   ├── Meta/            (сохранения, мета-апгрейды, ачивки, слоты, Созвездия, дейли)

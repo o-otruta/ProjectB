@@ -48,6 +48,24 @@ namespace ProjectB.Editor
             PlayerPrefs.Save();
             Debug.Log($"<color=yellow><b>Added 1000 coins! Total: {data.coins}</b></color>");
         }
+
+        [MenuItem("ProjectB/Save Data/Add 25 Boss Shards")]
+        public static void AddBossShards()
+        {
+            if (Application.isPlaying)
+            {
+                Debug.LogWarning("[SaveDebugger] Use runtime SaveManager in Play Mode to avoid desync!");
+                return;
+            }
+
+            string json = PlayerPrefs.GetString(SaveManager.SAVE_KEY, string.Empty);
+            SaveData data = string.IsNullOrEmpty(json) ? new SaveData() : JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
+            data.bossShards += 25;
+            data.totalBossShardsEarned += 25;
+            PlayerPrefs.SetString(SaveManager.SAVE_KEY, JsonUtility.ToJson(data));
+            PlayerPrefs.Save();
+            Debug.Log($"<color=yellow><b>Added 25 Boss Shards! Total: {data.bossShards}</b></color>");
+        }
     }
 }
 #endif
