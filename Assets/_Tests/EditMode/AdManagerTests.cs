@@ -53,6 +53,28 @@ namespace ProjectB.Tests.EditMode
             PlayerPrefs.Save();
         }
 
+        [TestCase(true, false, false, AdProviderKind.Mock, TestName = "DefaultProvider_Editor_IsMock")]
+        [TestCase(true, false, true, AdProviderKind.Mock, TestName = "DefaultProvider_EditorWithAdMob_IsMock")]
+        [TestCase(false, true, false, AdProviderKind.Mock, TestName = "DefaultProvider_DevBuildNoSdk_IsMock")]
+        [TestCase(false, false, false, AdProviderKind.Null, TestName = "DefaultProvider_ReleaseNoSdk_IsNull")]
+        [TestCase(false, false, true, AdProviderKind.AdMob, TestName = "DefaultProvider_ReleaseWithAdMob_IsAdMob")]
+        [TestCase(false, true, true, AdProviderKind.AdMob, TestName = "DefaultProvider_DevBuildWithAdMob_IsAdMob")]
+        public void ResolveDefaultProviderKind_MockNeverReachesReleaseBuilds(
+            bool isEditor, bool isDevelopmentBuild, bool hasAdMobSdk, AdProviderKind expected)
+        {
+            Assert.AreEqual(expected, AdManager.ResolveDefaultProviderKind(isEditor, isDevelopmentBuild, hasAdMobSdk));
+        }
+
+        [Test]
+        public void ReleaseBuildWithoutSdk_HidesAdsInsteadOfGrantingFreeRewards()
+        {
+            AdProviderKind kind = AdManager.ResolveDefaultProviderKind(isEditor: false, isDevelopmentBuild: false, hasAdMobSdk: false);
+            Assert.AreNotEqual(AdProviderKind.Mock, kind, "MockAdProvider grants rewards without an ad and must not ship");
+
+            var adManager = new AdManager(saveManager, config, new NullAdProvider());
+            Assert.IsFalse(adManager.IsAdsAvailable, "Release build without an ad SDK must hide ad-gated controls");
+        }
+
         [Test]
         public void AdConfig_LoadsFromResourcesWithValidDefaults()
         {

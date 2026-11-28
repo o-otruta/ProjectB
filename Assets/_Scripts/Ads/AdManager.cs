@@ -45,20 +45,49 @@ namespace ProjectB.Ads
         {
             this.saveManager = saveManager;
             this.config = config;
-            this.provider = provider ?? new MockAdProvider();
+            this.provider = provider ?? CreateDefaultProvider();
             this.provider.Initialize(this.config);
             EnsureDailyCounterCurrent();
         }
 
+        /// <summary>
+        /// Picks the ad provider for a build. <see cref="MockAdProvider"/> grants rewards without showing
+        /// anything, so it is limited to the Editor and development builds; any release build without a real
+        /// ad SDK (Web Basic Launch, PLATFORM_CRAZYGAMES before its provider exists, Android without AdMob)
+        /// gets <see cref="NullAdProvider"/>, which hides every ad-gated button.
+        /// </summary>
+        public static AdProviderKind ResolveDefaultProviderKind(bool isEditor, bool isDevelopmentBuild, bool hasAdMobSdk)
+        {
+            if (hasAdMobSdk && !isEditor) return AdProviderKind.AdMob;
+            if (isEditor || isDevelopmentBuild) return AdProviderKind.Mock;
+            return AdProviderKind.Null;
+        }
+
         private static IAdProvider CreateDefaultProvider()
         {
-#if GOOGLE_MOBILE_ADS && !UNITY_EDITOR
-            return new AdMobAdProvider();
-#elif UNITY_WEBGL && !UNITY_EDITOR && !PLATFORM_CRAZYGAMES
-            return new NullAdProvider();
-#else
-            return new MockAdProvider();
+            bool isEditor = false;
+            bool isDevelopmentBuild = false;
+            bool hasAdMobSdk = false;
+#if UNITY_EDITOR
+            isEditor = true;
 #endif
+#if DEVELOPMENT_BUILD
+            isDevelopmentBuild = true;
+#endif
+#if GOOGLE_MOBILE_ADS
+            hasAdMobSdk = true;
+#endif
+            switch (ResolveDefaultProviderKind(isEditor, isDevelopmentBuild, hasAdMobSdk))
+            {
+#if GOOGLE_MOBILE_ADS
+                case AdProviderKind.AdMob:
+                    return new AdMobAdProvider();
+#endif
+                case AdProviderKind.Mock:
+                    return new MockAdProvider();
+                default:
+                    return new NullAdProvider();
+            }
         }
 
         private string GetTodayUtcString()
