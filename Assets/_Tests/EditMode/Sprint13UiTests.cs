@@ -191,6 +191,53 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void ThemeFonts_ResolveUiSymbolsAndLocalizedText_FromStaticAtlases_WithoutDynamicFallback()
+        {
+            // AUDIT H2: glyphs missing from Russo One / Rubik (→ in "Lv 1 → 2" and upgrade rows) used to be rendered
+            // into the dynamic "LiberationSans SDF - Fallback" atlas at runtime. They must come from a static atlas.
+            UiTheme theme = LoadTheme();
+            var text = new System.Text.StringBuilder("→←↑↓≈ʼ");
+            foreach (string code in new[] { "en", "uk", "ru" })
+            {
+                TextAsset table = Resources.Load<TextAsset>($"Localization/{code}");
+                Assert.IsNotNull(table, $"Localization/{code} missing");
+                text.Append(table.text);
+            }
+
+            var chars = new HashSet<uint>();
+            foreach (char c in text.ToString())
+            {
+                if (c > 0x7E && !char.IsWhiteSpace(c) && !char.IsControl(c) && !char.IsSurrogate(c)) chars.Add(c);
+            }
+
+            foreach (TMP_FontAsset font in new[] { theme.displayFont, theme.bodyFont, theme.bodyBoldFont })
+            {
+                Assert.IsNotNull(font, "theme font missing");
+                var staticChain = new List<HashSet<uint>> { CharacterSet(font) };
+                foreach (TMP_FontAsset fallback in font.fallbackFontAssetTable)
+                {
+                    if (fallback != null && fallback.atlasPopulationMode == AtlasPopulationMode.Static) staticChain.Add(CharacterSet(fallback));
+                }
+
+                var missing = new System.Text.StringBuilder();
+                foreach (uint c in chars)
+                {
+                    bool found = false;
+                    foreach (HashSet<uint> set in staticChain) { if (set.Contains(c)) { found = true; break; } }
+                    if (!found) missing.Append(char.ConvertFromUtf32((int)c)).Append(' ');
+                }
+                Assert.AreEqual(0, missing.Length, $"{font.name}: glyphs fall through to the dynamic fallback atlas: {missing}");
+            }
+        }
+
+        private static HashSet<uint> CharacterSet(TMP_FontAsset font)
+        {
+            var set = new HashSet<uint>();
+            foreach (TMP_Character c in font.characterTable) set.Add(c.unicode);
+            return set;
+        }
+
+        [Test]
         public void InlineIconSpriteAsset_ContainsCurrencyAndActionIcons()
         {
             UiTheme theme = LoadTheme();

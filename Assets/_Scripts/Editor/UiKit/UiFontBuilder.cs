@@ -9,7 +9,9 @@ namespace ProjectB.EditorScripts.UiKit
     /// <summary>
     /// Sprint 13.1 — builds the theme fonts (OFL, with Cyrillic) as static TMP SDF atlases and the TMP material presets:
     /// <b>Russo One</b> (display: titles, numbers, buttons) and <b>Rubik</b> Medium / Bold (body text).
-    /// Character set: ASCII + Latin-1 + Cyrillic (А–я, Ёё) + × → • … № and punctuation. LiberationSans stays as fallback.
+    /// Character set: ASCII + Latin-1 + Cyrillic (А–я, Ёё) + × → • … № and punctuation.
+    /// Glyphs the theme fonts lack (arrows → ← ↑ ↓, ≈, ʼ in Russo One) come from <b>UiSymbols SDF</b>, a small static
+    /// atlas baked from LiberationSans, so the dynamic LiberationSans fallback atlas is never touched at runtime.
     /// </summary>
     public static class UiFontBuilder
     {
@@ -26,6 +28,9 @@ namespace ProjectB.EditorScripts.UiKit
         public const string CARD_TITLE_MATERIAL = FONT_DIR + "/Rubik-Bold SDF - CardTitle.mat";
         public const string HEAVY_FLAT_MATERIAL = FONT_DIR + "/Rubik-Bold SDF - HeavyFlat.mat";
         public const string LIBERATION_PATH = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
+        public const string LIBERATION_TTF = "Assets/TextMesh Pro/Fonts/LiberationSans.ttf";
+        public const string SYMBOL_ASSET = FONT_DIR + "/UiSymbols SDF.asset";
+        public static readonly string[] ThemeFontAssets = { DISPLAY_ASSET, BODY_ASSET, BODY_BOLD_ASSET };
 
         private static readonly Color OutlineColor = new Color32(12, 10, 28, 255);
         public const float TITLE_OUTLINE = 0.30f;
@@ -57,13 +62,22 @@ namespace ProjectB.EditorScripts.UiKit
             return new List<uint>(set).ToArray();
         }
 
+        /// <summary>Glyphs missing from Russo One and/or Rubik that LiberationSans has (baked into <see cref="SYMBOL_ASSET"/>).</summary>
+        public static uint[] BuildSymbolCharacterSet()
+        {
+            var set = new SortedSet<uint>();
+            foreach (char c in "→←↑↓≈") set.Add(c);
+            set.Add(0x02BC); // ʼ — Ukrainian apostrophe, absent in Russo One
+            return new List<uint>(set).ToArray();
+        }
+
         [MenuItem("ProjectB/UI/Build Theme Fonts")]
         public static void BuildAll()
         {
-            TMP_FontAsset fallback = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(LIBERATION_PATH);
-            TMP_FontAsset display = BuildFont(DISPLAY_TTF, DISPLAY_ASSET, 72, 12, 2048, fallback);
-            TMP_FontAsset body = BuildFont(BODY_TTF, BODY_ASSET, 48, 7, 1024, fallback);
-            TMP_FontAsset bodyBold = BuildFont(BODY_BOLD_TTF, BODY_BOLD_ASSET, 72, 12, 2048, fallback);
+            List<TMP_FontAsset> fallbacks = BuildFallbackChain();
+            TMP_FontAsset display = BuildFont(DISPLAY_TTF, DISPLAY_ASSET, 72, 12, 2048, BuildCharacterSet(), fallbacks);
+            TMP_FontAsset body = BuildFont(BODY_TTF, BODY_ASSET, 48, 7, 1024, BuildCharacterSet(), fallbacks);
+            TMP_FontAsset bodyBold = BuildFont(BODY_BOLD_TTF, BODY_BOLD_ASSET, 72, 12, 2048, BuildCharacterSet(), fallbacks);
 
             if (display != null)
             {
@@ -91,7 +105,36 @@ namespace ProjectB.EditorScripts.UiKit
             AssetDatabase.SaveAssets();
         }
 
-        private static TMP_FontAsset BuildFont(string ttfPath, string assetPath, int samplingSize, int padding, int atlasSize, TMP_FontAsset fallback)
+        /// <summary>
+        /// Rebuilds only <see cref="SYMBOL_ASSET"/> and puts it first in the fallback chain of the existing theme fonts,
+        /// without regenerating their atlases.
+        /// </summary>
+        [MenuItem("ProjectB/UI/Build Symbol Fallback Font")]
+        public static void BuildSymbolFallback()
+        {
+            List<TMP_FontAsset> fallbacks = BuildFallbackChain();
+            foreach (string path in ThemeFontAssets)
+            {
+                var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(path);
+                if (font == null) continue;
+                font.fallbackFontAssetTable = new List<TMP_FontAsset>(fallbacks);
+                EditorUtility.SetDirty(font);
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Theme font fallbacks: baked symbols first, then LiberationSans for anything else.</summary>
+        private static List<TMP_FontAsset> BuildFallbackChain()
+        {
+            var chain = new List<TMP_FontAsset>();
+            TMP_FontAsset symbols = BuildFont(LIBERATION_TTF, SYMBOL_ASSET, 72, 12, 256, BuildSymbolCharacterSet(), null);
+            if (symbols != null) chain.Add(symbols);
+            TMP_FontAsset liberation = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(LIBERATION_PATH);
+            if (liberation != null) chain.Add(liberation);
+            return chain;
+        }
+
+        private static TMP_FontAsset BuildFont(string ttfPath, string assetPath, int samplingSize, int padding, int atlasSize, uint[] characters, List<TMP_FontAsset> fallbacks)
         {
             var font = AssetDatabase.LoadAssetAtPath<Font>(ttfPath);
             if (font == null)
@@ -110,7 +153,7 @@ namespace ProjectB.EditorScripts.UiKit
             string baseName = System.IO.Path.GetFileNameWithoutExtension(assetPath);
             asset.name = baseName;
 
-            asset.TryAddCharacters(BuildCharacterSet(), out uint[] missing);
+            asset.TryAddCharacters(characters, out uint[] missing);
             if (missing != null && missing.Length > 0)
             {
                 var sb = new System.Text.StringBuilder();
@@ -119,10 +162,7 @@ namespace ProjectB.EditorScripts.UiKit
             }
 
             asset.atlasPopulationMode = AtlasPopulationMode.Static;
-            if (fallback != null)
-            {
-                asset.fallbackFontAssetTable = new List<TMP_FontAsset> { fallback };
-            }
+            asset.fallbackFontAssetTable = fallbacks != null ? new List<TMP_FontAsset>(fallbacks) : new List<TMP_FontAsset>();
 
             Texture2D builtAtlas = asset.atlasTextures[0];
             builtAtlas.Apply(false, false);
