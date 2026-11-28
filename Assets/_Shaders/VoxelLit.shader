@@ -121,6 +121,7 @@ Shader "ProjectB/VoxelLit"
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
@@ -218,12 +219,22 @@ Shader "ProjectB/VoxelLit"
 
                 #ifdef _ADDITIONAL_LIGHTS
                 uint additionalCount = GetAdditionalLightsCount();
-                for (uint i = 0u; i < additionalCount; ++i)
+                #if USE_CLUSTER_LIGHT_LOOP
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                [loop] for (uint dirLightIndex = 0u; dirLightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); ++dirLightIndex)
                 {
-                    Light addLight = GetAdditionalLight(i, input.positionWS);
+                    Light addLight = GetAdditionalLight(dirLightIndex, input.positionWS);
                     half addNdotL = saturate(dot(normalWS, addLight.direction));
                     directDiffuse += addLight.color * (addNdotL * addLight.distanceAttenuation * addLight.shadowAttenuation);
                 }
+                #endif
+                LIGHT_LOOP_BEGIN(additionalCount)
+                    Light addLight = GetAdditionalLight(lightIndex, input.positionWS);
+                    half addNdotL = saturate(dot(normalWS, addLight.direction));
+                    directDiffuse += addLight.color * (addNdotL * addLight.distanceAttenuation * addLight.shadowAttenuation);
+                LIGHT_LOOP_END
                 #endif
 
                 half3 ambient = SampleSHPixel(input.vertexSH, normalWS) * ao;
