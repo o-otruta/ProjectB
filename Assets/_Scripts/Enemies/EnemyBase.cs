@@ -1,5 +1,7 @@
 using UnityEngine;
 using UnityEngine.Pool;
+using UnityEngine.Rendering;
+using ProjectB.Arena;
 using ProjectB.Combat;
 using ProjectB.Core;
 using ProjectB.Data.Enemies;
@@ -13,6 +15,7 @@ namespace ProjectB.Enemies
 
         // Кэш id источника урона по герою (Object.name аллоцирует строку на каждом вызове).
         private string heroDamageSourceId = "EnemyContact";
+        private EnemyData damageSourceData;
         protected string HeroDamageSourceId => heroDamageSourceId;
 
         // Rigidbody цели (героя) — для упреждающей стрельбы и прыжков боссов. Кэшируется в Initialize.
@@ -151,6 +154,13 @@ namespace ProjectB.Enemies
         private static int cachedEnemyMask = -1;
 
         private Renderer[] enemyRenderers;
+        private Renderer[] shadowRenderers;
+        private ArenaGenerator arenaGenerator;
+        internal uint SpawnGeneration { get; private set; }
+        internal bool CastsRealShadow => IsBoss || isElite || isMiniBoss || (enemyData != null && enemyData.castRealShadow);
+        protected ObstacleGrid MovementObstacleGrid => arenaGenerator != null ? arenaGenerator.ObstacleGrid : null;
+
+        internal void SetArenaGenerator(ArenaGenerator arena) => arenaGenerator = arena;
         private MaterialPropertyBlock propBlock;
         private float healGlowTimer;
         private float healGlowDuration = HEAL_GLOW_DURATION;
@@ -272,7 +282,11 @@ namespace ProjectB.Enemies
             OnDied = null;
             ResetTransientStates();
             enemyData = data;
-            heroDamageSourceId = data != null ? data.name : "EnemyContact";
+            if (!ReferenceEquals(data, damageSourceData))
+            {
+                damageSourceData = data;
+                heroDamageSourceId = data != null ? data.name : "EnemyContact";
+            }
             if (!ReferenceEquals(heroTarget, target) || targetBody == null)
             {
                 targetBody = null;
@@ -306,6 +320,7 @@ namespace ProjectB.Enemies
                 currentDamage = Mathf.Max(1, Mathf.RoundToInt(enemyData.contactDamage * effectiveDmgMult));
             }
             isAlive = true;
+            SpawnGeneration++;
             lastDamageTime = 0f;
             slowFactor = 1f;
             slowTimer = 0f;
@@ -313,14 +328,7 @@ namespace ProjectB.Enemies
             nextCheckTime = 0f;
             targetDamageable = target != null ? target.GetComponent<IDamageable>() : null;
 
-            if (enemyRenderers == null)
-            {
-                CacheEnemyRenderers();
-            }
-            if (propBlock == null)
-            {
-                propBlock = new MaterialPropertyBlock();
-            }
+            CacheVisuals();
 
             isElite = false;
             eliteArchetype = EliteArchetype.None;
@@ -341,7 +349,28 @@ namespace ProjectB.Enemies
             shardRewardMultiplier = 1;
             isSummoned = false;
 
+            SetShadowCasting(CastsRealShadow);
             ClearTint();
+        }
+
+        internal void CacheVisuals()
+        {
+            if (enemyRenderers != null) return;
+            CacheEnemyRenderers();
+            var visuals = transform.Find("Visuals");
+            shadowRenderers = visuals != null ? visuals.GetComponentsInChildren<Renderer>(true) : enemyRenderers;
+            propBlock = new MaterialPropertyBlock();
+        }
+
+        private void SetShadowCasting(bool castRealShadow)
+        {
+            if (shadowRenderers == null) return;
+            var mode = castRealShadow ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            for (int i = 0; i < shadowRenderers.Length; i++)
+            {
+                var renderer = shadowRenderers[i];
+                if (renderer != null && renderer.shadowCastingMode != mode) renderer.shadowCastingMode = mode;
+            }
         }
 
         private void CacheEnemyRenderers()
@@ -441,6 +470,7 @@ namespace ProjectB.Enemies
             CaptureBaseScale();
             isElite = true;
             eliteArchetype = archetype;
+            SetShadowCasting(true);
 
             currentDamageMultiplier *= damageMultiplier;
             maxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * hpMultiplier));
@@ -492,6 +522,7 @@ namespace ProjectB.Enemies
             if (isMiniBoss || IsBoss || !isAlive) return;
             CaptureBaseScale();
             isMiniBoss = true;
+            SetShadowCasting(true);
 
             currentDamageMultiplier *= damageMultiplier;
             maxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * hpMultiplier));
@@ -622,27 +653,27 @@ namespace ProjectB.Enemies
 
         public void SimulateFrameTick()
         {
-            Update();
+            Tick(Time.deltaTime);
         }
 
-        protected virtual void Update()
+        public virtual void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
-            UpdateHitFlash();
-            UpdateHealGlow();
-            UpdateFreezeAndTaunt(Time.deltaTime);
-            UpdateSlowTimer();
-            UpdateSpeedBuffTimer();
+            UpdateHitFlash(deltaTime);
+            UpdateHealGlow(deltaTime);
+            UpdateFreezeAndTaunt(deltaTime);
+            UpdateSlowTimer(deltaTime);
+            UpdateSpeedBuffTimer(deltaTime);
             UpdateEliteAura();
             if (IsTargetDead()) return;
             UpdateMovement();
             UpdateAttack();
         }
 
-        private void UpdateHitFlash()
+        private void UpdateHitFlash(float deltaTime)
         {
             if (hitFlashTimer <= 0f) return;
-            hitFlashTimer -= Time.deltaTime;
+            hitFlashTimer -= deltaTime;
             if (hitFlashTimer <= 0f)
             {
                 hitFlashTimer = 0f;
@@ -681,10 +712,10 @@ namespace ProjectB.Enemies
             return healGlowRampUp ? 1f - t : t;
         }
 
-        private void UpdateHealGlow()
+        private void UpdateHealGlow(float deltaTime)
         {
             if (healGlowTimer <= 0f) return;
-            healGlowTimer -= Time.deltaTime;
+            healGlowTimer -= deltaTime;
             if (healGlowTimer <= 0f)
             {
                 healGlowTimer = 0f;
@@ -698,11 +729,11 @@ namespace ProjectB.Enemies
             ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION) : 0f);
         }
 
-        private void UpdateSlowTimer()
+        private void UpdateSlowTimer(float deltaTime)
         {
             if (slowTimer > 0f)
             {
-                slowTimer -= Time.deltaTime;
+                slowTimer -= deltaTime;
                 if (slowTimer <= 0f)
                 {
                     slowTimer = 0f;
@@ -711,11 +742,11 @@ namespace ProjectB.Enemies
             }
         }
 
-        private void UpdateSpeedBuffTimer()
+        private void UpdateSpeedBuffTimer(float deltaTime)
         {
             if (externalHasteTimer > 0f)
             {
-                externalHasteTimer -= Time.deltaTime;
+                externalHasteTimer -= deltaTime;
                 if (externalHasteTimer <= 0f)
                 {
                     externalHasteTimer = 0f;
@@ -787,55 +818,42 @@ namespace ProjectB.Enemies
 
         protected virtual void UpdateMovement()
         {
-            // Простой steering к герою в плоскости XZ
-            Vector3 direction = (target.position - transform.position);
-            direction.y = 0;
-            float distSqr = direction.sqrMagnitude;
-            
-            if (distSqr > 0.01f)
+            var enemyTransform = transform;
+            Vector3 position = enemyTransform.position;
+            Vector3 direction = target.position - position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude <= 0.01f) return;
+            direction.Normalize();
+
+            ObstacleGrid grid = MovementObstacleGrid;
+            Vector3 currentEscapeDirection = Vector3.zero;
+            bool escaping = grid != null && grid.TryGetEscapeDirection(position, out currentEscapeDirection);
+            if (escaping)
             {
-                direction.Normalize();
-                
-                // Оптимизация: проверяем препятствия не каждый кадр, а раз в 0.1с
-                // Рассинхронизация по времени (Random) размазывает нагрузку по кадрам
-                if (Time.time >= nextCheckTime)
+                currentMoveDir = currentEscapeDirection;
+                nextCheckTime = 0f;
+            }
+            else if (Time.time >= nextCheckTime)
+            {
+                nextCheckTime = Time.time + 0.1f + Random.Range(0f, 0.05f);
+                currentMoveDir = direction;
+                if (grid != null)
                 {
-                    nextCheckTime = Time.time + 0.1f + Random.Range(0f, 0.05f);
-                    currentMoveDir = direction;
-                    
-                    // SphereCast чуть выше земли, чтобы не цеплять пол
-                    Vector3 rayStart = transform.position + Vector3.up * 0.5f;
-                    // Проверяем только слой Obstacles (там где стены), игнорируем других врагов
-                    int obstacleMask = ObstacleMask; 
-                    
-                    if (Physics.SphereCast(rayStart, 0.4f, direction, out RaycastHit hit, 0.7f, obstacleMask))
-                    {
-                        // Игнорируем самого героя, чтобы враги не пытались его "обогнуть" как стену
-                        if (!hit.transform.IsChildOf(target))
-                        {
-                            // Проецируем вектор движения на плоскость стены (скольжение)
-                            currentMoveDir = Vector3.ProjectOnPlane(direction, hit.normal).normalized;
-                            
-                            // Если уперлись строго перпендикулярно, толкаем в сторону
-                            if (currentMoveDir.sqrMagnitude < 0.01f)
-                            {
-                                currentMoveDir = Vector3.Cross(hit.normal, Vector3.up).normalized;
-                            }
-                        }
-                    }
+                    grid.TrySlide(position, direction, 0.7f, out currentMoveDir);
                 }
-
-                float step = ClampStepToHeroBody(transform.position, currentMoveDir, EffectiveMoveSpeed * Time.deltaTime);
-                if (step > 0f)
+                else if (Physics.SphereCast(position + Vector3.up * 0.5f, 0.4f, direction, out RaycastHit hit, 0.7f, ObstacleMask)
+                         && !hit.transform.IsChildOf(target))
                 {
-                    transform.position += currentMoveDir * step;
-                }
-
-                if (currentMoveDir.sqrMagnitude > 0.01f)
-                {
-                    transform.rotation = Quaternion.LookRotation(currentMoveDir);
+                    currentMoveDir = Vector3.ProjectOnPlane(direction, hit.normal).normalized;
+                    if (currentMoveDir.sqrMagnitude < 0.01f)
+                        currentMoveDir = Vector3.Cross(hit.normal, Vector3.up).normalized;
                 }
             }
+
+            float step = ClampStepToHeroBody(position, currentMoveDir, EffectiveMoveSpeed * Time.deltaTime);
+            if (grid != null && !escaping) step = grid.ClampStep(position, currentMoveDir, step);
+            if (step > 0f) enemyTransform.position = position + currentMoveDir * step;
+            if (currentMoveDir.sqrMagnitude > 0.01f) enemyTransform.rotation = Quaternion.LookRotation(currentMoveDir);
         }
 
         protected virtual void UpdateAttack()
@@ -1024,6 +1042,7 @@ namespace ProjectB.Enemies
 
         protected void ReturnToPool()
         {
+            if (isElite || isMiniBoss) SetShadowCasting(IsBoss || (enemyData != null && enemyData.castRealShadow));
             if (pool != null)
             {
                 pool.Release(this);

@@ -169,11 +169,11 @@ namespace ProjectB.Enemies
 
         private float hitFlashTimerFallback() => IsHitFlashing ? 1f : 0f;
 
-        protected override void Update()
+        public override void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
             isMoving = false;
-            base.Update();
+            base.Tick(deltaTime);
 
             if (IsTargetDead())
             {

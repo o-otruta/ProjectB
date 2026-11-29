@@ -32,6 +32,58 @@ namespace ProjectB.Tests.EditMode
         private bool hadOriginalSave;
         private string originalSaveJson;
 
+        [Test]
+        public void ObstacleGrid_SweepsThroughIntermediateCellsAndSlidesAroundObstacle()
+        {
+            var obstacle = Track(new GameObject("Grid test obstacle"));
+            obstacle.layer = LayerMask.NameToLayer("Obstacles");
+            obstacle.transform.position = new Vector3(0.25f, 0.5f, 0.25f);
+            var box = obstacle.AddComponent<BoxCollider>();
+            box.size = new Vector3(0.5f, 1f, 1.5f);
+            var grid = ObstacleGrid.Bake(20f, 1f, 0.35f, new[] { obstacle }, 1 << obstacle.layer);
+
+            Vector3 start = new Vector3(-2f, 0f, 0.25f);
+            float step = grid.ClampStep(start, Vector3.right, 5f);
+            Assert.That(step, Is.InRange(1f, 2f));
+            Vector3 edge = start + Vector3.right * step;
+            Assert.That(grid.IsBlocked(edge), Is.False);
+            Assert.That(grid.IsBlocked(obstacle.transform.position), Is.True);
+            Assert.That(grid.TrySlide(edge, Vector3.right, 0.7f, out Vector3 slide), Is.True);
+            Assert.That(Mathf.Abs(slide.z), Is.GreaterThan(0.5f));
+            Assert.That(grid.ClampStep(edge, slide, 0.5f), Is.EqualTo(0.5f));
+            Assert.That(grid.ClampStep(new Vector3(9.75f, 0f, 0f), Vector3.right, 2f), Is.LessThan(0.25f));
+        }
+
+        [Test]
+        public void EnemyShadowMode_ChangesForPromotionsAndResetsOnDespawn()
+        {
+            var data = Track(ScriptableObject.CreateInstance<EnemyData>());
+            var root = Track(new GameObject("Shadow test enemy", typeof(EnemyBase)));
+            var visuals = new GameObject("Visuals", typeof(MeshRenderer));
+            visuals.transform.SetParent(root.transform);
+            var renderer = visuals.GetComponent<MeshRenderer>();
+            var enemy = root.GetComponent<EnemyBase>();
+
+            enemy.Initialize(data, null, null, null);
+            Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
+            enemy.MakeElite();
+            Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.On));
+            enemy.Despawn();
+            Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
+
+            root.SetActive(true);
+            enemy.Initialize(data, null, null, null);
+            enemy.MakeMiniBoss(displayName: "Test");
+            Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.On));
+            enemy.Despawn();
+            Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.Off));
+
+            data.castRealShadow = true;
+            root.SetActive(true);
+            enemy.Initialize(data, null, null, null);
+            Assert.That(renderer.shadowCastingMode, Is.EqualTo(ShadowCastingMode.On));
+        }
+
         [SetUp]
         public void SetUp()
         {

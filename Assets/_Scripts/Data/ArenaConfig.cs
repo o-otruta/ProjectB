@@ -25,6 +25,15 @@ namespace ProjectB.Data
         [Tooltip("Radius around the center (0,0) where no obstacles will spawn")]
         public float SafeZoneRadius = 5f;
 
+        [Header("Enemy Obstacle Grid")]
+        [Min(0.1f)] public float EnemyObstacleCellSize = 1f;
+        [Min(0f)] public float EnemyObstacleClearance = 0.35f;
+
+        [Header("Enemy Blob Shadows")]
+        public Material EnemyBlobShadowMaterial;
+        [Min(0f)] public float EnemyBlobRadiusMultiplier = 1.45f;
+        [Min(0f)] public float EnemyBlobGroundOffset = 0.025f;
+
         [Header("Obstacle Placement")]
         [Min(0f)]
         [Tooltip("Extra radial clearance around each obstacle collider to prevent overlaps")]

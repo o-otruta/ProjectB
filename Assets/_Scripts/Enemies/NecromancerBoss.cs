@@ -57,11 +57,11 @@ namespace ProjectB.Enemies
             nextTeleportTime = Time.time + (data != null ? data.teleportCooldown : 7f);
         }
 
-        protected override void Update()
+        public override void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
             isMoving = false;
-            base.Update();
+            base.Tick(deltaTime);
 
             if (IsTargetDead())
             {

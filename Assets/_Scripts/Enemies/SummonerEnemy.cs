@@ -82,11 +82,11 @@ namespace ProjectB.Enemies
             EnsureHealerMarker();
         }
 
-        protected override void Update()
+        public override void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
             isMoving = false;
-            base.Update();
+            base.Tick(deltaTime);
 
             if (IsTargetDead())
             {
@@ -301,17 +301,18 @@ namespace ProjectB.Enemies
             else if (distSq < retreat * retreat && distSq > 0.001f)
             {
                 Vector3 awayDir = -toHero.normalized;
-                if (ObstacleMask == 0 || !Physics.SphereCast(
-                    transform.position + Vector3.up * 0.5f,
-                    0.4f,
-                    awayDir,
-                    out _,
-                    0.85f,
-                    ObstacleMask,
-                    QueryTriggerInteraction.Ignore))
+                Vector3 position = transform.position;
+                var grid = MovementObstacleGrid;
+                bool hasRoom = grid != null
+                    ? grid.ClampStep(position, awayDir, 0.85f) >= 0.85f
+                    : ObstacleMask == 0 || !Physics.SphereCast(position + Vector3.up * 0.5f,
+                        0.4f, awayDir, out _, 0.85f, ObstacleMask, QueryTriggerInteraction.Ignore);
+                if (hasRoom)
                 {
                     isMoving = true;
-                    transform.position += awayDir * (EffectiveMoveSpeed * 0.85f * Time.deltaTime);
+                    float step = EffectiveMoveSpeed * 0.85f * Time.deltaTime;
+                    if (grid != null) step = grid.ClampStep(position, awayDir, step);
+                    transform.position = position + awayDir * step;
                 }
                 transform.rotation = Quaternion.LookRotation(toHero.normalized);
             }

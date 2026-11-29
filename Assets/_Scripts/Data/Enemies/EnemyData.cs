@@ -44,6 +44,9 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Visual model prefab for this enemy")]
         public GameObject modelPrefab;
 
+        [Tooltip("Cast a realtime shadow even without an elite or mini-boss promotion.")]
+        public bool castRealShadow;
+
         [Header("UI")]
         [Tooltip("64x64 voxel collection icon")]
         public Sprite icon;

@@ -52,6 +52,7 @@ namespace ProjectB.Arena
 
         public int CurrentSeed { get; private set; }
         public ArenaConfig Config => _config;
+        public ObstacleGrid ObstacleGrid { get; private set; }
         public float ArenaSize => _config != null ? _config.ArenaSize : 100f;
         public IReadOnlyList<ExplosiveBarrel> SpawnedBarrels => _spawnedBarrels;
         public IReadOnlyList<GameObject> SpawnedObstacles => _spawnedObstacles;
@@ -164,12 +165,15 @@ namespace ProjectB.Arena
             GenerateFloor();
             GenerateBoundaries();
             GenerateObstacles();
+            ObstacleGrid = ObstacleGrid.Bake(_config.ArenaSize, _config.EnemyObstacleCellSize,
+                _config.EnemyObstacleClearance, _spawnedObstacles, LayerMask.GetMask("Obstacles"));
             GenerateDecorations();
             GenerateInteractables();
         }
 
         public void ClearArena()
         {
+            ObstacleGrid = null;
             _spawnedBarrels.Clear();
             _spawnedObstacles.Clear();
             ActiveShrine = null;
@@ -185,6 +189,8 @@ namespace ProjectB.Arena
                 var child = transform.GetChild(i);
                 if (Application.isPlaying)
                 {
+                    // Remove colliders before a same-frame arena regeneration.
+                    child.gameObject.SetActive(false);
                     Destroy(child.gameObject);
                 }
                 else

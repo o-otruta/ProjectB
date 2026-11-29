@@ -38,7 +38,9 @@ namespace ProjectB.Enemies
         private Transform enemyContainer;
         private Dictionary<EnemyData, IObjectPool<EnemyBase>> enemyPools;
         private Dictionary<BossData, IObjectPool<EnemyBase>> bossPools;
-        private readonly HashSet<EnemyBase> activeEnemies = new HashSet<EnemyBase>(256);
+        private readonly HashSet<EnemyBase> activeEnemies = new HashSet<EnemyBase>(300);
+        private bool hasScopedEnemyTick;
+        private EnemyTickSystem fallbackEnemyTick;
         private readonly List<EnemyBase> enemyIterationBuffer = new List<EnemyBase>(256);
         private readonly EnemySeparationSystem separationSystem = new EnemySeparationSystem();
         private System.Action<EnemyBase> cachedEnemyDiedHandler;
@@ -68,6 +70,7 @@ namespace ProjectB.Enemies
         private WaitForSeconds maxWaveDurationWait;
         private WaitForSeconds[] ftueSpawnDelayWaits;
         private int obstacleMask;
+        private bool obstacleMaskInitialized;
         private int separationFrameCounter;
 
         private int currentWave = 1;
@@ -214,9 +217,21 @@ namespace ProjectB.Enemies
             startWaveDelayCoroutine = StartCoroutine(StartWaveDelay());
         }
 
+        internal HashSet<EnemyBase>.Enumerator GetActiveEnemyEnumerator() => activeEnemies.GetEnumerator();
+
+        internal void UseScopedEnemyTick() => hasScopedEnemyTick = true;
+
         private void Update()
         {
-            if (Time.deltaTime <= 0f || activeEnemies.Count < 2) return;
+            // Standalone managers (including tests) can run without a game lifetime scope.
+            if (hasScopedEnemyTick || activeEnemies.Count == 0) return;
+            fallbackEnemyTick ??= new EnemyTickSystem(this);
+            fallbackEnemyTick.Tick();
+        }
+
+        internal void TickSeparation(float deltaTime)
+        {
+            if (deltaTime <= 0f || activeEnemies.Count < 2) return;
 
             separationFrameCounter++;
             if ((separationFrameCounter & 1) != 0) return;
@@ -245,7 +260,7 @@ namespace ProjectB.Enemies
                 separationSystem.ClearHeroBody();
             }
 
-            return separationSystem.Step(activeEnemies, obstacleMask, maxCoord);
+            return separationSystem.Step(activeEnemies, obstacleMask, maxCoord, obstacleGrid: arenaGenerator != null ? arenaGenerator.ObstacleGrid : null);
         }
 
         public void EnsurePoolsInitialized()
@@ -283,7 +298,12 @@ namespace ProjectB.Enemies
                 }
             }
 
-            obstacleMask = LayerMask.GetMask("Obstacles");
+            if (!obstacleMaskInitialized)
+            {
+                int obstacleLayer = LayerMask.NameToLayer("Obstacles");
+                obstacleMask = obstacleLayer >= 0 ? 1 << obstacleLayer : 0;
+                obstacleMaskInitialized = true;
+            }
 
             if (enemyContainer == null)
             {
@@ -428,6 +448,8 @@ namespace ProjectB.Enemies
                 }
                 enemy = go.AddComponent<EnemyBase>();
             }
+            enemy.SetArenaGenerator(arenaGenerator);
+            enemy.CacheVisuals();
             return enemy;
         }
 

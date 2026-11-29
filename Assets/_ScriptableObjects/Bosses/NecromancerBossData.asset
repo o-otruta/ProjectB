@@ -21,6 +21,7 @@ MonoBehaviour:
   coinDropChance: 1
   coinDrop: 4
   modelPrefab: {fileID: 8326442926150290279, guid: ce3884d45f6b4b8499ce8e6f8031d4b5, type: 3}
+  castRealShadow: 1
   icon: {fileID: 0}
   bossId: necromancer
   bossDisplayName: Necromancer

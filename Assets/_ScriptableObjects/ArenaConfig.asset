@@ -25,6 +25,11 @@ MonoBehaviour:
   MinObstacles: 180
   MaxObstacles: 190
   SafeZoneRadius: 5
+  EnemyObstacleCellSize: 1
+  EnemyObstacleClearance: 0.35
+  EnemyBlobShadowMaterial: {fileID: 2100000, guid: 97017250ee8741b18c05a5423f701cd4, type: 2}
+  EnemyBlobRadiusMultiplier: 1.45
+  EnemyBlobGroundOffset: 0.025
   ObstacleClearancePadding: 1
   DecorationPrefabs:
   - {fileID: 919132149155446097, guid: 462483952238ce544a35dc84bee3c054, type: 3}

@@ -110,11 +110,11 @@ namespace ProjectB.Enemies
             HideAllFrostVisuals();
         }
 
-        protected override void Update()
+        public override void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
             isMoving = false;
-            base.Update();
+            base.Tick(deltaTime);
 
             if (IsTargetDead())
             {

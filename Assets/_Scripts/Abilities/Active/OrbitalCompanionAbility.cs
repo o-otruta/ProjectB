@@ -209,6 +209,7 @@ namespace ProjectB.Abilities
                 else
                 {
                     obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    obj.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                     obj.transform.SetParent(transform);
                     var col = obj.GetComponent<Collider>();
                     if (col != null)

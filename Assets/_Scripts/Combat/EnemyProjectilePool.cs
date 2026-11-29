@@ -125,6 +125,7 @@ namespace ProjectB.Combat
             else
             {
                 go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                go.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 go.transform.SetParent(_rootContainer);
                 go.transform.localScale = Vector3.one * 0.25f;
 

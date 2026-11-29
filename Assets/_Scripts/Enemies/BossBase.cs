@@ -81,10 +81,10 @@ namespace ProjectB.Enemies
             eventBus?.Publish(new BossSpawnedEvent(BossId, displayName, currentHp, maxHp, isMiniBoss));
         }
 
-        protected override void Update()
+        public override void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
-            base.Update();
+            base.Tick(deltaTime);
 
             if (!IsTargetDead())
             {

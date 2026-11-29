@@ -151,7 +151,11 @@ namespace ProjectB.Abilities
             body.transform.localScale = new Vector3(0.7f, 0.95f, 0.16f);
             SafeDestroy(body.GetComponent<Collider>());
             var bodyMr = body.GetComponent<MeshRenderer>();
-            if (bodyMr != null && shieldMat != null) bodyMr.sharedMaterial = shieldMat;
+            if (bodyMr != null)
+            {
+                bodyMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (shieldMat != null) bodyMr.sharedMaterial = shieldMat;
+            }
 
             var boss = GameObject.CreatePrimitive(PrimitiveType.Cube);
             boss.transform.SetParent(root.transform, false);
@@ -159,7 +163,11 @@ namespace ProjectB.Abilities
             boss.transform.localScale = new Vector3(0.3f, 0.35f, 0.12f);
             SafeDestroy(boss.GetComponent<Collider>());
             var bossMr = boss.GetComponent<MeshRenderer>();
-            if (bossMr != null && shieldMat != null) bossMr.sharedMaterial = shieldMat;
+            if (bossMr != null)
+            {
+                bossMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                if (shieldMat != null) bossMr.sharedMaterial = shieldMat;
+            }
 
             return root;
         }

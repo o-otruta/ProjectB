@@ -112,9 +112,10 @@ namespace ProjectB.Abilities
                 var col = obj.GetComponent<Collider>();
                 if (col != null) SafeDestroy(col);
                 var mr = obj.GetComponent<MeshRenderer>();
-                if (mr != null && FlaskData != null && FlaskData.puddleMaterial != null)
+                if (mr != null)
                 {
-                    mr.sharedMaterial = FlaskData.puddleMaterial;
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    if (FlaskData != null && FlaskData.puddleMaterial != null) mr.sharedMaterial = FlaskData.puddleMaterial;
                 }
             }
 

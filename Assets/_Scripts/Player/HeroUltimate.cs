@@ -611,6 +611,7 @@ namespace ProjectB.Player
                     else
                     {
                         boltGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        boltGo.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         boltGo.name = $"SoulBolt_{i}";
                         boltGo.transform.localScale = Vector3.one * 0.35f;
                         var col = boltGo.GetComponent<Collider>();

@@ -59,6 +59,7 @@ namespace ProjectB.Abilities
                     else
                     {
                         obj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                        obj.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         obj.transform.SetParent(turretContainer);
                         obj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
                         var col = obj.GetComponent<CapsuleCollider>();

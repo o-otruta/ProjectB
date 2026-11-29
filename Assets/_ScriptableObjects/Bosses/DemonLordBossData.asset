@@ -21,6 +21,7 @@ MonoBehaviour:
   coinDropChance: 1
   coinDrop: 7
   modelPrefab: {fileID: 5060843028107403187, guid: c13e3352d678bb246ad3749e1e4d6863, type: 3}
+  castRealShadow: 1
   icon: {fileID: 0}
   bossId: demon_lord
   bossDisplayName: Demon Lord

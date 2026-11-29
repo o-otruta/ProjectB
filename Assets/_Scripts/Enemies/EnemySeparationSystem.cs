@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using ProjectB.Arena;
 
 namespace ProjectB.Enemies
 {
@@ -56,7 +57,8 @@ namespace ProjectB.Enemies
             float maxArenaCoord = 0f,
             float separationRadius = DEFAULT_SEPARATION_RADIUS,
             float separationStrength = 0.45f,
-            float maxPushPerStep = 0.4f)
+            float maxPushPerStep = 0.4f,
+            ObstacleGrid obstacleGrid = null)
         {
             if (activeEnemies == null || activeEnemies.Count < 2 || separationRadius <= 0f)
             {
@@ -75,7 +77,7 @@ namespace ProjectB.Enemies
                 count++;
             }
 
-            return SolveAndApply(count, obstacleMask, maxArenaCoord, separationRadius, separationStrength, maxPushPerStep);
+            return SolveAndApply(count, obstacleMask, maxArenaCoord, separationRadius, separationStrength, maxPushPerStep, obstacleGrid);
         }
 
         public int Step(
@@ -84,7 +86,8 @@ namespace ProjectB.Enemies
             float maxArenaCoord = 0f,
             float separationRadius = DEFAULT_SEPARATION_RADIUS,
             float separationStrength = 0.45f,
-            float maxPushPerStep = 0.4f)
+            float maxPushPerStep = 0.4f,
+            ObstacleGrid obstacleGrid = null)
         {
             if (activeEnemies == null || activeEnemies.Count < 2 || separationRadius <= 0f)
             {
@@ -105,7 +108,7 @@ namespace ProjectB.Enemies
                 count++;
             }
 
-            return SolveAndApply(count, obstacleMask, maxArenaCoord, separationRadius, separationStrength, maxPushPerStep);
+            return SolveAndApply(count, obstacleMask, maxArenaCoord, separationRadius, separationStrength, maxPushPerStep, obstacleGrid);
         }
 
         private int SolveAndApply(
@@ -114,7 +117,8 @@ namespace ProjectB.Enemies
             float maxArenaCoord,
             float separationRadius,
             float separationStrength,
-            float maxPushPerStep)
+            float maxPushPerStep,
+            ObstacleGrid obstacleGrid)
         {
             if (count < 2)
             {
@@ -245,7 +249,12 @@ namespace ProjectB.Enemies
                 }
 
                 Vector3 currentPos = positions[i];
-                if (obstacleMask != 0)
+                if (obstacleGrid != null)
+                {
+                    mag = obstacleGrid.ClampStep(currentPos, pushDir, mag, 0.15f);
+                    if (mag <= 0.0001f) continue;
+                }
+                else if (obstacleMask != 0)
                 {
                     Vector3 castOrigin = new Vector3(currentPos.x, currentPos.y + 0.5f, currentPos.z);
                     if (Physics.SphereCast(

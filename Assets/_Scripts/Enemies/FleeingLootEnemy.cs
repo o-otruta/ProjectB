@@ -74,7 +74,8 @@ namespace ProjectB.Enemies
         {
             if (target == null) return;
 
-            Vector3 away = transform.position - target.position;
+            Vector3 position = transform.position;
+            Vector3 away = position - target.position;
             away.y = 0f;
             float dist = away.magnitude;
             Vector3 fleeDir = dist > 0.001f ? away / dist : transform.forward;
@@ -85,8 +86,21 @@ namespace ProjectB.Enemies
                 ? (fleeDir * 0.35f + tangent * 0.65f).normalized
                 : (fleeDir * 0.85f + tangent * 0.15f).normalized;
 
-            if (ObstacleMask != 0 && Physics.SphereCast(
-                transform.position + Vector3.up * 0.5f,
+            var grid = MovementObstacleGrid;
+            bool escaping = false;
+            if (grid != null)
+            {
+                escaping = grid.TryGetEscapeDirection(position, out Vector3 escapeDirection);
+                if (escaping)
+                    desiredDir = escapeDirection;
+                else if (grid.TrySlide(position, desiredDir, 1f, out Vector3 slide))
+                {
+                    if (Mathf.Abs(Vector3.Dot(slide, desiredDir)) < 0.1f) orbitDirectionSign = -orbitDirectionSign;
+                    desiredDir = slide;
+                }
+            }
+            else if (ObstacleMask != 0 && Physics.SphereCast(
+                position + Vector3.up * 0.5f,
                 0.45f,
                 desiredDir,
                 out RaycastHit hit,
@@ -104,7 +118,9 @@ namespace ProjectB.Enemies
                 desiredDir = slide.normalized;
             }
 
-            Vector3 nextPos = transform.position + desiredDir * (EffectiveMoveSpeed * Time.deltaTime);
+            float step = EffectiveMoveSpeed * Time.deltaTime;
+            if (grid != null && !escaping) step = grid.ClampStep(position, desiredDir, step);
+            Vector3 nextPos = position + desiredDir * step;
             float bound = Mathf.Max(8f, arenaMaxCoord);
             if (Mathf.Abs(nextPos.x) >= bound || Mathf.Abs(nextPos.z) >= bound)
             {

@@ -47,6 +47,7 @@ namespace ProjectB.Abilities
             else
             {
                 obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                obj.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 obj.transform.SetParent(projectileContainer);
                 obj.transform.localScale = Vector3.one * 0.5f;
                 var col = obj.GetComponent<Collider>();
