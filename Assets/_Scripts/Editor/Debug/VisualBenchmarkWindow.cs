@@ -32,6 +32,7 @@ namespace ProjectB.EditorScripts
         public float measureSeconds = 4f;
         public float naturalSettleSeconds = 12f;
         public bool captureScreenshots = true;
+        public bool captureDamageNumberModes = true;
         public bool exitPlayModeWhenDone = true;
         public string bossAssetPath = "Assets/_ScriptableObjects/Bosses/DemonLordBossData.asset";
 
@@ -155,6 +156,7 @@ namespace ProjectB.EditorScripts
                 MeasureSeconds = Mathf.Max(1f, o.measureSeconds),
                 NaturalSettleSeconds = Mathf.Max(2f, o.naturalSettleSeconds),
                 CaptureScreenshots = o.captureScreenshots,
+                CaptureDamageNumberModes = o.captureDamageNumberModes,
                 OutputDirectory = o.ResolveOutputDirectory(),
                 Label = o.label,
                 RingEnemy = LoadEnemy("SkeletonData"),
@@ -260,6 +262,9 @@ namespace ProjectB.EditorScripts
             }
             options.portrait = EditorGUILayout.ToggleLeft("Portrait 1080×1920", options.portrait);
             options.captureScreenshots = EditorGUILayout.ToggleLeft("Save PNG captures", options.captureScreenshots);
+            options.captureDamageNumberModes = EditorGUILayout.ToggleLeft(
+                new GUIContent("Damage numbers: Full / Compact / Off", "Extra shots at the first FOV, one folder per mode (decision D5)"),
+                options.captureDamageNumberModes);
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Timing (game seconds)", EditorStyles.boldLabel);

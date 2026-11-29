@@ -494,6 +494,15 @@ namespace ProjectB.Meta
             CommitChange(saveImmediately);
         }
 
+        /// <summary>Sprint 19.3: режим цифр урона (0 = Full, 1 = Compact, 2 = Off).</summary>
+        public void SetDamageNumberMode(int mode, bool saveImmediately = true)
+        {
+            if (Data == null) return;
+            if (Data.damageNumberMode == mode) return;
+            Data.damageNumberMode = mode;
+            CommitChange(saveImmediately);
+        }
+
         public int GetBonusActiveSlots() => Data != null ? Mathf.Max(0, Data.bonusActiveSlots) : 0;
         public int GetBonusPassiveSlots() => Data != null ? Mathf.Max(0, Data.bonusPassiveSlots) : 0;
 

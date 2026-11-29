@@ -50,6 +50,8 @@ namespace ProjectB.Meta
         public float musicVolume = 1f;
         public float sfxVolume = 1f;
         public string languageCode = "";
+        // Sprint 19.3: режим цифр урона (0 = Full, 1 = Compact, 2 = Off), по умолчанию Compact
+        public int damageNumberMode = 1;
 
         // --- Реклама и IAP ---
         public int rewardedAdsWatchedToday;

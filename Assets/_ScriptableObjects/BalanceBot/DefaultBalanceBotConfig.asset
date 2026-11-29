@@ -48,9 +48,10 @@ MonoBehaviour:
   strategies: 0000000001000000
   fixedBuildPreset: {fileID: 11400000, guid: a2d4fa86f975ce04bb6cbf37532c5755, type: 2}
   metaProfiles:
-  - {fileID: 11400000, guid: ea0a75b40f216aa4fa7f6e7db6728257, type: 2}
+  - {fileID: 11400000, guid: 0338bae7fe01a58449e5d7013c89f609, type: 2}
   runsPerCombination: 3
   baseSeed: 1000
+  sameSeedForAllRuns: 0
   useFixedStepSimulation: 1
   simulationFps: 60
   timeScale: 6

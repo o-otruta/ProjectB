@@ -188,6 +188,8 @@ namespace ProjectB.Core.Benchmark
 
             report.Begin(settings, passes);
             originalResolution = settings.GetRenderResolution?.Invoke();
+            previousDamageNumberMode = ProjectB.Visuals.DamageNumberSettings.Current.Mode;
+            ProjectB.Visuals.DamageNumberSettings.Current.SetMode(settings.MeasureDamageNumberMode, persist: false);
             CacheCards();
 
             ApplyResolution(passes[0]);
@@ -275,6 +277,11 @@ namespace ProjectB.Core.Benchmark
         {
             IsRunning = false;
             if (cameraController != null) cameraController.SetLandscapeFovOverride(0f);
+            if (previousDamageNumberMode.HasValue)
+            {
+                ProjectB.Visuals.DamageNumberSettings.Current.SetMode(previousDamageNumberMode.Value, persist: false);
+                previousDamageNumberMode = null;
+            }
             for (int i = 0; i < hiddenUi.Count; i++)
             {
                 if (hiddenUi[i] != null) hiddenUi[i].SetActive(true);
@@ -778,9 +785,11 @@ namespace ProjectB.Core.Benchmark
 
         // ───────────────────────── Capture ─────────────────────────
 
-        private IEnumerator Capture(VisualBenchmarkPass pass, VisualBenchmarkScene scene)
+        private ProjectB.Visuals.DamageNumberMode? previousDamageNumberMode;
+
+        // A one-frame LevelUp modal must not end up in the shot: wait for a clean Playing frame.
+        private IEnumerator WaitCleanFrames()
         {
-            // A one-frame LevelUp modal must not end up in the shot: wait for a clean Playing frame.
             float realStart = Time.realtimeSinceStartup;
             int cleanFrames = 0;
             while (cleanFrames < 2 && Time.realtimeSinceStartup - realStart < 5f)
@@ -790,6 +799,11 @@ namespace ProjectB.Core.Benchmark
                 Maintain();
                 yield return null;
             }
+        }
+
+        private IEnumerator Capture(VisualBenchmarkPass pass, VisualBenchmarkScene scene)
+        {
+            yield return WaitCleanFrames();
 
             for (int f = 0; f < pass.Fovs.Length; f++)
             {
@@ -798,38 +812,58 @@ namespace ProjectB.Core.Benchmark
                 Maintain();
                 yield return null;
                 yield return new WaitForEndOfFrame();
+                TakeShot(pass, scene, VisualBenchmarkSettings.VariantFolder(pass, fov));
+            }
 
-                Camera cam = cameraController != null ? cameraController.GetComponent<Camera>() : Camera.main;
-                var shot = new VisualBenchmarkCapture
+            if (settings.CaptureDamageNumberModes)
+            {
+                // Sprint 19.3 (D5): one shot per damage-number mode at the default (first) FOV.
+                if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(pass.Fovs[0]);
+                var modes = VisualBenchmarkSettings.DamageNumberModeVariants;
+                for (int m = 0; m < modes.Length; m++)
                 {
-                    Pass = pass.Label,
-                    Variant = VisualBenchmarkSettings.VariantFolder(pass, fov),
-                    Scene = scene,
-                    Fov = cam != null ? cam.fieldOfView : 0f,
-                    ScreenWidth = Screen.width,
-                    ScreenHeight = Screen.height,
-                    Alive = waveManager.EnemiesAlive,
-                    DamageNumbers = vfx != null ? vfx.ActiveDamageNumberCount : 0
-                };
-                shot.HasHero = VisualBenchmarkReport.TryGetScreenRect(cam, heroHealth.transform, out shot.HeroRect);
-                EnemyBase boss = FindBoss();
-                shot.HasBoss = boss != null && VisualBenchmarkReport.TryGetScreenRect(cam, boss.transform, out shot.BossRect);
-                shot.BossOnScreen = shot.HasBoss && shot.BossRect.Overlaps(new Rect(0f, 0f, Screen.width, Screen.height));
-
-                if (settings.CaptureScreenshots)
-                {
-                    string dir = Path.Combine(settings.OutputDirectory, shot.Variant);
-                    Directory.CreateDirectory(dir);
-                    string path = Path.Combine(dir, VisualBenchmarkSettings.SceneFileName(scene) + ".png");
-                    Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
-                    File.WriteAllBytes(path, tex.EncodeToPNG());
-                    Destroy(tex);
-                    shot.FilePath = path;
+                    ProjectB.Visuals.DamageNumberSettings.Current.SetMode(modes[m], persist: false);
+                    yield return WaitGameSeconds(0.7f);
+                    yield return WaitCleanFrames();
+                    yield return new WaitForEndOfFrame();
+                    TakeShot(pass, scene, VisualBenchmarkSettings.DamageModeFolder(pass, modes[m]));
                 }
-                report.AddCapture(shot);
+                ProjectB.Visuals.DamageNumberSettings.Current.SetMode(settings.MeasureDamageNumberMode, persist: false);
             }
 
             if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(0f);
+        }
+
+        private void TakeShot(VisualBenchmarkPass pass, VisualBenchmarkScene scene, string variant)
+        {
+            Camera cam = cameraController != null ? cameraController.GetComponent<Camera>() : Camera.main;
+            var shot = new VisualBenchmarkCapture
+            {
+                Pass = pass.Label,
+                Variant = variant,
+                Scene = scene,
+                Fov = cam != null ? cam.fieldOfView : 0f,
+                ScreenWidth = Screen.width,
+                ScreenHeight = Screen.height,
+                Alive = waveManager.EnemiesAlive,
+                DamageNumbers = vfx != null ? vfx.ActiveDamageNumberCount : 0
+            };
+            shot.HasHero = VisualBenchmarkReport.TryGetScreenRect(cam, heroHealth.transform, out shot.HeroRect);
+            EnemyBase boss = FindBoss();
+            shot.HasBoss = boss != null && VisualBenchmarkReport.TryGetScreenRect(cam, boss.transform, out shot.BossRect);
+            shot.BossOnScreen = shot.HasBoss && shot.BossRect.Overlaps(new Rect(0f, 0f, Screen.width, Screen.height));
+
+            if (settings.CaptureScreenshots)
+            {
+                string dir = Path.Combine(settings.OutputDirectory, shot.Variant);
+                Directory.CreateDirectory(dir);
+                string path = Path.Combine(dir, VisualBenchmarkSettings.SceneFileName(scene) + ".png");
+                Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                Destroy(tex);
+                shot.FilePath = path;
+            }
+            report.AddCapture(shot);
         }
 
         private EnemyBase FindBoss()

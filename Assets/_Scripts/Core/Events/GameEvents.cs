@@ -16,6 +16,14 @@ namespace ProjectB.Core.Events
         public bool IsBossOrMiniBoss;
         public bool IsCrit;
         public bool IsBlocked;
+        /// <summary>Sprint 19.3: stable id of the damaged enemy (instance id) for per-target aggregation.</summary>
+        public int TargetId;
+        /// <summary>Sprint 19.3: target max HP (number size = share of max HP).</summary>
+        public int TargetMaxHp;
+        /// <summary>Sprint 19.3: this hit brought HP to 0.</summary>
+        public bool IsKillingBlow;
+        /// <summary>Sprint 19.3: horizontal body radius, filled for bosses / mini-bosses only (side crits).</summary>
+        public float TargetRadius;
 
         public EnemyDamagedEvent(Vector3 position, int damage, bool isBossOrMiniBoss, bool isCrit = false, bool isBlocked = false)
         {
@@ -24,6 +32,32 @@ namespace ProjectB.Core.Events
             IsBossOrMiniBoss = isBossOrMiniBoss;
             IsCrit = isCrit;
             IsBlocked = isBlocked;
+            TargetId = 0;
+            TargetMaxHp = 0;
+            IsKillingBlow = false;
+            TargetRadius = 0f;
+        }
+
+        public EnemyDamagedEvent(
+            Vector3 position,
+            int damage,
+            bool isBossOrMiniBoss,
+            bool isCrit,
+            bool isBlocked,
+            int targetId,
+            int targetMaxHp,
+            bool isKillingBlow,
+            float targetRadius)
+        {
+            Position = position;
+            Damage = damage;
+            IsBossOrMiniBoss = isBossOrMiniBoss;
+            IsCrit = isCrit;
+            IsBlocked = isBlocked;
+            TargetId = targetId;
+            TargetMaxHp = targetMaxHp;
+            IsKillingBlow = isKillingBlow;
+            TargetRadius = targetRadius;
         }
     }
 

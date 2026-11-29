@@ -344,9 +344,25 @@ namespace ProjectB.Enemies
             }
         }
 
+        // Sprint 19.3: cached id for per-target damage-number aggregation (0 = not cached yet).
+        private int damageTargetId;
+
         protected virtual void Awake()
         {
             CaptureBaseScale();
+        }
+
+        private int DamageTargetId
+        {
+            get
+            {
+                if (damageTargetId == 0)
+                {
+                    damageTargetId = GetEntityId().GetHashCode();
+                    if (damageTargetId == 0) damageTargetId = 1;
+                }
+                return damageTargetId;
+            }
         }
 
         protected void CaptureBaseScale()
@@ -1094,7 +1110,17 @@ namespace ProjectB.Enemies
                 currentHp = Mathf.Max(0, currentHp - hpDamage);
             }
 
-            eventBus?.Publish(new EnemyDamagedEvent(transform.position, finalAmount, isMiniBoss || IsBoss, isCrit, wasBlocked));
+            bool isBossTarget = isMiniBoss || IsBoss;
+            eventBus?.Publish(new EnemyDamagedEvent(
+                transform.position,
+                finalAmount,
+                isBossTarget,
+                isCrit,
+                wasBlocked,
+                DamageTargetId,
+                maxHp,
+                currentHp <= 0,
+                isBossTarget ? BodyRadius : 0f));
 
             if (isMiniBoss || IsBoss)
             {

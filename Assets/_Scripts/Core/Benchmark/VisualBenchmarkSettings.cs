@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using ProjectB.Core.BalanceBot;
 using ProjectB.Data.Enemies;
+using ProjectB.Visuals;
 
 namespace ProjectB.Core.Benchmark
 {
@@ -63,6 +64,14 @@ namespace ProjectB.Core.Benchmark
         public float MeasureSeconds = 4f;
         public float NaturalSettleSeconds = 12f;
         public bool CaptureScreenshots = true;
+        /// <summary>Sprint 19.3 (D5): also capture Full / Compact / Off at the first FOV, each into "{pass}_dmg_{mode}".</summary>
+        public bool CaptureDamageNumberModes = true;
+        /// <summary>Damage-number mode during the measure windows (restored afterwards, not persisted).</summary>
+        public DamageNumberMode MeasureDamageNumberMode = DamageNumberMode.Compact;
+        public static readonly DamageNumberMode[] DamageNumberModeVariants =
+        {
+            DamageNumberMode.Full, DamageNumberMode.Compact, DamageNumberMode.Off
+        };
         public string OutputDirectory;
         /// <summary>Free-form label written into the report ("before" / "after").</summary>
         public string Label = "before";
@@ -129,6 +138,17 @@ namespace ProjectB.Core.Benchmark
                 });
             }
             return passes;
+        }
+
+        /// <summary>Folder of a damage-number mode variant: "landscape_dmg_compact", "portrait_dmg_off".</summary>
+        public static string DamageModeFolder(VisualBenchmarkPass pass, DamageNumberMode mode)
+        {
+            switch (mode)
+            {
+                case DamageNumberMode.Full: return pass.Label + "_dmg_full";
+                case DamageNumberMode.Off: return pass.Label + "_dmg_off";
+                default: return pass.Label + "_dmg_compact";
+            }
         }
 
         /// <summary>Folder name of one variant: "portrait", "landscape_fov50" or "landscape_fovcfg".</summary>

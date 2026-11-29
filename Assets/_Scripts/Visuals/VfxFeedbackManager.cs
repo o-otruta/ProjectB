@@ -24,12 +24,6 @@ namespace ProjectB.Visuals
         [Header("Materials")]
         [SerializeField] private Material burstParticleMaterial;
 
-        [Header("Floating Damage Numbers")]
-        [SerializeField] private Color normalDamageColor = Color.white;
-        [SerializeField] private Color bossDamageColor = new Color(1f, 0.84f, 0.25f, 1f);
-        [SerializeField] private Color critDamageColor = new Color(1f, 0.56f, 0.08f, 1f);
-        [SerializeField] private Color heroDamageColor = new Color(1f, 0.28f, 0.28f, 1f);
-
         private GameEventBus eventBus;
         private AudioManager audioManager;
         private CameraController cameraController;
@@ -38,8 +32,8 @@ namespace ProjectB.Visuals
         private GameManager gameManager;
 
         private Camera mainCamera;
-        private IObjectPool<DamageNumberItem> damagePool;
-        private Canvas damageNumbersCanvas;
+        private IObjectPool<DamageNumberItem> textPopupPool;
+        private Canvas textPopupCanvas;
         private ParticleSystem burstParticles;
         private bool isSubscribed;
         private readonly WaitForSecondsRealtime hitStopWait = new WaitForSecondsRealtime(0.03f);
@@ -48,10 +42,21 @@ namespace ProjectB.Visuals
 
         public bool IsHitStopActive => isHitStopActive;
 
-        public const int MAX_ACTIVE_DAMAGE_NUMBERS = 80;
-        private readonly System.Collections.Generic.List<DamageNumberItem> activeDamageNumbers =
-            new System.Collections.Generic.List<DamageNumberItem>(MAX_ACTIVE_DAMAGE_NUMBERS);
-        private System.Action<DamageNumberItem> cachedDamageItemReleaseHandler;
+        /// <summary>Hard cap of floating damage numbers on screen (the configured limit is ≤ this, default 30).</summary>
+        public const int MAX_ACTIVE_DAMAGE_NUMBERS = DamageNumberConfig.HARD_MAX_ACTIVE;
+        /// <summary>Sprint 19.1b: rare localized text popups (heal, shards, SECOND WIND, synergy names…) stay on TMP.</summary>
+        public const int MAX_ACTIVE_TEXT_POPUPS = 12;
+        private readonly System.Collections.Generic.List<DamageNumberItem> activeTextPopups =
+            new System.Collections.Generic.List<DamageNumberItem>(MAX_ACTIVE_TEXT_POPUPS);
+        private System.Action<DamageNumberItem> cachedTextPopupReleaseHandler;
+
+        // Sprint 19.1b / 19.3: TMP-free damage numbers — per-target aggregation → display model → one dynamic mesh.
+        private DamageNumberConfig damageNumberConfig;
+        private DamageNumberSettings damageNumberSettings;
+        private DamageNumberAggregator damageAggregator;
+        private DamageNumberDisplayModel damageDisplay;
+        private DamageNumberRenderer damageRenderer;
+        private System.Action<DamageNumberMode> cachedModeChangedHandler;
 
         private static readonly string[] CachedShrineProgressStrings =
         {
@@ -75,7 +80,13 @@ namespace ProjectB.Visuals
         private const string CachedShrineStartText = "CHALLENGE! Defeat 6 Elites!";
         private const string CachedShrineCompleteText = "SHRINE CLEARED! +100 Coins";
 
-        public int ActiveDamageNumberCount => activeDamageNumbers.Count;
+        /// <summary>Floating damage numbers currently on screen (read by Visual Benchmark).</summary>
+        public int ActiveDamageNumberCount => damageDisplay != null ? damageDisplay.Count : 0;
+        /// <summary>TMP text popups currently on screen.</summary>
+        public int ActiveTextPopupCount => activeTextPopups.Count;
+        public DamageNumberMode DamageNumberMode => damageDisplay != null ? damageDisplay.Mode : DamageNumberMode.Compact;
+        public DamageNumberDisplayModel DamageNumberDisplay => damageDisplay;
+        public DamageNumberRenderer DamageNumberRendererForTests => damageRenderer;
 
         private static readonly Color DeathColorNormal = new Color(0.95f, 0.35f, 0.28f, 1f);
         private static readonly Color DeathColorElite = new Color(0.75f, 0.22f, 0.95f, 1f);
@@ -142,9 +153,17 @@ namespace ProjectB.Visuals
             HeroHealth heroHealth = null,
             HeroUltimate heroUltimate = null,
             GameManager gameManager = null,
-            BarrelConfig barrelConfig = null)
+            BarrelConfig barrelConfig = null,
+            DamageNumberConfig damageNumberConfig = null,
+            DamageNumberSettings damageNumberSettings = null)
         {
             this.barrelConfig = barrelConfig;
+            if (damageNumberConfig != null) this.damageNumberConfig = damageNumberConfig;
+            if (damageNumberSettings != null)
+            {
+                UnsubscribeDamageNumberMode();
+                this.damageNumberSettings = damageNumberSettings;
+            }
             this.eventBus = eventBus;
             this.audioManager = audioManager;
             this.cameraController = cameraController;
@@ -169,9 +188,14 @@ namespace ProjectB.Visuals
                 if (mainCamera == null) mainCamera = Camera.main;
             }
 
-            if (damagePool == null)
+            if (textPopupPool == null)
             {
-                InitializeDamagePool();
+                InitializeTextPopupPool();
+            }
+
+            if (damageDisplay == null)
+            {
+                InitializeDamageNumbers();
             }
 
             if (burstParticles == null)
@@ -182,16 +206,22 @@ namespace ProjectB.Visuals
             Subscribe();
         }
 
+        private void Update()
+        {
+            if (damageDisplay != null) TickDamageNumberModel(Time.deltaTime);
+        }
+
         private void LateUpdate()
         {
-            if (damageNumbersCanvas == null) return;
-
             // Hide floating numbers while any modal UI (pause / level-up / game over) is open.
             bool shouldShow = gameManager == null || gameManager.CurrentState == GameState.Playing;
-            if (damageNumbersCanvas.enabled != shouldShow)
+            if (textPopupCanvas != null && textPopupCanvas.enabled != shouldShow)
             {
-                damageNumbersCanvas.enabled = shouldShow;
+                textPopupCanvas.enabled = shouldShow;
             }
+
+            if (shouldShow) DrawDamageNumbers();
+            else damageRenderer?.Hide();
         }
 
         private void OnDisable()
@@ -203,7 +233,117 @@ namespace ProjectB.Visuals
         {
             CancelHitStopIfNeeded();
             Unsubscribe();
-            activeDamageNumbers.Clear();
+            UnsubscribeDamageNumberMode();
+            activeTextPopups.Clear();
+            damageRenderer?.Dispose();
+            damageRenderer = null;
+        }
+
+        // ------------------------------------------------------------------ damage numbers (19.1b / 19.3)
+
+        private void InitializeDamageNumbers()
+        {
+            if (damageNumberConfig == null)
+            {
+                damageNumberConfig = Resources.Load<DamageNumberConfig>(DamageNumberConfig.DEFAULT_RESOURCE_PATH);
+            }
+
+            damageDisplay = new DamageNumberDisplayModel(damageNumberConfig);
+            damageAggregator = new DamageNumberAggregator { Sink = damageDisplay };
+            damageAggregator.Configure(damageNumberConfig);
+            damageRenderer = new DamageNumberRenderer(damageNumberConfig);
+            if (!damageRenderer.IsReady && Application.isPlaying)
+            {
+                Debug.LogWarning("[VfxFeedbackManager] DamageNumberConfig has no font atlas or material; damage numbers will not be drawn.");
+            }
+
+            damageNumberSettings ??= DamageNumberSettings.Current;
+            ApplyDamageNumberMode(damageNumberSettings.Mode);
+            cachedModeChangedHandler ??= ApplyDamageNumberMode;
+            damageNumberSettings.ModeChanged -= cachedModeChangedHandler;
+            damageNumberSettings.ModeChanged += cachedModeChangedHandler;
+        }
+
+        private void UnsubscribeDamageNumberMode()
+        {
+            if (damageNumberSettings != null && cachedModeChangedHandler != null)
+            {
+                damageNumberSettings.ModeChanged -= cachedModeChangedHandler;
+            }
+        }
+
+        /// <summary>Applies a display mode at once (Off clears numbers on screen and open windows).</summary>
+        public void ApplyDamageNumberMode(DamageNumberMode mode)
+        {
+            if (damageDisplay == null) return;
+            damageDisplay.Mode = mode;
+            if (mode == DamageNumberMode.Off)
+            {
+                damageAggregator?.Clear();
+                damageDisplay.Clear();
+            }
+        }
+
+        /// <summary>Advances damage numbers and the TMP text popups (tests; in play popups tick themselves).</summary>
+        public void TickDamageNumbers(float deltaTime)
+        {
+            TickDamageNumberModel(deltaTime);
+
+            for (int i = activeTextPopups.Count - 1; i >= 0; i--)
+            {
+                if (i >= activeTextPopups.Count) continue;
+                var item = activeTextPopups[i];
+                if (item != null)
+                {
+                    item.Tick(deltaTime);
+                }
+            }
+        }
+
+        private void TickDamageNumberModel(float deltaTime)
+        {
+            if (damageDisplay != null)
+            {
+                if (heroHealth != null)
+                {
+                    damageDisplay.HasHero = true;
+                    damageDisplay.HeroPosition = heroHealth.transform.position;
+                }
+                else
+                {
+                    damageDisplay.HasHero = false;
+                }
+
+                if (mainCamera != null)
+                {
+                    Transform camTransform = mainCamera.transform;
+                    damageDisplay.CameraRight = camTransform.right;
+                    damageDisplay.CameraForward = camTransform.forward;
+                    if (mainCamera.orthographic) damageDisplay.ClearScreen();
+                    else damageDisplay.SetScreen(mainCamera.projectionMatrix, mainCamera.worldToCameraMatrix, mainCamera.pixelWidth, mainCamera.pixelHeight);
+                }
+                damageAggregator.Tick(deltaTime);
+                damageDisplay.Tick(deltaTime);
+            }
+        }
+
+        private void DrawDamageNumbers()
+        {
+            if (damageRenderer == null || !damageRenderer.IsReady || damageDisplay == null || mainCamera == null) return;
+
+            Transform camTransform = mainCamera.transform;
+            float screenH = mainCamera.pixelHeight;
+            float shortSide = Mathf.Min(mainCamera.pixelWidth, mainCamera.pixelHeight);
+            damageRenderer.Build(
+                damageDisplay,
+                camTransform.position,
+                camTransform.rotation,
+                mainCamera.fieldOfView,
+                mainCamera.orthographic,
+                mainCamera.orthographicSize,
+                screenH,
+                shortSide);
+            damageRenderer.Render(mainCamera);
         }
 
         public bool TryTriggerHitStop(float duration = 0.03f)
@@ -254,18 +394,18 @@ namespace ProjectB.Visuals
             }
         }
 
-        private void InitializeDamagePool()
+        private void InitializeTextPopupPool()
         {
-            cachedDamageItemReleaseHandler = HandleDamageItemReleased;
+            cachedTextPopupReleaseHandler = HandleTextPopupReleased;
 
-            var canvasGo = new GameObject("DamageNumbersCanvas");
+            var canvasGo = new GameObject("TextPopupCanvas");
             canvasGo.transform.SetParent(transform, false);
 
             var canvas = canvasGo.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             // Below the main UI canvas (order 0) so HUD, pause, level-up and game-over panels always cover the numbers.
             canvas.sortingOrder = -10;
-            damageNumbersCanvas = canvas;
+            textPopupCanvas = canvas;
 
             var scaler = canvasGo.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -274,10 +414,10 @@ namespace ProjectB.Visuals
             // Sprint 14.1: same Portrait/Landscape reference + short-side match as the scene canvases.
             canvasGo.AddComponent<ProjectB.UI.AdaptiveCanvasScaler>();
 
-            damagePool = new ObjectPool<DamageNumberItem>(
+            textPopupPool = new ObjectPool<DamageNumberItem>(
                 createFunc: () =>
                 {
-                    var go = new GameObject("DmgNum", typeof(RectTransform));
+                    var go = new GameObject("TextPopup", typeof(RectTransform));
                     go.transform.SetParent(canvasGo.transform, false);
                     var rt = (RectTransform)go.transform;
                     rt.sizeDelta = new Vector2(520f, 90f);
@@ -306,7 +446,7 @@ namespace ProjectB.Visuals
 
                     var item = go.AddComponent<DamageNumberItem>();
                     item.SetTextMesh(tmp);
-                    item.SetReleaseCallback(cachedDamageItemReleaseHandler);
+                    item.SetReleaseCallback(cachedTextPopupReleaseHandler);
                     return item;
                 },
                 actionOnGet: item => item.gameObject.SetActive(true),
@@ -320,62 +460,49 @@ namespace ProjectB.Visuals
                     }
                 },
                 collectionCheck: false,
-                defaultCapacity: MAX_ACTIVE_DAMAGE_NUMBERS,
-                maxSize: MAX_ACTIVE_DAMAGE_NUMBERS);
+                defaultCapacity: MAX_ACTIVE_TEXT_POPUPS,
+                maxSize: MAX_ACTIVE_TEXT_POPUPS);
 
             // Pre-warm all pooled DamageNumberItems upfront so combat never instantiates TextMeshProUGUI
-            var prewarmBuffer = new DamageNumberItem[MAX_ACTIVE_DAMAGE_NUMBERS];
-            for (int i = 0; i < MAX_ACTIVE_DAMAGE_NUMBERS; i++)
+            var prewarmBuffer = new DamageNumberItem[MAX_ACTIVE_TEXT_POPUPS];
+            for (int i = 0; i < MAX_ACTIVE_TEXT_POPUPS; i++)
             {
-                prewarmBuffer[i] = damagePool.Get();
+                prewarmBuffer[i] = textPopupPool.Get();
             }
-            for (int i = 0; i < MAX_ACTIVE_DAMAGE_NUMBERS; i++)
+            for (int i = 0; i < MAX_ACTIVE_TEXT_POPUPS; i++)
             {
-                damagePool.Release(prewarmBuffer[i]);
+                textPopupPool.Release(prewarmBuffer[i]);
             }
         }
 
-        private void HandleDamageItemReleased(DamageNumberItem item)
+        private void HandleTextPopupReleased(DamageNumberItem item)
         {
-            activeDamageNumbers.Remove(item);
+            activeTextPopups.Remove(item);
         }
 
-        private DamageNumberItem AcquireDamageNumberItem()
+        private DamageNumberItem AcquireTextPopupItem()
         {
-            if (damagePool == null) return null;
+            if (textPopupPool == null) return null;
 
-            if (activeDamageNumbers.Count >= MAX_ACTIVE_DAMAGE_NUMBERS)
+            if (activeTextPopups.Count >= MAX_ACTIVE_TEXT_POPUPS)
             {
-                DamageNumberItem oldest = activeDamageNumbers[0];
+                DamageNumberItem oldest = activeTextPopups[0];
                 if (oldest != null)
                 {
                     oldest.ReturnToPool();
                 }
                 else
                 {
-                    activeDamageNumbers.RemoveAt(0);
+                    activeTextPopups.RemoveAt(0);
                 }
             }
 
-            DamageNumberItem item = damagePool.Get();
+            DamageNumberItem item = textPopupPool.Get();
             if (item != null)
             {
-                activeDamageNumbers.Add(item);
+                activeTextPopups.Add(item);
             }
             return item;
-        }
-
-        public void TickDamageNumbers(float deltaTime)
-        {
-            for (int i = activeDamageNumbers.Count - 1; i >= 0; i--)
-            {
-                if (i >= activeDamageNumbers.Count) continue;
-                var item = activeDamageNumbers[i];
-                if (item != null)
-                {
-                    item.Tick(deltaTime);
-                }
-            }
         }
 
         private void InitializeBurstParticles()
@@ -551,20 +678,22 @@ namespace ProjectB.Visuals
 
         private void OnEnemyDamaged(EnemyDamagedEvent evt)
         {
-            if (damagePool != null && evt.Damage > 0)
+            if (damageAggregator != null && evt.Damage > 0 && damageDisplay.Mode != DamageNumberMode.Off)
             {
                 using var sample = DamageNumberMarker.Auto();
-                var item = AcquireDamageNumberItem();
-                if (item != null)
+                var hit = new DamageHit
                 {
-                    Color col = evt.IsBlocked
-                        ? BlockedDamageColor
-                        : (evt.IsCrit ? critDamageColor : (evt.IsBossOrMiniBoss ? bossDamageColor : normalDamageColor));
-                    float scale = evt.IsBlocked
-                        ? 0.85f
-                        : (evt.IsCrit ? 1.45f : (evt.IsBossOrMiniBoss ? 1.25f : 1.0f));
-                    item.Show(evt.Position, evt.Damage, col, scale, mainCamera, damagePool, evt.IsCrit);
-                }
+                    TargetId = evt.TargetId,
+                    Damage = evt.Damage,
+                    TargetMaxHp = evt.TargetMaxHp,
+                    IsBoss = evt.IsBossOrMiniBoss,
+                    IsCrit = evt.IsCrit,
+                    IsBlocked = evt.IsBlocked,
+                    IsKillingBlow = evt.IsKillingBlow,
+                    TargetRadius = evt.TargetRadius,
+                    Position = evt.Position
+                };
+                damageAggregator.AddHit(in hit);
             }
 
             if (evt.IsBlocked)
@@ -613,10 +742,9 @@ namespace ProjectB.Visuals
 
         private void OnHeroDamaged(int amount)
         {
-            if (heroHealth != null && damagePool != null && amount > 0)
+            if (heroHealth != null && damageDisplay != null && amount > 0)
             {
-                var item = AcquireDamageNumberItem();
-                item?.Show(heroHealth.transform.position, amount, heroDamageColor, 1.3f, mainCamera, damagePool);
+                damageDisplay.AddHeroDamage(heroHealth.transform.position, amount);
             }
 
             audioManager?.PlaySfx(SfxType.HeroHit, volumeScale: 0.9f, randomizePitch: true);
@@ -722,10 +850,10 @@ namespace ProjectB.Visuals
             EmitHealBeam(from, to, evt.TargetIsBoss ? 12 : 7, evt.TargetIsBoss ? 0.34f : 0.26f);
             EmitBurst(to, EnemyHealPrimaryColor, evt.TargetIsBoss ? 14 : 6, 2.6f, evt.TargetIsBoss ? 0.34f : 0.24f);
 
-            if (evt.TargetIsBoss && evt.Amount > 0 && damagePool != null)
+            if (evt.TargetIsBoss && evt.Amount > 0 && textPopupPool != null)
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(evt.TargetPosition + Vector3.up * 1.2f, DamageNumberItem.GetCachedHealText(evt.Amount), EnemyHealPrimaryColor, 1.35f, 1.2f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(evt.TargetPosition + Vector3.up * 1.2f, DamageNumberItem.GetCachedHealText(evt.Amount), EnemyHealPrimaryColor, 1.35f, 1.2f, mainCamera, textPopupPool);
             }
         }
 
@@ -789,11 +917,11 @@ namespace ProjectB.Visuals
         private void OnBossShardsGained(BossShardsGainedEvent evt)
         {
             EmitBurst(evt.Position + Vector3.up * 1.2f, BossShardColor, 16, 5.0f, 0.26f);
-            if (damagePool != null && evt.Amount > 0)
+            if (textPopupPool != null && evt.Amount > 0)
             {
                 string label = evt.Amount < CachedShardLabels.Length ? CachedShardLabels[evt.Amount] : CachedShardLabels[CachedShardLabels.Length - 1];
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(evt.Position, label, BossShardColor, 1.35f, 1.7f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(evt.Position, label, BossShardColor, 1.35f, 1.7f, mainCamera, textPopupPool);
             }
             audioManager?.PlaySfx(SfxType.SecretPickup, volumeScale: 0.8f, randomizePitch: false);
         }
@@ -801,10 +929,10 @@ namespace ProjectB.Visuals
         private void OnSecondWind(SecondWindTriggeredEvent evt)
         {
             EmitExplosionRing(evt.Position + Vector3.up * 0.8f, Mathf.Max(2f, evt.Radius), ShieldUltColor, LevelUpColor, 30, 12, 7.5f, 0.4f);
-            if (damagePool != null)
+            if (textPopupPool != null)
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(evt.Position, "SECOND WIND!", ShieldUltColor, 1.6f, 2.0f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(evt.Position, "SECOND WIND!", ShieldUltColor, 1.6f, 2.0f, mainCamera, textPopupPool);
             }
             audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 1.0f, randomizePitch: false);
             cameraController?.Shake(0.35f, 0.25f);
@@ -813,10 +941,10 @@ namespace ProjectB.Visuals
         private void OnBossEnraged(BossEnragedEvent evt)
         {
             EmitExplosionRing(evt.Position + Vector3.up * 0.8f, 3.2f, DemonEnrageColor, FireballSecondaryColor, 20, 10, 6.5f, 0.35f);
-            if (evt.Level == 1 && damagePool != null)
+            if (evt.Level == 1 && textPopupPool != null)
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(evt.Position, Loc.Get("ui.hud.boss_enraged", "ENRAGED!"), DemonEnrageColor, 1.45f, 1.8f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(evt.Position, Loc.Get("ui.hud.boss_enraged", "ENRAGED!"), DemonEnrageColor, 1.45f, 1.8f, mainCamera, textPopupPool);
             }
             if (evt.Level == 1) audioManager?.PlaySfx(SfxType.BossSpawn, volumeScale: 0.85f, randomizePitch: false);
             cameraController?.Shake(evt.Level == 1 ? 0.32f : 0.18f, 0.22f);
@@ -825,10 +953,10 @@ namespace ProjectB.Visuals
         private void OnDemonLordEnraged(DemonLordEnragedEvent evt)
         {
             EmitExplosionRing(evt.Position + Vector3.up * 0.8f, 4.0f, DemonEnrageColor, FireballSecondaryColor, 28, 12, 7.5f, 0.4f);
-            if (damagePool != null)
+            if (textPopupPool != null)
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(evt.Position, "DEMON LORD ENRAGED!", DemonEnrageColor, 1.55f, 2.0f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(evt.Position, "DEMON LORD ENRAGED!", DemonEnrageColor, 1.55f, 2.0f, mainCamera, textPopupPool);
             }
             audioManager?.PlaySfx(SfxType.BossSpawn, volumeScale: 1.0f, randomizePitch: false);
             cameraController?.Shake(0.42f, 0.3f);
@@ -841,13 +969,13 @@ namespace ProjectB.Visuals
                 Vector3 heroPos = heroHealth.transform.position;
                 EmitBurst(heroPos + Vector3.up * 1.0f, SecretPickupColor, 18, 6.0f, 0.28f);
 
-                if (damagePool != null)
+                if (textPopupPool != null)
                 {
                     string label = !string.IsNullOrEmpty(evt.RewardSummary) ? evt.RewardSummary : evt.DisplayName;
                     if (!string.IsNullOrEmpty(label))
                     {
-                        var item = AcquireDamageNumberItem();
-                        item?.ShowText(heroPos, label, SecretRewardTextColor, 1.35f, 1.6f, mainCamera, damagePool);
+                        var item = AcquireTextPopupItem();
+                        item?.ShowText(heroPos, label, SecretRewardTextColor, 1.35f, 1.6f, mainCamera, textPopupPool);
                     }
                 }
             }
@@ -897,10 +1025,10 @@ namespace ProjectB.Visuals
                 speed: 6.2f,
                 size: 0.34f);
 
-            if (damagePool != null && !string.IsNullOrEmpty(evt.DisplayName))
+            if (textPopupPool != null && !string.IsNullOrEmpty(evt.DisplayName))
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(heroPos, evt.DisplayName, SynergyGoldColor, 1.45f, 1.8f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(heroPos, evt.DisplayName, SynergyGoldColor, 1.45f, 1.8f, mainCamera, textPopupPool);
             }
 
             audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 0.95f, randomizePitch: false);
@@ -1040,10 +1168,10 @@ namespace ProjectB.Visuals
                 speed: 6.5f,
                 size: 0.34f);
 
-            if (evt.HealAmount > 0 && damagePool != null)
+            if (evt.HealAmount > 0 && textPopupPool != null)
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(evt.Position, DamageNumberItem.GetCachedHealText(evt.HealAmount), SoulHealTextColor, 1.3f, 1.4f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(evt.Position, DamageNumberItem.GetCachedHealText(evt.HealAmount), SoulHealTextColor, 1.3f, 1.4f, mainCamera, textPopupPool);
             }
         }
 
@@ -1066,11 +1194,11 @@ namespace ProjectB.Visuals
             TryTriggerHitStop(0.03f);
 
             int minEnemies = barrelConfig != null ? barrelConfig.boomLabelMinEnemies : 2;
-            if (evt.EnemiesHit >= minEnemies && damagePool != null)
+            if (evt.EnemiesHit >= minEnemies && textPopupPool != null)
             {
-                var item = AcquireDamageNumberItem();
+                var item = AcquireTextPopupItem();
                 float scale = 1.35f + 0.04f * Mathf.Min(evt.EnemiesHit, 10);
-                item?.ShowText(evt.Position, GetBoomLabel(evt.EnemiesHit), BarrelSecondaryColor, scale, 1.5f, mainCamera, damagePool);
+                item?.ShowText(evt.Position, GetBoomLabel(evt.EnemiesHit), BarrelSecondaryColor, scale, 1.5f, mainCamera, textPopupPool);
             }
         }
 
@@ -1108,10 +1236,10 @@ namespace ProjectB.Visuals
                 speed: 6.0f,
                 size: 0.3f);
 
-            if (damagePool != null)
+            if (textPopupPool != null)
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(evt.Position, "VACUUM MAGNET!", VacuumPrimaryColor, 1.35f, 1.6f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(evt.Position, "VACUUM MAGNET!", VacuumPrimaryColor, 1.35f, 1.6f, mainCamera, textPopupPool);
             }
 
             audioManager?.PlaySfx(SfxType.SecretPickup, volumeScale: 0.95f, randomizePitch: false);
@@ -1149,13 +1277,13 @@ namespace ProjectB.Visuals
                 speed: 6.4f,
                 size: 0.34f);
 
-            if (damagePool != null && !string.IsNullOrEmpty(evt.TierLabel))
+            if (textPopupPool != null && !string.IsNullOrEmpty(evt.TierLabel))
             {
                 string label = !string.IsNullOrEmpty(evt.AbilityName)
                     ? $"{evt.AbilityName.ToUpperInvariant()} {evt.TierLabel}"
                     : evt.TierLabel;
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(heroPos, label, primary, 1.45f, 1.8f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(heroPos, label, primary, 1.45f, 1.8f, mainCamera, textPopupPool);
             }
 
             audioManager?.PlaySfx(SfxType.LevelUp, volumeScale: 0.95f, randomizePitch: false);
@@ -1167,12 +1295,12 @@ namespace ProjectB.Visuals
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             EmitBurst(heroPos + Vector3.up * 1.1f, ComboTextColor, 14, 5.2f, 0.24f);
 
-            if (damagePool != null &&
+            if (textPopupPool != null &&
                 evt.MilestoneTier > 0 &&
                 evt.MilestoneTier < CachedComboMilestoneLabels.Length)
             {
-                var item = AcquireDamageNumberItem();
-                item?.ShowText(heroPos, CachedComboMilestoneLabels[evt.MilestoneTier], ComboTextColor, 1.3f, 1.45f, mainCamera, damagePool);
+                var item = AcquireTextPopupItem();
+                item?.ShowText(heroPos, CachedComboMilestoneLabels[evt.MilestoneTier], ComboTextColor, 1.3f, 1.45f, mainCamera, textPopupPool);
             }
 
             audioManager?.PlaySfx(SfxType.ComboMilestone, volumeScale: 0.85f, randomizePitch: false);
@@ -1252,13 +1380,13 @@ namespace ProjectB.Visuals
                         centerCount: 10,
                         speed: 6.2f,
                         size: 0.34f);
-                    if (damagePool != null)
+                    if (textPopupPool != null)
                     {
-                        var item = AcquireDamageNumberItem();
+                        var item = AcquireTextPopupItem();
                         string startMsg = evt.TotalElites == 6
                             ? CachedShrineStartText
                             : $"CHALLENGE! Defeat {evt.TotalElites} Elites!";
-                        item?.ShowText(evt.Position, startMsg, ShrineStartColor, 1.35f, 1.8f, mainCamera, damagePool);
+                        item?.ShowText(evt.Position, startMsg, ShrineStartColor, 1.35f, 1.8f, mainCamera, textPopupPool);
                     }
                     audioManager?.PlaySfx(SfxType.ShrineStart, volumeScale: 0.9f, randomizePitch: false);
                     cameraController?.Shake(0.26f, 0.2f);
@@ -1266,14 +1394,14 @@ namespace ProjectB.Visuals
 
                 case ShrineEventType.Progress:
                     EmitBurst(evt.Position + Vector3.up * 0.8f, ShrineStartColor, 8, 4.2f, 0.24f);
-                    if (damagePool != null)
+                    if (textPopupPool != null)
                     {
                         int defeated = Mathf.Max(0, evt.TotalElites - evt.RemainingElites);
                         string progMsg = evt.TotalElites == 6 && defeated >= 0 && defeated < CachedShrineProgressStrings.Length
                             ? CachedShrineProgressStrings[defeated]
                             : $"SHRINE: {defeated}/{evt.TotalElites}";
-                        var item = AcquireDamageNumberItem();
-                        item?.ShowText(evt.Position, progMsg, ShrineStartColor, 1.15f, 1.1f, mainCamera, damagePool);
+                        var item = AcquireTextPopupItem();
+                        item?.ShowText(evt.Position, progMsg, ShrineStartColor, 1.15f, 1.1f, mainCamera, textPopupPool);
                     }
                     break;
 
@@ -1287,13 +1415,13 @@ namespace ProjectB.Visuals
                         centerCount: 12,
                         speed: 6.8f,
                         size: 0.38f);
-                    if (damagePool != null)
+                    if (textPopupPool != null)
                     {
-                        var item = AcquireDamageNumberItem();
+                        var item = AcquireTextPopupItem();
                         string completeMsg = evt.CoinReward == 100
                             ? CachedShrineCompleteText
                             : $"SHRINE CLEARED! +{evt.CoinReward} Coins";
-                        item?.ShowText(evt.Position, completeMsg, ShrineCompleteColor, 1.45f, 2.0f, mainCamera, damagePool);
+                        item?.ShowText(evt.Position, completeMsg, ShrineCompleteColor, 1.45f, 2.0f, mainCamera, textPopupPool);
                     }
                     audioManager?.PlaySfx(SfxType.LevelUp, volumeScale: 0.95f, randomizePitch: false);
                     audioManager?.PlaySfx(SfxType.SecretPickup, volumeScale: 0.9f, randomizePitch: false);

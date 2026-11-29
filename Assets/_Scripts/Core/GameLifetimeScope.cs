@@ -33,6 +33,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<BarrelConfig>(builder, BarrelConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<CardCatalog>(builder, CardCatalog.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<DensityCurveConfig>(builder, DensityCurveConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<DamageNumberConfig>(builder, DamageNumberConfig.DEFAULT_RESOURCE_PATH);
 
             // Register Core Systems
             builder.Register<RunStatistics>(Lifetime.Scoped);

@@ -5,6 +5,7 @@ using TMPro;
 using VContainer;
 using ProjectB.Core;
 using ProjectB.Data;
+using ProjectB.Visuals;
 
 namespace ProjectB.UI
 {
@@ -22,25 +23,38 @@ namespace ProjectB.UI
         [SerializeField] private ThemedButton englishButton;
         [SerializeField] private ThemedButton ukrainianButton;
         [SerializeField] private ThemedButton russianButton;
+        [Tooltip("Sprint 19.3: damage numbers Full / Compact / Off row.")]
+        [SerializeField] private GameObject damageNumbersRow;
+        [SerializeField] private TMP_Text damageNumbersValueText;
+        [SerializeField] private ThemedButton damageNumbersFullButton;
+        [SerializeField] private ThemedButton damageNumbersCompactButton;
+        [SerializeField] private ThemedButton damageNumbersOffButton;
         [SerializeField] private Button backgroundButton;
 
         private AudioManager audioManager;
         private LocalizationService localization;
         private InputModeService inputModeService;
+        private DamageNumberSettings damageNumberSettings;
         private Action cachedLanguageChanged;
 
         public bool IsOpen => popupPanel != null && popupPanel.activeSelf;
         public event Action OnClosed;
 
         private LocalizationService ActiveLocalization => localization ?? LocalizationService.Current;
+        private DamageNumberSettings ActiveDamageNumberSettings => damageNumberSettings ?? DamageNumberSettings.Current;
 
         [Inject]
-        public void Construct(AudioManager audioManager, LocalizationService localization = null, InputModeService inputModeService = null)
+        public void Construct(
+            AudioManager audioManager,
+            LocalizationService localization = null,
+            InputModeService inputModeService = null,
+            DamageNumberSettings damageNumberSettings = null)
         {
             UnsubscribeLanguage();
             this.audioManager = audioManager;
             this.localization = localization;
             this.inputModeService = inputModeService;
+            this.damageNumberSettings = damageNumberSettings;
             if (isActiveAndEnabled) SubscribeLanguage();
         }
 
@@ -53,6 +67,9 @@ namespace ProjectB.UI
             if (englishButton != null && englishButton.Button != null) englishButton.Button.onClick.AddListener(SelectEnglish);
             if (ukrainianButton != null && ukrainianButton.Button != null) ukrainianButton.Button.onClick.AddListener(SelectUkrainian);
             if (russianButton != null && russianButton.Button != null) russianButton.Button.onClick.AddListener(SelectRussian);
+            if (damageNumbersFullButton != null && damageNumbersFullButton.Button != null) damageNumbersFullButton.Button.onClick.AddListener(SelectDamageNumbersFull);
+            if (damageNumbersCompactButton != null && damageNumbersCompactButton.Button != null) damageNumbersCompactButton.Button.onClick.AddListener(SelectDamageNumbersCompact);
+            if (damageNumbersOffButton != null && damageNumbersOffButton.Button != null) damageNumbersOffButton.Button.onClick.AddListener(SelectDamageNumbersOff);
 
             if (popupPanel != null) popupPanel.SetActive(false);
         }
@@ -61,6 +78,7 @@ namespace ProjectB.UI
         {
             SubscribeLanguage();
             RefreshLanguageButtons();
+            RefreshDamageNumberButtons();
         }
 
         private void OnDisable()
@@ -78,6 +96,9 @@ namespace ProjectB.UI
             if (englishButton != null && englishButton.Button != null) englishButton.Button.onClick.RemoveListener(SelectEnglish);
             if (ukrainianButton != null && ukrainianButton.Button != null) ukrainianButton.Button.onClick.RemoveListener(SelectUkrainian);
             if (russianButton != null && russianButton.Button != null) russianButton.Button.onClick.RemoveListener(SelectRussian);
+            if (damageNumbersFullButton != null && damageNumbersFullButton.Button != null) damageNumbersFullButton.Button.onClick.RemoveListener(SelectDamageNumbersFull);
+            if (damageNumbersCompactButton != null && damageNumbersCompactButton.Button != null) damageNumbersCompactButton.Button.onClick.RemoveListener(SelectDamageNumbersCompact);
+            if (damageNumbersOffButton != null && damageNumbersOffButton.Button != null) damageNumbersOffButton.Button.onClick.RemoveListener(SelectDamageNumbersOff);
         }
 
         public void Show()
@@ -91,6 +112,7 @@ namespace ProjectB.UI
             if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(sfxVol);
             UpdateLabels(musicVol, sfxVol);
             RefreshLanguageButtons();
+            RefreshDamageNumberButtons();
             UiFocusHelper.SetFirstSelected(musicSlider != null ? (Selectable)musicSlider : closeButton, inputModeService);
         }
 
@@ -113,6 +135,37 @@ namespace ProjectB.UI
             RefreshLanguageButtons();
         }
 
+        public void SelectDamageNumbersFull() => SelectDamageNumberMode(DamageNumberMode.Full);
+        public void SelectDamageNumbersCompact() => SelectDamageNumberMode(DamageNumberMode.Compact);
+        public void SelectDamageNumbersOff() => SelectDamageNumberMode(DamageNumberMode.Off);
+
+        /// <summary>Sprint 19.3: applies at once (mid-run too) and persists.</summary>
+        public void SelectDamageNumberMode(DamageNumberMode mode)
+        {
+            audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
+            ActiveDamageNumberSettings.SetMode(mode);
+            RefreshDamageNumberButtons();
+        }
+
+        public static string GetDamageNumberModeLabel(DamageNumberMode mode)
+        {
+            return mode switch
+            {
+                DamageNumberMode.Full => Loc.Get("ui.settings.damage_numbers_full", "Full"),
+                DamageNumberMode.Off => Loc.Get("ui.settings.damage_numbers_off", "Off"),
+                _ => Loc.Get("ui.settings.damage_numbers_compact", "Compact")
+            };
+        }
+
+        public void RefreshDamageNumberButtons()
+        {
+            DamageNumberMode current = ActiveDamageNumberSettings.Mode;
+            if (damageNumbersValueText != null) damageNumbersValueText.text = GetDamageNumberModeLabel(current);
+            if (damageNumbersFullButton != null) damageNumbersFullButton.SetStyle(current == DamageNumberMode.Full ? ButtonStyle.Primary : ButtonStyle.Secondary);
+            if (damageNumbersCompactButton != null) damageNumbersCompactButton.SetStyle(current == DamageNumberMode.Compact ? ButtonStyle.Primary : ButtonStyle.Secondary);
+            if (damageNumbersOffButton != null) damageNumbersOffButton.SetStyle(current == DamageNumberMode.Off ? ButtonStyle.Primary : ButtonStyle.Secondary);
+        }
+
         public void RefreshLanguageButtons()
         {
             SystemLanguage current = ActiveLocalization.CurrentLanguage;
@@ -128,9 +181,15 @@ namespace ProjectB.UI
 
         private void SubscribeLanguage()
         {
-            cachedLanguageChanged ??= RefreshLanguageButtons;
+            cachedLanguageChanged ??= RefreshAllLabels;
             ActiveLocalization.LanguageChanged -= cachedLanguageChanged;
             ActiveLocalization.LanguageChanged += cachedLanguageChanged;
+        }
+
+        private void RefreshAllLabels()
+        {
+            RefreshLanguageButtons();
+            RefreshDamageNumberButtons();
         }
 
         private void UnsubscribeLanguage()

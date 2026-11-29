@@ -113,6 +113,7 @@ namespace ProjectB.UI
         /// <summary>Landscape FOV variants for Sprint 19 decision D2; 0 = config value.</summary>
         public static readonly float[] LandscapeFovVariants = { 0f, 50f, 44f, 40f };
         private TextMeshProUGUI fovLabel;
+        private TextMeshProUGUI damageNumbersLabel;
 
         private float timeSpeedScale = 1f;
         private float nextInfoRefreshTime;
@@ -459,6 +460,8 @@ namespace ProjectB.UI
             });
             var fovBtn = AddFlexButton(heroRow2.transform, FormatFovLabel(), new Color(0.26f, 0.28f, 0.36f, 1f), CycleLandscapeFov);
             fovLabel = fovBtn.GetComponentInChildren<TextMeshProUGUI>();
+            var dmgBtn = AddFlexButton(heroRow2.transform, FormatDamageNumbersLabel(), new Color(0.26f, 0.28f, 0.36f, 1f), CycleDamageNumberMode);
+            damageNumbersLabel = dmgBtn.GetComponentInChildren<TextMeshProUGUI>();
 
             var utilRow = CreateRow(menuPanel.transform, 72f, 14f);
             var speedBtn = AddFlexButton(utilRow.transform, "Speed: 1x", new Color(0.26f, 0.28f, 0.36f, 1f), () =>
@@ -598,6 +601,18 @@ namespace ProjectB.UI
             }
             cam.SetLandscapeFovOverride(LandscapeFovVariants[(index + 1) % LandscapeFovVariants.Length]);
             if (fovLabel != null) fovLabel.text = FormatFovLabel();
+        }
+
+        /// <summary>Sprint 19.3 (D5): Full → Compact → Off on the fly, persisted like the Settings row.</summary>
+        public void CycleDamageNumberMode()
+        {
+            ProjectB.Visuals.DamageNumberSettings.Current.Cycle();
+            if (damageNumbersLabel != null) damageNumbersLabel.text = FormatDamageNumbersLabel();
+        }
+
+        private static string FormatDamageNumbersLabel()
+        {
+            return "Dmg #: " + ProjectB.Visuals.DamageNumberSettings.Current.Mode;
         }
 
         private string FormatFovLabel()
