@@ -13,6 +13,7 @@ using ProjectB.Core.Events;
 using ProjectB.Combat;
 using ProjectB.Arena;
 using ProjectB.Data;
+using ProjectB.Data.Enemies;
 using ProjectB.Visuals;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using ProjectB.Core.Telemetry;
@@ -31,6 +32,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<SecretConfig>(builder, SecretConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<BarrelConfig>(builder, BarrelConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<CardCatalog>(builder, CardCatalog.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<DensityCurveConfig>(builder, DensityCurveConfig.DEFAULT_RESOURCE_PATH);
 
             // Register Core Systems
             builder.Register<RunStatistics>(Lifetime.Scoped);
@@ -43,6 +45,7 @@ namespace ProjectB.Core
             builder.Register<MoveInputService>(Lifetime.Scoped);
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
+            builder.RegisterEntryPoint<SpawnDirector>().AsSelf();
             builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
             builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

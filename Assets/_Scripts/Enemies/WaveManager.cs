@@ -31,6 +31,7 @@ namespace ProjectB.Enemies
         private IObjectResolver objectResolver;
         private EnemyRuntimeModifiers enemyRuntimeModifiers;
         private RunRulesConfig runRulesConfig;
+        private DensityCurveConfig densityConfig;
         private ProjectB.Meta.SaveManager saveManager;
         private CameraController cameraController;
         private CameraConfig cameraConfig;
@@ -41,6 +42,10 @@ namespace ProjectB.Enemies
         private readonly HashSet<EnemyBase> activeEnemies = new HashSet<EnemyBase>(300);
         private bool hasScopedEnemyTick;
         private EnemyTickSystem fallbackEnemyTick;
+        private bool hasScopedSpawnDirector;
+        private SpawnDirector spawnDirector;
+        private int activeSummonedCount;
+        private int totalEnemiesSpawned;
         private readonly List<EnemyBase> enemyIterationBuffer = new List<EnemyBase>(256);
         private readonly EnemySeparationSystem separationSystem = new EnemySeparationSystem();
         private System.Action<EnemyBase> cachedEnemyDiedHandler;
@@ -63,12 +68,6 @@ namespace ProjectB.Enemies
         private Material cachedRubbleZoneMaterial;
         private System.Action<Vector3, float, float, float> cachedHeroSlowZoneCallback;
 
-        private WaitForSeconds waveDelayWait;
-        private WaitForSeconds spawnDelayWait;
-        private WaitForSeconds cachedWaveSpawnWait;
-        private float cachedWaveSpawnDelay = -1f;
-        private WaitForSeconds maxWaveDurationWait;
-        private WaitForSeconds[] ftueSpawnDelayWaits;
         private int obstacleMask;
         private bool obstacleMaskInitialized;
         private int separationFrameCounter;
@@ -77,6 +76,13 @@ namespace ProjectB.Enemies
         private bool isFtueRun;
         private int currentWaveSpawnedCount;
         private bool currentWaveIsBoss;
+        private bool wavePhaseStarted;
+        private float waveStartDelayRemaining;
+        private float wavePhaseElapsed;
+        private bool bossSpawnedForCurrentWave;
+        private bool miniBossSpawnedForCurrentWave;
+        private EnemyBase activeBossEnemy;
+
         public int CurrentWave => currentWave;
         public bool IsFtueRun => isFtueRun;
         public void SetFtueRun(bool value) { isFtueRun = value; }
@@ -92,14 +98,24 @@ namespace ProjectB.Enemies
         public IReadOnlyCollection<EnemyBase> ActiveEnemies => activeEnemies;
         public IReadOnlyList<FrostSlowZone> ActiveFrostZones => activeFrostZones;
         public WaveConfig Config => waveConfig;
+        public DensityCurveConfig DensityConfig => densityConfig;
+        public SpawnDirector Director => spawnDirector ??= new SpawnDirector(this, densityConfig);
+        public bool IsCurrentWaveBoss => currentWaveIsBoss;
+        public bool HasWavePhaseStarted => wavePhaseStarted;
+        public bool IsHeroDead => heroHealth != null && heroHealth.IsDead;
+        public bool HasHeroTarget => heroTarget != null;
+        public Vector3 HeroPosition => heroTarget != null ? heroTarget.position : Vector3.zero;
+        public int TotalEnemiesSpawned => totalEnemiesSpawned;
+        public int ActiveSummonedCount => activeSummonedCount;
         public EnemyRuntimeModifiers RuntimeModifiers => ResolveEnemyModifiers();
-        private bool isSpawning = false;
         private bool tookDamageInCurrentWave = false;
         private int consecutiveNoDamageWaves = 0;
-        private Coroutine waveDurationCoroutine;
-        private Coroutine spawnWaveCoroutine;
-        private Coroutine startWaveDelayCoroutine;
         private Coroutine leashCoroutine;
+
+        public void SetDensityCurveConfig(DensityCurveConfig cfg)
+        {
+            densityConfig = cfg;
+        }
 
         public static bool IsBossWave(int wave, int bossInterval)
         {
@@ -141,7 +157,8 @@ namespace ProjectB.Enemies
             RunRulesConfig runRulesConfig = null,
             ProjectB.Meta.SaveManager saveManager = null,
             CameraController cameraController = null,
-            CameraConfig cameraConfig = null)
+            CameraConfig cameraConfig = null,
+            DensityCurveConfig densityCurveConfig = null)
         {
             this.heroHealth = heroHealth;
             if (heroHealth != null)
@@ -160,6 +177,7 @@ namespace ProjectB.Enemies
             this.saveManager = saveManager;
             if (cameraController != null) this.cameraController = cameraController;
             if (cameraConfig != null) this.cameraConfig = cameraConfig;
+            if (densityCurveConfig != null) this.densityConfig = densityCurveConfig;
             isFtueRun = saveManager != null && saveManager.IsFirstRun;
         }
 
@@ -206,6 +224,11 @@ namespace ProjectB.Enemies
                 isFtueRun = saveManager.IsFirstRun;
             }
 
+            if (densityConfig == null)
+            {
+                densityConfig = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
+            }
+
             EnsurePoolsInitialized();
 
             eventBus?.Subscribe<GameOverEvent>(OnGameOver);
@@ -214,16 +237,27 @@ namespace ProjectB.Enemies
                 heroHealth.OnDamageTaken += HandleHeroDamageTaken;
             }
             leashCoroutine = StartCoroutine(LeashCheckCoroutine());
-            startWaveDelayCoroutine = StartCoroutine(StartWaveDelay());
+
+            wavePhaseStarted = false;
+            waveStartDelayRemaining = waveConfig.waveDelay > 10f
+                ? waveConfig.waveDelay
+                : (densityConfig != null ? Mathf.Max(0f, densityConfig.initialStartDelay) : Mathf.Max(0f, waveConfig.waveDelay));
         }
 
         internal HashSet<EnemyBase>.Enumerator GetActiveEnemyEnumerator() => activeEnemies.GetEnumerator();
 
         internal void UseScopedEnemyTick() => hasScopedEnemyTick = true;
+        internal void UseScopedSpawnDirector() => hasScopedSpawnDirector = true;
+        internal void SetSpawnDirector(SpawnDirector director) => spawnDirector = director;
 
         private void Update()
         {
             // Standalone managers (including tests) can run without a game lifetime scope.
+            if (!hasScopedSpawnDirector && Application.isPlaying && waveConfig != null && heroTarget != null && !IsHeroDead)
+            {
+                Director.TickWithDeltaTime(Time.deltaTime);
+            }
+
             if (hasScopedEnemyTick || activeEnemies.Count == 0) return;
             fallbackEnemyTick ??= new EnemyTickSystem(this);
             fallbackEnemyTick.Tick();
@@ -274,29 +308,6 @@ namespace ProjectB.Enemies
             if (cachedFrostZoneCallback == null) cachedFrostZoneCallback = SpawnFrostSlowZone;
             if (cachedFrostZoneReleasedCallback == null) cachedFrostZoneReleasedCallback = HandleFrostZoneReleased;
             if (cachedHeroSlowZoneCallback == null) cachedHeroSlowZoneCallback = SpawnBossRubbleZone;
-
-            if (waveConfig != null)
-            {
-                waveDelayWait ??= new WaitForSeconds(waveConfig.waveDelay);
-                spawnDelayWait ??= new WaitForSeconds(waveConfig.spawnDelay);
-                if (maxWaveDurationWait == null && waveConfig.maxWaveDuration > 0f)
-                {
-                    maxWaveDurationWait = new WaitForSeconds(waveConfig.maxWaveDuration);
-                }
-                int ftueCount = waveConfig.FtueWaveCount;
-                if (ftueCount > 0 && (ftueSpawnDelayWaits == null || ftueSpawnDelayWaits.Length != ftueCount))
-                {
-                    ftueSpawnDelayWaits = new WaitForSeconds[ftueCount];
-                    for (int i = 0; i < ftueCount; i++)
-                    {
-                        var fw = waveConfig.ftueWaves[i];
-                        if (fw != null)
-                        {
-                            ftueSpawnDelayWaits[i] = new WaitForSeconds(Mathf.Max(0.05f, fw.spawnDelay));
-                        }
-                    }
-                }
-            }
 
             if (!obstacleMaskInitialized)
             {
@@ -498,13 +509,14 @@ namespace ProjectB.Enemies
         private void OnGameOver(GameOverEvent evt)
         {
             StopAllCoroutines();
-            isSpawning = false;
             PendingWaveEnemies = 0;
             currentWaveSpawnedCount = 0;
             currentWaveIsBoss = false;
-            waveDurationCoroutine = null;
-            spawnWaveCoroutine = null;
-            startWaveDelayCoroutine = null;
+            wavePhaseStarted = false;
+            bossSpawnedForCurrentWave = false;
+            miniBossSpawnedForCurrentWave = false;
+            activeBossEnemy = null;
+            activeSummonedCount = 0;
             leashCoroutine = null;
 
             CopyActiveEnemiesToBuffer();
@@ -520,169 +532,158 @@ namespace ProjectB.Enemies
             ClearActiveFrostZones();
         }
 
-        private IEnumerator StartWaveDelay()
+        /// <summary>
+        /// Advances the wave phase timer (or waits for initial waveDelay on game start).
+        /// Called once per gameplay tick by <see cref="SpawnDirector"/> (or standalone fallback in Update).
+        /// </summary>
+        public void TickWavePhase(float dt)
         {
-            yield return waveDelayWait;
-            startWaveDelayCoroutine = null;
-            if (spawnWaveCoroutine != null) StopCoroutine(spawnWaveCoroutine);
-            spawnWaveCoroutine = StartCoroutine(SpawnWaveCoroutine());
-        }
-
-        private WaitForSeconds GetSpawnDelayWaitForWave(int wave)
-        {
-            if (isFtueRun && ftueSpawnDelayWaits != null && wave >= 1 && wave <= ftueSpawnDelayWaits.Length)
+            if (IsWaveFrozen || waveConfig == null || IsHeroDead || !HasHeroTarget || dt <= 0f)
             {
-                WaitForSeconds ftueWait = ftueSpawnDelayWaits[wave - 1];
-                if (ftueWait != null) return ftueWait;
+                return;
             }
 
-            if (waveConfig != null)
+            if (!wavePhaseStarted)
             {
-                float targetDelay = waveConfig.GetWaveSpawnDelay(wave, isFtueRun);
-                float countMult = ResolveEnemyModifiers().MutatorEnemyCountMultiplier;
-                if (countMult > 1.01f)
+                waveStartDelayRemaining -= dt;
+                if (waveStartDelayRemaining <= 0f)
                 {
-                    targetDelay = Mathf.Max(0.08f, targetDelay / countMult);
+                    waveStartDelayRemaining = 0f;
+                    BeginCurrentWavePhase();
                 }
-                if (cachedWaveSpawnWait == null || !Mathf.Approximately(cachedWaveSpawnDelay, targetDelay))
-                {
-                    cachedWaveSpawnDelay = targetDelay;
-                    cachedWaveSpawnWait = new WaitForSeconds(targetDelay);
-                }
-                return cachedWaveSpawnWait;
+                return;
             }
 
-            return spawnDelayWait;
+            if (currentWaveIsBoss)
+            {
+                if (!bossSpawnedForCurrentWave)
+                {
+                    TrySpawnCurrentWaveBoss();
+                }
+                else if (activeBossEnemy == null || activeBossEnemy.IsDead || !activeBossEnemy.gameObject.activeInHierarchy)
+                {
+                    AdvanceWave();
+                }
+                return;
+            }
+
+            if (miniBossSpawnedForCurrentWave == false
+                && IsMiniBossWaveForWave(currentWave)
+                && CanSpawnMoreEnemies)
+            {
+                SpawnMiniBoss();
+                miniBossSpawnedForCurrentWave = true;
+            }
+
+            wavePhaseElapsed += dt;
+            float targetDuration = GetCurrentWavePhaseDuration();
+            if (wavePhaseElapsed >= targetDuration)
+            {
+                AdvanceWave();
+            }
         }
 
-        private IEnumerator SpawnWaveCoroutine()
+        public void BeginCurrentWavePhase()
         {
-            isSpawning = true;
-            int waveNumber = currentWave;
+            if (waveConfig == null) return;
+
+            wavePhaseStarted = true;
+            waveStartDelayRemaining = 0f;
+            wavePhaseElapsed = 0f;
             currentWaveSpawnedCount = 0;
+            PendingWaveEnemies = 0;
+            bossSpawnedForCurrentWave = false;
+            miniBossSpawnedForCurrentWave = false;
+            activeBossEnemy = null;
 
+            int waveNumber = currentWave;
             bool isFtueWave = waveConfig.IsFtueProtectedWave(waveNumber, isFtueRun);
             bool hasBossesConfigured = waveConfig.bosses != null && waveConfig.bosses.Count > 0;
-            bool isBossWave = !isFtueWave && hasBossesConfigured && IsBossWave(waveNumber, waveConfig.bossInterval);
-            bool isMiniBossWave = !isFtueWave && IsMiniBossWave(waveNumber, waveConfig.miniBossInterval, waveConfig.bossInterval);
-            currentWaveIsBoss = isBossWave;
+            currentWaveIsBoss = !isFtueWave && hasBossesConfigured && IsBossWave(waveNumber, waveConfig.bossInterval);
 
-            if (isBossWave)
+            if (currentWaveIsBoss)
             {
-                while (!CanSpawnMoreEnemies)
-                {
-                    if (heroTarget == null || (heroHealth != null && heroHealth.IsDead) || currentWave != waveNumber)
-                    {
-                        if (currentWave == waveNumber) isSpawning = false;
-                        yield break;
-                    }
-                    yield return spawnDelayWait;
-                }
-
-                int bossIndex = GetBossIndexForWave(waveNumber, waveConfig.bossInterval, waveConfig.bosses.Count);
-                BossData bossData = waveConfig.bosses[bossIndex];
-                DevLog.Log($"[WaveManager] Boss Wave {waveNumber}! Spawning {bossData.bossDisplayName}.");
-
-                // Boss wave: no timeout skip, no regular wave mobs — boss + its summons only
-                SpawnBoss(bossData);
-                currentWaveSpawnedCount = 1;
-
-                if (currentWave == waveNumber)
-                {
-                    isSpawning = false;
-                    spawnWaveCoroutine = null;
-                    CheckWaveEnd();
-                }
-                yield break;
+                TrySpawnCurrentWaveBoss();
+                return;
             }
 
-            int baseEnemiesToSpawn = waveConfig.GetWaveEnemyCount(waveNumber, isFtueRun);
-            float countMult = ResolveEnemyModifiers().MutatorEnemyCountMultiplier;
-            int enemiesToSpawn = Mathf.Clamp(Mathf.RoundToInt(baseEnemiesToSpawn * countMult), 1, MaxActiveEnemies);
-            WaitForSeconds activeSpawnWait = GetSpawnDelayWaitForWave(waveNumber);
-
-            EnemyWaveEntry introEntry = waveConfig.GetIntroEntryForWave(waveNumber);
-            int introRemaining = introEntry != null
-                ? Mathf.Clamp(Mathf.RoundToInt(enemiesToSpawn * introEntry.introSpawnShare), 0, enemiesToSpawn)
-                : 0;
-
-            DevLog.Log($"[WaveManager] Spawning Wave {currentWave} with {enemiesToSpawn} enemies{(isMiniBossWave ? " + Mini-Boss" : "")}{(isFtueWave ? " (FTUE)" : "")}.");
-
-            if (maxWaveDurationWait != null)
+            if (!isFtueWave && IsMiniBossWave(waveNumber, waveConfig.miniBossInterval, waveConfig.bossInterval))
             {
-                if (waveDurationCoroutine != null) StopCoroutine(waveDurationCoroutine);
-                waveDurationCoroutine = StartCoroutine(WaveDurationCoroutine(waveNumber));
-            }
-
-            if (isMiniBossWave)
-            {
-                while (!CanSpawnMoreEnemies)
+                if (CanSpawnMoreEnemies)
                 {
-                    if (heroTarget == null || (heroHealth != null && heroHealth.IsDead) || currentWave != waveNumber)
-                    {
-                        if (currentWave == waveNumber) isSpawning = false;
-                        yield break;
-                    }
-                    yield return activeSpawnWait;
+                    SpawnMiniBoss();
+                    miniBossSpawnedForCurrentWave = true;
                 }
-                SpawnMiniBoss();
-            }
-
-            int spawnedCount = 0;
-            PendingWaveEnemies = enemiesToSpawn;
-            while (spawnedCount < enemiesToSpawn)
-            {
-                if (heroTarget == null || (heroHealth != null && heroHealth.IsDead) || currentWave != waveNumber)
-                {
-                    if (currentWave == waveNumber)
-                    {
-                        isSpawning = false;
-                        PendingWaveEnemies = 0;
-                    }
-                    yield break;
-                }
-
-                int slots = AvailableEnemySlots;
-                if (slots <= 0)
-                {
-                    yield return activeSpawnWait;
-                    continue;
-                }
-
-                int budget = Mathf.Min(enemiesToSpawn - spawnedCount, slots);
-                int spawnedNow = SpawnEnemyOrPack(budget, introEntry, ref introRemaining);
-                if (spawnedNow <= 0)
-                {
-                    yield return activeSpawnWait;
-                    continue;
-                }
-
-                spawnedCount += spawnedNow;
-                currentWaveSpawnedCount = spawnedCount;
-                PendingWaveEnemies = Mathf.Max(0, enemiesToSpawn - spawnedCount);
-                yield return activeSpawnWait;
-            }
-            
-            if (currentWave == waveNumber)
-            {
-                PendingWaveEnemies = 0;
-                isSpawning = false;
-                spawnWaveCoroutine = null;
-                CheckWaveEnd();
             }
         }
 
-        private IEnumerator WaveDurationCoroutine(int waveNumber)
+        private bool IsMiniBossWaveForWave(int waveNumber)
         {
-            yield return maxWaveDurationWait;
+            if (waveConfig == null) return false;
+            bool isFtueWave = waveConfig.IsFtueProtectedWave(waveNumber, isFtueRun);
+            return !isFtueWave && IsMiniBossWave(waveNumber, waveConfig.miniBossInterval, waveConfig.bossInterval);
+        }
 
-            if (currentWave != waveNumber || (heroHealth != null && heroHealth.IsDead))
+        private void TrySpawnCurrentWaveBoss()
+        {
+            if (waveConfig == null || waveConfig.bosses == null || waveConfig.bosses.Count == 0)
             {
-                yield break;
+                return;
             }
 
-            DevLog.Log($"[WaveManager] Wave {waveNumber} reached max duration ({waveConfig.maxWaveDuration}s). Advancing to next wave (enemies remain alive).");
-            AdvanceWave();
+            if (!CanSpawnMoreEnemies && !TryFreeOneSlotForBoss())
+            {
+                return;
+            }
+
+            int bossIndex = GetBossIndexForWave(currentWave, waveConfig.bossInterval, waveConfig.bosses.Count);
+            BossData bossData = waveConfig.bosses[bossIndex];
+            DevLog.Log($"[WaveManager] Boss Wave {currentWave}! Spawning {bossData.bossDisplayName}.");
+
+            activeBossEnemy = SpawnBoss(bossData);
+            if (activeBossEnemy != null)
+            {
+                bossSpawnedForCurrentWave = true;
+                currentWaveSpawnedCount++;
+            }
+        }
+
+        private bool TryFreeOneSlotForBoss()
+        {
+            EnemyBase farthest = null;
+            float maxDistSq = -1f;
+            Vector3 heroPos = HeroPosition;
+            foreach (var e in activeEnemies)
+            {
+                if (e == null || e.IsBoss || e.IsMiniBoss) continue;
+                Vector3 d = e.transform.position - heroPos;
+                float sq = d.x * d.x + d.z * d.z;
+                if (sq > maxDistSq)
+                {
+                    maxDistSq = sq;
+                    farthest = e;
+                }
+            }
+
+            if (farthest == null) return false;
+            DespawnTrackedEnemy(farthest);
+            return CanSpawnMoreEnemies;
+        }
+
+        private float GetCurrentWavePhaseDuration()
+        {
+            bool isFtueWave = waveConfig != null && waveConfig.IsFtueProtectedWave(currentWave, isFtueRun);
+            if (densityConfig != null)
+            {
+                return densityConfig.EvaluateWavePhaseDuration(currentWave, isFtueWave);
+            }
+
+            if (waveConfig != null && waveConfig.maxWaveDuration > 0f)
+            {
+                return waveConfig.maxWaveDuration;
+            }
+
+            return 18f;
         }
 
         private IEnumerator LeashCheckCoroutine()
@@ -752,6 +753,22 @@ namespace ProjectB.Enemies
             return pos;
         }
 
+        public bool IsPositionBlocked(Vector3 candidate)
+        {
+            ObstacleGrid grid = arenaGenerator != null ? arenaGenerator.ObstacleGrid : null;
+            if (grid != null)
+            {
+                return grid.IsBlocked(candidate);
+            }
+            return obstacleMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.5f, 0.6f, obstacleMask);
+        }
+
+        public bool IsPositionInsideFrustum(Vector3 worldPos, float margin = 0f)
+        {
+            if (cameraController == null || heroTarget == null) return false;
+            return cameraController.IsWorldOffsetInsideFrustum(worldPos - heroTarget.position, margin);
+        }
+
         public Vector3 GetValidPositionNear(Vector3 center, float minRad, float maxRad)
         {
             for (int attempt = 0; attempt < 10; attempt++)
@@ -760,7 +777,7 @@ namespace ProjectB.Enemies
                 float radius = Random.Range(minRad, maxRad);
                 Vector3 candidate = ClampToArena(center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius);
 
-                if (obstacleMask == 0 || !Physics.CheckSphere(candidate + Vector3.up * 0.5f, 0.6f, obstacleMask))
+                if (!IsPositionBlocked(candidate))
                 {
                     return candidate;
                 }
@@ -820,7 +837,7 @@ namespace ProjectB.Enemies
                 float radius = Random.Range(attemptMin, attemptMax);
                 Vector3 candidate = ClampToArena(center + attemptDir * radius);
 
-                if (obstacleMask == 0 || !Physics.CheckSphere(candidate + Vector3.up * 0.5f, 0.6f, obstacleMask))
+                if (!IsPositionBlocked(candidate))
                 {
                     return candidate;
                 }
@@ -879,7 +896,7 @@ namespace ProjectB.Enemies
                     float radius = Random.Range(minRad, minRad + bandWidth);
                     Vector3 candidate = ClampToArena(center + dir * radius);
 
-                    if (obstacleMask == 0 || !Physics.CheckSphere(candidate + Vector3.up * 0.5f, 0.6f, obstacleMask))
+                    if (!IsPositionBlocked(candidate))
                     {
                         return candidate;
                     }
@@ -977,58 +994,48 @@ namespace ProjectB.Enemies
             }
         }
 
-        private int SpawnEnemyOrPack(int remainingInWave, EnemyWaveEntry introEntry, ref int introRemaining)
+        public EnemyBase SpawnDirectedEnemy(
+            EnemyData selectedType,
+            Vector3 spawnPos,
+            bool allowElite = true,
+            float hpScaleOverride = 1f,
+            float flankAngleDeg = 0f,
+            float flankDirectRadius = 4f,
+            float formationSpeedMultiplier = 1f,
+            bool ignoreTierHpMultiplier = false)
         {
-            if (!CanSpawnMoreEnemies || remainingInWave <= 0) return 0;
-
-            EnemyWaveEntry selectedEntry = SelectEntryForWaveSpawn(
-                waveConfig,
-                currentWave,
-                remainingInWave,
-                introEntry,
-                ref introRemaining,
-                Random.value,
-                Random.value,
-                out int packCount);
-
-            if (selectedEntry == null || selectedEntry.enemy == null) return 1;
-
-            Vector3 basePos = GetWaveSpawnPosition(packCount > 1 ? 1.8f : 0f);
+            if (selectedType == null || !CanSpawnMoreEnemies) return null;
+            EnsurePoolsInitialized();
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
-            bool spawnedEliteInPack = false;
-            int actuallySpawned = 0;
-
-            for (int i = 0; i < packCount; i++)
+            if (!ignoreTierHpMultiplier && densityConfig != null && !selectedType.bypassTierScaling)
             {
-                if (!CanSpawnMoreEnemies) break;
+                hpMultiplier *= densityConfig.GetHpMultiplier(selectedType.tier);
+                damageMultiplier *= densityConfig.GetDamageMultiplier(selectedType.tier);
+            }
+            hpMultiplier *= Mathf.Max(0.05f, hpScaleOverride);
 
-                Vector3 spawnPos = i == 0
-                    ? basePos
-                    : GetValidPositionNear(basePos, 0.9f, 1.8f);
+            EnemyBase enemy = SpawnEnemyInstance(selectedType, spawnPos, hpMultiplier, damageMultiplier);
+            if (enemy == null) return null;
 
-                EnemyBase enemy = SpawnEnemyInstance(selectedEntry.enemy, spawnPos, hpMultiplier, damageMultiplier);
-                if (enemy == null) break;
-                actuallySpawned++;
+            enemy.SetFlankApproach(flankAngleDeg, flankDirectRadius);
+            if (Mathf.Abs(formationSpeedMultiplier - 1f) > 0.001f)
+            {
+                enemy.SetFormationSpeedMultiplier(formationSpeedMultiplier);
+            }
 
-                bool elitesAllowed = waveConfig != null && !waveConfig.IsFtueProtectedWave(currentWave, isFtueRun);
-                if (elitesAllowed && !spawnedEliteInPack && currentWave >= waveConfig.minWaveForElites)
+            bool elitesAllowed = waveConfig != null && !waveConfig.IsFtueProtectedWave(currentWave, isFtueRun);
+            if (allowElite && elitesAllowed && currentWave >= waveConfig.minWaveForElites)
+            {
+                float eliteMult = ResolveEnemyModifiers().MutatorEliteChanceMultiplier;
+                float chance = Mathf.Clamp01(waveConfig.GetEliteChanceForWave(currentWave) * eliteMult);
+                if (Random.value < chance)
                 {
-                    float eliteMult = ResolveEnemyModifiers().MutatorEliteChanceMultiplier;
-                    float chance = Mathf.Clamp01(waveConfig.GetEliteChanceForWave(currentWave) * eliteMult);
-                    if (Random.value < chance)
-                    {
-                        enemy.MakeElite(PickEliteArchetype(Random.value), waveConfig);
-                        spawnedEliteInPack = true;
-                    }
+                    enemy.MakeElite(PickEliteArchetype(Random.value), waveConfig);
                 }
             }
 
-            if (actuallySpawned < packCount && ReferenceEquals(selectedEntry, introEntry))
-            {
-                introRemaining += packCount - actuallySpawned;
-            }
-
-            return actuallySpawned;
+            currentWaveSpawnedCount++;
+            return enemy;
         }
 
         public EnemyBase SpawnEnemyForWave(
@@ -1075,7 +1082,14 @@ namespace ProjectB.Enemies
             {
                 enemy.OnDied -= cachedEnemyDiedHandler;
             }
-            activeEnemies.Remove(enemy);
+            if (activeEnemies.Remove(enemy) && enemy.IsSummoned)
+            {
+                activeSummonedCount = Mathf.Max(0, activeSummonedCount - 1);
+            }
+            if (ReferenceEquals(enemy, activeBossEnemy))
+            {
+                activeBossEnemy = null;
+            }
             enemy.Despawn();
             CheckWaveEnd();
         }
@@ -1096,6 +1110,7 @@ namespace ProjectB.Enemies
             enemy.Initialize(selectedType, heroTarget, pool, eventBus, hpMultiplier, damageMultiplier);
             enemy.OnDied += cachedEnemyDiedHandler;
             activeEnemies.Add(enemy);
+            totalEnemiesSpawned++;
             return enemy;
         }
 
@@ -1356,10 +1371,10 @@ namespace ProjectB.Enemies
             return enemy;
         }
 
-        private void SpawnBoss(BossData bossData)
+        private EnemyBase SpawnBoss(BossData bossData)
         {
-            if (bossData == null || !CanSpawnMoreEnemies) return;
-            SpawnBossAt(bossData, GetValidSpawnPosition());
+            if (bossData == null || !CanSpawnMoreEnemies) return null;
+            return SpawnBossAt(bossData, GetValidSpawnPosition());
         }
 
         private EnemyBase SpawnBossAt(BossData bossData, Vector3 position)
@@ -1397,17 +1412,20 @@ namespace ProjectB.Enemies
             if (cachedEnemyDiedHandler == null) cachedEnemyDiedHandler = HandleEnemyDied;
             enemy.OnDied += cachedEnemyDiedHandler;
             activeEnemies.Add(enemy);
+            totalEnemiesSpawned++;
             return enemy;
         }
 
         private void SpawnSummonedMinion(EnemyData minionData, Vector3 nearPosition)
         {
             if (heroHealth != null && heroHealth.IsDead) return;
+            if (!CanSpawnMoreEnemies) return;
+
             int configuredSummonCap = runRulesConfig != null && runRulesConfig.maxActiveEnemiesForSummon > 0
                 ? runRulesConfig.maxActiveEnemiesForSummon
                 : RunRulesConfig.DEFAULT_MAX_ACTIVE_ENEMIES_FOR_SUMMON;
             int summonCap = Mathf.Min(configuredSummonCap, MaxActiveEnemies);
-            if (activeEnemies.Count >= summonCap) return;
+            if (activeSummonedCount >= summonCap) return;
 
             EnemyData dataToSpawn = minionData != null
                 ? minionData
@@ -1444,6 +1462,8 @@ namespace ProjectB.Enemies
 
             minion.OnDied += cachedEnemyDiedHandler;
             activeEnemies.Add(minion);
+            activeSummonedCount++;
+            totalEnemiesSpawned++;
         }
 
         private void HandleEnemyDied(EnemyBase enemy)
@@ -1452,7 +1472,14 @@ namespace ProjectB.Enemies
             {
                 enemy.OnDied -= cachedEnemyDiedHandler;
             }
-            activeEnemies.Remove(enemy);
+            if (activeEnemies.Remove(enemy) && enemy.IsSummoned)
+            {
+                activeSummonedCount = Mathf.Max(0, activeSummonedCount - 1);
+            }
+            if (ReferenceEquals(enemy, activeBossEnemy))
+            {
+                activeBossEnemy = null;
+            }
             CheckWaveEnd();
         }
 
@@ -1470,15 +1497,21 @@ namespace ProjectB.Enemies
             }
             for (int i = 0; i < enemyIterationBuffer.Count; i++)
             {
-                activeEnemies.Remove(enemyIterationBuffer[i]);
+                EnemyBase dead = enemyIterationBuffer[i];
+                if (activeEnemies.Remove(dead) && dead != null && dead.IsSummoned)
+                {
+                    activeSummonedCount = Mathf.Max(0, activeSummonedCount - 1);
+                }
+                if (ReferenceEquals(dead, activeBossEnemy))
+                {
+                    activeBossEnemy = null;
+                }
             }
             enemyIterationBuffer.Clear();
 
-            int overlapThreshold = waveConfig != null
-                ? waveConfig.GetOverlapAliveThreshold(currentWave, currentWaveSpawnedCount, isFtueRun, currentWaveIsBoss)
-                : 0;
-
-            if (!IsWaveFrozen && !isSpawning && activeEnemies.Count <= overlapThreshold)
+            // Non-boss waves advance purely on timer phase in TickWavePhase; boss waves end on boss death.
+            if (!IsWaveFrozen && wavePhaseStarted && currentWaveIsBoss && bossSpawnedForCurrentWave
+                && (activeBossEnemy == null || activeBossEnemy.IsDead || !activeBossEnemy.gameObject.activeInHierarchy))
             {
                 AdvanceWave();
             }
@@ -1505,28 +1538,12 @@ namespace ProjectB.Enemies
             // без шины событий (изолированные тесты) — прямой вызов без контекста.
             if (eventBus == null) achievementManager?.OnWaveReached(currentWave);
             eventBus?.Publish(new WaveCompletedEvent(completedWave, currentWave));
-            startWaveDelayCoroutine = StartCoroutine(StartWaveDelay());
+            BeginCurrentWavePhase();
         }
 
         private void StopWaveCoroutines()
         {
             PendingWaveEnemies = 0;
-            if (waveDurationCoroutine != null)
-            {
-                StopCoroutine(waveDurationCoroutine);
-                waveDurationCoroutine = null;
-            }
-            if (spawnWaveCoroutine != null)
-            {
-                StopCoroutine(spawnWaveCoroutine);
-                spawnWaveCoroutine = null;
-                isSpawning = false;
-            }
-            if (startWaveDelayCoroutine != null)
-            {
-                StopCoroutine(startWaveDelayCoroutine);
-                startWaveDelayCoroutine = null;
-            }
         }
 
         public void JumpToWave(int targetWave)
@@ -1535,6 +1552,10 @@ namespace ProjectB.Enemies
             StopWaveCoroutines();
             currentWaveSpawnedCount = 0;
             currentWaveIsBoss = false;
+            bossSpawnedForCurrentWave = false;
+            miniBossSpawnedForCurrentWave = false;
+            activeBossEnemy = null;
+            activeSummonedCount = 0;
 
             CopyActiveEnemiesToBuffer();
             for (int i = 0; i < enemyIterationBuffer.Count; i++)
@@ -1553,9 +1574,10 @@ namespace ProjectB.Enemies
             int prev = currentWave;
             currentWave = Mathf.Max(1, targetWave);
             eventBus?.Publish(new WaveCompletedEvent(prev, currentWave));
+            spawnDirector?.OnJumpToWave(currentWave);
             if (!IsWaveFrozen)
             {
-                spawnWaveCoroutine = StartCoroutine(SpawnWaveCoroutine());
+                BeginCurrentWavePhase();
             }
         }
 
@@ -1572,6 +1594,7 @@ namespace ProjectB.Enemies
         {
             if (!Application.isPlaying || IsWaveFrozen == frozen) return;
             IsWaveFrozen = frozen;
+            spawnDirector?.OnFreezeChanged(frozen);
             if (frozen)
             {
                 StopWaveCoroutines();
@@ -1583,7 +1606,7 @@ namespace ProjectB.Enemies
             currentWaveIsBoss = false;
             if (heroHealth == null || !heroHealth.IsDead)
             {
-                spawnWaveCoroutine = StartCoroutine(SpawnWaveCoroutine());
+                BeginCurrentWavePhase();
             }
         }
 
@@ -1612,7 +1635,7 @@ namespace ProjectB.Enemies
         /// Spawns one enemy (or boss) near the hero with the current wave's HP/damage scaling.
         /// Bosses use the full boss initialization (patterns, summons, HP bar).
         /// </summary>
-        public EnemyBase DebugSpawnEnemyNearHero(EnemyData data, float distance = 7f, bool makeElite = false)
+        public EnemyBase DebugSpawnEnemyNearHero(EnemyData data, float distance = 7f, bool makeElite = false, float hpScale = 1f)
         {
             if (!Application.isPlaying || data == null || heroTarget == null || !CanSpawnMoreEnemies) return null;
             EnsurePoolsInitialized();
@@ -1626,8 +1649,10 @@ namespace ProjectB.Enemies
                 return SpawnBossAt(bossData, pos);
             }
 
-            EnemyBase enemy = SpawnEnemyForWave(data, pos, currentWave, makeElite, PickEliteArchetype(Random.value));
-            return enemy;
+            if (Mathf.Approximately(hpScale, 1f))
+                return SpawnEnemyForWave(data, pos, currentWave, makeElite, PickEliteArchetype(Random.value));
+
+            return SpawnEventEnemy(data, pos, makeElite, PickEliteArchetype(Random.value), hpScale);
         }
 
         /// <summary>
@@ -1727,17 +1752,6 @@ namespace ProjectB.Enemies
             leashCoroutine = StartCoroutine(LeashCheckCoroutine());
 
             CheckWaveEnd();
-
-            bool isBossWave = waveConfig != null
-                && waveConfig.bosses != null
-                && waveConfig.bosses.Count > 0
-                && IsBossWave(currentWave, waveConfig.bossInterval);
-
-            if (!isSpawning && activeEnemies.Count > 0 && maxWaveDurationWait != null && !isBossWave)
-            {
-                if (waveDurationCoroutine != null) StopCoroutine(waveDurationCoroutine);
-                waveDurationCoroutine = StartCoroutine(WaveDurationCoroutine(currentWave));
-            }
         }
 
         [ContextMenu("Debug: Jump To Wave 5 (Mini-Boss)")]

@@ -1,11 +1,13 @@
 using System;
 using UnityEngine;
+using Unity.Profiling;
 using VContainer;
 using VContainer.Unity;
 using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
+using ProjectB.Data.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 
@@ -13,6 +15,7 @@ namespace ProjectB.Enemies
 {
     public class EnemyDeathHandler : IStartable, IDisposable
     {
+        private static readonly ProfilerMarker DeathMarker = new("EnemyDeath.Handler");
         private readonly XpManager _xpManager;
         private readonly CoinManager _coinManager;
         private readonly RunStatistics _runStatistics;
@@ -23,6 +26,7 @@ namespace ProjectB.Enemies
         private readonly RunComboTracker _comboTracker;
         private readonly WaveEventManager _waveEventManager;
         private readonly RunRulesConfig _runRulesConfig;
+        private readonly DensityCurveConfig _densityConfig;
 
         [Inject]
         public EnemyDeathHandler(
@@ -35,9 +39,11 @@ namespace ProjectB.Enemies
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             RunComboTracker comboTracker = null,
             WaveEventManager waveEventManager = null,
-            RunRulesConfig runRulesConfig = null)
+            RunRulesConfig runRulesConfig = null,
+            DensityCurveConfig densityConfig = null)
         {
             _runRulesConfig = runRulesConfig;
+            _densityConfig = densityConfig;
             _xpManager = xpManager;
             _coinManager = coinManager;
             _runStatistics = runStatistics;
@@ -61,6 +67,7 @@ namespace ProjectB.Enemies
 
         private void OnEnemyDied(EnemyDiedEvent evt)
         {
+            using var sample = DeathMarker.Auto();
             // G1: minions summoned by bosses / Void Summoner must not become an endless XP, coin and kill farm.
             bool summoned = evt.WasSummoned && !evt.WasBoss && !evt.WasMiniBoss;
 
@@ -71,6 +78,13 @@ namespace ProjectB.Enemies
                 float waveCoinMult = _waveManager?.Config != null && _waveManager.CurrentWave > 0
                     ? _waveManager.Config.GetCoinMultiplier(_waveManager.CurrentWave)
                     : 1f;
+                int waveNumber = _waveManager != null ? Mathf.Max(1, _waveManager.CurrentWave) : 1;
+                bool applyTierDropScaling = _densityConfig != null
+                    && !evt.WasBoss
+                    && !evt.WasMiniBoss
+                    && !evt.EnemyData.bypassTierScaling;
+                float tierXpMult = applyTierDropScaling ? _densityConfig.GetXpMultiplier(evt.EnemyData.tier, waveNumber) : 1f;
+                float tierCoinChanceMult = applyTierDropScaling ? _densityConfig.GetCoinChanceMultiplier(evt.EnemyData.tier, waveNumber) : 1f;
 
                 int xpAmount;
                 if (evt.EnemyData.xpDrop <= 0)
@@ -82,13 +96,17 @@ namespace ProjectB.Enemies
                     // Fractional XP rolls probabilistically so a 2 XP minion at x0.2 averages 0.4 XP, not a floor of 1.
                     xpAmount = RollProbabilisticAmount(evt.EnemyData.xpDrop * xpMult * RunRulesConfig.GetSummonedXpMultiplier(_runRulesConfig));
                 }
+                else if (applyTierDropScaling)
+                {
+                    xpAmount = RollProbabilisticAmount(evt.EnemyData.xpDrop * xpMult * tierXpMult);
+                }
                 else
                 {
                     xpAmount = Mathf.Max(1, Mathf.RoundToInt(evt.EnemyData.xpDrop * xpMult));
                 }
 
                 float exactCoinAmount = evt.EnemyData.coinDrop > 0 ? evt.EnemyData.coinDrop * coinMult * waveCoinMult : 0f;
-                float coinChance = Mathf.Clamp01(evt.EnemyData.coinDropChance * coinMult);
+                float coinChance = Mathf.Clamp01(evt.EnemyData.coinDropChance * coinMult * tierCoinChanceMult);
                 if (summoned)
                 {
                     coinChance *= RunRulesConfig.GetSummonedCoinChanceMultiplier(_runRulesConfig);

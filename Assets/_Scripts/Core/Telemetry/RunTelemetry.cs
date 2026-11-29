@@ -46,7 +46,7 @@ namespace ProjectB.Core.Telemetry
         }
 
         private const string WAVES_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct";
+            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s";
 
         private const string RUNS_HEADER =
             "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3";
@@ -116,6 +116,7 @@ namespace ProjectB.Core.Telemetry
         private int currentTrackedWave = 1;
         private float waveStartPlayTime;
         private int waveStartKills;
+        private int waveStartSpawns;
         private int waveStartCoins;
         private int waveStartShards;
         private int damageTakenInWave;
@@ -423,6 +424,7 @@ namespace ProjectB.Core.Telemetry
         {
             waveStartPlayTime = runStatistics != null ? runStatistics.PlayTime : 0f;
             waveStartKills = runStatistics != null ? runStatistics.EnemiesKilled : 0;
+            waveStartSpawns = waveManager != null ? waveManager.TotalEnemiesSpawned : 0;
             waveStartCoins = runStatistics != null ? runStatistics.CoinsEarned : 0;
             waveStartShards = runStatistics != null ? runStatistics.BossShardsEarned : 0;
             damageTakenInWave = 0;
@@ -479,6 +481,7 @@ namespace ProjectB.Core.Telemetry
             float runTime = runStatistics != null ? runStatistics.PlayTime : 0f;
             float waveDuration = Mathf.Max(0.01f, runTime - waveStartPlayTime);
             int killsInWave = runStatistics != null ? Mathf.Max(0, runStatistics.EnemiesKilled - waveStartKills) : 0;
+            int spawnsInWave = waveManager != null ? Mathf.Max(0, waveManager.TotalEnemiesSpawned - waveStartSpawns) : 0;
             int coinsInWave = runStatistics != null ? Mathf.Max(0, runStatistics.CoinsEarned - waveStartCoins) : 0;
             int shardsInWave = runStatistics != null ? Mathf.Max(0, runStatistics.BossShardsEarned - waveStartShards) : 0;
             int enemiesAlive = waveManager != null ? waveManager.EnemiesAlive : 0;
@@ -515,7 +518,11 @@ namespace ProjectB.Core.Telemetry
             AppendOptionalInt(lineSb, aliveP50);
             AppendOptionalInt(lineSb, aliveP90);
             AppendOptionalInt(lineSb, aliveMax);
-            AppendOptionalPct(lineSb, surroundPct, isLast: true);
+            AppendOptionalPct(lineSb, surroundPct, isLast: false);
+            float killsPerSec = killsInWave / waveDuration;
+            float spawnsPerSec = spawnsInWave / waveDuration;
+            CsvUtility.AppendFloat(lineSb, killsPerSec);
+            CsvUtility.AppendFloat(lineSb, spawnsPerSec, isLast: true);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, WAVES_HEADER, lineSb.ToString());
         }

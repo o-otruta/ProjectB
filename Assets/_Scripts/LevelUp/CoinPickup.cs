@@ -16,6 +16,8 @@ namespace ProjectB.LevelUp
         private int mergeCount;
         
         private bool isMagnetized;
+        internal Vector3 CachedPosition;
+        internal int ActiveListIndex = -1;
 
         public int CoinAmount => coinAmount;
         public int MergeCount => mergeCount;
@@ -66,7 +68,9 @@ namespace ProjectB.LevelUp
 
             Vector3 targetPos = heroTarget.position + Vector3.up;
             // Fly towards hero
-            transform.position = Vector3.MoveTowards(transform.position, targetPos, magnetSpeed * deltaTime);
+            Vector3 nextPos = Vector3.MoveTowards(transform.position, targetPos, magnetSpeed * deltaTime);
+            transform.position = nextPos;
+            CachedPosition = nextPos;
             
             // If reached hero
             if ((transform.position - targetPos).sqrMagnitude < 0.25f)

@@ -13,6 +13,8 @@ namespace ProjectB.Enemies
         private EnemyProjectilePool sharedProjectilePool;
         private float nextFireTime;
 
+        protected override bool UsesFlankApproach => false;
+
         public void SetProjectilePool(EnemyProjectilePool pool)
         {
             sharedProjectilePool = pool;

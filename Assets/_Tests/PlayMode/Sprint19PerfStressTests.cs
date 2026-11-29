@@ -18,6 +18,7 @@ using UnityEngine;
 using UnityEngine.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using VContainer;
 using VContainer.Unity;
 
 namespace ProjectB.Tests.PlayMode
@@ -35,18 +36,22 @@ namespace ProjectB.Tests.PlayMode
         };
 
         [UnityTest]
-        public IEnumerator W34_300_Quick() => Measure(300, 120, checkAllocations: true);
+        public IEnumerator Population_300_Quick() => Measure(300, 120, population: true, checkAllocations: true);
 
         [UnityTest, Explicit, Category("Sprint19Perf")]
-        public IEnumerator W34_300_Long() => Measure(300, 600);
-
+        public IEnumerator Population_300() => Measure(300, 600, population: true);
         [UnityTest, Explicit, Category("Sprint19Perf")]
-        public IEnumerator W34_400_Long() => Measure(400, 600);
-
+        public IEnumerator Population_400() => Measure(400, 600, population: true);
         [UnityTest, Explicit, Category("Sprint19Perf")]
-        public IEnumerator W34_500_Long() => Measure(500, 600);
+        public IEnumerator Population_500() => Measure(500, 600, population: true);
+        [UnityTest, Explicit, Category("Sprint19Perf")]
+        public IEnumerator Churn_300() => Measure(300, 600, population: false);
+        [UnityTest, Explicit, Category("Sprint19Perf")]
+        public IEnumerator Churn_400() => Measure(400, 600, population: false);
+        [UnityTest, Explicit, Category("Sprint19Perf")]
+        public IEnumerator Churn_500() => Measure(500, 600, population: false);
 
-        private static IEnumerator Measure(int enemyCount, int frameCount, bool checkAllocations = false)
+        private static IEnumerator Measure(int enemyCount, int frameCount, bool population, bool checkAllocations = false)
         {
             if (!RootServices.TryResolve<SaveManager>(out var save))
             {
@@ -86,6 +91,8 @@ namespace ProjectB.Tests.PlayMode
                 Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
 
                 waves = UnityEngine.Object.FindAnyObjectByType<WaveManager>();
+                var statistics = UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<RunStatistics>();
+                float hpScale = population ? 1000f : 1f;
                 originalConfig = waves.Config;
                 if (enemyCount > waves.MaxActiveEnemies)
                 {
@@ -113,11 +120,11 @@ namespace ProjectB.Tests.PlayMode
                 }
 
                 int spawnIndex = 0;
-                TopUp(waves, mix, enemyCount, ref spawnIndex);
+                TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                 Assert.That(waves.EnemiesAlive, Is.EqualTo(enemyCount));
                 for (int frame = 0; frame < WarmupFrames; frame++)
                 {
-                    TopUp(waves, mix, enemyCount, ref spawnIndex);
+                    TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     yield return null;
                 }
 
@@ -128,6 +135,9 @@ namespace ProjectB.Tests.PlayMode
                 long gcMax = 0;
                 long aliveBeforeTopUp = 0;
                 int minimumAfterTopUp = enemyCount;
+                int initialKills = statistics.EnemiesKilled;
+                float startedGameTime = Time.time;
+                using var death = new DeathMeasurement(!population);
                 using var main = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread", 1);
                 using var gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
                 using var enemy = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "EnemyTickSystem.Tick", 1);
@@ -135,13 +145,13 @@ namespace ProjectB.Tests.PlayMode
                 using var allocations = checkAllocations ? new EnemyLoopAllocations() : null;
                 if (allocations != null)
                 {
-                    TopUp(waves, mix, enemyCount, ref spawnIndex);
+                    TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     yield return null; // The new loop takes effect on the next frame.
                 }
                 for (int frame = 0; frame < frameCount; frame++)
                 {
                     aliveBeforeTopUp += waves.EnemiesAlive;
-                    TopUp(waves, mix, enemyCount, ref spawnIndex);
+                    TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     minimumAfterTopUp = Math.Min(minimumAfterTopUp, waves.EnemiesAlive);
                     double started = Time.realtimeSinceStartupAsDouble;
                     yield return null;
@@ -151,14 +161,19 @@ namespace ProjectB.Tests.PlayMode
                     enemyTimes[frame] = enemy.LastValue / 1_000_000.0;
                     gcTotal += gc.LastValue;
                     gcMax = Math.Max(gcMax, gc.LastValue);
+                    death.Sample();
                 }
 
+                int kills = statistics.EnemiesKilled - initialKills;
+                float killsPerSecond = kills / Mathf.Max(0.001f, Time.time - startedGameTime);
+                death.Print(enemyCount, kills);
+                if (population) Assert.That(kills, Is.Zero, "Population must measure surviving enemies");
                 double enemyMean = Mean(enemyTimes);
                 Array.Sort(frameTimes);
                 Array.Sort(mainTimes);
                 Array.Sort(enemyTimes);
                 UnityEngine.Debug.Log(FormattableString.Invariant(
-                    $"[Sprint19Perf] n={enemyCount} frames={frameCount} aliveMean={(double)aliveBeforeTopUp / frameCount:F1} minAfterTopUp={minimumAfterTopUp} frameP50={Percentile(frameTimes, 0.50):F3} frameP95={Percentile(frameTimes, 0.95):F3} mainP50={Percentile(mainTimes, 0.50):F3} mainP95={Percentile(mainTimes, 0.95):F3} enemyMean={enemyMean:F3} enemyP95={Percentile(enemyTimes, 0.95):F3} gcMean={(double)gcTotal / frameCount:F1} gcMax={gcMax}"));
+                    $"[Sprint19Perf] mode={(population ? "Population" : "Churn")} n={enemyCount} kills={kills} kills/s={killsPerSecond:F1} frames={frameCount} aliveMean={(double)aliveBeforeTopUp / frameCount:F1} minAfterTopUp={minimumAfterTopUp} frameP50={Percentile(frameTimes, 0.50):F3} frameP95={Percentile(frameTimes, 0.95):F3} mainP50={Percentile(mainTimes, 0.50):F3} mainP95={Percentile(mainTimes, 0.95):F3} enemyMean={enemyMean:F3} enemyP95={Percentile(enemyTimes, 0.95):F3} gcMean={(double)gcTotal / frameCount:F1} gcMax={gcMax}"));
                 Assert.That(minimumAfterTopUp, Is.EqualTo(enemyCount), "The stress workload did not reach the requested population");
                 Assert.That(enemyMean, Is.GreaterThan(0.0), "The enemy tick marker was never sampled");
                 if (enemyCount == 300) Assert.That(enemyMean, Is.LessThanOrEqualTo(2.5), "Mean enemy tick exceeded 2.5 ms");
@@ -203,12 +218,54 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(abilities.ActiveAbilities.Count, Is.EqualTo(AbilityIds.Length));
         }
 
-        private static void TopUp(WaveManager waves, EnemyData[] mix, int target, ref int spawnIndex)
+        private static void TopUp(WaveManager waves, EnemyData[] mix, int target, ref int spawnIndex, float hpScale)
         {
             int missing = target - waves.EnemiesAlive;
             for (int i = 0; i < missing; i++, spawnIndex++)
             {
-                waves.DebugSpawnEnemyNearHero(mix[spawnIndex % mix.Length], 7f + spawnIndex % 9);
+                waves.DebugSpawnEnemyNearHero(mix[spawnIndex % mix.Length], 7f + spawnIndex % 9, hpScale: hpScale);
+            }
+        }
+
+        private sealed class DeathMeasurement : IDisposable
+        {
+            private static readonly string[] Markers =
+            {
+                "Total", "Handler", "XpDrop", "CoinDrop", "Vfx", "DamageNumber", "PoolReturn"
+            };
+
+            private readonly ProfilerRecorder[] recorders;
+            private readonly long[] nanoseconds;
+
+            public DeathMeasurement(bool enabled)
+            {
+                if (!enabled) return;
+                recorders = new ProfilerRecorder[Markers.Length];
+                nanoseconds = new long[Markers.Length];
+                for (int i = 0; i < Markers.Length; i++)
+                    recorders[i] = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "EnemyDeath." + Markers[i], 1);
+            }
+
+            public void Sample()
+            {
+                if (recorders == null) return;
+                for (int i = 0; i < Markers.Length; i++)
+                    if (recorders[i].Valid) nanoseconds[i] += recorders[i].LastValue;
+            }
+
+            public void Print(int population, int kills)
+            {
+                if (recorders == null || kills == 0) return;
+                for (int i = 0; i < Markers.Length; i++)
+                    if (recorders[i].Valid)
+                        UnityEngine.Debug.Log(FormattableString.Invariant(
+                            $"[Sprint19Death] n={population} marker={Markers[i]} us/kill={nanoseconds[i] / (1000.0 * kills):F3}"));
+            }
+
+            public void Dispose()
+            {
+                if (recorders == null) return;
+                for (int i = 0; i < Markers.Length; i++) recorders[i].Dispose();
             }
         }
 

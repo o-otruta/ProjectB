@@ -98,28 +98,32 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(waveMgr, "waveConfig", testConfig);
             waveMgr.Construct(heroHealth, null, bus, null, null);
             waveMgr.EnsurePoolsInitialized();
+            waveMgr.BeginCurrentWavePhase();
 
-            MethodInfo spawnWaveMethod = typeof(WaveManager).GetMethod("SpawnWaveCoroutine", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(spawnWaveMethod);
+            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 300f), new Keyframe(10f, 300f));
+            density.spawnRateGainK = 2f;
+            density.maxSpawnRate = 120f;
+            density.fodderPackMin = 6;
+            density.fodderPackMax = 12;
+            density.regularPackMin = 1;
+            density.regularPackMax = 3;
+            density.patterns = new List<SpawnPatternData>();
+            waveMgr.SetDensityCurveConfig(density);
 
-            IEnumerator lastWaveEnumerator = null;
-            for (int wave = 1; wave <= 20; wave++)
+            var director = new SpawnDirector(waveMgr, density);
+            director.Initialize();
+
+            for (int step = 0; step < 300; step++)
             {
-                SetPrivateField(waveMgr, "currentWave", wave);
-                lastWaveEnumerator = (IEnumerator)spawnWaveMethod.Invoke(waveMgr, null);
-
-                for (int step = 0; step < 60; step++)
-                {
-                    bool hasMore = lastWaveEnumerator.MoveNext();
-                    Assert.LessOrEqual(waveMgr.EnemiesAlive, testConfig.maxActiveEnemies,
-                        $"Active enemies exceeded cap during wave {wave}");
-                    if (!hasMore) break;
-                }
+                director.TickWithDeltaTime(0.1f);
+                Assert.LessOrEqual(waveMgr.EnemiesAlive, testConfig.maxActiveEnemies,
+                    $"Active enemies exceeded cap at step {step}");
+                if (waveMgr.EnemiesAlive >= 300) break;
             }
 
-            // 20 waves without kills request ~596 enemies total, so the arena must sit cleanly at the 300 cap
+            // Without kills, SpawnDirector saturates cleanly at the 300 global cap
             Assert.AreEqual(300, waveMgr.EnemiesAlive);
-            Assert.Greater(waveMgr.PendingWaveEnemies, 0, "Wave 20 should retain pending debt while capped");
 
             // Event, elite, and summon paths must also refuse spawning past the global cap
             Assert.IsNull(waveMgr.SpawnEventEnemy(dummyEnemy, Vector3.right * 5f));
@@ -128,7 +132,7 @@ namespace ProjectB.Tests.EditMode
             summonMethod.Invoke(waveMgr, new object[] { dummyEnemy, Vector3.forward * 5f });
             Assert.AreEqual(300, waveMgr.EnemiesAlive);
 
-            // Despawning 10 enemies frees slots; stepping wave 20 drains pending wave debt back to 300
+            // Despawning 10 enemies frees slots; stepping SpawnDirector refills freed slots back to 300
             var toDespawn = new List<EnemyBase>(10);
             foreach (EnemyBase active in waveMgr.ActiveEnemies)
             {
@@ -141,12 +145,12 @@ namespace ProjectB.Tests.EditMode
             }
             Assert.AreEqual(290, waveMgr.EnemiesAlive);
 
-            for (int step = 0; step < 15 && waveMgr.EnemiesAlive < 300; step++)
+            for (int step = 0; step < 30 && waveMgr.EnemiesAlive < 300; step++)
             {
-                lastWaveEnumerator.MoveNext();
+                director.TickWithDeltaTime(0.1f);
             }
 
-            Assert.AreEqual(300, waveMgr.EnemiesAlive, "Pending wave debt should refill freed slots up to maxActiveEnemies");
+            Assert.AreEqual(300, waveMgr.EnemiesAlive, "SpawnDirector should refill freed slots up to maxActiveEnemies");
         }
 
         [Test]

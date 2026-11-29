@@ -1,4 +1,5 @@
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.Pool;
 using UnityEngine.UI;
 using TMPro;
@@ -545,10 +546,14 @@ namespace ProjectB.Visuals
             }
         }
 
+        private static readonly ProfilerMarker DamageNumberMarker = new("EnemyDeath.DamageNumber");
+        private static readonly ProfilerMarker DeathVfxMarker = new("EnemyDeath.Vfx");
+
         private void OnEnemyDamaged(EnemyDamagedEvent evt)
         {
             if (damagePool != null && evt.Damage > 0)
             {
+                using var sample = DamageNumberMarker.Auto();
                 var item = AcquireDamageNumberItem();
                 if (item != null)
                 {
@@ -572,6 +577,7 @@ namespace ProjectB.Visuals
 
         private void OnEnemyDied(EnemyDiedEvent evt)
         {
+            using var sample = DeathVfxMarker.Auto();
             int count = evt.WasBoss ? 26 : (evt.WasMiniBoss ? 18 : (evt.WasElite ? 12 : 7));
             Color col = evt.WasBoss || evt.WasMiniBoss
                 ? DeathColorBoss

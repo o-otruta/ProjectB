@@ -40,6 +40,10 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Amount of coins dropped on death")]
         public int coinDrop = 1;
         
+        [Header("Tier (Sprint 19.2)")]
+        public EnemyTier tier = EnemyTier.Regular;
+        public bool bypassTierScaling;
+
         [Header("Visuals")]
         [Tooltip("Visual model prefab for this enemy")]
         public GameObject modelPrefab;

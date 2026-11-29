@@ -255,24 +255,31 @@ namespace ProjectB.Tests.EditMode
             var heroHealth = heroGo.AddComponent<HeroHealth>();
             heroHealth.Construct(new HeroRuntimeStats(), bus, null);
 
+            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            density.ftueWave1TargetAlive = 4;
+            density.ftueWave2TargetAlive = 8;
+            density.regularHpMultiplier = 1f;
+            density.fodderHpMultiplier = 1f;
+            density.heavyHpMultiplier = 1f;
+            density.patterns = new List<SpawnPatternData>();
+
             var waveGo = Track(new GameObject("FtueWaveManager", typeof(WaveManager)));
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivate(waveMgr, "waveConfig", testConfig);
-            waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, sm);
+            waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, sm, null, null, density);
             waveMgr.EnsurePoolsInitialized();
+            waveMgr.BeginCurrentWavePhase();
             Assert.IsTrue(waveMgr.IsFtueRun);
 
-            MethodInfo spawnWaveMethod = typeof(WaveManager).GetMethod("SpawnWaveCoroutine", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(spawnWaveMethod);
+            var director = new SpawnDirector(waveMgr, density);
+            director.Initialize();
 
-            SetPrivate(waveMgr, "currentWave", 1);
-            IEnumerator wave1Enum = (IEnumerator)spawnWaveMethod.Invoke(waveMgr, null);
-            for (int step = 0; step < 10; step++)
+            for (int step = 0; step < 60 && waveMgr.EnemiesAlive < 4; step++)
             {
-                if (!wave1Enum.MoveNext()) break;
+                director.TickWithDeltaTime(0.1f);
             }
 
-            Assert.AreEqual(4, waveMgr.EnemiesAlive, "FTUE wave 1 should spawn 4 enemies");
+            Assert.AreEqual(4, waveMgr.EnemiesAlive, "FTUE wave 1 should reach FTUE target 4 enemies");
             foreach (EnemyBase e in waveMgr.ActiveEnemies)
             {
                 Assert.IsFalse(e.IsElite, "FTUE wave 1 must not spawn elites even when minWaveForElites=1");

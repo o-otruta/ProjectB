@@ -70,6 +70,8 @@ namespace ProjectB.Enemies
             SecretCompassIndicatorUI.RegisterDynamicPoi(transform, CompassPoiType.GoldGoblin, revealDist);
         }
 
+        protected override bool UsesFlankApproach => false;
+
         protected override void UpdateMovement()
         {
             if (target == null) return;

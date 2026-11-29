@@ -19,7 +19,7 @@ namespace ProjectB.Abilities
         private Transform returnTarget;
         private Action onHitEnemyCallback;
 
-        private readonly HashSet<EntityId> damagedEnemies = new HashSet<EntityId>(32);
+        private readonly HashSet<EntityId> damagedEnemies = new HashSet<EntityId>(64);
         private readonly Collider[] overlapHits = new Collider[64];
         private float hitRadius = 1f;
 
@@ -112,7 +112,7 @@ namespace ProjectB.Abilities
                 if (hitCol != null && hitCol.TryGetComponent<IDamageable>(out var damageable) && !damageable.IsDead)
                 {
                     EntityId id = hitCol.gameObject.GetEntityId();
-                    if (!damagedEnemies.Contains(id))
+                    if (damagedEnemies.Add(id))
                     {
                         int finalDamage = RollHitDamage(damage, out bool isCrit);
                         int dealt = DealDamage(damageable, finalDamage, isCrit, transform.position, isAoE: false);
@@ -121,7 +121,6 @@ namespace ProjectB.Abilities
                             if (dealt > 0) runStatistics?.RecordDamage(sourceId, dealt);
                             onHitEnemyCallback?.Invoke();
                         }
-                        damagedEnemies.Add(id);
                         currentPierces++;
                     }
                 }

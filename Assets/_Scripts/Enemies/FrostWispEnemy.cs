@@ -36,11 +36,25 @@ namespace ProjectB.Enemies
         {
             if (target == null) return;
 
-            Vector3 direction = target.position - transform.position;
-            direction.y = 0f;
-            if (direction.sqrMagnitude <= 0.01f) return;
+            Vector3 direction;
+            if (IsStampeding)
+            {
+                direction = StampedeDirection;
+                if (direction.sqrMagnitude <= 1e-5f) return;
+            }
+            else if (UsesFlankApproach && IsTargetingHero && Mathf.Abs(FlankAngleDeg) > 0.01f)
+            {
+                direction = ComputeFlankApproachDirection(transform.position, target.position, FlankAngleDeg, 4f);
+                if (direction.sqrMagnitude <= 1e-5f) return;
+            }
+            else
+            {
+                direction = target.position - transform.position;
+                direction.y = 0f;
+                if (direction.sqrMagnitude <= 0.01f) return;
+                direction.Normalize();
+            }
 
-            direction.Normalize();
             transform.position += direction * (EffectiveMoveSpeed * Time.deltaTime);
             transform.rotation = Quaternion.LookRotation(direction);
         }

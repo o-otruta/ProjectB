@@ -272,6 +272,8 @@ namespace ProjectB.Enemies
             }
         }
 
+        protected override bool UsesFlankApproach => false;
+
         protected override void UpdateMovement()
         {
             if (summonerData == null)

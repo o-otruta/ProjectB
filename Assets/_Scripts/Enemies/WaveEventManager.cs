@@ -662,23 +662,19 @@ namespace ProjectB.Enemies
             int maxCount = Mathf.Max(minCount, cfg.swarmRushMaxCount);
             int count = UnityEngine.Random.Range(minCount, maxCount + 1);
             float radius = Mathf.Max(5f, cfg.swarmRushRadius);
-            Vector3 center = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            center.y = 0f;
 
-            float step = (Mathf.PI * 2f) / count;
-            float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-            for (int i = 0; i < count; i++)
-            {
-                float angle = baseAngle + step * i;
-                Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                float offscreenRadius = waveManager.HasCameraSpawnBounds
-                    ? waveManager.GetOffscreenSpawnDistance(dir, extraMargin: 1.5f)
-                    : 0f;
-                float effectiveRadius = Mathf.Max(radius, offscreenRadius);
-                Vector3 desired = center + dir * effectiveRadius;
-                Vector3 safePos = waveManager.GetValidPositionNear(desired, 0f, 1.5f);
-                waveManager.SpawnEventEnemy(swarmEnemy, safePos);
-            }
+            waveManager.Director.SpawnFormation(
+                SpawnFormationType.Ring,
+                swarmEnemy,
+                count,
+                directionOverride: null,
+                arcAngleDeg: 360f,
+                spreadRadius: 0f,
+                extraMargin: 1.5f,
+                hpScaleOverride: 1f,
+                allowElite: false,
+                minRadiusOverride: radius,
+                ignoreTierHpMultiplier: true);
 
             BeginEventState(
                 WaveEventType.SwarmRush,
@@ -802,29 +798,25 @@ namespace ProjectB.Enemies
             EnemyData hordeEnemy = ResolveCorridorHordeEnemy(cfg);
             if (hordeEnemy == null) return;
 
-            Vector3 center = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            center.y = 0f;
-
             float halfWidth = Mathf.Max(1f, cfg.corridorHordeCorridorHalfWidth);
             float baseDist = Mathf.Max(10f, cfg.spawnRadiusMax > 0f ? cfg.spawnRadiusMax : 15f);
-            float offscreenDist = waveManager.HasCameraSpawnBounds
-                ? waveManager.GetOffscreenSpawnDistance(activeCorridorDirection, extraMargin: halfWidth + 1.2f)
-                : 0f;
-            float spawnDist = Mathf.Max(baseDist, offscreenDist);
             int batch = Mathf.Max(1, cfg.corridorHordeBatchSize);
             float hpScale = Mathf.Clamp(cfg.corridorHordeHpMultiplier, 0.2f, 1f);
 
-            for (int i = 0; i < batch; i++)
-            {
-                if (!waveManager.CanSpawnMoreEnemies) break;
-                float lateral = UnityEngine.Random.Range(-halfWidth, halfWidth);
-                Vector3 desired = center + activeCorridorDirection * spawnDist + activeCorridorPerp * lateral;
-                Vector3 safePos = waveManager.GetValidPositionNear(desired, 0f, 1.2f);
-                if (waveManager.SpawnEventEnemy(hordeEnemy, safePos, makeElite: false, hpScaleOverride: hpScale) != null)
-                {
-                    corridorSpawnedTotal++;
-                }
-            }
+            int spawned = waveManager.Director.SpawnFormation(
+                SpawnFormationType.ArcWall,
+                hordeEnemy,
+                batch,
+                directionOverride: activeCorridorDirection,
+                arcAngleDeg: 28f,
+                spreadRadius: 1.2f,
+                extraMargin: halfWidth + 1.2f,
+                hpScaleOverride: hpScale,
+                allowElite: false,
+                minRadiusOverride: baseDist,
+                ignoreTierHpMultiplier: true);
+
+            corridorSpawnedTotal += spawned;
         }
 
         private void BeginEventState(WaveEventType type, float duration, string title, string subtitle)

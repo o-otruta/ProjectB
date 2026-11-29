@@ -60,7 +60,7 @@ namespace ProjectB.Data
 
         [Header("Wave Summons & Revive")]
         [Min(1)]
-        [Tooltip("Максимум активных врагов, при котором допускается призыв миньонов боссами/саммонерами.")]
+        [Tooltip("Максимум одновременно живых призванных миньонов (боссы и саммонеры). С 19.2 считает только призванных, а не всех врагов: при плотной толпе призыв не отключается. Общий лимит maxActiveEnemies действует отдельно.")]
         public int maxActiveEnemiesForSummon = DEFAULT_MAX_ACTIVE_ENEMIES_FOR_SUMMON;
 
         [Min(0f)]

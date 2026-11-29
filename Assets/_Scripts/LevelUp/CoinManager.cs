@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.Pool;
 using VContainer;
 using ProjectB.Data;
@@ -8,6 +9,7 @@ namespace ProjectB.LevelUp
 {
     public class CoinManager : MonoBehaviour
     {
+        private static readonly ProfilerMarker DropMarker = new("EnemyDeath.CoinDrop");
         [SerializeField] private GameObject coinPrefab;
         private PickupConfig pickupConfig;
         private Transform heroTarget;
@@ -18,7 +20,7 @@ namespace ProjectB.LevelUp
         private Material fallbackMaterial;
         private int pickupsLayer;
 
-        private readonly HashSet<CoinPickup> activeCoins = new HashSet<CoinPickup>(256);
+        private readonly List<CoinPickup> activeCoins = new List<CoinPickup>(320);
         private readonly List<CoinPickup> magnetizeBuffer = new List<CoinPickup>(256);
 
         public int ActiveCount => activeCoins.Count;
@@ -70,6 +72,7 @@ namespace ProjectB.LevelUp
                     } else {
                         // Fallback: yellow sphere
                         go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         go.transform.SetParent(poolContainer);
                         go.transform.localScale = new Vector3(0.3f, 0.3f, 0.3f);
                         
@@ -90,14 +93,14 @@ namespace ProjectB.LevelUp
                     if (c != null)
                     {
                         c.gameObject.SetActive(true);
-                        activeCoins.Add(c);
+                        TrackActive(c);
                     }
                 },
                 actionOnRelease: c =>
                 {
                     if (c != null)
                     {
-                        activeCoins.Remove(c);
+                        UntrackActive(c);
                         c.gameObject.SetActive(false);
                     }
                 },
@@ -105,7 +108,7 @@ namespace ProjectB.LevelUp
                 {
                     if (c != null)
                     {
-                        activeCoins.Remove(c);
+                        UntrackActive(c);
                         if (Application.isPlaying) Destroy(c.gameObject);
                         else DestroyImmediate(c.gameObject);
                     }
@@ -136,6 +139,7 @@ namespace ProjectB.LevelUp
 
         public void SpawnCoin(Vector3 position, int amount)
         {
+            using var sample = DropMarker.Auto();
             if (heroTarget == null || coinPool == null) return;
 
             position.y = 0.25f;
@@ -147,11 +151,34 @@ namespace ProjectB.LevelUp
             
             CoinPickup pickup = coinPool.Get();
             if (pickup == null) return;
+            TrackActive(pickup);
             
             pickup.transform.position = position;
+            pickup.CachedPosition = position;
             
             pickup.Initialize(heroTarget, amount, coinPool, heroEconomy);
-            activeCoins.Add(pickup);
+        }
+
+        private void TrackActive(CoinPickup c)
+        {
+            if (c.ActiveListIndex >= 0) return;
+            c.ActiveListIndex = activeCoins.Count;
+            activeCoins.Add(c);
+        }
+
+        private void UntrackActive(CoinPickup c)
+        {
+            int idx = c.ActiveListIndex;
+            if (idx < 0 || idx >= activeCoins.Count) return;
+            int lastIdx = activeCoins.Count - 1;
+            if (idx != lastIdx)
+            {
+                CoinPickup last = activeCoins[lastIdx];
+                activeCoins[idx] = last;
+                if (last != null) last.ActiveListIndex = idx;
+            }
+            activeCoins.RemoveAt(lastIdx);
+            c.ActiveListIndex = -1;
         }
 
         private bool TryMergeIntoNearestCoin(Vector3 position, int amount)
@@ -161,13 +188,16 @@ namespace ProjectB.LevelUp
             CoinPickup nearestAny = null;
             float nearestAnyDistSq = float.MaxValue;
 
-            foreach (CoinPickup coin in activeCoins)
+            int count = activeCoins.Count;
+            for (int i = 0; i < count; i++)
             {
-                if (coin == null || !coin.gameObject.activeInHierarchy) continue;
+                CoinPickup coin = activeCoins[i];
+                if (coin == null) continue;
 
-                Vector3 diff = coin.transform.position - position;
-                diff.y = 0f;
-                float distSq = diff.sqrMagnitude;
+                Vector3 pos = coin.CachedPosition;
+                float dx = pos.x - position.x;
+                float dz = pos.z - position.z;
+                float distSq = dx * dx + dz * dz;
 
                 if (!coin.IsMagnetized && distSq < nearestGroundedDistSq)
                 {
@@ -211,7 +241,7 @@ namespace ProjectB.LevelUp
                 var coin = magnetizeBuffer[i];
                 if (coin == null || !coin.gameObject.activeInHierarchy)
                 {
-                    activeCoins.Remove(coin);
+                    if (coin != null) UntrackActive(coin);
                     continue;
                 }
 

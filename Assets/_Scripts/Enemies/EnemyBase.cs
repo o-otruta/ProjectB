@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Pool;
+using Unity.Profiling;
 using UnityEngine.Rendering;
 using ProjectB.Arena;
 using ProjectB.Combat;
@@ -20,6 +21,9 @@ namespace ProjectB.Enemies
 
         // Rigidbody цели (героя) — для упреждающей стрельбы и прыжков боссов. Кэшируется в Initialize.
         private Rigidbody targetBody;
+        private IDamageable assignedHeroDamageable;
+        private static readonly ProfilerMarker DeathMarker = new("EnemyDeath.Total");
+        private static readonly ProfilerMarker PoolReturnMarker = new("EnemyDeath.PoolReturn");
 
         // Тела героя и врага: враги останавливаются вплотную, а не вдавливаются в коллайдер героя
         // (иначе физика выталкивает героя — враги его «толкают»).
@@ -51,7 +55,7 @@ namespace ProjectB.Enemies
         /// <summary>Дистанция между центрами, на которой тела врага и героя соприкасаются.</summary>
         public float HeroContactDistance => BodyRadius + HeroBodyRadius + BODY_CONTACT_MARGIN;
 
-        private bool IsTargetingHero => heroBodyTransform != null && ReferenceEquals(target, heroBodyTransform);
+        protected bool IsTargetingHero => heroBodyTransform != null && ReferenceEquals(target, heroBodyTransform);
 
         private static float GetHorizontalRadius(Collider col, Transform owner)
         {
@@ -186,6 +190,15 @@ namespace ProjectB.Enemies
         private bool isSummoned;
         private EnemyRuntimeModifiers runtimeModifiers;
 
+        // --- Sprint 19.2: Flank approach (M6), formation speed multiplier & Stampede ---
+        private float flankAngleDeg;
+        private float flankDirectRadius = 4f;
+        private float formationSpeedMultiplier = 1f;
+        private bool isStampeding;
+        private Vector3 stampedeDirection;
+        private float stampedeRemainingTime;
+        private bool stampedeExpired;
+
         protected float EventSpeedMultiplier => runtimeModifiers != null ? runtimeModifiers.EventSpeedMultiplier : 1f;
 
         /// <summary>
@@ -226,8 +239,80 @@ namespace ProjectB.Enemies
         {
             isSummoned = true;
         }
-        public virtual bool CanBeLeashed => true;
+        public virtual bool CanBeLeashed => !isStampeding;
+        protected virtual bool UsesFlankApproach => !IsBoss;
+        public bool IsStampeding => isStampeding;
+        public bool StampedeExpired => stampedeExpired;
+        public Vector3 StampedeDirection => stampedeDirection;
+        public float FlankAngleDeg => flankAngleDeg;
         public virtual string BossId => activeBossId;
+
+        public void SetFlankApproach(float angleDeg, float directRadius = 4f)
+        {
+            flankAngleDeg = angleDeg;
+            flankDirectRadius = Mathf.Max(0.5f, directRadius);
+        }
+
+        public void SetFormationSpeedMultiplier(float mult)
+        {
+            formationSpeedMultiplier = Mathf.Max(0.2f, mult);
+        }
+
+        public void ConfigureStampede(Vector3 directionXZ, float durationSeconds, float speedMultiplier = 1f)
+        {
+            Vector3 dir = new Vector3(directionXZ.x, 0f, directionXZ.z);
+            if (dir.sqrMagnitude <= 1e-5f) dir = Vector3.forward;
+            else dir.Normalize();
+
+            isStampeding = true;
+            stampedeDirection = dir;
+            stampedeRemainingTime = Mathf.Max(0.5f, durationSeconds);
+            stampedeExpired = false;
+            formationSpeedMultiplier = Mathf.Max(0.2f, speedMultiplier);
+            flankAngleDeg = 0f;
+            currentMoveDir = dir;
+        }
+
+        public static Vector3 ComputeFlankApproachDirection(
+            Vector3 enemyPos,
+            Vector3 heroPos,
+            float flankAngleDeg,
+            float directRadius)
+        {
+            Vector3 toHero = heroPos - enemyPos;
+            toHero.y = 0f;
+            float distSq = toHero.sqrMagnitude;
+            if (distSq <= 1e-5f) return Vector3.zero;
+
+            float invDist = 1f / Mathf.Sqrt(distSq);
+            Vector3 directDir = toHero * invDist;
+            float dist = distSq * invDist;
+
+            float safeDirectRadius = Mathf.Max(0.1f, directRadius);
+            if (dist <= safeDirectRadius || Mathf.Abs(flankAngleDeg) < 0.01f)
+            {
+                return directDir;
+            }
+
+            float rad = flankAngleDeg * Mathf.Deg2Rad;
+            float cos = Mathf.Cos(rad);
+            float sin = Mathf.Sin(rad);
+            // Rotate fromHeroDir = -directDir around Y by flankAngleDeg so the target sits on a circle ahead/beside hero
+            float fromX = -directDir.x;
+            float fromZ = -directDir.z;
+            float rotX = fromX * cos + fromZ * sin;
+            float rotZ = -fromX * sin + fromZ * cos;
+
+            float circleRadius = dist * 0.65f;
+            Vector3 toApproach = new Vector3(
+                heroPos.x + rotX * circleRadius - enemyPos.x,
+                0f,
+                heroPos.z + rotZ * circleRadius - enemyPos.z);
+
+            float appSq = toApproach.sqrMagnitude;
+            if (appSq <= 1e-5f) return directDir;
+            return toApproach / Mathf.Sqrt(appSq);
+        }
 
         public void SetShardRewardMultiplier(int mult)
         {
@@ -238,7 +323,7 @@ namespace ProjectB.Enemies
         public int MaxHp => maxHp;
         public float PullResistance => pullResistance;
         public float EffectiveMoveSpeed => enemyData != null
-            ? enemyData.speed * slowFactor * eliteSpeedMultiplier * externalHasteMultiplier * EventSpeedMultiplier * GetAdditionalSpeedMultiplier()
+            ? enemyData.speed * slowFactor * eliteSpeedMultiplier * externalHasteMultiplier * EventSpeedMultiplier * formationSpeedMultiplier * GetAdditionalSpeedMultiplier()
             : 0f;
         public bool IsSlowed => slowTimer > 0f && slowFactor < 0.999f;
         public float CurrentSlowFactor => slowTimer > 0f ? slowFactor : 1f;
@@ -297,10 +382,12 @@ namespace ProjectB.Enemies
                 heroBodyTransform = heroTarget;
                 heroBodyCollider = null;
                 heroSlowable = null;
+                assignedHeroDamageable = null;
                 if (heroTarget != null)
                 {
                     heroTarget.TryGetComponent(out heroBodyCollider);
                     heroTarget.TryGetComponent(out heroSlowable);
+                    heroTarget.TryGetComponent(out assignedHeroDamageable);
                 }
             }
             target = heroTarget;
@@ -326,7 +413,7 @@ namespace ProjectB.Enemies
             slowTimer = 0f;
             currentMoveDir = Vector3.zero;
             nextCheckTime = 0f;
-            targetDamageable = target != null ? target.GetComponent<IDamageable>() : null;
+            targetDamageable = assignedHeroDamageable;
 
             CacheVisuals();
 
@@ -348,6 +435,13 @@ namespace ProjectB.Enemies
             activeBossId = null;
             shardRewardMultiplier = 1;
             isSummoned = false;
+            flankAngleDeg = 0f;
+            flankDirectRadius = 4f;
+            formationSpeedMultiplier = 1f;
+            isStampeding = false;
+            stampedeDirection = Vector3.zero;
+            stampedeRemainingTime = 0f;
+            stampedeExpired = false;
 
             SetShadowCasting(CastsRealShadow);
             ClearTint();
@@ -665,6 +759,15 @@ namespace ProjectB.Enemies
             UpdateSlowTimer(deltaTime);
             UpdateSpeedBuffTimer(deltaTime);
             UpdateEliteAura();
+            if (isStampeding && !stampedeExpired)
+            {
+                stampedeRemainingTime -= deltaTime;
+                if (stampedeRemainingTime <= 0f)
+                {
+                    stampedeRemainingTime = 0f;
+                    stampedeExpired = true;
+                }
+            }
             if (IsTargetDead()) return;
             UpdateMovement();
             UpdateAttack();
@@ -820,10 +923,24 @@ namespace ProjectB.Enemies
         {
             var enemyTransform = transform;
             Vector3 position = enemyTransform.position;
-            Vector3 direction = target.position - position;
-            direction.y = 0f;
-            if (direction.sqrMagnitude <= 0.01f) return;
-            direction.Normalize();
+            Vector3 direction;
+            if (isStampeding)
+            {
+                direction = stampedeDirection;
+                if (direction.sqrMagnitude <= 1e-5f) return;
+            }
+            else if (UsesFlankApproach && IsTargetingHero && Mathf.Abs(flankAngleDeg) > 0.01f)
+            {
+                direction = ComputeFlankApproachDirection(position, target.position, flankAngleDeg, flankDirectRadius);
+                if (direction.sqrMagnitude <= 1e-5f) return;
+            }
+            else
+            {
+                direction = target.position - position;
+                direction.y = 0f;
+                if (direction.sqrMagnitude <= 0.01f) return;
+                direction.Normalize();
+            }
 
             ObstacleGrid grid = MovementObstacleGrid;
             Vector3 currentEscapeDirection = Vector3.zero;
@@ -1002,6 +1119,7 @@ namespace ProjectB.Enemies
         protected virtual void Die()
         {
             if (!isAlive) return; // Guard от двойного вызова
+            using var deathSample = DeathMarker.Auto();
             isAlive = false;
 
             if (isMiniBoss || IsBoss)
@@ -1022,7 +1140,7 @@ namespace ProjectB.Enemies
 
             OnBeforeDeathBroadcast();
             OnDied?.Invoke(this);
-            ReturnToPool();
+            using (PoolReturnMarker.Auto()) ReturnToPool();
         }
 
         public virtual void Despawn()
@@ -1152,6 +1270,13 @@ namespace ProjectB.Enemies
             tauntTimer = 0f;
             heroTargetCache = null;
             heroDamageableCache = null;
+            flankAngleDeg = 0f;
+            flankDirectRadius = 4f;
+            formationSpeedMultiplier = 1f;
+            isStampeding = false;
+            stampedeDirection = Vector3.zero;
+            stampedeRemainingTime = 0f;
+            stampedeExpired = false;
         }
     }
 }

@@ -17,10 +17,15 @@ MonoBehaviour:
   contactDamage: 14
   damageCooldown: 1
   contactRadius: 1.15
+  biteSlowFactor: 0.85
+  biteSlowDuration: 0.4
   xpDrop: 6
   coinDropChance: 0.32
   coinDrop: 2
+  tier: 1
+  bypassTierScaling: 0
   modelPrefab: {fileID: 6358248958127653658, guid: 232ef764f2e07f94fac6e300c1a28667, type: 3}
+  castRealShadow: 0
   icon: {fileID: 21300000, guid: c6edb6c19047c4440b6068df498c772e, type: 3}
   splitCountMin: 2
   splitCountMax: 3

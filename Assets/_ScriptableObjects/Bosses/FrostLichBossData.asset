@@ -17,9 +17,13 @@ MonoBehaviour:
   contactDamage: 18
   damageCooldown: 1
   contactRadius: 1.4
+  biteSlowFactor: 0.85
+  biteSlowDuration: 0.4
   xpDrop: 10
   coinDropChance: 1
   coinDrop: 5
+  tier: 2
+  bypassTierScaling: 1
   modelPrefab: {fileID: 5109968982087209460, guid: a72fbaf8bbae9fc448e150205b5c5791, type: 3}
   castRealShadow: 1
   icon: {fileID: 0}
@@ -31,11 +35,30 @@ MonoBehaviour:
   minionData: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
   summonCount: 3
   summonCooldown: 12
+  enrageAfterSeconds: 75
+  enrageSpeedMultiplier: 1.6
+  enrageDamageMultiplier: 1.5
+  enrageRampInterval: 30
+  enrageRampSpeedStep: 0.3
+  enrageRampDamageStep: 0.25
+  enrageMaxSpeedMultiplier: 2.8
+  enrageMaxDamageMultiplier: 3
   slamCooldown: 5.5
   slamTriggerRange: 6.5
   slamRadius: 4.5
   slamTelegraphDuration: 1.1
   slamDamage: 30
+  leapMinDistance: 9
+  leapCooldown: 7
+  leapWindupDuration: 0.65
+  leapAirDuration: 0.6
+  leapLeadFactor: 0.5
+  leapMaxDistance: 16
+  leapImpactRadius: 3.5
+  leapDamage: 24
+  rubbleZoneRadius: 3.2
+  rubbleZoneDuration: 4
+  rubbleSlowFactor: 0.6
   stopDistance: 9
   teleportCooldown: 7
   teleportMinDistance: 7

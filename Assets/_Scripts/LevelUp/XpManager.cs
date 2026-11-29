@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using Unity.Profiling;
 using UnityEngine.Pool;
 using VContainer;
 using ProjectB.Data;
@@ -8,6 +9,7 @@ namespace ProjectB.LevelUp
 {
     public class XpManager : MonoBehaviour
     {
+        private static readonly ProfilerMarker DropMarker = new("EnemyDeath.XpDrop");
         [SerializeField] private GameObject xpCrystalPrefab;
         private PickupConfig pickupConfig;
         private Transform heroTarget;
@@ -18,7 +20,7 @@ namespace ProjectB.LevelUp
         private Material fallbackMaterial;
         private int pickupsLayer;
 
-        private readonly HashSet<XpCrystal> activeCrystals = new HashSet<XpCrystal>(256);
+        private readonly List<XpCrystal> activeCrystals = new List<XpCrystal>(320);
         private readonly List<XpCrystal> magnetizeBuffer = new List<XpCrystal>(256);
 
         public int ActiveCount => activeCrystals.Count;
@@ -71,6 +73,7 @@ namespace ProjectB.LevelUp
                     } else {
                         // Fallback: green diamond (cube rotated)
                         go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                        go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                         go.transform.SetParent(poolContainer);
                         go.transform.localScale = new Vector3(0.3f, 0.3f, 0.3f);
                         
@@ -95,14 +98,14 @@ namespace ProjectB.LevelUp
                     if (c != null)
                     {
                         c.gameObject.SetActive(true);
-                        activeCrystals.Add(c);
+                        TrackActive(c);
                     }
                 },
                 actionOnRelease: c =>
                 {
                     if (c != null)
                     {
-                        activeCrystals.Remove(c);
+                        UntrackActive(c);
                         c.gameObject.SetActive(false);
                     }
                 },
@@ -110,7 +113,7 @@ namespace ProjectB.LevelUp
                 {
                     if (c != null)
                     {
-                        activeCrystals.Remove(c);
+                        UntrackActive(c);
                         if (Application.isPlaying) Destroy(c.gameObject);
                         else DestroyImmediate(c.gameObject);
                     }
@@ -141,6 +144,7 @@ namespace ProjectB.LevelUp
 
         public void SpawnXp(Vector3 position, int amount)
         {
+            using var sample = DropMarker.Auto();
             if (heroTarget == null || xpPool == null) return;
 
             position.y = 0.25f;
@@ -152,12 +156,35 @@ namespace ProjectB.LevelUp
             
             XpCrystal crystal = xpPool.Get();
             if (crystal == null) return;
+            TrackActive(crystal);
             
             // Немного приподнимаем кристалл над землей
             crystal.transform.position = position;
+            crystal.CachedPosition = position;
             
             crystal.Initialize(heroTarget, amount, xpPool, heroExperience);
-            activeCrystals.Add(crystal);
+        }
+
+        private void TrackActive(XpCrystal c)
+        {
+            if (c.ActiveListIndex >= 0) return;
+            c.ActiveListIndex = activeCrystals.Count;
+            activeCrystals.Add(c);
+        }
+
+        private void UntrackActive(XpCrystal c)
+        {
+            int idx = c.ActiveListIndex;
+            if (idx < 0 || idx >= activeCrystals.Count) return;
+            int lastIdx = activeCrystals.Count - 1;
+            if (idx != lastIdx)
+            {
+                XpCrystal last = activeCrystals[lastIdx];
+                activeCrystals[idx] = last;
+                if (last != null) last.ActiveListIndex = idx;
+            }
+            activeCrystals.RemoveAt(lastIdx);
+            c.ActiveListIndex = -1;
         }
 
         private bool TryMergeIntoNearestCrystal(Vector3 position, int amount)
@@ -167,13 +194,16 @@ namespace ProjectB.LevelUp
             XpCrystal nearestAny = null;
             float nearestAnyDistSq = float.MaxValue;
 
-            foreach (XpCrystal crystal in activeCrystals)
+            int count = activeCrystals.Count;
+            for (int i = 0; i < count; i++)
             {
-                if (crystal == null || !crystal.gameObject.activeInHierarchy) continue;
+                XpCrystal crystal = activeCrystals[i];
+                if (crystal == null) continue;
 
-                Vector3 diff = crystal.transform.position - position;
-                diff.y = 0f;
-                float distSq = diff.sqrMagnitude;
+                Vector3 pos = crystal.CachedPosition;
+                float dx = pos.x - position.x;
+                float dz = pos.z - position.z;
+                float distSq = dx * dx + dz * dz;
 
                 if (!crystal.IsMagnetized && distSq < nearestGroundedDistSq)
                 {
@@ -217,7 +247,7 @@ namespace ProjectB.LevelUp
                 var crystal = magnetizeBuffer[i];
                 if (crystal == null || !crystal.gameObject.activeInHierarchy)
                 {
-                    activeCrystals.Remove(crystal);
+                    if (crystal != null) UntrackActive(crystal);
                     continue;
                 }
 

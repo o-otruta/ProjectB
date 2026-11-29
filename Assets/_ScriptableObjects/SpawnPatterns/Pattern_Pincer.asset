@@ -1,0 +1,59 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 65849728cfcb33f40bfff90429c94dd1, type: 3}
+  m_Name: Pattern_Pincer
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.SpawnPatternData
+  patternId: pincer
+  formationType: 2
+  enemyTier: 0
+  minWave: 4
+  maxWave: 0
+  weight: 1.2
+  countByWave:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 4
+      value: 12
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 20
+      value: 22
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 45
+      value: 28
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  arcAngleDegrees: 65
+  spreadRadius: 1.2
+  extraOffscreenMargin: 1.5
+  closingSpeedMultiplier: 1
+  stampedeDuration: 9
+  overrideEnemy: {fileID: 0}

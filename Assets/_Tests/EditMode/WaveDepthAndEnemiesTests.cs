@@ -200,36 +200,44 @@ namespace ProjectB.Tests.EditMode
             int completedEvents = 0;
             bus.Subscribe<WaveCompletedEvent>(_ => completedEvents++);
 
+            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 15f), new Keyframe(50f, 15f));
+            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
+            density.patterns = new List<SpawnPatternData>();
+
             var waveGo = Track(new GameObject("OverlapWaveMgr", typeof(WaveManager)));
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivateField(waveMgr, "waveConfig", cfg);
-            waveMgr.Construct(heroHealth, null, bus, null);
+            waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, null, null, null, density);
             waveMgr.EnsurePoolsInitialized();
             SetPrivateField(waveMgr, "currentWave", 14);
+            waveMgr.BeginCurrentWavePhase();
 
-            MethodInfo spawnWave = typeof(WaveManager).GetMethod("SpawnWaveCoroutine", BindingFlags.Instance | BindingFlags.NonPublic);
-            IEnumerator routine = (IEnumerator)spawnWave.Invoke(waveMgr, null);
-            for (int step = 0; step < 30; step++)
+            var director = new SpawnDirector(waveMgr, density);
+            director.Initialize();
+
+            for (int step = 0; step < 40; step++)
             {
-                if (!routine.MoveNext()) break;
+                director.TickWithDeltaTime(0.1f);
             }
 
             Assert.AreEqual(10, waveMgr.EnemiesAlive);
-            Assert.AreEqual(3, waveMgr.CurrentWaveOverlapThreshold, "30% of 10 = 3 alive threshold");
             Assert.AreEqual(14, waveMgr.CurrentWave);
 
-            // Despawn 6 enemies -> 4 alive (> 3): wave must NOT advance yet
+            // Despawning 7 enemies does NOT advance a non-boss wave under Sprint 19.2 timer phases
             var buffer = new List<EnemyBase>(waveMgr.ActiveEnemies);
-            for (int i = 0; i < 6; i++)
+            for (int i = 0; i < 7; i++)
             {
                 waveMgr.DespawnTrackedEnemy(buffer[i]);
             }
-            Assert.AreEqual(4, waveMgr.EnemiesAlive);
             Assert.AreEqual(14, waveMgr.CurrentWave);
             Assert.AreEqual(0, completedEvents);
 
-            // Despawn 1 more -> 3 alive (<= 3): wave must advance to 15 immediately!
-            waveMgr.DespawnTrackedEnemy(buffer[6]);
+            // Stepping past phase duration (15s total elapsed) advances to W15 with remaining enemies still alive
+            for (int step = 0; step < 12; step++)
+            {
+                director.TickWithDeltaTime(1.0f);
+            }
             Assert.AreEqual(15, waveMgr.CurrentWave);
             Assert.AreEqual(1, completedEvents);
         }
@@ -897,11 +905,21 @@ namespace ProjectB.Tests.EditMode
             cfg.firstWaveMutatorWave = 30;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.GlassHorde) };
 
+            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
+            density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 10f), new Keyframe(60f, 10f));
+            density.spawnRateGainK = 2f;
+            density.maxSpawnRate = 60f;
+            density.regularHpMultiplier = 1f;
+            density.regularPackMin = 1;
+            density.regularPackMax = 1;
+            density.patterns = new List<SpawnPatternData>();
+
             var (_, heroHealth, _, bus) = CreateHero();
             var waveGo = Track(new GameObject("GlassWaveMgr", typeof(WaveManager)));
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivateField(waveMgr, "waveConfig", cfg);
-            waveMgr.Construct(heroHealth, null, bus, null);
+            waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, null, null, null, density);
             waveMgr.EnsurePoolsInitialized();
 
             var evtGo = Track(new GameObject("GlassEventMgr", typeof(WaveEventManager)));
@@ -913,11 +931,14 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(WaveMutatorType.GlassHorde, evtMgr.ActiveMutatorType);
 
             SetPrivateField(waveMgr, "currentWave", 31);
-            MethodInfo spawnWave = typeof(WaveManager).GetMethod("SpawnWaveCoroutine", BindingFlags.Instance | BindingFlags.NonPublic);
-            IEnumerator routine = (IEnumerator)spawnWave.Invoke(waveMgr, null);
+            waveMgr.BeginCurrentWavePhase();
+
+            var director = new SpawnDirector(waveMgr, density);
+            director.Initialize();
+
             for (int i = 0; i < 40; i++)
             {
-                if (!routine.MoveNext()) break;
+                director.TickWithDeltaTime(0.1f);
             }
 
             Assert.AreEqual(16, waveMgr.EnemiesAlive, "Glass Horde doubles 10 -> 20, clamped cleanly to MaxActiveEnemies=16");
@@ -926,20 +947,23 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(50, e.MaxHp, "Glass Horde must halve enemy HP (100 * 0.5 = 50)");
             }
 
-            // Despawn all W31 enemies -> CheckWaveEnd advances to W32 and ends Glass Horde cleanly
+            // Advance timer phase to W32 -> Glass Horde ends cleanly
+            for (int i = 0; i < 8; i++)
+            {
+                director.TickWithDeltaTime(1.0f);
+            }
+            Assert.AreEqual(32, waveMgr.CurrentWave);
+            Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
+
+            // Despawn W31 enemies, then tick W32 -> target returns to 10
             var w31Enemies = new List<EnemyBase>(waveMgr.ActiveEnemies);
             for (int i = 0; i < w31Enemies.Count; i++)
             {
                 waveMgr.DespawnTrackedEnemy(w31Enemies[i]);
             }
-            Assert.AreEqual(0, waveMgr.EnemiesAlive);
-            Assert.AreEqual(32, waveMgr.CurrentWave);
-            Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
-
-            IEnumerator routineNext = (IEnumerator)spawnWave.Invoke(waveMgr, null);
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < 40; i++)
             {
-                if (!routineNext.MoveNext()) break;
+                director.TickWithDeltaTime(0.1f);
             }
 
             Assert.AreEqual(10, waveMgr.EnemiesAlive);

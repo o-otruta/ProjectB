@@ -26,7 +26,7 @@ namespace ProjectB.Abilities
         private bool isReturned;
         private Vector3 baseScale = new Vector3(0.22f, 0.12f, 0.72f);
         private bool baseScaleCaptured;
-        private readonly HashSet<EntityId> hitIds = new HashSet<EntityId>(32);
+        private readonly HashSet<EntityId> hitIds = new HashSet<EntityId>(128);
 
         private void Awake()
         {

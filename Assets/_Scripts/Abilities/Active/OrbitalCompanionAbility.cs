@@ -26,7 +26,7 @@ namespace ProjectB.Abilities
         private readonly List<EntityId> keysToRemove = new List<EntityId>(128);
 
         private Transform bladeStormContainer;
-        private IObjectPool<PhantomBladeProjectile> phantomBladePool;
+        private ObjectPool<PhantomBladeProjectile> phantomBladePool;
         private Material phantomBladeMaterial;
         private MaterialPropertyBlock overdrivePropBlock;
 
@@ -86,7 +86,7 @@ namespace ProjectB.Abilities
                 },
                 collectionCheck: true,
                 defaultCapacity: 8,
-                maxSize: 32);
+                maxSize: OrbitalData != null ? Mathf.Max(8, OrbitalData.bladeStormPoolCapacity) : 8);
 
             if (Application.isPlaying)
             {
@@ -135,6 +135,7 @@ namespace ProjectB.Abilities
         {
             if (synergyId == SynergyIds.BladeStorm)
             {
+                if (Application.isPlaying && OrbitalData != null) PrewarmPools(Mathf.Max(8, OrbitalData.bladeStormPoolCapacity));
                 nextBladeStormTime = Time.time + GetEffectiveCooldown(BLADE_STORM_INTERVAL, 0.8f);
             }
         }
@@ -303,6 +304,8 @@ namespace ProjectB.Abilities
                 if (outDir.sqrMagnitude < 0.0001f) outDir = inst.forward;
                 outDir.Normalize();
 
+                // Hit-triggered volleys can overlap the periodic volley many times in dense combat.
+                if (Application.isPlaying && phantomBladePool.CountInactive == 0) break;
                 PhantomBladeProjectile blade = phantomBladePool.Get();
                 if (blade == null) continue;
 

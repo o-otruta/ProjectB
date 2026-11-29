@@ -98,6 +98,7 @@ namespace ProjectB.Arena
             else
             {
                 go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 go.name = "VacuumMagnetFallback";
                 go.transform.SetParent(poolContainer, false);
                 go.transform.localScale = Vector3.one * 0.6f;
