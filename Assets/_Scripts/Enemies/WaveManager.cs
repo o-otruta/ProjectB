@@ -1608,6 +1608,34 @@ namespace ProjectB.Enemies
             return enemy;
         }
 
+        /// <summary>
+        /// Zero-GC surround sample (Sprint 19.0): how many of the 4 screen sectors around <paramref name="center"/>
+        /// hold at least <paramref name="minPerSector"/> living enemies within <paramref name="radius"/>.
+        /// </summary>
+        public int CountOccupiedSurroundSectors(Vector3 center, float radius, int minPerSector, out int enemiesInRadius)
+        {
+            int c0 = 0, c1 = 0, c2 = 0, c3 = 0;
+            float radiusSqr = radius * radius;
+            enemiesInRadius = 0;
+            foreach (var enemy in activeEnemies)
+            {
+                if (enemy == null || enemy.IsDead) continue;
+                Vector3 p = enemy.transform.position;
+                float dx = p.x - center.x;
+                float dz = p.z - center.z;
+                if (dx * dx + dz * dz > radiusSqr) continue;
+                enemiesInRadius++;
+                switch (HordeSurroundMath.GetSector(dx, dz))
+                {
+                    case 0: c0++; break;
+                    case 1: c1++; break;
+                    case 2: c2++; break;
+                    default: c3++; break;
+                }
+            }
+            return HordeSurroundMath.CountOccupied(c0, c1, c2, c3, minPerSector);
+        }
+
         public void KillAllActiveEnemies()
         {
             if (!Application.isPlaying) return;

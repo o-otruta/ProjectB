@@ -66,6 +66,22 @@ namespace ProjectB.Core.BalanceBot
         public string LastOutputDirectory { get; private set; }
         public string LastSummaryPath { get; private set; }
         public string LastError { get; private set; }
+        /// <summary>0-based index of the job being executed, −1 before the first run.</summary>
+        public int CurrentJobIndex { get; private set; } = -1;
+        /// <summary>True from scene load until the current run ends; the run's GameManager/brain are live.</summary>
+        public bool IsRunLive { get; private set; }
+
+        private string pendingEndRunReason;
+
+        /// <summary>
+        /// Ends the current run at the next frame (telemetry row with <paramref name="reason"/> as death cause),
+        /// then the batch moves on to the next job. Used by Visual Benchmark to finish a staged pass.
+        /// </summary>
+        public void EndCurrentRun(string reason)
+        {
+            if (!IsRunning || !IsRunLive) return;
+            pendingEndRunReason = string.IsNullOrEmpty(reason) ? "EndedByRequest" : reason;
+        }
 
         public event Action OnBatchCompleted;
 
@@ -235,7 +251,7 @@ namespace ProjectB.Core.BalanceBot
                                 StrategyKind = strategies[s],
                                 MetaProfile = profiles[m],
                                 RunIndex = r,
-                                Seed = config.baseSeed + r
+                                Seed = config.sameSeedForAllRuns ? config.baseSeed : config.baseSeed + r
                             });
                         }
                     }
@@ -268,6 +284,7 @@ namespace ProjectB.Core.BalanceBot
             {
                 BotRunJob job = jobs[i];
                 CurrentJobLabel = $"{job.HeroId} | {job.StrategyKind} | {job.MetaProfile.ResolvedProfileId} (#{job.RunIndex + 1})";
+                CurrentJobIndex = i;
                 yield return ExecuteSingleRunCoroutine(job, i + 1);
                 CompletedJobs = i + 1;
             }
@@ -399,6 +416,8 @@ namespace ProjectB.Core.BalanceBot
                 eventBus,
                 job.Seed);
 
+            pendingEndRunReason = null;
+            IsRunLive = true;
             float maxRunSec = Mathf.Max(30f, config.maxRunMinutes * 60f);
             float unscaledStart = Time.realtimeSinceStartup;
             // Фиксированный шаг может идти и медленнее реального времени, если ПК не тянет 60 FPS на поздних волнах.
@@ -410,6 +429,12 @@ namespace ProjectB.Core.BalanceBot
             {
                 if (currentGameManager == null || currentGameManager.IsGameOver || (heroHealth != null && heroHealth.IsDead))
                 {
+                    break;
+                }
+
+                if (pendingEndRunReason != null)
+                {
+                    runTelemetry?.FinalizeRun(pendingEndRunReason);
                     break;
                 }
 
@@ -434,6 +459,8 @@ namespace ProjectB.Core.BalanceBot
                 yield return null;
             }
 
+            IsRunLive = false;
+            pendingEndRunReason = null;
             float realElapsed = Time.realtimeSinceStartup - unscaledStart;
             float gameElapsed = runStatistics != null ? runStatistics.PlayTime : 0f;
             totalRealSeconds += realElapsed;
@@ -476,6 +503,8 @@ namespace ProjectB.Core.BalanceBot
 
             currentGameManager = null;
             currentVfxManager = null;
+            IsRunLive = false;
+            pendingEndRunReason = null;
             ArenaGenerator.SetNextRunSeedOverride(null);
             RunTelemetrySession.EndBatchSession();
 

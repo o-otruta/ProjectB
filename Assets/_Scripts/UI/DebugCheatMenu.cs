@@ -39,6 +39,7 @@ namespace ProjectB.UI
         private VacuumMagnetSpawner vacuumMagnetSpawner;
         private WaveEventManager waveEventManager;
         private CardCatalog cardCatalog;
+        private CameraController cameraController;
 
         [Inject]
         public void Construct(
@@ -56,7 +57,8 @@ namespace ProjectB.UI
             ArenaGenerator arenaGenerator = null,
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             WaveEventManager waveEventManager = null,
-            CardCatalog cardCatalog = null)
+            CardCatalog cardCatalog = null,
+            CameraController cameraController = null)
         {
             this.waveManager = waveManager;
             this.heroHealth = heroHealth;
@@ -73,6 +75,7 @@ namespace ProjectB.UI
             this.vacuumMagnetSpawner = vacuumMagnetSpawner;
             this.waveEventManager = waveEventManager;
             this.cardCatalog = cardCatalog;
+            this.cameraController = cameraController;
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -106,6 +109,10 @@ namespace ProjectB.UI
         private int spawnCount = 1;
         private bool spawnElite;
         private string enemyPickerNotice;
+
+        /// <summary>Landscape FOV variants for Sprint 19 decision D2; 0 = config value.</summary>
+        public static readonly float[] LandscapeFovVariants = { 0f, 50f, 44f, 40f };
+        private TextMeshProUGUI fovLabel;
 
         private float timeSpeedScale = 1f;
         private float nextInfoRefreshTime;
@@ -450,6 +457,8 @@ namespace ProjectB.UI
             {
                 heroEconomy?.AddCoin(1000);
             });
+            var fovBtn = AddFlexButton(heroRow2.transform, FormatFovLabel(), new Color(0.26f, 0.28f, 0.36f, 1f), CycleLandscapeFov);
+            fovLabel = fovBtn.GetComponentInChildren<TextMeshProUGUI>();
 
             var utilRow = CreateRow(menuPanel.transform, 72f, 14f);
             var speedBtn = AddFlexButton(utilRow.transform, "Speed: 1x", new Color(0.26f, 0.28f, 0.36f, 1f), () =>
@@ -574,6 +583,34 @@ namespace ProjectB.UI
 
             BuildAbilityPickerPanel();
             BuildEnemyPickerPanel();
+        }
+
+        /// <summary>Cycles the landscape FOV override: config → 50° → 44° → 40° (Sprint 19, D2).</summary>
+        public void CycleLandscapeFov()
+        {
+            var cam = ResolveCameraController();
+            if (cam == null) return;
+            float current = cam.LandscapeFovOverride;
+            int index = 0;
+            for (int i = 0; i < LandscapeFovVariants.Length; i++)
+            {
+                if (Mathf.Approximately(LandscapeFovVariants[i], current)) { index = i; break; }
+            }
+            cam.SetLandscapeFovOverride(LandscapeFovVariants[(index + 1) % LandscapeFovVariants.Length]);
+            if (fovLabel != null) fovLabel.text = FormatFovLabel();
+        }
+
+        private string FormatFovLabel()
+        {
+            var cam = ResolveCameraController();
+            float fov = cam != null ? cam.LandscapeFovOverride : 0f;
+            return fov > 0f ? $"Land FOV: {fov:0}" : "Land FOV: Cfg";
+        }
+
+        private CameraController ResolveCameraController()
+        {
+            if (cameraController == null) cameraController = FindAnyObjectByType<CameraController>();
+            return cameraController;
         }
 
         private void OpenEnemyPicker()

@@ -1,0 +1,155 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using ProjectB.Core.BalanceBot;
+using ProjectB.Data.Enemies;
+
+namespace ProjectB.Core.Benchmark
+{
+    /// <summary>Staged scenes of the Visual Benchmark (Sprint 19.0, AUDIT 8.6).</summary>
+    public enum VisualBenchmarkScene
+    {
+        /// <summary>W34 with natural spawning: what the player really sees (frame 01 of the audit).</summary>
+        NaturalW34 = 0,
+        /// <summary>Frozen W34, a big mixed ring converging on the hero, starting Lv 1 build.</summary>
+        Horde = 1,
+        /// <summary>Boss spawned next to the hero with a skeleton ring, weak build (boss survives and is readable).</summary>
+        Boss = 2,
+        /// <summary>Core abilities at Lv 20 with auto synergies and the Ultimate, mixed ring.</summary>
+        Synergy = 3,
+        /// <summary>Rings of barrels inside a ring of enemies, first ring detonated on cue.</summary>
+        Barrels = 4
+    }
+
+    /// <summary>One capture variant: an orientation (render resolution) and, in landscape, a FOV override.</summary>
+    public struct VisualBenchmarkPass
+    {
+        public string Label;
+        public bool IsLandscape;
+        public Vector2Int Resolution;
+        /// <summary>FOV overrides captured at every shot (0 = CameraConfig value). Portrait passes use a single 0.</summary>
+        public float[] Fovs;
+    }
+
+    /// <summary>
+    /// Runtime settings for <see cref="VisualBenchmarkRunner"/>. Built by the editor window (assets resolved through AssetDatabase);
+    /// editor-only hooks (render resolution) are delegates so the runtime assembly stays free of UnityEditor.
+    /// </summary>
+    public sealed class VisualBenchmarkSettings
+    {
+        public int Seed = 1900;
+        public string HeroId = "knight";
+        public BalanceBotConfig BotConfigTemplate;
+        public BalanceBotMetaProfile MetaProfile;
+        public int StagedWave = 34;
+        public List<VisualBenchmarkScene> Scenes = new List<VisualBenchmarkScene>
+        {
+            VisualBenchmarkScene.NaturalW34,
+            VisualBenchmarkScene.Horde,
+            VisualBenchmarkScene.Boss,
+            VisualBenchmarkScene.Synergy,
+            VisualBenchmarkScene.Barrels
+        };
+
+        public bool CaptureLandscape = true;
+        public bool CapturePortrait = true;
+        public Vector2Int LandscapeResolution = new Vector2Int(1920, 1080);
+        public Vector2Int PortraitResolution = new Vector2Int(1080, 1920);
+        /// <summary>Landscape FOV variants (decision D2). 0 = CameraConfig value.</summary>
+        public List<float> LandscapeFovVariants = new List<float> { 50f, 44f, 40f };
+
+        public float SettleSeconds = 2f;
+        public float MeasureSeconds = 4f;
+        public float NaturalSettleSeconds = 12f;
+        public bool CaptureScreenshots = true;
+        public string OutputDirectory;
+        /// <summary>Free-form label written into the report ("before" / "after").</summary>
+        public string Label = "before";
+
+        public List<EnemyData> HordeMix = new List<EnemyData>();
+        public EnemyData RingEnemy;
+        public EnemyData Boss;
+        public int HordeCount = 90;
+        public int HordeTopUp = 110;
+        public int BossRingCount = 24;
+        public int BossRingTopUp = 30;
+        public int BarrelRingEnemies = 60;
+        public int BarrelRingTopUp = 70;
+        public int SynergyAbilityLevel = 20;
+
+        /// <summary>Active abilities pre-filled at Lv 1 so bot picks cannot add carpet effects (Black Hole, Tornado, Poison).</summary>
+        public string[] PrefillActiveIds =
+        {
+            "orbital_small_sword", "Fireball", "ChainLightning", "SkyfallSpire", "EarthquakeSlam",
+            "Boomerang", "GuardianShield", "MiniDragon", "Shooter", "BuzzsawChakram"
+        };
+
+        /// <summary>Abilities raised to <see cref="SynergyAbilityLevel"/> before the synergy scene.</summary>
+        public string[] SynergyUpgradeIds = { "orbital_small_sword", "Fireball", "ChainLightning", "EarthquakeSlam", "SkyfallSpire" };
+        public string[] SynergyPassiveIds = { "AreaTome" };
+        public int SynergyPassiveLevel = 5;
+
+        /// <summary>Editor hook: sets the Game view render resolution. Null in players (captures use the current screen).</summary>
+        public Func<int, int, bool> SetRenderResolution;
+        /// <summary>Editor hook: current Game view render resolution.</summary>
+        public Func<Vector2Int> GetRenderResolution;
+
+        public List<VisualBenchmarkPass> BuildPasses()
+        {
+            var passes = new List<VisualBenchmarkPass>(2);
+            if (CaptureLandscape)
+            {
+                var fovs = new List<float>();
+                if (LandscapeFovVariants != null)
+                {
+                    for (int i = 0; i < LandscapeFovVariants.Count; i++)
+                    {
+                        float f = LandscapeFovVariants[i];
+                        if (f >= 0f && !fovs.Contains(f)) fovs.Add(f);
+                    }
+                }
+                if (fovs.Count == 0) fovs.Add(0f);
+                passes.Add(new VisualBenchmarkPass
+                {
+                    Label = "landscape",
+                    IsLandscape = true,
+                    Resolution = LandscapeResolution,
+                    Fovs = fovs.ToArray()
+                });
+            }
+            if (CapturePortrait)
+            {
+                passes.Add(new VisualBenchmarkPass
+                {
+                    Label = "portrait",
+                    IsLandscape = false,
+                    Resolution = PortraitResolution,
+                    Fovs = new[] { 0f }
+                });
+            }
+            return passes;
+        }
+
+        /// <summary>Folder name of one variant: "portrait", "landscape_fov50" or "landscape_fovcfg".</summary>
+        public static string VariantFolder(VisualBenchmarkPass pass, float fov)
+        {
+            if (!pass.IsLandscape) return pass.Label;
+            return fov > 0f ? $"{pass.Label}_fov{Mathf.RoundToInt(fov)}" : $"{pass.Label}_fovcfg";
+        }
+
+        public static string SceneFileName(VisualBenchmarkScene scene)
+        {
+            switch (scene)
+            {
+                case VisualBenchmarkScene.NaturalW34: return "01_natural_w34";
+                case VisualBenchmarkScene.Horde: return "02_horde_w34";
+                case VisualBenchmarkScene.Boss: return "03_boss";
+                case VisualBenchmarkScene.Synergy: return "04_synergy_lv20";
+                case VisualBenchmarkScene.Barrels: return "05_barrels";
+                default: return scene.ToString();
+            }
+        }
+    }
+}
+#endif

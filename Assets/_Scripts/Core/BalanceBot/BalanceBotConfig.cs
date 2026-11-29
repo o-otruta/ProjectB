@@ -69,6 +69,8 @@ namespace ProjectB.Core.BalanceBot
 
         [Min(1)] public int runsPerCombination = 3;
         public int baseSeed = 1000;
+        [Tooltip("Все забеги пакета используют baseSeed (одна и та же арена) — для Visual Benchmark. Выключено: seed = baseSeed + номер забега.")]
+        public bool sameSeedForAllRuns;
         [Header("Simulation Speed")]
         [Tooltip("Фиксированный шаг: каждый кадр = ровно 1/simulationFps игровых секунд (Time.captureDeltaTime), " +
                  "кадры идут так быстро, как тянет ПК. Симуляция совпадает с игрой на 60 FPS, а не зависит от FPS редактора. " +

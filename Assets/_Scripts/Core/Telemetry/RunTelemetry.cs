@@ -21,7 +21,7 @@ namespace ProjectB.Core.Telemetry
     /// Zero-GC run telemetry logger writing waves.csv, runs.csv, and cards.csv.
     /// Accumulates per-wave counters in preallocated buffers during events and only formats/writes at wave end and run end.
     /// </summary>
-    public sealed class RunTelemetry : IStartable, IDisposable
+    public sealed class RunTelemetry : IStartable, ITickable, IDisposable
     {
         private struct CardPickRecord
         {
@@ -46,10 +46,10 @@ namespace ProjectB.Core.Telemetry
         }
 
         private const string WAVES_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities";
+            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct";
 
         private const string RUNS_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards";
+            "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3";
 
         private const string CARDS_HEADER =
             "run_id,hero_level,wave,offered_cards,selected_card,was_rerolled";
@@ -79,6 +79,15 @@ namespace ProjectB.Core.Telemetry
         private readonly string[] pickedCardHistory = new string[512];
         private int pickedCardHistoryCount;
 
+        // Sprint 19.0: once-per-second horde density + surround samples (AUDIT 8.4)
+        /// <summary>Radius around the hero (m) for the surround metric — roughly the visible portrait play area.</summary>
+        public const float SURROUND_RADIUS = 12f;
+        /// <summary>A sector counts as occupied with at least this many enemies inside the radius.</summary>
+        public const int SURROUND_MIN_PER_SECTOR = 2;
+        /// <summary>The hero counts as surrounded with at least this many of 4 sectors occupied.</summary>
+        public const int SURROUND_SECTORS_REQUIRED = 3;
+        private readonly HordeDensitySampler densitySampler = new HordeDensitySampler();
+
         private readonly StringBuilder lineSb = new StringBuilder(1024);
         private readonly StringBuilder subFieldSb = new StringBuilder(256);
 
@@ -101,6 +110,7 @@ namespace ProjectB.Core.Telemetry
         private bool isStarted;
         private bool isSubscribed;
         private bool isRunFinalized;
+        private bool sessionEnabledAtStart;
         private string lastDeathCause;
 
         private int currentTrackedWave = 1;
@@ -157,6 +167,7 @@ namespace ProjectB.Core.Telemetry
         {
             if (isStarted) return;
             isStarted = true;
+            sessionEnabledAtStart = RunTelemetrySession.IsEnabled;
 
             heroId = ResolveHeroId();
             strategyLabel = !string.IsNullOrEmpty(RunTelemetrySession.ActiveStrategyLabel)
@@ -168,13 +179,43 @@ namespace ProjectB.Core.Telemetry
             arenaSeed = RunTelemetrySession.ActiveSeedOverride ?? (arenaGenerator != null ? arenaGenerator.CurrentSeed : 0);
             runId = RunTelemetrySession.AllocateRunId(heroId);
             currentTrackedWave = waveManager != null ? Mathf.Max(1, waveManager.CurrentWave) : 1;
+            densitySampler.ResetRun();
 
             SubscribeEvents();
         }
 
+        /// <summary>Living enemies / surround samples recorded in the current wave window (tests and benchmark).</summary>
+        public HordeDensitySampler DensitySampler => densitySampler;
+
+        public void Tick()
+        {
+            if (!isStarted || isRunFinalized || !RunTelemetrySession.IsEnabled) return;
+            if (runStatistics == null || waveManager == null) return;
+
+            int second = Mathf.FloorToInt(runStatistics.PlayTime);
+            if (!densitySampler.IsDue(second)) return;
+            SampleDensity(second);
+        }
+
+        private void SampleDensity(int second)
+        {
+            int alive = waveManager.EnemiesAlive;
+            bool surrounded = false;
+            if (heroHealth != null && alive > 0)
+            {
+                int occupied = waveManager.CountOccupiedSurroundSectors(
+                    heroHealth.transform.position, SURROUND_RADIUS, SURROUND_MIN_PER_SECTOR, out _);
+                surrounded = occupied >= SURROUND_SECTORS_REQUIRED;
+            }
+            densitySampler.AddSample(second, alive, surrounded);
+        }
+
         public void Dispose()
         {
-            if (!isRunFinalized && isStarted && RunTelemetrySession.IsEnabled)
+            // The scene that was open when Play Mode started is replaced by a bot batch at once: that run began
+            // before the batch session and would add an empty "Manual" row that skews the batch summary.
+            bool preBatchRun = RunTelemetrySession.IsBatchSession && !sessionEnabledAtStart;
+            if (!isRunFinalized && isStarted && !preBatchRun && RunTelemetrySession.IsEnabled)
             {
                 FinalizeRun("SceneExited");
             }
@@ -386,6 +427,7 @@ namespace ProjectB.Core.Telemetry
             waveStartShards = runStatistics != null ? runStatistics.BossShardsEarned : 0;
             damageTakenInWave = 0;
             levelUpsInWave = 0;
+            densitySampler.ResetWave();
             waveEventBitmask = 0;
             waveMutatorBitmask = 0;
         }
@@ -468,7 +510,12 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendInt(lineSb, shardsInWave);
             CsvUtility.AppendCell(lineSb, eventMutatorStr);
             CsvUtility.AppendCell(lineSb, top5Str);
-            CsvUtility.AppendCell(lineSb, abilitiesStr, isLast: true);
+            CsvUtility.AppendCell(lineSb, abilitiesStr);
+            densitySampler.GetWaveStats(out int aliveP50, out int aliveP90, out int aliveMax, out float surroundPct);
+            AppendOptionalInt(lineSb, aliveP50);
+            AppendOptionalInt(lineSb, aliveP90);
+            AppendOptionalInt(lineSb, aliveMax);
+            AppendOptionalPct(lineSb, surroundPct, isLast: true);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, WAVES_HEADER, lineSb.ToString());
         }
@@ -517,7 +564,17 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendCell(lineSb, countLuIntervalW1_10 > 0 ? avgW1_10.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
             CsvUtility.AppendCell(lineSb, countLuIntervalW10_30 > 0 ? avgW10_30.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
             CsvUtility.AppendCell(lineSb, countLuIntervalW30Plus > 0 ? avgW30Plus.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
-            CsvUtility.AppendCell(lineSb, pickedCardsStr, isLast: true);
+            CsvUtility.AppendCell(lineSb, pickedCardsStr);
+            int aliveMin1 = densitySampler.GetRunAlivePercentile(0, 60, 0.5f);
+            int aliveMin3 = densitySampler.GetRunAlivePercentile(120, 180, 0.5f);
+            int aliveMin6Plus = densitySampler.GetRunAlivePercentile(300, HordeDensitySampler.MAX_RUN_SECONDS, 0.5f);
+            int aliveMin6PlusP90 = densitySampler.GetRunAlivePercentile(300, HordeDensitySampler.MAX_RUN_SECONDS, 0.9f);
+            float surroundAfterMin3 = densitySampler.GetRunSurroundedPct(120);
+            AppendOptionalInt(lineSb, aliveMin1);
+            AppendOptionalInt(lineSb, aliveMin3);
+            AppendOptionalInt(lineSb, aliveMin6Plus);
+            AppendOptionalInt(lineSb, aliveMin6PlusP90);
+            AppendOptionalPct(lineSb, surroundAfterMin3, isLast: true);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, RUNS_HEADER, lineSb.ToString());
 
@@ -542,8 +599,24 @@ namespace ProjectB.Core.Telemetry
                 LevelUpCountW1_10 = countLuIntervalW1_10,
                 LevelUpCountW10_30 = countLuIntervalW10_30,
                 LevelUpCountW30Plus = countLuIntervalW30Plus,
+                AliveP50Min1 = aliveMin1,
+                AliveP50Min3 = aliveMin3,
+                AliveP50Min6Plus = aliveMin6Plus,
+                SurroundPctAfterMin3 = surroundAfterMin3,
                 TopDamageShares = topShares
             });
+        }
+
+        private static void AppendOptionalInt(StringBuilder sb, int value, bool isLast = false)
+        {
+            if (value >= 0) CsvUtility.AppendInt(sb, value, isLast);
+            else CsvUtility.AppendCell(sb, string.Empty, isLast);
+        }
+
+        private static void AppendOptionalPct(StringBuilder sb, float value, bool isLast = false)
+        {
+            if (value >= 0f) CsvUtility.AppendFloat(sb, value, "F1", isLast);
+            else CsvUtility.AppendCell(sb, string.Empty, isLast);
         }
 
         private string FormatWaveEventAndMutator()

@@ -28,6 +28,12 @@ namespace ProjectB.Core.Telemetry
         public int LevelUpCountW1_10;
         public int LevelUpCountW10_30;
         public int LevelUpCountW30Plus;
+        /// <summary>Median living enemies over play-time minute 1 / minute 3 / minute 6+ (−1 when the run did not reach it).</summary>
+        public int AliveP50Min1;
+        public int AliveP50Min3;
+        public int AliveP50Min6Plus;
+        /// <summary>Share (0..100) of seconds from minute 3 on with enemies in 3+ of 4 sectors around the hero (−1 when none).</summary>
+        public float SurroundPctAfterMin3;
         public KeyValuePair<string, float>[] TopDamageShares;
     }
 

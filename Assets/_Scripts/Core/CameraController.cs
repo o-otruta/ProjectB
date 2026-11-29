@@ -38,6 +38,8 @@ namespace ProjectB.Core
         private readonly Vector2[] frustumEdgeNormals = new Vector2[4];
         private readonly float[] frustumEdgeDists = new float[4];
 
+        private float landscapeFovOverride;
+
         private float shakeTimer;
         private float shakeDuration;
         private float shakeIntensity;
@@ -50,6 +52,21 @@ namespace ProjectB.Core
         public float CachedSpawnRadiusMax { get; private set; }
         public int FrustumCacheVersion { get; private set; }
         public CameraConfig Config => ResolveConfig();
+
+        /// <summary>Landscape short-side FOV override in degrees; 0 = use <see cref="CameraConfig.landscapeShortSideFov"/>.</summary>
+        public float LandscapeFovOverride => landscapeFovOverride;
+
+        /// <summary>
+        /// Overrides the landscape short-side FOV (Sprint 19, decision D2: debug toggle 50° / 44° / 40°).
+        /// Portrait framing is untouched. Pass 0 to return to the config value. Spawn ring radii are recomputed.
+        /// </summary>
+        public void SetLandscapeFovOverride(float fov)
+        {
+            float next = fov > 0f ? Mathf.Clamp(fov, 20f, 80f) : 0f;
+            if (Mathf.Approximately(next, landscapeFovOverride)) return;
+            landscapeFovOverride = next;
+            RefreshFromScreen(force: true);
+        }
 
         [Inject]
         public void Construct(
@@ -189,12 +206,12 @@ namespace ProjectB.Core
                 }
                 else
                 {
-                    cam.fieldOfView = CalculateVerticalFov(aspect, cfg);
+                    cam.fieldOfView = CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
                 }
             }
 
             Quaternion viewRot = offset != Vector3.zero ? Quaternion.LookRotation(-offset) : transform.rotation;
-            float vFov = cam != null ? cam.fieldOfView : CalculateVerticalFov(aspect, cfg);
+            float vFov = cam != null ? cam.fieldOfView : CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
             bool ortho = cam != null && cam.orthographic;
             float orthoSize = cam != null ? cam.orthographicSize : CalculateOrthoSize(aspect, cfg);
 
@@ -279,9 +296,17 @@ namespace ProjectB.Core
 
         public static float CalculateVerticalFov(float aspect, CameraConfig config)
         {
+            return CalculateVerticalFov(aspect, config, 0f);
+        }
+
+        /// <param name="landscapeFovOverride">When &gt; 0, replaces <see cref="CameraConfig.landscapeShortSideFov"/>.</param>
+        public static float CalculateVerticalFov(float aspect, CameraConfig config, float landscapeFovOverride)
+        {
             if (aspect <= 0.01f) aspect = 9f / 16f;
             float shortSideFov = config != null ? config.shortSideFov : 35.98f;
-            float landscapeFov = config != null ? config.landscapeShortSideFov : 50f;
+            float landscapeFov = landscapeFovOverride > 0f
+                ? landscapeFovOverride
+                : (config != null ? config.landscapeShortSideFov : 50f);
             float minAspect = config != null ? config.minAspectRatio : (9f / 21f);
             float maxAspect = config != null ? config.maxAspectRatio : (21f / 9f);
             float minFov = config != null ? config.minVerticalFov : 22f;

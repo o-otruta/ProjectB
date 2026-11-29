@@ -109,6 +109,7 @@ namespace ProjectB.Core.BalanceBot
             AppendCardPickRateSection(sb, cardStats);
             AppendLevelUpIntervalSection(sb, runs);
             AppendCoinsPerHourSection(sb, runs);
+            AppendHordeDensitySection(sb, runs);
             AppendSimulatorComparisonSection(sb);
 
             return sb.ToString();
@@ -367,9 +368,59 @@ namespace ProjectB.Core.BalanceBot
             sb.AppendLine();
         }
 
+        private static void AppendHordeDensitySection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
+        {
+            sb.AppendLine("## 6. Horde Density & Surround (Sprint 19 targets, AUDIT 8.4)");
+            sb.AppendLine();
+            sb.AppendLine("Living enemies sampled once per play-time second; values are medians across runs of each run's median for that minute. " +
+                          "Surround = enemies in 3+ of 4 screen sectors (>= 2 per sector within 12 m of the hero), share of seconds from minute 3 on.");
+            sb.AppendLine("Targets: minute 1 = 15–30, minute 3 = 60–100, minute 6+ = 150–250 (cap 300), surround >= 40%.");
+            sb.AppendLine();
+            sb.AppendLine("| Meta Profile | Runs | Alive min 1 | Alive min 3 | Alive min 6+ | Surround after min 3 |");
+            sb.AppendLine("|---|---:|---:|---:|---:|---:|");
+
+            var byMeta = new Dictionary<string, List<CompletedRunSummary>>(StringComparer.Ordinal);
+            for (int i = 0; i < runs.Count; i++)
+            {
+                string meta = string.IsNullOrEmpty(runs[i].MetaProfile) ? "Unknown" : runs[i].MetaProfile;
+                if (!byMeta.TryGetValue(meta, out var list))
+                {
+                    list = new List<CompletedRunSummary>();
+                    byMeta[meta] = list;
+                }
+                list.Add(runs[i]);
+            }
+
+            var buf = new List<double>();
+            foreach (var kv in byMeta)
+            {
+                List<CompletedRunSummary> list = kv.Value;
+                sb.AppendLine(
+                    $"| {kv.Key} | {list.Count} | " +
+                    $"{FormatMedian(list, r => r.AliveP50Min1, buf, "F0")} | " +
+                    $"{FormatMedian(list, r => r.AliveP50Min3, buf, "F0")} | " +
+                    $"{FormatMedian(list, r => r.AliveP50Min6Plus, buf, "F0")} | " +
+                    $"{FormatMedian(list, r => r.SurroundPctAfterMin3, buf, "F1", "%")} |");
+            }
+            sb.AppendLine();
+        }
+
+        /// <summary>Median of non-negative values (negative = "not reached"), "-" when no run has the value.</summary>
+        private static string FormatMedian(List<CompletedRunSummary> list, Func<CompletedRunSummary, double> selector, List<double> buf, string format, string suffix = "")
+        {
+            buf.Clear();
+            for (int i = 0; i < list.Count; i++)
+            {
+                double v = selector(list[i]);
+                if (v >= 0.0) buf.Add(v);
+            }
+            if (buf.Count == 0) return "-";
+            return Percentile(buf, 0.5).ToString(format, CultureInfo.InvariantCulture) + suffix + $" (n={buf.Count})";
+        }
+
         private static void AppendSimulatorComparisonSection(StringBuilder sb)
         {
-            sb.AppendLine("## 6. BalanceCurveSimulator Forecast Comparison");
+            sb.AppendLine("## 7. BalanceCurveSimulator Forecast Comparison");
             sb.AppendLine();
 
             if (BalanceBotEditorBridge.SimulatorComparisonProvider != null)
