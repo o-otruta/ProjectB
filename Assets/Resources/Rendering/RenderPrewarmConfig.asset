@@ -13,21 +13,22 @@ MonoBehaviour:
   m_Name: RenderPrewarmConfig
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Visuals.RenderPrewarmConfig
   materials:
-  - {fileID: 2100000, guid: 079abdbd1203d1d4f94028efbefc33be, type: 2}
+  - {fileID: 2100000, guid: 3f93ff9587fb8be4fb5d2946745ac04a, type: 2}
+  - {fileID: 2100000, guid: 276adc4498079dc48a6f12c9f9d7757b, type: 2}
   - {fileID: 2100000, guid: fa2ba77a23585e04aad29bdee34a480b, type: 2}
   - {fileID: 2100000, guid: b6d921af4991aac4783db02762d6932d, type: 2}
   - {fileID: 2100000, guid: 2e0c2fc0b2e9c664ba12619f047f2c99, type: 2}
   - {fileID: 2100000, guid: 82359e0e112cbe94094b28776b5d5e1d, type: 2}
   - {fileID: 2100000, guid: 8dd8d4926b435084592d6081479b1b44, type: 2}
   - {fileID: 2100000, guid: 6b1e2bd59d78a294ba59ea59d26a059b, type: 2}
-  - {fileID: 2100000, guid: ad502e6366f3a1f4e8e8a76dac0e7a76, type: 2}
-  - {fileID: 2100000, guid: 0f533adb9ad52334a81f42e3e4e5b774, type: 2}
-  - {fileID: 2100000, guid: 2439cc5d7d6d8e740bf988631d7d694b, type: 2}
+  - {fileID: 2100000, guid: 66d52ddc4b52ba444abbe0126301f8f3, type: 2}
+  - {fileID: 2100000, guid: 02c3f4d897615fb49b1e8e9ffee333e0, type: 2}
+  - {fileID: 2100000, guid: ecac6b3a9ac999f4dacd6144d9eae89a, type: 2}
   - {fileID: 2100000, guid: 6ad871e6479670f4ab5a47261985dd53, type: 2}
   - {fileID: 2100000, guid: 56f61790adcfda94ebd8036118f98c2e, type: 2}
   - {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
   - {fileID: 2100000, guid: 873bc50919eb57e4ab49a1bd2a1f8e55, type: 2}
-  - {fileID: 2100000, guid: d10a4575bfd2c4b498484e0702036854, type: 2}
+  - {fileID: 2100000, guid: a1d40244e5f0f50448d91282b9bda52e, type: 2}
   instancedParticleMaterials:
   - {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
   frames: 2

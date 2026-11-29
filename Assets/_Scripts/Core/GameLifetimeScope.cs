@@ -35,6 +35,8 @@ namespace ProjectB.Core
             RegisterResourceConfig<DensityCurveConfig>(builder, DensityCurveConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<DamageNumberConfig>(builder, DamageNumberConfig.DEFAULT_RESOURCE_PATH);
 
+            RegisterResourceConfig<GroundFxConfig>(builder, GroundFxConfig.DEFAULT_RESOURCE_PATH);
+
             // Register Core Systems
             builder.Register<RunStatistics>(Lifetime.Scoped);
             builder.Register<RunComboTracker>(Lifetime.Scoped);
@@ -46,6 +48,7 @@ namespace ProjectB.Core
             builder.Register<MoveInputService>(Lifetime.Scoped);
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
+            builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();
             builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
             builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();

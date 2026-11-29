@@ -2,10 +2,10 @@ Shader "ProjectB/IceAuraGround"
 {
     Properties
     {
-        _InnerColor ("Inner Color", Color) = (0.55, 0.88, 1.0, 0.08)
-        _MidColor   ("Mid Color", Color)   = (0.38, 0.80, 1.0, 0.24)
-        _RimColor   ("Rim Color", Color)   = (0.76, 0.96, 1.0, 0.90)
-        _PulseColor ("Pulse Color", Color) = (0.92, 0.99, 1.0, 0.95)
+        _InnerColor ("Inner Color", Color) = (0.55, 0.88, 1.0, 0.035)
+        _MidColor   ("Mid Color", Color)   = (0.38, 0.80, 1.0, 0.10)
+        _RimColor   ("Rim Color", Color)   = (0.76, 0.96, 1.0, 0.20)
+        _PulseColor ("Pulse Color", Color) = (0.92, 0.99, 1.0, 0.38)
         _Pulse      ("Tick Pulse", Range(0.0, 1.0)) = 0.0
         _RotationSpeed ("Rotation Speed", Float) = 0.45
     }
@@ -14,7 +14,7 @@ Shader "ProjectB/IceAuraGround"
     {
         Tags
         {
-            "Queue" = "Transparent"
+            "Queue" = "Transparent-19"
             "RenderType" = "Transparent"
             "RenderPipeline" = "UniversalPipeline"
             "IgnoreProjector" = "True"
@@ -114,16 +114,18 @@ Shader "ProjectB/IceAuraGround"
                 half frostPattern = (half)(saturate(rotA * 0.35 + rotB * 0.25 + 0.45) * ringWave);
                 half patternMask = (half)(smoothstep(0.24, 0.72, r) * (1.0 - smoothstep(0.92, 1.0, r)));
                 fill.rgb = lerp(fill.rgb, _RimColor.rgb, frostPattern * patternMask * 0.32h);
-                fill.a += frostPattern * patternMask * 0.08h;
+                float radiusMeters = length(TransformObjectToWorldDir(float3(1.0, 0.0, 0.0), false)) * 0.5;
+                half fillScale = (half)min(1.0, 6.0 / max(0.01, radiusMeters));
+                fill.a = min(0.12h, fill.a + frostPattern * patternMask * 0.02h) * fillScale;
 
-                // Crisp faceted crystalline perimeter rim
-                float shimmer = 0.5 + 0.5 * cos(a * 12.0 + t * 1.1);
-                float rimInner = 0.88 - shimmer * 0.015;
-                half rimMask = (half)(smoothstep(rimInner, 0.94, r) * (1.0 - smoothstep(0.965, 1.0, r)));
-                half outerSoft = (half)(1.0 - smoothstep(0.95, 1.0, r));
+                // Frost gathers in soft patches that break up the perimeter.
+                float fromEdge = (1.0 - r) * radiusMeters;
+                float fringe = smoothstep(0.18, 0.82, 0.46 + rotA * 0.36 + rotB * 0.22);
+                half outerSoft = (half)smoothstep(0.0, 0.32, fromEdge);
+                half rimMask = (half)((1.0 - smoothstep(0.16, 0.58, fromEdge)) * fringe) * outerSoft;
 
                 half pulse = saturate(ICE_PULSE);
-                half3 col = lerp(fill.rgb, _RimColor.rgb * (1.0h + pulse * 0.35h), rimMask);
+                half3 col = lerp(fill.rgb, _RimColor.rgb, rimMask);
                 half alpha = lerp(fill.a * outerSoft, _RimColor.a, rimMask);
 
                 // Expanding tick pulse ring
@@ -131,7 +133,7 @@ Shader "ProjectB/IceAuraGround"
                 {
                     float progress = 1.0 - (float)pulse;
                     float waveR = lerp(0.18, 0.97, progress);
-                    float waveBand = 1.0 - smoothstep(0.0, 0.09, abs(r - waveR));
+                    float waveBand = 1.0 - smoothstep(0.0, 0.24, abs(r - waveR) * radiusMeters);
                     half waveAlpha = (half)waveBand * pulse * _PulseColor.a * outerSoft;
                     col = lerp(col, _PulseColor.rgb, saturate(waveAlpha));
                     alpha = max(alpha, waveAlpha);

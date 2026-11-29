@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Enemies;
@@ -30,8 +31,7 @@ namespace ProjectB.Abilities
         private float currentFreezeDuration;
         private float nextFireTime;
 
-        private Transform waveVisual;
-        private float waveElapsed = -1f;
+        private int waveHandle;
 
         public int FrozenTrackedCount => frozenCount;
         public bool HasPendingShatter => shatterTimer >= 0f;
@@ -49,21 +49,10 @@ namespace ProjectB.Abilities
                 currentRadius = d.waveRadius;
                 currentFreezeDuration = d.freezeDuration;
 
-                if (d.waveVisualPrefab != null)
-                {
-                    var inst = Instantiate(d.waveVisualPrefab, transform, false);
-                    inst.name = "GlacialWave_Visual";
-                    var renderers = inst.GetComponentsInChildren<MeshRenderer>(true);
-                    for (int i = 0; i < renderers.Length; i++)
-                    {
-                        renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        renderers[i].receiveShadows = false;
-                    }
-                    waveVisual = inst.transform;
-                    waveVisual.gameObject.SetActive(false);
-                }
             }
         }
+
+        private void OnDisable() => groundFx?.Release(ref waveHandle);
 
         public override void ApplyModifier(ModifierType type, float value)
         {
@@ -96,7 +85,6 @@ namespace ProjectB.Abilities
         {
             if (Data == null || Time.deltaTime <= 0f) return;
 
-            UpdateWaveVisual(Time.deltaTime);
             StepShatter(Time.deltaTime);
 
             if (Time.time >= nextFireTime)
@@ -136,12 +124,9 @@ namespace ProjectB.Abilities
 
             shatterTimer = frozenCount > 0 ? currentFreezeDuration * d.shatterAtFraction : -1f;
 
-            if (waveVisual != null)
-            {
-                waveVisual.gameObject.SetActive(true);
-                waveVisual.localScale = new Vector3(0.3f, 1f, 0.3f);
-                waveElapsed = 0f;
-            }
+            groundFx?.Release(ref waveHandle);
+            waveHandle = groundFx?.SpawnWave(transform.position, radius, GroundFxPalette.Ice,
+                WAVE_ANIM_DURATION, transform) ?? 0;
 
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.GlacialFreeze, transform.position, radius));
             return frozenCount;
@@ -206,20 +191,6 @@ namespace ProjectB.Abilities
                 count++;
             }
             return count;
-        }
-
-        private void UpdateWaveVisual(float dt)
-        {
-            if (waveElapsed < 0f || waveVisual == null) return;
-            waveElapsed += dt;
-            float t = Mathf.Clamp01(waveElapsed / WAVE_ANIM_DURATION);
-            float scale = Mathf.Lerp(0.3f, EffectiveRadius, 1f - (1f - t) * (1f - t));
-            waveVisual.localScale = new Vector3(scale, 1f, scale);
-            if (t >= 1f)
-            {
-                waveElapsed = -1f;
-                waveVisual.gameObject.SetActive(false);
-            }
         }
     }
 }

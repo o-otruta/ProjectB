@@ -36,10 +36,6 @@ namespace ProjectB.Enemies
         [SerializeField] private Mesh chargePoseMesh;
         [SerializeField] private Mesh castMesh;
 
-        [Header("Demon Attack Telegraph Materials")]
-        [SerializeField] private Material chargeTelegraphMaterial;
-        [SerializeField] private Material meteorTelegraphMaterial;
-
         private DemonLordState state;
         private float stateTimer;
         private float chargeCooldownRemaining;
@@ -51,9 +47,8 @@ namespace ProjectB.Enemies
         private float chargeDistanceTravelled;
         private bool hitHeroThisCharge;
 
-        private LineRenderer chargeTelegraphLine;
-        private Transform meteorTelegraphRoot;
-        private Transform[] meteorTelegraphDiscs;
+        private int chargeHandle;
+        private readonly int[] meteorHandles = new int[MAX_METEOR_ZONES];
         private readonly Vector3[] meteorZonePositions = new Vector3[MAX_METEOR_ZONES];
         private int activeMeteorZoneCount;
         private bool isMoving;
@@ -130,7 +125,6 @@ namespace ProjectB.Enemies
             meteorCooldownRemaining = data != null ? Mathf.Max(2.0f, data.demonMeteorCooldown * 0.5f) : 3.5f;
 
             meshAnimator?.Stop();
-            EnsureVisuals();
             HideAllTelegraphs();
             ApplyVisualState(0f);
         }
@@ -296,7 +290,10 @@ namespace ProjectB.Enemies
             }
 
             SetPoseMesh(chargePoseMesh);
-            ShowChargeTelegraph(transform.position, transform.position + chargeDirection * plannedChargeDistance);
+            groundFx?.Release(ref chargeHandle);
+            chargeHandle = groundFx?.Spawn(GroundFxRequest.Capsule(transform, transform.position,
+                transform.position + chargeDirection * plannedChargeDistance,
+                Mathf.Max(0.5f, bossData.demonChargeHitRadius), stateTimer)) ?? 0;
         }
 
         public void BeginFireCharge()
@@ -305,7 +302,7 @@ namespace ProjectB.Enemies
             state = DemonLordState.Charging;
             chargeDistanceTravelled = 0f;
             hitHeroThisCharge = false;
-            SetChargeTelegraphActive(false);
+            groundFx?.Impact(ref chargeHandle);
         }
 
         private void StepFireCharge(float deltaTime)
@@ -340,7 +337,7 @@ namespace ProjectB.Enemies
 
             if (hitObstacle || chargeDistanceTravelled >= plannedChargeDistance - 0.001f)
             {
-                SetChargeTelegraphActive(false);
+                groundFx?.Release(ref chargeHandle);
                 state = DemonLordState.RecoveringCharge;
                 stateTimer = 0.4f;
                 chargeCooldownRemaining = bossData != null ? Mathf.Max(2f, bossData.demonChargeCooldown) : 5.5f;
@@ -411,7 +408,6 @@ namespace ProjectB.Enemies
         {
             if (!isAlive || bossData == null) return 0;
 
-            EnsureVisuals();
             int count = Mathf.Clamp(bossData.demonMeteorCount, 1, MAX_METEOR_ZONES);
             activeMeteorZoneCount = count;
 
@@ -431,10 +427,16 @@ namespace ProjectB.Enemies
                 meteorZonePositions[i] = pos;
             }
 
-            UpdateMeteorTelegraphVisuals(true);
             SetPoseMesh(castMesh);
             state = DemonLordState.TelegraphingMeteors;
             stateTimer = Mathf.Max(0.3f, bossData.demonMeteorTelegraphDuration);
+            for (int i = 0; i < meteorHandles.Length; i++) groundFx?.Release(ref meteorHandles[i]);
+            for (int i = 0; i < count; i++)
+            {
+                meteorHandles[i] = groundFx?.Spawn(new GroundFxRequest(transform, meteorZonePositions[i],
+                    Mathf.Max(1f, bossData.demonMeteorRadius), GroundFxPalette.Danger,
+                    GroundFxMotion.Telegraph, stateTimer)) ?? 0;
+            }
             return count;
         }
 
@@ -449,7 +451,8 @@ namespace ProjectB.Enemies
             for (int i = 0; i < activeMeteorZoneCount; i++)
             {
                 Vector3 zonePos = meteorZonePositions[i];
-                eventBus?.Publish(new MeteorImpactEvent(zonePos, radius));
+                groundFx?.Impact(ref meteorHandles[i]);
+                eventBus?.Publish(new MeteorImpactEvent(zonePos, radius, isEnemy: true));
 
                 if (!hitHero && target != null && !IsTargetDead())
                 {
@@ -472,7 +475,6 @@ namespace ProjectB.Enemies
                 }
             }
 
-            UpdateMeteorTelegraphVisuals(false);
             activeMeteorZoneCount = 0;
             state = DemonLordState.ShowingMeteors;
             stateTimer = 0.25f;
@@ -480,110 +482,10 @@ namespace ProjectB.Enemies
             return hitHero;
         }
 
-        private void EnsureVisuals()
-        {
-            if (chargeTelegraphLine == null)
-            {
-                var lineGo = new GameObject("DemonChargeTelegraph");
-                lineGo.transform.SetParent(transform, false);
-                lineGo.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-                lineGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-
-                chargeTelegraphLine = lineGo.AddComponent<LineRenderer>();
-                chargeTelegraphLine.useWorldSpace = true;
-                chargeTelegraphLine.alignment = LineAlignment.TransformZ;
-                chargeTelegraphLine.positionCount = 2;
-                chargeTelegraphLine.startWidth = 1.45f;
-                chargeTelegraphLine.endWidth = 1.45f;
-                chargeTelegraphLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                chargeTelegraphLine.receiveShadows = false;
-                chargeTelegraphLine.startColor = new Color(1f, 0.34f, 0.08f, 0.65f);
-                chargeTelegraphLine.endColor = new Color(1f, 0.14f, 0.08f, 0.45f);
-                if (chargeTelegraphMaterial != null) chargeTelegraphLine.sharedMaterial = chargeTelegraphMaterial;
-                chargeTelegraphLine.enabled = false;
-            }
-
-            if (meteorTelegraphRoot == null)
-            {
-                var rootGo = new GameObject("DemonMeteorTelegraphs");
-                rootGo.transform.SetParent(transform, false);
-                meteorTelegraphRoot = rootGo.transform;
-
-                meteorTelegraphDiscs = new Transform[MAX_METEOR_ZONES];
-                for (int i = 0; i < MAX_METEOR_ZONES; i++)
-                {
-                    var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    disc.name = $"DemonMeteorTelegraph_{i}";
-                    disc.transform.SetParent(meteorTelegraphRoot, false);
-                    var col = disc.GetComponent<Collider>();
-                    if (col != null)
-                    {
-                        if (Application.isPlaying) Destroy(col);
-                        else DestroyImmediate(col);
-                    }
-                    var mr = disc.GetComponent<MeshRenderer>();
-                    if (mr != null)
-                    {
-                        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        mr.receiveShadows = false;
-                        if (meteorTelegraphMaterial != null) mr.sharedMaterial = meteorTelegraphMaterial;
-                    }
-                    disc.SetActive(false);
-                    meteorTelegraphDiscs[i] = disc.transform;
-                }
-            }
-        }
-
-        private void ShowChargeTelegraph(Vector3 start, Vector3 end)
-        {
-            EnsureVisuals();
-            if (chargeTelegraphLine == null) return;
-            start.y = 0.12f;
-            end.y = 0.12f;
-            chargeTelegraphLine.positionCount = 2;
-            chargeTelegraphLine.SetPosition(0, start);
-            chargeTelegraphLine.SetPosition(1, end);
-            chargeTelegraphLine.enabled = true;
-        }
-
-        private void SetChargeTelegraphActive(bool active)
-        {
-            if (chargeTelegraphLine != null)
-            {
-                chargeTelegraphLine.enabled = active;
-            }
-        }
-
-        private void UpdateMeteorTelegraphVisuals(bool active)
-        {
-            if (meteorTelegraphDiscs == null) return;
-
-            float radius = bossData != null ? Mathf.Max(1f, bossData.demonMeteorRadius) : 2.6f;
-            float invX = transform.localScale.x > 0.001f ? 1f / transform.localScale.x : 1f;
-            float invZ = transform.localScale.z > 0.001f ? 1f / transform.localScale.z : 1f;
-            float diameter = radius * 2f;
-
-            for (int i = 0; i < meteorTelegraphDiscs.Length; i++)
-            {
-                Transform disc = meteorTelegraphDiscs[i];
-                if (disc == null) continue;
-
-                bool show = active && i < activeMeteorZoneCount;
-                disc.gameObject.SetActive(show);
-                if (show)
-                {
-                    Vector3 worldPos = meteorZonePositions[i];
-                    disc.position = new Vector3(worldPos.x, 0.06f, worldPos.z);
-                    disc.rotation = Quaternion.identity;
-                    disc.localScale = new Vector3(diameter * invX, 0.04f, diameter * invZ);
-                }
-            }
-        }
-
         private void HideAllTelegraphs()
         {
-            SetChargeTelegraphActive(false);
-            UpdateMeteorTelegraphVisuals(false);
+            groundFx?.Release(ref chargeHandle);
+            for (int i = 0; i < meteorHandles.Length; i++) groundFx?.Release(ref meteorHandles[i]);
         }
 
         private void SetPoseMesh(Mesh poseMesh)

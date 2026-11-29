@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Enemies;
@@ -21,6 +22,7 @@ namespace ProjectB.Abilities
             public Vector3 position;
             public float timer;
             public bool eclipseTriggered;
+            public int groundHandle;
         }
 
         private SkyfallSpireAbilityData SpireData => Data as SkyfallSpireAbilityData;
@@ -29,7 +31,6 @@ namespace ProjectB.Abilities
         private readonly Vector3[] candidatePositions = new Vector3[MAX_CANDIDATES];
         private readonly StrikeState[] strikes = new StrikeState[MAX_CONCURRENT_STRIKES];
         private readonly Transform[] spireVisuals = new Transform[MAX_CONCURRENT_STRIKES];
-        private readonly Transform[] telegraphVisuals = new Transform[MAX_CONCURRENT_STRIKES];
         private readonly Vector3[] chosenBuffer = new Vector3[MAX_CONCURRENT_STRIKES];
         private Transform visualRoot;
 
@@ -73,7 +74,6 @@ namespace ProjectB.Abilities
             for (int i = 0; i < MAX_CONCURRENT_STRIKES; i++)
             {
                 spireVisuals[i] = SpawnVisual(d != null ? d.spirePrefab : null, $"Spire_{i}");
-                telegraphVisuals[i] = SpawnVisual(d != null ? d.telegraphPrefab : null, $"SpireTelegraph_{i}");
             }
         }
 
@@ -159,12 +159,8 @@ namespace ProjectB.Abilities
                 strikes[i].eclipseTriggered = false;
 
                 float r = EffectiveStrikeRadius;
-                if (telegraphVisuals[i] != null)
-                {
-                    telegraphVisuals[i].gameObject.SetActive(true);
-                    telegraphVisuals[i].position = position + Vector3.up * 0.05f;
-                    telegraphVisuals[i].localScale = new Vector3(r, 1f, r);
-                }
+                strikes[i].groundHandle = groundFx?.Spawn(new GroundFxRequest(transform, position, r,
+                    GroundFxPalette.Gold, GroundFxMotion.Outline, d.telegraphDelay)) ?? 0;
                 if (spireVisuals[i] != null)
                 {
                     spireVisuals[i].gameObject.SetActive(true);
@@ -208,7 +204,7 @@ namespace ProjectB.Abilities
                     ResolveImpact(strikes[i].position, strikes[i].eclipseTriggered);
                     strikes[i].active = false;
                     if (spireVisuals[i] != null) spireVisuals[i].gameObject.SetActive(false);
-                    if (telegraphVisuals[i] != null) telegraphVisuals[i].gameObject.SetActive(false);
+                    groundFx?.Release(ref strikes[i].groundHandle);
                 }
             }
         }
@@ -328,6 +324,12 @@ namespace ProjectB.Abilities
             }
 
             return chosenCount;
+        }
+
+        private void OnDisable()
+        {
+            for (int i = 0; i < strikes.Length; i++)
+                groundFx?.Release(ref strikes[i].groundHandle);
         }
 
         private void OnDestroy()

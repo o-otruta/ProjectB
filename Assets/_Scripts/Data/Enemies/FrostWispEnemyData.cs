@@ -30,7 +30,5 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Tick interval in seconds for checking hero overlap inside the frost zone")]
         public float zoneTickInterval = 0.15f;
 
-        [Tooltip("Optional custom visual prefab for the frost ground zone")]
-        public GameObject frostZonePrefab;
     }
 }

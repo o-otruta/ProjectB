@@ -21,13 +21,12 @@ namespace ProjectB.Enemies
             Recovering = 3
         }
 
-        [Header("Charge Telegraph & Visuals")]
-        [SerializeField] private LineRenderer chargeTelegraphLine;
-        [SerializeField] private Material chargeTelegraphMaterial;
+        [Header("Charge Visuals")]
         [SerializeField] private VoxelMeshAnimator meshAnimator;
         [SerializeField] private MeshFilter bodyMeshFilter;
         [SerializeField] private Mesh chargePoseMesh;
 
+        private int groundHandle;
         private ChargerEnemyData chargerData;
         private ChargeState state;
         private float stateTimer;
@@ -78,8 +77,7 @@ namespace ProjectB.Enemies
                 meshAnimator.Play();
             }
 
-            EnsureTelegraphLine();
-            SetTelegraphActive(false);
+            groundFx?.Release(ref groundHandle);
         }
 
         protected override void UpdateMovement()
@@ -179,7 +177,10 @@ namespace ProjectB.Enemies
                 bodyMeshFilter.sharedMesh = chargePoseMesh;
             }
 
-            ShowTelegraphLine(transform.position, transform.position + chargeDirection * plannedChargeDistance);
+            groundFx?.Release(ref groundHandle);
+            groundHandle = groundFx?.Spawn(GroundFxRequest.Capsule(transform, transform.position,
+                transform.position + chargeDirection * plannedChargeDistance,
+                Mathf.Max(0.4f, chargerData.chargeHitRadius), stateTimer)) ?? 0;
         }
 
         public void BeginCharge()
@@ -188,7 +189,7 @@ namespace ProjectB.Enemies
             state = ChargeState.Charging;
             chargeDistanceTravelled = 0f;
             hitHeroThisCharge = false;
-            SetTelegraphActive(false);
+            groundFx?.Impact(ref groundHandle);
         }
 
         private void StepCharge(float deltaTime)
@@ -251,57 +252,10 @@ namespace ProjectB.Enemies
         {
             state = ChargeState.Recovering;
             stateTimer = Mathf.Max(0.05f, chargerData.recoveryDuration);
-            SetTelegraphActive(false);
+            groundFx?.Release(ref groundHandle);
             if (meshAnimator != null)
             {
                 meshAnimator.Play();
-            }
-        }
-
-        private void EnsureTelegraphLine()
-        {
-            if (chargeTelegraphLine != null) return;
-
-            var child = new GameObject("ChargeTelegraph");
-            child.transform.SetParent(transform, false);
-            child.transform.localPosition = new Vector3(0f, 0.12f, 0f);
-            child.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-
-            chargeTelegraphLine = child.AddComponent<LineRenderer>();
-            chargeTelegraphLine.useWorldSpace = true;
-            chargeTelegraphLine.alignment = LineAlignment.TransformZ;
-            chargeTelegraphLine.positionCount = 2;
-            chargeTelegraphLine.startWidth = 0.9f;
-            chargeTelegraphLine.endWidth = 0.9f;
-            chargeTelegraphLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            chargeTelegraphLine.receiveShadows = false;
-            chargeTelegraphLine.startColor = new Color(1f, 0.2f, 0.12f, 0.55f);
-            chargeTelegraphLine.endColor = new Color(1f, 0.35f, 0.12f, 0.45f);
-            if (chargeTelegraphMaterial != null)
-            {
-                chargeTelegraphLine.sharedMaterial = chargeTelegraphMaterial;
-            }
-            chargeTelegraphLine.enabled = false;
-        }
-
-        private void ShowTelegraphLine(Vector3 start, Vector3 end)
-        {
-            EnsureTelegraphLine();
-            if (chargeTelegraphLine == null) return;
-
-            start.y = 0.12f;
-            end.y = 0.12f;
-            chargeTelegraphLine.positionCount = 2;
-            chargeTelegraphLine.SetPosition(0, start);
-            chargeTelegraphLine.SetPosition(1, end);
-            chargeTelegraphLine.enabled = true;
-        }
-
-        private void SetTelegraphActive(bool active)
-        {
-            if (chargeTelegraphLine != null)
-            {
-                chargeTelegraphLine.enabled = active;
             }
         }
 
@@ -309,7 +263,7 @@ namespace ProjectB.Enemies
         {
             state = ChargeState.Chasing;
             stateTimer = 0f;
-            SetTelegraphActive(false);
+            groundFx?.Release(ref groundHandle);
             if (meshAnimator != null) meshAnimator.Play();
             base.Teleport(newPosition);
         }
@@ -317,7 +271,7 @@ namespace ProjectB.Enemies
         protected override void Die()
         {
             state = ChargeState.Chasing;
-            SetTelegraphActive(false);
+            groundFx?.Release(ref groundHandle);
             if (meshAnimator != null) meshAnimator.Stop();
             base.Die();
         }
@@ -325,7 +279,7 @@ namespace ProjectB.Enemies
         public override void Despawn()
         {
             state = ChargeState.Chasing;
-            SetTelegraphActive(false);
+            groundFx?.Release(ref groundHandle);
             if (meshAnimator != null) meshAnimator.Stop();
             base.Despawn();
         }

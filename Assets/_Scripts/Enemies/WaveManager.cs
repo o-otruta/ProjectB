@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using ProjectB.Visuals;
 using UnityEngine.Pool;
 using VContainer;
 using ProjectB.Data;
@@ -61,11 +62,10 @@ namespace ProjectB.Enemies
         private ObjectPool<FrostSlowZone> frostZonePool;
         private readonly List<FrostSlowZone> activeFrostZones = new List<FrostSlowZone>(MAX_ACTIVE_FROST_ZONES);
         private Transform frostZoneContainer;
-        private Material cachedFrostZoneMaterial;
+        private GroundFxSystem groundFx;
 
         // Зоны обломков боссов (Golem): отдельный пул — у зоны свой визуал, созданный один раз на объект.
         private ObjectPool<FrostSlowZone> rubbleZonePool;
-        private Material cachedRubbleZoneMaterial;
         private System.Action<Vector3, float, float, float> cachedHeroSlowZoneCallback;
 
         private int obstacleMask;
@@ -158,9 +158,11 @@ namespace ProjectB.Enemies
             ProjectB.Meta.SaveManager saveManager = null,
             CameraController cameraController = null,
             CameraConfig cameraConfig = null,
-            DensityCurveConfig densityCurveConfig = null)
+            DensityCurveConfig densityCurveConfig = null,
+            GroundFxSystem groundFx = null)
         {
             this.heroHealth = heroHealth;
+            this.groundFx = groundFx;
             if (heroHealth != null)
             {
                 heroTarget = heroHealth.transform;
@@ -460,6 +462,7 @@ namespace ProjectB.Enemies
                 enemy = go.AddComponent<EnemyBase>();
             }
             enemy.SetArenaGenerator(arenaGenerator);
+            enemy.SetGroundFx(groundFx);
             enemy.CacheVisuals();
             return enemy;
         }
@@ -1195,28 +1198,6 @@ namespace ProjectB.Enemies
                 activeFrostZones[0].ForceExpire();
             }
 
-            if (cachedFrostZoneMaterial == null)
-            {
-                cachedFrostZoneMaterial = Resources.Load<Material>("FrostWispZoneMat");
-                if (cachedFrostZoneMaterial == null)
-                {
-                    Shader frostShader = Shader.Find("ProjectB/FrostZoneGround");
-                    if (frostShader == null) frostShader = Shader.Find("Universal Render Pipeline/Unlit");
-                    if (frostShader != null)
-                    {
-                        cachedFrostZoneMaterial = new Material(frostShader)
-                        {
-                            name = "FrostZoneRuntimeMat",
-                            enableInstancing = true
-                        };
-                        if (cachedFrostZoneMaterial.HasProperty("_BaseColor"))
-                        {
-                            cachedFrostZoneMaterial.SetColor("_BaseColor", new Color(0.20f, 0.46f, 0.72f, 0.65f));
-                        }
-                    }
-                }
-            }
-
             FrostSlowZone zone = frostZonePool.Get();
             ISlowable heroSlowable = heroTarget != null ? heroTarget.GetComponent<ISlowable>() : null;
             Vector3 clampedPos = ClampToArena(position);
@@ -1229,9 +1210,9 @@ namespace ProjectB.Enemies
                 wispData.zoneTickInterval,
                 heroTarget,
                 heroSlowable,
-                cachedFrostZoneMaterial,
                 frostZonePool,
-                wispData.frostZonePrefab,
+                groundFx,
+                GroundFxPalette.FrostDanger,
                 cachedFrostZoneReleasedCallback);
             activeFrostZones.Add(zone);
         }
@@ -1271,19 +1252,6 @@ namespace ProjectB.Enemies
                 activeFrostZones[0].ForceExpire();
             }
 
-            if (cachedRubbleZoneMaterial == null)
-            {
-                Shader urpUnlit = Shader.Find("Universal Render Pipeline/Unlit");
-                if (urpUnlit != null)
-                {
-                    cachedRubbleZoneMaterial = new Material(urpUnlit) { name = "BossRubbleZoneRuntimeMat", enableInstancing = true };
-                    if (cachedRubbleZoneMaterial.HasProperty("_BaseColor"))
-                    {
-                        cachedRubbleZoneMaterial.SetColor("_BaseColor", new Color(0.55f, 0.42f, 0.30f, 0.85f));
-                    }
-                }
-            }
-
             FrostSlowZone zone = rubbleZonePool.Get();
             ISlowable heroSlowable = heroTarget != null ? heroTarget.GetComponent<ISlowable>() : null;
             zone.Initialize(
@@ -1295,9 +1263,9 @@ namespace ProjectB.Enemies
                 0.15f,
                 heroTarget,
                 heroSlowable,
-                cachedRubbleZoneMaterial,
                 rubbleZonePool,
-                null,
+                groundFx,
+                GroundFxPalette.Danger,
                 cachedFrostZoneReleasedCallback);
             activeFrostZones.Add(zone);
         }

@@ -33,4 +33,3 @@ MonoBehaviour:
   heroSlowFactor: 0.55
   slowRefreshDuration: 0.35
   zoneTickInterval: 0.15
-  frostZonePrefab: {fileID: 5577197648035029559, guid: 8776ef9257e85df42937331307a1ef78, type: 3}

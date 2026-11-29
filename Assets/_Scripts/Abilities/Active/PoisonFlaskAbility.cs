@@ -14,6 +14,7 @@ namespace ProjectB.Abilities
         private float currentDamage;
         private float currentCooldown;
         private float currentPuddleRadius;
+        public float EffectivePuddleRadius => ScaleArea(currentPuddleRadius);
         private float currentPuddleDuration;
         private int currentFlaskCount;
         private float currentThrowRange;
@@ -129,9 +130,7 @@ namespace ProjectB.Abilities
             var go = new GameObject("PoisonPuddle");
             go.transform.SetParent(zoneContainer, false);
             var puddle = go.AddComponent<PoisonPuddle>();
-            puddle.PrewarmVisual(
-                FlaskData != null ? FlaskData.puddleMaterial : null,
-                FlaskData != null ? FlaskData.puddleVisualPrefab : null);
+            puddle.SetGroundFx(groundFx);
             return puddle;
         }
 
@@ -228,18 +227,16 @@ namespace ProjectB.Abilities
 
             puddle.Initialize(
                 position,
-                ScaleArea(currentPuddleRadius),
+                EffectivePuddleRadius,
                 currentPuddleDuration,
                 FlaskData.tickInterval,
                 GetScaledDamage(currentDamage),
                 FlaskData.slowFactor,
                 FlaskData.targetLayer,
                 runtimeStats,
-                FlaskData.puddleMaterial,
                 puddlePool,
                 runStatistics,
-                cachedAbilityId,
-                FlaskData.puddleVisualPrefab);
+                cachedAbilityId);
             eventBus?.Publish(new AbilitySfxEvent(SfxType.PoisonSplash, 0.65f));
             return puddle;
         }

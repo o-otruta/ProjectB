@@ -145,6 +145,8 @@ namespace ProjectB.Visuals
 
         private BarrelConfig barrelConfig;
 
+        private GroundFxSystem groundFx;
+
         [Inject]
         public void Construct(
             GameEventBus eventBus,
@@ -155,9 +157,11 @@ namespace ProjectB.Visuals
             GameManager gameManager = null,
             BarrelConfig barrelConfig = null,
             DamageNumberConfig damageNumberConfig = null,
-            DamageNumberSettings damageNumberSettings = null)
+            DamageNumberSettings damageNumberSettings = null,
+            GroundFxSystem groundFx = null)
         {
             this.barrelConfig = barrelConfig;
+            this.groundFx = groundFx;
             if (damageNumberConfig != null) this.damageNumberConfig = damageNumberConfig;
             if (damageNumberSettings != null)
             {
@@ -805,7 +809,7 @@ namespace ProjectB.Visuals
         {
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             Color accent = ProjectB.UI.WaveEventBannerUI.GetEventAccentColor(evt.EventType);
-            EmitExplosionRing(heroPos + Vector3.up * 0.7f, 2.8f, accent, LevelUpColor, 20, 6, 5.8f, 0.28f);
+            EmitExplosionRing(heroPos + Vector3.up * 0.7f, 2.8f, accent, LevelUpColor, 5.8f, 0.28f, GroundFxPalette.Gold);
             audioManager?.PlaySfx(evt.EventType == WaveEventType.GoldGoblin ? SfxType.ComboMilestone : SfxType.ShrineStart, volumeScale: 0.9f, randomizePitch: false);
             cameraController?.Shake(0.2f, 0.14f);
         }
@@ -814,7 +818,7 @@ namespace ProjectB.Visuals
         {
             if (!evt.Completed) return;
             Color accent = ProjectB.UI.WaveEventBannerUI.GetEventAccentColor(evt.EventType);
-            EmitExplosionRing(evt.RewardPosition + Vector3.up * 0.6f, 2.6f, accent, CoinSparkColor, 22, 8, 6.0f, 0.3f);
+            EmitExplosionRing(evt.RewardPosition + Vector3.up * 0.6f, 2.6f, accent, CoinSparkColor, 6.0f, 0.3f, GroundFxPalette.Gold);
             audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 0.85f, randomizePitch: false);
         }
 
@@ -822,7 +826,7 @@ namespace ProjectB.Visuals
         {
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             Color accent = ProjectB.UI.WaveEventBannerUI.GetMutatorAccentColor(evt.MutatorType);
-            EmitExplosionRing(heroPos + Vector3.up * 0.7f, 3.0f, accent, LevelUpColor, 20, 6, 5.8f, 0.28f);
+            EmitExplosionRing(heroPos + Vector3.up * 0.7f, 3.0f, accent, LevelUpColor, 5.8f, 0.28f, GroundFxPalette.Gold);
             audioManager?.PlaySfx(SfxType.ShrineStart, volumeScale: 0.9f, randomizePitch: false);
             cameraController?.Shake(0.18f, 0.14f);
         }
@@ -832,7 +836,7 @@ namespace ProjectB.Visuals
             if (!evt.Completed) return;
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             Color accent = ProjectB.UI.WaveEventBannerUI.GetMutatorAccentColor(evt.MutatorType);
-            EmitExplosionRing(heroPos + Vector3.up * 0.6f, 2.4f, accent, CoinSparkColor, 16, 6, 5.2f, 0.24f);
+            EmitExplosionRing(heroPos + Vector3.up * 0.6f, 2.4f, accent, CoinSparkColor, 5.2f, 0.24f, GroundFxPalette.Gold);
         }
 
         private void OnEnemySummonHeal(EnemySummonHealEvent evt)
@@ -881,15 +885,16 @@ namespace ProjectB.Visuals
             switch (evt.VfxType)
             {
                 case AbilityVfxType.SkyfallTelegraph:
-                    EmitBurst(p + Vector3.up * 0.2f, MeteorPrimaryColor, 6, 2.2f, 0.18f);
+                    EmitBurst(p + Vector3.up * 0.2f,
+                        groundFx != null ? groundFx.GetRimColor(GroundFxPalette.Gold) : LevelUpColor, 6, 2.2f, 0.18f);
                     break;
                 case AbilityVfxType.SkyfallStrike:
-                    EmitExplosionRing(p + Vector3.up * 0.4f, Mathf.Max(1.5f, evt.Radius), MeteorPrimaryColor, FireballSecondaryColor, 22, 10, 6.4f, 0.34f);
+                    EmitExplosionRing(p + Vector3.up * 0.4f, Mathf.Max(1.5f, evt.Radius), MeteorPrimaryColor, FireballSecondaryColor, 6.4f, 0.34f, GroundFxPalette.Gold);
                     audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.7f, randomizePitch: true);
                     cameraController?.Shake(0.16f, 0.1f);
                     break;
                 case AbilityVfxType.GlacialFreeze:
-                    EmitExplosionRing(p + Vector3.up * 0.3f, Mathf.Max(1.5f, evt.Radius), FrostPrimaryColor, FrostSecondaryColor, 20, 4, 6.8f, 0.24f);
+                    EmitExplosionRing(p + Vector3.up * 0.3f, Mathf.Max(1.5f, evt.Radius), FrostPrimaryColor, FrostSecondaryColor, 6.8f, 0.24f, emitGround: false);
                     audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.45f, randomizePitch: true);
                     break;
                 case AbilityVfxType.GlacialShatter:
@@ -900,7 +905,7 @@ namespace ProjectB.Visuals
                     EmitBurst(p + Vector3.up * 0.8f, DecoyShadowColor, 12, 3.6f, 0.24f);
                     break;
                 case AbilityVfxType.DecoyDetonate:
-                    EmitExplosionRing(p + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), DecoyShadowColor, SoulNovaPrimaryColor, 20, 8, 6.0f, 0.3f);
+                    EmitExplosionRing(p + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), DecoyShadowColor, SoulNovaPrimaryColor, 6.0f, 0.3f, GroundFxPalette.Arcane);
                     audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.6f, randomizePitch: true);
                     break;
                 case AbilityVfxType.ChakramRicochet:
@@ -928,7 +933,7 @@ namespace ProjectB.Visuals
 
         private void OnSecondWind(SecondWindTriggeredEvent evt)
         {
-            EmitExplosionRing(evt.Position + Vector3.up * 0.8f, Mathf.Max(2f, evt.Radius), ShieldUltColor, LevelUpColor, 30, 12, 7.5f, 0.4f);
+            EmitExplosionRing(evt.Position + Vector3.up * 0.8f, Mathf.Max(2f, evt.Radius), ShieldUltColor, LevelUpColor, 7.5f, 0.4f, GroundFxPalette.Ice);
             if (textPopupPool != null)
             {
                 var item = AcquireTextPopupItem();
@@ -940,7 +945,7 @@ namespace ProjectB.Visuals
 
         private void OnBossEnraged(BossEnragedEvent evt)
         {
-            EmitExplosionRing(evt.Position + Vector3.up * 0.8f, 3.2f, DemonEnrageColor, FireballSecondaryColor, 20, 10, 6.5f, 0.35f);
+            EmitExplosionRing(evt.Position + Vector3.up * 0.8f, 3.2f, DemonEnrageColor, FireballSecondaryColor, 6.5f, 0.35f, GroundFxPalette.Danger);
             if (evt.Level == 1 && textPopupPool != null)
             {
                 var item = AcquireTextPopupItem();
@@ -952,7 +957,7 @@ namespace ProjectB.Visuals
 
         private void OnDemonLordEnraged(DemonLordEnragedEvent evt)
         {
-            EmitExplosionRing(evt.Position + Vector3.up * 0.8f, 4.0f, DemonEnrageColor, FireballSecondaryColor, 28, 12, 7.5f, 0.4f);
+            EmitExplosionRing(evt.Position + Vector3.up * 0.8f, 4.0f, DemonEnrageColor, FireballSecondaryColor, 7.5f, 0.4f, GroundFxPalette.Danger);
             if (textPopupPool != null)
             {
                 var item = AcquireTextPopupItem();
@@ -989,8 +994,6 @@ namespace ProjectB.Visuals
                 Mathf.Max(1f, evt.Radius),
                 FireballPrimaryColor,
                 FireballSecondaryColor,
-                ringCount: 16,
-                centerCount: 4,
                 speed: 4.5f,
                 size: 0.3f);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.55f, randomizePitch: true);
@@ -1004,10 +1007,8 @@ namespace ProjectB.Visuals
                 Mathf.Max(1.5f, evt.Radius),
                 MeteorPrimaryColor,
                 MeteorSecondaryColor,
-                ringCount: 20,
-                centerCount: 8,
                 speed: 6.5f,
-                size: 0.4f);
+                size: 0.4f, evt.IsEnemy ? GroundFxPalette.Danger : GroundFxPalette.Fire, emitGround: !evt.IsEnemy);
             cameraController?.Shake(0.28f, 0.18f);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.78f, randomizePitch: true);
         }
@@ -1020,10 +1021,8 @@ namespace ProjectB.Visuals
                 2.8f,
                 SynergyGoldColor,
                 SynergyPurpleColor,
-                ringCount: 24,
-                centerCount: 12,
                 speed: 6.2f,
-                size: 0.34f);
+                size: 0.34f, GroundFxPalette.Gold);
 
             if (textPopupPool != null && !string.IsNullOrEmpty(evt.DisplayName))
             {
@@ -1042,10 +1041,8 @@ namespace ProjectB.Visuals
                 Mathf.Max(1.5f, evt.Radius),
                 SeismicPrimaryColor,
                 SeismicSecondaryColor,
-                ringCount: 22,
-                centerCount: 8,
                 speed: 6.0f,
-                size: 0.38f);
+                size: 0.38f, emitGround: false);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.72f, randomizePitch: true);
             cameraController?.Shake(0.22f, 0.16f);
         }
@@ -1057,10 +1054,8 @@ namespace ProjectB.Visuals
                 Mathf.Max(1.2f, evt.Radius),
                 ExploderPrimaryColor,
                 ExploderSecondaryColor,
-                ringCount: 18,
-                centerCount: 8,
                 speed: 5.5f,
-                size: 0.34f);
+                size: 0.34f, GroundFxPalette.Danger);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.62f, randomizePitch: true);
             cameraController?.Shake(0.18f, 0.14f);
         }
@@ -1078,10 +1073,8 @@ namespace ProjectB.Visuals
                 Mathf.Max(1.2f, evt.Radius),
                 FrostPrimaryColor,
                 FrostSecondaryColor,
-                ringCount: 16,
-                centerCount: 6,
                 speed: 4.2f,
-                size: 0.26f);
+                size: 0.26f, GroundFxPalette.FrostDanger);
             audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.45f, randomizePitch: true);
         }
 
@@ -1093,10 +1086,8 @@ namespace ProjectB.Visuals
                 2.2f * scale,
                 SeismicSecondaryColor,
                 FireballPrimaryColor,
-                ringCount: 22,
-                centerCount: 10,
                 speed: 6.4f,
-                size: 0.38f);
+                size: 0.38f, GroundFxPalette.Earth);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.55f, randomizePitch: true);
             cameraController?.Shake(0.18f, 0.12f);
             TryTriggerHitStop(0.025f);
@@ -1109,10 +1100,8 @@ namespace ProjectB.Visuals
                 Mathf.Max(2f, evt.Radius),
                 FrostPrimaryColor,
                 FrostSecondaryColor,
-                ringCount: evt.IsBlizzard ? 28 : 22,
-                centerCount: 10,
                 speed: 6.2f,
-                size: 0.36f);
+                size: 0.36f, emitGround: false);
             audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.8f, randomizePitch: true);
             cameraController?.Shake(evt.IsBlizzard ? 0.22f : 0.18f, 0.15f);
         }
@@ -1148,10 +1137,8 @@ namespace ProjectB.Visuals
                 Mathf.Max(2f, evt.Radius * 0.65f),
                 ArrowRainPrimaryColor,
                 ArrowRainSecondaryColor,
-                ringCount: 14,
-                centerCount: 0,
                 speed: 4.2f,
-                size: 0.22f);
+                size: 0.22f, GroundFxPalette.Gold);
             audioManager?.PlaySfx(SfxType.ArrowWhoosh, volumeScale: 0.85f, randomizePitch: true);
             cameraController?.Shake(0.14f, 0.1f);
         }
@@ -1163,10 +1150,8 @@ namespace ProjectB.Visuals
                 2.4f,
                 SoulNovaPrimaryColor,
                 SoulNovaSecondaryColor,
-                ringCount: 24,
-                centerCount: 8,
                 speed: 6.5f,
-                size: 0.34f);
+                size: 0.34f, GroundFxPalette.Arcane);
 
             if (evt.HealAmount > 0 && textPopupPool != null)
             {
@@ -1182,8 +1167,6 @@ namespace ProjectB.Visuals
                 Mathf.Max(1.5f, evt.Radius),
                 BarrelPrimaryColor,
                 BarrelSecondaryColor,
-                ringCount: 26,
-                centerCount: 12,
                 speed: 7.5f,
                 size: 0.42f);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.95f, randomizePitch: true);
@@ -1209,8 +1192,6 @@ namespace ProjectB.Visuals
                 0.6f,
                 BarrelSecondaryColor,
                 BarrelPrimaryColor,
-                ringCount: 8,
-                centerCount: 4,
                 speed: 3.2f,
                 size: 0.16f);
             audioManager?.PlaySfx(SfxType.ArrowWhoosh, volumeScale: 0.7f, randomizePitch: true);
@@ -1231,10 +1212,8 @@ namespace ProjectB.Visuals
                 2.6f,
                 VacuumPrimaryColor,
                 VacuumSecondaryColor,
-                ringCount: 22,
-                centerCount: 8,
                 speed: 6.0f,
-                size: 0.3f);
+                size: 0.3f, GroundFxPalette.Ice);
 
             if (textPopupPool != null)
             {
@@ -1253,10 +1232,8 @@ namespace ProjectB.Visuals
                 Mathf.Max(1.5f, evt.Radius),
                 ShieldUltColor,
                 LevelUpColor,
-                ringCount: 22,
-                centerCount: 6,
                 speed: 6.2f,
-                size: 0.32f);
+                size: 0.32f, GroundFxPalette.Ice);
             cameraController?.Shake(0.18f, 0.12f);
         }
 
@@ -1272,10 +1249,8 @@ namespace ProjectB.Visuals
                 2.6f,
                 primary,
                 SynergyGoldColor,
-                ringCount: 24,
-                centerCount: 10,
                 speed: 6.4f,
-                size: 0.34f);
+                size: 0.34f, GroundFxPalette.Gold);
 
             if (textPopupPool != null && !string.IsNullOrEmpty(evt.TierLabel))
             {
@@ -1311,12 +1286,12 @@ namespace ProjectB.Visuals
             switch (evt.ReactionType)
             {
                 case SynergyReactionVfxType.ToxicInfernoIgnite:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.35f, Mathf.Max(1.5f, evt.Radius), FireballPrimaryColor, XpSparkColor, 20, 8, 5.4f, 0.32f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.35f, Mathf.Max(1.5f, evt.Radius), FireballPrimaryColor, XpSparkColor, 5.4f, 0.32f);
                     audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.65f, randomizePitch: true);
                     break;
 
                 case SynergyReactionVfxType.SteamBlastNova:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(2f, evt.Radius), SteamWhiteColor, FrostPrimaryColor, 22, 8, 6.2f, 0.34f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(2f, evt.Radius), SteamWhiteColor, FrostPrimaryColor, 6.2f, 0.34f, GroundFxPalette.Ice);
                     audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.65f, randomizePitch: true);
                     break;
 
@@ -1326,12 +1301,12 @@ namespace ProjectB.Visuals
                     break;
 
                 case SynergyReactionVfxType.AegisPhalanxWave:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(1.4f, evt.Radius), SynergyGoldColor, ShieldUltColor, 16, 4, 4.8f, 0.26f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(1.4f, evt.Radius), SynergyGoldColor, ShieldUltColor, 4.8f, 0.26f, GroundFxPalette.Gold);
                     audioManager?.PlaySfx(SfxType.CritHit, volumeScale: 0.55f, randomizePitch: true);
                     break;
 
                 case SynergyReactionVfxType.CataclysmShards:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.6f, evt.Radius), SynergyPurpleColor, SoulNovaPrimaryColor, 18, 6, 5.8f, 0.3f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.6f, evt.Radius), SynergyPurpleColor, SoulNovaPrimaryColor, 5.8f, 0.3f, GroundFxPalette.Arcane);
                     audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.65f, randomizePitch: true);
                     break;
 
@@ -1340,7 +1315,7 @@ namespace ProjectB.Visuals
                     break;
 
                 case SynergyReactionVfxType.ShatterNova:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), FrostPrimaryColor, SteamWhiteColor, 20, 8, 6.4f, 0.3f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), FrostPrimaryColor, SteamWhiteColor, 6.4f, 0.3f, GroundFxPalette.Ice);
                     audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.7f, randomizePitch: true);
                     break;
 
@@ -1350,17 +1325,17 @@ namespace ProjectB.Visuals
                     break;
 
                 case SynergyReactionVfxType.SolarEclipse:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(2f, evt.Radius), SynergyPurpleColor, FireballSecondaryColor, 24, 6, 5.0f, 0.3f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(2f, evt.Radius), SynergyPurpleColor, FireballSecondaryColor, 5.0f, 0.3f, GroundFxPalette.Arcane);
                     audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 0.5f, randomizePitch: true);
                     break;
 
                 case SynergyReactionVfxType.PhantomLegion:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.7f, Mathf.Max(1.5f, evt.Radius), FireballPrimaryColor, DecoyShadowColor, 18, 6, 6.0f, 0.3f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.7f, Mathf.Max(1.5f, evt.Radius), FireballPrimaryColor, DecoyShadowColor, 6.0f, 0.3f);
                     audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.6f, randomizePitch: true);
                     break;
 
                 case SynergyReactionVfxType.BladeStormVolley:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), ShieldUltColor, SteamWhiteColor, 14, 0, 4.8f, 0.22f);
+                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), ShieldUltColor, SteamWhiteColor, 4.8f, 0.22f, GroundFxPalette.Ice);
                     audioManager?.PlaySfx(SfxType.ArrowWhoosh, volumeScale: 0.55f, randomizePitch: true);
                     break;
             }
@@ -1376,10 +1351,8 @@ namespace ProjectB.Visuals
                         3.2f,
                         ShrineStartColor,
                         SoulNovaSecondaryColor,
-                        ringCount: 24,
-                        centerCount: 10,
                         speed: 6.2f,
-                        size: 0.34f);
+                        size: 0.34f, GroundFxPalette.Arcane);
                     if (textPopupPool != null)
                     {
                         var item = AcquireTextPopupItem();
@@ -1411,10 +1384,8 @@ namespace ProjectB.Visuals
                         3.6f,
                         ShrineCompleteColor,
                         SynergyGoldColor,
-                        ringCount: 28,
-                        centerCount: 12,
                         speed: 6.8f,
-                        size: 0.38f);
+                        size: 0.38f, GroundFxPalette.Gold);
                     if (textPopupPool != null)
                     {
                         var item = AcquireTextPopupItem();
@@ -1456,39 +1427,16 @@ namespace ProjectB.Visuals
             float radius,
             Color primaryColor,
             Color secondaryColor,
-            int ringCount,
-            int centerCount,
             float speed,
-            float size)
+            float size,
+            GroundFxPalette palette = GroundFxPalette.Fire,
+            bool emitGround = true)
         {
-            if (burstParticles == null) return;
-
-            var emitParams = new ParticleSystem.EmitParams
-            {
-                startSize = size
-            };
-
-            float step = (Mathf.PI * 2f) / Mathf.Max(1, ringCount);
-            for (int i = 0; i < ringCount; i++)
-            {
-                float angle = step * i + Random.Range(-0.12f, 0.12f);
-                float cos = Mathf.Cos(angle);
-                float sin = Mathf.Sin(angle);
-                float spawnDist = radius * Random.Range(0.35f, 0.85f);
-
-                emitParams.position = new Vector3(
-                    worldPos.x + cos * spawnDist,
-                    worldPos.y,
-                    worldPos.z + sin * spawnDist);
-                emitParams.velocity = new Vector3(cos, Random.Range(0.45f, 0.85f), sin).normalized * Random.Range(speed * 0.7f, speed);
-                emitParams.startColor = (i & 1) == 0 ? primaryColor : secondaryColor;
-                burstParticles.Emit(emitParams, 1);
-            }
-
-            if (centerCount > 0)
-            {
-                EmitBurst(worldPos, secondaryColor, centerCount, speed * 0.8f, size * 1.1f);
-            }
+            if (emitGround) groundFx?.SpawnWave(worldPos, radius, palette);
+            int count = groundFx?.ExplosionParticles ?? 8;
+            int primaryCount = (count + 1) / 2;
+            EmitBurst(worldPos, primaryColor, primaryCount, speed, size);
+            EmitBurst(worldPos, secondaryColor, count - primaryCount, speed * 0.8f, size);
         }
 
         public void EmitBurst(Vector3 worldPos, Color color, int count, float speed, float size)

@@ -20,7 +20,10 @@ namespace ProjectB.Core.Benchmark
         /// <summary>Core abilities at Lv 20 with auto synergies and the Ultimate, mixed ring.</summary>
         Synergy = 3,
         /// <summary>Rings of barrels inside a ring of enemies, first ring detonated on cue.</summary>
-        Barrels = 4
+        Barrels = 4,
+        GroundFxBase = 5,
+        GroundFxLv20 = 6,
+        GroundFxDanger = 7
     }
 
     /// <summary>One capture variant: an orientation (render resolution) and, in landscape, a FOV override.</summary>
@@ -28,6 +31,7 @@ namespace ProjectB.Core.Benchmark
     {
         public string Label;
         public bool IsLandscape;
+        public bool GroundFxOnly;
         public Vector2Int Resolution;
         /// <summary>FOV overrides captured at every shot (0 = CameraConfig value). Portrait passes use a single 0.</summary>
         public float[] Fovs;
@@ -64,6 +68,7 @@ namespace ProjectB.Core.Benchmark
         public float MeasureSeconds = 4f;
         public float NaturalSettleSeconds = 12f;
         public bool CaptureScreenshots = true;
+        public bool CaptureGroundFx;
         /// <summary>Sprint 19.3 (D5): also capture Full / Compact / Off at the first FOV, each into "{pass}_dmg_{mode}".</summary>
         public bool CaptureDamageNumberModes = true;
         /// <summary>Damage-number mode during the measure windows (restored afterwards, not persisted).</summary>
@@ -137,6 +142,17 @@ namespace ProjectB.Core.Benchmark
                     Fovs = new[] { 0f }
                 });
             }
+            if (CaptureGroundFx)
+            {
+                int orientationCount = passes.Count;
+                for (int i = 0; i < orientationCount; i++)
+                {
+                    VisualBenchmarkPass pass = passes[i];
+                    pass.GroundFxOnly = true;
+                    if (Scenes.Count > 0) passes.Add(pass);
+                    else passes[i] = pass;
+                }
+            }
             return passes;
         }
 
@@ -167,6 +183,9 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.Boss: return "03_boss";
                 case VisualBenchmarkScene.Synergy: return "04_synergy_lv20";
                 case VisualBenchmarkScene.Barrels: return "05_barrels";
+                case VisualBenchmarkScene.GroundFxBase: return "06_groundfx_lv1";
+                case VisualBenchmarkScene.GroundFxLv20: return "07_groundfx_lv20_radius_x3";
+                case VisualBenchmarkScene.GroundFxDanger: return "08_groundfx_danger";
                 default: return scene.ToString();
             }
         }

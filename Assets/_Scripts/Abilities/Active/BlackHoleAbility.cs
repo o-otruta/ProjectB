@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Enemies;
 
@@ -6,8 +7,6 @@ namespace ProjectB.Abilities
 {
     public class BlackHoleAbility : ActiveAbility
     {
-        public const float VISUAL_Y_OFFSET = 0.06f;
-
         private BlackHoleAbilityData HoleData => Data as BlackHoleAbilityData;
 
         private const float SCAN_INTERVAL = 0.1f;
@@ -22,12 +21,11 @@ namespace ProjectB.Abilities
         private float nextScanTime;
         private Collider[] hitBuffer = new Collider[128];
         private readonly System.Collections.Generic.List<EnemyBase> capturedEnemies = new System.Collections.Generic.List<EnemyBase>(128);
-        private GameObject visualHole;
-        private bool usesCustomVisualPrefab;
+        private int groundHandle;
 
         public float CurrentRadius => ScaleArea(currentRadius);
         public Vector3 Center => transform.position;
-        public Transform VisualTransform => visualHole != null ? visualHole.transform : null;
+        public Transform VisualTransform => groundFx?.GetVisualTransform(groundHandle);
 
         public override void SimulateFrameTick()
         {
@@ -54,67 +52,24 @@ namespace ProjectB.Abilities
             currentRadius = HoleData.pullRadius;
             currentPullForce = HoleData.pullForce;
 
-            CreateVisual();
+            groundFx?.Release(ref groundHandle);
+            UpdateVisual();
         }
 
-        private void CreateVisual()
+        private void UpdateVisual()
         {
-            if (HoleData != null && HoleData.visualPrefab != null)
+            if (groundFx == null || !isActiveAndEnabled) return;
+            if (groundHandle == 0)
             {
-                visualHole = Instantiate(HoleData.visualPrefab, transform, false);
-                visualHole.name = "BlackHole_Visual";
-                usesCustomVisualPrefab = true;
-            }
-            else
-            {
-                visualHole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                visualHole.name = "BlackHole_Visual";
-                visualHole.transform.SetParent(transform, false);
-                usesCustomVisualPrefab = false;
-
-                var col = visualHole.GetComponent<Collider>();
-                if (col != null)
-                {
-                    if (Application.isPlaying) Destroy(col);
-                    else DestroyImmediate(col);
-                }
-
-                var renderer = visualHole.GetComponent<Renderer>();
-                if (renderer != null && HoleData != null && HoleData.auraMaterial != null)
-                {
-                    renderer.sharedMaterial = HoleData.auraMaterial;
-                }
+                groundHandle = groundFx.Spawn(new GroundFxRequest(transform, Center, CurrentRadius,
+                    GroundFxPalette.Arcane, GroundFxMotion.Vortex));
+                return;
             }
 
-            var renderers = visualHole.GetComponentsInChildren<Renderer>(true);
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                if (renderers[i] != null)
-                {
-                    renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    renderers[i].receiveShadows = false;
-                }
-            }
-
-            UpdateVisualVerticalOffset();
-            UpdateVisualSize();
+            groundFx.Update(groundHandle, Center, CurrentRadius);
         }
 
-        private void UpdateVisualVerticalOffset()
-        {
-            if (visualHole == null) return;
-            visualHole.transform.localPosition = new Vector3(0f, VISUAL_Y_OFFSET - transform.position.y, 0f);
-        }
-
-        private void UpdateVisualSize()
-        {
-            if (visualHole != null)
-            {
-                visualHole.transform.localScale = usesCustomVisualPrefab
-                    ? new Vector3(CurrentRadius, 1f, CurrentRadius)
-                    : new Vector3(CurrentRadius * 2f, 0.01f, CurrentRadius * 2f);
-            }
-        }
+        private void OnDisable() => groundFx?.Release(ref groundHandle);
 
         public override void ApplyModifier(ModifierType type, float value)
         {
@@ -123,7 +78,7 @@ namespace ProjectB.Abilities
                 case ModifierType.Damage: currentDamage += value; break;
                 case ModifierType.Radius: 
                     currentRadius += value; 
-                    UpdateVisualSize();
+                    UpdateVisual();
                     break;
                 case ModifierType.Speed: currentPullForce += value; break;
             }
@@ -135,26 +90,18 @@ namespace ProjectB.Abilities
             {
                 currentRadius *= 1.2f;
                 currentPullForce *= 1.2f;
-                UpdateVisualSize();
+                UpdateVisual();
             }
             else if (tier == 2)
             {
                 currentRadius *= 1.15f;
                 currentPullForce *= 1.2f;
-                UpdateVisualSize();
+                UpdateVisual();
             }
         }
 
-        private float lastAreaMultiplier = 1f;
-
         private void Update()
         {
-            if (!Mathf.Approximately(lastAreaMultiplier, AreaMultiplier))
-            {
-                lastAreaMultiplier = AreaMultiplier;
-                UpdateVisualSize();
-            }
-
             if (Data == null || Time.deltaTime <= 0f) return;
 
             if (Time.time >= nextScanTime)
@@ -171,11 +118,7 @@ namespace ProjectB.Abilities
                 nextTickTime = Time.time + GetEffectiveCooldown(HoleData.tickRate, 0.15f);
             }
 
-            if (visualHole != null)
-            {
-                UpdateVisualVerticalOffset();
-                visualHole.transform.Rotate(Vector3.up * 45f * Time.deltaTime);
-            }
+            UpdateVisual();
         }
 
         private void RefreshCapturedEnemies()

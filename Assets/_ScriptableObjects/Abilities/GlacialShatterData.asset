@@ -28,7 +28,6 @@ MonoBehaviour:
   targetLayer:
     serializedVersion: 2
     m_Bits: 256
-  waveVisualPrefab: {fileID: 2308272047216133179, guid: 7d051c02774fd35479cb424905a5cf86, type: 3}
   waveRadius: 5
   freezeDuration: 1.4
   frozenSlowFactor: 0.05

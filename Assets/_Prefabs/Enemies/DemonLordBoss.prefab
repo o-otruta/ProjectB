@@ -221,5 +221,3 @@ MonoBehaviour:
   bodyMeshFilter: {fileID: 6146524261576358406}
   chargePoseMesh: {fileID: -2432090755550338912, guid: 8a1847a8228e1ac489d468ada7d6e50b, type: 3}
   castMesh: {fileID: -2432090755550338912, guid: b9821477b4451a84bb11acb8fae18bb0, type: 3}
-  chargeTelegraphMaterial: {fileID: 2100000, guid: f96633ae08b0cdb48b7bde89c9b123a9, type: 2}
-  meteorTelegraphMaterial: {fileID: 2100000, guid: 19cd6262f63d6014997c9ca7fc1fcfed, type: 2}

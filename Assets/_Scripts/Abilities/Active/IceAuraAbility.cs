@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using ProjectB.Combat;
 
 namespace ProjectB.Abilities
@@ -20,7 +21,7 @@ namespace ProjectB.Abilities
         private float nextTickTime;
         private Collider[] hitBuffer = new Collider[128];
         private GameObject visualAura;
-        private bool usesCustomVisualPrefab;
+        private int fallbackHandle;
         private Transform groundFieldTransform;
         private MeshRenderer groundFieldRenderer;
         private Transform crystalRingTransform;
@@ -57,27 +58,11 @@ namespace ProjectB.Abilities
             {
                 visualAura = Instantiate(IceData.visualPrefab, transform, false);
                 visualAura.name = "IceAura_Visual";
-                usesCustomVisualPrefab = true;
             }
             else
             {
-                visualAura = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                visualAura.name = "IceAura_Visual";
-                visualAura.transform.SetParent(transform, false);
-                usesCustomVisualPrefab = false;
-
-                var col = visualAura.GetComponent<Collider>();
-                if (col != null)
-                {
-                    if (Application.isPlaying) Destroy(col);
-                    else DestroyImmediate(col);
-                }
-
-                var renderer = visualAura.GetComponent<Renderer>();
-                if (renderer != null && IceData != null && IceData.auraMaterial != null)
-                {
-                    renderer.sharedMaterial = IceData.auraMaterial;
-                }
+                UpdateFallback();
+                return;
             }
 
             var renderers = visualAura.GetComponentsInChildren<Renderer>(true);
@@ -137,6 +122,7 @@ namespace ProjectB.Abilities
 
         private void UpdateVisualSize()
         {
+            UpdateFallback();
             if (visualAura == null) return;
 
             float r = EffectiveRadius;
@@ -169,13 +155,18 @@ namespace ProjectB.Abilities
                     emission.rateOverTime = Mathf.Clamp(r * 7.5f, 18f, 36f);
                 }
             }
-            else
-            {
-                visualAura.transform.localScale = usesCustomVisualPrefab
-                    ? new Vector3(r, 1f, r)
-                    : new Vector3(r * 2f, 0.01f, r * 2f);
-            }
         }
+
+        private void UpdateFallback()
+        {
+            if (visualAura != null || groundFx == null || !isActiveAndEnabled) return;
+            if (fallbackHandle == 0)
+                fallbackHandle = groundFx.Spawn(new GroundFxRequest(transform, transform.position, EffectiveRadius, GroundFxPalette.Ice, GroundFxMotion.SoftPuddle));
+            else
+                groundFx.Update(fallbackHandle, transform.position, EffectiveRadius);
+        }
+
+        private void OnDisable() => groundFx?.Release(ref fallbackHandle);
 
         public override void ApplyModifier(ModifierType type, float value)
         {
@@ -223,6 +214,7 @@ namespace ProjectB.Abilities
             if (Data == null || Time.deltaTime <= 0f) return;
 
             UpdateVisualVerticalOffset();
+            UpdateFallback();
             if (crystalRingTransform != null)
             {
                 crystalRingTransform.Rotate(Vector3.up, 26f * Time.deltaTime, Space.Self);
@@ -267,16 +259,13 @@ namespace ProjectB.Abilities
             float clamped = Mathf.Clamp01(pulseValue);
             if (Mathf.Approximately(lastPushedPulse, clamped)) return;
             lastPushedPulse = clamped;
-            if (pulsePropBlock == null) pulsePropBlock = new MaterialPropertyBlock();
             pulsePropBlock.SetFloat(PulsePropertyId, clamped);
             groundFieldRenderer.SetPropertyBlock(pulsePropBlock);
         }
 
         private void ApplyAuraTick()
         {
-            pulseTimer = PULSE_DURATION;
-            PushPulseProperty(1f);
-
+            bool didDamage = false;
             int targetsFound = Physics.OverlapSphereNonAlloc(transform.position, EffectiveRadius, hitBuffer, IceData.targetLayer);
             
             for (int i = 0; i < targetsFound; i++)
@@ -287,12 +276,18 @@ namespace ProjectB.Abilities
                 {
                     int scaledDamage = RollScaledDamage(currentDamage, out bool isCrit);
                     DealDamage(damageable, scaledDamage, isCrit, isAoE: true);
+                    didDamage |= scaledDamage > 0;
                 }
                 
                 if (col.TryGetComponent<ISlowable>(out var slowable))
                 {
                     slowable.ApplySlow(currentSlowFactor, currentSlowDuration);
                 }
+            }
+            if (didDamage)
+            {
+                pulseTimer = PULSE_DURATION;
+                PushPulseProperty(1f);
             }
         }
     }

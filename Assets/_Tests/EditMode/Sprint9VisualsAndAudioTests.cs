@@ -179,8 +179,7 @@ namespace ProjectB.Tests.EditMode
 
             string[] newMatPrefixes =
             {
-                "DragonWhelp", "GuardianShield", "PoisonFlask", "PoisonPuddle",
-                "VoxelTornado", "AegisShield", "IceAuraRing", "BlackHoleRing", "SeismicRing"
+                "DragonWhelp", "GuardianShield", "PoisonFlask", "VoxelTornado", "AegisShield"
             };
             foreach (string prefix in newMatPrefixes)
             {
@@ -215,22 +214,16 @@ namespace ProjectB.Tests.EditMode
 
             var poisonData = AssetDatabase.LoadAssetAtPath<PoisonFlaskAbilityData>("Assets/_ScriptableObjects/Abilities/PoisonFlaskData.asset");
             Assert.IsNotNull(poisonData.flaskPrefab);
-            Assert.IsNotNull(poisonData.puddleVisualPrefab);
 
             var tornadoData = AssetDatabase.LoadAssetAtPath<VoxelTornadoAbilityData>("Assets/_ScriptableObjects/Abilities/VoxelTornadoData.asset");
             Assert.IsNotNull(tornadoData.tornadoVisualPrefab);
 
-            var seismicData = AssetDatabase.LoadAssetAtPath<SeismicHammerAbilityData>("Assets/_ScriptableObjects/Abilities/SeismicHammerData.asset");
-            Assert.IsNotNull(seismicData.waveVisualPrefab);
-
             var iceData = AssetDatabase.LoadAssetAtPath<IceAuraAbilityData>("Assets/_ScriptableObjects/Abilities/IceAuraData.asset");
-            var holeData = AssetDatabase.LoadAssetAtPath<BlackHoleAbilityData>("Assets/_ScriptableObjects/Abilities/BlackHoleData.asset");
             Assert.IsNotNull(iceData.visualPrefab);
-            Assert.IsNotNull(holeData.visualPrefab);
         }
 
         [Test]
-        public void IceAuraAndBlackHole_UseDistinctWorldYOffsetsAndDisableShadows()
+        public void IceAuraAndBlackHole_AreGroundedAndDisableShadows()
         {
             var heroGo = Track(new GameObject("TestHero"));
             heroGo.transform.position = new Vector3(0f, 1f, 0f);
@@ -242,13 +235,16 @@ namespace ProjectB.Tests.EditMode
             ice.Initialize(iceData);
 
             var hole = (BlackHoleAbility)holeData.CreateAbility(heroGo.transform);
+            var config = Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH);
+            using var groundFx = new GroundFxSystem(config);
+            hole.SetGroundFx(groundFx);
             hole.Initialize(holeData);
 
             Assert.IsNotNull(ice.VisualTransform);
             Assert.IsNotNull(hole.VisualTransform);
             Assert.AreEqual(IceAuraAbility.VISUAL_Y_OFFSET, ice.VisualTransform.position.y, 0.001f);
-            Assert.AreEqual(BlackHoleAbility.VISUAL_Y_OFFSET, hole.VisualTransform.position.y, 0.001f);
-            Assert.GreaterOrEqual(Mathf.Abs(hole.VisualTransform.position.y - ice.VisualTransform.position.y), 0.025f);
+            Assert.AreEqual(config.floorOffset, hole.VisualTransform.position.y, 0.001f);
+            Assert.AreEqual("ProjectB/GroundFX", hole.VisualTransform.GetComponent<MeshRenderer>().sharedMaterial.shader.name);
 
             foreach (MeshRenderer mr in ice.VisualTransform.GetComponentsInChildren<MeshRenderer>(true))
             {

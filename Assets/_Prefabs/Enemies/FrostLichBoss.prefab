@@ -220,6 +220,3 @@ MonoBehaviour:
   meshAnimator: {fileID: 192563042322525343}
   bodyMeshFilter: {fileID: 3575399092460850000}
   castMesh: {fileID: -2432090755550338912, guid: e575fae1d63dc114ea019b81203c4ee0, type: 3}
-  frostTelegraphMaterial: {fileID: 2100000, guid: e0dc130685bb53943946e1d756add06d, type: 2}
-  frostSpikeMaterial: {fileID: 2100000, guid: 7a64dacb381d2de468d72929312ad5c4, type: 2}
-  blizzardRingMaterial: {fileID: 2100000, guid: 21ab367928a520842831d8fe66dacf31, type: 2}

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using ProjectB.Visuals;
 using VContainer;
 using ProjectB.Core;
 using ProjectB.Core.Events;
@@ -64,6 +65,8 @@ namespace ProjectB.Abilities
         public event Action OnAbilitiesUpdated;
         public event Action<SynergyData> OnSynergyActivated;
 
+        private GroundFxSystem groundFx;
+
         [Inject]
         public void Construct(
             HeroRuntimeStats runtimeStats,
@@ -73,7 +76,8 @@ namespace ProjectB.Abilities
             AbilitySlotService abilitySlotService = null,
             RunStatistics runStatistics = null,
             ISynergyUnlockProvider synergyUnlockProvider = null,
-            RunRulesConfig runRulesConfig = null)
+            RunRulesConfig runRulesConfig = null,
+            GroundFxSystem groundFx = null)
         {
             if (this.abilitySlotService != null)
             {
@@ -88,6 +92,7 @@ namespace ProjectB.Abilities
             this.runStatistics = runStatistics;
             this.synergyUnlockProvider = synergyUnlockProvider;
             this.runRulesConfig = runRulesConfig;
+            this.groundFx = groundFx;
 
             for (int i = 0; i < activeAbilities.Count; i++)
             {
@@ -214,6 +219,7 @@ namespace ProjectB.Abilities
                         ability.SetEventBus(eventBus);
                         ability.SetHeroAbilities(this);
                         ability.SetRunStatistics(runStatistics);
+                        ability.SetGroundFx(groundFx);
                         ability.Initialize(data);
                         activeAbilities.Add(ability);
                         added = true;
@@ -409,6 +415,24 @@ namespace ProjectB.Abilities
             }
             return true;
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal void ClearActiveBuildForBenchmark()
+        {
+            for (int i = 0; i < activeAbilities.Count; i++)
+            {
+                var ability = activeAbilities[i];
+                if (ability == null) continue;
+                ability.gameObject.SetActive(false);
+                Destroy(ability.gameObject);
+            }
+
+            activeAbilities.Clear();
+            activeSynergies.Clear();
+            activeSynergyIds.Clear();
+            OnAbilitiesChanged();
+        }
+#endif
 
         public bool CanAddActive() => activeAbilities.Count < UnlockedActiveSlots;
         public bool CanAddPassive() => passiveAbilities.Count < UnlockedPassiveSlots;

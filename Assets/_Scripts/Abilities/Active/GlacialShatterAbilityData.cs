@@ -6,7 +6,6 @@ namespace ProjectB.Abilities
     public class GlacialShatterAbilityData : ActiveAbilityData
     {
         [Header("Glacial Shatter Specs")]
-        public GameObject waveVisualPrefab;
         [Min(0.5f)] public float waveRadius = 5f;
         [Min(0.1f)] public float freezeDuration = 1.4f;
         [Range(0.01f, 1f)] public float frozenSlowFactor = 0.05f;

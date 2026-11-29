@@ -30,6 +30,16 @@ namespace ProjectB.Core.Benchmark
         private const int MAX_FRAMES_PER_WINDOW = 4096;
         private const float REAL_TIMEOUT_SECONDS = 180f;
 
+        private static readonly VisualBenchmarkScene[] GroundFxScenes =
+        {
+            VisualBenchmarkScene.GroundFxBase, VisualBenchmarkScene.GroundFxDanger, VisualBenchmarkScene.GroundFxLv20
+        };
+
+        private static readonly string[] GroundFxAbilityIds =
+        {
+            "BlackHole", "PoisonAlchemist", "IceAura", "EarthquakeSlam", "SkyfallSpire"
+        };
+
         private static VisualBenchmarkRunner activeInstance;
 
         public static VisualBenchmarkRunner ActiveInstance => activeInstance;
@@ -180,7 +190,7 @@ namespace ProjectB.Core.Benchmark
         private IEnumerator RunCoroutine()
         {
             List<VisualBenchmarkPass> passes = settings.BuildPasses();
-            if (passes.Count == 0 || settings.Scenes == null || settings.Scenes.Count == 0)
+            if (passes.Count == 0 || (settings.Scenes.Count == 0 && !settings.CaptureGroundFx))
             {
                 Abort("Nothing to capture: enable an orientation and at least one scene.");
                 yield break;
@@ -200,7 +210,9 @@ namespace ProjectB.Core.Benchmark
                 yield break;
             }
 
-            int totalSteps = passes.Count * settings.Scenes.Count;
+            int totalSteps = 0;
+            for (int p = 0; p < passes.Count; p++)
+                totalSteps += passes[p].GroundFxOnly ? GroundFxScenes.Length : settings.Scenes.Count;
             int step = 0;
             for (int p = 0; p < passes.Count; p++)
             {
@@ -227,15 +239,20 @@ namespace ProjectB.Core.Benchmark
                     yield break;
                 }
 
+                // Give the dedicated Ground FX run its own loadout; baseline scenes keep the usual bot build.
+                if (pass.GroundFxOnly && !StageGroundFxBuild()) yield break;
                 yield return WaitForResolution(pass.Resolution);
-                // Let the run really start, otherwise grants and JumpToWave are overwritten by run start.
-                yield return WaitGameSeconds(2f);
-                StageBuild();
-
-                for (int s = 0; s < settings.Scenes.Count; s++)
+                if (!pass.GroundFxOnly)
                 {
-                    Status = $"{pass.Label}: {settings.Scenes[s]}";
-                    yield return RunScene(pass, settings.Scenes[s]);
+                    yield return WaitGameSeconds(2f);
+                    StageBuild(settings.PrefillActiveIds);
+                }
+                IReadOnlyList<VisualBenchmarkScene> scenes = pass.GroundFxOnly ? GroundFxScenes : settings.Scenes;
+
+                for (int s = 0; s < scenes.Count; s++)
+                {
+                    Status = $"{pass.Label}: {scenes[s]}";
+                    yield return RunScene(pass, scenes[s]);
                     step++;
                     Progress = (float)step / totalSteps;
                     if (!IsRunning) yield break;
@@ -394,16 +411,31 @@ namespace ProjectB.Core.Benchmark
             return gameManager != null && waveManager != null && heroHealth != null && heroAbilities != null && cheatMenu != null;
         }
 
-        private void StageBuild()
+        private bool StageGroundFxBuild()
+        {
+            heroAbilities.ClearActiveBuildForBenchmark();
+            StageBuild(GroundFxAbilityIds);
+            if (heroAbilities.CanAddActive()) GrantLevels("orbital_small_sword", 1);
+            for (int i = 0; i < GroundFxAbilityIds.Length; i++)
+            {
+                if (heroAbilities.HasAbility(GroundFxAbilityIds[i])) continue;
+                Abort($"Ground FX pass could not grant {GroundFxAbilityIds[i]}. Use the Full meta profile.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private void StageBuild(string[] abilityIds)
         {
             heroHealth.SetGodMode(true);
             if (RootServices.TryResolve<SaveManager>(out var saveManager)) saveManager.AddBonusPassiveSlots(2, false);
             heroAbilities.SetAbilityLevelCapOverride(Mathf.Max(30, settings.SynergyAbilityLevel));
             heroAbilities.SetSynergyUnlockProvider(null);
-            for (int i = 0; i < settings.PrefillActiveIds.Length; i++)
+            for (int i = 0; i < abilityIds.Length; i++)
             {
                 if (!heroAbilities.CanAddActive()) break;
-                string id = settings.PrefillActiveIds[i];
+                string id = abilityIds[i];
                 if (!heroAbilities.HasAbility(id)) GrantLevels(id, 1);
             }
             waveManager.JumpToWave(settings.StagedWave);
@@ -582,6 +614,41 @@ namespace ProjectB.Core.Benchmark
 
             switch (scene)
             {
+                case VisualBenchmarkScene.GroundFxBase:
+                case VisualBenchmarkScene.GroundFxLv20:
+                    Refreeze();
+                    if (scene == VisualBenchmarkScene.GroundFxLv20) ScaleGroundFxBuild();
+                    SpawnRing(settings.RingEnemy, 18, 11f, 14f);
+                    captureAt = 0.10f;
+                    bool groundCueFired = false;
+                    cue = t =>
+                    {
+                        if (groundCueFired) return;
+                        groundCueFired = true;
+                        Vector3 center = heroHealth.transform.position;
+                        heroAbilities.GetActiveAbility<PoisonFlaskAbility>()?.SpawnPuddleAt(center + new Vector3(1.8f, 0f, 1.4f));
+                        heroAbilities.GetActiveAbility<SeismicHammerAbility>()?.TriggerSlam();
+                        heroAbilities.GetActiveAbility<SkyfallSpireAbility>()?.StartStrike(center + new Vector3(-2.8f, 0f, 3.3f));
+                    };
+                    break;
+
+                case VisualBenchmarkScene.GroundFxDanger:
+                    Refreeze();
+                    settle = 0.5f;
+                    captureAt = 0.35f;
+                    bool dangerCueFired = false;
+                    cue = t =>
+                    {
+                        if (dangerCueFired) return;
+                        dangerCueFired = true;
+                        Vector3 center = heroHealth.transform.position;
+                        if (settings.Boss != null &&
+                            waveManager.DebugSpawnEnemyNearHero(settings.Boss, 5f) is DemonLordBoss demon)
+                            demon.BeginMeteorBarrageTelegraph();
+                        heroAbilities.GetActiveAbility<SkyfallSpireAbility>()?.StartStrike(center + new Vector3(-4f, 0f, 2f));
+                    };
+                    break;
+
                 case VisualBenchmarkScene.NaturalW34:
                     waveManager.SetWavesFrozen(false);
                     waveManager.JumpToWave(settings.StagedWave);
@@ -657,6 +724,35 @@ namespace ProjectB.Core.Benchmark
 
             yield return WaitGameSeconds(settle);
             yield return MeasureWindow(pass, scene, captureAt, cue);
+        }
+
+        private void ScaleGroundFxBuild()
+        {
+            var hole = heroAbilities.GetActiveAbility<BlackHoleAbility>();
+            var poison = heroAbilities.GetActiveAbility<PoisonFlaskAbility>();
+            var ice = heroAbilities.GetActiveAbility<IceAuraAbility>();
+            var seismic = heroAbilities.GetActiveAbility<SeismicHammerAbility>();
+            var skyfall = heroAbilities.GetActiveAbility<SkyfallSpireAbility>();
+            float holeRadius = hole.CurrentRadius;
+            float poisonRadius = poison.EffectivePuddleRadius;
+            float iceRadius = ice.EffectiveRadius;
+            float seismicRadius = seismic.EffectiveRadius;
+            float skyfallRadius = skyfall.EffectiveStrikeRadius;
+            for (int i = 0; i < GroundFxAbilityIds.Length; i++) GrantUpTo(GroundFxAbilityIds[i], 20);
+
+            // Compare the same footprint multiplier for every effect even when the cards pick different radius modifiers.
+            ApplyBenchmarkRadius(hole, hole.CurrentRadius, holeRadius);
+            ApplyBenchmarkRadius(poison, poison.EffectivePuddleRadius, poisonRadius);
+            ApplyBenchmarkRadius(ice, ice.EffectiveRadius, iceRadius);
+            ApplyBenchmarkRadius(seismic, seismic.EffectiveRadius, seismicRadius);
+            ApplyBenchmarkRadius(skyfall, skyfall.EffectiveStrikeRadius, skyfallRadius);
+            for (int i = PoisonPuddle.ActivePuddles.Count - 1; i >= 0; i--)
+                PoisonPuddle.ActivePuddles[i].ReturnToPool();
+        }
+
+        private static void ApplyBenchmarkRadius(ActiveAbility ability, float current, float baseline)
+        {
+            ability.ApplyModifier(ModifierType.Radius, (3f * baseline - current) / ability.AreaMultiplier);
         }
 
         private void Refreeze()
@@ -815,7 +911,7 @@ namespace ProjectB.Core.Benchmark
                 TakeShot(pass, scene, VisualBenchmarkSettings.VariantFolder(pass, fov));
             }
 
-            if (settings.CaptureDamageNumberModes)
+            if (settings.CaptureDamageNumberModes && !pass.GroundFxOnly)
             {
                 // Sprint 19.3 (D5): one shot per damage-number mode at the default (first) FOV.
                 if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(pass.Fovs[0]);

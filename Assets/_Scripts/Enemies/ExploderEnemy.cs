@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
@@ -13,7 +14,7 @@ namespace ProjectB.Enemies
     /// </summary>
     public class ExploderEnemy : EnemyBase
     {
-        [SerializeField] private Transform explosionTelegraphVisual;
+        private int groundHandle;
 
         private static readonly Color ArmingRedColor = new Color(1f, 0.18f, 0.12f, 1f);
         private static readonly Color ArmingFlashColor = new Color(1f, 0.9f, 0.85f, 1f);
@@ -45,10 +46,7 @@ namespace ProjectB.Enemies
             fuseElapsed = 0f;
             hasDetonated = false;
 
-            if (explosionTelegraphVisual != null)
-            {
-                explosionTelegraphVisual.gameObject.SetActive(false);
-            }
+            groundFx?.Release(ref groundHandle);
         }
 
         protected override void RestoreBaseTint()
@@ -97,10 +95,11 @@ namespace ProjectB.Enemies
             isArming = true;
             fuseElapsed = 0f;
 
-            if (explosionTelegraphVisual != null)
+            if (exploderData != null)
             {
-                explosionTelegraphVisual.gameObject.SetActive(true);
-                UpdateTelegraphScale(0.25f);
+                groundHandle = groundFx?.Spawn(new GroundFxRequest(transform, transform.position,
+                    Mathf.Max(0.5f, exploderData.explosionRadius), GroundFxPalette.Danger, GroundFxMotion.Telegraph,
+                    Mathf.Max(0.05f, exploderData.fuseDuration))) ?? 0;
             }
 
             ApplyTint(ArmingRedColor);
@@ -114,7 +113,7 @@ namespace ProjectB.Enemies
             float duration = Mathf.Max(0.05f, exploderData.fuseDuration);
             float progress = Mathf.Clamp01(fuseElapsed / duration);
 
-            UpdateTelegraphScale(Mathf.Lerp(0.25f, 1f, progress));
+            groundFx?.Update(groundHandle, transform.position, Mathf.Max(0.5f, exploderData.explosionRadius));
             transform.localScale = baseLocalScale * activeScaleMultiplier * Mathf.Lerp(1f, 1.24f, progress);
             ApplyTint(GetArmingTint());
 
@@ -131,10 +130,7 @@ namespace ProjectB.Enemies
             hasDetonated = true;
             isArming = false;
 
-            if (explosionTelegraphVisual != null)
-            {
-                explosionTelegraphVisual.gameObject.SetActive(false);
-            }
+            groundFx?.Impact(ref groundHandle);
 
             float radius = Mathf.Max(0.5f, exploderData.explosionRadius);
             float radiusSq = radius * radius;
@@ -202,33 +198,17 @@ namespace ProjectB.Enemies
             return (((int)(fuseElapsed * 14f)) & 1) == 0 ? ArmingRedColor : ArmingFlashColor;
         }
 
-        private void UpdateTelegraphScale(float normalizedRadius)
-        {
-            if (explosionTelegraphVisual == null || exploderData == null) return;
-
-            float diameter = exploderData.explosionRadius * 2f * normalizedRadius;
-            float invX = transform.localScale.x > 0.001f ? 1f / transform.localScale.x : 1f;
-            float invZ = transform.localScale.z > 0.001f ? 1f / transform.localScale.z : 1f;
-            explosionTelegraphVisual.localScale = new Vector3(diameter * invX, 0.05f, diameter * invZ);
-        }
-
         protected override void Die()
         {
             isArming = false;
-            if (explosionTelegraphVisual != null)
-            {
-                explosionTelegraphVisual.gameObject.SetActive(false);
-            }
+            groundFx?.Release(ref groundHandle);
             base.Die();
         }
 
         public override void Despawn()
         {
             isArming = false;
-            if (explosionTelegraphVisual != null)
-            {
-                explosionTelegraphVisual.gameObject.SetActive(false);
-            }
+            groundFx?.Release(ref groundHandle);
             base.Despawn();
         }
     }

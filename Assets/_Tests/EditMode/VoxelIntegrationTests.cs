@@ -182,9 +182,9 @@ namespace ProjectB.Tests.EditMode
                 }
             }
 
-            // Check Golem SlamTelegraph preserved & Necromancer animator wired
+            // Check migrated Golem and retained boss poses
             GameObject golem = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/GolemBoss.prefab");
-            Assert.IsNotNull(golem.transform.Find("SlamTelegraph"));
+            Assert.IsNull(golem.transform.Find("SlamTelegraph"));
             var golemSo = new SerializedObject(golem.GetComponent<GolemBoss>());
             Assert.IsNotNull(golemSo.FindProperty("idleMesh").objectReferenceValue);
             Assert.IsNotNull(golemSo.FindProperty("slamWindupMesh").objectReferenceValue);

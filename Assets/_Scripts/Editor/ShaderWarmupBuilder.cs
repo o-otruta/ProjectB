@@ -24,7 +24,8 @@ namespace ProjectB.EditorScripts
             "Universal Render Pipeline/Unlit",
             "Universal Render Pipeline/Particles/Unlit",
             "ProjectB/IceAuraGround",
-            "ProjectB/FrostZoneGround"
+            "ProjectB/GroundFX",
+            "ProjectB/DamageNumberSDF"
         };
 
         private static readonly string[][] StandardUrpKeywordSets =
@@ -56,6 +57,8 @@ namespace ProjectB.EditorScripts
             new[] { "FOG_LINEAR", "_SURFACE_TYPE_TRANSPARENT", "_ALPHAPREMULTIPLY_ON" },
             new[] { "FOG_LINEAR", "_SURFACE_TYPE_TRANSPARENT", "_ALPHAPREMULTIPLY_ON", "INSTANCING_ON" }
         };
+
+        private static readonly string[][] NoKeywords = { Array.Empty<string>() };
 
         private static readonly string[][] CustomGroundKeywordSets =
         {
@@ -99,14 +102,17 @@ namespace ProjectB.EditorScripts
                 Shader shader = Shader.Find(TargetShaders[i]);
                 if (shader == null || !seenShaders.Add(shader)) continue;
 
-                string[][] sets = TargetShaders[i].StartsWith("ProjectB/IceAuraGround", StringComparison.Ordinal) ||
-                                  TargetShaders[i].StartsWith("ProjectB/FrostZoneGround", StringComparison.Ordinal)
-                    ? CustomGroundKeywordSets
-                    : StandardUrpKeywordSets;
+                string[][] sets = TargetShaders[i] switch
+                {
+                    "ProjectB/IceAuraGround" or "ProjectB/GroundFX" => CustomGroundKeywordSets,
+                    "ProjectB/DamageNumberSDF" => NoKeywords,
+                    _ => StandardUrpKeywordSets
+                };
 
+                PassType pass = shader.name == "ProjectB/DamageNumberSDF" ? PassType.Normal : PassType.ScriptableRenderPipeline;
                 for (int s = 0; s < sets.Length; s++)
                 {
-                    if (TryAddVariant(collection, shader, PassType.ScriptableRenderPipeline, sets[s]))
+                    if (TryAddVariant(collection, shader, pass, sets[s]))
                     {
                         added++;
                     }
@@ -240,6 +246,11 @@ namespace ProjectB.EditorScripts
                 result.Add(burst);
                 AddInstanced(instanced, burst);
             }
+
+            var groundFx = Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH);
+            var damageNumbers = Resources.Load<DamageNumberConfig>(DamageNumberConfig.DEFAULT_RESOURCE_PATH);
+            if (groundFx != null && groundFx.material != null) result.Add(groundFx.material);
+            if (damageNumbers != null && damageNumbers.material != null) result.Add(damageNumbers.material);
 
             ProjectB.UI.UiTheme theme = ProjectB.UI.UiTheme.Current;
             if (theme != null && theme.numberMaterial != null) result.Add(theme.numberMaterial);

@@ -11,7 +11,6 @@ namespace ProjectB.Abilities
         public float slowDuration = 1f;
         public float tickRate = 0.5f;
         public GameObject visualPrefab;
-        public Material auraMaterial;
 
         public override AbilityBase CreateAbility(Transform parent)
         {

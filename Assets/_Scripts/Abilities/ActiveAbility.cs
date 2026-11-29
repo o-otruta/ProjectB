@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core;
 using ProjectB.Core.Events;
@@ -16,6 +17,9 @@ namespace ProjectB.Abilities
         protected GameEventBus eventBus;
         protected HeroAbilities heroAbilities;
         protected RunStatistics runStatistics;
+        protected GroundFxSystem groundFx;
+
+        public void SetGroundFx(GroundFxSystem system) => groundFx = system;
         protected string cachedAbilityId;
 
         public int OverdriveTier { get; private set; }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
@@ -11,8 +12,6 @@ namespace ProjectB.Enemies
     /// </summary>
     public class GolemBoss : BossBase
     {
-        [SerializeField] private Transform slamTelegraphVisual;
-
         [Header("Voxel Visuals")]
         [SerializeField] private MeshFilter bodyMeshFilter;
         [SerializeField] private Mesh idleMesh;
@@ -20,9 +19,9 @@ namespace ProjectB.Enemies
         [SerializeField] private Mesh slamImpactMesh;
         [SerializeField] private float slamImpactDuration = 0.3f;
 
+        private int groundHandle;
         private bool isTelegraphingSlam;
         private float slamExecuteTime;
-        private float slamStartTime;
         private float nextSlamTime;
         private float slamImpactResetTime;
 
@@ -71,10 +70,7 @@ namespace ProjectB.Enemies
             nextLeapTime = Time.time + (data != null ? Mathf.Max(2f, data.leapCooldown * 0.5f) : 3.5f);
             SetBodyMesh(idleMesh);
 
-            if (slamTelegraphVisual != null)
-            {
-                slamTelegraphVisual.gameObject.SetActive(false);
-            }
+            groundFx?.Release(ref groundHandle);
         }
 
         protected override void UpdateMovement()
@@ -142,20 +138,14 @@ namespace ProjectB.Enemies
             leapPhase = LeapPhase.Windup;
             leapPhaseEndTime = Time.time + Mathf.Max(0.15f, bossData.leapWindupDuration);
             SetBodyMesh(slamWindupMesh);
-            if (slamTelegraphVisual != null)
-            {
-                slamTelegraphVisual.gameObject.SetActive(true);
-                UpdateTelegraphScaleForRadius(bossData.leapImpactRadius, 0.35f);
-            }
+            ShowTelegraph(transform.position, bossData.leapImpactRadius,
+                Mathf.Max(0.15f, bossData.leapWindupDuration), GroundFxMotion.Outline);
         }
 
         private void UpdateLeap()
         {
             if (leapPhase == LeapPhase.Windup)
             {
-                float windup = Mathf.Max(0.15f, bossData.leapWindupDuration);
-                float progress = Mathf.Clamp01(1f - (leapPhaseEndTime - Time.time) / windup);
-                UpdateTelegraphScaleForRadius(bossData.leapImpactRadius, Mathf.Lerp(0.35f, 0.7f, progress));
                 if (Time.time < leapPhaseEndTime) return;
 
                 // Точка приземления: позиция героя с упреждением на время полёта, не дальше leapMaxDistance
@@ -173,14 +163,12 @@ namespace ProjectB.Enemies
                 leapLandingPos = landing;
                 leapPhase = LeapPhase.Air;
                 leapPhaseEndTime = Time.time + air;
+                ShowTelegraph(leapLandingPos, bossData.leapImpactRadius, air);
                 return;
             }
 
             if (leapPhase == LeapPhase.Air)
             {
-                float air = Mathf.Max(0.05f, bossData.leapAirDuration);
-                float progress = Mathf.Clamp01(1f - (leapPhaseEndTime - Time.time) / air);
-                UpdateTelegraphScaleForRadius(bossData.leapImpactRadius, Mathf.Lerp(0.7f, 1f, progress));
                 if (Time.time < leapPhaseEndTime) return;
                 ExecuteLeapLanding();
             }
@@ -196,7 +184,7 @@ namespace ProjectB.Enemies
             nextSlamTime = Mathf.Max(nextSlamTime, Time.time + 1.2f);
             SetBodyMesh(slamImpactMesh);
             slamImpactResetTime = Time.time + slamImpactDuration;
-            if (slamTelegraphVisual != null) slamTelegraphVisual.gameObject.SetActive(false);
+            groundFx?.Impact(ref groundHandle);
 
             SpawnHeroSlowZone(leapLandingPos, bossData.rubbleZoneRadius, bossData.rubbleZoneDuration, bossData.rubbleSlowFactor);
             DealAreaDamageToHero(leapLandingPos, bossData.leapImpactRadius, bossData.leapDamage, "StoneGolem_Leap");
@@ -220,51 +208,28 @@ namespace ProjectB.Enemies
             }
         }
 
-        private void UpdateTelegraphScaleForRadius(float radius, float normalized)
+        private void ShowTelegraph(Vector3 center, float radius, float duration,
+            GroundFxMotion motion = GroundFxMotion.Telegraph)
         {
-            if (slamTelegraphVisual == null) return;
-            float diameter = radius * 2f * normalized;
-            float invX = transform.localScale.x > 0.001f ? 1f / transform.localScale.x : 1f;
-            float invZ = transform.localScale.z > 0.001f ? 1f / transform.localScale.z : 1f;
-            slamTelegraphVisual.localScale = new Vector3(diameter * invX, 0.05f, diameter * invZ);
+            groundFx?.Release(ref groundHandle);
+            groundHandle = groundFx?.Spawn(new GroundFxRequest(transform, center, radius, GroundFxPalette.Danger,
+                motion, duration)) ?? 0;
         }
 
         private void BeginSlamTelegraph()
         {
             isTelegraphingSlam = true;
             slamImpactResetTime = 0f;
-            slamStartTime = Time.time;
-            slamExecuteTime = Time.time + Mathf.Max(0.25f, bossData.slamTelegraphDuration);
+            float duration = Mathf.Max(0.25f, bossData.slamTelegraphDuration);
+            slamExecuteTime = Time.time + duration;
             SetBodyMesh(slamWindupMesh);
-
-            if (slamTelegraphVisual != null)
-            {
-                slamTelegraphVisual.gameObject.SetActive(true);
-                UpdateTelegraphScale(0.25f);
-            }
+            ShowTelegraph(transform.position, bossData.slamRadius, duration);
         }
 
         private void UpdateSlamTelegraph()
         {
-            float duration = Mathf.Max(0.01f, slamExecuteTime - slamStartTime);
-            float progress = Mathf.Clamp01((Time.time - slamStartTime) / duration);
-            UpdateTelegraphScale(Mathf.Lerp(0.3f, 1f, progress));
-
-            if (Time.time >= slamExecuteTime)
-            {
-                ExecuteSlam();
-            }
-        }
-
-        private void UpdateTelegraphScale(float normalizedRadius)
-        {
-            if (slamTelegraphVisual == null || bossData == null) return;
-
-            float diameter = bossData.slamRadius * 2f * normalizedRadius;
-            // Counteract root localScale so slamRadius is exact in world meters
-            float invX = transform.localScale.x > 0.001f ? 1f / transform.localScale.x : 1f;
-            float invZ = transform.localScale.z > 0.001f ? 1f / transform.localScale.z : 1f;
-            slamTelegraphVisual.localScale = new Vector3(diameter * invX, 0.05f, diameter * invZ);
+            groundFx?.Update(groundHandle, transform.position, bossData.slamRadius);
+            if (Time.time >= slamExecuteTime) ExecuteSlam();
         }
 
         private void ExecuteSlam()
@@ -274,10 +239,7 @@ namespace ProjectB.Enemies
             SetBodyMesh(slamImpactMesh);
             slamImpactResetTime = Time.time + slamImpactDuration;
 
-            if (slamTelegraphVisual != null)
-            {
-                slamTelegraphVisual.gameObject.SetActive(false);
-            }
+            groundFx?.Impact(ref groundHandle);
 
             SpawnHeroSlowZone(transform.position, bossData.rubbleZoneRadius, bossData.rubbleZoneDuration, bossData.rubbleSlowFactor);
 
@@ -301,16 +263,19 @@ namespace ProjectB.Enemies
             }
         }
 
+        public override void Despawn()
+        {
+            groundFx?.Release(ref groundHandle);
+            base.Despawn();
+        }
+
         protected override void Die()
         {
             isTelegraphingSlam = false;
             leapPhase = LeapPhase.None;
             slamImpactResetTime = 0f;
             SetBodyMesh(idleMesh);
-            if (slamTelegraphVisual != null)
-            {
-                slamTelegraphVisual.gameObject.SetActive(false);
-            }
+            groundFx?.Release(ref groundHandle);
             base.Die();
         }
     }

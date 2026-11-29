@@ -7,7 +7,6 @@ namespace ProjectB.Abilities
     {
         [Header("Skyfall Spire Specs")]
         public GameObject spirePrefab;
-        public GameObject telegraphPrefab;
         [Min(1)] public int strikeCount = 1;
         [Min(0.5f)] public float strikeRadius = 3.2f;
         [Min(0.1f)] public float telegraphDelay = 0.7f;

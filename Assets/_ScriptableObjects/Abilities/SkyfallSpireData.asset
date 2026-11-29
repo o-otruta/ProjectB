@@ -28,7 +28,6 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 256
   spirePrefab: {fileID: 8460182763559122230, guid: 5be4e3a66134c7647878dfd99d9779fc, type: 3}
-  telegraphPrefab: {fileID: 2604247858286502104, guid: 3e06a905c7ea14144bac4c6a61f877f7, type: 3}
   strikeCount: 1
   strikeRadius: 3.2
   telegraphDelay: 0.7

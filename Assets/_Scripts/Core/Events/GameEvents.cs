@@ -284,10 +284,13 @@ namespace ProjectB.Core.Events
         public Vector3 Position;
         public float Radius;
 
-        public MeteorImpactEvent(Vector3 position, float radius)
+        public bool IsEnemy;
+
+        public MeteorImpactEvent(Vector3 position, float radius, bool isEnemy = false)
         {
             Position = position;
             Radius = radius;
+            IsEnemy = isEnemy;
         }
     }
 

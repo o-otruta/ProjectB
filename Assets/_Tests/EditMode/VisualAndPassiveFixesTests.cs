@@ -174,25 +174,9 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FrostWispZone_UsesStylizedFrostShader_NoFlatCyanCubes_AndZeroGcTick()
+        public void FrostWispZone_UsesGroundFxAndZeroGcTick()
         {
-            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/FrostWispZoneVisual.prefab");
-            Assert.IsNotNull(prefab);
-
-            Transform patch = prefab.transform.Find("FrostPatch");
-            Assert.IsNotNull(patch, "FrostWispZoneVisual must have FrostPatch child");
-            var patchRenderer = patch.GetComponent<MeshRenderer>();
-            Assert.IsNotNull(patchRenderer);
-            Assert.IsNotNull(patchRenderer.sharedMaterial);
-            Assert.AreEqual("ProjectB/FrostZoneGround", patchRenderer.sharedMaterial.shader.name);
-            Assert.AreNotEqual("Universal Render Pipeline/Unlit", patchRenderer.sharedMaterial.shader.name);
-
-            foreach (MeshRenderer mr in prefab.GetComponentsInChildren<MeshRenderer>(true))
-            {
-                Assert.AreEqual(ShadowCastingMode.Off, mr.shadowCastingMode);
-                Assert.IsFalse(mr.receiveShadows);
-            }
-
+            using var groundFx = new GroundFxSystem(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH));
             var zoneGo = Track(new GameObject("TestFrostSlowZone"));
             var zone = zoneGo.AddComponent<FrostSlowZone>();
             var wispData = AssetDatabase.LoadAssetAtPath<FrostWispEnemyData>("Assets/_ScriptableObjects/Enemies/FrostWispData.asset");
@@ -207,9 +191,11 @@ namespace ProjectB.Tests.EditMode
                 wispData.zoneTickInterval,
                 null,
                 null,
-                patchRenderer.sharedMaterial,
                 null,
-                prefab);
+                groundFx,
+                GroundFxPalette.FrostDanger);
+            Assert.AreEqual(1, groundFx.ActiveCount);
+            Assert.IsNull(zone.GetComponentInChildren<Renderer>());
 
             // Warmup + Zero-GC check
             zone.TickZone(0.05f);

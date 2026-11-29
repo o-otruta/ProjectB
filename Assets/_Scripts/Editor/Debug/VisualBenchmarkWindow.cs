@@ -25,6 +25,7 @@ namespace ProjectB.EditorScripts
         public bool sceneBoss = true;
         public bool sceneSynergy = true;
         public bool sceneBarrels = true;
+        public bool sceneGroundFx;
         public bool landscape = true;
         public bool portrait = true;
         public string landscapeFovs = "50, 44, 40";
@@ -156,6 +157,7 @@ namespace ProjectB.EditorScripts
                 MeasureSeconds = Mathf.Max(1f, o.measureSeconds),
                 NaturalSettleSeconds = Mathf.Max(2f, o.naturalSettleSeconds),
                 CaptureScreenshots = o.captureScreenshots,
+                CaptureGroundFx = o.sceneGroundFx,
                 CaptureDamageNumberModes = o.captureDamageNumberModes,
                 OutputDirectory = o.ResolveOutputDirectory(),
                 Label = o.label,
@@ -252,6 +254,7 @@ namespace ProjectB.EditorScripts
             options.sceneBoss = EditorGUILayout.ToggleLeft("Boss", options.sceneBoss);
             options.sceneSynergy = EditorGUILayout.ToggleLeft("Synergies Lv 20 + Ultimate", options.sceneSynergy);
             options.sceneBarrels = EditorGUILayout.ToggleLeft("Barrels", options.sceneBarrels);
+            options.sceneGroundFx = EditorGUILayout.ToggleLeft("Ground FX Lv 1 / Lv 20 (radius x3)", options.sceneGroundFx);
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Variants", EditorStyles.boldLabel);

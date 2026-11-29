@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 
@@ -24,8 +25,7 @@ namespace ProjectB.Abilities
         private float currentSlowDuration;
 
         private float nextFireTime;
-        private float waveElapsed = -1f;
-        private Transform waveRingVisual;
+        private int waveHandle;
 
         public override void Initialize(AbilityData data)
         {
@@ -40,67 +40,9 @@ namespace ProjectB.Abilities
                 currentSlowDuration = HammerData.slowDuration;
             }
 
-            EnsureShockwaveVisual();
         }
 
-        private void EnsureShockwaveVisual()
-        {
-            if (waveRingVisual != null) return;
-
-            if (HammerData != null && HammerData.waveVisualPrefab != null)
-            {
-                var inst = Instantiate(HammerData.waveVisualPrefab, transform, false);
-                inst.name = "SeismicShockwave_Visual";
-                inst.transform.localPosition = Vector3.zero;
-                inst.transform.localRotation = Quaternion.identity;
-                inst.transform.localScale = Vector3.one;
-                waveRingVisual = inst.transform;
-                var renderers = inst.GetComponentsInChildren<MeshRenderer>(true);
-                for (int i = 0; i < renderers.Length; i++)
-                {
-                    if (renderers[i] != null)
-                    {
-                        renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        renderers[i].receiveShadows = false;
-                    }
-                }
-                waveRingVisual.gameObject.SetActive(false);
-                return;
-            }
-
-            var ringGo = new GameObject("SeismicShockwave_Visual");
-            ringGo.transform.SetParent(transform, false);
-            waveRingVisual = ringGo.transform;
-
-            const int segments = 12;
-            Material mat = HammerData != null ? HammerData.waveMaterial : null;
-            for (int i = 0; i < segments; i++)
-            {
-                float angle = (Mathf.PI * 2f / segments) * i;
-                var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                cube.name = $"WaveBlock_{i}";
-                cube.transform.SetParent(waveRingVisual, false);
-                cube.transform.localPosition = new Vector3(Mathf.Cos(angle), 0.14f, Mathf.Sin(angle));
-                cube.transform.localRotation = Quaternion.Euler(0f, -angle * Mathf.Rad2Deg, 0f);
-                cube.transform.localScale = new Vector3(0.24f, 0.24f, 0.52f);
-                var col = cube.GetComponent<Collider>();
-                if (col != null)
-                {
-                    if (Application.isPlaying) Destroy(col);
-                    else DestroyImmediate(col);
-                }
-
-                var mr = cube.GetComponent<MeshRenderer>();
-                if (mr != null)
-                {
-                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    mr.receiveShadows = false;
-                    if (mat != null) mr.sharedMaterial = mat;
-                }
-            }
-
-            waveRingVisual.gameObject.SetActive(false);
-        }
+        private void OnDisable() => groundFx?.Release(ref waveHandle);
 
         public override void ApplyModifier(ModifierType type, float value)
         {
@@ -194,28 +136,10 @@ namespace ProjectB.Abilities
         {
             if (Data == null || Time.deltaTime <= 0f) return;
 
-            UpdateShockwaveVisual();
-
             if (Time.time >= nextFireTime)
             {
                 TriggerSlam();
                 nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.8f);
-            }
-        }
-
-        private void UpdateShockwaveVisual()
-        {
-            if (waveElapsed < 0f || waveRingVisual == null) return;
-
-            waveElapsed += Time.deltaTime;
-            float t = Mathf.Clamp01(waveElapsed / WAVE_ANIM_DURATION);
-            float scale = Mathf.Lerp(0.35f, EffectiveRadius, 1f - (1f - t) * (1f - t));
-            waveRingVisual.localScale = new Vector3(scale, 1f - t * 0.55f, scale);
-
-            if (t >= 1f)
-            {
-                waveElapsed = -1f;
-                waveRingVisual.gameObject.SetActive(false);
             }
         }
 
@@ -251,12 +175,9 @@ namespace ProjectB.Abilities
                 }
             }
 
-            if (waveRingVisual != null)
-            {
-                waveRingVisual.gameObject.SetActive(true);
-                waveRingVisual.localScale = new Vector3(0.35f, 1f, 0.35f);
-                waveElapsed = 0f;
-            }
+            groundFx?.Release(ref waveHandle);
+            waveHandle = groundFx?.SpawnWave(transform.position, EffectiveRadius, GroundFxPalette.Earth,
+                WAVE_ANIM_DURATION, transform) ?? 0;
 
             eventBus?.Publish(new SeismicSlamEvent(transform.position, EffectiveRadius));
             return enemiesHit;

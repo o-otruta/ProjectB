@@ -192,11 +192,28 @@ ShaderVariantCollection:
         passType: 13
       - keywords: FOG_LINEAR
         passType: 13
+  - first: {fileID: 4800000, guid: cd0350d4cc0d6114b9da2d9bdf40074e, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
       - keywords: FOG_LINEAR INSTANCING_ON
         passType: 13
       - keywords: INSTANCING_ON
         passType: 13
-  - first: {fileID: 4800000, guid: cd0350d4cc0d6114b9da2d9bdf40074e, type: 3}
+  - first: {fileID: 4800000, guid: c1b144cdda65480da245f12f228ab82d, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 13
+  - first: {fileID: 4800000, guid: 2cc92aae8f129c043931f3c8ad6a89ea, type: 3}
+    second:
+      variants:
+      - keywords:
+        passType: 0
+  - first: {fileID: 4800000, guid: a6dd868aff0fdc743a7a4d25899fe68d, type: 3}
     second:
       variants:
       - keywords: 

@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Visuals;
 using UnityEngine.Pool;
 using Unity.Profiling;
 using UnityEngine.Rendering;
@@ -163,6 +164,9 @@ namespace ProjectB.Enemies
         internal uint SpawnGeneration { get; private set; }
         internal bool CastsRealShadow => IsBoss || isElite || isMiniBoss || (enemyData != null && enemyData.castRealShadow);
         protected ObstacleGrid MovementObstacleGrid => arenaGenerator != null ? arenaGenerator.ObstacleGrid : null;
+
+        protected GroundFxSystem groundFx;
+        public void SetGroundFx(GroundFxSystem system) => groundFx = system;
 
         internal void SetArenaGenerator(ArenaGenerator arena) => arenaGenerator = arena;
         private MaterialPropertyBlock propBlock;
