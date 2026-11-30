@@ -33,8 +33,8 @@ namespace ProjectB.Core
             if (framedBoss != null && !framedBoss.IsDead && cam != null)
             {
                 Bounds bounds = GetFramingBounds(framedBoss);
-                desired = RequiredPullback(cam, target.position, offset.magnitude, CachedAspect, bounds,
-                    CalculateOrthoSize(CachedAspect, ResolveConfig()), encounterConfig.viewportPadding);
+                desired = RequiredPullback(cam, target.position, EffectiveOffset.magnitude, CachedAspect, bounds,
+                    CalculateOrthoSize(CachedAspect, ResolveConfig()), encounterConfig.viewportPadding, CachedFrameShift);
                 if (introPullback) desired = Mathf.Max(desired, encounterConfig.introPullback);
             }
 
@@ -50,7 +50,10 @@ namespace ProjectB.Core
             }
 
             if (cam != null && cam.orthographic)
+            {
                 cam.orthographicSize = CalculateOrthoSize(CachedAspect, ResolveConfig()) * (1f + currentPullback);
+                ApplyFrameShift(cam, CachedFrameShift);
+            }
         }
 
         internal Bounds GetFramingBounds(BossBase boss)
@@ -61,7 +64,7 @@ namespace ProjectB.Core
         }
 
         internal static float RequiredPullback(Camera camera, Vector3 hero, float distance, float aspect,
-            Bounds bounds, float orthoSize, float padding)
+            Bounds bounds, float orthoSize, float padding, float frameShift = 0f)
         {
             if (distance <= 0f) return 0f;
             Transform view = camera.transform;
@@ -72,20 +75,25 @@ namespace ProjectB.Core
             {
                 float xScale = (Mathf.Abs(Vector3.Dot(view.right, center)) + Extent(view.right, extents)) /
                     (orthoSize * aspect * usable);
-                float yScale = (Mathf.Abs(Vector3.Dot(view.up, center)) + Extent(view.up, extents)) /
-                    (orthoSize * usable);
+                // Off-axis frame: the hero sits frameShift half-heights below center, so the top edge is closer.
+                float yUp = Vector3.Dot(view.up, center);
+                float yExtent = Extent(view.up, extents);
+                float yScale = Mathf.Max((yUp + yExtent) / (orthoSize * usable * (1f + frameShift)),
+                    (yExtent - yUp) / (orthoSize * usable * (1f - frameShift)));
                 return Mathf.Max(xScale, yScale) - 1f;
             }
 
             float slopeY = usable * Mathf.Tan(camera.fieldOfView * 0.5f * Mathf.Deg2Rad);
             float slopeX = slopeY * aspect;
+            float slopeTop = slopeY * (1f + frameShift);
+            float slopeBottom = slopeY * (1f - frameShift);
             Vector3 towardCamera = -view.forward;
             float horizontal = Mathf.Max(
                 PlaneExtent(towardCamera + view.right / slopeX, center, extents),
                 PlaneExtent(towardCamera - view.right / slopeX, center, extents));
             float vertical = Mathf.Max(
-                PlaneExtent(towardCamera + view.up / slopeY, center, extents),
-                PlaneExtent(towardCamera - view.up / slopeY, center, extents));
+                PlaneExtent(towardCamera + view.up / slopeTop, center, extents),
+                PlaneExtent(towardCamera - view.up / slopeBottom, center, extents));
             return Mathf.Max(horizontal, vertical) / distance - 1f;
         }
 

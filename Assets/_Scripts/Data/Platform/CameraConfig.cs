@@ -38,6 +38,24 @@ namespace ProjectB.Data.Platform
 
         [Min(1f)] public float shortSideOrthoSize = 5f;
 
+        [Header("Lens (19.7.4)")]
+        [Tooltip("Actual FOV = framing FOV (shortSideFov / landscapeShortSideFov) x this scale; the camera backs off so the hero's surroundings keep the same size. Below 1 flattens perspective: a 59-degree camera stops seeing twice as far up as down.")]
+        [Range(0.3f, 1f)] public float lensFovScale = 0.65f;
+        [Tooltip("Near clip plane (m). The camera hangs 30+ m above the arena, so a far near plane is safe and lets the single shadow cascade cover only the visible slice.")]
+        [Min(0.1f)] public float nearClipPlane = 12f;
+
+        [Header("Frame Shift (19.7.4)")]
+        [Tooltip("Off-axis vertical frustum shift in half-heights; negative moves the hero up the screen. Off (0) by the author's call: the hero stays centered.")]
+        [Range(-0.6f, 0.6f)] public float portraitFrameShift = 0f;
+        [Range(-0.6f, 0.6f)] public float landscapeFrameShift = 0f;
+
+        [Header("Look-Ahead (19.7.4)")]
+        [Tooltip("Meters the camera leads in the hero's movement direction at full speed.")]
+        [Min(0f)] public float leadDistance = 0.6f;
+        [Tooltip("Hero speed (m/s) that gives the full lead.")]
+        [Min(0.1f)] public float leadFullSpeed = 4.5f;
+        [Min(0.01f)] public float leadSmoothTime = 0.35f;
+
         [Header("Off-Screen Frustum Spawn Ring")]
         [Tooltip("Extra world-space meters outside the projected camera ground frustum.")]
         [Min(0.5f)] public float spawnMargin = 2.5f;

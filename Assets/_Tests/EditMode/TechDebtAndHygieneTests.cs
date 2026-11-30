@@ -204,7 +204,8 @@ namespace ProjectB.Tests.EditMode
             var pcRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/PC_RPAsset.asset");
             Assert.IsNotNull(mobileRp);
             Assert.IsNotNull(pcRp);
-            Assert.AreEqual(30f, mobileRp.shadowDistance, 0.01f);
+            // 19.7.4: was 30 m; the narrow-lens camera sits ~38 m from the hero, so the far screen edge is ~48 m deep.
+            Assert.That(mobileRp.shadowDistance, Is.InRange(50f, 60f));
 
             var mobileSo = new SerializedObject(mobileRp);
             var pcSo = new SerializedObject(pcRp);

@@ -205,16 +205,16 @@ namespace ProjectB.Tests.EditMode
             bounds.Expand(config.framingPadding * 2f);
             // Place the padded box where it needs ten percent more horizontal room.
             float slope = Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f) * aspect * (1f - 2f * config.viewportPadding);
-            float x = (framing.offset.magnitude * 1.1f + Vector3.Dot(camera.transform.forward, bounds.center)
+            float x = (framing.EffectiveOffset.magnitude * 1.1f + Vector3.Dot(camera.transform.forward, bounds.center)
                 - Mathf.Abs(camera.transform.forward.y) * bounds.extents.y
                 - Mathf.Abs(camera.transform.forward.z) * bounds.extents.z) * slope - bounds.extents.x;
             boss.transform.position = Vector3.right * x;
             for (int i = 0; i < 120; i++) stepFraming(1f / 60f);
             float scale = 1f + (float)readPullback.GetValue(framing);
             Assert.That(scale, Is.EqualTo(1.1f).Within(0.001f));
-            camera.transform.position = framing.offset * scale;
+            camera.transform.position = framing.EffectiveOffset * scale;
             Assert.That(camera.WorldToViewportPoint(boss.EncounterBounds.center).x, Is.InRange(0f, 1f));
-            camera.transform.position = framing.offset * (1f + config.maxPullback);
+            camera.transform.position = framing.EffectiveOffset * (1f + config.maxPullback);
             for (int i = 0; i < 72; i++)
             {
                 float angle = i * Mathf.PI * 2f / 72f;
@@ -298,8 +298,8 @@ namespace ProjectB.Tests.EditMode
         private void SetAspect(float aspect)
         {
             camera.aspect = aspect;
-            camera.transform.SetPositionAndRotation(framing.offset, Quaternion.LookRotation(-framing.offset));
             framing.RefreshForAspect(aspect, force: true);
+            camera.transform.SetPositionAndRotation(framing.EffectiveOffset, Quaternion.LookRotation(-framing.offset));
         }
 
         private T Create<T>(T obj) where T : Object

@@ -68,8 +68,10 @@ namespace ProjectB.Visuals
             RenderSettings.fog = preset.fog;
             RenderSettings.fogMode = FogMode.Linear;
             RenderSettings.fogColor = preset.fogColor;
-            RenderSettings.fogStartDistance = preset.fogStart;
-            RenderSettings.fogEndDistance = preset.fogEnd;
+            // Preset fog distances are hero-relative; the lens may have backed the camera off (19.7.4).
+            float fogBias = ProjectB.Core.CameraController.Active != null ? ProjectB.Core.CameraController.Active.FogDistanceBias : 0f;
+            RenderSettings.fogStartDistance = preset.fogStart + fogBias;
+            RenderSettings.fogEndDistance = preset.fogEnd + fogBias;
 
             ApplyGround(preset);
 

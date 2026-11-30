@@ -56,10 +56,31 @@ namespace ProjectB.Core
         public float DefaultOrthoSize => defaultOrthoSize;
         public float DefaultFOV => defaultFOV;
         public float CachedAspect { get; private set; }
+        private Vector3 leadOffset;
+        private Vector3 leadVelocity;
+        private Vector3 lastLeadTargetPosition;
+        private bool hasLeadSample;
         public float CachedFrustumMaxRadius { get; private set; }
         public float CachedSpawnRadiusMin { get; private set; }
         public float CachedSpawnRadiusMax { get; private set; }
         public float CachedLeashSpawnRadiusMax { get; private set; }
+        /// <summary>Sprint 19.7.4: off-axis vertical frustum shift in half-heights (negative = less ground above the hero).</summary>
+        public float CachedFrameShift { get; private set; }
+        /// <summary>Sprint 19.7.4: how far the lens backs the camera off to keep the framing with a narrower FOV.</summary>
+        public float DistanceScale { get; private set; } = 1f;
+        /// <summary>Camera offset from the hero actually used (base offset x <see cref="DistanceScale"/>).</summary>
+        public Vector3 EffectiveOffset => offset * DistanceScale;
+        /// <summary>Meters the camera moved back from the base offset; linear fog distances add this to stay hero-relative.</summary>
+        public float FogDistanceBias
+        {
+            get
+            {
+                if (!hasCachedFrustum) RefreshForAspect(ResolveCurrentAspect(), force: true);
+                return (DistanceScale - 1f) * offset.magnitude;
+            }
+        }
+        /// <summary>The gameplay camera, for systems outside the run scope (fog of lighting presets and mutators).</summary>
+        public static CameraController Active { get; private set; }
         public int FrustumCacheVersion { get; private set; }
         public CameraConfig Config => ResolveConfig();
 
@@ -166,6 +187,7 @@ namespace ProjectB.Core
         private void OnEnable()
         {
             EnsureCameraCached();
+            if (Application.isPlaying) Active = this;
             if (layoutModeService == null && Application.isPlaying)
             {
                 RootServices.TryResolve(out layoutModeService);
@@ -179,6 +201,7 @@ namespace ProjectB.Core
 
         private void OnDisable()
         {
+            if (Active == this) Active = null;
             RemoveShake();
             trauma = 0f;
             UnsubscribeLayoutEvents();
@@ -209,7 +232,8 @@ namespace ProjectB.Core
             if (target == null) return;
 
             UpdateBossFraming(Time.unscaledDeltaTime);
-            Vector3 targetPosition = target.position + offset * (1f + currentPullback);
+            UpdateLead(Time.deltaTime);
+            Vector3 targetPosition = target.position + leadOffset + EffectiveOffset * (1f + currentPullback);
             if (smoothTime > 0f)
             {
                 transform.position = Vector3.SmoothDamp(transform.position, targetPosition, ref velocity, smoothTime);
@@ -258,12 +282,19 @@ namespace ProjectB.Core
                 if (cam.orthographic)
                 {
                     cam.orthographicSize = CalculateOrthoSize(aspect, cfg) * (1f + currentPullback);
+                    DistanceScale = 1f;
                 }
                 else
                 {
-                    cam.fieldOfView = CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
+                    float framingFov = CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
+                    float lensFov = framingFov * Mathf.Clamp(cfg.lensFovScale, 0.3f, 1f);
+                    cam.fieldOfView = lensFov;
+                    DistanceScale = Mathf.Tan(framingFov * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(lensFov * 0.5f * Mathf.Deg2Rad);
+                    cam.nearClipPlane = Mathf.Clamp(cfg.nearClipPlane, 0.1f, offset.magnitude * DistanceScale * 0.5f);
                 }
             }
+            CachedFrameShift = ResolveFrameShift(aspect, cfg);
+            ApplyFrameShift(cam, CachedFrameShift);
 
             Quaternion viewRot = offset != Vector3.zero ? Quaternion.LookRotation(-offset) :
                 hasShakeOffset ? unshakenRotation : transform.rotation;
@@ -272,7 +303,7 @@ namespace ProjectB.Core
             float orthoSize = CalculateOrthoSize(aspect, cfg);
 
             ComputeGroundFrustumQuad(
-                offset,
+                EffectiveOffset,
                 viewRot,
                 vFov,
                 aspect,
@@ -281,13 +312,17 @@ namespace ProjectB.Core
                 frustumCornersXZ,
                 frustumEdgeNormals,
                 frustumEdgeDists,
-                out float maxCornerRad);
+                out float maxCornerRad,
+                CachedFrameShift);
 
             float maxScale = 1f + MaxBossPullback;
             float spawnScale = reserveBossSpawnBounds ? maxScale : 1f;
             // A dolly along the optical axis scales the ground quad around the hero.
+            // The look-ahead slides the view up to leadDistance off the hero; widen the hero-relative quad by it.
+            float lead = cfg.leadDistance;
             for (int i = 0; i < frustumEdgeDists.Length; i++)
-                frustumEdgeDists[i] *= spawnScale;
+                frustumEdgeDists[i] = frustumEdgeDists[i] * spawnScale + lead;
+            maxCornerRad += lead;
             CachedFrustumMaxRadius = maxCornerRad * spawnScale;
             CachedSpawnRadiusMin = CachedFrustumMaxRadius + cfg.spawnMargin;
             CachedSpawnRadiusMax = CachedSpawnRadiusMin + cfg.spawnBandWidth;
@@ -421,9 +456,12 @@ namespace ProjectB.Core
             Vector2[] outCornersXZ,
             Vector2[] outEdgeNormals,
             float[] outEdgeDists,
-            out float maxCornerRadius)
+            out float maxCornerRadius,
+            float verticalShift = 0f)
         {
             if (aspect <= 0.01f) aspect = 9f / 16f;
+            float topScale = 1f + verticalShift;
+            float bottomScale = 1f - verticalShift;
 
             Vector3 fwd = cameraRotation * Vector3.forward;
             Vector3 right = cameraRotation * Vector3.right;
@@ -433,19 +471,19 @@ namespace ProjectB.Core
             {
                 float halfH = Mathf.Max(0.5f, orthoSize);
                 float halfW = halfH * aspect;
-                outCornersXZ[0] = IntersectGround(cameraOffset - right * halfW - up * halfH, fwd);
-                outCornersXZ[1] = IntersectGround(cameraOffset + right * halfW - up * halfH, fwd);
-                outCornersXZ[2] = IntersectGround(cameraOffset + right * halfW + up * halfH, fwd);
-                outCornersXZ[3] = IntersectGround(cameraOffset - right * halfW + up * halfH, fwd);
+                outCornersXZ[0] = IntersectGround(cameraOffset - right * halfW - up * (halfH * bottomScale), fwd);
+                outCornersXZ[1] = IntersectGround(cameraOffset + right * halfW - up * (halfH * bottomScale), fwd);
+                outCornersXZ[2] = IntersectGround(cameraOffset + right * halfW + up * (halfH * topScale), fwd);
+                outCornersXZ[3] = IntersectGround(cameraOffset - right * halfW + up * (halfH * topScale), fwd);
             }
             else
             {
                 float halfH = Mathf.Tan(Mathf.Clamp(verticalFovDeg, 5f, 140f) * 0.5f * Mathf.Deg2Rad);
                 float halfW = halfH * aspect;
-                outCornersXZ[0] = IntersectGround(cameraOffset, (fwd - right * halfW - up * halfH).normalized);
-                outCornersXZ[1] = IntersectGround(cameraOffset, (fwd + right * halfW - up * halfH).normalized);
-                outCornersXZ[2] = IntersectGround(cameraOffset, (fwd + right * halfW + up * halfH).normalized);
-                outCornersXZ[3] = IntersectGround(cameraOffset, (fwd - right * halfW + up * halfH).normalized);
+                outCornersXZ[0] = IntersectGround(cameraOffset, (fwd - right * halfW - up * (halfH * bottomScale)).normalized);
+                outCornersXZ[1] = IntersectGround(cameraOffset, (fwd + right * halfW - up * (halfH * bottomScale)).normalized);
+                outCornersXZ[2] = IntersectGround(cameraOffset, (fwd + right * halfW + up * (halfH * topScale)).normalized);
+                outCornersXZ[3] = IntersectGround(cameraOffset, (fwd - right * halfW + up * (halfH * topScale)).normalized);
             }
 
             Vector2 centroid = Vector2.zero;
@@ -483,6 +521,49 @@ namespace ProjectB.Core
                 outEdgeNormals[i] = n;
                 outEdgeDists[i] = Vector2.Dot(n, a);
             }
+        }
+
+        public static float ResolveFrameShift(float aspect, CameraConfig config)
+        {
+            if (config == null) return 0f;
+            return aspect < 1f ? config.portraitFrameShift : config.landscapeFrameShift;
+        }
+
+        /// <summary>
+        /// Off-axis projection: the frustum keeps its angle and FOV but slides vertically, so the hero sits off
+        /// screen center. Same effect as a physical lens shift, without switching the camera to physical mode.
+        /// </summary>
+        public static void ApplyFrameShift(Camera camera, float shift)
+        {
+            if (camera == null) return;
+            camera.ResetProjectionMatrix();
+            if (Mathf.Abs(shift) < 1e-4f) return;
+            Matrix4x4 projection = camera.projectionMatrix;
+            if (camera.orthographic) projection[1, 3] = -shift;
+            else projection[1, 2] = shift;
+            camera.projectionMatrix = projection;
+        }
+
+        private void UpdateLead(float deltaTime)
+        {
+            Vector3 position = target.position;
+            if (!hasLeadSample || deltaTime <= 0f)
+            {
+                hasLeadSample = deltaTime > 0f || hasLeadSample;
+                lastLeadTargetPosition = position;
+                return;
+            }
+
+            CameraConfig cfg = ResolveConfig();
+            Vector3 velocity = (position - lastLeadTargetPosition) / deltaTime;
+            lastLeadTargetPosition = position;
+            velocity.y = 0f;
+            float speed = velocity.magnitude;
+            // Teleports and respawns read as huge speeds: ignore them instead of whipping the camera.
+            Vector3 desired = speed > 0.01f && speed < cfg.leadFullSpeed * 6f
+                ? velocity / speed * (cfg.leadDistance * Mathf.Clamp01(speed / cfg.leadFullSpeed))
+                : (speed >= cfg.leadFullSpeed * 6f ? leadOffset : Vector3.zero);
+            leadOffset = Vector3.SmoothDamp(leadOffset, desired, ref leadVelocity, cfg.leadSmoothTime, Mathf.Infinity, deltaTime);
         }
 
         private static Vector2 IntersectGround(Vector3 rayOrigin, Vector3 rayDir)

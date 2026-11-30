@@ -1129,15 +1129,17 @@ namespace ProjectB.Enemies
             {
                 RenderSettings.fog = true;
                 RenderSettings.fogMode = FogMode.Linear;
-                float defaultStart = Mathf.Max(lastFogVisualMutator.fogEndDistance * 2.5f, 45f);
-                float defaultEnd = Mathf.Max(lastFogVisualMutator.fogEndDistance * 3.5f, 75f);
+                // Mutator fog distances are hero-relative; add how far the lens backed the camera off (19.7.4).
+                float fogBias = CameraController.Active != null ? CameraController.Active.FogDistanceBias : 0f;
+                float defaultStart = Mathf.Max(lastFogVisualMutator.fogEndDistance * 2.5f, 45f) + fogBias;
+                float defaultEnd = Mathf.Max(lastFogVisualMutator.fogEndDistance * 3.5f, 75f) + fogBias;
                 bool hasVisibleBaseFog = hasCapturedFogBase && originalFogEnabled && originalFogEndDistance < 200f;
                 Color baseColor = hasVisibleBaseFog ? originalFogColor : lastFogVisualMutator.fogColor;
                 float baseStart = hasVisibleBaseFog ? originalFogStartDistance : defaultStart;
                 float baseEnd = hasVisibleBaseFog ? originalFogEndDistance : defaultEnd;
                 RenderSettings.fogColor = Color.Lerp(baseColor, lastFogVisualMutator.fogColor, fogBlend);
-                RenderSettings.fogStartDistance = Mathf.Lerp(baseStart, Mathf.Max(1f, lastFogVisualMutator.fogStartDistance), fogBlend);
-                RenderSettings.fogEndDistance = Mathf.Lerp(baseEnd, Mathf.Max(lastFogVisualMutator.fogStartDistance + 1f, lastFogVisualMutator.fogEndDistance), fogBlend);
+                RenderSettings.fogStartDistance = Mathf.Lerp(baseStart, Mathf.Max(1f, lastFogVisualMutator.fogStartDistance) + fogBias, fogBlend);
+                RenderSettings.fogEndDistance = Mathf.Lerp(baseEnd, Mathf.Max(lastFogVisualMutator.fogStartDistance + 1f, lastFogVisualMutator.fogEndDistance) + fogBias, fogBlend);
             }
             else if (!wantFog && fogBlend <= 0.001f)
             {

@@ -1065,6 +1065,7 @@ namespace ProjectB.Tests.EditMode
             cam.aspect = aspect;
 
             camCfg.landscapeShortSideFov = 40f;
+            camCfg.lensFovScale = 1f; // 19.7.4 lens off: this test is about the spawn ring following the FOV
             ctrl.BindServices(null, camCfg);
             ctrl.RefreshForAspect(aspect, force: true);
             Assert.AreEqual(40f, cam.fieldOfView, 0.05f);
@@ -1757,7 +1758,9 @@ namespace ProjectB.Tests.EditMode
             var webRp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/Settings/Web_RPAsset.asset");
             Assert.IsNotNull(webRp, "Web_RPAsset missing");
             Assert.AreEqual(1, webRp.msaaSampleCount, "MSAA must be disabled on Web");
-            Assert.LessOrEqual(webRp.shadowDistance, 25f);
+            // 19.7.4: the narrow lens backs the camera off to ~38 m, so shadows must reach the far screen edge
+            // (~48 m depth + boss pullback); the near clip plane keeps the single cascade on the visible slice.
+            Assert.That(webRp.shadowDistance, Is.InRange(50f, 60f));
 
             int webQualityIdx = Array.IndexOf(QualitySettings.names, "Web");
             Assert.GreaterOrEqual(webQualityIdx, 0, "Quality level 'Web' missing");

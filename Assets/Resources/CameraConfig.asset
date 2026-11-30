@@ -19,6 +19,13 @@ MonoBehaviour:
   minVerticalFov: 22
   maxVerticalFov: 80
   shortSideOrthoSize: 5
+  lensFovScale: 0.65
+  nearClipPlane: 12
+  portraitFrameShift: 0
+  landscapeFrameShift: 0
+  leadDistance: 0.6
+  leadFullSpeed: 4.5
+  leadSmoothTime: 0.35
   spawnMargin: 2.5
   spawnBandWidth: 4.5
   leashMargin: 10
