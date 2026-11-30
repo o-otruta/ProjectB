@@ -34,6 +34,15 @@ namespace ProjectB.Data
         [Min(0f)] public float EnemyBlobRadiusMultiplier = 1.45f;
         [Min(0f)] public float EnemyBlobGroundOffset = 0.025f;
 
+        [Header("Ground Occlusion (19.7.2)")]
+        [Tooltip("Texels across the whole arena for the prop-base darkening map.")]
+        [Min(16)] public int GroundOcclusionResolution = 512;
+        [Range(0f, 1f)] public float GroundOcclusionDarkest = 0.55f;
+        [Tooltip("Fraction of the obstacle clearance radius that is fully darkened.")]
+        [Range(0f, 2f)] public float GroundOcclusionInner = 0.45f;
+        [Tooltip("Multiple of the clearance radius where the darkening has faded out.")]
+        [Range(0.5f, 4f)] public float GroundOcclusionOuter = 1.35f;
+
         [Header("Obstacle Placement")]
         [Min(0f)]
         [Tooltip("Extra radial clearance around each obstacle collider to prevent overlaps")]

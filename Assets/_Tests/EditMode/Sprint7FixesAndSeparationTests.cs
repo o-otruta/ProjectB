@@ -805,14 +805,14 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(report.Contains("Wave  75"));
             Assert.IsTrue(report.Contains("Wave 100"));
 
-            // Hygiene 1: ProjectB_PostFX clean (only Bloom, Vignette, ColorAdjustments)
+            // Hygiene 1: ProjectB_PostFX clean (only Bloom, Vignette, ColorAdjustments, Tonemapping — 19.7.1 Neutral)
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/ProjectB_PostFX.asset");
             Assert.IsNotNull(profile);
             // ProjectB_PostFX is the URP Default Volume Profile, so URP 17 auto-populates it on build with every
             // VolumeComponent at neutral default values. Only Bloom, Vignette and ColorAdjustments may have a visible effect.
             foreach (VolumeComponent component in profile.components)
             {
-                if (component is Bloom || component is Vignette || component is ColorAdjustments)
+                if (component is Bloom || component is Vignette || component is ColorAdjustments || component is Tonemapping)
                 {
                     Assert.IsTrue(((IPostProcessComponent)component).IsActive(), $"ProjectB_PostFX: {component.GetType().Name} must stay active");
                 }
@@ -841,7 +841,7 @@ namespace ProjectB.Tests.EditMode
                 }
                 else if (component is IPostProcessComponent postFx)
                 {
-                    Assert.IsFalse(postFx.IsActive(), $"ProjectB_PostFX: only Bloom, Vignette, ColorAdjustments may be active, found {component.GetType().Name}");
+                    Assert.IsFalse(postFx.IsActive(), $"ProjectB_PostFX: only Bloom, Vignette, ColorAdjustments, Tonemapping may be active, found {component.GetType().Name}");
                 }
             }
             Assert.IsTrue(profile.TryGet<Bloom>(out _));

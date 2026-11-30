@@ -69,6 +69,7 @@ namespace ProjectB.Core.Benchmark
         private HeroUltimate heroUltimate;
         private CameraController cameraController;
         private BossEncounter bossEncounter;
+        private LightingPresetService lighting;
         private DebugCheatMenu cheatMenu;
         private CardSelectionUI cardSelection;
         private VfxFeedbackManager vfx;
@@ -297,6 +298,7 @@ namespace ProjectB.Core.Benchmark
             IsRunning = false;
             if (bossEncounter != null) bossEncounter.SuppressIntro = false;
             bossEncounter = null;
+            lighting = null;
             if (cameraController != null) cameraController.SetLandscapeFovOverride(0f);
             if (previousDamageNumberMode.HasValue)
             {
@@ -409,6 +411,7 @@ namespace ProjectB.Core.Benchmark
                         var scope = FindAnyObjectByType<GameLifetimeScope>();
                         if (scope != null && scope.Container.TryResolve(out bossEncounter))
                             bossEncounter.SuppressIntro = settings.SuppressBossIntro;
+                        if (scope != null) scope.Container.TryResolve(out lighting);
                         yield break;
                     }
                 }
@@ -905,6 +908,15 @@ namespace ProjectB.Core.Benchmark
                 Maintain();
                 yield return null;
             }
+#if UNITY_EDITOR
+            // A preset switch (e.g. fog on) asks for new shader variants; the Editor draws them with a cyan
+            // placeholder until async compilation ends, which would land in the capture.
+            while (UnityEditor.ShaderUtil.anythingCompiling && Time.realtimeSinceStartup - realStart < 20f)
+            {
+                Maintain();
+                yield return null;
+            }
+#endif
         }
 
         private IEnumerator Capture(VisualBenchmarkPass pass, VisualBenchmarkScene scene)
@@ -935,6 +947,21 @@ namespace ProjectB.Core.Benchmark
                     TakeShot(pass, scene, VisualBenchmarkSettings.DamageModeFolder(pass, modes[m]));
                 }
                 ProjectB.Visuals.DamageNumberSettings.Current.SetMode(settings.MeasureDamageNumberMode, persist: false);
+            }
+
+            if (settings.CaptureLightingPresets && lighting != null && lighting.Count > 1 && !pass.GroundFxOnly)
+            {
+                // Sprint 19.7 (D3): one shot per lighting preset at the default (first) FOV.
+                if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(pass.Fovs[0]);
+                int measured = lighting.CurrentIndex;
+                for (int i = 0; i < lighting.Count; i++)
+                {
+                    lighting.Apply(i);
+                    yield return WaitCleanFrames();
+                    yield return new WaitForEndOfFrame();
+                    TakeShot(pass, scene, VisualBenchmarkSettings.LightingFolder(pass, lighting.Current.id));
+                }
+                lighting.Apply(measured);
             }
 
             if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(0f);

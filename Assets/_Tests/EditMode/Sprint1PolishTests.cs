@@ -363,16 +363,10 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void FloorMat_LaserTurret_Slime_DefaultVolume_AndManifest_ArePolished()
         {
-            // 1. FloorMat + FloorGrid
-            var floorTex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Materials/FloorGrid.png");
+            // 1. FloorMat — voxel ground shader since 19.7.2 (FloorGrid.png retired)
             var floorMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/FloorMat.mat");
-            Assert.IsNotNull(floorTex);
             Assert.IsNotNull(floorMat);
-            Assert.AreEqual(FilterMode.Point, floorTex.filterMode);
-            Assert.AreSame(floorTex, floorMat.GetTexture("_BaseMap"));
-            Assert.AreEqual(new Vector2(125f, 125f), floorMat.GetTextureScale("_BaseMap"));
-            Assert.AreEqual(Color.white, floorMat.GetColor("_BaseColor"));
-            Assert.IsTrue(floorMat.enableInstancing);
+            Assert.AreEqual("ProjectB/ArenaGround", floorMat.shader.name);
 
             // 2. LaserTurret shared instanced material
             var turretPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/LaserTurret.prefab");

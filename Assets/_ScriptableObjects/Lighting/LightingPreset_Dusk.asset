@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c3ff438dac5ac204b8207ef66c18ddf7, type: 3}
+  m_Name: LightingPreset_Dusk
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Visuals.LightingPreset
+  id: dusk
+  sunColor: {r: 1, g: 0.82, b: 0.62, a: 1}
+  sunIntensity: 1.3
+  sunEuler: {x: 38, y: -55, z: 0}
+  shadowStrength: 0.95
+  ambientSky: {r: 0.38, g: 0.42, b: 0.72, a: 1}
+  ambientEquator: {r: 0.26, g: 0.28, b: 0.46, a: 1}
+  ambientGround: {r: 0.14, g: 0.13, b: 0.19, a: 1}
+  fog: 1
+  fogColor: {r: 0.2, g: 0.19, b: 0.34, a: 1}
+  fogStart: 34
+  fogEnd: 95
+  groundBase: {r: 0.27, g: 0.42, b: 0.31, a: 1}
+  groundLight: {r: 0.33, g: 0.48, b: 0.35, a: 1}
+  groundDark: {r: 0.21, g: 0.35, b: 0.27, a: 1}
+  groundPatch: {r: 0.26, g: 0.32, b: 0.38, a: 1}
+  groundPath: {r: 0.36, g: 0.37, b: 0.33, a: 1}
+  grading: {fileID: 11400000, guid: ee63f0b10c03f4d4a992ce3e91c65e11, type: 2}

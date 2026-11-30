@@ -21,8 +21,6 @@ namespace ProjectB.EditorScripts
         private const int UPSCALE = 4;
         private const int ICON_SIZE = GRID_SIZE * UPSCALE; // 64x64
         private const string ICON_OUTPUT_DIR = "Assets/_UI/Icons/Generated";
-        private const string FLOOR_TEX_PATH = "Assets/_Materials/FloorGrid.png";
-        private const string FLOOR_MAT_PATH = "Assets/_Materials/FloorMat.mat";
 
         private static readonly Color32 Transparent = new Color32(0, 0, 0, 0);
         private static readonly Color32 Outline = new Color32(18, 20, 28, 255);
@@ -290,97 +288,6 @@ namespace ProjectB.EditorScripts
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
             Debug.Log($"[VoxelIconGenerator] Generated {spriteCache.Count} voxel sprites and assigned icons to all ScriptableObjects.");
-        }
-
-        [MenuItem("ProjectB/Generators/Generate Floor Grid Texture")]
-        public static void GenerateFloorGridTexture()
-        {
-            const int size = 64;
-            const int half = 32;
-            var pixels = new Color32[size * size];
-
-            Color32 grassA = new Color32(72, 138, 62, 255);
-            Color32 grassALight = new Color32(82, 150, 70, 255);
-            Color32 grassADark = new Color32(64, 126, 55, 255);
-
-            Color32 grassB = new Color32(63, 124, 54, 255);
-            Color32 grassBLight = new Color32(72, 136, 62, 255);
-            Color32 grassBDark = new Color32(55, 112, 47, 255);
-
-            var rng = new System.Random(4207);
-
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    bool tileA = ((x / half) + (y / half)) % 2 == 0;
-                    int lx = x % half;
-                    int ly = y % half;
-                    bool isSeam = lx == 0 || ly == 0;
-
-                    Color32 baseCol = tileA ? grassA : grassB;
-                    if (isSeam)
-                    {
-                        baseCol = tileA ? grassADark : grassBDark;
-                    }
-                    else if (((x / 4) + (y / 4)) % 7 == 0 && rng.NextDouble() < 0.35)
-                    {
-                        baseCol = tileA ? grassALight : grassBLight;
-                    }
-                    else if (rng.NextDouble() < 0.08)
-                    {
-                        baseCol = tileA ? grassADark : grassBDark;
-                    }
-
-                    pixels[y * size + x] = baseCol;
-                }
-            }
-
-            var tex = new Texture2D(size, size, TextureFormat.RGBA32, mipChain: true);
-            tex.SetPixels32(pixels);
-            tex.Apply();
-
-            string fullPath = Path.Combine(Directory.GetCurrentDirectory(), FLOOR_TEX_PATH);
-            Directory.CreateDirectory(Path.GetDirectoryName(fullPath));
-            File.WriteAllBytes(fullPath, tex.EncodeToPNG());
-            UnityEngine.Object.DestroyImmediate(tex);
-
-            AssetDatabase.ImportAsset(FLOOR_TEX_PATH, ImportAssetOptions.ForceUpdate);
-            var importer = AssetImporter.GetAtPath(FLOOR_TEX_PATH) as TextureImporter;
-            if (importer != null)
-            {
-                importer.textureType = TextureImporterType.Default;
-                importer.filterMode = FilterMode.Point;
-                importer.wrapMode = TextureWrapMode.Repeat;
-                importer.mipmapEnabled = true;
-                importer.anisoLevel = 4;
-                importer.sRGBTexture = true;
-                importer.textureCompression = TextureImporterCompression.Uncompressed;
-                importer.SaveAndReimport();
-            }
-
-            Texture2D floorTex = AssetDatabase.LoadAssetAtPath<Texture2D>(FLOOR_TEX_PATH);
-            Material floorMat = AssetDatabase.LoadAssetAtPath<Material>(FLOOR_MAT_PATH);
-            if (floorMat != null && floorTex != null)
-            {
-                floorMat.SetTexture("_BaseMap", floorTex);
-                floorMat.SetTextureScale("_BaseMap", new Vector2(125f, 125f));
-                if (floorMat.HasProperty("_MainTex"))
-                {
-                    floorMat.SetTexture("_MainTex", floorTex);
-                    floorMat.SetTextureScale("_MainTex", new Vector2(125f, 125f));
-                }
-                floorMat.SetColor("_BaseColor", Color.white);
-                if (floorMat.HasProperty("_Color"))
-                {
-                    floorMat.SetColor("_Color", Color.white);
-                }
-                floorMat.enableInstancing = true;
-                EditorUtility.SetDirty(floorMat);
-                AssetDatabase.SaveAssets();
-            }
-
-            Debug.Log("[VoxelIconGenerator] Generated FloorGrid.png and updated FloorMat.mat.");
         }
 
         private static Sprite GetOrCreateSprite(

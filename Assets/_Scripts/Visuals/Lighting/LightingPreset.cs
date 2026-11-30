@@ -1,0 +1,46 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace ProjectB.Visuals
+{
+    /// <summary>
+    /// Sprint 19.7 (D3): one arena look — key light, trilight ambient, fog and a grading profile layered over
+    /// the shared ProjectB_PostFX. Applied at run start by <see cref="LightingPresetService"/>.
+    /// </summary>
+    [CreateAssetMenu(fileName = "LightingPreset", menuName = "ProjectB/Visuals/Lighting Preset")]
+    public sealed class LightingPreset : ScriptableObject
+    {
+        [Tooltip("Short id for DEV labels and benchmark folders (\"day\", \"dusk\").")]
+        public string id = "day";
+
+        [Header("Key light")]
+        public Color sunColor = new(1f, 0.957f, 0.839f);
+        [Min(0f)] public float sunIntensity = 1f;
+        [Tooltip("Directional light rotation (pitch, yaw, roll).")]
+        public Vector3 sunEuler = new(50f, -30f, 0f);
+        [Range(0f, 1f)] public float shadowStrength = 1f;
+
+        [Header("Ambient (trilight)")]
+        public Color ambientSky = new(0.212f, 0.227f, 0.259f);
+        public Color ambientEquator = new(0.114f, 0.125f, 0.133f);
+        public Color ambientGround = new(0.047f, 0.043f, 0.035f);
+
+        [Header("Fog (linear)")]
+        public bool fog = true;
+        public Color fogColor = new(0.098f, 0.129f, 0.212f);
+        [Min(0f)] public float fogStart = 30f;
+        [Min(0f)] public float fogEnd = 90f;
+
+        [Header("Ground (ProjectB/ArenaGround)")]
+        public Color groundBase = new(0.40f, 0.56f, 0.29f);
+        public Color groundLight = new(0.47f, 0.63f, 0.33f);
+        public Color groundDark = new(0.32f, 0.48f, 0.24f);
+        [Tooltip("Low-frequency patches (moss, dry grass, stone).")]
+        public Color groundPatch = new(0.27f, 0.43f, 0.23f);
+        public Color groundPath = new(0.58f, 0.49f, 0.35f);
+
+        [Header("Grading")]
+        [Tooltip("Volume profile layered over ProjectB_PostFX (color adjustments, split toning, bloom tint).")]
+        public VolumeProfile grading;
+    }
+}

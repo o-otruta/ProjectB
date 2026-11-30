@@ -39,6 +39,7 @@ namespace ProjectB.Core
 
             RegisterResourceConfig<HitFeelConfig>(builder, HitFeelConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);
+            RegisterResourceConfig<LightingConfig>(builder, LightingConfig.ResourcePath);
 
             // Register Core Systems
             builder.Register<RunStatistics>(Lifetime.Scoped);
@@ -55,6 +56,7 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<LightingPresetService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<GroundMarkSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<DeathDebrisSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();

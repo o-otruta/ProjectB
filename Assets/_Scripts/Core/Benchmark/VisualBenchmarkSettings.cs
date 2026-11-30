@@ -69,6 +69,8 @@ namespace ProjectB.Core.Benchmark
         public float NaturalSettleSeconds = 12f;
         public bool CaptureScreenshots = true;
         public bool SuppressBossIntro = true;
+        /// <summary>Sprint 19.7 (D3): also capture every lighting preset at the first FOV, each into "{pass}_light_{id}".</summary>
+        public bool CaptureLightingPresets = true;
         public bool CaptureGroundFx;
         /// <summary>Sprint 19.3 (D5): also capture Full / Compact / Off at the first FOV, each into "{pass}_dmg_{mode}".</summary>
         public bool CaptureDamageNumberModes = true;
@@ -156,6 +158,9 @@ namespace ProjectB.Core.Benchmark
             }
             return passes;
         }
+
+        /// <summary>Folder of a lighting preset variant: "landscape_light_dusk".</summary>
+        public static string LightingFolder(VisualBenchmarkPass pass, string presetId) => pass.Label + "_light_" + presetId;
 
         /// <summary>Folder of a damage-number mode variant: "landscape_dmg_compact", "portrait_dmg_off".</summary>
         public static string DamageModeFolder(VisualBenchmarkPass pass, DamageNumberMode mode)

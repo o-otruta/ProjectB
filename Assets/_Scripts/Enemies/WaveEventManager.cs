@@ -1028,6 +1028,19 @@ namespace ProjectB.Enemies
             CaptureLightBaseIfNeeded();
         }
 
+        /// <summary>
+        /// Sprint 19.7: a lighting preset was applied — Blood Moon and fog mutators blend over this base.
+        /// Call after the preset has written RenderSettings fog, so the fog base is taken from it too.
+        /// </summary>
+        public void SetAtmosphereBase(Color lightColor, float lightIntensity)
+        {
+            originalLightColor = lightColor;
+            originalLightIntensity = lightIntensity;
+            hasCapturedLightBase = true;
+            hasCapturedFogBase = false;
+            CaptureFogBaseIfNeeded();
+        }
+
         private void CaptureLightBaseIfNeeded()
         {
             if (arenaDirectionalLight != null && !hasCapturedLightBase)

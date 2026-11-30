@@ -40,6 +40,9 @@ namespace ProjectB.Arena
 
         private readonly List<ExplosiveBarrel> _spawnedBarrels = new List<ExplosiveBarrel>();
         private readonly List<GameObject> _spawnedObstacles = new List<GameObject>();
+        private readonly List<Vector3> _obstacleFootprints = new List<Vector3>();
+        private readonly List<float> _obstacleFootprintRadii = new List<float>();
+        private Texture2D _groundOcclusion;
         private Transform _interactablesContainer;
         private bool _isSubscribed;
 
@@ -167,8 +170,27 @@ namespace ProjectB.Arena
             GenerateObstacles();
             ObstacleGrid = ObstacleGrid.Bake(_config.ArenaSize, _config.EnemyObstacleCellSize,
                 _config.EnemyObstacleClearance, _spawnedObstacles, LayerMask.GetMask("Obstacles"));
+            BakeGroundOcclusion();
             GenerateDecorations();
             GenerateInteractables();
+        }
+
+        private void BakeGroundOcclusion()
+        {
+            ReleaseGroundOcclusion();
+            _groundOcclusion = GroundOcclusionMap.Bake(_config.ArenaSize, _obstacleFootprints, _obstacleFootprintRadii,
+                _config.GroundOcclusionResolution, _config.GroundOcclusionDarkest,
+                _config.GroundOcclusionInner, _config.GroundOcclusionOuter);
+            GroundOcclusionMap.Bind(_groundOcclusion, _config.ArenaSize);
+        }
+
+        private void ReleaseGroundOcclusion()
+        {
+            if (_groundOcclusion == null) return;
+            GroundOcclusionMap.Unbind();
+            if (Application.isPlaying) Destroy(_groundOcclusion);
+            else DestroyImmediate(_groundOcclusion);
+            _groundOcclusion = null;
         }
 
         public void ClearArena()
@@ -176,6 +198,8 @@ namespace ProjectB.Arena
             ObstacleGrid = null;
             _spawnedBarrels.Clear();
             _spawnedObstacles.Clear();
+            _obstacleFootprints.Clear();
+            _obstacleFootprintRadii.Clear();
             ActiveShrine = null;
             _interactablesContainer = null;
 
@@ -203,6 +227,7 @@ namespace ProjectB.Arena
         private void OnDestroy()
         {
             UnsubscribeFromEvents();
+            ReleaseGroundOcclusion();
             if (_fallbackFloorMaterial != null)
             {
                 Destroy(_fallbackFloorMaterial);
@@ -413,6 +438,8 @@ namespace ProjectB.Arena
                 }
 
                 _spawnedObstacles.Add(obstacle);
+                _obstacleFootprints.Add(position);
+                _obstacleFootprintRadii.Add(Mathf.Max(0.45f, clearanceRadius - padding));
                 placedPositions.Add(position);
                 placedRadii.Add(clearanceRadius);
                 spawned++;

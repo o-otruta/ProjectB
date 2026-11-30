@@ -40,6 +40,7 @@ namespace ProjectB.UI
         private WaveEventManager waveEventManager;
         private CardCatalog cardCatalog;
         private CameraController cameraController;
+        private ProjectB.Visuals.LightingPresetService lighting;
 
         [Inject]
         public void Construct(
@@ -58,7 +59,8 @@ namespace ProjectB.UI
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             WaveEventManager waveEventManager = null,
             CardCatalog cardCatalog = null,
-            CameraController cameraController = null)
+            CameraController cameraController = null,
+            ProjectB.Visuals.LightingPresetService lighting = null)
         {
             this.waveManager = waveManager;
             this.heroHealth = heroHealth;
@@ -76,6 +78,7 @@ namespace ProjectB.UI
             this.waveEventManager = waveEventManager;
             this.cardCatalog = cardCatalog;
             this.cameraController = cameraController;
+            this.lighting = lighting;
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -113,6 +116,7 @@ namespace ProjectB.UI
         /// <summary>Landscape FOV variants for Sprint 19 decision D2; 0 = config value.</summary>
         public static readonly float[] LandscapeFovVariants = { 0f, 50f, 44f, 40f };
         private TextMeshProUGUI fovLabel;
+        private TextMeshProUGUI lightingLabel;
         private TextMeshProUGUI damageNumbersLabel;
 
         private float timeSpeedScale = 1f;
@@ -462,6 +466,8 @@ namespace ProjectB.UI
             fovLabel = fovBtn.GetComponentInChildren<TextMeshProUGUI>();
             var dmgBtn = AddFlexButton(heroRow2.transform, FormatDamageNumbersLabel(), new Color(0.26f, 0.28f, 0.36f, 1f), CycleDamageNumberMode);
             damageNumbersLabel = dmgBtn.GetComponentInChildren<TextMeshProUGUI>();
+            var lightBtn = AddFlexButton(heroRow2.transform, FormatLightingLabel(), new Color(0.26f, 0.28f, 0.36f, 1f), CycleLighting);
+            lightingLabel = lightBtn.GetComponentInChildren<TextMeshProUGUI>();
 
             var feelRow = CreateRow(menuPanel.transform, 72f, 14f);
             var feelOptions = ProjectB.Visuals.HitFeelOptions.Current;
@@ -619,6 +625,16 @@ namespace ProjectB.UI
             cam.SetLandscapeFovOverride(LandscapeFovVariants[(index + 1) % LandscapeFovVariants.Length]);
             if (fovLabel != null) fovLabel.text = FormatFovLabel();
         }
+
+        /// <summary>Sprint 19.7 (D3): cycles the arena lighting presets; the choice holds for later runs of the session.</summary>
+        public void CycleLighting()
+        {
+            lighting?.Cycle();
+            if (lightingLabel != null) lightingLabel.text = FormatLightingLabel();
+        }
+
+        private string FormatLightingLabel() =>
+            lighting != null && lighting.Current != null ? "Light: " + lighting.Current.id : "Light: -";
 
         /// <summary>Sprint 19.3 (D5): Full → Compact → Off on the fly, persisted like the Settings row.</summary>
         public void CycleDamageNumberMode()

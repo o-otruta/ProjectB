@@ -34,6 +34,7 @@ namespace ProjectB.EditorScripts
         public float naturalSettleSeconds = 12f;
         public bool captureScreenshots = true;
         public bool suppressBossIntro = true;
+        public bool captureLightingPresets = true;
         public bool captureDamageNumberModes = true;
         public bool exitPlayModeWhenDone = true;
         public string bossAssetPath = "Assets/_ScriptableObjects/Bosses/DemonLordBossData.asset";
@@ -159,6 +160,7 @@ namespace ProjectB.EditorScripts
                 NaturalSettleSeconds = Mathf.Max(2f, o.naturalSettleSeconds),
                 CaptureScreenshots = o.captureScreenshots,
                 SuppressBossIntro = o.suppressBossIntro,
+                CaptureLightingPresets = o.captureLightingPresets,
                 CaptureGroundFx = o.sceneGroundFx,
                 CaptureDamageNumberModes = o.captureDamageNumberModes,
                 OutputDirectory = o.ResolveOutputDirectory(),
@@ -268,6 +270,7 @@ namespace ProjectB.EditorScripts
             options.portrait = EditorGUILayout.ToggleLeft("Portrait 1080×1920", options.portrait);
             options.captureScreenshots = EditorGUILayout.ToggleLeft("Save PNG captures", options.captureScreenshots);
             options.suppressBossIntro = EditorGUILayout.ToggleLeft("Skip boss intro for combat captures", options.suppressBossIntro);
+            options.captureLightingPresets = EditorGUILayout.ToggleLeft("Lighting presets: one shot each (D3)", options.captureLightingPresets);
             options.captureDamageNumberModes = EditorGUILayout.ToggleLeft(
                 new GUIContent("Damage numbers: Full / Compact / Off", "Extra shots at the first FOV, one folder per mode (decision D5)"),
                 options.captureDamageNumberModes);
