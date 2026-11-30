@@ -16,7 +16,7 @@ MonoBehaviour:
   speed: 2.4
   contactDamage: 18
   damageCooldown: 1
-  contactRadius: 1.4
+  contactRadius: 2.2
   biteSlowFactor: 0.85
   biteSlowDuration: 0.4
   xpDrop: 10
@@ -69,11 +69,11 @@ MonoBehaviour:
   volleyProjectileCount: 5
   volleySpreadAngle: 55
   volleyCooldown: 3.2
-  frostStopDistance: 7.5
+  frostStopDistance: 8.3
   spikeCooldown: 5.5
   spikeTelegraphDuration: 1
   spikeLineCount: 6
-  spikeLineLength: 10
+  spikeLineLength: 10.8
   spikeLineHalfWidth: 0.85
   spikeDamage: 35
   spikeSlowFactor: 0.55
@@ -81,8 +81,8 @@ MonoBehaviour:
   blizzardCooldown: 9
   blizzardTelegraphDuration: 1.15
   blizzardActiveDuration: 3.2
-  blizzardSafeInnerRadius: 3
-  blizzardOuterRadius: 9
+  blizzardSafeInnerRadius: 3.8
+  blizzardOuterRadius: 9.8
   blizzardTickInterval: 0.5
   blizzardTickDamage: 14
   blizzardSlowFactor: 0.65

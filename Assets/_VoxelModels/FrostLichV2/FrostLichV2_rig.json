@@ -1,0 +1,76 @@
+{
+  "model": "FrostLichV2",
+  "voxel": 0.1,
+  "palette": "frost_lich_v2.png",
+  "parts": [
+    {
+      "name": "Body",
+      "mesh": "FrostLichV2_Body",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        2.6,
+        -0.0
+      ]
+    },
+    {
+      "name": "Mantle",
+      "mesh": "FrostLichV2_Mantle",
+      "parent": "Body",
+      "localPosition": [
+        -0.0,
+        2.0,
+        -0.2
+      ]
+    },
+    {
+      "name": "Cape",
+      "mesh": "FrostLichV2_Cape",
+      "parent": "Body",
+      "localPosition": [
+        -0.0,
+        2.0,
+        -0.8
+      ]
+    },
+    {
+      "name": "Head",
+      "mesh": "FrostLichV2_Head",
+      "parent": "Body",
+      "localPosition": [
+        -0.0,
+        2.4,
+        0.1
+      ]
+    },
+    {
+      "name": "HandL",
+      "mesh": "FrostLichV2_HandL",
+      "parent": null,
+      "localPosition": [
+        -2.4,
+        4.2,
+        0.6
+      ]
+    },
+    {
+      "name": "HandR",
+      "mesh": "FrostLichV2_HandR",
+      "parent": null,
+      "localPosition": [
+        2.4,
+        4.2,
+        0.6
+      ]
+    }
+  ],
+  "stats": {
+    "size_m": [
+      6.0,
+      3.3,
+      7.6
+    ],
+    "top_area_m2": 9.42,
+    "voxels": 17080
+  }
+}

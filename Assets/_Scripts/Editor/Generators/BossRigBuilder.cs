@@ -64,6 +64,36 @@ namespace ProjectB.EditorScripts
             });
         }
 
+        [MenuItem("ProjectB/Bosses/Rebuild Necromancer V2 Prefab")]
+        public static void RebuildNecromancer()
+        {
+            Build(new Spec
+            {
+                prefabPath = "Assets/_Prefabs/Enemies/NecromancerBoss.prefab",
+                modelFolder = "Assets/_VoxelModels/NecromancerV2",
+                modelName = "NecromancerV2",
+                templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/Necromancer_Mat.mat"),
+                templateGlowMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/Necromancer_Glow_Mat.mat"),
+                colliderRadius = 1.7f,
+                colliderHeight = 6.2f,
+            });
+        }
+
+        [MenuItem("ProjectB/Bosses/Rebuild Frost Lich V2 Prefab")]
+        public static void RebuildFrostLich()
+        {
+            Build(new Spec
+            {
+                prefabPath = "Assets/_Prefabs/Enemies/FrostLichBoss.prefab",
+                modelFolder = "Assets/_VoxelModels/FrostLichV2",
+                modelName = "FrostLichV2",
+                templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/FrostLich_Mat.mat"),
+                templateGlowMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/FrostLich_Glow_Mat.mat"),
+                colliderRadius = 1.7f,
+                colliderHeight = 6.2f,
+            });
+        }
+
         public static void Build(Spec spec)
         {
             string rigPath = Path.Combine(spec.modelFolder, spec.modelName + "_rig.json").Replace('\\', '/');
@@ -179,16 +209,23 @@ namespace ProjectB.EditorScripts
             if (filter != null) UnityEngine.Object.DestroyImmediate(filter);
         }
 
-        /// <summary>Pose-swap meshes of the single-mesh bosses no longer apply to part rigs.</summary>
+        /// <summary>Pose-swap meshes and flipbook links of the single-mesh bosses no longer apply to part rigs.</summary>
         private static void ClearLegacyPoseMeshes(GameObject root)
         {
-            var golem = root.GetComponent<GolemBoss>();
-            if (golem == null) return;
-            var so = new SerializedObject(golem);
-            foreach (string field in new[] { "bodyMeshFilter", "idleMesh", "slamWindupMesh", "slamImpactMesh" })
+            ClearFields(root.GetComponent<GolemBoss>(), "bodyMeshFilter", "idleMesh", "slamWindupMesh", "slamImpactMesh");
+            ClearFields(root.GetComponent<NecromancerBoss>(), "meshAnimator", "bodyMeshFilter", "castMesh");
+            ClearFields(root.GetComponent<FrostLichBoss>(), "meshAnimator", "bodyMeshFilter", "castMesh");
+        }
+
+        private static void ClearFields(Component component, params string[] fields)
+        {
+            if (component == null) return;
+            var so = new SerializedObject(component);
+            foreach (string field in fields)
             {
                 SerializedProperty prop = so.FindProperty(field);
-                if (prop != null) prop.objectReferenceValue = null;
+                if (prop == null) throw new InvalidOperationException($"{component.GetType().Name} has no field {field}");
+                prop.objectReferenceValue = null;
             }
             so.ApplyModifiedPropertiesWithoutUndo();
         }

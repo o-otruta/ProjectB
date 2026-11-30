@@ -1,0 +1,96 @@
+{
+  "model": "NecromancerV2",
+  "voxel": 0.1,
+  "palette": "necromancer_v2.png",
+  "parts": [
+    {
+      "name": "Body",
+      "mesh": "NecromancerV2_Body",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        2.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Head",
+      "mesh": "NecromancerV2_Head",
+      "parent": "Body",
+      "localPosition": [
+        -0.0,
+        2.8,
+        0.1
+      ]
+    },
+    {
+      "name": "ArmR",
+      "mesh": "NecromancerV2_ArmR",
+      "parent": "Body",
+      "localPosition": [
+        1.4,
+        2.3,
+        -0.0
+      ]
+    },
+    {
+      "name": "ArmL",
+      "mesh": "NecromancerV2_ArmL",
+      "parent": "Body",
+      "localPosition": [
+        -1.4,
+        2.3,
+        -0.0
+      ]
+    },
+    {
+      "name": "Staff",
+      "mesh": "NecromancerV2_Staff",
+      "parent": "ArmR",
+      "localPosition": [
+        0.8,
+        -1.1,
+        1.3
+      ]
+    },
+    {
+      "name": "Skull1",
+      "mesh": "NecromancerV2_Skull1",
+      "parent": null,
+      "localPosition": [
+        -2.5,
+        3.8,
+        0.8
+      ]
+    },
+    {
+      "name": "Skull2",
+      "mesh": "NecromancerV2_Skull2",
+      "parent": null,
+      "localPosition": [
+        2.7,
+        4.6,
+        -0.9
+      ]
+    },
+    {
+      "name": "Skull3",
+      "mesh": "NecromancerV2_Skull3",
+      "parent": null,
+      "localPosition": [
+        -0.6,
+        5.2,
+        -2.5
+      ]
+    }
+  ],
+  "stats": {
+    "size_m": [
+      6.0,
+      4.8,
+      7.5
+    ],
+    "top_area_m2": 12.56,
+    "voxels": 31629
+  }
+}

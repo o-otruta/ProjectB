@@ -153,8 +153,7 @@ namespace ProjectB.Tests.EditMode
             {
                 "Assets/_Prefabs/Enemies/SkeletonRunner.prefab",
                 "Assets/_Prefabs/Enemies/BombSlime.prefab",
-                "Assets/_Prefabs/Enemies/OrcCharger.prefab",
-                "Assets/_Prefabs/Enemies/FrostLichBoss.prefab"
+                "Assets/_Prefabs/Enemies/OrcCharger.prefab"
             };
             foreach (string path in prefabPaths)
             {
@@ -174,7 +173,11 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/BombSlime.prefab").GetComponent<ExploderEnemy>());
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/OrcCharger.prefab").GetComponent<ChargerEnemy>());
-            Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/FrostLichBoss.prefab").GetComponent<FrostLichBoss>());
+            // Frost Lich v2 (Sprint 19.6.2) is a part rig without a walk flipbook; see BossScaleTests.
+            GameObject lichPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/FrostLichBoss.prefab");
+            Assert.AreEqual(enemyLayer, lichPrefab.layer);
+            Assert.IsNotNull(lichPrefab.GetComponent<FrostLichBoss>());
+            Assert.IsNotNull(lichPrefab.transform.Find("Visuals").GetComponent<BossRig>(), "Frost Lich Visuals must carry a BossRig");
 
             // 5. Verify ScriptableObjects and WaveConfig wiring
             var skeletonData = AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_ScriptableObjects/Enemies/SkeletonData.asset");

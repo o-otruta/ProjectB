@@ -13,10 +13,12 @@ namespace ProjectB.Tests.EditMode
         private const string HeroPrefab = "Assets/_Prefabs/Heroes/KnightVisual.prefab";
         private const string MiniBossBasePrefab = "Assets/_Prefabs/Enemies/Slime.prefab";
 
-        // Bosses migrated to part rigs so far. 19.6.2 / 19.6.3 extend this list.
+        // Bosses migrated to part rigs so far. 19.6.3 adds Demon Lord.
         private static readonly string[] RiggedBosses =
         {
             "Assets/_Prefabs/Enemies/GolemBoss.prefab",
+            "Assets/_Prefabs/Enemies/NecromancerBoss.prefab",
+            "Assets/_Prefabs/Enemies/FrostLichBoss.prefab",
         };
 
         private readonly List<Object> spawned = new List<Object>();
@@ -80,6 +82,46 @@ namespace ProjectB.Tests.EditMode
             Assert.GreaterOrEqual(data.leapImpactRadius - body, 2.0f, "Leap impact must reach past the body");
             Assert.GreaterOrEqual(data.rubbleZoneRadius - body, 1.5f, "Rubble must be visible around the body");
             Assert.Greater(data.slamTriggerRange, data.slamRadius, "Golem starts the slam before the hero is inside it");
+        }
+
+        [Test]
+        public void Necromancer_KeepsItsDistanceFromTheBodyEdge()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/NecromancerBossData.asset");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/NecromancerBoss.prefab");
+            float body = prefab.GetComponent<CapsuleCollider>().radius;
+            Assert.GreaterOrEqual(data.stopDistance - body, 8.0f, "Caster stops well before its body reaches the hero");
+            Assert.GreaterOrEqual(data.teleportMinDistance - body, 6.0f, "Teleport must not land the body on the hero");
+            Assert.Greater(data.teleportMaxDistance, data.teleportMinDistance);
+            Assert.GreaterOrEqual(data.contactRadius, body, "Contact reach covers the body");
+        }
+
+        [Test]
+        public void FrostLich_SpikesAndBlizzardReachPastTheBody()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/FrostLichBossData.asset");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/FrostLichBoss.prefab");
+            float body = prefab.GetComponent<CapsuleCollider>().radius;
+            Assert.GreaterOrEqual(data.spikeLineLength - body, 9.0f, "Ice spikes reach far past the body");
+            Assert.GreaterOrEqual(data.blizzardSafeInnerRadius - body, 2.0f, "Blizzard eye leaves a dodge ring around the body");
+            Assert.GreaterOrEqual(data.blizzardOuterRadius - data.blizzardSafeInnerRadius, 5.5f, "Blizzard ring stays wide");
+            Assert.Less(data.frostStopDistance, data.blizzardOuterRadius, "Lich stops inside its blizzard reach");
+            Assert.Greater(data.frostStopDistance, data.blizzardSafeInnerRadius, "Lich stops outside the safe eye");
+            Assert.GreaterOrEqual(data.contactRadius, body, "Contact reach covers the body");
+        }
+
+        [Test]
+        public void PartRigBosses_HaveNoLegacyFlipbookOrPoseMeshes()
+        {
+            foreach (string path in new[] { "Assets/_Prefabs/Enemies/NecromancerBoss.prefab", "Assets/_Prefabs/Enemies/FrostLichBoss.prefab" })
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                Assert.IsNull(prefab.GetComponentInChildren<ProjectB.Visuals.VoxelMeshAnimator>(true), $"{path}: flipbook would swap a part's mesh");
+                var boss = prefab.GetComponent<BossBase>();
+                var so = new SerializedObject(boss);
+                foreach (string field in new[] { "meshAnimator", "bodyMeshFilter", "castMesh" })
+                    Assert.IsNull(so.FindProperty(field).objectReferenceValue, $"{path}: {field} must be cleared for the part rig");
+            }
         }
     }
 }

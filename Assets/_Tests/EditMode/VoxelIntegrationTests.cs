@@ -196,12 +196,15 @@ namespace ProjectB.Tests.EditMode
             var golemSo = new SerializedObject(golem.GetComponent<GolemBoss>());
             Assert.IsNull(golemSo.FindProperty("idleMesh").objectReferenceValue);
 
+            // Necromancer v2 (Sprint 19.6.2) is a part rig as well; the flipbook and cast pose are gone.
             GameObject necro = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/NecromancerBoss.prefab");
-            var necroAnim = necro.transform.Find("Visuals").GetComponent<VoxelMeshAnimator>();
-            Assert.IsNotNull(necroAnim);
-            Assert.AreEqual(4, necroAnim.Frames.Length);
+            var necroRig = necro.transform.Find("Visuals").GetComponent<BossRig>();
+            Assert.IsNotNull(necroRig, "Necromancer Visuals must carry a BossRig");
+            foreach (string part in new[] { "Body", "Head", "ArmL", "ArmR", "Staff", "Skull1", "Skull2", "Skull3" })
+                Assert.IsNotNull(necroRig.GetPart(part), $"Necromancer rig missing {part}");
+            Assert.IsNull(necro.transform.Find("Visuals").GetComponent<VoxelMeshAnimator>());
             var necroSo = new SerializedObject(necro.GetComponent<NecromancerBoss>());
-            Assert.IsNotNull(necroSo.FindProperty("castMesh").objectReferenceValue);
+            Assert.IsNull(necroSo.FindProperty("castMesh").objectReferenceValue);
         }
 
         [Test]

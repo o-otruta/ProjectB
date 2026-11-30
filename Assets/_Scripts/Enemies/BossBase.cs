@@ -17,6 +17,10 @@ namespace ProjectB.Enemies
 
         private float nextSummonTime;
 
+        // Old bodies (0.85–1.15 m) summoned on a fixed 2.5 m ring, ~1.4 m past their edge.
+        private const float MinSummonRadius = 2.5f;
+        private const float SummonMarginOutsideBody = 1.4f;
+
         // Ярость по таймеру боя (анти-кайт)
         private float bossFightStartTime;
         private float baseDamageMultiplier = 1f;
@@ -142,7 +146,8 @@ namespace ProjectB.Enemies
             if (bossData == null || bossData.minionData == null || summonMinionCallback == null) return;
 
             int count = bossData.summonCount;
-            float radius = 2.5f;
+            // Minions appear just outside the body: the rebuilt bosses (19.6) are up to 2 m in radius.
+            float radius = Mathf.Max(MinSummonRadius, BodyRadius + SummonMarginOutsideBody);
             float angleStep = (Mathf.PI * 2f) / Mathf.Max(1, count);
 
             for (int i = 0; i < count; i++)

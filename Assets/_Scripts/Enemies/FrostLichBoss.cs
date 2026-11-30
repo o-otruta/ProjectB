@@ -50,7 +50,9 @@ namespace ProjectB.Enemies
         public Vector3[] SpikeRayDirections => spikeRayDirections;
         public Vector3 SpikeOrigin => spikeOrigin;
 
-        protected override Color GetBossRimColor() => new Color(0.28f, 0.92f, 1.0f, 0.9f);
+        // Frost Lich v2 (19.6.2) is a 7 m part rig with pale ice: a thin, faint rim keeps the model readable.
+        protected override Color GetBossRimColor() => new Color(0.28f, 0.92f, 1.0f, 0.3f);
+        protected override float BossRimPower => 4.5f;
 
         public override void InitializeBoss(
             BossData data,
@@ -69,13 +71,10 @@ namespace ProjectB.Enemies
             {
                 meshAnimator = GetComponentInChildren<VoxelMeshAnimator>(true);
             }
+            // Part rigs (19.6.2) have no flipbook: never grab an arbitrary part's MeshFilter for pose swaps.
             if (bodyMeshFilter == null && meshAnimator != null)
             {
                 bodyMeshFilter = meshAnimator.TargetMeshFilter;
-            }
-            if (bodyMeshFilter == null)
-            {
-                bodyMeshFilter = GetComponentInChildren<MeshFilter>(true);
             }
 
             targetSlowable = heroTarget != null ? heroTarget.GetComponent<ISlowable>() : null;

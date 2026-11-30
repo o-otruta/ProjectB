@@ -23,7 +23,9 @@ namespace ProjectB.Enemies
         private float castPoseEndTime;
         private bool isMoving;
 
-        protected override Color GetBossRimColor() => new Color(0.74f, 0.24f, 1.0f, 0.9f);
+        // Necromancer v2 (19.6.2) is a 6 m part rig: a thin, faint rim keeps the robe and bone colours readable.
+        protected override Color GetBossRimColor() => new Color(0.74f, 0.24f, 1.0f, 0.35f);
+        protected override float BossRimPower => 4.5f;
 
         public override void InitializeBoss(
             BossData data,
@@ -42,11 +44,10 @@ namespace ProjectB.Enemies
             {
                 meshAnimator = GetComponentInChildren<VoxelMeshAnimator>();
             }
-            if (bodyMeshFilter == null)
+            // Part rigs (19.6.2) have no flipbook: never grab an arbitrary part's MeshFilter for pose swaps.
+            if (bodyMeshFilter == null && meshAnimator != null)
             {
-                bodyMeshFilter = meshAnimator != null && meshAnimator.TargetMeshFilter != null
-                    ? meshAnimator.TargetMeshFilter
-                    : GetComponentInChildren<MeshFilter>();
+                bodyMeshFilter = meshAnimator.TargetMeshFilter;
             }
 
             castPoseEndTime = 0f;
@@ -160,13 +161,15 @@ namespace ProjectB.Enemies
             float step = count > 1 ? spread / (count - 1) : 0f;
 
             float shootHeight = target.position.y;
+            // Bolts leave from the edge of the body, as with the old 0.85 m body and its 0.8 m offset (19.6.2).
+            float spawnOffset = BodyRadius;
             int finalDamage = Mathf.Max(1, Mathf.RoundToInt(bossData.volleyWeaponData.damage * currentDamageMultiplier));
 
             for (int i = 0; i < count; i++)
             {
                 float angle = startAngle + step * i;
                 Vector3 dir = Quaternion.Euler(0f, angle, 0f) * baseDir;
-                Vector3 spawnPos = new Vector3(transform.position.x, shootHeight, transform.position.z) + dir * 0.8f;
+                Vector3 spawnPos = new Vector3(transform.position.x, shootHeight, transform.position.z) + dir * spawnOffset;
 
                 sharedProjectilePool.Spawn(
                     bossData.volleyWeaponData,
