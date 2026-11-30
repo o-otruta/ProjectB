@@ -27,6 +27,7 @@ MonoBehaviour:
   modelPrefab: {fileID: 5060843028107403187, guid: c13e3352d678bb246ad3749e1e4d6863, type: 3}
   castRealShadow: 1
   deathColor: {r: 0.39999327, g: 0.05882331, b: 0.078431144, a: 1}
+  deathAccentColor: {r: 1, g: 0.29, b: 0.045, a: 1}
   deathMark: 0
   icon: {fileID: 0}
   bossId: demon_lord
@@ -95,6 +96,8 @@ MonoBehaviour:
   demonChargeWindupDuration: 0.425
   demonChargeSpeed: 13
   demonChargeDistance: 11.8
+  chargeCastBodyFraction: 0.8
+  chargeStopPadding: 0.35
   demonChargeHitRadius: 2.25
   demonChargeDamage: 32
   demonFireballCooldown: 4.5

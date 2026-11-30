@@ -55,7 +55,7 @@ namespace ProjectB.Enemies
             GameEventBus bus,
             EnemyProjectilePool projectilePool,
             System.Action<EnemyData, Vector3> onSummonMinion,
-            System.Func<Vector3, float, float, Vector3> safePositionProvider,
+            System.Func<Vector3, float, float, float, Vector3?> safePositionProvider,
             float difficultyMultiplier = 1f,
             float damageDifficultyMultiplier = -1f)
         {

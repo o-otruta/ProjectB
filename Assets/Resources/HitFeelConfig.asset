@@ -39,6 +39,7 @@ MonoBehaviour:
   regularDebris: 15
   heavyDebris: 19
   miniBossDebris: 24
+  bossDebris: 200
   eliteDebris: {r: 0.9, g: 0.35, b: 1, a: 1}
   juggernautDebris: {r: 1, g: 0.76, b: 0.18, a: 1}
   hasteDebris: {r: 0.2, g: 0.95, b: 1, a: 1}
@@ -46,6 +47,7 @@ MonoBehaviour:
   debrisShrinkStart: 0.55
   debrisLifetime: {x: 0.28, y: 0.52}
   debrisSize: {x: 0.11, y: 0.22}
+  bossDebrisSize: {x: 0.24, y: 0.48}
   debrisSpeed: {x: 1.1, y: 3.8}
   debrisLift: {x: 2.4, y: 4.6}
   debrisGravity: 2.2

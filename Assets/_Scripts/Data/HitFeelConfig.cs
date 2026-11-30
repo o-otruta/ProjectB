@@ -43,6 +43,7 @@ namespace ProjectB.Data
         [Min(1)] public int regularDebris = 15;
         [Min(1)] public int heavyDebris = 19;
         [Min(1)] public int miniBossDebris = 24;
+        [Min(1)] public int bossDebris = 200;
         public Color eliteDebris = new(0.9f, 0.35f, 1f);
         public Color juggernautDebris = new(1f, 0.76f, 0.18f);
         public Color hasteDebris = new(0.2f, 0.95f, 1f);
@@ -50,6 +51,7 @@ namespace ProjectB.Data
         [Range(0f, 0.99f)] public float debrisShrinkStart = 0.55f;
         public Vector2 debrisLifetime = new(0.28f, 0.52f);
         public Vector2 debrisSize = new(0.11f, 0.22f);
+        public Vector2 bossDebrisSize = new(0.24f, 0.48f);
         public Vector2 debrisSpeed = new(1.1f, 3.8f);
         public Vector2 debrisLift = new(2.4f, 4.6f);
         [Min(0f)] public float debrisGravity = 2.2f;

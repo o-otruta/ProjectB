@@ -102,7 +102,7 @@ namespace ProjectB.Enemies
             GameEventBus bus,
             EnemyProjectilePool projectilePool,
             System.Action<EnemyData, Vector3> onSummonMinion,
-            System.Func<Vector3, float, float, Vector3> safePositionProvider,
+            System.Func<Vector3, float, float, float, Vector3?> safePositionProvider,
             float difficultyMultiplier = 1f,
             float damageDifficultyMultiplier = -1f)
         {
@@ -336,18 +336,7 @@ namespace ProjectB.Enemies
             transform.rotation = Quaternion.LookRotation(chargeDirection);
 
             float maxDistance = Mathf.Max(2f, bossData.demonChargeDistance);
-            plannedChargeDistance = maxDistance;
-            if (ObstacleMask != 0 && Physics.SphereCast(
-                transform.position + Vector3.up * 0.6f,
-                0.55f,
-                chargeDirection,
-                out RaycastHit hit,
-                maxDistance,
-                ObstacleMask,
-                QueryTriggerInteraction.Ignore))
-            {
-                plannedChargeDistance = Mathf.Max(0.5f, hit.distance - 0.35f);
-            }
+            plannedChargeDistance = LimitChargeDistance(maxDistance);
 
             rig?.SetWindup(true);
             groundFx?.Release(ref chargeHandle);
@@ -375,19 +364,9 @@ namespace ProjectB.Enemies
             float remaining = Mathf.Max(0f, plannedChargeDistance - chargeDistanceTravelled);
             float step = Mathf.Min(requestedStep, remaining);
 
-            bool hitObstacle = false;
-            if (step > 0.0001f && ObstacleMask != 0 && Physics.SphereCast(
-                transform.position + Vector3.up * 0.6f,
-                0.55f,
-                chargeDirection,
-                out RaycastHit obsHit,
-                step + 0.45f,
-                ObstacleMask,
-                QueryTriggerInteraction.Ignore))
-            {
-                step = Mathf.Min(step, Mathf.Max(0f, obsHit.distance - 0.35f));
-                hitObstacle = true;
-            }
+            float safeStep = LimitChargeDistance(step);
+            bool hitObstacle = safeStep < step;
+            step = safeStep;
 
             if (step > 0.0001f)
             {
@@ -406,6 +385,23 @@ namespace ProjectB.Enemies
                 stateTimer = 0.4f;
                 chargeCooldownRemaining = bossData != null ? Mathf.Max(2f, bossData.demonChargeCooldown) : 5.5f;
             }
+        }
+
+        private float LimitChargeDistance(float distance)
+        {
+            if (distance <= 0.0001f || ObstacleMask == 0) return distance;
+
+            float radius = BodyRadius * bossData.chargeCastBodyFraction;
+            Vector3 origin = transform.position + Vector3.up * (radius + 0.1f);
+            // No start-overlap check: regular boss steering treats the boss as a point, so its body often
+            // already grazes a tree; refusing the charge there would silently cancel it. The cast ignores
+            // colliders it starts inside and still stops at obstacles ahead.
+
+            float padding = bossData.chargeStopPadding;
+            return Physics.SphereCast(origin, radius, chargeDirection, out RaycastHit hit, distance + padding,
+                ObstacleMask, QueryTriggerInteraction.Ignore)
+                ? Mathf.Clamp(hit.distance - padding, 0f, distance)
+                : distance;
         }
 
         private void TryDealChargeHit()

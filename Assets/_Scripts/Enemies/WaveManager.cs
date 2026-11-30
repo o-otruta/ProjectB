@@ -51,7 +51,7 @@ namespace ProjectB.Enemies
         private readonly EnemySeparationSystem separationSystem = new EnemySeparationSystem();
         private System.Action<EnemyBase> cachedEnemyDiedHandler;
         private System.Action<EnemyData, Vector3> cachedSummonMinionCallback;
-        private System.Func<Vector3, float, float, Vector3> cachedSafePositionProvider;
+        private System.Func<Vector3, float, float, float, Vector3?> cachedSafePositionProvider;
         private System.Action<Vector3, int> cachedSpawnCoinCallback;
         private System.Action<Vector3> cachedSpawnVacuumCallback;
         private System.Action<EnemyData, Vector3, float, float> cachedSplitChildCallback;
@@ -309,7 +309,7 @@ namespace ProjectB.Enemies
         {
             if (cachedEnemyDiedHandler == null) cachedEnemyDiedHandler = HandleEnemyDied;
             if (cachedSummonMinionCallback == null) cachedSummonMinionCallback = SpawnSummonedMinion;
-            if (cachedSafePositionProvider == null) cachedSafePositionProvider = GetValidPositionNear;
+            if (cachedSafePositionProvider == null) cachedSafePositionProvider = FindBossLandingNear;
             if (cachedSpawnCoinCallback == null) cachedSpawnCoinCallback = SpawnLootCoin;
             if (cachedSpawnVacuumCallback == null) cachedSpawnVacuumCallback = SpawnLootVacuum;
             if (cachedSplitChildCallback == null) cachedSplitChildCallback = SpawnSplitChild;
@@ -799,6 +799,25 @@ namespace ProjectB.Enemies
             Vector3 ringOffset = new Vector3(Mathf.Cos(fallbackAngle), 0f, Mathf.Sin(fallbackAngle)) * safeMinRad;
             return ClampToArena(center + ringOffset);
         }
+
+        internal Vector3? FindBossLandingNear(Vector3 center, float minRadius, float maxRadius, float bodyRadius)
+        {
+            center.y = 0f;
+            float minDistanceSq = minRadius * minRadius;
+            for (int attempt = 0; attempt < 10; attempt++)
+            {
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                float distance = attempt == 0 && minRadius == 0f ? 0f : Random.Range(minRadius, maxRadius);
+                var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
+                Vector3 candidate = ClampToArena(center + offset);
+                if ((candidate - center).sqrMagnitude + 0.0001f >= minDistanceSq &&
+                    !IsBossLandingBlocked(candidate, bodyRadius, obstacleMask)) return candidate;
+            }
+            return null;
+        }
+
+        internal static bool IsBossLandingBlocked(Vector3 position, float bodyRadius, int mask) =>
+            mask != 0 && Physics.CheckSphere(position + Vector3.up * 0.5f, bodyRadius, mask, QueryTriggerInteraction.Ignore);
 
         public float GetOffscreenSpawnDistance(Vector3 dirXZ, float extraMargin = 0f)
         {

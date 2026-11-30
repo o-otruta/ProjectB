@@ -24,11 +24,13 @@ namespace ProjectB.Core
         private readonly GroundFxSystem groundFx;
         private readonly AudioManager audio;
         private readonly SecretCompassIndicatorUI compass;
+        private readonly BossDeathSequence deathSequence;
         private readonly Action<BossBase> endEncounter;
         private BossBase boss;
         private bool pendingIntro;
         private bool playingIntro;
         private float elapsed;
+        private float deathSlowMotionRemaining;
         private int crackHandle;
 
         internal bool SuppressIntro { get; set; }
@@ -36,7 +38,7 @@ namespace ProjectB.Core
 
         public BossEncounter(BossEncounterConfig config, GameEventBus events, GameManager game,
             CameraController controller, HitStopService gameplayTime, GroundFxSystem groundFx,
-            AudioManager audio, SecretCompassIndicatorUI compass)
+            AudioManager audio, SecretCompassIndicatorUI compass, BossDeathSequence deathSequence = null)
         {
             this.config = config;
             this.events = events;
@@ -46,6 +48,7 @@ namespace ProjectB.Core
             this.groundFx = groundFx;
             this.audio = audio;
             this.compass = compass;
+            this.deathSequence = deathSequence;
             camera = controller != null ? controller.GetComponent<Camera>() : null;
             endEncounter = EndEncounter;
         }
@@ -77,10 +80,17 @@ namespace ProjectB.Core
             // Pause and LevelUp freeze the intro, so it resumes where it stopped instead of ending under the modal.
             if (game.CurrentState != GameState.Playing) return;
 
+            if (deathSlowMotionRemaining > 0f)
+            {
+                deathSlowMotionRemaining -= deltaTime;
+                if (deathSlowMotionRemaining <= 0f) UpdateSlowMotion();
+            }
+
             if (playingIntro)
             {
+                bool wasSlowing = elapsed < config.slowMotionDuration;
                 elapsed += deltaTime;
-                if (elapsed >= config.slowMotionDuration) gameplayTime.SetSlowMotion(1f);
+                if (wasSlowing && elapsed >= config.slowMotionDuration) UpdateSlowMotion();
                 if (elapsed >= config.introDuration) StopIntro();
                 return;
             }
@@ -95,7 +105,7 @@ namespace ProjectB.Core
             pendingIntro = false;
             playingIntro = true;
             elapsed = 0f;
-            if (config.slowMotionDuration > 0f) gameplayTime.SetSlowMotion(config.slowMotionScale);
+            UpdateSlowMotion();
             controller?.SetIntroPullback(true);
             controller?.AddTrauma(config.introTrauma);
             audio?.PlaySfx(SfxType.BossSpawn, randomizePitch: false);
@@ -121,7 +131,7 @@ namespace ProjectB.Core
             pendingIntro = false;
             if (!playingIntro) return;
             playingIntro = false;
-            gameplayTime.SetSlowMotion(1f);
+            UpdateSlowMotion();
             controller?.SetIntroPullback(false);
             groundFx?.Release(ref crackHandle);
         }
@@ -134,6 +144,7 @@ namespace ProjectB.Core
 
         private void OnGameOver(GameOverEvent evt)
         {
+            CancelDeath();
             StopIntro();
             SetTrackedBoss(null);
         }
@@ -147,14 +158,34 @@ namespace ProjectB.Core
         {
             if (ended != boss || ReferenceEquals(boss, null)) return;
             boss.EncounterEnded -= endEncounter;
-            boss = null;
             StopIntro();
+            if (ended != null && ended.IsDead && !game.IsGameOver && deathSequence?.Play(ended) == true)
+            {
+                deathSlowMotionRemaining = config.deathSlowMotionDuration;
+                UpdateSlowMotion();
+            }
+            boss = null;
             SetTrackedBoss(null);
+        }
+
+        private void UpdateSlowMotion()
+        {
+            float intro = playingIntro && elapsed < config.slowMotionDuration ? config.slowMotionScale : 1f;
+            float death = deathSlowMotionRemaining > 0f ? config.deathSlowMotionScale : 1f;
+            gameplayTime.SetSlowMotion(Mathf.Min(intro, death));
+        }
+
+        private void CancelDeath()
+        {
+            deathSequence?.Cancel();
+            deathSlowMotionRemaining = 0f;
+            UpdateSlowMotion();
         }
 
         public void Dispose()
         {
             EndEncounter(boss);
+            CancelDeath();
             events.Unsubscribe<BossSpawnedEvent>(OnBossSpawned);
             events.Unsubscribe<GameOverEvent>(OnGameOver);
             game.OnHeroRevived -= OnRevive;

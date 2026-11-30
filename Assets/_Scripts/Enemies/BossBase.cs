@@ -13,7 +13,7 @@ namespace ProjectB.Enemies
         protected BossData bossData;
         protected EnemyProjectilePool sharedProjectilePool;
         protected Action<EnemyData, Vector3> summonMinionCallback;
-        protected Func<Vector3, float, float, Vector3> getSafePositionNearTarget;
+        protected Func<Vector3, float, float, float, Vector3?> getSafePositionNearTarget;
 
         private float nextSummonTime;
 
@@ -89,7 +89,7 @@ namespace ProjectB.Enemies
             GameEventBus bus,
             EnemyProjectilePool projectilePool,
             Action<EnemyData, Vector3> onSummonMinion,
-            Func<Vector3, float, float, Vector3> safePositionProvider,
+            Func<Vector3, float, float, float, Vector3?> safePositionProvider,
             float difficultyMultiplier = 1f,
             float damageDifficultyMultiplier = -1f)
         {

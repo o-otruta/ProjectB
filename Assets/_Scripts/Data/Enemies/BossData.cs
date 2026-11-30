@@ -11,6 +11,7 @@ namespace ProjectB.Data.Enemies
         public string bossDisplayName = "Stone Golem";
         public string nameKey;
         public bool isMiniBoss = false;
+        public Color deathAccentColor = Color.white;
         [Range(0f, 1f)]
         [Tooltip("Multiplier applied to external pull forces like Black Hole (0 = immune, 1 = full pull)")]
         public float pullResistance = 0.15f;
@@ -64,6 +65,7 @@ namespace ProjectB.Data.Enemies
         [Header("Necromancer — Teleport & Volley")]
         public float stopDistance = 9f;
         public float teleportCooldown = 7f;
+        [Min(0.1f)] public float teleportBlockedRetry = 1f;
         public float teleportMinDistance = 7f;
         public float teleportMaxDistance = 12f;
         public WeaponData volleyWeaponData;
@@ -107,6 +109,8 @@ namespace ProjectB.Data.Enemies
         public float demonChargeWindupDuration = 0.425f;
         public float demonChargeSpeed = 13f;
         public float demonChargeDistance = 11f;
+        [Range(0.1f, 1f)] public float chargeCastBodyFraction = 0.8f;
+        [Min(0f)] public float chargeStopPadding = 0.35f;
         public float demonChargeHitRadius = 1.45f;
         public int demonChargeDamage = 32;
         public float demonFireballCooldown = 4.5f;

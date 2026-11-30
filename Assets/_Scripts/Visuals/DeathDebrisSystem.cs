@@ -16,9 +16,13 @@ namespace ProjectB.Visuals
         private readonly HitFeelOptions options;
         private readonly ParticleSystem particles;
         private readonly EnemyDiedEvent[] pending;
+        private readonly ParticleSystem.EmitParams[] bossPending;
+        private readonly System.Random bossRandom = new();
         private Vector3 emitterScale;
         private int next;
         private int count;
+        private int bossNext;
+        private int bossCount;
 
         internal int LastEmittedCount { get; private set; }
 
@@ -27,6 +31,7 @@ namespace ProjectB.Visuals
             this.config = config;
             this.options = options;
             pending = new EnemyDiedEvent[Mathf.Max(1, config.debrisCapacity)];
+            bossPending = new ParticleSystem.EmitParams[pending.Length];
             if (config.debrisMaterial == null) return;
 
             var root = new GameObject("Enemy Death Debris") { hideFlags = HideFlags.DontSave };
@@ -93,20 +98,65 @@ namespace ProjectB.Visuals
             count++;
         }
 
+        internal void EmitBossBurst(Vector3 center, Color color, Color accent, Bounds[] parts, int partCount)
+        {
+            if (particles == null || !options.EffectsEnabled || partCount == 0) return;
+
+            float totalVolume = 0f;
+            for (int i = 0; i < partCount; i++) totalVolume += Volume(parts[i]);
+
+            int emitCount = Mathf.Min(config.bossDebris, bossPending.Length - bossCount);
+            int part = 0;
+            float cumulativeVolume = Volume(parts[0]);
+            for (int i = 0; i < emitCount; i++)
+            {
+                // Stratify the volume samples so small parts still get their share of the burst.
+                float sample = totalVolume * ((i + BossRandom()) / emitCount);
+                while (part < partCount - 1 && sample >= cumulativeVolume)
+                    cumulativeVolume += Volume(parts[++part]);
+
+                Bounds bounds = parts[part];
+                Vector3 min = bounds.min;
+                Vector3 size = bounds.size;
+                var position = min + new Vector3(size.x * BossRandom(), size.y * BossRandom(), size.z * BossRandom());
+                Vector3 direction = (position - center).normalized;
+                bossPending[(bossNext + bossCount) % bossPending.Length] = new ParticleSystem.EmitParams
+                {
+                    position = position,
+                    velocity = direction * Mathf.Lerp(config.debrisSpeed.x, config.debrisSpeed.y, BossRandom()),
+                    startColor = i % 4 == 0 ? accent : color,
+                    startSize = Mathf.Lerp(config.bossDebrisSize.x, config.bossDebrisSize.y, BossRandom())
+                };
+                bossCount++;
+            }
+        }
+
+        private static float Volume(Bounds bounds) => bounds.size.x * bounds.size.y * bounds.size.z;
+        private float BossRandom() => (float)bossRandom.NextDouble();
+
         public void LateTick()
         {
             LastEmittedCount = 0;
             if (particles == null) return;
             if (!options.EffectsEnabled)
             {
-                count = 0;
+                count = bossCount = 0;
                 if (particles.particleCount > 0) particles.Clear(false);
                 return;
             }
-            if (count == 0) return;
+            if (count == 0 && bossCount == 0) return;
 
             using var sample = Marker.Auto();
             int remaining = Mathf.Min(config.debrisFrameBudget, pending.Length - particles.particleCount);
+            while (remaining > 0 && bossCount > 0)
+            {
+                particles.Emit(bossPending[bossNext], 1);
+                bossNext = (bossNext + 1) % bossPending.Length;
+                bossCount--;
+                remaining--;
+                LastEmittedCount++;
+            }
+
             while (remaining > 0 && count > 0)
             {
                 ref EnemyDiedEvent death = ref pending[next];

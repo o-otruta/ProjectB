@@ -27,3 +27,13 @@ MonoBehaviour:
   viewportPadding: 0.04
   framingPadding: 1.4
   silhouetteColor: {r: 0.52, g: 0.94, b: 1, a: 0.78}
+  deathCollapseDuration: 0.45
+  deathCollapseSink: 0.5
+  deathCollapseTilt: {x: 5, y: 10}
+  deathSlowMotionDuration: 0.5
+  deathSlowMotionScale: 0.5
+  deathWavePadding: 6
+  deathWaveDuration: 0.6
+  deathTrauma: 0.6
+  deathLootInnerFraction: 0.5
+  deathLootOuterPadding: 3

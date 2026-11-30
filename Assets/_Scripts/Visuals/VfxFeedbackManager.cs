@@ -687,14 +687,14 @@ namespace ProjectB.Visuals
         private void OnEnemyDied(EnemyDiedEvent evt)
         {
             using var sample = DeathVfxMarker.Auto();
-            if (evt.WasBoss || hitFeelOptions?.EffectsEnabled != true)
+            if (!evt.WasBoss && hitFeelOptions?.EffectsEnabled != true)
             {
-                int count = evt.WasBoss ? 26 : evt.WasMiniBoss ? 18 : evt.WasElite ? 12 : 7;
-                Color color = evt.WasBoss || evt.WasMiniBoss ? DeathColorBoss :
+                int count = evt.WasMiniBoss ? 18 : evt.WasElite ? 12 : 7;
+                Color color = evt.WasMiniBoss ? DeathColorBoss :
                     evt.WasElite ? GetEliteDeathColor(evt.EliteArchetype) : DeathColorNormal;
-                EmitBurst(evt.Position + Vector3.up * 0.6f, color, count, evt.WasBoss ? 8f : 5.2f, evt.WasBoss ? 0.45f : 0.28f);
+                EmitBurst(evt.Position + Vector3.up * 0.6f, color, count, 5.2f, 0.28f);
             }
-            else
+            else if (!evt.WasBoss)
             {
                 deathDebris?.Enqueue(in evt, mainCamera);
                 groundMarks?.OnDeath(in evt, mainCamera);
@@ -710,7 +710,6 @@ namespace ProjectB.Visuals
             if (evt.WasBoss)
             {
                 audioManager?.PlaySfx(SfxType.BossDeath, volumeScale: 1.0f, randomizePitch: false);
-                cameraController?.Shake(0.45f, 0.35f);
             }
             else if (evt.WasMiniBoss)
             {

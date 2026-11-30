@@ -27,6 +27,7 @@ MonoBehaviour:
   modelPrefab: {fileID: 5109968982087209460, guid: a72fbaf8bbae9fc448e150205b5c5791, type: 3}
   castRealShadow: 1
   deathColor: {r: 0.109802224, g: 0.1882314, b: 0.34508902, a: 1}
+  deathAccentColor: {r: 0.29, g: 0.82, b: 1, a: 1}
   deathMark: 0
   icon: {fileID: 0}
   bossId: frost_lich

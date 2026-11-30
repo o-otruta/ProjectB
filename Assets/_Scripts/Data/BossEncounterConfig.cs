@@ -6,6 +6,8 @@ namespace ProjectB.Data
     public sealed class BossEncounterConfig : ScriptableObject
     {
         public const string ResourcePath = "BossEncounterConfig";
+        public const float DefaultLootInnerFraction = 0.5f;
+        public const float DefaultLootOuterPadding = 3f;
 
         [Header("Intro")]
         [Range(1f, 1.5f)] public float introDuration = 1.35f;
@@ -29,5 +31,17 @@ namespace ProjectB.Data
 
         [Header("Rendering")]
         public Color silhouetteColor = new Color(0.52f, 0.94f, 1f, 0.78f);
+
+        [Header("Death")]
+        [Min(0f)] public float deathCollapseDuration = 0.45f;
+        [Min(0f)] public float deathCollapseSink = 0.5f;
+        public Vector2 deathCollapseTilt = new(5f, 10f);
+        [Min(0f)] public float deathSlowMotionDuration = 0.5f;
+        [Range(0.05f, 1f)] public float deathSlowMotionScale = 0.5f;
+        [Min(0f)] public float deathWavePadding = 6f;
+        [Min(0.1f)] public float deathWaveDuration = 0.6f;
+        [Range(0f, 1f)] public float deathTrauma = 0.6f;
+        [Range(0f, 1f)] public float deathLootInnerFraction = DefaultLootInnerFraction;
+        [Min(0f)] public float deathLootOuterPadding = DefaultLootOuterPadding;
     }
 }

@@ -44,7 +44,7 @@ namespace ProjectB.Enemies
             GameEventBus bus,
             EnemyProjectilePool projectilePool,
             System.Action<EnemyData, Vector3> onSummonMinion,
-            System.Func<Vector3, float, float, Vector3> safePositionProvider,
+            System.Func<Vector3, float, float, float, Vector3?> safePositionProvider,
             float difficultyMultiplier = 1f,
             float damageDifficultyMultiplier = -1f)
         {
@@ -135,7 +135,17 @@ namespace ProjectB.Enemies
                 float maxDist = Mathf.Max(1f, bossData.leapMaxDistance);
                 if (offset.sqrMagnitude > maxDist * maxDist) offset = offset.normalized * maxDist;
                 Vector3 landing = transform.position + offset;
-                if (getSafePositionNearTarget != null) landing = getSafePositionNearTarget(landing, 0f, 1.5f);
+                Vector3? safeLanding = getSafePositionNearTarget != null
+                    ? getSafePositionNearTarget(landing, 0f, 1.5f, BodyRadius)
+                    : WaveManager.IsBossLandingBlocked(landing, BodyRadius, ObstacleMask) ? null : landing;
+                if (!safeLanding.HasValue)
+                {
+                    FinishLeap();
+                    rig?.SetWindup(false);
+                    groundFx?.Release(ref groundHandle);
+                    return;
+                }
+                landing = safeLanding.Value;
                 landing.y = transform.position.y;
 
                 leapStartPos = transform.position;
@@ -158,9 +168,7 @@ namespace ProjectB.Enemies
         private void ExecuteLeapLanding()
         {
             transform.position = leapLandingPos;
-            leapPhase = LeapPhase.None;
-            float cdMult = IsTimedEnraged ? 0.6f : 1f;
-            nextLeapTime = Time.time + Mathf.Max(2f, bossData.leapCooldown * cdMult);
+            FinishLeap();
             // После приземления — пауза перед обычным ударом, чтобы не было двойного урона подряд
             nextSlamTime = Mathf.Max(nextSlamTime, Time.time + 1.2f);
             groundFx?.Impact(ref groundHandle);
@@ -169,6 +177,13 @@ namespace ProjectB.Enemies
 
             SpawnHeroSlowZone(leapLandingPos, bossData.rubbleZoneRadius, bossData.rubbleZoneDuration, bossData.rubbleSlowFactor);
             DealAreaDamageToHero(leapLandingPos, bossData.leapImpactRadius, bossData.leapDamage, "StoneGolem_Leap");
+        }
+
+        private void FinishLeap()
+        {
+            leapPhase = LeapPhase.None;
+            float cooldownMultiplier = IsTimedEnraged ? 0.6f : 1f;
+            nextLeapTime = Time.time + Mathf.Max(2f, bossData.leapCooldown * cooldownMultiplier);
         }
 
         private void DealAreaDamageToHero(Vector3 center, float radius, int baseDamage, string sourceId)

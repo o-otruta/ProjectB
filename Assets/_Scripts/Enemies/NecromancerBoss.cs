@@ -27,7 +27,7 @@ namespace ProjectB.Enemies
             GameEventBus bus,
             EnemyProjectilePool projectilePool,
             System.Action<EnemyData, Vector3> onSummonMinion,
-            System.Func<Vector3, float, float, Vector3> safePositionProvider,
+            System.Func<Vector3, float, float, float, Vector3?> safePositionProvider,
             float difficultyMultiplier = 1f,
             float damageDifficultyMultiplier = -1f)
         {
@@ -70,8 +70,9 @@ namespace ProjectB.Enemies
 
             if (Time.time >= nextTeleportTime)
             {
-                PerformTeleport();
-                nextTeleportTime = Time.time + Mathf.Max(2.5f, bossData.teleportCooldown);
+                nextTeleportTime = Time.time + (PerformTeleport()
+                    ? Mathf.Max(2.5f, bossData.teleportCooldown)
+                    : bossData.teleportBlockedRetry);
             }
 
             if (Time.time >= nextVolleyTime)
@@ -81,14 +82,17 @@ namespace ProjectB.Enemies
             }
         }
 
-        private void PerformTeleport()
+        private bool PerformTeleport()
         {
-            if (target == null) return;
+            if (target == null) return false;
 
             Vector3 dest;
             if (getSafePositionNearTarget != null)
             {
-                dest = getSafePositionNearTarget.Invoke(target.position, bossData.teleportMinDistance, bossData.teleportMaxDistance);
+                var safePosition = getSafePositionNearTarget(target.position, bossData.teleportMinDistance,
+                    bossData.teleportMaxDistance, BodyRadius);
+                if (!safePosition.HasValue) return false;
+                dest = safePosition.Value;
             }
             else
             {
@@ -96,10 +100,12 @@ namespace ProjectB.Enemies
                 float dist = Random.Range(bossData.teleportMinDistance, bossData.teleportMaxDistance);
                 dest = target.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
                 dest.y = 0f;
+                if (WaveManager.IsBossLandingBlocked(dest, BodyRadius, ObstacleMask)) return false;
             }
 
             Teleport(dest);
             TriggerCastPose();
+            return true;
         }
 
         private void FireVolley()

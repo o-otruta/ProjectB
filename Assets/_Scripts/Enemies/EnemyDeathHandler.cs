@@ -27,6 +27,7 @@ namespace ProjectB.Enemies
         private readonly WaveEventManager _waveEventManager;
         private readonly RunRulesConfig _runRulesConfig;
         private readonly DensityCurveConfig _densityConfig;
+        private readonly BossEncounterConfig _bossEncounterConfig;
 
         [Inject]
         public EnemyDeathHandler(
@@ -40,10 +41,12 @@ namespace ProjectB.Enemies
             RunComboTracker comboTracker = null,
             WaveEventManager waveEventManager = null,
             RunRulesConfig runRulesConfig = null,
-            DensityCurveConfig densityConfig = null)
+            DensityCurveConfig densityConfig = null,
+            BossEncounterConfig bossEncounterConfig = null)
         {
             _runRulesConfig = runRulesConfig;
             _densityConfig = densityConfig;
+            _bossEncounterConfig = bossEncounterConfig;
             _xpManager = xpManager;
             _coinManager = coinManager;
             _runStatistics = runStatistics;
@@ -116,7 +119,8 @@ namespace ProjectB.Enemies
                 {
                     int xpBursts = _waveManager?.Config != null ? _waveManager.Config.bossXpBurstCount : 12;
                     int coinBursts = _waveManager?.Config != null ? _waveManager.Config.bossCoinBurstCount : 15;
-                    SpawnBurstDrops(evt.Position, xpAmount, xpBursts, exactCoinAmount, coinBursts, 2.2f);
+                    SpawnBurstDrops(evt.Position, xpAmount, xpBursts, exactCoinAmount, coinBursts,
+                        GetBossLootOuterRadius(evt.BodyRadius), GetBossLootInnerRadius(evt.BodyRadius));
                 }
                 else if (evt.WasMiniBoss)
                 {
@@ -156,7 +160,8 @@ namespace ProjectB.Enemies
             if (evt.WasBoss || evt.WasMiniBoss)
             {
                 _vacuumMagnetSpawner?.TryDropFromEnemyDeath(
-                    evt.Position,
+                    evt.WasBoss ? evt.Position + RollBurstOffset(GetBossLootOuterRadius(evt.BodyRadius),
+                        GetBossLootInnerRadius(evt.BodyRadius)) : evt.Position,
                     evt.WasBoss,
                     evt.WasMiniBoss,
                     UnityEngine.Random.value);
@@ -193,14 +198,33 @@ namespace ProjectB.Enemies
             return floor;
         }
 
-        private void SpawnBurstDrops(Vector3 center, int xpAmountPerCrystal, int xpCount, float exactCoinAmountPerDrop, int coinCount, float spreadRadius)
+        private float GetBossLootInnerRadius(float radius) => radius *
+            (_bossEncounterConfig != null ? _bossEncounterConfig.deathLootInnerFraction : BossEncounterConfig.DefaultLootInnerFraction);
+
+        private float GetBossLootOuterRadius(float radius) => radius +
+            (_bossEncounterConfig != null ? _bossEncounterConfig.deathLootOuterPadding : BossEncounterConfig.DefaultLootOuterPadding);
+
+        private static Vector3 RollBurstOffset(float outerRadius, float innerRadius)
+        {
+            if (innerRadius <= 0f)
+            {
+                Vector2 disk = UnityEngine.Random.insideUnitCircle * outerRadius;
+                return new Vector3(disk.x, 0f, disk.y);
+            }
+
+            float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            float radius = Mathf.Sqrt(UnityEngine.Random.Range(innerRadius * innerRadius, outerRadius * outerRadius));
+            return new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+        }
+
+        private void SpawnBurstDrops(Vector3 center, int xpAmountPerCrystal, int xpCount,
+            float exactCoinAmountPerDrop, int coinCount, float spreadRadius, float innerRadius = 0f)
         {
             if (_xpManager != null && xpAmountPerCrystal > 0)
             {
                 for (int i = 0; i < xpCount; i++)
                 {
-                    Vector2 rand = UnityEngine.Random.insideUnitCircle * spreadRadius;
-                    _xpManager.SpawnXp(center + new Vector3(rand.x, 0f, rand.y), xpAmountPerCrystal);
+                    _xpManager.SpawnXp(center + RollBurstOffset(spreadRadius, innerRadius), xpAmountPerCrystal);
                 }
             }
 
@@ -210,8 +234,7 @@ namespace ProjectB.Enemies
                 {
                     int coinAmount = RollProbabilisticAmount(exactCoinAmountPerDrop);
                     if (coinAmount <= 0) continue;
-                    Vector2 rand = UnityEngine.Random.insideUnitCircle * spreadRadius;
-                    _coinManager.SpawnCoin(center + new Vector3(rand.x, 0f, rand.y), coinAmount);
+                    _coinManager.SpawnCoin(center + RollBurstOffset(spreadRadius, innerRadius), coinAmount);
                 }
             }
         }

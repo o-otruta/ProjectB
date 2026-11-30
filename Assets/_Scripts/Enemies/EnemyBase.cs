@@ -1202,7 +1202,7 @@ namespace ProjectB.Enemies
                 eliteArchetype: eliteArchetype,
                 shardMultiplier: shardRewardMultiplier,
                 wasSummoned: isSummoned,
-                bodyRadius: IsBoss ? 0f : BodyRadius,
+                bodyRadius: BodyRadius,
                 bodyHeight: IsBoss ? 0f : GetDeathVisualHeight()));
 
             OnBeforeDeathBroadcast();
