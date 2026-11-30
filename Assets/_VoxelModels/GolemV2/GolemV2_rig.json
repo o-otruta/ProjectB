@@ -1,0 +1,76 @@
+{
+  "model": "GolemV2",
+  "voxel": 0.1,
+  "palette": "golem_v2.png",
+  "parts": [
+    {
+      "name": "Body",
+      "mesh": "GolemV2_Body",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        1.2,
+        -0.1
+      ]
+    },
+    {
+      "name": "Head",
+      "mesh": "GolemV2_Head",
+      "parent": "Body",
+      "localPosition": [
+        -0.0,
+        2.4,
+        0.9
+      ]
+    },
+    {
+      "name": "ArmL",
+      "mesh": "GolemV2_ArmL",
+      "parent": "Body",
+      "localPosition": [
+        -1.5,
+        2.5,
+        -0.0
+      ]
+    },
+    {
+      "name": "ArmR",
+      "mesh": "GolemV2_ArmR",
+      "parent": "Body",
+      "localPosition": [
+        1.5,
+        2.5,
+        -0.0
+      ]
+    },
+    {
+      "name": "LegL",
+      "mesh": "GolemV2_LegL",
+      "parent": null,
+      "localPosition": [
+        -0.7,
+        1.1,
+        -0.1
+      ]
+    },
+    {
+      "name": "LegR",
+      "mesh": "GolemV2_LegR",
+      "parent": null,
+      "localPosition": [
+        0.7,
+        1.1,
+        -0.1
+      ]
+    }
+  ],
+  "stats": {
+    "size_m": [
+      5.6,
+      3.7,
+      5.2
+    ],
+    "top_area_m2": 12.95,
+    "voxels": 28472
+  }
+}

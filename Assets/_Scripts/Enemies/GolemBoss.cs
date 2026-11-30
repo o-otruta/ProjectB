@@ -40,7 +40,9 @@ namespace ProjectB.Enemies
         public float LeapImpactRadius => bossData != null ? bossData.leapImpactRadius : 0f;
         public float SlamRadius => bossData != null ? bossData.slamRadius : 0f;
 
-        protected override Color GetBossRimColor() => new Color(1.0f, 0.68f, 0.16f, 0.9f);
+        // Golem v2 (19.6.1) is a 5 m part rig: a thin, faint rim keeps the stone and moss colours readable.
+        protected override Color GetBossRimColor() => new Color(1.0f, 0.68f, 0.16f, 0.35f);
+        protected override float BossRimPower => 4.5f;
 
         private void SetBodyMesh(Mesh mesh)
         {

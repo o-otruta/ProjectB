@@ -30,6 +30,8 @@ namespace ProjectB.Data
         [Range(0f, 0.8f)] public float hitSquash = 0.12f;
         [Range(0f, 0.8f)] public float critSquash = 0.22f;
         [Range(0f, 1f)] public float bossSquashScale = 0.3f;
+        [Tooltip("Hit-flash strength on bosses and mini-bosses (19.6): many sources hit them every frame, a full white flash would hide the model")]
+        [Range(0f, 1f)] public float bossHitFlash = 0.3f;
         [Range(0f, 1f)] public float squashOvershoot = 0.22f;
         [Range(0.1f, 0.9f)] public float squashRecoveryStart = 0.55f;
 

@@ -29,6 +29,7 @@ MonoBehaviour:
   hitSquash: 0.12
   critSquash: 0.22
   bossSquashScale: 0.3
+  bossHitFlash: 0.3
   squashOvershoot: 0.22
   squashRecoveryStart: 0.55
   debrisMaterial: {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}

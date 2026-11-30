@@ -391,7 +391,9 @@ namespace ProjectB.Core.BalanceBot
                 Vector3 toBoss = activeBoss.transform.position - heroPos;
                 toBoss.y = 0f;
                 float bossDist = toBoss.magnitude;
-                float bossPreferred = isMeleePrimary ? config.meleePreferredDistance + 1f : config.rangedPreferredDistance;
+                // Measured from the body edge: rebuilt bosses (19.6) are 4-5 m wide.
+                float bossPreferred = (isMeleePrimary ? config.meleePreferredDistance + 1f : config.rangedPreferredDistance)
+                                      + activeBoss.BodyRadius;
                 if (bossDist > bossPreferred && bossDist > 0.01f)
                 {
                     desired += (toBoss / bossDist) * config.bossEngageWeight;

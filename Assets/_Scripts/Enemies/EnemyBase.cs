@@ -627,6 +627,8 @@ namespace ProjectB.Enemies
 
         protected virtual float GetAdditionalSpeedMultiplier() => 1f;
         protected virtual Color GetBossRimColor() => DefaultBossRimColor;
+        // Sprint 19.6: big rigged voxel bosses have whole side planes at grazing angles, so a soft rim washes them out.
+        protected virtual float BossRimPower => 2.2f;
 
         // Красная подсветка боссов в ярости по таймеру (BossBase).
         protected virtual bool HasEnrageRim => false;
@@ -664,6 +666,7 @@ namespace ProjectB.Enemies
             if (enemyRenderers == null || enemyRenderers.Length == 0) return;
 
             float clampedFlash = Mathf.Clamp01(hitFlashAmount);
+            if (IsBoss || isMiniBoss) clampedFlash *= (hitFeel ?? HitFeelConfig.Default).bossHitFlash;
             float healGlow = GetHealGlowStrength();
             if (!isElite && !isMiniBoss && !hasBossRim && !hasCustomRim && clampedFlash <= 0.001f && healGlow <= 0.001f)
             {
@@ -688,7 +691,7 @@ namespace ProjectB.Enemies
             {
                 baseTint = GetBossBaseTint();
                 rimColor = HasEnrageRim ? EnrageRimColor : GetBossRimColor();
-                rimPower = HasEnrageRim ? 1.5f : 2.2f;
+                rimPower = HasEnrageRim ? 1.5f : BossRimPower;
             }
             else if (isElite)
             {

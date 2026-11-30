@@ -148,12 +148,16 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(prefab, $"Missing {path}");
                 Transform visuals = prefab.transform.Find("Visuals");
                 Assert.IsNotNull(visuals, $"{path} missing Visuals");
-                var mr = visuals.GetComponent<MeshRenderer>();
-                var mf = visuals.GetComponent<MeshFilter>();
-                Assert.IsNotNull(mr, $"{path} Visuals missing MeshRenderer");
-                Assert.IsNotNull(mf, $"{path} Visuals missing MeshFilter");
-                Assert.IsNotNull(mf.sharedMesh, $"{path} Visuals missing mesh");
-                Assert.AreEqual(mf.sharedMesh.subMeshCount, mr.sharedMaterials.Length, $"{path} material count mismatch");
+                // Single-mesh models keep the renderer on Visuals; part rigs (Sprint 19.6) put one per part below it.
+                var renderers = visuals.GetComponentsInChildren<MeshRenderer>(true);
+                Assert.IsNotEmpty(renderers, $"{path} Visuals has no MeshRenderer");
+                foreach (var mr in renderers)
+                {
+                    var mf = mr.GetComponent<MeshFilter>();
+                    Assert.IsNotNull(mf, $"{path}/{mr.name} missing MeshFilter");
+                    Assert.IsNotNull(mf.sharedMesh, $"{path}/{mr.name} missing mesh");
+                    Assert.AreEqual(mf.sharedMesh.subMeshCount, mr.sharedMaterials.Length, $"{path}/{mr.name} material count mismatch");
+                }
 
                 // Runtime tint verification via EnemyBase.Initialize + TakeDamage hit flash (+ MakeElite for non-bosses)
                 GameObject instance = Object.Instantiate(prefab);
@@ -165,7 +169,7 @@ namespace ProjectB.Tests.EditMode
                 data.contactDamage = 5;
                 enemy.Initialize(data, null, null, new GameEventBus(), 1f);
 
-                var instMr = instance.transform.Find("Visuals").GetComponent<MeshRenderer>();
+                var instMr = instance.transform.Find("Visuals").GetComponentInChildren<MeshRenderer>(true);
                 Assert.IsFalse(instMr.HasPropertyBlock(), $"{path} should clear tint on Initialize");
 
                 enemy.TakeDamage(1);
@@ -182,13 +186,15 @@ namespace ProjectB.Tests.EditMode
                 }
             }
 
-            // Check migrated Golem and retained boss poses
+            // Golem v2 (Sprint 19.6.1) is a part rig; the old pose-swap meshes are gone.
             GameObject golem = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/GolemBoss.prefab");
             Assert.IsNull(golem.transform.Find("SlamTelegraph"));
+            var golemRig = golem.transform.Find("Visuals").GetComponent<BossRig>();
+            Assert.IsNotNull(golemRig, "Golem Visuals must carry a BossRig");
+            foreach (string part in new[] { "Body", "Head", "ArmL", "ArmR", "LegL", "LegR" })
+                Assert.IsNotNull(golemRig.GetPart(part), $"Golem rig missing {part}");
             var golemSo = new SerializedObject(golem.GetComponent<GolemBoss>());
-            Assert.IsNotNull(golemSo.FindProperty("idleMesh").objectReferenceValue);
-            Assert.IsNotNull(golemSo.FindProperty("slamWindupMesh").objectReferenceValue);
-            Assert.IsNotNull(golemSo.FindProperty("slamImpactMesh").objectReferenceValue);
+            Assert.IsNull(golemSo.FindProperty("idleMesh").objectReferenceValue);
 
             GameObject necro = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/NecromancerBoss.prefab");
             var necroAnim = necro.transform.Find("Visuals").GetComponent<VoxelMeshAnimator>();
