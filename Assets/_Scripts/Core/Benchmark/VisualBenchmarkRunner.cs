@@ -26,7 +26,7 @@ namespace ProjectB.Core.Benchmark
     /// damage numbers and render counters per scene, and captures each orientation / FOV variant into its own folder.
     /// One bot run per orientation, so each pass starts from the same arena and build.
     /// </summary>
-    public sealed class VisualBenchmarkRunner : MonoBehaviour
+    public sealed partial class VisualBenchmarkRunner : MonoBehaviour
     {
         private const int MAX_FRAMES_PER_WINDOW = 4096;
         private const float REAL_TIMEOUT_SECONDS = 180f;
@@ -193,7 +193,7 @@ namespace ProjectB.Core.Benchmark
         private IEnumerator RunCoroutine()
         {
             List<VisualBenchmarkPass> passes = settings.BuildPasses();
-            if (passes.Count == 0 || (settings.Scenes.Count == 0 && !settings.CaptureGroundFx))
+            if (passes.Count == 0)
             {
                 Abort("Nothing to capture: enable an orientation and at least one scene.");
                 yield break;
@@ -206,6 +206,7 @@ namespace ProjectB.Core.Benchmark
             CacheCards();
 
             ApplyResolution(passes[0]);
+            if (passes[0].AbilityId != null && !ApplyAbilityQuality()) yield break;
             bot = BalanceBotRunner.StartBatch(BuildBotConfig(passes.Count), Path.Combine(settings.OutputDirectory, "telemetry"));
             if (bot == null || !bot.IsRunning)
             {
@@ -215,12 +216,17 @@ namespace ProjectB.Core.Benchmark
 
             int totalSteps = 0;
             for (int p = 0; p < passes.Count; p++)
-                totalSteps += passes[p].GroundFxOnly ? GroundFxScenes.Length : settings.Scenes.Count;
+                totalSteps += passes[p].AbilityId != null ? AbilityLevels.Length :
+                    passes[p].GroundFxOnly ? GroundFxScenes.Length : settings.Scenes.Count;
             int step = 0;
             for (int p = 0; p < passes.Count; p++)
             {
                 VisualBenchmarkPass pass = passes[p];
-                if (p > 0) ApplyResolution(pass);
+                if (p > 0)
+                {
+                    if (pass.Resolution != passes[p - 1].Resolution) ApplyResolution(pass);
+                    if (pass.AbilityId != null && !ApplyAbilityQuality()) yield break;
+                }
                 Status = $"{pass.Label}: waiting for run #{p + 1}";
 
                 float realStart = Time.realtimeSinceStartup;
@@ -245,6 +251,15 @@ namespace ProjectB.Core.Benchmark
                 // Give the dedicated Ground FX run its own loadout; baseline scenes keep the usual bot build.
                 if (pass.GroundFxOnly && !StageGroundFxBuild()) yield break;
                 yield return WaitForResolution(pass.Resolution);
+                if (pass.AbilityId != null)
+                {
+                    yield return RunAbilityPass(pass, step, totalSteps);
+                    if (!IsRunning) yield break;
+                    step += AbilityLevels.Length;
+                    bot.EndCurrentRun("VisualBenchmarkAbilityDone");
+                    yield return null;
+                    continue;
+                }
                 if (!pass.GroundFxOnly)
                 {
                     yield return WaitGameSeconds(2f);
@@ -296,6 +311,7 @@ namespace ProjectB.Core.Benchmark
         private void Cleanup()
         {
             IsRunning = false;
+            RestoreAbilityQuality();
             if (bossEncounter != null) bossEncounter.SuppressIntro = false;
             bossEncounter = null;
             lighting = null;
@@ -967,7 +983,7 @@ namespace ProjectB.Core.Benchmark
             if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(0f);
         }
 
-        private void TakeShot(VisualBenchmarkPass pass, VisualBenchmarkScene scene, string variant)
+        private void TakeShot(VisualBenchmarkPass pass, VisualBenchmarkScene scene, string variant, string fileName = null)
         {
             Camera cam = cameraController != null ? cameraController.GetComponent<Camera>() : Camera.main;
             var shot = new VisualBenchmarkCapture
@@ -988,9 +1004,9 @@ namespace ProjectB.Core.Benchmark
 
             if (settings.CaptureScreenshots)
             {
-                string dir = Path.Combine(settings.OutputDirectory, shot.Variant);
+                string dir = fileName == null ? Path.Combine(settings.OutputDirectory, shot.Variant) : settings.OutputDirectory;
                 Directory.CreateDirectory(dir);
-                string path = Path.Combine(dir, VisualBenchmarkSettings.SceneFileName(scene) + ".png");
+                string path = Path.Combine(dir, (fileName ?? VisualBenchmarkSettings.SceneFileName(scene)) + ".png");
                 Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(path, tex.EncodeToPNG());
                 Destroy(tex);

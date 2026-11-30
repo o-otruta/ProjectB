@@ -60,6 +60,7 @@ namespace ProjectB.Core.Benchmark
             public string Pass;
             public VisualBenchmarkScene Scene;
             public VisualBenchmarkWindowStats Stats;
+            public string Case;
         }
 
         private readonly List<WindowEntry> windows = new List<WindowEntry>();
@@ -77,9 +78,9 @@ namespace ProjectB.Core.Benchmark
             captures.Clear();
         }
 
-        public void AddWindow(VisualBenchmarkPass pass, VisualBenchmarkScene scene, VisualBenchmarkWindowStats stats)
+        public void AddWindow(VisualBenchmarkPass pass, VisualBenchmarkScene scene, VisualBenchmarkWindowStats stats, string caseName = null)
         {
-            windows.Add(new WindowEntry { Pass = pass.Label, Scene = scene, Stats = stats });
+            windows.Add(new WindowEntry { Pass = pass.Label, Scene = scene, Stats = stats, Case = caseName });
         }
 
         public void AddCapture(VisualBenchmarkCapture capture)
@@ -186,6 +187,7 @@ namespace ProjectB.Core.Benchmark
             if (settings != null)
             {
                 sb.AppendLine($"- **Seed:** {settings.Seed}, hero `{settings.HeroId}`, meta `{(settings.MetaProfile != null ? settings.MetaProfile.ResolvedProfileId : "Fresh")}`, staged wave W{settings.StagedWave}");
+                if (settings.CaptureAbilities) sb.AppendLine("- **Abilities:** Web quality, Day, Compact, isolated runs; one window per level.");
                 sb.AppendLine($"- **Windows:** settle {settings.SettleSeconds.ToString("F1", ci)} s (natural {settings.NaturalSettleSeconds.ToString("F1", ci)} s), measure {settings.MeasureSeconds.ToString("F1", ci)} s at a fixed 1/60 s step, frames uncapped");
             }
             if (!string.IsNullOrEmpty(telemetryDirectory)) sb.AppendLine($"- **Bot telemetry:** `{telemetryDirectory}`");
@@ -204,7 +206,7 @@ namespace ProjectB.Core.Benchmark
                 WindowEntry w = windows[i];
                 VisualBenchmarkWindowStats s = w.Stats;
                 sb.AppendLine(
-                    $"| {w.Pass} | {SceneTitle(w.Scene)} | {s.Frames} | " +
+                    $"| {w.Pass} | {w.Case ?? SceneTitle(w.Scene)} | {s.Frames} | " +
                     $"{F(s.FrameMsP50)} / {F(s.FrameMsP95)} / {F(s.FrameMsMax)} | " +
                     $"{OptF(s.MainThreadMsP50)} / {OptF(s.MainThreadMsP95)} | " +
                     $"{s.AliveAvg.ToString("F0", ci)} / {s.AliveMax} | " +
@@ -250,7 +252,7 @@ namespace ProjectB.Core.Benchmark
             {
                 WindowEntry w = windows[i];
                 VisualBenchmarkWindowStats s = w.Stats;
-                sb.Append(w.Pass).Append(',').Append(w.Scene).Append(',').Append(s.Frames).Append(',')
+                sb.Append(w.Pass).Append(',').Append(w.Case ?? w.Scene.ToString()).Append(',').Append(s.Frames).Append(',')
                     .Append(F(s.FrameMsP50)).Append(',').Append(F(s.FrameMsP95)).Append(',').Append(F(s.FrameMsMax)).Append(',')
                     .Append(F(s.MainThreadMsP50)).Append(',').Append(F(s.MainThreadMsP95)).Append(',')
                     .Append(F(s.AliveAvg)).Append(',').Append(s.AliveMax).Append(',')

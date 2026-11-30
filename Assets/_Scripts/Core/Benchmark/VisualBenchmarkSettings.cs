@@ -23,7 +23,8 @@ namespace ProjectB.Core.Benchmark
         Barrels = 4,
         GroundFxBase = 5,
         GroundFxLv20 = 6,
-        GroundFxDanger = 7
+        GroundFxDanger = 7,
+        Abilities = 8
     }
 
     /// <summary>One capture variant: an orientation (render resolution) and, in landscape, a FOV override.</summary>
@@ -32,6 +33,7 @@ namespace ProjectB.Core.Benchmark
         public string Label;
         public bool IsLandscape;
         public bool GroundFxOnly;
+        public string AbilityId;
         public Vector2Int Resolution;
         /// <summary>FOV overrides captured at every shot (0 = CameraConfig value). Portrait passes use a single 0.</summary>
         public float[] Fovs;
@@ -72,6 +74,7 @@ namespace ProjectB.Core.Benchmark
         /// <summary>Sprint 19.7 (D3): also capture every lighting preset at the first FOV, each into "{pass}_light_{id}".</summary>
         public bool CaptureLightingPresets = true;
         public bool CaptureGroundFx;
+        public bool CaptureAbilities;
         /// <summary>Sprint 19.3 (D5): also capture Full / Compact / Off at the first FOV, each into "{pass}_dmg_{mode}".</summary>
         public bool CaptureDamageNumberModes = true;
         /// <summary>Damage-number mode during the measure windows (restored afterwards, not persisted).</summary>
@@ -145,15 +148,29 @@ namespace ProjectB.Core.Benchmark
                     Fovs = new[] { 0f }
                 });
             }
+            VisualBenchmarkPass[] orientations = passes.ToArray();
+            if (Scenes.Count == 0) passes.Clear();
             if (CaptureGroundFx)
             {
-                int orientationCount = passes.Count;
+                int orientationCount = orientations.Length;
                 for (int i = 0; i < orientationCount; i++)
                 {
-                    VisualBenchmarkPass pass = passes[i];
+                    VisualBenchmarkPass pass = orientations[i];
                     pass.GroundFxOnly = true;
-                    if (Scenes.Count > 0) passes.Add(pass);
-                    else passes[i] = pass;
+                    passes.Add(pass);
+                }
+            }
+            if (CaptureAbilities)
+            {
+                foreach (VisualBenchmarkPass orientation in orientations)
+                {
+                    foreach (string id in VisualBenchmarkRunner.IsolatedAbilityIds)
+                    {
+                        VisualBenchmarkPass pass = orientation;
+                        pass.AbilityId = id;
+                        pass.Fovs = new[] { pass.IsLandscape ? 50f : 0f };
+                        passes.Add(pass);
+                    }
                 }
             }
             return passes;
