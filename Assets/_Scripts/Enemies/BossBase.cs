@@ -124,6 +124,7 @@ namespace ProjectB.Enemies
             ResolveRig();
             rig?.ResetPose();
             rigHasLastPosition = false;
+            SetOutline(ProjectB.Visuals.OutlineKind.Boss);
         }
 
         public override void Tick(float deltaTime)

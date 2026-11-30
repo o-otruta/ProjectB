@@ -468,8 +468,12 @@ namespace ProjectB.Enemies
             stampedeExpired = false;
 
             SetShadowCasting(CastsRealShadow);
+            SetOutline(OutlineKind.None);
             ClearTint();
         }
+
+        /// <summary>Sprint 19.7.3: opts the model into the elite / boss outline pass (or out of it).</summary>
+        protected void SetOutline(OutlineKind kind) => OutlineLayers.Apply(shadowRenderers, kind);
 
         internal void CacheVisuals()
         {
@@ -590,6 +594,7 @@ namespace ProjectB.Enemies
             isElite = true;
             eliteArchetype = archetype;
             SetShadowCasting(true);
+            SetOutline(OutlineKind.Elite);
 
             currentDamageMultiplier *= damageMultiplier;
             maxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * hpMultiplier));
@@ -644,6 +649,7 @@ namespace ProjectB.Enemies
             CaptureBaseScale();
             isMiniBoss = true;
             SetShadowCasting(true);
+            SetOutline(OutlineKind.Boss);
 
             currentDamageMultiplier *= damageMultiplier;
             maxHp = Mathf.Max(1, Mathf.RoundToInt(maxHp * hpMultiplier));
