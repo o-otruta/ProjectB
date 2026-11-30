@@ -691,7 +691,9 @@ namespace ProjectB.Enemies
             {
                 baseTint = GetBossBaseTint();
                 rimColor = HasEnrageRim ? EnrageRimColor : GetBossRimColor();
-                rimPower = HasEnrageRim ? 1.5f : BossRimPower;
+                // Timed enrage widens the rim; big v2 bosses (BossRimPower 4.5) keep it on the silhouette instead of
+                // washing whole side planes red (19.6.3). Bosses on the default 2.2 still get 1.5.
+                rimPower = HasEnrageRim ? Mathf.Max(1.5f, BossRimPower - 1.5f) : BossRimPower;
             }
             else if (isElite)
             {

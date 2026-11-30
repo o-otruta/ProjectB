@@ -139,7 +139,8 @@ namespace ProjectB.Tests.EditMode
             {
                 "Assets/_Prefabs/Enemies/GoblinShooter.prefab",
                 "Assets/_Prefabs/Enemies/GolemBoss.prefab",
-                "Assets/_Prefabs/Enemies/NecromancerBoss.prefab"
+                "Assets/_Prefabs/Enemies/NecromancerBoss.prefab",
+                "Assets/_Prefabs/Enemies/DemonLordBoss.prefab"
             };
 
             foreach (string path in enemyPaths)
@@ -205,6 +206,17 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNull(necro.transform.Find("Visuals").GetComponent<VoxelMeshAnimator>());
             var necroSo = new SerializedObject(necro.GetComponent<NecromancerBoss>());
             Assert.IsNull(necroSo.FindProperty("castMesh").objectReferenceValue);
+
+            // Demon Lord v2 (Sprint 19.6.3): part rig with separate wings, tail and blade; flipbook and poses are gone.
+            GameObject demon = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/DemonLordBoss.prefab");
+            var demonRig = demon.transform.Find("Visuals").GetComponent<BossRig>();
+            Assert.IsNotNull(demonRig, "Demon Lord Visuals must carry a BossRig");
+            foreach (string part in new[] { "Body", "Head", "ArmL", "ArmR", "Blade", "WingL", "WingR", "Tail", "LegL", "LegR" })
+                Assert.IsNotNull(demonRig.GetPart(part), $"Demon Lord rig missing {part}");
+            Assert.IsNull(demon.transform.Find("Visuals").GetComponent<VoxelMeshAnimator>());
+            var demonSo = new SerializedObject(demon.GetComponent<DemonLordBoss>());
+            Assert.IsNull(demonSo.FindProperty("chargePoseMesh").objectReferenceValue);
+            Assert.IsNotNull(demonSo.FindProperty("enragedGlowMaterial").objectReferenceValue, "Phase 2 glow material must be assigned");
         }
 
         [Test]

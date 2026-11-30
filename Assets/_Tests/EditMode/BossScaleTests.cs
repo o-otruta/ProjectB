@@ -13,13 +13,17 @@ namespace ProjectB.Tests.EditMode
         private const string HeroPrefab = "Assets/_Prefabs/Heroes/KnightVisual.prefab";
         private const string MiniBossBasePrefab = "Assets/_Prefabs/Enemies/Slime.prefab";
 
-        // Bosses migrated to part rigs so far. 19.6.3 adds Demon Lord.
+        // All four bosses are part rigs since 19.6.3.
         private static readonly string[] RiggedBosses =
         {
             "Assets/_Prefabs/Enemies/GolemBoss.prefab",
             "Assets/_Prefabs/Enemies/NecromancerBoss.prefab",
             "Assets/_Prefabs/Enemies/FrostLichBoss.prefab",
+            "Assets/_Prefabs/Enemies/DemonLordBoss.prefab",
         };
+
+        private const string DemonPrefab = "Assets/_Prefabs/Enemies/DemonLordBoss.prefab";
+        private const string DemonData = "Assets/_ScriptableObjects/Bosses/DemonLordBossData.asset";
 
         private readonly List<Object> spawned = new List<Object>();
 
@@ -113,14 +117,105 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void PartRigBosses_HaveNoLegacyFlipbookOrPoseMeshes()
         {
-            foreach (string path in new[] { "Assets/_Prefabs/Enemies/NecromancerBoss.prefab", "Assets/_Prefabs/Enemies/FrostLichBoss.prefab" })
+            foreach (string path in new[] { "Assets/_Prefabs/Enemies/NecromancerBoss.prefab", "Assets/_Prefabs/Enemies/FrostLichBoss.prefab", DemonPrefab })
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 Assert.IsNull(prefab.GetComponentInChildren<ProjectB.Visuals.VoxelMeshAnimator>(true), $"{path}: flipbook would swap a part's mesh");
                 var boss = prefab.GetComponent<BossBase>();
                 var so = new SerializedObject(boss);
-                foreach (string field in new[] { "meshAnimator", "bodyMeshFilter", "castMesh" })
+                var fields = path == DemonPrefab
+                    ? new[] { "meshAnimator", "bodyMeshFilter", "chargePoseMesh", "castMesh" }
+                    : new[] { "meshAnimator", "bodyMeshFilter", "castMesh" };
+                foreach (string field in fields)
                     Assert.IsNull(so.FindProperty(field).objectReferenceValue, $"{path}: {field} must be cleared for the part rig");
+            }
+        }
+
+        [Test]
+        public void DemonLord_ChargeAndMeteorsFitTheBody()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<BossData>(DemonData);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(DemonPrefab);
+            float body = prefab.GetComponent<CapsuleCollider>().radius;
+            // Old body: r 1.0 with hit 1.45, trigger 10.5, distance 11, contact 1.65 — the same reach past the edge.
+            Assert.GreaterOrEqual(data.demonChargeHitRadius - body, 0.4f, "Charge hits just past the body edge");
+            Assert.GreaterOrEqual(data.demonChargeTriggerRange - body, 9.0f, "Charge starts from far away");
+            Assert.GreaterOrEqual(data.demonChargeDistance - body, 9.5f, "Charge travels far past the body");
+            Assert.Greater(data.demonChargeDistance, data.demonChargeTriggerRange, "Charge runs through the hero it was aimed at");
+            Assert.GreaterOrEqual(data.contactRadius, body, "Contact reach covers the body");
+            Assert.GreaterOrEqual(data.demonMeteorSpreadMin, data.demonMeteorRadius, "Outer meteors do not stack on the hero zone");
+            Assert.Greater(data.demonMeteorSpreadMax, data.demonMeteorSpreadMin);
+            Assert.That(data.demonEnrageScaleMultiplier, Is.InRange(1f, 1.15f), "Phase 2 growth must not make the 7 m body enormous");
+            Assert.Greater(data.demonMeteorSpreadMin, body * data.demonEnrageScaleMultiplier + data.demonMeteorRadius * 0.5f,
+                "Mirroring a zone away from the body needs the spread to exceed the keep-out radius");
+        }
+
+        private DemonLordBoss SpawnDemon(out BossData cfg, out Transform hero)
+        {
+            var real = AssetDatabase.LoadAssetAtPath<BossData>(DemonData);
+            cfg = Object.Instantiate(real);
+            cfg.hp = 400;
+            spawned.Add(cfg);
+            var heroGo = new GameObject("Hero");
+            spawned.Add(heroGo);
+            hero = heroGo.transform;
+            var go = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(DemonPrefab), Vector3.zero, Quaternion.identity);
+            spawned.Add(go);
+            var demon = go.GetComponent<DemonLordBoss>();
+            demon.InitializeBoss(cfg, hero, null, new ProjectB.Core.Events.GameEventBus(), null, null, null);
+            return demon;
+        }
+
+        [Test]
+        public void DemonLord_Phase2GrowsBodyAndAttacksTogetherAndHeatsTheGlow()
+        {
+            DemonLordBoss demon = SpawnDemon(out BossData cfg, out Transform hero);
+            float body1 = demon.BodyRadius;
+            float charge1 = demon.ChargeHitRadius;
+            Assert.AreEqual(demon.GetComponent<CapsuleCollider>().radius, body1, 1e-4f);
+            Assert.IsFalse(demon.IsEnragedGlowActive);
+
+            var parts = demon.GetComponentsInChildren<MeshRenderer>(true);
+            Material calmGlow = parts[0].sharedMaterials[1];
+
+            demon.TakeDamage(250);
+            Assert.IsTrue(demon.IsEnraged);
+            Assert.IsTrue(demon.IsEnragedGlowActive, "Phase 2 swaps in the hot glow material");
+            foreach (var mr in parts)
+                if (mr.sharedMaterials.Length > 1) Assert.AreNotSame(calmGlow, mr.sharedMaterials[1], $"{mr.name} keeps the calm glow");
+            Assert.AreEqual(1f, demon.ScaleMultiplier, 1e-4f, "Growth is gradual, not a pop");
+
+            demon.TickEnrageGrowth(cfg.demonEnrageGrowDuration * 0.5f);
+            Assert.That(demon.ScaleMultiplier, Is.InRange(1.001f, cfg.demonEnrageScaleMultiplier - 0.001f));
+            demon.TickEnrageGrowth(10f);
+            float grow = cfg.demonEnrageScaleMultiplier;
+            Assert.AreEqual(grow, demon.ScaleMultiplier, 1e-4f);
+            Assert.AreEqual(body1 * grow, demon.BodyRadius, 1e-3f, "Collider radius grows with the model");
+            Assert.AreEqual(charge1 * grow, demon.ChargeHitRadius, 1e-3f, "Charge reach grows with the body");
+            Assert.Greater(demon.ChargeHitRadius - demon.BodyRadius, 0.4f, "Charge still reaches past the grown body");
+
+            // Pool reuse returns to phase 1 size and glow.
+            demon.InitializeBoss(cfg, hero, null, new ProjectB.Core.Events.GameEventBus(), null, null, null);
+            Assert.AreEqual(1f, demon.ScaleMultiplier, 1e-4f);
+            Assert.AreEqual(body1, demon.BodyRadius, 1e-4f);
+            Assert.IsFalse(demon.IsEnragedGlowActive);
+            Assert.AreSame(calmGlow, parts[0].sharedMaterials[1]);
+        }
+
+        [Test]
+        public void DemonLord_MeteorZonesNeverHideUnderTheBody()
+        {
+            DemonLordBoss demon = SpawnDemon(out BossData cfg, out Transform hero);
+            hero.position = new Vector3(0f, 0f, 2.5f);                   // hugging the 1.8 m body
+            float keepOut = demon.BodyRadius + cfg.demonMeteorRadius * 0.5f;
+            for (int run = 0; run < 40; run++)
+            {
+                int count = demon.BeginMeteorBarrageTelegraph();
+                for (int i = 1; i < count; i++)
+                {
+                    Vector3 p = demon.GetMeteorZonePosition(i);
+                    Assert.Greater(new Vector2(p.x, p.z).magnitude, keepOut, $"Zone {i} lands under the boss at {p}");
+                }
             }
         }
     }

@@ -25,6 +25,8 @@ namespace ProjectB.EditorScripts
             public string materialFolder = "Assets/_Materials/Voxels";
             public float colliderRadius;
             public float colliderHeight;
+            /// <summary>Optional extra setup on the loaded prefab root, with the base and glow materials (19.6.3).</summary>
+            public Action<GameObject, Material, Material> configure;
         }
 
         [Serializable]
@@ -48,6 +50,7 @@ namespace ProjectB.EditorScripts
         private static readonly int BaseMap = Shader.PropertyToID("_BaseMap");
         private static readonly int MainTex = Shader.PropertyToID("_MainTex");
         private static readonly int EmissionMap = Shader.PropertyToID("_EmissionMap");
+        private static readonly int EmissionColor = Shader.PropertyToID("_EmissionColor");
 
         [MenuItem("ProjectB/Bosses/Rebuild Golem V2 Prefab")]
         public static void RebuildGolem()
@@ -92,6 +95,49 @@ namespace ProjectB.EditorScripts
                 colliderRadius = 1.7f,
                 colliderHeight = 6.2f,
             });
+        }
+
+        [MenuItem("ProjectB/Bosses/Rebuild Demon Lord V2 Prefab")]
+        public static void RebuildDemonLord()
+        {
+            Build(new Spec
+            {
+                prefabPath = "Assets/_Prefabs/Enemies/DemonLordBoss.prefab",
+                modelFolder = "Assets/_VoxelModels/DemonLordV2",
+                modelName = "DemonLordV2",
+                templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/DemonLord_Mat.mat"),
+                templateGlowMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/DemonLord_Glow_Mat.mat"),
+                colliderRadius = 1.8f,
+                colliderHeight = 6.2f,
+                configure = ConfigureDemonLordPhase2Glow,
+            });
+        }
+
+        // Phase 2 swaps the glow sub-mesh to a hotter copy: ~2x emission, shifted from amber to red-orange.
+        private static readonly Color DemonEnragedEmission = new Color(4.2f, 2.0f, 1.0f, 1f);
+
+        private static void ConfigureDemonLordPhase2Glow(GameObject root, Material baseMat, Material glowMat)
+        {
+            const string path = "Assets/_Materials/Voxels/DemonLordV2_GlowEnraged_Mat.mat";
+            var hot = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (hot == null)
+            {
+                hot = new Material(glowMat);
+                AssetDatabase.CreateAsset(hot, path);
+            }
+            else
+            {
+                hot.CopyPropertiesFromMaterial(glowMat);
+            }
+            hot.SetColor(EmissionColor, DemonEnragedEmission);
+            hot.enableInstancing = true;
+            EditorUtility.SetDirty(hot);
+
+            var boss = root.GetComponent<DemonLordBoss>();
+            if (boss == null) throw new InvalidOperationException("DemonLordBoss component missing");
+            var so = new SerializedObject(boss);
+            so.FindProperty("enragedGlowMaterial").objectReferenceValue = hot;
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         public static void Build(Spec spec)
@@ -149,6 +195,7 @@ namespace ProjectB.EditorScripts
                 }
 
                 ClearLegacyPoseMeshes(root);
+                spec.configure?.Invoke(root, baseMat, glowMat);
                 PrefabUtility.SaveAsPrefabAsset(root, spec.prefabPath);
             }
             finally
@@ -215,6 +262,7 @@ namespace ProjectB.EditorScripts
             ClearFields(root.GetComponent<GolemBoss>(), "bodyMeshFilter", "idleMesh", "slamWindupMesh", "slamImpactMesh");
             ClearFields(root.GetComponent<NecromancerBoss>(), "meshAnimator", "bodyMeshFilter", "castMesh");
             ClearFields(root.GetComponent<FrostLichBoss>(), "meshAnimator", "bodyMeshFilter", "castMesh");
+            ClearFields(root.GetComponent<DemonLordBoss>(), "meshAnimator", "bodyMeshFilter", "chargePoseMesh", "castMesh");
         }
 
         private static void ClearFields(Component component, params string[] fields)

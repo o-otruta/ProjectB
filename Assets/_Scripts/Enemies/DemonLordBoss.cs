@@ -26,15 +26,33 @@ namespace ProjectB.Enemies
         }
 
         private const int MAX_METEOR_ZONES = 8;
-        private static readonly Color Phase1RimColor = new Color(1.00f, 0.36f, 0.12f, 0.92f);
-        private static readonly Color EnragedRimColor = new Color(1.00f, 0.08f, 0.08f, 1.00f);
+        // Demon Lord v2 (19.6.3) is a 6 x 7 m part rig: a thin, faint rim keeps the skin and lava readable.
+        // Phase 2 widens and reddens the rim on top of the hotter glow material.
+        private static readonly Color Phase1RimColor = new Color(1.00f, 0.36f, 0.12f, 0.35f);
+        private static readonly Color EnragedRimColor = new Color(1.00f, 0.10f, 0.06f, 0.60f);
         private static readonly Color EnragedBaseTint = new Color(1.00f, 0.82f, 0.80f, 1.00f);
 
         [Header("Voxel Visuals")]
+        // Legacy single-mesh flipbook links; BossRigBuilder clears them for the v2 part rig (19.6.3).
         [SerializeField] private VoxelMeshAnimator meshAnimator;
         [SerializeField] private MeshFilter bodyMeshFilter;
         [SerializeField] private Mesh chargePoseMesh;
         [SerializeField] private Mesh castMesh;
+
+        [Header("Phase 2 Glow (19.6.3)")]
+        [Tooltip("Hotter, brighter copy of the glow material. On enrage it replaces the glow sub-mesh material of every part.")]
+        [SerializeField] private Material enragedGlowMaterial;
+
+        private Renderer[] glowRenderers;
+        private Material[][] calmMaterials;
+        private Material[][] enragedMaterials;
+        private bool glowCached;
+        private bool enragedGlowActive;
+
+        private float growFrom = 1f;
+        private float growTarget = 1f;
+        private float growDuration;
+        private float growTimer;
 
         private DemonLordState state;
         private float stateTimer;
@@ -59,6 +77,11 @@ namespace ProjectB.Enemies
         public Vector3 LockedChargeDirection => chargeDirection;
         public int ActiveMeteorZoneCount => activeMeteorZoneCount;
         public int LastFireballRingCount { get; private set; }
+        public bool IsEnragedGlowActive => enragedGlowActive;
+        public float ScaleMultiplier => activeScaleMultiplier;
+
+        /// <summary>Charge hit reach from the boss centre; grows with the phase 2 body like the collider.</summary>
+        public float ChargeHitRadius => bossData != null ? Mathf.Max(0.5f, bossData.demonChargeHitRadius) * activeScaleMultiplier : 0f;
 
         public Vector3 GetMeteorZonePosition(int index)
         {
@@ -77,6 +100,7 @@ namespace ProjectB.Enemies
         }
 
         protected override Color GetBossRimColor() => IsEnraged ? EnragedRimColor : Phase1RimColor;
+        protected override float BossRimPower => IsEnraged ? 3.5f : 4.5f;
         protected override Color GetBossBaseTint() => IsEnraged ? EnragedBaseTint : Color.white;
 
         public override void InitializeBoss(
@@ -96,19 +120,19 @@ namespace ProjectB.Enemies
             {
                 meshAnimator = GetComponentInChildren<VoxelMeshAnimator>(true);
             }
+            // Part rigs (19.6.3) have no flipbook: never grab an arbitrary part's MeshFilter for pose swaps.
             if (bodyMeshFilter == null && meshAnimator != null)
             {
                 bodyMeshFilter = meshAnimator.TargetMeshFilter;
-            }
-            if (bodyMeshFilter == null)
-            {
-                bodyMeshFilter = GetComponentInChildren<MeshFilter>(true);
             }
 
             CurrentPhase = 1;
             IsEnraged = false;
             activeScaleMultiplier = 1f;
             transform.localScale = baseLocalScale;
+            growFrom = growTarget = 1f;
+            growDuration = growTimer = 0f;
+            SetEnragedGlow(false);
 
             state = DemonLordState.Idle;
             stateTimer = 0f;
@@ -153,9 +177,14 @@ namespace ProjectB.Enemies
             IsEnraged = true;
             CurrentPhase = 2;
 
+            // Grow into phase 2 instead of popping; collider and BodyRadius follow the root scale.
             CaptureBaseScale();
-            activeScaleMultiplier = 1.12f;
-            transform.localScale = baseLocalScale * activeScaleMultiplier;
+            growFrom = activeScaleMultiplier;
+            growTarget = bossData != null ? Mathf.Max(1f, bossData.demonEnrageScaleMultiplier) : 1.08f;
+            growDuration = bossData != null ? Mathf.Max(0f, bossData.demonEnrageGrowDuration) : 0.6f;
+            growTimer = 0f;
+            if (growDuration <= 0f) SetScaleMultiplier(growTarget);
+            SetEnragedGlow(true);
             meteorCooldownRemaining = Mathf.Min(meteorCooldownRemaining, 1.2f);
             ApplyVisualState(hitFlashTimerFallback());
             eventBus?.Publish(new DemonLordEnragedEvent(transform.position));
@@ -163,10 +192,66 @@ namespace ProjectB.Enemies
 
         private float hitFlashTimerFallback() => IsHitFlashing ? 1f : 0f;
 
+        /// <summary>Advances the phase 2 growth (called from <see cref="Tick"/>; public for tests).</summary>
+        public void TickEnrageGrowth(float deltaTime)
+        {
+            if (growTimer >= growDuration || deltaTime <= 0f) return;
+            growTimer = Mathf.Min(growDuration, growTimer + deltaTime);
+            float t = growTimer / growDuration;
+            SetScaleMultiplier(Mathf.Lerp(growFrom, growTarget, t * t * (3f - 2f * t)));
+        }
+
+        private void SetScaleMultiplier(float multiplier)
+        {
+            activeScaleMultiplier = multiplier;
+            transform.localScale = baseLocalScale * multiplier;
+        }
+
+        private void CacheGlowMaterials()
+        {
+            if (glowCached) return;
+            glowCached = true;
+            if (enragedGlowMaterial == null) return;
+
+            // One-off allocation: per part, its calm material pair and the phase 2 pair with the hot glow material.
+            var renderers = GetComponentsInChildren<MeshRenderer>(true);
+            int count = 0;
+            for (int i = 0; i < renderers.Length; i++)
+                if (renderers[i].sharedMaterials.Length > 1) count++;
+            glowRenderers = new Renderer[count];
+            calmMaterials = new Material[count][];
+            enragedMaterials = new Material[count][];
+            int idx = 0;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Material[] calm = renderers[i].sharedMaterials;
+                if (calm.Length <= 1) continue;
+                var hot = (Material[])calm.Clone();
+                hot[1] = enragedGlowMaterial;
+                glowRenderers[idx] = renderers[i];
+                calmMaterials[idx] = calm;
+                enragedMaterials[idx] = hot;
+                idx++;
+            }
+        }
+
+        private void SetEnragedGlow(bool enraged)
+        {
+            CacheGlowMaterials();
+            enragedGlowActive = enraged && glowRenderers != null && glowRenderers.Length > 0;
+            if (glowRenderers == null) return;
+            Material[][] set = enraged ? enragedMaterials : calmMaterials;
+            for (int i = 0; i < glowRenderers.Length; i++)
+            {
+                if (glowRenderers[i] != null) glowRenderers[i].sharedMaterials = set[i];
+            }
+        }
+
         public override void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
             isMoving = false;
+            TickEnrageGrowth(deltaTime);
             base.Tick(deltaTime);
 
             if (IsTargetDead())
@@ -293,7 +378,7 @@ namespace ProjectB.Enemies
             groundFx?.Release(ref chargeHandle);
             chargeHandle = groundFx?.Spawn(GroundFxRequest.Capsule(transform, transform.position,
                 transform.position + chargeDirection * plannedChargeDistance,
-                Mathf.Max(0.5f, bossData.demonChargeHitRadius), stateTimer)) ?? 0;
+                ChargeHitRadius, stateTimer)) ?? 0;
         }
 
         public void BeginFireCharge()
@@ -350,7 +435,7 @@ namespace ProjectB.Enemies
 
             Vector3 diff = target.position - transform.position;
             diff.y = 0f;
-            float hitRadius = Mathf.Max(0.5f, bossData.demonChargeHitRadius);
+            float hitRadius = ChargeHitRadius;
             if (diff.sqrMagnitude <= hitRadius * hitRadius)
             {
                 int dmg = Mathf.Max(1, Mathf.RoundToInt(bossData.demonChargeDamage * currentDamageMultiplier));
@@ -379,13 +464,15 @@ namespace ProjectB.Enemies
             {
                 float step = (Mathf.PI * 2f) / count;
                 float shootHeight = target != null ? target.position.y : 0.7f;
+                // Fireballs leave from the edge of the body, as with the old 1 m body and its 0.9 m offset (19.6.3).
+                float spawnOffset = BodyRadius;
                 int finalDmg = Mathf.Max(1, Mathf.RoundToInt(bossData.demonFireballWeaponData.damage * currentDamageMultiplier));
 
                 for (int i = 0; i < count; i++)
                 {
                     float angle = step * i;
                     Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                    Vector3 spawnPos = new Vector3(transform.position.x, shootHeight, transform.position.z) + dir * 0.9f;
+                    Vector3 spawnPos = new Vector3(transform.position.x, shootHeight, transform.position.z) + dir * spawnOffset;
                     sharedProjectilePool.Spawn(
                         bossData.demonFireballWeaponData,
                         spawnPos,
@@ -413,6 +500,14 @@ namespace ProjectB.Enemies
 
             Vector3 center = target != null ? target.position : transform.position;
             center.y = 0f;
+            float radius = Mathf.Max(1f, bossData.demonMeteorRadius);
+            float spreadMin = Mathf.Max(0f, bossData.demonMeteorSpreadMin);
+            float spreadMax = Mathf.Max(spreadMin, bossData.demonMeteorSpreadMax);
+            // A zone mostly under the 6 m body would be hidden by the model: mirror it to the hero's far side.
+            Vector3 bossPos = transform.position;
+            bossPos.y = 0f;
+            float keepOut = BodyRadius + radius * 0.5f;
+            float keepOutSq = keepOut * keepOut;
 
             meteorZonePositions[0] = center;
             float angleOffset = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
@@ -421,9 +516,10 @@ namespace ProjectB.Enemies
             for (int i = 1; i < count; i++)
             {
                 float angle = angleOffset + ringStep * (i - 1) + UnityEngine.Random.Range(-0.22f, 0.22f);
-                float radiusDist = UnityEngine.Random.Range(3.6f, 7.2f);
+                float radiusDist = UnityEngine.Random.Range(spreadMin, spreadMax);
                 Vector3 pos = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radiusDist;
                 pos.y = 0f;
+                if ((pos - bossPos).sqrMagnitude < keepOutSq) pos = center - (pos - center);
                 meteorZonePositions[i] = pos;
             }
 
@@ -434,7 +530,7 @@ namespace ProjectB.Enemies
             for (int i = 0; i < count; i++)
             {
                 meteorHandles[i] = groundFx?.Spawn(new GroundFxRequest(transform, meteorZonePositions[i],
-                    Mathf.Max(1f, bossData.demonMeteorRadius), GroundFxPalette.Danger,
+                    radius, GroundFxPalette.Danger,
                     GroundFxMotion.Telegraph, stateTimer)) ?? 0;
             }
             return count;

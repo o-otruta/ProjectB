@@ -98,6 +98,10 @@ namespace ProjectB.Data.Enemies
         [Range(0.1f, 0.9f)]
         public float demonEnrageHpThreshold = 0.5f;
         public float demonEnrageSpeedMultiplier = 1.35f;
+        [Tooltip("Phase 2 growth of the whole boss (collider and BodyRadius grow with it). 19.6.3: the 6 m v2 body grows by 8%.")]
+        [Min(1f)] public float demonEnrageScaleMultiplier = 1.08f;
+        [Tooltip("Seconds over which the boss grows into phase 2 (0 = instant).")]
+        [Min(0f)] public float demonEnrageGrowDuration = 0.6f;
         public float demonChargeCooldown = 5.5f;
         public float demonChargeTriggerRange = 10f;
         public float demonChargeWindupDuration = 0.425f;
@@ -112,6 +116,9 @@ namespace ProjectB.Data.Enemies
         public float demonMeteorCooldown = 6.5f;
         public int demonMeteorCount = 5;
         public float demonMeteorRadius = 2.6f;
+        [Tooltip("Outer meteor zones land this far from the hero (the first zone is on the hero).")]
+        public float demonMeteorSpreadMin = 3.6f;
+        public float demonMeteorSpreadMax = 7.2f;
         public float demonMeteorTelegraphDuration = 1.05f;
         public int demonMeteorDamage = 38;
     }

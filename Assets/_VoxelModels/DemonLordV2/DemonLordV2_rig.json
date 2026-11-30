@@ -1,0 +1,116 @@
+{
+  "model": "DemonLordV2",
+  "voxel": 0.1,
+  "palette": "demon_lord_v2.png",
+  "parts": [
+    {
+      "name": "Body",
+      "mesh": "DemonLordV2_Body",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        2.4,
+        -0.0
+      ]
+    },
+    {
+      "name": "Head",
+      "mesh": "DemonLordV2_Head",
+      "parent": "Body",
+      "localPosition": [
+        -0.0,
+        2.7,
+        0.2
+      ]
+    },
+    {
+      "name": "ArmR",
+      "mesh": "DemonLordV2_ArmR",
+      "parent": "Body",
+      "localPosition": [
+        1.7,
+        2.1,
+        -0.1
+      ]
+    },
+    {
+      "name": "ArmL",
+      "mesh": "DemonLordV2_ArmL",
+      "parent": "Body",
+      "localPosition": [
+        -1.7,
+        2.1,
+        -0.1
+      ]
+    },
+    {
+      "name": "Blade",
+      "mesh": "DemonLordV2_Blade",
+      "parent": "ArmR",
+      "localPosition": [
+        0.5,
+        -2.4,
+        0.9
+      ]
+    },
+    {
+      "name": "WingL",
+      "mesh": "DemonLordV2_WingL",
+      "parent": "Body",
+      "localPosition": [
+        -0.7,
+        2.2,
+        -0.7
+      ]
+    },
+    {
+      "name": "WingR",
+      "mesh": "DemonLordV2_WingR",
+      "parent": "Body",
+      "localPosition": [
+        0.7,
+        2.2,
+        -0.7
+      ]
+    },
+    {
+      "name": "Tail",
+      "mesh": "DemonLordV2_Tail",
+      "parent": "Body",
+      "localPosition": [
+        -0.0,
+        0.0,
+        -0.8
+      ]
+    },
+    {
+      "name": "LegL",
+      "mesh": "DemonLordV2_LegL",
+      "parent": null,
+      "localPosition": [
+        -0.8,
+        2.4,
+        -0.1
+      ]
+    },
+    {
+      "name": "LegR",
+      "mesh": "DemonLordV2_LegR",
+      "parent": null,
+      "localPosition": [
+        0.8,
+        2.4,
+        -0.1
+      ]
+    }
+  ],
+  "stats": {
+    "size_m": [
+      6.0,
+      5.0,
+      7.0
+    ],
+    "top_area_m2": 17.02,
+    "voxels": 27839
+  }
+}
