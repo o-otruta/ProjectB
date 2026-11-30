@@ -1,0 +1,163 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6180aacd1eb4e684fafe6a313def6668, type: 3}
+  m_Name: FrostLichV2RigProfile
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.BossRigProfile
+  breathRate: 0.3
+  walkRate: 0.5
+  locomotionBlend: 5
+  windupBlend: 5
+  strikeDecay: 3.5
+  castHold: 0.4
+  castBlend: 10
+  castDecay: 4
+  rushBlend: 4
+  stepTrauma: 0
+  stepTraumaRange: 14
+  stepLocomotionThreshold: 0.35
+  glowPulseRate: 0.5
+  glowPulseDepth: 0.2
+  glowStrikeBoost: 0.7
+  glowCastBoost: 0.4
+  parts:
+  - part: Body
+    breathEuler: {x: 1, y: 0, z: 0}
+    breathOffset: {x: 0, y: 0, z: 0}
+    breathPhase: 0
+    walkEuler: {x: 0, y: 0, z: 0}
+    walkOffset: {x: 0, y: 0, z: 0}
+    walkPhase: 0
+    walkBob: 0
+    moveEuler: {x: 6, y: 0, z: 0}
+    moveOffset: {x: 0, y: 0, z: 0}
+    windupEuler: {x: -8, y: 0, z: 0}
+    windupOffset: {x: 0, y: 0.35, z: 0}
+    strikeEuler: {x: 10, y: 0, z: 0}
+    strikeOffset: {x: 0, y: -0.25, z: 0}
+    castEuler: {x: 0, y: 0, z: 0}
+    castOffset: {x: 0, y: 0, z: 0}
+    rushEuler: {x: -5, y: 0, z: 0}
+    rushOffset: {x: 0, y: 0.5, z: 0}
+    orbitDegPerSec: 0
+    hoverAmplitude: 0.15
+    hoverRate: 0.35
+    hoverPhase: 0
+  - part: Head
+    breathEuler: {x: 2, y: 0, z: 0}
+    breathOffset: {x: 0, y: 0, z: 0}
+    breathPhase: 0.2
+    walkEuler: {x: 0, y: 0, z: 0}
+    walkOffset: {x: 0, y: 0, z: 0}
+    walkPhase: 0
+    walkBob: 0
+    moveEuler: {x: 0, y: 0, z: 0}
+    moveOffset: {x: 0, y: 0, z: 0}
+    windupEuler: {x: -12, y: 0, z: 0}
+    windupOffset: {x: 0, y: 0, z: 0}
+    strikeEuler: {x: 8, y: 0, z: 0}
+    strikeOffset: {x: 0, y: 0, z: 0}
+    castEuler: {x: 0, y: 0, z: 0}
+    castOffset: {x: 0, y: 0, z: 0}
+    rushEuler: {x: -10, y: 0, z: 0}
+    rushOffset: {x: 0, y: 0, z: 0}
+    orbitDegPerSec: 0
+    hoverAmplitude: 0
+    hoverRate: 0
+    hoverPhase: 0
+  - part: Mantle
+    breathEuler: {x: 2, y: 0, z: 0}
+    breathOffset: {x: 0, y: 0, z: 0}
+    breathPhase: 0.1
+    walkEuler: {x: 0, y: 0, z: 0}
+    walkOffset: {x: 0, y: 0, z: 0}
+    walkPhase: 0
+    walkBob: 0
+    moveEuler: {x: 0, y: 0, z: 0}
+    moveOffset: {x: 0, y: 0, z: 0}
+    windupEuler: {x: -6, y: 0, z: 0}
+    windupOffset: {x: 0, y: 0, z: 0}
+    strikeEuler: {x: 0, y: 0, z: 0}
+    strikeOffset: {x: 0, y: 0, z: 0}
+    castEuler: {x: 0, y: 0, z: 0}
+    castOffset: {x: 0, y: 0, z: 0}
+    rushEuler: {x: 0, y: 0, z: 0}
+    rushOffset: {x: 0, y: 0, z: 0}
+    orbitDegPerSec: 0
+    hoverAmplitude: 0
+    hoverRate: 0
+    hoverPhase: 0
+  - part: Cape
+    breathEuler: {x: 3, y: 0, z: 0}
+    breathOffset: {x: 0, y: 0, z: 0}
+    breathPhase: 0.4
+    walkEuler: {x: 3, y: 0, z: 0}
+    walkOffset: {x: 0, y: 0, z: 0}
+    walkPhase: 0
+    walkBob: 0
+    moveEuler: {x: 14, y: 0, z: 0}
+    moveOffset: {x: 0, y: 0, z: 0}
+    windupEuler: {x: 0, y: 0, z: 0}
+    windupOffset: {x: 0, y: 0, z: 0}
+    strikeEuler: {x: 0, y: 0, z: 0}
+    strikeOffset: {x: 0, y: 0, z: 0}
+    castEuler: {x: 0, y: 0, z: 0}
+    castOffset: {x: 0, y: 0, z: 0}
+    rushEuler: {x: 10, y: 0, z: 0}
+    rushOffset: {x: 0, y: 0, z: 0}
+    orbitDegPerSec: 0
+    hoverAmplitude: 0
+    hoverRate: 0
+    hoverPhase: 0
+  - part: HandL
+    breathEuler: {x: 4, y: 0, z: -3}
+    breathOffset: {x: 0, y: 0, z: 0}
+    breathPhase: 0
+    walkEuler: {x: 0, y: 0, z: 0}
+    walkOffset: {x: 0, y: 0, z: 0}
+    walkPhase: 0
+    walkBob: 0
+    moveEuler: {x: 0, y: 0, z: 0}
+    moveOffset: {x: 0, y: 0, z: 0}
+    windupEuler: {x: -25, y: 0, z: 0}
+    windupOffset: {x: -0.5, y: 1.3, z: 0.2}
+    strikeEuler: {x: 25, y: 0, z: 0}
+    strikeOffset: {x: 0, y: -0.9, z: 0.7}
+    castEuler: {x: 0, y: 0, z: 0}
+    castOffset: {x: 0, y: 0, z: 0}
+    rushEuler: {x: -15, y: 0, z: -25}
+    rushOffset: {x: -0.8, y: 1.6, z: 0}
+    orbitDegPerSec: 0
+    hoverAmplitude: 0.25
+    hoverRate: 0.45
+    hoverPhase: 0
+  - part: HandR
+    breathEuler: {x: 4, y: 0, z: 3}
+    breathOffset: {x: 0, y: 0, z: 0}
+    breathPhase: 0.5
+    walkEuler: {x: 0, y: 0, z: 0}
+    walkOffset: {x: 0, y: 0, z: 0}
+    walkPhase: 0
+    walkBob: 0
+    moveEuler: {x: 0, y: 0, z: 0}
+    moveOffset: {x: 0, y: 0, z: 0}
+    windupEuler: {x: -25, y: 0, z: 0}
+    windupOffset: {x: 0.5, y: 1.3, z: 0.2}
+    strikeEuler: {x: 25, y: 0, z: 0}
+    strikeOffset: {x: 0, y: -0.9, z: 0.7}
+    castEuler: {x: 0, y: 0, z: 0}
+    castOffset: {x: 0, y: 0, z: 0}
+    rushEuler: {x: -15, y: 0, z: 25}
+    rushOffset: {x: 0.8, y: 1.6, z: 0}
+    orbitDegPerSec: 0
+    hoverAmplitude: 0.25
+    hoverRate: 0.45
+    hoverPhase: 0.5

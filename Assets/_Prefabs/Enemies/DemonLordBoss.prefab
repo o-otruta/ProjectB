@@ -620,6 +620,7 @@ MonoBehaviour:
     transform: {fileID: 2128250338404725875}
   - name: WingR
     transform: {fileID: 2855079323847880554}
+  profile: {fileID: 11400000, guid: a9c631be408940d48a81fa00b5a77ec1, type: 2}
 --- !u!1 &4739065001078943317
 GameObject:
   m_ObjectHideFlags: 0
@@ -809,10 +810,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Enemies.DemonLordBoss
   enemyData: {fileID: 0}
-  meshAnimator: {fileID: 0}
-  bodyMeshFilter: {fileID: 0}
-  chargePoseMesh: {fileID: 0}
-  castMesh: {fileID: 0}
   enragedGlowMaterial: {fileID: 2100000, guid: 970a8053adab0604298ebccd609b9f38, type: 2}
 --- !u!1 &5503145970672552848
 GameObject:

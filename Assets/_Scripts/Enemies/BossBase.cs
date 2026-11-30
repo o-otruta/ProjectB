@@ -28,6 +28,17 @@ namespace ProjectB.Enemies
         private int timedEnrageLevel;
         private System.Action<Vector3, float, float, float> heroSlowZoneSpawner;
 
+        // Part-rig animation (19.6.4): locomotion comes from the actual displacement, attacks set poses on the rig.
+        private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
+        protected BossRig rig;
+        private bool rigResolved;
+        private Vector3 rigLastPosition;
+        private bool rigHasLastPosition;
+        private Color glowBaseEmission;
+        private bool hasGlowEmission;
+
+        public BossRig Rig => rig;
+
         public int TimedEnrageLevel => timedEnrageLevel;
         public bool IsTimedEnraged => timedEnrageLevel > 0;
         protected override bool HasEnrageRim => timedEnrageLevel > 0;
@@ -83,6 +94,10 @@ namespace ProjectB.Enemies
             }
 
             eventBus?.Publish(new BossSpawnedEvent(BossId, displayName, currentHp, maxHp, isMiniBoss));
+
+            ResolveRig();
+            rig?.ResetPose();
+            rigHasLastPosition = false;
         }
 
         public override void Tick(float deltaTime)
@@ -95,6 +110,87 @@ namespace ProjectB.Enemies
                 UpdateSummoning();
                 UpdateTimedEnrage();
             }
+            TickRig(deltaTime);
+        }
+
+        private void ResolveRig()
+        {
+            if (rigResolved) return;
+            rigResolved = true;
+            rig = GetComponentInChildren<BossRig>(true);
+            if (rig == null) return;
+            // One-off: the glow material's emission is the base the rig's pulse multiplies.
+            var renderers = rig.GetComponentsInChildren<MeshRenderer>(true);
+            for (int i = 0; i < renderers.Length && !hasGlowEmission; i++)
+            {
+                Material[] mats = renderers[i].sharedMaterials;
+                if (mats.Length > 1 && mats[1] != null && mats[1].HasProperty(EmissionColorId))
+                    SetGlowBaseEmission(mats[1].GetColor(EmissionColorId));
+            }
+        }
+
+        /// <summary>Emission the glow pulse multiplies; bosses that swap the glow material update it (Demon Lord phase 2).</summary>
+        protected void SetGlowBaseEmission(Color emission)
+        {
+            glowBaseEmission = emission;
+            hasGlowEmission = true;
+        }
+
+        protected override bool TryGetGlowEmission(out Color emission)
+        {
+            if (!hasGlowEmission || rig == null || rig.Profile == null)
+            {
+                emission = default;
+                return false;
+            }
+            float k = rig.GlowMultiplier;
+            emission = new Color(glowBaseEmission.r * k, glowBaseEmission.g * k, glowBaseEmission.b * k, 1f);
+            return true;
+        }
+
+        /// <summary>Advances the part rig (called from <see cref="Tick"/>; public for tests and previews).</summary>
+        public void TickRig(float deltaTime)
+        {
+            if (rig == null || deltaTime <= 0f) return;
+
+            Vector3 position = transform.position;
+            if (rigHasLastPosition)
+            {
+                float dx = position.x - rigLastPosition.x;
+                float dz = position.z - rigLastPosition.z;
+                float speed = Mathf.Sqrt(dx * dx + dz * dz) / deltaTime;
+                float reference = Mathf.Max(0.5f, enemyData != null ? enemyData.speed : 2f);
+                rig.SetLocomotion(speed / reference);
+            }
+            rigLastPosition = position;
+            rigHasLastPosition = true;
+
+            rig.Tick(deltaTime);
+            int steps = rig.ConsumeSteps();
+            if (steps > 0) PublishFootstep();
+            if (hasGlowEmission && rig.Profile != null) RefreshVisualState();
+        }
+
+        private void PublishFootstep()
+        {
+            var profile = rig.Profile;
+            if (profile == null || profile.stepTrauma <= 0f || eventBus == null) return;
+            float falloff = 1f;
+            if (target != null)
+            {
+                float dx = target.position.x - transform.position.x;
+                float dz = target.position.z - transform.position.z;
+                float edge = Mathf.Max(0f, Mathf.Sqrt(dx * dx + dz * dz) - BodyRadius);
+                falloff = 1f - Mathf.Clamp01(edge / profile.stepTraumaRange);
+            }
+            float trauma = profile.stepTrauma * falloff;
+            if (trauma > 0.002f) eventBus.Publish(new BossFootstepEvent(transform.position, trauma));
+        }
+
+        public override void Teleport(Vector3 newPosition)
+        {
+            base.Teleport(newPosition);
+            rigHasLastPosition = false;
         }
 
         protected override float GetAdditionalSpeedMultiplier() => timedEnrageSpeedMultiplier;
@@ -146,6 +242,7 @@ namespace ProjectB.Enemies
             if (bossData == null || bossData.minionData == null || summonMinionCallback == null) return;
 
             int count = bossData.summonCount;
+            rig?.PlayCast();
             // Minions appear just outside the body: the rebuilt bosses (19.6) are up to 2 m in radius.
             float radius = Mathf.Max(MinSummonRadius, BodyRadius + SummonMarginOutsideBody);
             float angleStep = (Mathf.PI * 2f) / Mathf.Max(1, count);

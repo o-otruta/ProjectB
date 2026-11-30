@@ -32,13 +32,6 @@ namespace ProjectB.Enemies
         private static readonly Color EnragedRimColor = new Color(1.00f, 0.10f, 0.06f, 0.60f);
         private static readonly Color EnragedBaseTint = new Color(1.00f, 0.82f, 0.80f, 1.00f);
 
-        [Header("Voxel Visuals")]
-        // Legacy single-mesh flipbook links; BossRigBuilder clears them for the v2 part rig (19.6.3).
-        [SerializeField] private VoxelMeshAnimator meshAnimator;
-        [SerializeField] private MeshFilter bodyMeshFilter;
-        [SerializeField] private Mesh chargePoseMesh;
-        [SerializeField] private Mesh castMesh;
-
         [Header("Phase 2 Glow (19.6.3)")]
         [Tooltip("Hotter, brighter copy of the glow material. On enrage it replaces the glow sub-mesh material of every part.")]
         [SerializeField] private Material enragedGlowMaterial;
@@ -69,7 +62,6 @@ namespace ProjectB.Enemies
         private readonly int[] meteorHandles = new int[MAX_METEOR_ZONES];
         private readonly Vector3[] meteorZonePositions = new Vector3[MAX_METEOR_ZONES];
         private int activeMeteorZoneCount;
-        private bool isMoving;
 
         public DemonLordState CurrentState => state;
         public int CurrentPhase { get; private set; } = 1;
@@ -116,16 +108,6 @@ namespace ProjectB.Enemies
         {
             base.InitializeBoss(data, heroTarget, enemyPool, bus, projectilePool, onSummonMinion, safePositionProvider, difficultyMultiplier, damageDifficultyMultiplier);
 
-            if (meshAnimator == null)
-            {
-                meshAnimator = GetComponentInChildren<VoxelMeshAnimator>(true);
-            }
-            // Part rigs (19.6.3) have no flipbook: never grab an arbitrary part's MeshFilter for pose swaps.
-            if (bodyMeshFilter == null && meshAnimator != null)
-            {
-                bodyMeshFilter = meshAnimator.TargetMeshFilter;
-            }
-
             CurrentPhase = 1;
             IsEnraged = false;
             activeScaleMultiplier = 1f;
@@ -142,13 +124,11 @@ namespace ProjectB.Enemies
             hitHeroThisCharge = false;
             activeMeteorZoneCount = 0;
             LastFireballRingCount = 0;
-            isMoving = false;
 
             chargeCooldownRemaining = data != null ? Mathf.Max(1.5f, data.demonChargeCooldown * 0.45f) : 2.5f;
             fireballCooldownRemaining = data != null ? Mathf.Max(1.5f, data.demonFireballCooldown * 0.65f) : 3.0f;
             meteorCooldownRemaining = data != null ? Mathf.Max(2.0f, data.demonMeteorCooldown * 0.5f) : 3.5f;
 
-            meshAnimator?.Stop();
             HideAllTelegraphs();
             ApplyVisualState(0f);
         }
@@ -191,6 +171,7 @@ namespace ProjectB.Enemies
         }
 
         private float hitFlashTimerFallback() => IsHitFlashing ? 1f : 0f;
+        private static readonly int EmissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
 
         /// <summary>Advances the phase 2 growth (called from <see cref="Tick"/>; public for tests).</summary>
         public void TickEnrageGrowth(float deltaTime)
@@ -245,27 +226,21 @@ namespace ProjectB.Enemies
             {
                 if (glowRenderers[i] != null) glowRenderers[i].sharedMaterials = set[i];
             }
+            // The rig's glow pulse multiplies the active glow material's emission (19.6.4); phase 2 pulses deeper.
+            if (set.Length > 0 && set[0][1] != null) SetGlowBaseEmission(set[0][1].GetColor(EmissionColorPropertyId));
+            rig?.SetGlowScale(enraged ? 1.8f : 1f);
         }
 
         public override void Tick(float deltaTime)
         {
             if (!isAlive || target == null || enemyData == null) return;
-            isMoving = false;
             TickEnrageGrowth(deltaTime);
             base.Tick(deltaTime);
-
-            if (IsTargetDead())
-            {
-                isMoving = false;
-            }
-
-            UpdateAnimationState();
         }
 
         protected override void UpdateMovement()
         {
             if (state != DemonLordState.Idle) return;
-            isMoving = true;
             base.UpdateMovement();
         }
 
@@ -374,7 +349,7 @@ namespace ProjectB.Enemies
                 plannedChargeDistance = Mathf.Max(0.5f, hit.distance - 0.35f);
             }
 
-            SetPoseMesh(chargePoseMesh);
+            rig?.SetWindup(true);
             groundFx?.Release(ref chargeHandle);
             chargeHandle = groundFx?.Spawn(GroundFxRequest.Capsule(transform, transform.position,
                 transform.position + chargeDirection * plannedChargeDistance,
@@ -388,6 +363,8 @@ namespace ProjectB.Enemies
             chargeDistanceTravelled = 0f;
             hitHeroThisCharge = false;
             groundFx?.Impact(ref chargeHandle);
+            rig?.SetWindup(false);
+            rig?.SetRush(true);
         }
 
         private void StepFireCharge(float deltaTime)
@@ -423,6 +400,8 @@ namespace ProjectB.Enemies
             if (hitObstacle || chargeDistanceTravelled >= plannedChargeDistance - 0.001f)
             {
                 groundFx?.Release(ref chargeHandle);
+                rig?.SetRush(false);
+                rig?.PlayStrike();
                 state = DemonLordState.RecoveringCharge;
                 stateTimer = 0.4f;
                 chargeCooldownRemaining = bossData != null ? Mathf.Max(2f, bossData.demonChargeCooldown) : 5.5f;
@@ -484,7 +463,7 @@ namespace ProjectB.Enemies
                 }
             }
 
-            SetPoseMesh(castMesh);
+            rig?.PlayCast();
             state = DemonLordState.CastingFireRing;
             stateTimer = 0.35f;
             fireballCooldownRemaining = Mathf.Max(1.5f, bossData.demonFireballCooldown);
@@ -523,7 +502,7 @@ namespace ProjectB.Enemies
                 meteorZonePositions[i] = pos;
             }
 
-            SetPoseMesh(castMesh);
+            rig?.SetWindup(true);
             state = DemonLordState.TelegraphingMeteors;
             stateTimer = Mathf.Max(0.3f, bossData.demonMeteorTelegraphDuration);
             for (int i = 0; i < meteorHandles.Length; i++) groundFx?.Release(ref meteorHandles[i]);
@@ -572,6 +551,7 @@ namespace ProjectB.Enemies
             }
 
             activeMeteorZoneCount = 0;
+            rig?.PlayStrike();
             state = DemonLordState.ShowingMeteors;
             stateTimer = 0.25f;
             meteorCooldownRemaining = Mathf.Max(2.5f, bossData.demonMeteorCooldown);
@@ -584,45 +564,10 @@ namespace ProjectB.Enemies
             for (int i = 0; i < meteorHandles.Length; i++) groundFx?.Release(ref meteorHandles[i]);
         }
 
-        private void SetPoseMesh(Mesh poseMesh)
-        {
-            if (meshAnimator != null && meshAnimator.IsPlaying)
-            {
-                meshAnimator.Pause();
-            }
-            if (bodyMeshFilter != null && poseMesh != null)
-            {
-                bodyMeshFilter.sharedMesh = poseMesh;
-            }
-        }
-
-        private void UpdateAnimationState()
-        {
-            if (meshAnimator == null) return;
-
-            if (state == DemonLordState.WindingUpCharge || state == DemonLordState.Charging)
-            {
-                SetPoseMesh(chargePoseMesh);
-                return;
-            }
-            if (state == DemonLordState.CastingFireRing || state == DemonLordState.TelegraphingMeteors)
-            {
-                SetPoseMesh(castMesh);
-                return;
-            }
-
-            if (isMoving)
-            {
-                meshAnimator.Play();
-            }
-            else if (meshAnimator.IsPlaying || (meshAnimator.IdleMesh != null && bodyMeshFilter != null && bodyMeshFilter.sharedMesh != meshAnimator.IdleMesh))
-            {
-                meshAnimator.Stop();
-            }
-        }
-
         public override void Teleport(Vector3 newPosition)
         {
+            rig?.SetWindup(false);
+            rig?.SetRush(false);
             state = DemonLordState.Idle;
             stateTimer = 0f;
             HideAllTelegraphs();
@@ -632,18 +577,14 @@ namespace ProjectB.Enemies
         protected override void Die()
         {
             state = DemonLordState.Idle;
-            isMoving = false;
             HideAllTelegraphs();
-            meshAnimator?.Stop();
             base.Die();
         }
 
         public override void Despawn()
         {
             state = DemonLordState.Idle;
-            isMoving = false;
             HideAllTelegraphs();
-            meshAnimator?.Stop();
             base.Despawn();
         }
     }

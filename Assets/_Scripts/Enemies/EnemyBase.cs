@@ -140,6 +140,7 @@ namespace ProjectB.Enemies
         private static readonly int HitFlashPropertyId = Shader.PropertyToID("_HitFlash");
         private static readonly int RimColorPropertyId = Shader.PropertyToID("_RimColor");
         private static readonly int RimPowerPropertyId = Shader.PropertyToID("_RimPower");
+        private static readonly int EmissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
         private static readonly Color EliteTintColor = new Color(0.92f, 0.76f, 1.00f, 1f);
         private static readonly Color JuggernautTintColor = new Color(1.00f, 0.90f, 0.72f, 1f);
         private static readonly Color HasteAuraTintColor = new Color(0.76f, 0.96f, 1.00f, 1f);
@@ -661,6 +662,19 @@ namespace ProjectB.Enemies
             eventBus?.Publish(new BossSpawnedEvent(activeBossId, label, currentHp, maxHp, isMiniBoss: true));
         }
 
+        /// <summary>Per-renderer emission override for glow sub-meshes (19.6.4 boss glow pulse). False = material value.</summary>
+        protected virtual bool TryGetGlowEmission(out Color emission)
+        {
+            emission = default;
+            return false;
+        }
+
+        /// <summary>Re-applies the property block with the current hit flash (glow pulse, rim changes).</summary>
+        protected void RefreshVisualState()
+        {
+            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION) : 0f);
+        }
+
         protected void ApplyVisualState(float hitFlashAmount)
         {
             if (enemyRenderers == null || enemyRenderers.Length == 0) return;
@@ -720,6 +734,8 @@ namespace ProjectB.Enemies
             propBlock.SetColor(RimColorPropertyId, rimColor);
             propBlock.SetFloat(RimPowerPropertyId, rimPower);
             propBlock.SetFloat(HitFlashPropertyId, clampedFlash);
+            // Only glow sub-meshes compile _EMISSION, so this pulses the glow without lighting the base material.
+            if (TryGetGlowEmission(out Color glowEmission)) propBlock.SetColor(EmissionColorPropertyId, glowEmission);
 
             for (int i = 0; i < enemyRenderers.Length; i++)
             {

@@ -60,6 +60,7 @@ MonoBehaviour:
     transform: {fileID: 7845330498114157697}
   - name: Mantle
     transform: {fileID: 8038003990424361298}
+  profile: {fileID: 11400000, guid: f8b7d6f44154fa548a9b11be20662b15, type: 2}
 --- !u!1 &1524146507153620804
 GameObject:
   m_ObjectHideFlags: 0
@@ -520,9 +521,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Enemies.FrostLichBoss
   enemyData: {fileID: 0}
-  meshAnimator: {fileID: 0}
-  bodyMeshFilter: {fileID: 0}
-  castMesh: {fileID: 0}
 --- !u!1 &5939130790824807896
 GameObject:
   m_ObjectHideFlags: 0

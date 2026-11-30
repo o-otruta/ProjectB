@@ -12,18 +12,11 @@ namespace ProjectB.Enemies
     /// </summary>
     public class GolemBoss : BossBase
     {
-        [Header("Voxel Visuals")]
-        [SerializeField] private MeshFilter bodyMeshFilter;
-        [SerializeField] private Mesh idleMesh;
-        [SerializeField] private Mesh slamWindupMesh;
-        [SerializeField] private Mesh slamImpactMesh;
-        [SerializeField] private float slamImpactDuration = 0.3f;
 
         private int groundHandle;
         private bool isTelegraphingSlam;
         private float slamExecuteTime;
         private float nextSlamTime;
-        private float slamImpactResetTime;
 
         // Прыжок к герою (анти-кайт)
         private enum LeapPhase { None, Windup, Air }
@@ -44,14 +37,6 @@ namespace ProjectB.Enemies
         protected override Color GetBossRimColor() => new Color(1.0f, 0.68f, 0.16f, 0.35f);
         protected override float BossRimPower => 4.5f;
 
-        private void SetBodyMesh(Mesh mesh)
-        {
-            if (bodyMeshFilter != null && mesh != null)
-            {
-                bodyMeshFilter.sharedMesh = mesh;
-            }
-        }
-
         public override void InitializeBoss(
             BossData data,
             Transform heroTarget,
@@ -66,11 +51,9 @@ namespace ProjectB.Enemies
             base.InitializeBoss(data, heroTarget, enemyPool, bus, projectilePool, onSummonMinion, safePositionProvider, difficultyMultiplier, damageDifficultyMultiplier);
 
             isTelegraphingSlam = false;
-            slamImpactResetTime = 0f;
             nextSlamTime = Time.time + (data != null ? data.slamCooldown * 0.5f : 3f);
             leapPhase = LeapPhase.None;
             nextLeapTime = Time.time + (data != null ? Mathf.Max(2f, data.leapCooldown * 0.5f) : 3.5f);
-            SetBodyMesh(idleMesh);
 
             groundFx?.Release(ref groundHandle);
         }
@@ -93,12 +76,6 @@ namespace ProjectB.Enemies
         protected override void UpdateAttack()
         {
             base.UpdateAttack();
-
-            if (!isTelegraphingSlam && slamImpactResetTime > 0f && Time.time >= slamImpactResetTime)
-            {
-                slamImpactResetTime = 0f;
-                SetBodyMesh(idleMesh);
-            }
 
             if (bossData == null || target == null) return;
 
@@ -139,7 +116,7 @@ namespace ProjectB.Enemies
         {
             leapPhase = LeapPhase.Windup;
             leapPhaseEndTime = Time.time + Mathf.Max(0.15f, bossData.leapWindupDuration);
-            SetBodyMesh(slamWindupMesh);
+            rig?.SetWindup(true);
             ShowTelegraph(transform.position, bossData.leapImpactRadius,
                 Mathf.Max(0.15f, bossData.leapWindupDuration), GroundFxMotion.Outline);
         }
@@ -165,6 +142,8 @@ namespace ProjectB.Enemies
                 leapLandingPos = landing;
                 leapPhase = LeapPhase.Air;
                 leapPhaseEndTime = Time.time + air;
+                rig?.SetWindup(false);
+                rig?.SetRush(true);
                 ShowTelegraph(leapLandingPos, bossData.leapImpactRadius, air);
                 return;
             }
@@ -184,9 +163,9 @@ namespace ProjectB.Enemies
             nextLeapTime = Time.time + Mathf.Max(2f, bossData.leapCooldown * cdMult);
             // После приземления — пауза перед обычным ударом, чтобы не было двойного урона подряд
             nextSlamTime = Mathf.Max(nextSlamTime, Time.time + 1.2f);
-            SetBodyMesh(slamImpactMesh);
-            slamImpactResetTime = Time.time + slamImpactDuration;
             groundFx?.Impact(ref groundHandle);
+            rig?.SetRush(false);
+            rig?.PlayStrike();
 
             SpawnHeroSlowZone(leapLandingPos, bossData.rubbleZoneRadius, bossData.rubbleZoneDuration, bossData.rubbleSlowFactor);
             DealAreaDamageToHero(leapLandingPos, bossData.leapImpactRadius, bossData.leapDamage, "StoneGolem_Leap");
@@ -221,10 +200,9 @@ namespace ProjectB.Enemies
         private void BeginSlamTelegraph()
         {
             isTelegraphingSlam = true;
-            slamImpactResetTime = 0f;
             float duration = Mathf.Max(0.25f, bossData.slamTelegraphDuration);
             slamExecuteTime = Time.time + duration;
-            SetBodyMesh(slamWindupMesh);
+            rig?.SetWindup(true);
             ShowTelegraph(transform.position, bossData.slamRadius, duration);
         }
 
@@ -238,8 +216,7 @@ namespace ProjectB.Enemies
         {
             isTelegraphingSlam = false;
             nextSlamTime = Time.time + Mathf.Max(1.5f, bossData.slamCooldown);
-            SetBodyMesh(slamImpactMesh);
-            slamImpactResetTime = Time.time + slamImpactDuration;
+            rig?.PlayStrike();
 
             groundFx?.Impact(ref groundHandle);
 
@@ -275,8 +252,6 @@ namespace ProjectB.Enemies
         {
             isTelegraphingSlam = false;
             leapPhase = LeapPhase.None;
-            slamImpactResetTime = 0f;
-            SetBodyMesh(idleMesh);
             groundFx?.Release(ref groundHandle);
             base.Die();
         }

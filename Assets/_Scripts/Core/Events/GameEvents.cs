@@ -667,6 +667,21 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
+    /// Sprint 19.6.4: a heavy boss footstep. <see cref="Trauma"/> already fades with the hero's distance from the body.
+    /// </summary>
+    public struct BossFootstepEvent
+    {
+        public Vector3 Position;
+        public float Trauma;
+
+        public BossFootstepEvent(Vector3 position, float trauma)
+        {
+            Position = position;
+            Trauma = trauma;
+        }
+    }
+
+    /// <summary>
     /// Sprint 11: Boss Shards awarded during a run (mini-boss +1, boss +5, shrine +2).
     /// </summary>
     public struct BossShardsGainedEvent

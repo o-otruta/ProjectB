@@ -12,16 +12,9 @@ namespace ProjectB.Enemies
     /// </summary>
     public class NecromancerBoss : BossBase
     {
-        [Header("Voxel Visuals")]
-        [SerializeField] private VoxelMeshAnimator meshAnimator;
-        [SerializeField] private MeshFilter bodyMeshFilter;
-        [SerializeField] private Mesh castMesh;
-        [SerializeField] private float castPoseDuration = 0.35f;
 
         private float nextVolleyTime;
         private float nextTeleportTime;
-        private float castPoseEndTime;
-        private bool isMoving;
 
         // Necromancer v2 (19.6.2) is a 6 m part rig: a thin, faint rim keeps the robe and bone colours readable.
         protected override Color GetBossRimColor() => new Color(0.74f, 0.24f, 1.0f, 0.35f);
@@ -40,43 +33,14 @@ namespace ProjectB.Enemies
         {
             base.InitializeBoss(data, heroTarget, enemyPool, bus, projectilePool, onSummonMinion, safePositionProvider, difficultyMultiplier, damageDifficultyMultiplier);
 
-            if (meshAnimator == null)
-            {
-                meshAnimator = GetComponentInChildren<VoxelMeshAnimator>();
-            }
-            // Part rigs (19.6.2) have no flipbook: never grab an arbitrary part's MeshFilter for pose swaps.
-            if (bodyMeshFilter == null && meshAnimator != null)
-            {
-                bodyMeshFilter = meshAnimator.TargetMeshFilter;
-            }
-
-            castPoseEndTime = 0f;
-            isMoving = false;
-            meshAnimator?.Stop();
-
             nextVolleyTime = Time.time + (data != null ? data.volleyCooldown * 0.5f : 1.5f);
             nextTeleportTime = Time.time + (data != null ? data.teleportCooldown : 7f);
-        }
-
-        public override void Tick(float deltaTime)
-        {
-            if (!isAlive || target == null || enemyData == null) return;
-            isMoving = false;
-            base.Tick(deltaTime);
-
-            if (IsTargetDead())
-            {
-                isMoving = false;
-            }
-
-            UpdateAnimationState();
         }
 
         protected override void UpdateMovement()
         {
             if (bossData == null)
             {
-                isMoving = true;
                 base.UpdateMovement();
                 return;
             }
@@ -87,12 +51,10 @@ namespace ProjectB.Enemies
 
             if (direction.sqrMagnitude > stopDist * stopDist)
             {
-                isMoving = true;
                 base.UpdateMovement();
             }
             else
             {
-                isMoving = false;
                 if (direction.sqrMagnitude > 0.01f)
                 {
                     transform.rotation = Quaternion.LookRotation(direction.normalized);
@@ -186,60 +148,7 @@ namespace ProjectB.Enemies
 
         private void TriggerCastPose()
         {
-            castPoseEndTime = Time.time + castPoseDuration;
-            if (meshAnimator != null && meshAnimator.IsPlaying)
-            {
-                meshAnimator.Pause();
-            }
-            if (bodyMeshFilter != null && castMesh != null)
-            {
-                bodyMeshFilter.sharedMesh = castMesh;
-            }
-        }
-
-        private void UpdateAnimationState()
-        {
-            if (meshAnimator == null) return;
-
-            if (castPoseEndTime > 0f)
-            {
-                if (Time.time < castPoseEndTime)
-                {
-                    if (meshAnimator.IsPlaying)
-                    {
-                        meshAnimator.Pause();
-                    }
-                    if (bodyMeshFilter != null && castMesh != null && bodyMeshFilter.sharedMesh != castMesh)
-                    {
-                        bodyMeshFilter.sharedMesh = castMesh;
-                    }
-                    return;
-                }
-
-                castPoseEndTime = 0f;
-                if (!isMoving)
-                {
-                    meshAnimator.Stop();
-                    return;
-                }
-            }
-
-            if (isMoving)
-            {
-                meshAnimator.Play();
-            }
-            else if (meshAnimator.IsPlaying || (meshAnimator.IdleMesh != null && bodyMeshFilter != null && bodyMeshFilter.sharedMesh != meshAnimator.IdleMesh))
-            {
-                meshAnimator.Stop();
-            }
-        }
-
-        protected override void Die()
-        {
-            castPoseEndTime = 0f;
-            isMoving = false;
-            meshAnimator?.Stop();
-            base.Die();
+            rig?.PlayCast();
         }
     }
 }

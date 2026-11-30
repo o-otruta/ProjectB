@@ -25,6 +25,8 @@ namespace ProjectB.EditorScripts
             public string materialFolder = "Assets/_Materials/Voxels";
             public float colliderRadius;
             public float colliderHeight;
+            /// <summary>Procedural animation profile (19.6.4); created empty when missing.</summary>
+            public string rigProfilePath;
             /// <summary>Optional extra setup on the loaded prefab root, with the base and glow materials (19.6.3).</summary>
             public Action<GameObject, Material, Material> configure;
         }
@@ -60,6 +62,7 @@ namespace ProjectB.EditorScripts
                 prefabPath = "Assets/_Prefabs/Enemies/GolemBoss.prefab",
                 modelFolder = "Assets/_VoxelModels/GolemV2",
                 modelName = "GolemV2",
+                rigProfilePath = RigProfileFolder + "/GolemV2RigProfile.asset",
                 templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/Golem_Mat.mat"),
                 templateGlowMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/Golem_Glow_Mat.mat"),
                 colliderRadius = 2.0f,
@@ -75,6 +78,7 @@ namespace ProjectB.EditorScripts
                 prefabPath = "Assets/_Prefabs/Enemies/NecromancerBoss.prefab",
                 modelFolder = "Assets/_VoxelModels/NecromancerV2",
                 modelName = "NecromancerV2",
+                rigProfilePath = RigProfileFolder + "/NecromancerV2RigProfile.asset",
                 templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/Necromancer_Mat.mat"),
                 templateGlowMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/Necromancer_Glow_Mat.mat"),
                 colliderRadius = 1.7f,
@@ -90,6 +94,7 @@ namespace ProjectB.EditorScripts
                 prefabPath = "Assets/_Prefabs/Enemies/FrostLichBoss.prefab",
                 modelFolder = "Assets/_VoxelModels/FrostLichV2",
                 modelName = "FrostLichV2",
+                rigProfilePath = RigProfileFolder + "/FrostLichV2RigProfile.asset",
                 templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/FrostLich_Mat.mat"),
                 templateGlowMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/FrostLich_Glow_Mat.mat"),
                 colliderRadius = 1.7f,
@@ -105,6 +110,7 @@ namespace ProjectB.EditorScripts
                 prefabPath = "Assets/_Prefabs/Enemies/DemonLordBoss.prefab",
                 modelFolder = "Assets/_VoxelModels/DemonLordV2",
                 modelName = "DemonLordV2",
+                rigProfilePath = RigProfileFolder + "/DemonLordV2RigProfile.asset",
                 templateMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/DemonLord_Mat.mat"),
                 templateGlowMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/DemonLord_Glow_Mat.mat"),
                 colliderRadius = 1.8f,
@@ -138,6 +144,50 @@ namespace ProjectB.EditorScripts
             var so = new SerializedObject(boss);
             so.FindProperty("enragedGlowMaterial").objectReferenceValue = hot;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private const string RigProfileFolder = "Assets/_ScriptableObjects/Bosses/Rig";
+
+        private static readonly (string prefab, string profile)[] RigProfiles =
+        {
+            ("Assets/_Prefabs/Enemies/GolemBoss.prefab", RigProfileFolder + "/GolemV2RigProfile.asset"),
+            ("Assets/_Prefabs/Enemies/NecromancerBoss.prefab", RigProfileFolder + "/NecromancerV2RigProfile.asset"),
+            ("Assets/_Prefabs/Enemies/FrostLichBoss.prefab", RigProfileFolder + "/FrostLichV2RigProfile.asset"),
+            ("Assets/_Prefabs/Enemies/DemonLordBoss.prefab", RigProfileFolder + "/DemonLordV2RigProfile.asset"),
+        };
+
+        /// <summary>Assigns the rig profiles to the existing boss prefabs without rebuilding their parts (19.6.4).</summary>
+        [MenuItem("ProjectB/Bosses/Assign Rig Profiles")]
+        public static void AssignRigProfiles()
+        {
+            foreach (var (prefabPath, profilePath) in RigProfiles)
+            {
+                GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
+                try
+                {
+                    var rig = root.GetComponentInChildren<BossRig>(true);
+                    if (rig == null) throw new InvalidOperationException($"{prefabPath} has no BossRig");
+                    rig.EditorAssignProfile(EnsureRigProfile(profilePath));
+                    PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
+                }
+                finally
+                {
+                    PrefabUtility.UnloadPrefabContents(root);
+                }
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        private static ProjectB.Data.Enemies.BossRigProfile EnsureRigProfile(string path)
+        {
+            var profile = AssetDatabase.LoadAssetAtPath<ProjectB.Data.Enemies.BossRigProfile>(path);
+            if (profile != null) return profile;
+            string folder = Path.GetDirectoryName(path).Replace('\\', '/');
+            if (!AssetDatabase.IsValidFolder(folder))
+                AssetDatabase.CreateFolder(Path.GetDirectoryName(folder).Replace('\\', '/'), Path.GetFileName(folder));
+            profile = ScriptableObject.CreateInstance<ProjectB.Data.Enemies.BossRigProfile>();
+            AssetDatabase.CreateAsset(profile, path);
+            return profile;
         }
 
         public static void Build(Spec spec)
@@ -185,6 +235,8 @@ namespace ProjectB.EditorScripts
 
                 var rigComponent = visuals.GetComponent<BossRig>() ?? visuals.gameObject.AddComponent<BossRig>();
                 rigComponent.EditorAssignParts(created);
+                if (!string.IsNullOrEmpty(spec.rigProfilePath))
+                    rigComponent.EditorAssignProfile(EnsureRigProfile(spec.rigProfilePath));
 
                 var capsule = root.GetComponent<CapsuleCollider>();
                 if (capsule != null && spec.colliderRadius > 0f)
@@ -194,7 +246,6 @@ namespace ProjectB.EditorScripts
                     capsule.center = new Vector3(0f, capsule.height * 0.5f, 0f);
                 }
 
-                ClearLegacyPoseMeshes(root);
                 spec.configure?.Invoke(root, baseMat, glowMat);
                 PrefabUtility.SaveAsPrefabAsset(root, spec.prefabPath);
             }
@@ -254,28 +305,6 @@ namespace ProjectB.EditorScripts
             if (renderer != null) UnityEngine.Object.DestroyImmediate(renderer);
             var filter = go.GetComponent<MeshFilter>();
             if (filter != null) UnityEngine.Object.DestroyImmediate(filter);
-        }
-
-        /// <summary>Pose-swap meshes and flipbook links of the single-mesh bosses no longer apply to part rigs.</summary>
-        private static void ClearLegacyPoseMeshes(GameObject root)
-        {
-            ClearFields(root.GetComponent<GolemBoss>(), "bodyMeshFilter", "idleMesh", "slamWindupMesh", "slamImpactMesh");
-            ClearFields(root.GetComponent<NecromancerBoss>(), "meshAnimator", "bodyMeshFilter", "castMesh");
-            ClearFields(root.GetComponent<FrostLichBoss>(), "meshAnimator", "bodyMeshFilter", "castMesh");
-            ClearFields(root.GetComponent<DemonLordBoss>(), "meshAnimator", "bodyMeshFilter", "chargePoseMesh", "castMesh");
-        }
-
-        private static void ClearFields(Component component, params string[] fields)
-        {
-            if (component == null) return;
-            var so = new SerializedObject(component);
-            foreach (string field in fields)
-            {
-                SerializedProperty prop = so.FindProperty(field);
-                if (prop == null) throw new InvalidOperationException($"{component.GetType().Name} has no field {field}");
-                prop.objectReferenceValue = null;
-            }
-            so.ApplyModifiedPropertiesWithoutUndo();
         }
     }
 }

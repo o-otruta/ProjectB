@@ -115,19 +115,14 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void PartRigBosses_HaveNoLegacyFlipbookOrPoseMeshes()
+        public void PartRigBosses_HaveNoLegacyFlipbook()
         {
-            foreach (string path in new[] { "Assets/_Prefabs/Enemies/NecromancerBoss.prefab", "Assets/_Prefabs/Enemies/FrostLichBoss.prefab", DemonPrefab })
+            // 19.6.4: the flipbook and pose-swap meshes are gone from the boss code; the part rig animates instead.
+            foreach (string path in RiggedBosses)
             {
                 var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 Assert.IsNull(prefab.GetComponentInChildren<ProjectB.Visuals.VoxelMeshAnimator>(true), $"{path}: flipbook would swap a part's mesh");
-                var boss = prefab.GetComponent<BossBase>();
-                var so = new SerializedObject(boss);
-                var fields = path == DemonPrefab
-                    ? new[] { "meshAnimator", "bodyMeshFilter", "chargePoseMesh", "castMesh" }
-                    : new[] { "meshAnimator", "bodyMeshFilter", "castMesh" };
-                foreach (string field in fields)
-                    Assert.IsNull(so.FindProperty(field).objectReferenceValue, $"{path}: {field} must be cleared for the part rig");
+                Assert.IsNotNull(prefab.GetComponentInChildren<BossRig>(true).Profile, $"{path}: rig animation profile missing");
             }
         }
 

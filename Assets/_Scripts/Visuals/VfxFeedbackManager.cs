@@ -571,6 +571,7 @@ namespace ProjectB.Visuals
                 eventBus.Subscribe<EnemySummonHealEvent>(OnEnemySummonHeal);
                 eventBus.Subscribe<EnemyHealedEvent>(OnEnemyHealed);
                 eventBus.Subscribe<DemonLordEnragedEvent>(OnDemonLordEnraged);
+                eventBus.Subscribe<BossFootstepEvent>(OnBossFootstep);
                 eventBus.Subscribe<BossEnragedEvent>(OnBossEnraged);
                 eventBus.Subscribe<AbilityVfxEvent>(OnAbilityVfx);
                 eventBus.Subscribe<BossShardsGainedEvent>(OnBossShardsGained);
@@ -631,6 +632,7 @@ namespace ProjectB.Visuals
                 eventBus.Unsubscribe<EnemySummonHealEvent>(OnEnemySummonHeal);
                 eventBus.Unsubscribe<EnemyHealedEvent>(OnEnemyHealed);
                 eventBus.Unsubscribe<DemonLordEnragedEvent>(OnDemonLordEnraged);
+                eventBus.Unsubscribe<BossFootstepEvent>(OnBossFootstep);
                 eventBus.Unsubscribe<BossEnragedEvent>(OnBossEnraged);
                 eventBus.Unsubscribe<AbilityVfxEvent>(OnAbilityVfx);
                 eventBus.Unsubscribe<BossShardsGainedEvent>(OnBossShardsGained);
@@ -953,6 +955,12 @@ namespace ProjectB.Visuals
             }
             audioManager?.PlaySfx(SfxType.BossSpawn, volumeScale: 1.0f, randomizePitch: false);
             cameraController?.Shake(0.42f, 0.3f);
+        }
+
+        // Sprint 19.6.4: heavy boss steps nudge the trauma shake (already faded by distance).
+        private void OnBossFootstep(BossFootstepEvent evt)
+        {
+            cameraController?.AddTrauma(evt.Trauma);
         }
 
         private void OnSecretItemCollected(SecretItemCollectedEvent evt)

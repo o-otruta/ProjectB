@@ -194,8 +194,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(golemRig, "Golem Visuals must carry a BossRig");
             foreach (string part in new[] { "Body", "Head", "ArmL", "ArmR", "LegL", "LegR" })
                 Assert.IsNotNull(golemRig.GetPart(part), $"Golem rig missing {part}");
-            var golemSo = new SerializedObject(golem.GetComponent<GolemBoss>());
-            Assert.IsNull(golemSo.FindProperty("idleMesh").objectReferenceValue);
+            Assert.IsNotNull(golemRig.Profile, "Golem rig needs an animation profile (19.6.4)");
 
             // Necromancer v2 (Sprint 19.6.2) is a part rig as well; the flipbook and cast pose are gone.
             GameObject necro = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/NecromancerBoss.prefab");
@@ -204,8 +203,7 @@ namespace ProjectB.Tests.EditMode
             foreach (string part in new[] { "Body", "Head", "ArmL", "ArmR", "Staff", "Skull1", "Skull2", "Skull3" })
                 Assert.IsNotNull(necroRig.GetPart(part), $"Necromancer rig missing {part}");
             Assert.IsNull(necro.transform.Find("Visuals").GetComponent<VoxelMeshAnimator>());
-            var necroSo = new SerializedObject(necro.GetComponent<NecromancerBoss>());
-            Assert.IsNull(necroSo.FindProperty("castMesh").objectReferenceValue);
+            Assert.IsNotNull(necroRig.Profile, "Necromancer rig needs an animation profile (19.6.4)");
 
             // Demon Lord v2 (Sprint 19.6.3): part rig with separate wings, tail and blade; flipbook and poses are gone.
             GameObject demon = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/DemonLordBoss.prefab");
@@ -215,7 +213,6 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(demonRig.GetPart(part), $"Demon Lord rig missing {part}");
             Assert.IsNull(demon.transform.Find("Visuals").GetComponent<VoxelMeshAnimator>());
             var demonSo = new SerializedObject(demon.GetComponent<DemonLordBoss>());
-            Assert.IsNull(demonSo.FindProperty("chargePoseMesh").objectReferenceValue);
             Assert.IsNotNull(demonSo.FindProperty("enragedGlowMaterial").objectReferenceValue, "Phase 2 glow material must be assigned");
         }
 

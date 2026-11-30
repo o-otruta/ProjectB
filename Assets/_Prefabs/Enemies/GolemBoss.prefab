@@ -151,6 +151,7 @@ MonoBehaviour:
     transform: {fileID: 3503761701221984172}
   - name: LegR
     transform: {fileID: 2990924564685190447}
+  profile: {fileID: 11400000, guid: f78a4f33d7cc54847bbc7a55c0e734c5, type: 2}
 --- !u!1 &3356957926659859301
 GameObject:
   m_ObjectHideFlags: 0
@@ -339,11 +340,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Enemies.GolemBoss
   enemyData: {fileID: 0}
-  bodyMeshFilter: {fileID: 0}
-  idleMesh: {fileID: 0}
-  slamWindupMesh: {fileID: 0}
-  slamImpactMesh: {fileID: 0}
-  slamImpactDuration: 0.3
 --- !u!1 &4401189649820480874
 GameObject:
   m_ObjectHideFlags: 0

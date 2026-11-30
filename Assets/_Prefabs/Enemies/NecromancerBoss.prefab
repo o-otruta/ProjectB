@@ -65,6 +65,7 @@ MonoBehaviour:
     transform: {fileID: 8831047991098270595}
   - name: Staff
     transform: {fileID: 4157180009535034951}
+  profile: {fileID: 11400000, guid: 48e2364081650ef48aa0bf649040fb6f, type: 2}
 --- !u!1 &907461479201142724
 GameObject:
   m_ObjectHideFlags: 0
@@ -803,10 +804,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Enemies.NecromancerBoss
   enemyData: {fileID: 0}
-  meshAnimator: {fileID: 0}
-  bodyMeshFilter: {fileID: 0}
-  castMesh: {fileID: 0}
-  castPoseDuration: 0.35
 --- !u!1 &9108380756397014399
 GameObject:
   m_ObjectHideFlags: 0

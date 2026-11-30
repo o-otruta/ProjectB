@@ -22,11 +22,6 @@ namespace ProjectB.Enemies
             ActiveBlizzard = 4
         }
 
-        [Header("Voxel Visuals")]
-        [SerializeField] private VoxelMeshAnimator meshAnimator;
-        [SerializeField] private MeshFilter bodyMeshFilter;
-        [SerializeField] private Mesh castMesh;
-
         private const int MAX_SPIKE_LINES = 12;
         private const float SPIKE_SHOW_DURATION = 0.45f;
 
@@ -40,7 +35,6 @@ namespace ProjectB.Enemies
         private readonly Vector3[] spikeRayDirections = new Vector3[MAX_SPIKE_LINES];
         private int activeSpikeRayCount;
         private ISlowable targetSlowable;
-        private bool isMoving;
 
         private readonly int[] spikeHandles = new int[MAX_SPIKE_LINES];
         private int blizzardHandle;
@@ -67,42 +61,16 @@ namespace ProjectB.Enemies
         {
             base.InitializeBoss(data, heroTarget, enemyPool, bus, projectilePool, onSummonMinion, safePositionProvider, difficultyMultiplier, damageDifficultyMultiplier);
 
-            if (meshAnimator == null)
-            {
-                meshAnimator = GetComponentInChildren<VoxelMeshAnimator>(true);
-            }
-            // Part rigs (19.6.2) have no flipbook: never grab an arbitrary part's MeshFilter for pose swaps.
-            if (bodyMeshFilter == null && meshAnimator != null)
-            {
-                bodyMeshFilter = meshAnimator.TargetMeshFilter;
-            }
-
             targetSlowable = heroTarget != null ? heroTarget.GetComponent<ISlowable>() : null;
             state = FrostLichState.Idle;
             stateTimer = 0f;
             stateDuration = 0f;
             activeSpikeRayCount = 0;
             blizzardTickTimer = 0f;
-            isMoving = false;
             nextSpikeCooldown = data != null ? Mathf.Max(1.5f, data.spikeCooldown * 0.45f) : 2.5f;
             nextBlizzardCooldown = data != null ? Mathf.Max(3f, data.blizzardCooldown * 0.65f) : 6.0f;
 
-            meshAnimator?.Stop();
             HideAllFrostVisuals();
-        }
-
-        public override void Tick(float deltaTime)
-        {
-            if (!isAlive || target == null || enemyData == null) return;
-            isMoving = false;
-            base.Tick(deltaTime);
-
-            if (IsTargetDead())
-            {
-                isMoving = false;
-            }
-
-            UpdateAnimationState();
         }
 
         protected override void UpdateMovement()
@@ -111,7 +79,6 @@ namespace ProjectB.Enemies
             {
                 if (state == FrostLichState.Idle)
                 {
-                    isMoving = true;
                     base.UpdateMovement();
                 }
                 return;
@@ -123,12 +90,10 @@ namespace ProjectB.Enemies
 
             if (direction.sqrMagnitude > stopDist * stopDist)
             {
-                isMoving = true;
                 base.UpdateMovement();
             }
             else
             {
-                isMoving = false;
                 if (direction.sqrMagnitude > 0.01f)
                 {
                     transform.rotation = Quaternion.LookRotation(direction.normalized);
@@ -205,6 +170,7 @@ namespace ProjectB.Enemies
                     if (stateTimer <= 0f)
                     {
                         groundFx?.Release(ref blizzardHandle);
+                        rig?.SetRush(false);
                         state = FrostLichState.Idle;
                         nextBlizzardCooldown = Mathf.Max(3f, bossData.blizzardCooldown);
                     }
@@ -217,6 +183,7 @@ namespace ProjectB.Enemies
             if (!isAlive || bossData == null) return;
 
             state = FrostLichState.TelegraphingSpikes;
+            rig?.SetWindup(true);
             stateDuration = Mathf.Max(0.25f, bossData.spikeTelegraphDuration);
             stateTimer = stateDuration;
 
@@ -257,6 +224,7 @@ namespace ProjectB.Enemies
             if (!isAlive || bossData == null) return false;
 
             for (int i = 0; i < activeSpikeRayCount; i++) groundFx?.Impact(ref spikeHandles[i]);
+            rig?.PlayStrike();
 
             float rayLength = Mathf.Max(2f, bossData.spikeLineLength);
             float halfWidth = Mathf.Max(0.25f, bossData.spikeLineHalfWidth);
@@ -294,6 +262,7 @@ namespace ProjectB.Enemies
             if (!isAlive || bossData == null) return;
 
             state = FrostLichState.TelegraphingBlizzard;
+            rig?.SetWindup(true);
             stateDuration = Mathf.Max(0.3f, bossData.blizzardTelegraphDuration);
             stateTimer = stateDuration;
 
@@ -312,6 +281,8 @@ namespace ProjectB.Enemies
 
             groundFx?.Impact(ref blizzardHandle);
             SpawnBlizzard(GroundFxMotion.Field);
+            rig?.PlayStrike();
+            rig?.SetRush(true);                                // channel the blizzard with raised hands
             eventBus?.Publish(new FrostLichNovaEvent(transform.position, bossData.blizzardOuterRadius, isBlizzard: true));
         }
 
@@ -402,53 +373,17 @@ namespace ProjectB.Enemies
             groundFx?.Release(ref blizzardHandle);
         }
 
-        private void UpdateAnimationState()
-        {
-            if (meshAnimator == null) return;
-
-            bool isCasting = state == FrostLichState.TelegraphingSpikes
-                || state == FrostLichState.ShowingSpikes
-                || state == FrostLichState.TelegraphingBlizzard
-                || state == FrostLichState.ActiveBlizzard;
-
-            if (isCasting)
-            {
-                if (meshAnimator.IsPlaying)
-                {
-                    meshAnimator.Pause();
-                }
-                if (bodyMeshFilter != null && castMesh != null && bodyMeshFilter.sharedMesh != castMesh)
-                {
-                    bodyMeshFilter.sharedMesh = castMesh;
-                }
-                return;
-            }
-
-            if (isMoving)
-            {
-                meshAnimator.Play();
-            }
-            else if (meshAnimator.IsPlaying || (meshAnimator.IdleMesh != null && bodyMeshFilter != null && bodyMeshFilter.sharedMesh != meshAnimator.IdleMesh))
-            {
-                meshAnimator.Stop();
-            }
-        }
-
         protected override void Die()
         {
             state = FrostLichState.Idle;
-            isMoving = false;
             HideAllFrostVisuals();
-            meshAnimator?.Stop();
             base.Die();
         }
 
         public override void Despawn()
         {
             state = FrostLichState.Idle;
-            isMoving = false;
             HideAllFrostVisuals();
-            meshAnimator?.Stop();
             base.Despawn();
         }
     }
