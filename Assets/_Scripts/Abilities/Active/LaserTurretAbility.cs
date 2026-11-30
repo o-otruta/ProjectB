@@ -58,16 +58,8 @@ namespace ProjectB.Abilities
                     }
                     else
                     {
-                        obj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                        obj.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        obj.transform.SetParent(turretContainer);
-                        obj.transform.localScale = new Vector3(0.5f, 0.5f, 0.5f);
-                        var col = obj.GetComponent<CapsuleCollider>();
-                        if (col != null)
-                        {
-                            if (Application.isPlaying) Destroy(col);
-                            else DestroyImmediate(col);
-                        }
+                        obj = AbilityVisualScale.CreatePlaceholder("LaserTurret", turretContainer,
+                            PrimitiveType.Cylinder, Vector3.one * 0.5f);
                     }
                     var t = obj.GetComponent<LaserTurret>();
                     if (t == null) t = obj.AddComponent<LaserTurret>();
@@ -111,8 +103,8 @@ namespace ProjectB.Abilities
                 lr.numCapVertices = 2;
                 lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 lr.receiveShadows = false;
-                lr.startColor = new Color(0.25f, 0.92f, 1f, 0.95f);
-                lr.endColor = new Color(0.55f, 0.98f, 1f, 0.95f);
+                lr.startColor = VisualConfig.turretFenceStart;
+                lr.endColor = VisualConfig.turretFenceEnd;
                 lr.enabled = false;
                 fenceRenderers[i] = lr;
             }
@@ -227,7 +219,8 @@ namespace ProjectB.Abilities
                 runtimeStats,
                 runStatistics,
                 cachedAbilityId,
-                VisualScaleMultiplier);
+                VisualScaleMultiplier * VisualConfig.turretBodySize,
+                VisualConfig);
             return t;
         }
 

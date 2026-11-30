@@ -24,23 +24,8 @@ namespace ProjectB.Abilities
         private RunStatistics runStatistics;
         private IObjectPool<PhantomBladeProjectile> pool;
         private bool isReturned;
-        private Vector3 baseScale = new Vector3(0.22f, 0.12f, 0.72f);
-        private bool baseScaleCaptured;
+        private AbilityVisualScale visualSize;
         private readonly HashSet<EntityId> hitIds = new HashSet<EntityId>(128);
-
-        private void Awake()
-        {
-            CaptureBaseScale();
-        }
-
-        private void CaptureBaseScale()
-        {
-            if (!baseScaleCaptured)
-            {
-                baseScale = transform.localScale;
-                baseScaleCaptured = true;
-            }
-        }
 
         public void Initialize(
             Vector3 startPos,
@@ -52,8 +37,7 @@ namespace ProjectB.Abilities
             IObjectPool<PhantomBladeProjectile> pool,
             float visualScale = 1f)
         {
-            CaptureBaseScale();
-            transform.localScale = baseScale * Mathf.Max(0.5f, visualScale);
+            visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
             moveDirection = direction;
             moveDirection.y = 0f;

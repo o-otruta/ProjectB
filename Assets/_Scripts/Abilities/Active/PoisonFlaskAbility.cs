@@ -106,18 +106,8 @@ namespace ProjectB.Abilities
             }
             else
             {
-                obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                obj.name = "PoisonFlask";
-                obj.transform.SetParent(zoneContainer, false);
-                obj.transform.localScale = new Vector3(0.32f, 0.4f, 0.32f);
-                var col = obj.GetComponent<Collider>();
-                if (col != null) SafeDestroy(col);
-                var mr = obj.GetComponent<MeshRenderer>();
-                if (mr != null)
-                {
-                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    if (FlaskData != null && FlaskData.puddleMaterial != null) mr.sharedMaterial = FlaskData.puddleMaterial;
-                }
+                obj = AbilityVisualScale.CreatePlaceholder("PoisonFlask", zoneContainer, PrimitiveType.Cube,
+                    new Vector3(0.32f, 0.4f, 0.32f), FlaskData?.puddleMaterial);
             }
 
             var proj = obj.GetComponent<PoisonFlaskProjectile>();
@@ -206,8 +196,7 @@ namespace ProjectB.Abilities
                     landingPos += new Vector3(jitter.x, 0f, jitter.y);
                 }
 
-                flask.transform.localScale = Vector3.one * VisualScaleMultiplier;
-                flask.Initialize(origin, landingPos, flight, cachedLandCallback, flaskPool);
+                flask.Initialize(origin, landingPos, flight, cachedLandCallback, flaskPool, VisualScaleMultiplier);
             }
 
             return currentFlaskCount;

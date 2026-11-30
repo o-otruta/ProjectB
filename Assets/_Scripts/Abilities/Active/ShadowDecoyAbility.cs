@@ -156,8 +156,7 @@ namespace ProjectB.Abilities
                 float angle = angleOffset + n * (Mathf.PI * 2f / Mathf.Max(1, currentDecoyCount));
                 Vector3 pos = transform.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * d.deployDistance;
                 pos.y = 0f;
-                decoy.transform.localScale = Vector3.one * VisualScaleMultiplier;
-                decoy.Activate(this, pos, currentLifetime);
+                decoy.Activate(this, pos, currentLifetime, VisualScaleMultiplier);
                 PulseTaunt(decoy);
                 eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.DecoyDeploy, pos, d.tauntRadius));
                 deployed++;

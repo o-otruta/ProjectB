@@ -66,6 +66,7 @@ namespace ProjectB.Abilities
         public event Action<SynergyData> OnSynergyActivated;
 
         private GroundFxSystem groundFx;
+        private AbilityVisualConfig abilityVisualConfig;
 
         [Inject]
         public void Construct(
@@ -77,7 +78,8 @@ namespace ProjectB.Abilities
             RunStatistics runStatistics = null,
             ISynergyUnlockProvider synergyUnlockProvider = null,
             RunRulesConfig runRulesConfig = null,
-            GroundFxSystem groundFx = null)
+            GroundFxSystem groundFx = null,
+            AbilityVisualConfig abilityVisualConfig = null)
         {
             if (this.abilitySlotService != null)
             {
@@ -93,12 +95,14 @@ namespace ProjectB.Abilities
             this.synergyUnlockProvider = synergyUnlockProvider;
             this.runRulesConfig = runRulesConfig;
             this.groundFx = groundFx;
+            this.abilityVisualConfig = abilityVisualConfig;
 
             for (int i = 0; i < activeAbilities.Count; i++)
             {
                 if (activeAbilities[i] != null)
                 {
                     activeAbilities[i].SetRunStatistics(runStatistics);
+                    activeAbilities[i].SetVisualConfig(abilityVisualConfig);
                 }
             }
 
@@ -220,6 +224,7 @@ namespace ProjectB.Abilities
                         ability.SetHeroAbilities(this);
                         ability.SetRunStatistics(runStatistics);
                         ability.SetGroundFx(groundFx);
+                        ability.SetVisualConfig(abilityVisualConfig);
                         ability.Initialize(data);
                         activeAbilities.Add(ability);
                         added = true;

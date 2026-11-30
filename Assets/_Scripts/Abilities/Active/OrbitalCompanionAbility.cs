@@ -39,6 +39,17 @@ namespace ProjectB.Abilities
 
         private readonly Collider[] hitBuffer = new Collider[64];
 
+        public float HitRadius => currentArea * OverdriveSizeMultiplier / 2f;
+
+        private float SwordVisualSize
+        {
+            get
+            {
+                float baseArea = Mathf.Max(0.01f, OrbitalData.baseArea);
+                return baseArea * VisualConfig.EvaluateScale(currentArea / baseArea * OverdriveSizeMultiplier);
+            }
+        }
+
         public override void Initialize(AbilityData data)
         {
             base.Initialize(data);
@@ -66,9 +77,9 @@ namespace ProjectB.Abilities
                 phantomBladeMaterial = new Material(shader);
                 if (phantomBladeMaterial.HasProperty(BaseColorId))
                 {
-                    phantomBladeMaterial.SetColor(BaseColorId, new Color(0.45f, 0.95f, 1f, 0.95f));
+                    phantomBladeMaterial.SetColor(BaseColorId, VisualConfig.phantomBlade);
                 }
-                phantomBladeMaterial.color = new Color(0.45f, 0.95f, 1f, 0.95f);
+                phantomBladeMaterial.color = VisualConfig.phantomBlade;
                 phantomBladeMaterial.enableInstancing = true;
             }
 
@@ -96,30 +107,9 @@ namespace ProjectB.Abilities
 
         private PhantomBladeProjectile CreatePhantomBladeInstance()
         {
-            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            obj.name = "PhantomBlade";
-            obj.transform.SetParent(bladeStormContainer, false);
-            obj.transform.localScale = new Vector3(0.22f, 0.12f, 0.72f);
-
-            var col = obj.GetComponent<Collider>();
-            if (col != null)
-            {
-                if (Application.isPlaying) Destroy(col);
-                else DestroyImmediate(col);
-            }
-
-            var mr = obj.GetComponent<MeshRenderer>();
-            if (mr != null)
-            {
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-                if (phantomBladeMaterial != null)
-                {
-                    mr.sharedMaterial = phantomBladeMaterial;
-                }
-            }
-
-            return obj.AddComponent<PhantomBladeProjectile>();
+            var placeholder = AbilityVisualScale.CreatePlaceholder("PhantomBlade", bladeStormContainer, PrimitiveType.Cube,
+                new Vector3(0.22f, 0.12f, 0.72f), phantomBladeMaterial, receiveShadows: false);
+            return placeholder.AddComponent<PhantomBladeProjectile>();
         }
 
         public override void PrewarmPools(int count = 0)
@@ -220,7 +210,7 @@ namespace ProjectB.Abilities
                     }
                 }
                 obj.name = $"Orbital_{i}";
-                obj.transform.localScale = Vector3.one * (currentArea * VisualScaleMultiplier);
+                obj.transform.localScale = Vector3.one * SwordVisualSize;
 
                 instances.Add(obj.transform);
             }
@@ -230,7 +220,7 @@ namespace ProjectB.Abilities
 
         private void UpdateInstanceScales()
         {
-            Vector3 scale = Vector3.one * (currentArea * VisualScaleMultiplier);
+            Vector3 scale = Vector3.one * SwordVisualSize;
             for (int i = 0; i < instances.Count; i++)
             {
                 if (instances[i] != null)
@@ -246,8 +236,8 @@ namespace ProjectB.Abilities
             if (overdrivePropBlock == null) overdrivePropBlock = new MaterialPropertyBlock();
 
             Color emission = OverdriveTier >= 2
-                ? new Color(0.28f, 0.85f, 1.0f, 1f)
-                : new Color(1.0f, 0.72f, 0.16f, 1f);
+                ? VisualConfig.swordAwakenedGlow
+                : VisualConfig.swordOverdriveGlow;
             overdrivePropBlock.SetColor(EmissionColorId, emission);
 
             for (int i = 0; i < instances.Count; i++)
@@ -374,7 +364,7 @@ namespace ProjectB.Abilities
 
         private void ApplyDamageTick()
         {
-            float hitRadius = (currentArea * VisualScaleMultiplier) / 2f;
+            float hitRadius = HitRadius;
             float currentTime = Time.time;
             float effectiveTick = GetEffectiveCooldown(tickRate, 0.15f);
 

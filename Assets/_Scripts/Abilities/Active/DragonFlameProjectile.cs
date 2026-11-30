@@ -27,25 +27,10 @@ namespace ProjectB.Abilities
         private IObjectPool<DragonFlameProjectile> pool;
         private float expireTime;
         private bool isReturned;
-        private Vector3 baseScale = new Vector3(0.28f, 0.28f, 0.42f);
-        private bool baseScaleCaptured;
+        private AbilityVisualScale visualSize;
         private readonly HashSet<EntityId> hitIds = new HashSet<EntityId>(8);
 
         public int RemainingPierces => remainingPierces;
-
-        private void Awake()
-        {
-            CaptureBaseScale();
-        }
-
-        private void CaptureBaseScale()
-        {
-            if (!baseScaleCaptured)
-            {
-                baseScale = transform.localScale;
-                baseScaleCaptured = true;
-            }
-        }
 
         public void Initialize(
             Vector3 startPos,
@@ -61,9 +46,7 @@ namespace ProjectB.Abilities
             string sourceId = "MiniDragon",
             float visualScale = 1f)
         {
-            CaptureBaseScale();
-            float furyScale = pierceCount > 1 ? 1.35f : 1f;
-            transform.localScale = baseScale * (furyScale * Mathf.Max(0.5f, visualScale));
+            visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
             this.moveDirection = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
             this.speed = Mathf.Max(1f, speed);

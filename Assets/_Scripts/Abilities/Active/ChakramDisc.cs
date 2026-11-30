@@ -25,8 +25,7 @@ namespace ProjectB.Abilities
         private int remainingRicochets;
         private float expireTime;
         private bool isReturned;
-        private Vector3 baseScale = Vector3.one;
-        private bool baseScaleCaptured;
+        private AbilityVisualScale visualSize;
 
         public bool IsMini { get; private set; }
         public int RemainingRicochets => remainingRicochets;
@@ -35,18 +34,6 @@ namespace ProjectB.Abilities
         public float Damage => damage;
         public Transform Target => target;
         public bool IsActive => !isReturned;
-
-        private void Awake()
-        {
-            CaptureBaseScale();
-        }
-
-        private void CaptureBaseScale()
-        {
-            if (baseScaleCaptured) return;
-            baseScale = transform.localScale;
-            baseScaleCaptured = true;
-        }
 
         public void Launch(
             BuzzsawChakramAbility owner,
@@ -59,7 +46,6 @@ namespace ProjectB.Abilities
             bool isMini,
             float visualScale)
         {
-            CaptureBaseScale();
             this.owner = owner;
             this.pool = pool;
             this.damage = damage;
@@ -70,7 +56,7 @@ namespace ProjectB.Abilities
             isReturned = false;
             expireTime = Time.time + MAX_LIFETIME;
             transform.position = position;
-            transform.localScale = baseScale * Mathf.Max(0.2f, visualScale);
+            visualSize.Apply(transform, Mathf.Max(0.2f, visualScale));
             SetTarget(firstTarget);
         }
 

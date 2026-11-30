@@ -46,16 +46,8 @@ namespace ProjectB.Abilities
             }
             else
             {
-                obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                obj.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                obj.transform.SetParent(projectileContainer);
-                obj.transform.localScale = Vector3.one * 0.5f;
-                var col = obj.GetComponent<Collider>();
-                if (col != null)
-                {
-                    if (Application.isPlaying) Destroy(col);
-                    else DestroyImmediate(col);
-                }
+                obj = AbilityVisualScale.CreatePlaceholder("FireballProjectile", projectileContainer,
+                    PrimitiveType.Sphere, Vector3.one * 0.5f);
             }
             var p = obj.GetComponent<FireballProjectile>();
             if (p == null) p = obj.AddComponent<FireballProjectile>();

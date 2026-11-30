@@ -53,9 +53,9 @@ namespace ProjectB.Abilities
                 shardMaterial = new Material(shader);
                 if (shardMaterial.HasProperty(BaseColorId))
                 {
-                    shardMaterial.SetColor(BaseColorId, new Color(0.75f, 0.32f, 1f, 1f));
+                    shardMaterial.SetColor(BaseColorId, VisualConfig.gravityShard);
                 }
-                shardMaterial.color = new Color(0.75f, 0.32f, 1f, 1f);
+                shardMaterial.color = VisualConfig.gravityShard;
                 shardMaterial.enableInstancing = true;
             }
 
@@ -247,7 +247,7 @@ namespace ProjectB.Abilities
                     runStatistics,
                     cachedAbilityId,
                     cachedDestabilizeCallback,
-                    VisualScaleMultiplier,
+                    OverdriveSizeMultiplier,
                     TornadoData.tornadoVisualPrefab);
                 lastSpawnedTornado = tornado;
                 spawned++;

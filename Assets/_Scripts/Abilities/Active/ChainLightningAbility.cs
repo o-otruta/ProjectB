@@ -72,8 +72,8 @@ namespace ProjectB.Abilities
                 lineRenderer.numCapVertices = 2;
                 lineRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 lineRenderer.receiveShadows = false;
-                lineRenderer.startColor = new Color(0.75f, 0.96f, 1f, 1f);
-                lineRenderer.endColor = new Color(0.28f, 0.72f, 1f, 0.95f);
+                lineRenderer.startColor = VisualConfig.lightningStart;
+                lineRenderer.endColor = VisualConfig.lightningEnd;
 
                 if (LightningData != null && LightningData.lineMaterial != null)
                 {
@@ -95,8 +95,8 @@ namespace ProjectB.Abilities
                 frostArcLineRenderer.numCapVertices = 1;
                 frostArcLineRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 frostArcLineRenderer.receiveShadows = false;
-                frostArcLineRenderer.startColor = new Color(0.72f, 0.98f, 1f, 1f);
-                frostArcLineRenderer.endColor = new Color(0.45f, 0.88f, 1f, 0.9f);
+                frostArcLineRenderer.startColor = VisualConfig.frostArcStart;
+                frostArcLineRenderer.endColor = VisualConfig.frostArcEnd;
 
                 if (LightningData != null && LightningData.lineMaterial != null)
                 {

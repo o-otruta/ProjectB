@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eb9f81b32857411f87fbb3dd2769eb91, type: 3}
+  m_Name: AbilityVisualConfig
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.AbilityVisualConfig
+  growth: 0.45
+  maxScale: 1.6
+  shooterOverchargeSize: 1.25
+  dragonFurySize: 1.35
+  dragonFlameSize: 0.72
+  shooterBoltSize: 0.86
+  turretBodySize: 0.75
+  swordOverdriveGlow: {r: 1.4, g: 1.32, b: 1.17, a: 1}
+  swordAwakenedGlow: {r: 1.8, g: 1.8, b: 1.85, a: 1}
+  phantomBlade: {r: 0.46, g: 0.8, b: 0.92, a: 0.95}
+  gravityShard: {r: 0.75, g: 0.32, b: 1, a: 1}
+  lightningStart: {r: 0.72, g: 0.86, b: 1, a: 1}
+  lightningEnd: {r: 0.28, g: 0.52, b: 1, a: 0.95}
+  frostArcStart: {r: 0.72, g: 0.98, b: 1, a: 1}
+  frostArcEnd: {r: 0.45, g: 0.88, b: 1, a: 0.9}
+  turretBeam: {r: 0.4, g: 0.73, b: 1, a: 1}
+  turretFenceStart: {r: 0.25, g: 0.68, b: 1, a: 0.95}
+  turretFenceEnd: {r: 0.55, g: 0.86, b: 1, a: 0.95}

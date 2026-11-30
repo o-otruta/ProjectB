@@ -58,7 +58,7 @@ namespace ProjectB.Abilities
             currentPierces = 0;
             damagedEnemies.Clear();
 
-            transform.localScale = Vector3.one * Mathf.Max(0.5f, visualScale);
+            SetVisualSize(visualScale);
         }
 
         protected override void Update()

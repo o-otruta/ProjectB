@@ -206,11 +206,13 @@ namespace ProjectB.Abilities
             }
         }
 
+        public float HitRadius => Mathf.Max(0.3f, ShieldData.shieldHitRadius * OverdriveSizeMultiplier);
+
         public void ApplyShieldScan()
         {
             if (ShieldData == null) return;
 
-            float hitRadius = Mathf.Max(0.3f, ShieldData.shieldHitRadius * VisualScaleMultiplier);
+            float hitRadius = HitRadius;
             float cooldown = GetEffectiveCooldown(ShieldData.hitCooldownPerEnemy, 0.15f);
             float now = Time.time;
             bool hasAegisPhalanx = HasSynergy(SynergyIds.AegisPhalanx);

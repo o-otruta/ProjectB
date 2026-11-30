@@ -25,15 +25,15 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: a0481f8163ef87e4f8594ef27a1768db, type: 3}
+        m_Texture: {fileID: 2800000, guid: 96eb1f407de7f744ba75f10916e10ac9, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
-        m_Texture: {fileID: 2800000, guid: a0481f8163ef87e4f8594ef27a1768db, type: 3}
+        m_Texture: {fileID: 2800000, guid: 96eb1f407de7f744ba75f10916e10ac9, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
-        m_Texture: {fileID: 2800000, guid: a0481f8163ef87e4f8594ef27a1768db, type: 3}
+        m_Texture: {fileID: 2800000, guid: 96eb1f407de7f744ba75f10916e10ac9, type: 2}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     m_Ints: []
@@ -47,7 +47,7 @@ Material:
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
-    - _EmissionColor: {r: 2.2, g: 1.7, b: 1.2, a: 1}
+    - _EmissionColor: {r: 2, g: 1.64, b: 1.2, a: 1}
     - _RimColor: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

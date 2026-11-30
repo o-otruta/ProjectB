@@ -31,7 +31,6 @@ namespace ProjectB.Abilities
         private MaterialPropertyBlock pulsePropBlock;
         private float pulseTimer;
         private float lastPushedPulse = -1f;
-        private float crystalTierScale = 1f;
 
         public Transform VisualTransform => visualAura != null ? visualAura.transform : null;
 
@@ -134,7 +133,7 @@ namespace ProjectB.Abilities
                 if (crystalTransforms != null)
                 {
                     float ringRadius = r * 0.95f;
-                    Vector3 cScale = Vector3.one * crystalTierScale;
+                    Vector3 cScale = Vector3.one * VisualScaleMultiplier;
                     for (int i = 0; i < crystalTransforms.Length; i++)
                     {
                         Transform crystal = crystalTransforms[i];
@@ -189,14 +188,12 @@ namespace ProjectB.Abilities
             if (tier == 1)
             {
                 currentRadius *= 1.2f;
-                crystalTierScale = 1.15f;
                 UpdateVisualSize();
             }
             else if (tier == 2)
             {
                 currentRadius *= 1.15f;
                 currentSlowFactor = Mathf.Max(0.1f, currentSlowFactor - 0.1f);
-                crystalTierScale = 1.28f;
                 UpdateVisualSize();
             }
         }

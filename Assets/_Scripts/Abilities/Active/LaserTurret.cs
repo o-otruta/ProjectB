@@ -31,8 +31,7 @@ namespace ProjectB.Abilities
         private RunStatistics runStatistics;
         private string damageSourceId;
         private bool isReturned;
-        private Vector3 baseScale = Vector3.one;
-        private bool baseScaleCaptured;
+        private AbilityVisualScale visualSize;
 
         private const float TARGET_SCAN_INTERVAL = 0.2f;
 
@@ -41,20 +40,6 @@ namespace ProjectB.Abilities
         private Transform currentTarget;
         private IDamageable currentTargetDamageable;
         private readonly Collider[] hitBuffer = new Collider[128];
-
-        private void Awake()
-        {
-            CaptureBaseScale();
-        }
-
-        private void CaptureBaseScale()
-        {
-            if (!baseScaleCaptured)
-            {
-                baseScale = transform.localScale;
-                baseScaleCaptured = true;
-            }
-        }
 
         public void Initialize(
             float searchRadius,
@@ -65,10 +50,10 @@ namespace ProjectB.Abilities
             HeroRuntimeStats runtimeStats = null,
             RunStatistics runStatistics = null,
             string damageSourceId = "LaserTurret",
-            float visualScale = 1f)
+            float visualScale = 1f,
+            AbilityVisualConfig visualConfig = null)
         {
-            CaptureBaseScale();
-            transform.localScale = baseScale * Mathf.Max(0.5f, visualScale);
+            visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
             this.searchRadius = searchRadius;
             this.dps = dps;
@@ -99,8 +84,9 @@ namespace ProjectB.Abilities
                     lineRenderer = gameObject.AddComponent<LineRenderer>();
                     lineRenderer.startWidth = 0.1f;
                     lineRenderer.endWidth = 0.1f;
-                    lineRenderer.startColor = Color.cyan;
-                    lineRenderer.endColor = Color.cyan;
+                    Color beam = (visualConfig ?? AbilityVisualConfig.Default).turretBeam;
+                    lineRenderer.startColor = beam;
+                    lineRenderer.endColor = beam;
                 }
             }
             lineRenderer.enabled = false;

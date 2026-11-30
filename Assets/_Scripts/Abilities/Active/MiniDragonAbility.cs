@@ -116,24 +116,9 @@ namespace ProjectB.Abilities
                 return existing != null ? existing : flameObj.AddComponent<DragonFlameProjectile>();
             }
 
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            cube.name = "DragonFlame";
-            cube.transform.SetParent(dragonContainer, false);
-            cube.transform.localScale = new Vector3(0.28f, 0.28f, 0.42f);
-            SafeDestroy(cube.GetComponent<Collider>());
-
-            var mr = cube.GetComponent<MeshRenderer>();
-            if (mr != null)
-            {
-                mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                mr.receiveShadows = false;
-                if (DragonData != null && DragonData.flameMaterial != null)
-                {
-                    mr.sharedMaterial = DragonData.flameMaterial;
-                }
-            }
-
-            return cube.AddComponent<DragonFlameProjectile>();
+            var placeholder = AbilityVisualScale.CreatePlaceholder("DragonFlame", dragonContainer, PrimitiveType.Cube,
+                new Vector3(0.28f, 0.28f, 0.42f), DragonData?.flameMaterial, receiveShadows: false);
+            return placeholder.AddComponent<DragonFlameProjectile>();
         }
 
         private DragonBurnZone CreateBurnZoneInstance()
@@ -231,7 +216,7 @@ namespace ProjectB.Abilities
 
                 Vector3 offset = ComputeFollowOffset(i, currentDragonCount, followDist);
                 follower.Initialize(transform, offset, smooth, i * 1.4f, mat);
-                follower.transform.localScale = Vector3.one * VisualScaleMultiplier;
+                follower.SetVisualSize(VisualScaleMultiplier, OverdriveSizeMultiplier);
                 followers.Add(follower);
             }
 
@@ -246,12 +231,12 @@ namespace ProjectB.Abilities
 
         private void UpdateFollowerScales()
         {
-            Vector3 scale = Vector3.one * VisualScaleMultiplier;
+            float visualScale = VisualScaleMultiplier;
             for (int i = 0; i < followers.Count; i++)
             {
                 if (followers[i] != null)
                 {
-                    followers[i].transform.localScale = scale;
+                    followers[i].SetVisualSize(visualScale, OverdriveSizeMultiplier);
                 }
             }
         }
@@ -289,6 +274,9 @@ namespace ProjectB.Abilities
             int pierce = isDragonLord ? 3 : 1;
             Action<Vector3, float> furyCallback = isDragonLord ? cachedSpawnBurnZone : null;
 
+            float flameScale = isDragonLord
+                ? VisualConfig.EvaluateScale(OverdriveSizeMultiplier * VisualConfig.dragonFurySize)
+                : VisualScaleMultiplier;
             int totalFired = 0;
             for (int i = 0; i < followers.Count; i++)
             {
@@ -315,7 +303,7 @@ namespace ProjectB.Abilities
                     furyCallback,
                     runStatistics,
                     cachedAbilityId,
-                    VisualScaleMultiplier);
+                    flameScale * VisualConfig.dragonFlameSize);
             }
 
             return totalFired;

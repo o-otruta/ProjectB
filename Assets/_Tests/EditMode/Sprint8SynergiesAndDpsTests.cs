@@ -622,7 +622,7 @@ namespace ProjectB.Tests.EditMode
             ha.UpgradeAbility("Fireball", ModifierType.Damage, 1f);
             Assert.AreEqual(10, fireAbility.Level);
             Assert.AreEqual(1, fireAbility.OverdriveTier);
-            Assert.AreEqual(1.15f, fireAbility.VisualScaleMultiplier, 0.001f);
+            Assert.AreEqual(1.15f, fireAbility.OverdriveSizeMultiplier, 0.001f);
             Assert.AreEqual(1, overdriveEvents.Count);
             Assert.AreEqual("OVERDRIVE!", overdriveEvents[0].TierLabel);
 
@@ -636,7 +636,7 @@ namespace ProjectB.Tests.EditMode
             for (int i = 0; i < 5; i++) ha.UpgradeAbility("Fireball", ModifierType.Damage, 1f);
             Assert.AreEqual(20, fireAbility.Level);
             Assert.AreEqual(2, fireAbility.OverdriveTier);
-            Assert.AreEqual(1.25f, fireAbility.VisualScaleMultiplier, 0.001f);
+            Assert.AreEqual(1.25f, fireAbility.OverdriveSizeMultiplier, 0.001f);
             Assert.AreEqual(2, overdriveEvents.Count);
             Assert.AreEqual("AWAKENED!", overdriveEvents[1].TierLabel);
 

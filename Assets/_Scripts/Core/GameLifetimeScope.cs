@@ -36,6 +36,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<DamageNumberConfig>(builder, DamageNumberConfig.DEFAULT_RESOURCE_PATH);
 
             RegisterResourceConfig<GroundFxConfig>(builder, GroundFxConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<AbilityVisualConfig>(builder, AbilityVisualConfig.ResourcePath);
 
             RegisterResourceConfig<HitFeelConfig>(builder, HitFeelConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);

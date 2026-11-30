@@ -11,6 +11,7 @@ namespace ProjectB.Abilities
         private float flightDuration;
         private float elapsed;
         private bool isReturned;
+        private AbilityVisualScale visualSize;
         private Action<Vector3> onLanded;
         private IObjectPool<PoisonFlaskProjectile> pool;
 
@@ -19,7 +20,8 @@ namespace ProjectB.Abilities
             Vector3 targetPos,
             float flightDuration,
             Action<Vector3> onLanded,
-            IObjectPool<PoisonFlaskProjectile> pool)
+            IObjectPool<PoisonFlaskProjectile> pool,
+            float visualScale = 1f)
         {
             this.startPos = startPos;
             this.endPos = new Vector3(targetPos.x, 0.05f, targetPos.z);
@@ -29,6 +31,7 @@ namespace ProjectB.Abilities
             this.pool = pool;
             this.isReturned = false;
 
+            visualSize.Apply(transform, visualScale);
             transform.position = startPos;
         }
 

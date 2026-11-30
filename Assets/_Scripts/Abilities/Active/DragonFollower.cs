@@ -15,6 +15,9 @@ namespace ProjectB.Abilities
         private Transform leftWing;
         private Transform rightWing;
         private Transform muzzlePoint;
+        private Vector3 muzzleBasePosition;
+        private Transform visualRoot;
+        private AbilityVisualScale visualSize;
 
         public void Initialize(
             Transform hero,
@@ -37,6 +40,13 @@ namespace ProjectB.Abilities
             }
         }
 
+        public void SetVisualSize(float visualScale, float muzzleScale)
+        {
+            visualSize.Apply(transform, visualScale);
+            if (muzzlePoint != null && muzzlePoint != transform)
+                muzzlePoint.localPosition = muzzleBasePosition * muzzleScale;
+        }
+
         public void SetOffset(Vector3 offset)
         {
             followOffset = offset;
@@ -50,9 +60,12 @@ namespace ProjectB.Abilities
             {
                 muzzlePoint = transform.Find("Muzzle");
                 if (muzzlePoint == null) muzzlePoint = transform;
+                muzzleBasePosition = muzzlePoint.localPosition;
                 return;
             }
 
+            visualRoot = new GameObject("Visuals").transform;
+            visualRoot.SetParent(transform, false);
             CreatePart("Body", Vector3.zero, new Vector3(0.45f, 0.34f, 0.65f), dragonMat);
             CreatePart("Head", new Vector3(0f, 0.14f, 0.42f), new Vector3(0.32f, 0.28f, 0.32f), dragonMat);
             CreatePart("Tail", new Vector3(0f, 0.04f, -0.45f), new Vector3(0.18f, 0.16f, 0.36f), dragonMat);
@@ -64,13 +77,14 @@ namespace ProjectB.Abilities
             muzzleGo.transform.SetParent(transform, false);
             muzzleGo.transform.localPosition = new Vector3(0f, 0.12f, 0.62f);
             muzzlePoint = muzzleGo.transform;
+            muzzleBasePosition = muzzlePoint.localPosition;
         }
 
         private GameObject CreatePart(string partName, Vector3 localPos, Vector3 scale, Material mat)
         {
             var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
             cube.name = partName;
-            cube.transform.SetParent(transform, false);
+            cube.transform.SetParent(visualRoot, false);
             cube.transform.localPosition = localPos;
             cube.transform.localScale = scale;
             var col = cube.GetComponent<Collider>();

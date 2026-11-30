@@ -28,29 +28,15 @@ namespace ProjectB.Abilities
 
         protected bool canOverchargeFromTurrets;
         protected bool isOvercharged;
+        private float overchargedVisualScale;
         protected int remainingPierces;
         protected bool piercingLinearFlight;
         protected Vector3 lastMoveDir = Vector3.forward;
-        protected Vector3 baseScale = Vector3.one;
-        protected bool baseScaleCaptured;
+        private AbilityVisualScale visualSize;
         private readonly HashSet<EntityId> piercedIds = new HashSet<EntityId>(8);
 
         public bool IsOvercharged => isOvercharged;
         public int RemainingPierces => remainingPierces;
-
-        protected virtual void Awake()
-        {
-            CaptureBaseScale();
-        }
-
-        private void CaptureBaseScale()
-        {
-            if (!baseScaleCaptured)
-            {
-                baseScale = transform.localScale;
-                baseScaleCaptured = true;
-            }
-        }
 
         public virtual void Initialize(
             float damage,
@@ -60,8 +46,7 @@ namespace ProjectB.Abilities
             IObjectPool<AbilityProjectile> pool,
             HeroRuntimeStats runtimeStats = null)
         {
-            CaptureBaseScale();
-            transform.localScale = baseScale;
+            visualSize.Apply(transform, 1f);
 
             this.damage = damage;
             this.speed = speed;
@@ -77,6 +62,7 @@ namespace ProjectB.Abilities
             this.sourceId = null;
             this.canOverchargeFromTurrets = false;
             this.isOvercharged = false;
+            this.overchargedVisualScale = 1f;
             this.remainingPierces = 0;
             this.piercingLinearFlight = false;
             this.lastMoveDir = target != null
@@ -90,14 +76,17 @@ namespace ProjectB.Abilities
             RunStatistics runStatistics,
             string sourceId,
             bool canOverchargeFromTurrets = false,
-            float visualScale = 1f)
+            float visualScale = 1f,
+            float overchargedVisualScale = 1f)
         {
-            CaptureBaseScale();
             this.runStatistics = runStatistics;
             this.sourceId = sourceId;
             this.canOverchargeFromTurrets = canOverchargeFromTurrets;
-            transform.localScale = baseScale * Mathf.Max(0.5f, visualScale);
+            SetVisualSize(visualScale);
+            this.overchargedVisualScale = overchargedVisualScale;
         }
+
+        protected void SetVisualSize(float scale) => visualSize.Apply(transform, Mathf.Max(0.5f, scale));
 
         protected virtual void Update()
         {
@@ -170,7 +159,7 @@ namespace ProjectB.Abilities
                     isOvercharged = true;
                     remainingPierces += 2;
                     speed *= 1.25f;
-                    transform.localScale *= 1.25f;
+                    visualSize.Apply(transform, overchargedVisualScale);
                     return;
                 }
             }

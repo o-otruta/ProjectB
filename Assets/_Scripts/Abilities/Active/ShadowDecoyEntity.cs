@@ -18,13 +18,14 @@ namespace ProjectB.Abilities
         private bool detonated = true;
         private Vector3 groundPosition;
         private Transform visual;
+        private AbilityVisualScale visualSize;
 
         public bool IsDead => detonated;
         public float Remaining => remaining;
         public bool IsActive => !detonated;
         public int AbsorbedHits { get; private set; }
 
-        public void Activate(ShadowDecoyAbility owner, Vector3 position, float lifetime)
+        public void Activate(ShadowDecoyAbility owner, Vector3 position, float lifetime, float visualScale = 1f)
         {
             this.owner = owner;
             remaining = lifetime;
@@ -34,6 +35,7 @@ namespace ProjectB.Abilities
             groundPosition = position;
             transform.position = position;
             if (visual == null && transform.childCount > 0) visual = transform.GetChild(0);
+            visualSize.Apply(transform, visualScale);
             gameObject.SetActive(true);
         }
 

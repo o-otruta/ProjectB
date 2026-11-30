@@ -18,12 +18,17 @@ namespace ProjectB.Abilities
         protected HeroAbilities heroAbilities;
         protected RunStatistics runStatistics;
         protected GroundFxSystem groundFx;
+        private AbilityVisualConfig visualConfig;
+        protected AbilityVisualConfig VisualConfig => visualConfig != null ? visualConfig : AbilityVisualConfig.Default;
+
+        internal void SetVisualConfig(AbilityVisualConfig config) => visualConfig = config;
 
         public void SetGroundFx(GroundFxSystem system) => groundFx = system;
         protected string cachedAbilityId;
 
         public int OverdriveTier { get; private set; }
-        public float VisualScaleMultiplier { get; private set; } = 1f;
+        public float OverdriveSizeMultiplier { get; private set; } = 1f;
+        public float VisualScaleMultiplier => VisualConfig.EvaluateScale(OverdriveSizeMultiplier);
         public float OverdriveDamageMultiplier { get; private set; } = 1f;
 
         public static int CalculateOverdriveTier(int level)
@@ -48,7 +53,7 @@ namespace ProjectB.Abilities
             base.Initialize(data);
             cachedAbilityId = data != null ? data.id : string.Empty;
             OverdriveTier = 0;
-            VisualScaleMultiplier = 1f;
+            OverdriveSizeMultiplier = 1f;
             OverdriveDamageMultiplier = 1f;
         }
 
@@ -91,15 +96,14 @@ namespace ProjectB.Abilities
                 OverdriveTier++;
                 if (OverdriveTier == 1)
                 {
-                    VisualScaleMultiplier = 1.15f;
+                    OverdriveSizeMultiplier = 1.15f;
                 }
                 else if (OverdriveTier == 2)
                 {
-                    VisualScaleMultiplier = 1.25f;
+                    OverdriveSizeMultiplier = 1.25f;
                 }
                 else
                 {
-                    VisualScaleMultiplier = 1.25f;
                     OverdriveDamageMultiplier += 0.25f;
                 }
 

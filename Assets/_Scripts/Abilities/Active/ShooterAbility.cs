@@ -35,16 +35,8 @@ namespace ProjectB.Abilities
             }
             else
             {
-                obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                obj.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                obj.transform.SetParent(projectileContainer);
-                obj.transform.localScale = Vector3.one * 0.3f;
-                var col = obj.GetComponent<Collider>();
-                if (col != null)
-                {
-                    if (Application.isPlaying) Destroy(col);
-                    else DestroyImmediate(col);
-                }
+                obj = AbilityVisualScale.CreatePlaceholder("ShooterProjectile", projectileContainer,
+                    PrimitiveType.Sphere, Vector3.one * 0.3f);
             }
             var p = obj.GetComponent<AbilityProjectile>();
             if (p == null) p = obj.AddComponent<AbilityProjectile>();
@@ -69,7 +61,9 @@ namespace ProjectB.Abilities
                 p.transform.position = transform.position + offset;
                 
                 p.Initialize(GetScaledDamage(currentDamage), currentSpeed, chosenTarget, ProjectileData.targetLayer, projectilePool, runtimeStats);
-                p.ConfigureCombatContext(runStatistics, cachedAbilityId, HasSynergy(SynergyIds.OverchargedGrid), VisualScaleMultiplier);
+                p.ConfigureCombatContext(runStatistics, cachedAbilityId, HasSynergy(SynergyIds.OverchargedGrid),
+                    VisualScaleMultiplier * VisualConfig.shooterBoltSize,
+                    VisualConfig.EvaluateScale(OverdriveSizeMultiplier * VisualConfig.shooterOverchargeSize) * VisualConfig.shooterBoltSize);
             }
         }
     }

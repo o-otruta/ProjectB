@@ -63,15 +63,8 @@ namespace ProjectB.Abilities
             }
             else
             {
-                obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                obj.GetComponent<MeshRenderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                obj.transform.SetParent(projectileContainer);
-                var col = obj.GetComponent<Collider>();
-                if (col != null)
-                {
-                    if (Application.isPlaying) Destroy(col);
-                    else DestroyImmediate(col);
-                }
+                obj = AbilityVisualScale.CreatePlaceholder("BoomerangProjectile", projectileContainer,
+                    PrimitiveType.Cube, Vector3.one);
             }
             var p = obj.GetComponent<BoomerangProjectile>();
             if (p == null) p = obj.AddComponent<BoomerangProjectile>();
