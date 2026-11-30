@@ -1,0 +1,103 @@
+using UnityEngine;
+
+namespace ProjectB.Data
+{
+    [CreateAssetMenu(menuName = "ProjectB/Rendering/Hit Feel Config", fileName = "HitFeelConfig")]
+    public sealed class HitFeelConfig : ScriptableObject
+    {
+        public const string DEFAULT_RESOURCE_PATH = "HitFeelConfig";
+        private static HitFeelConfig fallback;
+        public static HitFeelConfig Default => fallback != null ? fallback :
+            fallback = Resources.Load<HitFeelConfig>(DEFAULT_RESOURCE_PATH) ?? CreateInstance<HitFeelConfig>();
+
+        [Header("Knockback")]
+        [Min(0f)] public float directSpeed = 5f;
+        [Range(0f, 1f)] public float blastScale = 0.85f;
+        [Min(0.01f)] public float fodderMass = 1f;
+        [Min(0.01f)] public float regularMass = 1.67f;
+        [Min(0.01f)] public float heavyMass = 5.5f;
+        [Min(0.01f)] public float knockbackDuration = 0.2f;
+        [Min(0f)] public float impulseInterval = 0.08f;
+        [Min(0.01f)] public float maxHitSpeed = 7.5f;
+        [Min(0.01f)] public float maxScriptedSpeed = 36f;
+        [Min(0.01f)] public float pursuitSuppressionSpeed = 0.8f;
+        [Min(0f)] public float obstacleMargin = 0.05f;
+        [Min(0f)] public float steamBlastDistance = 2.6f;
+
+        [Header("Squash")]
+        [Min(0.01f)] public float squashDuration = 0.11f;
+        [Min(0f)] public float squashInterval = 0.1f;
+        [Range(0f, 0.8f)] public float hitSquash = 0.12f;
+        [Range(0f, 0.8f)] public float critSquash = 0.22f;
+        [Range(0f, 1f)] public float bossSquashScale = 0.3f;
+        [Range(0f, 1f)] public float squashOvershoot = 0.22f;
+        [Range(0.1f, 0.9f)] public float squashRecoveryStart = 0.55f;
+
+        [Header("Debris")]
+        public Material debrisMaterial;
+        [Min(1)] public int debrisCapacity = 1500;
+        [Min(1)] public int debrisFrameBudget = 160;
+        [Min(1)] public int fodderDebris = 11;
+        [Min(1)] public int regularDebris = 15;
+        [Min(1)] public int heavyDebris = 19;
+        [Min(1)] public int miniBossDebris = 24;
+        public Color eliteDebris = new(0.9f, 0.35f, 1f);
+        public Color juggernautDebris = new(1f, 0.76f, 0.18f);
+        public Color hasteDebris = new(0.2f, 0.95f, 1f);
+        [Range(0f, 1f)] public float eliteColorBlend = 0.38f;
+        [Range(0f, 0.99f)] public float debrisShrinkStart = 0.55f;
+        public Vector2 debrisLifetime = new(0.28f, 0.52f);
+        public Vector2 debrisSize = new(0.11f, 0.22f);
+        public Vector2 debrisSpeed = new(1.1f, 3.8f);
+        public Vector2 debrisLift = new(2.4f, 4.6f);
+        [Min(0f)] public float debrisGravity = 2.2f;
+        [Min(0.01f)] public float debrisFallbackRadius = 0.45f;
+        [Min(0.01f)] public float debrisFallbackHeight = 1f;
+        [Min(0.01f)] public float deathFlashDuration = 0.075f;
+        [Min(0.01f)] public float deathFlashMaxHeightScale = 2f;
+        [Min(0f)] public float deathFlashSize = 0.50f;
+        [Range(0f, 1f)] public float deathFlashLighten = 0.7f;
+        [Min(0f)] public float viewportPadding = 0.08f;
+
+        [Header("Ground marks")]
+        public Material markMaterial;
+        [Range(1, 64)] public int markCapacity = 64;
+        [Min(1)] public int marksPerSecond = 12;
+        public Vector2 markLifetime = new(10f, 20f);
+        [Min(0.01f)] public float markFade = 4f;
+        [Min(0f)] public float markMergeDistance = 0.8f;
+        [Range(0f, 1f)] public float fodderMarkChance = 0.3f;
+        [Min(0.01f)] public float markVoxelSize = 0.25f;
+        [Min(0f)] public float markFloorOffset = 0.012f;
+        public Vector2 markRadius = new(0.45f, 2.2f);
+        [Min(0.01f)] public float explosionMarkScale = 0.62f;
+        public Color scorchMark = new(0.10f, 0.077f, 0.060f, 0.49f);
+        public Color slimeMark = new(0.3f, 0.7f, 0.28f, 0.42f);
+        public Color boneMark = new(0.74f, 0.68f, 0.51f, 0.48f);
+
+        [Header("Hit-stop")]
+        [Min(0f)] public float eliteStop = 0.045f;
+        [Min(0f)] public float miniBossStop = 0.05f;
+        [Min(0f)] public float bossStop = 0.06f;
+        [Min(0f)] public float barrelStop = 0.05f;
+        [Min(0f)] public float ultimateStop = 0.05f;
+        [Min(0f)] public float shellStop = 0.04f;
+        [Min(0f)] public float stopInterval = 0.5f;
+        [Range(0f, 1f)] public float stopTimeFraction = 0.028f;
+        [Min(0f)] public float stopBurstBudget = 0.08f;
+        [Min(0)] public int bigBarrelChainDepth = 2;
+        [Min(0f)] public float bigBarrelRadius = 4.5f;
+
+        [Header("Camera trauma")]
+        [Min(0.01f)] public float traumaDecay = 2.5f;
+        [Min(0.01f)] public float noiseFrequency = 22f;
+        [Min(0f)] public float shakeTranslation = 0.48f;
+        [Min(0f)] public float shakeRotation = 3f;
+        [Min(0f)] public float legacyIntensityScale = 1.7f;
+        [Min(0f)] public float legacyDurationScale = 1.15f;
+        [Range(0f, 1f)] public float heroHitTrauma = 0.24f;
+        [Range(0f, 1f)] public float heroHitTraumaCap = 0.35f;
+        [Min(0f)] public float heroHitShakeInterval = 0.22f;
+        [Range(0f, 1f)] public float reducedShakeScale = 0.5f;
+    }
+}

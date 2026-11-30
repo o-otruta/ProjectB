@@ -1,0 +1,92 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c7905a3e7c2ec9d409987d4b4bbfef76, type: 3}
+  m_Name: HitFeelConfig
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.HitFeelConfig
+  directSpeed: 5
+  blastScale: 0.85
+  fodderMass: 1
+  regularMass: 1.67
+  heavyMass: 5.5
+  knockbackDuration: 0.2
+  impulseInterval: 0.08
+  maxHitSpeed: 7.5
+  maxScriptedSpeed: 36
+  pursuitSuppressionSpeed: 0.8
+  obstacleMargin: 0.05
+  steamBlastDistance: 2.6
+  squashDuration: 0.11
+  squashInterval: 0.1
+  hitSquash: 0.12
+  critSquash: 0.22
+  bossSquashScale: 0.3
+  squashOvershoot: 0.22
+  squashRecoveryStart: 0.55
+  debrisMaterial: {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
+  debrisCapacity: 1500
+  debrisFrameBudget: 160
+  fodderDebris: 11
+  regularDebris: 15
+  heavyDebris: 19
+  miniBossDebris: 24
+  eliteDebris: {r: 0.9, g: 0.35, b: 1, a: 1}
+  juggernautDebris: {r: 1, g: 0.76, b: 0.18, a: 1}
+  hasteDebris: {r: 0.2, g: 0.95, b: 1, a: 1}
+  eliteColorBlend: 0.38
+  debrisShrinkStart: 0.55
+  debrisLifetime: {x: 0.28, y: 0.52}
+  debrisSize: {x: 0.11, y: 0.22}
+  debrisSpeed: {x: 1.1, y: 3.8}
+  debrisLift: {x: 2.4, y: 4.6}
+  debrisGravity: 2.2
+  debrisFallbackRadius: 0.45
+  debrisFallbackHeight: 1
+  deathFlashDuration: 0.075
+  deathFlashMaxHeightScale: 2
+  deathFlashSize: 0.5
+  deathFlashLighten: 0.7
+  viewportPadding: 0.08
+  markMaterial: {fileID: 2100000, guid: 02ca91e1201db024584ce826661d393a, type: 2}
+  markCapacity: 64
+  marksPerSecond: 12
+  markLifetime: {x: 10, y: 20}
+  markFade: 4
+  markMergeDistance: 0.8
+  fodderMarkChance: 0.3
+  markVoxelSize: 0.25
+  markFloorOffset: 0.012
+  markRadius: {x: 0.45, y: 2.2}
+  explosionMarkScale: 0.62
+  scorchMark: {r: 0.1, g: 0.077, b: 0.06, a: 0.49}
+  slimeMark: {r: 0.3, g: 0.7, b: 0.28, a: 0.42}
+  boneMark: {r: 0.74, g: 0.68, b: 0.51, a: 0.48}
+  eliteStop: 0.045
+  miniBossStop: 0.05
+  bossStop: 0.06
+  barrelStop: 0.05
+  ultimateStop: 0.05
+  shellStop: 0.04
+  stopInterval: 0.5
+  stopTimeFraction: 0.028
+  stopBurstBudget: 0.08
+  bigBarrelChainDepth: 2
+  bigBarrelRadius: 4.5
+  traumaDecay: 2.5
+  noiseFrequency: 22
+  shakeTranslation: 0.48
+  shakeRotation: 3
+  legacyIntensityScale: 1.7
+  legacyDurationScale: 1.15
+  heroHitTrauma: 0.24
+  heroHitTraumaCap: 0.35
+  heroHitShakeInterval: 0.22
+  reducedShakeScale: 0.5

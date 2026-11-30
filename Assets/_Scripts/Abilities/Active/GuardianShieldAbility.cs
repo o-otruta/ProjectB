@@ -13,7 +13,6 @@ namespace ProjectB.Abilities
         private const float SCAN_INTERVAL = 0.08f;
         private const float PHALANX_WAVE_RADIUS = 2.4f;
         private const float PHALANX_COOLDOWN = 0.15f;
-        private static int cachedObstacleMask = -1;
 
         private readonly List<Transform> shields = new List<Transform>();
         private readonly Dictionary<EntityId, float> enemyHitCooldowns = new Dictionary<EntityId, float>(128);
@@ -31,18 +30,6 @@ namespace ProjectB.Abilities
         private float nextScanTime;
         private float nextCleanupTime;
         private float nextPhalanxTime;
-
-        private static int ObstacleMask
-        {
-            get
-            {
-                if (cachedObstacleMask == -1)
-                {
-                    cachedObstacleMask = LayerMask.GetMask("Obstacles");
-                }
-                return cachedObstacleMask;
-            }
-        }
 
         public override void Initialize(AbilityData data)
         {
@@ -226,7 +213,6 @@ namespace ProjectB.Abilities
             float hitRadius = Mathf.Max(0.3f, ShieldData.shieldHitRadius * VisualScaleMultiplier);
             float cooldown = GetEffectiveCooldown(ShieldData.hitCooldownPerEnemy, 0.15f);
             float now = Time.time;
-            int obstacleMask = ObstacleMask;
             bool hasAegisPhalanx = HasSynergy(SynergyIds.AegisPhalanx);
 
             for (int s = 0; s < shields.Count; s++)
@@ -246,45 +232,16 @@ namespace ProjectB.Abilities
                     if (enemyHitCooldowns.TryGetValue(enemyId, out float nextTime) && now < nextTime) continue;
 
                     int dmg = RollScaledDamage(currentDamage, out bool isCrit);
-                    DealDamage(damageable, dmg, isCrit, sourcePosition: shield.position, isAoE: false);
+                    DealDamage(damageable, dmg, isCrit, sourcePosition: shield.position, isAoE: false, knockbackScale: currentKnockback > 0f ? 0f : null);
                     enemyHitCooldowns[enemyId] = now + cooldown;
 
                     if (col.TryGetComponent<EnemyBase>(out var enemy) && !enemy.IsDead && currentKnockback > 0f)
                     {
-                        Vector3 pushDir = enemy.transform.position - transform.position;
-                        pushDir.y = 0f;
-                        if (pushDir.sqrMagnitude < 0.001f)
+                        enemy.ApplyKnockbackDistance(transform.position, currentKnockback, shield.position - transform.position);
+                        if (hasAegisPhalanx && now >= nextPhalanxTime)
                         {
-                            pushDir = shield.position - transform.position;
-                            pushDir.y = 0f;
-                        }
-
-                        if (pushDir.sqrMagnitude > 0.0001f)
-                        {
-                            pushDir.Normalize();
-                            float safeDist = currentKnockback;
-                            if (obstacleMask != 0 && Physics.SphereCast(
-                                enemy.transform.position + Vector3.up * 0.5f,
-                                0.35f,
-                                pushDir,
-                                out RaycastHit hit,
-                                currentKnockback + 0.2f,
-                                obstacleMask,
-                                QueryTriggerInteraction.Ignore))
-                            {
-                                safeDist = Mathf.Max(0f, hit.distance - 0.25f);
-                            }
-
-                            if (safeDist > 0.01f)
-                            {
-                                enemy.ApplyPull(pushDir * safeDist);
-
-                                if (hasAegisPhalanx && now >= nextPhalanxTime)
-                                {
-                                    nextPhalanxTime = now + PHALANX_COOLDOWN;
-                                    TriggerAegisPhalanxWave(shield.position);
-                                }
-                            }
+                            nextPhalanxTime = now + PHALANX_COOLDOWN;
+                            TriggerAegisPhalanxWave(shield.position);
                         }
                     }
                 }
@@ -310,7 +267,7 @@ namespace ProjectB.Abilities
                 if (!col.TryGetComponent<IDamageable>(out var target) || target.IsDead) continue;
 
                 int waveDmg = RollScaledDamage(currentDamage * 1.35f, out bool isCrit);
-                DealDamage(target, waveDmg, isCrit, SynergyIds.AegisPhalanx, isAoE: true, sourcePosition: waveCenter);
+                DealDamage(target, waveDmg, isCrit, SynergyIds.AegisPhalanx, isAoE: true, sourcePosition: waveCenter, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
             }
 
             eventBus?.Publish(new SynergyReactionVfxEvent(SynergyReactionVfxType.AegisPhalanxWave, waveCenter, PHALANX_WAVE_RADIUS));

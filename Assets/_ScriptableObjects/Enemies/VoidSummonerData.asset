@@ -26,6 +26,8 @@ MonoBehaviour:
   bypassTierScaling: 0
   modelPrefab: {fileID: 4445684233913297441, guid: 6af39e1d6fb6e75449eb077c98d95b6e, type: 3}
   castRealShadow: 0
+  deathColor: {r: 0.16078413, g: 0.121569104, b: 0.2784314, a: 1}
+  deathMark: 1
   icon: {fileID: 21300000, guid: 9fdc3089f9aff184aa17e519f3dfa383, type: 3}
   preferredDistance: 8
   retreatDistance: 4.8

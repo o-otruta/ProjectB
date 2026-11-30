@@ -141,6 +141,15 @@ namespace ProjectB.Tests.PlayMode
                 using var main = ProfilerRecorder.StartNew(ProfilerCategory.Internal, "Main Thread", 1);
                 using var gc = ProfilerRecorder.StartNew(ProfilerCategory.Memory, "GC Allocated In Frame", 1);
                 using var enemy = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "EnemyTickSystem.Tick", 1);
+                using var knockback = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Knockback", 1);
+                using var squash = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Squash", 1);
+                using var debris = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Debris", 1);
+                using var groundMarks = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.GroundMarks", 1);
+                var feelTimes = new double[frameCount];
+                var knockbackTimes = new double[frameCount];
+                var squashTimes = new double[frameCount];
+                var debrisTimes = new double[frameCount];
+                var groundMarkTimes = new double[frameCount];
                 Assert.That(main.Valid && gc.Valid && enemy.Valid, Is.True, "Required performance counters are unavailable");
                 using var allocations = checkAllocations ? new EnemyLoopAllocations() : null;
                 if (allocations != null)
@@ -159,6 +168,11 @@ namespace ProjectB.Tests.PlayMode
                     frameTimes[frame] = (Time.realtimeSinceStartupAsDouble - started) * 1000.0;
                     mainTimes[frame] = main.LastValue / 1_000_000.0;
                     enemyTimes[frame] = enemy.LastValue / 1_000_000.0;
+                    knockbackTimes[frame] = knockback.LastValue / 1_000_000.0;
+                    squashTimes[frame] = squash.LastValue / 1_000_000.0;
+                    debrisTimes[frame] = debris.LastValue / 1_000_000.0;
+                    groundMarkTimes[frame] = groundMarks.LastValue / 1_000_000.0;
+                    feelTimes[frame] = knockbackTimes[frame] + squashTimes[frame] + debrisTimes[frame] + groundMarkTimes[frame];
                     gcTotal += gc.LastValue;
                     gcMax = Math.Max(gcMax, gc.LastValue);
                     death.Sample();
@@ -169,14 +183,24 @@ namespace ProjectB.Tests.PlayMode
                 death.Print(enemyCount, kills);
                 if (population) Assert.That(kills, Is.Zero, "Population must measure surviving enemies");
                 double enemyMean = Mean(enemyTimes);
+                double hitFeelMean = Mean(feelTimes);
                 Array.Sort(frameTimes);
                 Array.Sort(mainTimes);
                 Array.Sort(enemyTimes);
+                Array.Sort(feelTimes);
+                Array.Sort(knockbackTimes);
+                Array.Sort(squashTimes);
+                Array.Sort(debrisTimes);
+                Array.Sort(groundMarkTimes);
                 UnityEngine.Debug.Log(FormattableString.Invariant(
-                    $"[Sprint19Perf] mode={(population ? "Population" : "Churn")} n={enemyCount} kills={kills} kills/s={killsPerSecond:F1} frames={frameCount} aliveMean={(double)aliveBeforeTopUp / frameCount:F1} minAfterTopUp={minimumAfterTopUp} frameP50={Percentile(frameTimes, 0.50):F3} frameP95={Percentile(frameTimes, 0.95):F3} mainP50={Percentile(mainTimes, 0.50):F3} mainP95={Percentile(mainTimes, 0.95):F3} enemyMean={enemyMean:F3} enemyP95={Percentile(enemyTimes, 0.95):F3} gcMean={(double)gcTotal / frameCount:F1} gcMax={gcMax}"));
+                    $"[Sprint19Perf] mode={(population ? "Population" : "Churn")} n={enemyCount} kills={kills} kills/s={killsPerSecond:F1} frames={frameCount} aliveMean={(double)aliveBeforeTopUp / frameCount:F1} minAfterTopUp={minimumAfterTopUp} frameP50={Percentile(frameTimes, 0.50):F3} frameP95={Percentile(frameTimes, 0.95):F3} mainP50={Percentile(mainTimes, 0.50):F3} mainP95={Percentile(mainTimes, 0.95):F3} enemyMean={enemyMean:F3} enemyP95={Percentile(enemyTimes, 0.95):F3} hitFeelMean={hitFeelMean:F3} hitFeelP95={Percentile(feelTimes, 0.95):F3} knockbackP95={Percentile(knockbackTimes, 0.95):F3} squashP95={Percentile(squashTimes, 0.95):F3} debrisP95={Percentile(debrisTimes, 0.95):F3} groundMarksP95={Percentile(groundMarkTimes, 0.95):F3} gcMean={(double)gcTotal / frameCount:F1} gcMax={gcMax}"));
                 Assert.That(minimumAfterTopUp, Is.EqualTo(enemyCount), "The stress workload did not reach the requested population");
                 Assert.That(enemyMean, Is.GreaterThan(0.0), "The enemy tick marker was never sampled");
-                if (enemyCount == 300) Assert.That(enemyMean, Is.LessThanOrEqualTo(2.5), "Mean enemy tick exceeded 2.5 ms");
+                if (enemyCount == 300)
+                {
+                    Assert.That(enemyMean, Is.LessThanOrEqualTo(2.5), "Mean enemy tick exceeded 2.5 ms");
+                    Assert.That(hitFeelMean, Is.LessThanOrEqualTo(0.3), "Mean HitFeel marker sum exceeded 0.3 ms");
+                }
                 if (allocations != null)
                 {
                     UnityEngine.Debug.Log($"[Sprint19Perf] scoped GC max update={allocations.MaxUpdateBytes} B, late update={allocations.MaxLateUpdateBytes} B");

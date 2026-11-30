@@ -1,0 +1,213 @@
+using ProjectB.Arena;
+using ProjectB.Data;
+using ProjectB.Data.Enemies;
+using ProjectB.Visuals;
+using Unity.Profiling;
+using UnityEngine;
+
+namespace ProjectB.Enemies
+{
+    public partial class EnemyBase
+    {
+        private static readonly ProfilerMarker KnockbackMarker = new("HitFeel.Knockback");
+        private static readonly ProfilerMarker SquashMarker = new("HitFeel.Squash");
+
+        private HitFeelConfig hitFeel;
+        private HitFeelOptions hitFeelOptions;
+        private Vector3 knockbackVelocity;
+        private float knockbackSpeed;
+        private float knockbackRemaining;
+        private float impulseWindow;
+        private bool scriptedKnockback;
+
+        private Transform hitVisuals;
+        private Vector3 hitVisualScale;
+        private float squashRemaining;
+        private float squashCooldown;
+        private float squashAmplitude;
+
+        private bool CanBeKnockedBack => isAlive && !IsBoss && !isMiniBoss &&
+            (this is not ChargerEnemy charger || charger.CurrentState != ChargerEnemy.ChargeState.Charging);
+
+        internal void SetHitFeel(HitFeelConfig config, HitFeelOptions options)
+        {
+            hitFeel = config ?? HitFeelConfig.Default;
+            hitFeelOptions = options ?? HitFeelOptions.Current;
+        }
+
+        private void ApplyHitKnockback(Vector3 source, float scale, EnemyTier tier)
+        {
+            if (!hitFeelOptions.EffectsEnabled || !CanBeKnockedBack || scale <= 0f) return;
+            float mass = tier switch
+            {
+                EnemyTier.Fodder => hitFeel.fodderMass,
+                EnemyTier.Heavy => hitFeel.heavyMass,
+                _ => hitFeel.regularMass
+            };
+            AddKnockback(KnockbackDirection(source, transform.forward) *
+                         (hitFeel.directSpeed * scale / Mathf.Max(0.01f, mass)), scripted: false);
+        }
+
+        private EnemyTier KnockbackTier => eliteArchetype == EliteArchetype.Juggernaut ||
+            (this is SiegeGolemiteEnemy siege && siege.IsShellIntact)
+            ? EnemyTier.Heavy : enemyData != null ? enemyData.tier : EnemyTier.Regular;
+
+        private Vector3 KnockbackDirection(Vector3 source, Vector3 fallback)
+        {
+            Vector3 direction = transform.position - source;
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.0001f && heroBodyTransform != null)
+            {
+                direction = transform.position - heroBodyTransform.position;
+                direction.y = 0f;
+            }
+            if (direction.sqrMagnitude < 0.0001f) direction = new Vector3(fallback.x, 0f, fallback.z);
+            return direction.normalized;
+        }
+
+        /// <summary>Applies a scripted push measured in metres before the enemy's pull resistance.</summary>
+        public bool ApplyKnockbackDistance(Vector3 source, float distance, Vector3 fallback)
+        {
+            if (hitFeelOptions == null || !hitFeelOptions.EffectsEnabled ||
+                !CanBeKnockedBack || distance <= 0f || pullResistance <= 0f) return false;
+
+            Vector3 direction = KnockbackDirection(source, fallback);
+            if (direction == Vector3.zero) return false;
+            AddKnockback(direction * (2f * distance * pullResistance / hitFeel.knockbackDuration), scripted: true);
+            return true;
+        }
+
+        private void AddKnockback(Vector3 velocity, bool scripted)
+        {
+            if (impulseWindow <= 0f || (scripted && !scriptedKnockback))
+            {
+                impulseWindow = hitFeel.impulseInterval;
+                knockbackRemaining = hitFeel.knockbackDuration;
+            }
+            if (scripted && !scriptedKnockback) knockbackVelocity = Vector3.zero;
+            scriptedKnockback |= scripted;
+            float cap = scriptedKnockback ? hitFeel.maxScriptedSpeed : hitFeel.maxHitSpeed;
+            knockbackVelocity += velocity;
+            knockbackSpeed = knockbackVelocity.magnitude;
+            if (knockbackSpeed > cap)
+            {
+                knockbackVelocity *= cap / knockbackSpeed;
+                knockbackSpeed = cap;
+            }
+        }
+
+        protected float PursuitMoveSpeed => knockbackRemaining > 0f
+            ? EffectiveMoveSpeed * (1f - Mathf.Clamp01(knockbackSpeed / hitFeel.pursuitSuppressionSpeed))
+            : EffectiveMoveSpeed;
+
+        private void TickKnockback(float dt)
+        {
+            impulseWindow -= dt;
+            if (knockbackRemaining <= 0f) return;
+            using var sample = KnockbackMarker.Auto();
+            if (!hitFeelOptions.EffectsEnabled || !CanBeKnockedBack)
+            {
+                ClearKnockback();
+                return;
+            }
+
+            // Integrate the linearly decaying speed exactly, including the final partial tick.
+            float time = Mathf.Min(dt, knockbackRemaining);
+            float fraction = time / knockbackRemaining;
+            float length = knockbackSpeed * time * (1f - 0.5f * fraction);
+            if (length > 0.00001f)
+            {
+                Vector3 direction = knockbackVelocity / knockbackSpeed;
+                Transform body = transform;
+                Vector3 position = body.position;
+                float step = ClampKnockbackStep(position, direction, length, MovementObstacleGrid);
+                if (step > 0f) body.position = position + direction * step;
+                if (step < length - 0.00001f)
+                {
+                    // The obstacle has absorbed the impulse. Avoid repeated casts into its face.
+                    ClearKnockback();
+                    return;
+                }
+            }
+            knockbackRemaining -= time;
+            knockbackVelocity *= 1f - fraction;
+            knockbackSpeed *= 1f - fraction;
+            if (knockbackRemaining <= 0f) ClearKnockback();
+        }
+
+        internal float ClampKnockbackStep(Vector3 position, Vector3 direction, float length, ObstacleGrid grid)
+        {
+            float margin = hitFeel.obstacleMargin;
+            if (grid != null) return grid.ClampStep(position, direction, length, margin);
+            if (Physics.SphereCast(position + Vector3.up * 0.5f, Mathf.Max(0.01f, BodyRadius),
+                direction, out RaycastHit hit, length + margin, ObstacleMask, QueryTriggerInteraction.Ignore))
+                return Mathf.Max(0f, hit.distance - margin);
+            return length;
+        }
+
+        private void ClearKnockback()
+        {
+            knockbackVelocity = Vector3.zero;
+            knockbackSpeed = 0f;
+            knockbackRemaining = 0f;
+            scriptedKnockback = false;
+        }
+
+        private void TrySquash(bool critical)
+        {
+            if (hitVisuals == null || squashCooldown > 0f || !hitFeelOptions.EffectsEnabled) return;
+            squashAmplitude = (critical ? hitFeel.critSquash : hitFeel.hitSquash) *
+                              (IsBoss || isMiniBoss ? hitFeel.bossSquashScale : 1f);
+            squashCooldown = hitFeel.squashInterval;
+            squashRemaining = hitFeel.squashDuration;
+            SetSquash(squashAmplitude);
+        }
+
+        private void TickSquash(float dt)
+        {
+            squashCooldown -= dt;
+            if (squashRemaining <= 0f) return;
+            using var sample = SquashMarker.Auto();
+            squashRemaining -= dt;
+            if (squashRemaining <= 0f || !hitFeelOptions.EffectsEnabled)
+            {
+                ResetSquash();
+                return;
+            }
+
+            float progress = squashRemaining / hitFeel.squashDuration;
+            float recovery = 1f - hitFeel.squashRecoveryStart;
+            if (progress >= recovery)
+            {
+                float compression = (progress - recovery) / (1f - recovery);
+                SetSquash(squashAmplitude * compression * compression * (3f - 2f * compression));
+            }
+            else
+            {
+                float stretch = progress / recovery;
+                SetSquash(-squashAmplitude * hitFeel.squashOvershoot * 4f * stretch * (1f - stretch));
+            }
+        }
+
+        private void SetSquash(float amount)
+        {
+            float y = 1f - amount;
+            float xz = 1f / Mathf.Sqrt(y);
+            hitVisuals.localScale = new Vector3(hitVisualScale.x * xz, hitVisualScale.y * y, hitVisualScale.z * xz);
+        }
+
+        private void ResetSquash()
+        {
+            if (hitVisuals != null) hitVisuals.localScale = hitVisualScale;
+            squashRemaining = 0f;
+        }
+
+        private void ResetHitFeel()
+        {
+            ClearKnockback();
+            impulseWindow = 0f;
+            squashCooldown = 0f;
+            ResetSquash();
+        }
+    }
+}

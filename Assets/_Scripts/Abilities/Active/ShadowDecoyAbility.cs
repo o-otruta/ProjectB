@@ -205,7 +205,7 @@ namespace ProjectB.Abilities
                 Collider col = hitBuffer[i];
                 if (col == null || !col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
                 int dmg = RollScaledDamage(currentDamage, out bool isCrit);
-                DealDamage(damageable, dmg, isCrit, isAoE: true, sourcePosition: position);
+                DealDamage(damageable, dmg, isCrit, isAoE: true, sourcePosition: position, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                 hits++;
             }
 

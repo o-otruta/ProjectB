@@ -120,7 +120,7 @@ namespace ProjectB.Enemies
                 desiredDir = slide.normalized;
             }
 
-            float step = EffectiveMoveSpeed * Time.deltaTime;
+            float step = PursuitMoveSpeed * Time.deltaTime;
             if (grid != null && !escaping) step = grid.ClampStep(position, desiredDir, step);
             Vector3 nextPos = position + desiredDir * step;
             float bound = Mathf.Max(8f, arenaMaxCoord);

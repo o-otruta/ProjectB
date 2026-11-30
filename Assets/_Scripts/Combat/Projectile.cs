@@ -141,7 +141,7 @@ namespace ProjectB.Combat
                         !splashTarget.IsDead)
                     {
                         int splashDamage = RollHitDamage(rawDamage, out bool splashCrit);
-                        DealDamage(splashTarget, splashDamage, splashCrit, transform.position, isAoE: true);
+                        DealDamage(splashTarget, splashDamage, splashCrit, transform.position, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                     }
                 }
             }
@@ -215,12 +215,13 @@ namespace ProjectB.Combat
             return Mathf.RoundToInt(rawDamage);
         }
 
-        private void DealDamage(IDamageable victim, int damage, bool isCrit, Vector3 sourcePosition, bool isAoE)
+        private void DealDamage(IDamageable victim, int damage, bool isCrit, Vector3 sourcePosition, bool isAoE,
+            float? knockbackScale = null)
         {
             if (victim == null || victim.IsDead || damage <= 0) return;
             if (victim is EnemyBase enemy)
             {
-                int dealt = enemy.TakeDamageFrom(damage, isCrit, sourcePosition, isAoE);
+                int dealt = enemy.TakeDamageFrom(damage, isCrit, sourcePosition, isAoE, knockbackScale);
                 runStatistics?.RecordDamage(DamageSourceIds.Weapon, dealt);
             }
             else

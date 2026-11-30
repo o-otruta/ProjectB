@@ -312,7 +312,7 @@ namespace ProjectB.Enemies
                 if (hasRoom)
                 {
                     isMoving = true;
-                    float step = EffectiveMoveSpeed * 0.85f * Time.deltaTime;
+                    float step = PursuitMoveSpeed * 0.85f * Time.deltaTime;
                     if (grid != null) step = grid.ClampStep(position, awayDir, step);
                     transform.position = position + awayDir * step;
                 }

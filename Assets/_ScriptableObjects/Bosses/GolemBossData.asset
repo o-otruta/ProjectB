@@ -26,6 +26,8 @@ MonoBehaviour:
   bypassTierScaling: 1
   modelPrefab: {fileID: 3563887962342572629, guid: 7fd9d0f519ea6cf4f9341b65aac6b070, type: 3}
   castRealShadow: 1
+  deathColor: {r: 0.5411743, g: 0.564686, b: 0.5960596, a: 1}
+  deathMark: 0
   icon: {fileID: 0}
   bossId: golem
   bossDisplayName: Stone Golem

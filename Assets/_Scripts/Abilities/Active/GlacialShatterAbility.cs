@@ -110,7 +110,7 @@ namespace ProjectB.Abilities
                 if (col == null || !col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
 
                 int dmg = RollScaledDamage(currentDamage, out bool isCrit);
-                DealDamage(damageable, dmg, isCrit, isAoE: true);
+                DealDamage(damageable, dmg, isCrit, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
 
                 if (col.TryGetComponent<EnemyBase>(out var enemy) && !enemy.IsDead)
                 {
@@ -159,7 +159,7 @@ namespace ProjectB.Abilities
 
                 Vector3 pos = enemy.transform.position;
                 int dmg = RollScaledDamage(currentDamage * d.shatterDamageMultiplier, out bool isCrit);
-                DealDamage(enemy, dmg, isCrit, isAoE: true, sourcePosition: pos);
+                DealDamage(enemy, dmg, isCrit, isAoE: true, sourcePosition: pos, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                 enemy.ClearFreeze();
                 shattered++;
 
@@ -187,7 +187,7 @@ namespace ProjectB.Abilities
                 if (origin != null && ReferenceEquals(dmgTarget, origin)) continue;
 
                 int dmg = RollScaledDamage(rawDamage, out bool isCrit);
-                DealDamage(dmgTarget, dmg, isCrit, sourceId, isAoE: true, sourcePosition: center);
+                DealDamage(dmgTarget, dmg, isCrit, sourceId, isAoE: true, sourcePosition: center, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                 count++;
             }
             return count;

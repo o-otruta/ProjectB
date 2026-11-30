@@ -63,6 +63,8 @@ namespace ProjectB.Enemies
         private readonly List<FrostSlowZone> activeFrostZones = new List<FrostSlowZone>(MAX_ACTIVE_FROST_ZONES);
         private Transform frostZoneContainer;
         private GroundFxSystem groundFx;
+        private HitFeelConfig hitFeel;
+        private HitFeelOptions hitFeelOptions;
 
         // Зоны обломков боссов (Golem): отдельный пул — у зоны свой визуал, созданный один раз на объект.
         private ObjectPool<FrostSlowZone> rubbleZonePool;
@@ -159,10 +161,14 @@ namespace ProjectB.Enemies
             CameraController cameraController = null,
             CameraConfig cameraConfig = null,
             DensityCurveConfig densityCurveConfig = null,
-            GroundFxSystem groundFx = null)
+            GroundFxSystem groundFx = null,
+            HitFeelConfig hitFeel = null,
+            HitFeelOptions hitFeelOptions = null)
         {
             this.heroHealth = heroHealth;
             this.groundFx = groundFx;
+            this.hitFeel = hitFeel;
+            this.hitFeelOptions = hitFeelOptions;
             if (heroHealth != null)
             {
                 heroTarget = heroHealth.transform;
@@ -463,6 +469,7 @@ namespace ProjectB.Enemies
             }
             enemy.SetArenaGenerator(arenaGenerator);
             enemy.SetGroundFx(groundFx);
+            enemy.SetHitFeel(hitFeel, hitFeelOptions);
             enemy.CacheVisuals();
             return enemy;
         }

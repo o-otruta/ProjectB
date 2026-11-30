@@ -3,6 +3,8 @@ using UnityEngine;
 using VContainer;
 using ProjectB.Data.Platform;
 using ProjectB.Player;
+using ProjectB.Data;
+using ProjectB.Visuals;
 
 namespace ProjectB.Core
 {
@@ -40,9 +42,16 @@ namespace ProjectB.Core
 
         private float landscapeFovOverride;
 
-        private float shakeTimer;
-        private float shakeDuration;
-        private float shakeIntensity;
+        private HitFeelConfig hitFeel;
+        private HitFeelOptions hitFeelOptions;
+        private float trauma;
+        private float noiseTime;
+        private float nextHeroHitShake;
+        private Vector3 shakeOffset;
+        private Quaternion unshakenRotation;
+        private bool hasShakeOffset;
+
+        internal float Trauma => trauma;
 
         public float DefaultOrthoSize => defaultOrthoSize;
         public float DefaultFOV => defaultFOV;
@@ -72,12 +81,16 @@ namespace ProjectB.Core
         public void Construct(
             HeroMovement hero,
             LayoutModeService layoutModeService = null,
-            CameraConfig cameraConfig = null)
+            CameraConfig cameraConfig = null,
+            HitFeelConfig hitFeel = null,
+            HitFeelOptions hitFeelOptions = null)
         {
             if (target == null && hero != null)
             {
                 target = hero.transform;
             }
+            this.hitFeel = hitFeel;
+            this.hitFeelOptions = hitFeelOptions;
             BindServices(layoutModeService, cameraConfig);
         }
 
@@ -93,13 +106,54 @@ namespace ProjectB.Core
         public void Shake(float intensity = 0.28f, float duration = 0.16f)
         {
             if (intensity <= 0f || duration <= 0f) return;
-            if (shakeTimer <= 0f || intensity >= shakeIntensity)
-            {
-                shakeIntensity = intensity;
-                shakeDuration = duration;
-                shakeTimer = duration;
-            }
+            HitFeelConfig config = hitFeel ?? HitFeelConfig.Default;
+            AddTrauma(Mathf.Sqrt(intensity) * config.legacyIntensityScale *
+                      Mathf.Clamp01(duration * config.legacyDurationScale));
         }
+
+        public void AddTrauma(float amount)
+        {
+            if ((hitFeelOptions ?? HitFeelOptions.Current).ShakeMode == ScreenShakeMode.Off) return;
+            trauma = Mathf.Clamp01(trauma + Mathf.Max(0f, amount));
+        }
+
+        public void AddHeroHitTrauma()
+        {
+            HitFeelConfig config = hitFeel ?? HitFeelConfig.Default;
+            float now = Time.unscaledTime;
+            if (now < nextHeroHitShake ||
+                (hitFeelOptions ?? HitFeelOptions.Current).ShakeMode == ScreenShakeMode.Off) return;
+            nextHeroHitShake = now + config.heroHitShakeInterval;
+            trauma = Mathf.Max(trauma, Mathf.Min(config.heroHitTraumaCap, trauma + config.heroHitTrauma));
+        }
+
+        private void RemoveShake()
+        {
+            if (!hasShakeOffset) return;
+            transform.position -= shakeOffset;
+            transform.rotation = unshakenRotation;
+            hasShakeOffset = false;
+        }
+
+        internal void ApplyTrauma(float deltaTime)
+        {
+            HitFeelConfig config = hitFeel ?? HitFeelConfig.Default;
+            ScreenShakeMode mode = (hitFeelOptions ?? HitFeelOptions.Current).ShakeMode;
+            trauma = mode == ScreenShakeMode.Off ? 0f : Mathf.Max(0f, trauma - config.traumaDecay * deltaTime);
+            if (trauma <= 0f) return;
+
+            noiseTime += deltaTime * config.noiseFrequency;
+            float amplitude = trauma * trauma * (mode == ScreenShakeMode.Reduced ? config.reducedShakeScale : 1f);
+            var t = transform;
+            unshakenRotation = t.rotation;
+            shakeOffset = (t.right * Noise(11f) + t.up * Noise(37f)) * (config.shakeTranslation * amplitude);
+            float angle = amplitude * config.shakeRotation;
+            var rotation = Quaternion.Euler(Noise(71f) * angle, Noise(101f) * angle, Noise(131f) * angle * 0.5f);
+            t.SetPositionAndRotation(t.position + shakeOffset, unshakenRotation * rotation);
+            hasShakeOffset = true;
+        }
+
+        private float Noise(float seed) => Mathf.Clamp(Mathf.PerlinNoise(seed, noiseTime) * 2f - 1f, -1f, 1f);
 
         private void Awake()
         {
@@ -122,6 +176,8 @@ namespace ProjectB.Core
 
         private void OnDisable()
         {
+            RemoveShake();
+            trauma = 0f;
             UnsubscribeLayoutEvents();
         }
 
@@ -137,6 +193,7 @@ namespace ProjectB.Core
 
         private void LateUpdate()
         {
+            RemoveShake();
             if (layoutModeService == null && Screen.height > 0)
             {
                 float currentAspect = (float)Screen.width / Screen.height;
@@ -158,13 +215,7 @@ namespace ProjectB.Core
                 transform.position = targetPosition;
             }
 
-            if (shakeTimer > 0f && Time.deltaTime > 0f)
-            {
-                shakeTimer -= Time.deltaTime;
-                float damper = shakeDuration > 0f ? Mathf.Clamp01(shakeTimer / shakeDuration) : 0f;
-                Vector2 rnd = UnityEngine.Random.insideUnitCircle * (shakeIntensity * damper);
-                transform.position += transform.right * rnd.x + transform.up * rnd.y;
-            }
+            ApplyTrauma(Time.unscaledDeltaTime);
         }
 
         public void SetDefaultOrthoSize(float newOrthoSize)
@@ -210,7 +261,8 @@ namespace ProjectB.Core
                 }
             }
 
-            Quaternion viewRot = offset != Vector3.zero ? Quaternion.LookRotation(-offset) : transform.rotation;
+            Quaternion viewRot = offset != Vector3.zero ? Quaternion.LookRotation(-offset) :
+                hasShakeOffset ? unshakenRotation : transform.rotation;
             float vFov = cam != null ? cam.fieldOfView : CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
             bool ortho = cam != null && cam.orthographic;
             float orthoSize = cam != null ? cam.orthographicSize : CalculateOrthoSize(aspect, cfg);

@@ -494,6 +494,13 @@ namespace ProjectB.Meta
             CommitChange(saveImmediately);
         }
 
+        public void SetScreenShakeMode(int mode, bool saveImmediately = true)
+        {
+            if (Data == null || Data.screenShakeMode == mode) return;
+            Data.screenShakeMode = mode;
+            CommitChange(saveImmediately);
+        }
+
         /// <summary>Sprint 19.3: режим цифр урона (0 = Full, 1 = Compact, 2 = Off).</summary>
         public void SetDamageNumberMode(int mode, bool saveImmediately = true)
         {

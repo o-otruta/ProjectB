@@ -497,7 +497,7 @@ namespace ProjectB.Tests.EditMode
 
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemyData.hp = 1000;
-            enemyData.speed = 3f;
+            enemyData.speed = 0f;
             enemyData.contactDamage = 5;
 
             var nearGo = Track(new GameObject("NearEnemy"));
@@ -523,7 +523,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(ult.TryActivate());
             Assert.AreEqual(1, shieldEvents);
             Assert.AreEqual(960, nearEnemy.CurrentHp, "Near enemy within 4.5m must take 40 shockwave damage");
-            Assert.GreaterOrEqual(nearGo.transform.position.x, 4.49f, "Near enemy must be knocked back by 2.5m");
+            Assert.AreEqual(2f, nearGo.transform.position.x, 0.001f);
+            nearEnemy.Tick(0.2f);
+            Assert.AreEqual(4.5f, nearGo.transform.position.x, 0.02f, "Near enemy must be knocked back by 2.5m");
             Assert.AreEqual(1000, farEnemy.CurrentHp, "Far enemy outside 4.5m must not take shockwave damage");
             Assert.AreEqual(6.0f, farGo.transform.position.x, 0.001f);
             InvokeDeactivateUltimate(ult);

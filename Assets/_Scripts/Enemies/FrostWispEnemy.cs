@@ -55,7 +55,7 @@ namespace ProjectB.Enemies
                 direction.Normalize();
             }
 
-            transform.position += direction * (EffectiveMoveSpeed * Time.deltaTime);
+            transform.position += direction * (PursuitMoveSpeed * Time.deltaTime);
             transform.rotation = Quaternion.LookRotation(direction);
         }
 

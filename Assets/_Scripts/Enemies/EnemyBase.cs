@@ -6,12 +6,13 @@ using UnityEngine.Rendering;
 using ProjectB.Arena;
 using ProjectB.Combat;
 using ProjectB.Core;
+using ProjectB.Data;
 using ProjectB.Data.Enemies;
 using ProjectB.Core.Events;
 
 namespace ProjectB.Enemies
 {
-    public class EnemyBase : MonoBehaviour, IDamageable, ISlowable
+    public partial class EnemyBase : MonoBehaviour, IDamageable, ISlowable
     {
         [SerializeField] protected EnemyData enemyData;
 
@@ -436,6 +437,8 @@ namespace ProjectB.Enemies
             targetDamageable = assignedHeroDamageable;
 
             CacheVisuals();
+            if (hitFeel == null) SetHitFeel(null, null);
+            ResetHitFeel();
 
             isElite = false;
             eliteArchetype = EliteArchetype.None;
@@ -471,8 +474,9 @@ namespace ProjectB.Enemies
         {
             if (enemyRenderers != null) return;
             CacheEnemyRenderers();
-            var visuals = transform.Find("Visuals");
-            shadowRenderers = visuals != null ? visuals.GetComponentsInChildren<Renderer>(true) : enemyRenderers;
+            hitVisuals = transform.Find("Visuals");
+            if (hitVisuals != null) hitVisualScale = hitVisuals.localScale;
+            shadowRenderers = hitVisuals != null ? hitVisuals.GetComponentsInChildren<Renderer>(true) : enemyRenderers;
             propBlock = new MaterialPropertyBlock();
         }
 
@@ -772,7 +776,10 @@ namespace ProjectB.Enemies
 
         public virtual void Tick(float deltaTime)
         {
-            if (!isAlive || target == null || enemyData == null) return;
+            if (!isAlive || enemyData == null) return;
+            TickKnockback(deltaTime);
+            TickSquash(deltaTime);
+            if (target == null) return;
             UpdateHitFlash(deltaTime);
             UpdateHealGlow(deltaTime);
             UpdateFreezeAndTaunt(deltaTime);
@@ -987,7 +994,7 @@ namespace ProjectB.Enemies
                 }
             }
 
-            float step = ClampStepToHeroBody(position, currentMoveDir, EffectiveMoveSpeed * Time.deltaTime);
+            float step = ClampStepToHeroBody(position, currentMoveDir, PursuitMoveSpeed * Time.deltaTime);
             if (grid != null && !escaping) step = grid.ClampStep(position, currentMoveDir, step);
             if (step > 0f) enemyTransform.position = position + currentMoveDir * step;
             if (currentMoveDir.sqrMagnitude > 0.01f) enemyTransform.rotation = Quaternion.LookRotation(currentMoveDir);
@@ -1074,9 +1081,11 @@ namespace ProjectB.Enemies
             ApplyIncomingDamage(amount, isCrit, hasSourcePosition: false, sourcePosition: default, isAoE: false);
         }
 
-        public virtual int TakeDamageFrom(int amount, bool isCrit, Vector3 sourcePosition, bool isAoE = false)
+        public virtual int TakeDamageFrom(int amount, bool isCrit, Vector3 sourcePosition, bool isAoE = false,
+            float? knockbackScale = null, bool useSourceForMitigation = true)
         {
-            return ApplyIncomingDamage(amount, isCrit, hasSourcePosition: true, sourcePosition: sourcePosition, isAoE: isAoE);
+            return ApplyIncomingDamage(amount, isCrit, hasSourcePosition: true, sourcePosition: sourcePosition,
+                isAoE: isAoE, knockbackScale: knockbackScale, useSourceForMitigation: useSourceForMitigation);
         }
 
         protected virtual int ModifyIncomingDamage(int rawAmount, bool hasSourcePosition, Vector3 sourcePosition, bool isAoE, out bool wasBlocked)
@@ -1098,7 +1107,8 @@ namespace ProjectB.Enemies
         {
         }
 
-        private int ApplyIncomingDamage(int amount, bool isCrit, bool hasSourcePosition, Vector3 sourcePosition, bool isAoE)
+        private int ApplyIncomingDamage(int amount, bool isCrit, bool hasSourcePosition, Vector3 sourcePosition,
+            bool isAoE, float? knockbackScale = null, bool useSourceForMitigation = true)
         {
             if (!isAlive || amount <= 0) return 0;
 
@@ -1107,7 +1117,9 @@ namespace ProjectB.Enemies
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * BossDamageTakenMultiplier));
             }
 
-            int finalAmount = Mathf.Max(1, ModifyIncomingDamage(amount, hasSourcePosition, sourcePosition, isAoE, out bool wasBlocked));
+            int finalAmount = Mathf.Max(1, ModifyIncomingDamage(amount, hasSourcePosition && useSourceForMitigation, sourcePosition, isAoE, out bool wasBlocked));
+            float impactScale = hasSourcePosition ? knockbackScale ?? (isAoE ? 0f : 1f) : 0f;
+            EnemyTier impactTier = impactScale > 0f ? KnockbackTier : default;
             int hpDamage = AbsorbIncomingDamage(finalAmount, isCrit, wasBlocked);
             if (hpDamage > 0)
             {
@@ -1139,6 +1151,8 @@ namespace ProjectB.Enemies
             }
             else
             {
+                if (impactScale > 0f) ApplyHitKnockback(sourcePosition, impactScale, impactTier);
+                TrySquash(isCrit);
                 hitFlashTimer = HIT_FLASH_DURATION;
                 ApplyVisualState(1f);
             }
@@ -1166,11 +1180,28 @@ namespace ProjectB.Enemies
                 bossId: BossId,
                 eliteArchetype: eliteArchetype,
                 shardMultiplier: shardRewardMultiplier,
-                wasSummoned: isSummoned));
+                wasSummoned: isSummoned,
+                bodyRadius: IsBoss ? 0f : BodyRadius,
+                bodyHeight: IsBoss ? 0f : GetDeathVisualHeight()));
 
             OnBeforeDeathBroadcast();
             OnDied?.Invoke(this);
             using (PoolReturnMarker.Auto()) ReturnToPool();
+        }
+
+        private float GetDeathVisualHeight()
+        {
+            if (shadowRenderers == null) return 0f;
+            float ground = transform.position.y;
+            float height = 0f;
+            for (int i = 0; i < shadowRenderers.Length; i++)
+            {
+                Renderer renderer = shadowRenderers[i];
+                if (renderer != null && renderer.enabled && renderer.gameObject.activeInHierarchy &&
+                    renderer.shadowCastingMode != ShadowCastingMode.ShadowsOnly)
+                    height = Mathf.Max(height, renderer.bounds.max.y - ground);
+            }
+            return height;
         }
 
         public virtual void Despawn()
@@ -1190,6 +1221,7 @@ namespace ProjectB.Enemies
 
         protected void ReturnToPool()
         {
+            ResetHitFeel();
             if (isElite || isMiniBoss) SetShadowCasting(IsBoss || (enemyData != null && enemyData.castRealShadow));
             if (pool != null)
             {

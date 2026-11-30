@@ -182,7 +182,8 @@ namespace ProjectB.Enemies
                     friendlyFireTargets[i] = null;
                     if (ally != null && !ally.IsDead)
                     {
-                        ally.TakeDamage(friendlyDamage);
+                        ally.TakeDamageFrom(friendlyDamage, false, transform.position, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale,
+                            useSourceForMitigation: false);
                         damagedCount++;
                     }
                 }

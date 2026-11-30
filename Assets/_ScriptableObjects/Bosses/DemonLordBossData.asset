@@ -26,6 +26,8 @@ MonoBehaviour:
   bypassTierScaling: 1
   modelPrefab: {fileID: 5060843028107403187, guid: c13e3352d678bb246ad3749e1e4d6863, type: 3}
   castRealShadow: 1
+  deathColor: {r: 0.39999327, g: 0.05882331, b: 0.078431144, a: 1}
+  deathMark: 0
   icon: {fileID: 0}
   bossId: demon_lord
   bossDisplayName: Demon Lord

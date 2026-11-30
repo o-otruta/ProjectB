@@ -37,6 +37,8 @@ namespace ProjectB.Core
 
             RegisterResourceConfig<GroundFxConfig>(builder, GroundFxConfig.DEFAULT_RESOURCE_PATH);
 
+            RegisterResourceConfig<HitFeelConfig>(builder, HitFeelConfig.DEFAULT_RESOURCE_PATH);
+
             // Register Core Systems
             builder.Register<RunStatistics>(Lifetime.Scoped);
             builder.Register<RunComboTracker>(Lifetime.Scoped);
@@ -49,6 +51,9 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<GroundMarkSystem>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<DeathDebrisSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();
             builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
             builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();

@@ -301,7 +301,9 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1, steamVfx);
             Assert.AreEqual(888, slowed.CurrentHp, "40 fireball + 72 (1.8x) steam nova = 112 dmg");
             Assert.AreEqual(928, neighbor.CurrentHp, "Neighbor within 4.2m takes 72 (1.8x) steam nova dmg");
-            Assert.Greater(neighbor.transform.position.x, 4.5f, "Steam nova must knock enemies back");
+            Assert.AreEqual(3.2f, neighbor.transform.position.x, 0.001f);
+            neighbor.Tick(0.2f);
+            Assert.AreEqual(5.8f, neighbor.transform.position.x, 0.01f, "Steam nova must push by 2.6 m");
             Assert.AreEqual(144L, runStats.GetDamageBySource(SynergyIds.SteamBlast));
         }
 

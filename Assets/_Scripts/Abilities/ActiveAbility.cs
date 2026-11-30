@@ -162,14 +162,15 @@ namespace ProjectB.Abilities
             bool isCrit,
             string sourceIdOverride = null,
             bool isAoE = false,
-            Vector3? sourcePosition = null)
+            Vector3? sourcePosition = null,
+            float? knockbackScale = null)
         {
             if (target == null || target.IsDead || damage <= 0) return;
 
             if (target is EnemyBase enemy)
             {
                 Vector3 origin = sourcePosition ?? transform.position;
-                int dealt = enemy.TakeDamageFrom(damage, isCrit, origin, isAoE);
+                int dealt = enemy.TakeDamageFrom(damage, isCrit, origin, isAoE, knockbackScale);
                 string sourceId = !string.IsNullOrEmpty(sourceIdOverride) ? sourceIdOverride : cachedAbilityId;
                 if (!string.IsNullOrEmpty(sourceId) && dealt > 0)
                 {

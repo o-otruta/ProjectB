@@ -25,6 +25,7 @@ namespace ProjectB.EditorScripts
             "Universal Render Pipeline/Particles/Unlit",
             "ProjectB/IceAuraGround",
             "ProjectB/GroundFX",
+            "ProjectB/GroundMark",
             "ProjectB/DamageNumberSDF"
         };
 
@@ -104,7 +105,7 @@ namespace ProjectB.EditorScripts
 
                 string[][] sets = TargetShaders[i] switch
                 {
-                    "ProjectB/IceAuraGround" or "ProjectB/GroundFX" => CustomGroundKeywordSets,
+                    "ProjectB/IceAuraGround" or "ProjectB/GroundFX" or "ProjectB/GroundMark" => CustomGroundKeywordSets,
                     "ProjectB/DamageNumberSDF" => NoKeywords,
                     _ => StandardUrpKeywordSets
                 };
@@ -248,6 +249,9 @@ namespace ProjectB.EditorScripts
             }
 
             var groundFx = Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH);
+            var hitFeel = Resources.Load<ProjectB.Data.HitFeelConfig>(ProjectB.Data.HitFeelConfig.DEFAULT_RESOURCE_PATH);
+            if (hitFeel != null && hitFeel.markMaterial != null) result.Add(hitFeel.markMaterial);
+
             var damageNumbers = Resources.Load<DamageNumberConfig>(DamageNumberConfig.DEFAULT_RESOURCE_PATH);
             if (groundFx != null && groundFx.material != null) result.Add(groundFx.material);
             if (damageNumbers != null && damageNumbers.material != null) result.Add(damageNumbers.material);

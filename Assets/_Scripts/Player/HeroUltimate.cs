@@ -64,7 +64,6 @@ namespace ProjectB.Player
         private Transform[] soulBoltVisuals;
 
         private int resolvedEnemyLayerMask;
-        private int resolvedObstacleLayerMask = -1;
 
         public HeroData ActiveHeroData => activeHeroData != null ? activeHeroData : (selectedHeroService?.GetSelectedHero() ?? fallbackHeroData);
         public bool IsActive => isActive;
@@ -278,7 +277,6 @@ namespace ProjectB.Player
             if (radius > 0f)
             {
                 int mask = ResolveEnemyLayerMask();
-                int obsMask = ResolveObstacleLayerMask();
                 float damageMult = runtimeStats != null ? runtimeStats.AbilityDamageMultiplier : 1f;
                 float rawDamage = baseDamage * damageMult;
 
@@ -310,35 +308,7 @@ namespace ProjectB.Player
 
                     if (knockback > 0f && col.TryGetComponent<EnemyBase>(out var enemy) && !enemy.IsDead)
                     {
-                        Vector3 pushDir = enemy.transform.position - heroPos;
-                        pushDir.y = 0f;
-                        if (pushDir.sqrMagnitude < 0.0001f)
-                        {
-                            pushDir = transform.forward;
-                            pushDir.y = 0f;
-                        }
-
-                        if (pushDir.sqrMagnitude > 0.0001f)
-                        {
-                            pushDir.Normalize();
-                            float safeDist = knockback;
-                            if (obsMask != 0 && Physics.SphereCast(
-                                enemy.transform.position + Vector3.up * 0.5f,
-                                0.35f,
-                                pushDir,
-                                out RaycastHit hit,
-                                knockback + 0.2f,
-                                obsMask,
-                                QueryTriggerInteraction.Ignore))
-                            {
-                                safeDist = Mathf.Max(0f, hit.distance - 0.25f);
-                            }
-
-                            if (safeDist > 0.01f)
-                            {
-                                enemy.ApplyPull(pushDir * safeDist);
-                            }
-                        }
+                        enemy.ApplyKnockbackDistance(heroPos, knockback, transform.forward);
                     }
 
                     affected++;
@@ -680,7 +650,7 @@ namespace ProjectB.Player
 
                     if (damageable is EnemyBase enemy)
                     {
-                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, impactPos, isAoE: true);
+                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, impactPos, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                         if (dealt > 0) runStatistics?.RecordDamage(DamageSourceIds.Ultimate, dealt);
                     }
                     else
@@ -745,15 +715,6 @@ namespace ProjectB.Player
                 resolvedEnemyLayerMask = mask != 0 ? mask : (1 << 8);
             }
             return resolvedEnemyLayerMask;
-        }
-
-        private int ResolveObstacleLayerMask()
-        {
-            if (resolvedObstacleLayerMask == -1)
-            {
-                resolvedObstacleLayerMask = LayerMask.GetMask("Obstacles");
-            }
-            return resolvedObstacleLayerMask;
         }
 
         private void DeactivateUltimate()

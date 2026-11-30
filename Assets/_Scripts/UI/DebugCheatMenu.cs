@@ -463,6 +463,25 @@ namespace ProjectB.UI
             var dmgBtn = AddFlexButton(heroRow2.transform, FormatDamageNumbersLabel(), new Color(0.26f, 0.28f, 0.36f, 1f), CycleDamageNumberMode);
             damageNumbersLabel = dmgBtn.GetComponentInChildren<TextMeshProUGUI>();
 
+            var feelRow = CreateRow(menuPanel.transform, 72f, 14f);
+            var feelOptions = ProjectB.Visuals.HitFeelOptions.Current;
+            var shakeButton = AddFlexButton(feelRow.transform, "Shake: " + feelOptions.ShakeMode,
+                new Color(0.26f, 0.28f, 0.36f, 1f), null);
+            var shakeLabel = shakeButton.GetComponentInChildren<TextMeshProUGUI>();
+            shakeButton.onClick.AddListener(() =>
+            {
+                feelOptions.SetShakeMode((ProjectB.Visuals.ScreenShakeMode)(((int)feelOptions.ShakeMode + 1) % 3), persist: false);
+                shakeLabel.text = "Shake: " + feelOptions.ShakeMode;
+            });
+            var feelButton = AddFlexButton(feelRow.transform, feelOptions.EffectsEnabled ? "Hit-feel off" : "Hit-feel on",
+                new Color(0.26f, 0.28f, 0.36f, 1f), null);
+            var feelLabel = feelButton.GetComponentInChildren<TextMeshProUGUI>();
+            feelButton.onClick.AddListener(() =>
+            {
+                feelOptions.EffectsEnabled = !feelOptions.EffectsEnabled;
+                feelLabel.text = feelOptions.EffectsEnabled ? "Hit-feel off" : "Hit-feel on";
+            });
+
             var utilRow = CreateRow(menuPanel.transform, 72f, 14f);
             var speedBtn = AddFlexButton(utilRow.transform, "Speed: 1x", new Color(0.26f, 0.28f, 0.36f, 1f), () =>
             {
@@ -1193,7 +1212,7 @@ namespace ProjectB.UI
             img.color = bgColor;
             var btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
-            btn.onClick.AddListener(onClick);
+            if (onClick != null) btn.onClick.AddListener(onClick);
 
             var txtGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
             txtGo.transform.SetParent(go.transform, false);

@@ -299,11 +299,7 @@ namespace ProjectB.Player
                 Collider col = secondWindBuffer[i];
                 if (col == null || !col.TryGetComponent<ProjectB.Enemies.EnemyBase>(out var enemy) || enemy.IsDead) continue;
 
-                Vector3 dir = enemy.transform.position - center;
-                dir.y = 0f;
-                if (dir.sqrMagnitude < 0.0001f) dir = Vector3.forward;
-                enemy.ApplyPull(dir.normalized * distance);
-                pushed++;
+                if (enemy.ApplyKnockbackDistance(center, distance, Vector3.forward)) pushed++;
             }
             return pushed;
         }

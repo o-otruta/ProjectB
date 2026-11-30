@@ -26,6 +26,8 @@ MonoBehaviour:
   bypassTierScaling: 1
   modelPrefab: {fileID: 8326442926150290279, guid: ce3884d45f6b4b8499ce8e6f8031d4b5, type: 3}
   castRealShadow: 1
+  deathColor: {r: 0.16470633, g: 0.08235317, b: 0.26666716, a: 1}
+  deathMark: 0
   icon: {fileID: 0}
   bossId: necromancer
   bossDisplayName: Necromancer

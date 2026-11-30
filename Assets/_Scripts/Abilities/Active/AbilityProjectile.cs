@@ -244,14 +244,15 @@ namespace ProjectB.Abilities
             return Mathf.RoundToInt(rawDamage);
         }
 
-        protected static int DealDamage(IDamageable victim, int finalDamage, bool isCrit, Vector3? sourcePosition = null, bool isAoE = false)
+        protected static int DealDamage(IDamageable victim, int finalDamage, bool isCrit, Vector3? sourcePosition = null,
+            bool isAoE = false, float? knockbackScale = null)
         {
             if (victim == null || victim.IsDead || finalDamage <= 0) return 0;
             if (victim is EnemyBase enemy)
             {
                 return sourcePosition.HasValue
-                    ? enemy.TakeDamageFrom(finalDamage, isCrit, sourcePosition.Value, isAoE)
-                    : enemy.TakeDamageFrom(finalDamage, isCrit, enemy.transform.position - Vector3.forward, isAoE);
+                    ? enemy.TakeDamageFrom(finalDamage, isCrit, sourcePosition.Value, isAoE, knockbackScale)
+                    : enemy.TakeDamageFrom(finalDamage, isCrit, enemy.transform.position - Vector3.forward, isAoE, knockbackScale);
             }
 
             victim.TakeDamage(finalDamage);

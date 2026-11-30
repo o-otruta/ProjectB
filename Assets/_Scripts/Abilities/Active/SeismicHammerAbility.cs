@@ -98,7 +98,7 @@ namespace ProjectB.Abilities
             Vector3 pos = frozenEnemy.transform.position;
             frozenEnemy.ClearFreeze();
             int novaDamage = RollScaledDamage(currentDamage * SHATTER_NOVA_DAMAGE_MULTIPLIER, out bool novaCrit);
-            DealDamage(frozenEnemy, novaDamage, novaCrit, SynergyIds.ShatterNova, isAoE: true, sourcePosition: pos);
+            DealDamage(frozenEnemy, novaDamage, novaCrit, SynergyIds.ShatterNova, isAoE: true, sourcePosition: pos, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
             ShatterNovaCount++;
 
             int found = Physics.OverlapSphereNonAlloc(pos, ScaleArea(SHATTER_NOVA_SHARD_RADIUS), shatterBuffer, layer);
@@ -124,7 +124,7 @@ namespace ProjectB.Abilities
             for (int i = 0; i < picked; i++)
             {
                 int dmg = RollScaledDamage(currentDamage * SHATTER_NOVA_SHARD_DAMAGE_FACTOR, out bool crit);
-                DealDamage(shardTargets[i], dmg, crit, SynergyIds.ShatterNova, isAoE: true, sourcePosition: pos);
+                DealDamage(shardTargets[i], dmg, crit, SynergyIds.ShatterNova, isAoE: true, sourcePosition: pos, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                 shardTargets[i] = null;
             }
 
@@ -164,7 +164,7 @@ namespace ProjectB.Abilities
                     else
                     {
                         int dmg = RollScaledDamage(currentDamage, out bool isCrit);
-                        DealDamage(damageable, dmg, isCrit, isAoE: true);
+                        DealDamage(damageable, dmg, isCrit, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                     }
                     enemiesHit++;
                 }

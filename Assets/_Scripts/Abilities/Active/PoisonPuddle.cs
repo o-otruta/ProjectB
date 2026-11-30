@@ -109,7 +109,8 @@ namespace ProjectB.Abilities
 
                 if (damageable is EnemyBase enemy)
                 {
-                    int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true);
+                    int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true,
+                        knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                     if (dealt > 0) stats?.RecordDamage(SynergyIds.ToxicInferno, dealt);
                 }
                 else

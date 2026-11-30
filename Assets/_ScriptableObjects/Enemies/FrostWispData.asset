@@ -26,6 +26,8 @@ MonoBehaviour:
   bypassTierScaling: 0
   modelPrefab: {fileID: 573493030395380901, guid: 4a686bf6795fa834cbc1af56acc73b59, type: 3}
   castRealShadow: 0
+  deathColor: {r: 0.3764706, g: 0.7490196, b: 0.91764706, a: 1}
+  deathMark: 1
   icon: {fileID: 21300000, guid: b8996a33ef67afe4ca4672254bdb00fe, type: 3}
   hoverHeight: 0.75
   frostZoneRadius: 2.6

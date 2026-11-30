@@ -387,7 +387,7 @@ namespace ProjectB.Tests.EditMode
             var slimePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/Slime.prefab");
             Assert.IsNotNull(slimePrefab);
             Assert.AreEqual(Vector3.zero, slimePrefab.transform.localPosition);
-            var slimeChild = slimePrefab.transform.Find("slime");
+            var slimeChild = slimePrefab.transform.Find("Visuals/slime");
             Assert.IsNotNull(slimeChild);
             var slimeAnim = slimeChild.GetComponent<VoxelMeshAnimator>();
             Assert.IsNotNull(slimeAnim);

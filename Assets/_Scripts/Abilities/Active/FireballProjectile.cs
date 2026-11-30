@@ -12,29 +12,15 @@ namespace ProjectB.Abilities
     {
         private static readonly Collider[] explosionHits = new Collider[64];
         private static readonly Collider[] steamHits = new Collider[64];
-        private static int cachedObstacleMask = -1;
 
         private const float STEAM_BLAST_RADIUS = 4.2f;
         private const float STEAM_BLAST_DAMAGE_MULT = 1.8f;
-        private const float STEAM_BLAST_KNOCKBACK = 2.6f;
         private const float TOXIC_INFERNO_DETONATION_MULT = 1.6f;
 
         private float explosionRadius;
         private Vector3 lastKnownTargetPos;
         private GameEventBus eventBus;
         private HeroAbilities heroAbilities;
-
-        private static int ObstacleMask
-        {
-            get
-            {
-                if (cachedObstacleMask == -1)
-                {
-                    cachedObstacleMask = LayerMask.GetMask("Obstacles");
-                }
-                return cachedObstacleMask;
-            }
-        }
 
         public void InitializeFireball(
             float damage,
@@ -113,7 +99,8 @@ namespace ProjectB.Abilities
                     }
 
                     int finalDamage = RollHitDamage(damage, out bool isCrit);
-                    int dealt = DealDamage(damageable, finalDamage, isCrit, transform.position, isAoE: true);
+                    int dealt = DealDamage(damageable, finalDamage, isCrit, transform.position, isAoE: true,
+                        knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                     if (enemy != null && !string.IsNullOrEmpty(sourceId) && dealt > 0)
                     {
                         runStatistics?.RecordDamage(sourceId, dealt);
@@ -162,7 +149,6 @@ namespace ProjectB.Abilities
         {
             Vector3 center = transform.position;
             float steamRawDamage = damage * STEAM_BLAST_DAMAGE_MULT;
-            int obsMask = ObstacleMask;
 
             int hits = Physics.OverlapSphereNonAlloc(center, STEAM_BLAST_RADIUS, steamHits, enemyLayer);
             for (int i = 0; i < hits; i++)
@@ -178,32 +164,7 @@ namespace ProjectB.Abilities
                 {
                     if (dealt > 0) runStatistics?.RecordDamage(SynergyIds.SteamBlast, dealt);
 
-                    if (!enemy.IsDead)
-                    {
-                        Vector3 pushDir = enemy.transform.position - center;
-                        pushDir.y = 0f;
-                        if (pushDir.sqrMagnitude > 0.0001f)
-                        {
-                            pushDir.Normalize();
-                            float safeDist = STEAM_BLAST_KNOCKBACK;
-                            if (obsMask != 0 && Physics.SphereCast(
-                                enemy.transform.position + Vector3.up * 0.5f,
-                                0.35f,
-                                pushDir,
-                                out RaycastHit hit,
-                                STEAM_BLAST_KNOCKBACK + 0.2f,
-                                obsMask,
-                                QueryTriggerInteraction.Ignore))
-                            {
-                                safeDist = Mathf.Max(0f, hit.distance - 0.25f);
-                            }
-
-                            if (safeDist > 0.01f)
-                            {
-                                enemy.ApplyPull(pushDir * safeDist);
-                            }
-                        }
-                    }
+                    enemy.ApplyKnockbackDistance(center, ProjectB.Data.HitFeelConfig.Default.steamBlastDistance, transform.forward);
                 }
             }
 

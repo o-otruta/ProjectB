@@ -36,11 +36,13 @@ namespace ProjectB.Visuals
         private Canvas textPopupCanvas;
         private ParticleSystem burstParticles;
         private bool isSubscribed;
-        private readonly WaitForSecondsRealtime hitStopWait = new WaitForSecondsRealtime(0.03f);
-        private Coroutine hitStopCoroutine;
-        private bool isHitStopActive;
+        private HitFeelConfig hitFeel;
+        private HitFeelOptions hitFeelOptions;
+        private HitStopService hitStop;
+        private DeathDebrisSystem deathDebris;
+        private GroundMarkSystem groundMarks;
 
-        public bool IsHitStopActive => isHitStopActive;
+        public bool IsHitStopActive => hitStop?.IsActive == true;
 
         /// <summary>Hard cap of floating damage numbers on screen (the configured limit is ≤ this, default 30).</summary>
         public const int MAX_ACTIVE_DAMAGE_NUMBERS = DamageNumberConfig.HARD_MAX_ACTIVE;
@@ -158,10 +160,20 @@ namespace ProjectB.Visuals
             BarrelConfig barrelConfig = null,
             DamageNumberConfig damageNumberConfig = null,
             DamageNumberSettings damageNumberSettings = null,
-            GroundFxSystem groundFx = null)
+            GroundFxSystem groundFx = null,
+            HitFeelConfig hitFeel = null,
+            HitFeelOptions hitFeelOptions = null,
+            HitStopService hitStop = null,
+            DeathDebrisSystem deathDebris = null,
+            GroundMarkSystem groundMarks = null)
         {
             this.barrelConfig = barrelConfig;
             this.groundFx = groundFx;
+            this.hitFeel = hitFeel ?? HitFeelConfig.Default;
+            this.hitFeelOptions = hitFeelOptions ?? HitFeelOptions.Current;
+            this.hitStop = hitStop;
+            this.deathDebris = deathDebris;
+            this.groundMarks = groundMarks;
             if (damageNumberConfig != null) this.damageNumberConfig = damageNumberConfig;
             if (damageNumberSettings != null)
             {
@@ -230,12 +242,12 @@ namespace ProjectB.Visuals
 
         private void OnDisable()
         {
-            CancelHitStopIfNeeded();
+            hitStop?.Cancel();
         }
 
         private void OnDestroy()
         {
-            CancelHitStopIfNeeded();
+            hitStop?.Cancel();
             Unsubscribe();
             UnsubscribeDamageNumberMode();
             activeTextPopups.Clear();
@@ -352,51 +364,11 @@ namespace ProjectB.Visuals
 
         public bool TryTriggerHitStop(float duration = 0.03f)
         {
-            if (!Application.isPlaying || isHitStopActive || duration <= 0f || Time.timeScale <= 0.01f)
-            {
-                return false;
-            }
-
-            if (gameManager != null && gameManager.CurrentState != GameState.Playing)
-            {
-                return false;
-            }
-
-            hitStopCoroutine = StartCoroutine(HitStopCoroutine(duration));
-            return true;
+            return heroHealth != null && TryTriggerHitStop(duration, heroHealth.transform.position);
         }
 
-        private System.Collections.IEnumerator HitStopCoroutine(float duration)
-        {
-            isHitStopActive = true;
-            Time.timeScale = 0f;
-            hitStopWait.waitTime = duration;
-            hitStopWait.Reset();
-            yield return hitStopWait;
-            isHitStopActive = false;
-            hitStopCoroutine = null;
-
-            if (gameManager == null || gameManager.CurrentState == GameState.Playing)
-            {
-                Time.timeScale = 1f;
-            }
-        }
-
-        private void CancelHitStopIfNeeded()
-        {
-            if (!isHitStopActive) return;
-
-            if (hitStopCoroutine != null)
-            {
-                StopCoroutine(hitStopCoroutine);
-                hitStopCoroutine = null;
-            }
-            isHitStopActive = false;
-            if (gameManager == null || gameManager.CurrentState == GameState.Playing)
-            {
-                Time.timeScale = 1f;
-            }
-        }
+        private bool TryTriggerHitStop(float duration, Vector3 position) =>
+            Application.isPlaying && hitStop?.TryTrigger(duration, position, mainCamera) == true;
 
         private void InitializeTextPopupPool()
         {
@@ -568,6 +540,7 @@ namespace ProjectB.Visuals
             {
                 eventBus.Subscribe<EnemyDamagedEvent>(OnEnemyDamaged);
                 eventBus.Subscribe<EnemyDiedEvent>(OnEnemyDied);
+                eventBus.Subscribe<UltimateActivatedEvent>(OnUltimateActivated);
                 eventBus.Subscribe<XpCollectedEvent>(OnXpCollected);
                 eventBus.Subscribe<CoinCollectedEvent>(OnCoinCollected);
                 eventBus.Subscribe<HeroLeveledUpEvent>(OnHeroLeveledUp);
@@ -627,6 +600,7 @@ namespace ProjectB.Visuals
             {
                 eventBus.Unsubscribe<EnemyDamagedEvent>(OnEnemyDamaged);
                 eventBus.Unsubscribe<EnemyDiedEvent>(OnEnemyDied);
+                eventBus.Unsubscribe<UltimateActivatedEvent>(OnUltimateActivated);
                 eventBus.Unsubscribe<XpCollectedEvent>(OnXpCollected);
                 eventBus.Unsubscribe<CoinCollectedEvent>(OnCoinCollected);
                 eventBus.Unsubscribe<HeroLeveledUpEvent>(OnHeroLeveledUp);
@@ -711,17 +685,30 @@ namespace ProjectB.Visuals
         private void OnEnemyDied(EnemyDiedEvent evt)
         {
             using var sample = DeathVfxMarker.Auto();
-            int count = evt.WasBoss ? 26 : (evt.WasMiniBoss ? 18 : (evt.WasElite ? 12 : 7));
-            Color col = evt.WasBoss || evt.WasMiniBoss
-                ? DeathColorBoss
-                : (evt.WasElite ? GetEliteDeathColor(evt.EliteArchetype) : DeathColorNormal);
-            EmitBurst(evt.Position + Vector3.up * 0.6f, col, count, evt.WasBoss ? 8f : 5.2f, evt.WasBoss ? 0.45f : 0.28f);
+            if (evt.WasBoss || hitFeelOptions?.EffectsEnabled != true)
+            {
+                int count = evt.WasBoss ? 26 : evt.WasMiniBoss ? 18 : evt.WasElite ? 12 : 7;
+                Color color = evt.WasBoss || evt.WasMiniBoss ? DeathColorBoss :
+                    evt.WasElite ? GetEliteDeathColor(evt.EliteArchetype) : DeathColorNormal;
+                EmitBurst(evt.Position + Vector3.up * 0.6f, color, count, evt.WasBoss ? 8f : 5.2f, evt.WasBoss ? 0.45f : 0.28f);
+            }
+            else
+            {
+                deathDebris?.Enqueue(in evt, mainCamera);
+                groundMarks?.OnDeath(in evt, mainCamera);
+            }
+
+            if (hitFeel != null)
+            {
+                float stop = evt.WasBoss ? hitFeel.bossStop : evt.WasMiniBoss ? hitFeel.miniBossStop :
+                    evt.WasElite ? hitFeel.eliteStop : 0f;
+                if (stop > 0f) TryTriggerHitStop(stop, evt.Position);
+            }
 
             if (evt.WasBoss)
             {
                 audioManager?.PlaySfx(SfxType.BossDeath, volumeScale: 1.0f, randomizePitch: false);
                 cameraController?.Shake(0.45f, 0.35f);
-                TryTriggerHitStop(0.03f);
             }
             else if (evt.WasMiniBoss)
             {
@@ -752,7 +739,7 @@ namespace ProjectB.Visuals
             }
 
             audioManager?.PlaySfx(SfxType.HeroHit, volumeScale: 0.9f, randomizePitch: true);
-            cameraController?.Shake(0.24f, 0.16f);
+            cameraController?.AddHeroHitTrauma();
         }
 
         private void OnXpCollected(XpCollectedEvent _)
@@ -889,6 +876,7 @@ namespace ProjectB.Visuals
                         groundFx != null ? groundFx.GetRimColor(GroundFxPalette.Gold) : LevelUpColor, 6, 2.2f, 0.18f);
                     break;
                 case AbilityVfxType.SkyfallStrike:
+                    groundMarks?.Scorch(p, evt.Radius, mainCamera);
                     EmitExplosionRing(p + Vector3.up * 0.4f, Mathf.Max(1.5f, evt.Radius), MeteorPrimaryColor, FireballSecondaryColor, 6.4f, 0.34f, GroundFxPalette.Gold);
                     audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.7f, randomizePitch: true);
                     cameraController?.Shake(0.16f, 0.1f);
@@ -989,6 +977,7 @@ namespace ProjectB.Visuals
 
         private void OnFireballExploded(FireballExplodedEvent evt)
         {
+            groundMarks?.Scorch(evt.Position, evt.Radius, mainCamera);
             EmitExplosionRing(
                 evt.Position + Vector3.up * 0.35f,
                 Mathf.Max(1f, evt.Radius),
@@ -1002,6 +991,7 @@ namespace ProjectB.Visuals
 
         private void OnMeteorImpact(MeteorImpactEvent evt)
         {
+            groundMarks?.Scorch(evt.Position, evt.Radius, mainCamera);
             EmitExplosionRing(
                 evt.Position + Vector3.up * 0.4f,
                 Mathf.Max(1.5f, evt.Radius),
@@ -1049,6 +1039,7 @@ namespace ProjectB.Visuals
 
         private void OnEnemyExploded(EnemyExplodedEvent evt)
         {
+            groundMarks?.Scorch(evt.Position, evt.Radius, mainCamera);
             EmitExplosionRing(
                 evt.Position + Vector3.up * 0.35f,
                 Mathf.Max(1.2f, evt.Radius),
@@ -1090,7 +1081,7 @@ namespace ProjectB.Visuals
                 size: 0.38f, GroundFxPalette.Earth);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.55f, randomizePitch: true);
             cameraController?.Shake(0.18f, 0.12f);
-            TryTriggerHitStop(0.025f);
+            if (hitFeel != null) TryTriggerHitStop(hitFeel.shellStop, evt.Position);
         }
 
         private void OnFrostLichNova(FrostLichNovaEvent evt)
@@ -1162,6 +1153,7 @@ namespace ProjectB.Visuals
 
         private void OnBarrelExploded(BarrelExplodedEvent evt)
         {
+            groundMarks?.Scorch(evt.Position, evt.Radius, mainCamera);
             EmitExplosionRing(
                 evt.Position + Vector3.up * 0.5f,
                 Mathf.Max(1.5f, evt.Radius),
@@ -1174,7 +1166,8 @@ namespace ProjectB.Visuals
 
             float shake = barrelConfig != null ? barrelConfig.GetShakeIntensity(evt.ChainDepth) : Mathf.Min(0.6f, 0.32f + 0.08f * evt.ChainDepth);
             cameraController?.Shake(shake, 0.24f + 0.04f * Mathf.Min(evt.ChainDepth, 4));
-            TryTriggerHitStop(0.03f);
+            if (hitFeel != null && (evt.ChainDepth >= hitFeel.bigBarrelChainDepth || evt.Radius >= hitFeel.bigBarrelRadius))
+                TryTriggerHitStop(hitFeel.barrelStop, evt.Position);
 
             int minEnemies = barrelConfig != null ? barrelConfig.boomLabelMinEnemies : 2;
             if (evt.EnemiesHit >= minEnemies && textPopupPool != null)
@@ -1399,6 +1392,12 @@ namespace ProjectB.Visuals
                     cameraController?.Shake(0.3f, 0.22f);
                     break;
             }
+        }
+
+        private void OnUltimateActivated(UltimateActivatedEvent _)
+        {
+            if (hitFeel != null && heroHealth != null)
+                TryTriggerHitStop(hitFeel.ultimateStop, heroHealth.transform.position);
         }
 
         private void OnUltimateStateChanged()

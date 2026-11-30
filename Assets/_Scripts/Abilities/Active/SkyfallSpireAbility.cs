@@ -249,7 +249,7 @@ namespace ProjectB.Abilities
                 if (col == null || !col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
 
                 int dmg = RollScaledDamage(raw, out bool isCrit);
-                DealDamage(damageable, dmg, isCrit, eclipsed ? SynergyIds.SolarEclipse : null, isAoE: true, sourcePosition: point);
+                DealDamage(damageable, dmg, isCrit, eclipsed ? SynergyIds.SolarEclipse : null, isAoE: true, sourcePosition: point, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                 hitCount++;
 
                 if (eclipsed && col.TryGetComponent<ISlowable>(out var slowable))

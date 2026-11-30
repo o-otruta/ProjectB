@@ -2,6 +2,8 @@ using UnityEngine;
 
 namespace ProjectB.Data.Enemies
 {
+    public enum GroundMarkKind { None, Scorch, Slime, Bones }
+
     [CreateAssetMenu(fileName = "EnemyData", menuName = "ProjectB/Data/Enemies/EnemyData")]
     public class EnemyData : ScriptableObject
     {
@@ -50,6 +52,8 @@ namespace ProjectB.Data.Enemies
 
         [Tooltip("Cast a realtime shadow even without an elite or mini-boss promotion.")]
         public bool castRealShadow;
+        public Color deathColor = Color.gray;
+        public GroundMarkKind deathMark;
 
         [Header("UI")]
         [Tooltip("64x64 voxel collection icon")]

@@ -15,6 +15,7 @@ MonoBehaviour:
   materials:
   - {fileID: 2100000, guid: 3f93ff9587fb8be4fb5d2946745ac04a, type: 2}
   - {fileID: 2100000, guid: 276adc4498079dc48a6f12c9f9d7757b, type: 2}
+  - {fileID: 2100000, guid: 02ca91e1201db024584ce826661d393a, type: 2}
   - {fileID: 2100000, guid: fa2ba77a23585e04aad29bdee34a480b, type: 2}
   - {fileID: 2100000, guid: b6d921af4991aac4783db02762d6932d, type: 2}
   - {fileID: 2100000, guid: 2e0c2fc0b2e9c664ba12619f047f2c99, type: 2}

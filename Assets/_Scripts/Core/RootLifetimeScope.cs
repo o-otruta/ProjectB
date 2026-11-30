@@ -39,6 +39,8 @@ namespace ProjectB.Core
             builder.Register<LocalizationService>(Lifetime.Singleton);
             builder.Register<ProjectB.Visuals.DamageNumberSettings>(Lifetime.Singleton);
 
+            builder.Register<ProjectB.Visuals.HitFeelOptions>(Lifetime.Singleton);
+
             // Sprint 14.1: adaptive foundation — layout mode (Portrait/Landscape), input mode and build-profile orientation.
             builder.RegisterEntryPoint<LayoutModeService>().AsSelf();
             builder.Register<InputModeService>(Lifetime.Singleton);
@@ -63,6 +65,7 @@ namespace ProjectB.Core
                 container.Resolve<TalentTreeManager>();
                 // Sprint 19.3: bind DamageNumberSettings.Current to the saved mode before gameplay reads it.
                 container.Resolve<ProjectB.Visuals.DamageNumberSettings>();
+                ProjectB.Visuals.HitFeelOptions.SetCurrent(container.Resolve<ProjectB.Visuals.HitFeelOptions>());
                 // Start tracking the active device from the very first frame, before any UI asks for it.
                 container.Resolve<InputModeService>();
                 container.Resolve<GameInputService>();

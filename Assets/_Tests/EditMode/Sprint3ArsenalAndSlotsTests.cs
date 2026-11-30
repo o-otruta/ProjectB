@@ -329,6 +329,7 @@ namespace ProjectB.Tests.EditMode
 
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemyData.hp = 300;
+            enemyData.speed = 0f;
             enemyData.contactDamage = 5;
 
             EnemyBase SpawnEnemy(string name, Vector3 pos)
@@ -403,7 +404,10 @@ namespace ProjectB.Tests.EditMode
             shield.Initialize(shieldData);
             shield.ApplyShieldScan();
             Assert.Less(e1.CurrentHp, 265, "Guardian shield damages adjacent enemy");
-            Assert.Greater(e1.transform.position.x, e1XBeforeShield, "Guardian shield pushes enemy away from hero");
+            Assert.AreEqual(e1XBeforeShield, e1.transform.position.x, 0.001f);
+            e1.Tick(0.2f);
+            Assert.AreEqual(e1XBeforeShield + 1.5f, e1.transform.position.x, 0.01f, "Guardian shield pushes enemy away from hero");
+            Physics.SyncTransforms();
 
             // 4. Mini Dragon
             var dragonData = Track(ScriptableObject.CreateInstance<MiniDragonAbilityData>());

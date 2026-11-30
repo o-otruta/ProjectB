@@ -466,7 +466,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(health.IsInvulnerable, "2.5s of invulnerability");
             Assert.IsTrue(health.SecondWindUsed);
             Assert.AreEqual(1, windEvents);
-            Assert.Greater(enemy.transform.position.x, 1.5f, "Knockback wave pushes enemies away");
+            Assert.AreEqual(1.5f, enemy.transform.position.x, 0.001f, "The wave starts an impulse");
+            enemy.Tick(0.2f);
+            Assert.AreEqual(4.5f, enemy.transform.position.x, 0.01f, "Second Wind pushes an unobstructed enemy by 3 m");
 
             health.TakeDamage(9999);
             Assert.IsFalse(health.IsDead, "Still invulnerable");
