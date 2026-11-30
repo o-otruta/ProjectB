@@ -9,7 +9,7 @@ using ProjectB.Visuals;
 namespace ProjectB.Core
 {
     [RequireComponent(typeof(Camera))]
-    public class CameraController : MonoBehaviour
+    public partial class CameraController : MonoBehaviour
     {
         [Header("Target Tracking")]
         [Tooltip("The character the camera should follow")]
@@ -59,6 +59,7 @@ namespace ProjectB.Core
         public float CachedFrustumMaxRadius { get; private set; }
         public float CachedSpawnRadiusMin { get; private set; }
         public float CachedSpawnRadiusMax { get; private set; }
+        public float CachedLeashSpawnRadiusMax { get; private set; }
         public int FrustumCacheVersion { get; private set; }
         public CameraConfig Config => ResolveConfig();
 
@@ -83,7 +84,8 @@ namespace ProjectB.Core
             LayoutModeService layoutModeService = null,
             CameraConfig cameraConfig = null,
             HitFeelConfig hitFeel = null,
-            HitFeelOptions hitFeelOptions = null)
+            HitFeelOptions hitFeelOptions = null,
+            BossEncounterConfig bossEncounter = null)
         {
             if (target == null && hero != null)
             {
@@ -91,6 +93,7 @@ namespace ProjectB.Core
             }
             this.hitFeel = hitFeel;
             this.hitFeelOptions = hitFeelOptions;
+            encounterConfig = bossEncounter;
             BindServices(layoutModeService, cameraConfig);
         }
 
@@ -205,7 +208,8 @@ namespace ProjectB.Core
 
             if (target == null) return;
 
-            Vector3 targetPosition = target.position + offset;
+            UpdateBossFraming(Time.unscaledDeltaTime);
+            Vector3 targetPosition = target.position + offset * (1f + currentPullback);
             if (smoothTime > 0f)
             {
                 transform.position = Vector3.SmoothDamp(transform.position, targetPosition, ref velocity, smoothTime);
@@ -253,7 +257,7 @@ namespace ProjectB.Core
             {
                 if (cam.orthographic)
                 {
-                    cam.orthographicSize = CalculateOrthoSize(aspect, cfg);
+                    cam.orthographicSize = CalculateOrthoSize(aspect, cfg) * (1f + currentPullback);
                 }
                 else
                 {
@@ -265,7 +269,7 @@ namespace ProjectB.Core
                 hasShakeOffset ? unshakenRotation : transform.rotation;
             float vFov = cam != null ? cam.fieldOfView : CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
             bool ortho = cam != null && cam.orthographic;
-            float orthoSize = cam != null ? cam.orthographicSize : CalculateOrthoSize(aspect, cfg);
+            float orthoSize = CalculateOrthoSize(aspect, cfg);
 
             ComputeGroundFrustumQuad(
                 offset,
@@ -279,9 +283,15 @@ namespace ProjectB.Core
                 frustumEdgeDists,
                 out float maxCornerRad);
 
-            CachedFrustumMaxRadius = maxCornerRad;
-            CachedSpawnRadiusMin = maxCornerRad + cfg.spawnMargin;
+            float maxScale = 1f + MaxBossPullback;
+            float spawnScale = reserveBossSpawnBounds ? maxScale : 1f;
+            // A dolly along the optical axis scales the ground quad around the hero.
+            for (int i = 0; i < frustumEdgeDists.Length; i++)
+                frustumEdgeDists[i] *= spawnScale;
+            CachedFrustumMaxRadius = maxCornerRad * spawnScale;
+            CachedSpawnRadiusMin = CachedFrustumMaxRadius + cfg.spawnMargin;
             CachedSpawnRadiusMax = CachedSpawnRadiusMin + cfg.spawnBandWidth;
+            CachedLeashSpawnRadiusMax = maxCornerRad * maxScale + cfg.spawnMargin + cfg.spawnBandWidth;
             hasCachedFrustum = true;
             FrustumCacheVersion++;
         }

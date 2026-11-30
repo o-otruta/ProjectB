@@ -150,7 +150,7 @@ namespace ProjectB.UI
         {
             if (Mathf.Abs(timeSpeedScale - 1f) > 0.01f && gameManager != null && gameManager.CurrentState == GameState.Playing)
             {
-                Time.timeScale = 1f;
+                gameManager.SetGameplaySpeed(1f);
             }
         }
 
@@ -486,10 +486,8 @@ namespace ProjectB.UI
             var speedBtn = AddFlexButton(utilRow.transform, "Speed: 1x", new Color(0.26f, 0.28f, 0.36f, 1f), () =>
             {
                 timeSpeedScale = timeSpeedScale < 1.5f ? 2f : (timeSpeedScale < 2.5f ? 3f : 1f);
-                if (gameManager == null || gameManager.CurrentState == GameState.Playing)
-                {
-                    Time.timeScale = timeSpeedScale;
-                }
+                if (gameManager == null) Time.timeScale = timeSpeedScale;
+                else if (gameManager.CurrentState == GameState.Playing) gameManager.SetGameplaySpeed(timeSpeedScale);
                 if (speedLabel != null) speedLabel.text = $"Speed: {timeSpeedScale:0}x";
             });
             speedLabel = speedBtn.GetComponentInChildren<TextMeshProUGUI>();

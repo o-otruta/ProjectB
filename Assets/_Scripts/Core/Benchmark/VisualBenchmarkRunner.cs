@@ -16,6 +16,7 @@ using ProjectB.Meta;
 using ProjectB.Player;
 using ProjectB.UI;
 using ProjectB.Visuals;
+using VContainer;
 
 namespace ProjectB.Core.Benchmark
 {
@@ -67,6 +68,7 @@ namespace ProjectB.Core.Benchmark
         private HeroAbilities heroAbilities;
         private HeroUltimate heroUltimate;
         private CameraController cameraController;
+        private BossEncounter bossEncounter;
         private DebugCheatMenu cheatMenu;
         private CardSelectionUI cardSelection;
         private VfxFeedbackManager vfx;
@@ -293,6 +295,8 @@ namespace ProjectB.Core.Benchmark
         private void Cleanup()
         {
             IsRunning = false;
+            if (bossEncounter != null) bossEncounter.SuppressIntro = false;
+            bossEncounter = null;
             if (cameraController != null) cameraController.SetLandscapeFovOverride(0f);
             if (previousDamageNumberMode.HasValue)
             {
@@ -400,7 +404,13 @@ namespace ProjectB.Core.Benchmark
                     eventBanner = FindAnyObjectByType<WaveEventBannerUI>(FindObjectsInactive.Include);
                     Transform toggle = cheatMenu != null ? cheatMenu.transform.Find("CheatToggleBtn") : null;
                     cheatToggleButton = toggle != null ? toggle.gameObject : null;
-                    if (HasCoreServices() && gameManager.CurrentState == GameState.Playing) yield break;
+                    if (HasCoreServices() && gameManager.CurrentState == GameState.Playing)
+                    {
+                        var scope = FindAnyObjectByType<GameLifetimeScope>();
+                        if (scope != null && scope.Container.TryResolve(out bossEncounter))
+                            bossEncounter.SuppressIntro = settings.SuppressBossIntro;
+                        yield break;
+                    }
                 }
                 yield return null;
             }

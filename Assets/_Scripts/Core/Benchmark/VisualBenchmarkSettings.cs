@@ -68,6 +68,7 @@ namespace ProjectB.Core.Benchmark
         public float MeasureSeconds = 4f;
         public float NaturalSettleSeconds = 12f;
         public bool CaptureScreenshots = true;
+        public bool SuppressBossIntro = true;
         public bool CaptureGroundFx;
         /// <summary>Sprint 19.3 (D5): also capture Full / Compact / Off at the first FOV, each into "{pass}_dmg_{mode}".</summary>
         public bool CaptureDamageNumberModes = true;

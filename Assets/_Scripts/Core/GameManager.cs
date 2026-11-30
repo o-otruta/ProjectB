@@ -37,6 +37,7 @@ namespace ProjectB.Core
         private AdManager adManager;
         private RunComboTracker comboTracker;
         private AudioManager audioManager;
+        private HitStopService gameplayTime;
 
         private bool hasRevivedThisRun;
         private bool hasDoubledCoinsThisRun;
@@ -100,10 +101,30 @@ namespace ProjectB.Core
             FirstDrawPrewarmer.RunIfNeeded();
         }
 
+        internal void BindGameplayTime(HitStopService service) => gameplayTime = service;
+
+        public void SetGameplaySpeed(float scale)
+        {
+            if (gameplayTime != null) gameplayTime.SetGameplayScale(scale);
+            else if (currentState == GameState.Playing) Time.timeScale = scale;
+        }
+
+        private void ApplyGameStateTime()
+        {
+            if (gameplayTime != null) gameplayTime.GameStateChanged();
+            else Time.timeScale = currentState == GameState.Playing ? 1f : 0f;
+        }
+
+        private void ResetTimeForSceneExit()
+        {
+            if (gameplayTime != null) gameplayTime.ResetForSceneExit();
+            else Time.timeScale = 1f;
+        }
+
         private void Start()
         {
             currentState = GameState.Playing;
-            Time.timeScale = 1f;
+            ApplyGameStateTime();
             audioManager?.SetMusicDucked(false);
 
             achievementManager?.ClearRunUnlocks();
@@ -183,7 +204,7 @@ namespace ProjectB.Core
             if (currentState == GameState.GameOver) return;
 
             currentState = GameState.GameOver;
-            Time.timeScale = 0f;
+            ApplyGameStateTime();
             audioManager?.SetMusicDucked(true);
             virtualJoystick?.ResetJoystick();
 
@@ -323,7 +344,7 @@ namespace ProjectB.Core
             }
             else
             {
-                Time.timeScale = 1f;
+                ResetTimeForSceneExit();
                 saveManager?.SaveIfDirty();
             }
         }
@@ -333,7 +354,7 @@ namespace ProjectB.Core
             if (currentState != GameState.Playing) return false;
 
             currentState = GameState.Paused;
-            Time.timeScale = 0f;
+            ApplyGameStateTime();
             audioManager?.SetMusicDucked(true);
             virtualJoystick?.ResetJoystick();
             OnPauseStateChanged?.Invoke(true);
@@ -345,7 +366,7 @@ namespace ProjectB.Core
             if (currentState != GameState.Paused) return false;
 
             currentState = GameState.Playing;
-            Time.timeScale = 1f;
+            ApplyGameStateTime();
             audioManager?.SetMusicDucked(false);
             UiFocusHelper.ClearSelection();
             OnPauseStateChanged?.Invoke(false);
@@ -357,7 +378,7 @@ namespace ProjectB.Core
             if (currentState == GameState.GameOver || currentState == GameState.Paused) return false; // Prevent level up over death/pause
             
             currentState = GameState.LevelUp;
-            Time.timeScale = 0f;
+            ApplyGameStateTime();
             audioManager?.SetMusicDucked(true);
             virtualJoystick?.ResetJoystick();
             return true;
@@ -368,7 +389,7 @@ namespace ProjectB.Core
             if (currentState == GameState.GameOver) return;
 
             currentState = GameState.Playing;
-            Time.timeScale = 1f;
+            ApplyGameStateTime();
             audioManager?.SetMusicDucked(false);
         }
 
@@ -393,13 +414,13 @@ namespace ProjectB.Core
             {
                 adManager.TryShowInterstitialBetweenRuns(() =>
                 {
-                    Time.timeScale = 1f;
+                    ResetTimeForSceneExit();
                     SceneManager.LoadScene(sceneName);
                 });
             }
             else
             {
-                Time.timeScale = 1f;
+                ResetTimeForSceneExit();
                 SceneManager.LoadScene(sceneName);
             }
         }
@@ -412,7 +433,7 @@ namespace ProjectB.Core
             {
                 hasRevivedThisRun = true;
                 currentState = GameState.Playing;
-                Time.timeScale = 1f;
+                ApplyGameStateTime();
                 audioManager?.SetMusicDucked(false);
                 heroHealth?.Revive(adManager != null ? adManager.ReviveInvulnerabilitySeconds : 3f);
                 waveManager?.ResumeAfterRevive();

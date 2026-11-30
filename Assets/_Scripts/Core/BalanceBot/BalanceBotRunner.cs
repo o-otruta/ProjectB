@@ -14,7 +14,6 @@ using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 using ProjectB.Player;
-using ProjectB.Visuals;
 
 namespace ProjectB.Core.BalanceBot
 {
@@ -41,7 +40,6 @@ namespace ProjectB.Core.BalanceBot
 
         private Coroutine batchCoroutine;
         private GameManager currentGameManager;
-        private VfxFeedbackManager currentVfxManager;
         private BalanceBotBrain currentBrain;
         private float activeTimeScale = 1f;
         private bool useFixedStep;
@@ -201,11 +199,6 @@ namespace ProjectB.Core.BalanceBot
                     Application.targetFrameRate = -1;
                 }
 
-                bool hitStop = currentVfxManager != null && currentVfxManager.IsHitStopActive;
-                if (!hitStop && !Mathf.Approximately(Time.timeScale, activeTimeScale))
-                {
-                    Time.timeScale = activeTimeScale;
-                }
             }
         }
 
@@ -368,7 +361,6 @@ namespace ProjectB.Core.BalanceBot
 
             var container = gameScope.Container;
             currentGameManager = container.Resolve(typeof(GameManager)) as GameManager;
-            currentVfxManager = container.Resolve(typeof(VfxFeedbackManager)) as VfxFeedbackManager;
             var heroHealth = container.Resolve(typeof(HeroHealth)) as HeroHealth;
             var heroCombat = container.Resolve(typeof(HeroCombat)) as HeroCombat;
             var heroAbilities = container.Resolve(typeof(HeroAbilities)) as HeroAbilities;
@@ -394,7 +386,7 @@ namespace ProjectB.Core.BalanceBot
             {
                 Application.targetFrameRate = -1;
             }
-            Time.timeScale = activeTimeScale;
+            currentGameManager?.SetGameplaySpeed(activeTimeScale);
 
             ICardPickStrategy strategy = CreateStrategy(job.StrategyKind, job.Seed);
             var brainGo = new GameObject("BalanceBotBrain");
@@ -475,8 +467,8 @@ namespace ProjectB.Core.BalanceBot
                 currentBrain = null;
             }
 
+            currentGameManager?.SetGameplaySpeed(1f);
             currentGameManager = null;
-            currentVfxManager = null;
 
             // Give one frame for GameOver telemetry flush
             yield return null;
@@ -501,14 +493,14 @@ namespace ProjectB.Core.BalanceBot
                 currentBrain = null;
             }
 
+            if (currentGameManager != null) currentGameManager.SetGameplaySpeed(1f);
+            else Time.timeScale = 1f;
             currentGameManager = null;
-            currentVfxManager = null;
             IsRunLive = false;
             pendingEndRunReason = null;
             ArenaGenerator.SetNextRunSeedOverride(null);
             RunTelemetrySession.EndBatchSession();
 
-            Time.timeScale = 1f;
             Time.captureDeltaTime = 0f;
             Application.targetFrameRate = 60;
             if (hasCapturedVSync)

@@ -106,6 +106,7 @@ Shader "ProjectB/GroundFX"
                 float2 cellXZ = floor(input.worldXZ / max(0.01, style.x)) + state.z;
                 float motion = style.w;
                 float progress = state.x;
+                bool crackRing = state.w == 4.0;
 
                 if (motion == 5.0)
                 {
@@ -115,7 +116,17 @@ Shader "ProjectB/GroundFX"
                     sdf = r - radius;
                 }
 
-                if (state.w == 1.0)
+                if (crackRing)
+                {
+                    float angle = atan2(p.y, p.x + 0.00001);
+                    float jagged = abs(frac(angle * (11.0 / 6.2831853)) * 2.0 - 1.0);
+                    float branch = 1.0 - abs(frac(angle * (7.0 / 6.2831853)) * 2.0 - 1.0);
+                    float envelope = geometry.x * lerp(0.59, 0.93, progress);
+                    float outerCrack = abs(r - envelope * lerp(0.91, 1.0, jagged)) - style.z * 0.45;
+                    float innerCrack = abs(r - envelope * lerp(0.79, 0.96, branch)) - style.z * 0.22;
+                    sdf = min(outerCrack, innerCrack);
+                }
+                else if (state.w == 1.0)
                 {
                     sdf = max(sdf, inner - r);
                     fillDistance = saturate((r - inner) / max(0.01, radius - inner));

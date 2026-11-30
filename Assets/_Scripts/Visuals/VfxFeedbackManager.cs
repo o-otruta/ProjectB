@@ -773,11 +773,12 @@ namespace ProjectB.Visuals
 
         private void OnBossSpawned(BossSpawnedEvent evt)
         {
-            audioManager?.PlaySfx(SfxType.BossSpawn, volumeScale: evt.IsMiniBoss ? 0.75f : 1.0f, randomizePitch: false);
             if (!evt.IsMiniBoss)
             {
                 audioManager?.PlayMusic(MusicType.Boss);
+                if (evt.Boss != null) return;
             }
+            audioManager?.PlaySfx(SfxType.BossSpawn, volumeScale: evt.IsMiniBoss ? 0.75f : 1.0f, randomizePitch: false);
             cameraController?.Shake(evt.IsMiniBoss ? 0.22f : 0.42f, evt.IsMiniBoss ? 0.2f : 0.35f);
         }
 

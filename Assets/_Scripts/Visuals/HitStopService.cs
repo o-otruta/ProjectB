@@ -15,7 +15,9 @@ namespace ProjectB.Visuals
         private double nextAllowedAt;
         private double budgetUpdatedAt;
         private double budget;
-        private float previousScale;
+        private float gameplayScale = 1f;
+        private float scaleBeforeEffects = 1f;
+        private float slowMotionScale = 1f;
 
         public bool IsActive { get; private set; }
         public double TotalStoppedSeconds { get; private set; }
@@ -26,6 +28,7 @@ namespace ProjectB.Visuals
             this.game = game;
             budget = config.stopBurstBudget;
             budgetUpdatedAt = Time.unscaledTimeAsDouble;
+            game?.BindGameplayTime(this);
         }
 
         private bool IsPlaying => game == null || game.CurrentState == GameState.Playing;
@@ -40,34 +43,83 @@ namespace ProjectB.Visuals
             budget = Math.Min(config.stopBurstBudget, budget + (now - budgetUpdatedAt) * config.stopTimeFraction);
             budgetUpdatedAt = now;
             if (budget < seconds) return false;
-            previousScale = Time.timeScale;
-            Time.timeScale = 0f;
+            CaptureScaleBeforeEffects();
             startedAt = now;
             endsAt = now + seconds;
             nextAllowedAt = now + config.stopInterval;
             IsActive = true;
+            ApplyScale();
             return true;
         }
 
         public void Tick()
         {
-            if (IsActive && (!IsPlaying || Time.unscaledTimeAsDouble >= endsAt || Time.timeScale != 0f))
-                Finish(IsPlaying);
+            if (IsActive && Time.unscaledTimeAsDouble >= endsAt) Cancel();
         }
 
-        public void Cancel() => Finish(IsPlaying);
+        public void SetGameplayScale(float scale)
+        {
+            gameplayScale = Mathf.Max(0.01f, scale);
+            scaleBeforeEffects = gameplayScale;
+            ApplyScale();
+        }
 
-        public void Dispose() => Finish(IsPlaying);
+        public void SetSlowMotion(float multiplier)
+        {
+            float next = Mathf.Clamp(multiplier, 0.01f, 1f);
+            if (next == slowMotionScale) return;
+            CaptureScaleBeforeEffects();
+            slowMotionScale = next;
+            ApplyScale();
+        }
 
-        private void Finish(bool restore)
+        internal void GameStateChanged()
+        {
+            if (!IsPlaying) FinishStop();
+            scaleBeforeEffects = gameplayScale;
+            ApplyScale();
+        }
+
+        internal void ResetForSceneExit()
+        {
+            FinishStop();
+            slowMotionScale = gameplayScale = scaleBeforeEffects = 1f;
+            Time.timeScale = 1f;
+        }
+
+        public void Cancel()
+        {
+            if (!IsActive) return;
+            FinishStop();
+            ApplyScale();
+        }
+
+        public void Dispose()
+        {
+            if (!IsActive && slowMotionScale == 1f) return;
+            FinishStop();
+            slowMotionScale = 1f;
+            ApplyScale();
+        }
+
+        private void CaptureScaleBeforeEffects()
+        {
+            if (!IsActive && slowMotionScale == 1f && IsPlaying)
+                scaleBeforeEffects = Time.timeScale;
+        }
+
+        private void ApplyScale()
+        {
+            Time.timeScale = IsPlaying && !IsActive ? scaleBeforeEffects * slowMotionScale : 0f;
+        }
+
+        private void FinishStop()
         {
             if (!IsActive) return;
             IsActive = false;
             double elapsed = Math.Max(0d, Time.unscaledTimeAsDouble - startedAt);
             TotalStoppedSeconds += elapsed;
             budget -= elapsed;
-            // A modal or another owner may already have taken control of timeScale.
-            if (restore && Time.timeScale == 0f) Time.timeScale = previousScale;
         }
     }
 }

@@ -38,6 +38,32 @@ namespace ProjectB.Enemies
         private bool hasGlowEmission;
 
         public BossRig Rig => rig;
+        private CapsuleCollider encounterBody;
+        public event Action<BossBase> EncounterEnded;
+
+        public Bounds EncounterBounds
+        {
+            get
+            {
+                if (encounterBody == null) TryGetComponent(out encounterBody);
+                if (encounterBody == null) return new Bounds(transform.position, Vector3.zero);
+
+                Vector3 scale = transform.lossyScale;
+                float diameter = encounterBody.radius * 2f * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+                float height = Mathf.Max(diameter, encounterBody.height * Mathf.Abs(scale.y));
+                return new Bounds(transform.TransformPoint(encounterBody.center), new Vector3(diameter, height, diameter));
+            }
+        }
+
+        private void OnDisable() => EncounterEnded?.Invoke(this);
+
+        protected override void OnBeforeDeathBroadcast() => EncounterEnded?.Invoke(this);
+
+        public override void Despawn()
+        {
+            if (!IsDead) EncounterEnded?.Invoke(this);
+            base.Despawn();
+        }
 
         public int TimedEnrageLevel => timedEnrageLevel;
         public bool IsTimedEnraged => timedEnrageLevel > 0;
@@ -93,7 +119,7 @@ namespace ProjectB.Enemies
                 displayName = Loc.Get("ui.hud.boss", "Boss");
             }
 
-            eventBus?.Publish(new BossSpawnedEvent(BossId, displayName, currentHp, maxHp, isMiniBoss));
+            eventBus?.Publish(new BossSpawnedEvent(BossId, displayName, currentHp, maxHp, isMiniBoss, this));
 
             ResolveRig();
             rig?.ResetPose();

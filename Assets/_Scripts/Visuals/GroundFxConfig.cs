@@ -4,7 +4,7 @@ using UnityEngine;
 namespace ProjectB.Visuals
 {
     public enum GroundFxPalette { Arcane, Poison, Fire, Ice, Lightning, Gold, Earth, Danger, FrostDanger }
-    public enum GroundFxShape { Disk, Ring, Sector, Capsule }
+    public enum GroundFxShape { Disk, Ring, Sector, Capsule, CrackRing }
     public enum GroundFxMotion { Field, Puddle, Vortex, Outline, Telegraph, Wave, Impact, SoftPuddle }
 
     [Serializable]

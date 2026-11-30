@@ -3,6 +3,7 @@ using ProjectB.Data;
 using ProjectB.Data.Enemies;
 using ProjectB.Abilities;
 using ProjectB.LevelUp;
+using ProjectB.Enemies;
 
 namespace ProjectB.Core.Events
 {
@@ -129,14 +130,16 @@ namespace ProjectB.Core.Events
         public int CurrentHp;
         public int MaxHp;
         public bool IsMiniBoss;
+        public BossBase Boss;
 
-        public BossSpawnedEvent(string bossId, string displayName, int currentHp, int maxHp, bool isMiniBoss)
+        public BossSpawnedEvent(string bossId, string displayName, int currentHp, int maxHp, bool isMiniBoss, BossBase boss = null)
         {
             BossId = bossId;
             DisplayName = displayName;
             CurrentHp = currentHp;
             MaxHp = maxHp;
             IsMiniBoss = isMiniBoss;
+            Boss = boss;
         }
     }
 

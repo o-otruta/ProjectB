@@ -6,6 +6,7 @@ using VContainer;
 using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Data.Platform;
+using ProjectB.Enemies;
 using ProjectB.Player;
 
 namespace ProjectB.UI
@@ -15,7 +16,8 @@ namespace ProjectB.UI
         Secret = 0,
         ChallengeShrine = 1,
         VacuumMagnet = 2,
-        GoldGoblin = 3
+        GoldGoblin = 3,
+        Boss = 4
     }
 
     /// <summary>
@@ -67,7 +69,8 @@ namespace ProjectB.UI
 
         private static readonly string[] CachedDistanceLabels = BuildDistanceLabels(201);
         private static readonly Color SecretColor = new Color(0.82f, 0.36f, 1.0f, 1f);
-        private static readonly Color ShrineColor = new Color(1.0f, 0.22f, 0.30f, 1f);
+        // Violet of the idle shrine ring: red belongs to danger and the boss arrow (19.6.5).
+        private static readonly Color ShrineColor = new Color(0.68f, 0.32f, 1.0f, 1f);
         private static readonly Color MagnetColor = new Color(0.22f, 0.92f, 1.0f, 1f);
         private static readonly Color GoldGoblinColor = new Color(1.0f, 0.84f, 0.18f, 1f);
 
@@ -101,6 +104,7 @@ namespace ProjectB.UI
         private HeroHealth heroHealth;
         private CameraController cameraController;
         private Camera mainCamera;
+        internal BossBase BossTarget { get; set; }
         private RectTransform parentRect;
         private LayoutModeBinding layoutBinding;
         private LayoutMode activeLayoutMode = LayoutMode.Portrait;
@@ -145,6 +149,7 @@ namespace ProjectB.UI
         {
             return type switch
             {
+                CompassPoiType.Boss => UiTheme.Current.danger,
                 CompassPoiType.ChallengeShrine => ShrineColor,
                 CompassPoiType.VacuumMagnet => MagnetColor,
                 CompassPoiType.GoldGoblin => GoldGoblinColor,
@@ -156,6 +161,7 @@ namespace ProjectB.UI
         {
             return type switch
             {
+                CompassPoiType.Boss => 5,
                 CompassPoiType.GoldGoblin => 4,
                 CompassPoiType.ChallengeShrine => 3,
                 CompassPoiType.Secret => 2,
@@ -422,6 +428,15 @@ namespace ProjectB.UI
 
             Vector3 heroPos = heroHealth.transform.position;
             int candidateCount = 0;
+
+            if (BossTarget != null && !BossTarget.IsDead)
+            {
+                Bounds bounds = BossTarget.EncounterBounds;
+                Bounds visibilityBounds = cameraController != null ? cameraController.GetFramingBounds(BossTarget) : bounds;
+                if (!CameraController.TryGetBossViewport(cam, visibilityBounds, out _))
+                    TryAddCandidate(CompassPoiType.Boss, heroPos, bounds.center, float.PositiveInfinity,
+                        cam, canvasSize, ref candidateCount);
+            }
 
             // 1. Challenge Shrine (unactivated)
             if (arenaGenerator != null)

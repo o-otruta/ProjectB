@@ -712,7 +712,7 @@ namespace ProjectB.Enemies
 
                 float configLeash = waveConfig != null ? waveConfig.leashDistance : 35f;
                 float minSafeLeash = cameraController != null
-                    ? cameraController.CachedSpawnRadiusMax + (cameraConfig != null ? cameraConfig.leashMargin : cameraController.Config.leashMargin)
+                    ? cameraController.CachedLeashSpawnRadiusMax + (cameraConfig != null ? cameraConfig.leashMargin : cameraController.Config.leashMargin)
                     : 0f;
                 float leashDist = Mathf.Max(configLeash, minSafeLeash);
                 float leashDistSq = leashDist * leashDist;
@@ -723,7 +723,8 @@ namespace ProjectB.Enemies
                                         && TryGetHeroMoveDirection(out _);
                 Vector3 heroDir = Vector3.zero;
                 if (relocateTrailing) TryGetHeroMoveDirection(out heroDir);
-                float trailingDist = GetMaxOffscreenSpawnRadius() + (waveConfig != null ? waveConfig.trailingRelocateMargin : 3f);
+                float trailingDist = (cameraController != null ? cameraController.CachedLeashSpawnRadiusMax : GetMaxOffscreenSpawnRadius()) +
+                    (waveConfig != null ? waveConfig.trailingRelocateMargin : 3f);
                 float trailingDistSq = trailingDist * trailingDist;
                 float behindDot = waveConfig != null ? waveConfig.trailingBehindDot : -0.2f;
 
