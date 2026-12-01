@@ -24,8 +24,8 @@ MonoBehaviour:
   position: {x: -169.70564, y: -169.70561}
   prerequisiteIds: []
   minUnlockedStars: 0
-  shardCost: 1
-  coinCost: 150
+  shardCost: 2
+  coinCost: 300
   effects:
   - type: 6
     value: 25

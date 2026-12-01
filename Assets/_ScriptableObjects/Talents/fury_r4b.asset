@@ -25,7 +25,7 @@ MonoBehaviour:
   - fury_syn_blade_storm
   - fury_syn_ricochet_barrage
   minUnlockedStars: 0
-  shardCost: 5
+  shardCost: 10
   coinCost: 0
   effects:
   - type: 4

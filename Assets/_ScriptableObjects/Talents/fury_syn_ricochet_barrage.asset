@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: -392.1401, y: 603.8428}
   prerequisiteIds:
   - fury_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: ricochet_barrage

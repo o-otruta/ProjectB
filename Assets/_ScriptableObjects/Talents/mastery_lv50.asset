@@ -25,7 +25,7 @@ MonoBehaviour:
   prerequisiteIds:
   - mastery_lv20
   minUnlockedStars: 28
-  shardCost: 20
+  shardCost: 40
   coinCost: 0
   effects:
   - type: 21

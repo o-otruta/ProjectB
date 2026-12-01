@@ -24,7 +24,7 @@ MonoBehaviour:
   prerequisiteIds:
   - fury_syn_toxic_inferno
   - fury_syn_dragon_lord
-  shardCost: 4
+  shardCost: 8
   coinCost: 0
   effects:
   - type: 3

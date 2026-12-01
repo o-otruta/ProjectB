@@ -240,24 +240,24 @@
 ### 4.3 Радиальное Дерево Созвездий (`Constellation Talent Tree`)
 `TalentTreeManager` (`IAbilitySlotBonusProvider` + `ISynergyUnlockProvider`), экран `ConstellationTreeUI`: звёздная карта от центрального Ядра во все стороны, свободное панорамирование пальцем с инерцией, pinch-zoom, кнопки `+` / `−` / `⌖`, нижняя шторка с описанием узла и кнопкой **UNLOCK**.
 
-**40 узлов (173 Осколка):** Ядро + 3 созвездия по 11 узлов + 3 «мостика» между созвездиями + 3 узла «Пути мастерства». Созвездия дают **3 активных + 3 пассивных слота** (ачивки — ещё 1+1, база 2+2, максимум 6+6). Симметрия узлов не обязательна.
+**40 узлов (346 Осколков):** Ядро + 3 созвездия по 11 узлов + 3 «мостика» между созвездиями + 3 узла «Пути мастерства». Созвездия дают **3 активных + 3 пассивных слота** (ачивки — ещё 1+1, база 2+2, максимум 6+6). Симметрия узлов не обязательна.
 
 | Созвездие | Узлы статов | Узлы синергий | Keystone |
 |---|---|---|---|
-| **Fury** (атака) | +6% Crit, +8% Damage, +10% Global Area, **+1 активный слот** (10 Осколков), +15% Boss Damage, +10% CDR | Toxic Inferno, Dragon Lord, Blade Storm, Ricochet Barrage | **Overclocked Arsenal** — +1 активный слот и бонус к перезарядке |
-| **Bastion** (защита) | +15 Armor, +25% Healing, +8% Max HP, **+1 пассивный слот** (10 Осколков), +0.1s i-frames, +25% Ultimate Recharge | Steam Blast, Thunderstorm, Aegis Phalanx, Shatter Nova | **Second Wind** — +1 активный слот; раз за забег переживает смертельный удар |
-| **Fortune** (удача) | +20% Coin Gain, +8% XP, +1 Free Reroll, **+1 пассивный слот** (10 Осколков), Barrel Respawn +2, Secret & Shrine (`+20%` шанс / `+30%` награда) | Overcharged Grid, Cataclysm Vortex, Solar Eclipse, Phantom Legion | **Collector's Greed** — +1 пассивный слот и монеты за кристаллы |
+| **Fury** (атака) | +6% Crit, +8% Damage, +10% Global Area, **+1 активный слот** (20 Осколков), +15% Boss Damage, +10% CDR | Toxic Inferno, Dragon Lord, Blade Storm, Ricochet Barrage | **Overclocked Arsenal** — +1 активный слот и бонус к перезарядке |
+| **Bastion** (защита) | +15 Armor, +25% Healing, +8% Max HP, **+1 пассивный слот** (20 Осколков), +0.1s i-frames, +25% Ultimate Recharge | Steam Blast, Thunderstorm, Aegis Phalanx, Shatter Nova | **Second Wind** — +1 активный слот; раз за забег переживает смертельный удар |
+| **Fortune** (удача) | +20% Coin Gain, +8% XP, +1 Free Reroll, **+1 пассивный слот** (20 Осколков), Barrel Respawn +2, Secret & Shrine (`+20%` шанс / `+30%` награда) | Overcharged Grid, Cataclysm Vortex, Solar Eclipse, Phantom Legion | **Collector's Greed** — +1 пассивный слот и монеты за кристаллы |
 
-- Цены: внутренний круг — 1 Осколок **или** 150 монет; далее 2 / 3 (синергии) Осколка; внешнее кольцо — по ценности эффекта: 3 (i-frames, бочки), 4 (Boss Damage, Ultimate, Secret & Shrine), 5 (CDR); узлы слотов — 10 Осколков; Keystone — 12 Осколков.
+- Цены: внутренний круг — 2 Осколка **или** 300 монет; далее 4 / 6 (синергии) Осколков; внешнее кольцо — по ценности эффекта: 6 (i-frames, бочки), 8 (Boss Damage, Ultimate, Secret & Shrine), 10 (CDR); узлы слотов — 20 Осколков; Keystone — 24 Осколка.
 - Мостики: +6% Max HP, +4% Crit, +6% Move Speed. Мостик Bastion–Fortune стоит на «Пути мастерства» и открывается также от узла `mastery_lv10` (Lv 5).
 
 **Путь мастерства** (`TalentNodeType.Mastery`, эффект `AbilityMaxLevel` — берётся максимум, а не сумма; асимметричная ветка вниз от Ядра, между Bastion и Fortune):
 
 | Узел | Потолок | Цена | Доступ | Что открывает |
 |---|---:|---|---|---|
-| `mastery_lv10` — Mastery | Lv 5 | 2 Осколка **или** 300 монет | от Ядра | ранний потолок, без Overdrive |
-| `mastery_lv20` — Awakening | Lv 20 | 8 Осколков | через мостик Bastion–Fortune (минимум ~12 Осколков пути) | AWAKENED |
-| `mastery_lv50` — Mythic Ascension | Lv 50 | 20 Осколков | после Lv 20 **и** 28 открытых звёзд (`minUnlockedStars`) | MYTHIC Lv 30 / 40 / 50 (+25% урона за тир) |
+| `mastery_lv10` — Mastery | Lv 5 | 4 Осколка **или** 600 монет | от Ядра | ранний потолок, без Overdrive |
+| `mastery_lv20` — Awakening | Lv 20 | 16 Осколков | через мостик Bastion–Fortune (минимум ~24 Осколка пути) | AWAKENED |
+| `mastery_lv50` — Mythic Ascension | Lv 50 | 40 Осколков | после Lv 20 **и** 28 открытых звёзд (`minUnlockedStars`) | MYTHIC Lv 30 / 40 / 50 (+25% урона за тир) |
 
 - Без узлов потолок — Lv 3 для активных и пассивных способностей. Карточки-модификаторы способности на потолке уходят из пула LevelUp; карточки статов и оружия бесконечны, поэтому пул не пустеет. Последний доступный апгрейд помечается на карточке как `MAX`.
 

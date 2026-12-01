@@ -24,7 +24,7 @@ MonoBehaviour:
   prerequisiteIds:
   - bastion_syn_aegis_phalanx
   - bastion_syn_shatter_nova
-  shardCost: 4
+  shardCost: 8
   coinCost: 0
   effects:
   - type: 8

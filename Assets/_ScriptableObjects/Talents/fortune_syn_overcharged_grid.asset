@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: 326.873, y: -641.5248}
   prerequisiteIds:
   - fortune_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: overcharged_grid

@@ -26,7 +26,7 @@ MonoBehaviour:
   - fortune_r4a
   - fortune_r4b
   minUnlockedStars: 0
-  shardCost: 12
+  shardCost: 24
   coinCost: 0
   effects:
   - type: 14

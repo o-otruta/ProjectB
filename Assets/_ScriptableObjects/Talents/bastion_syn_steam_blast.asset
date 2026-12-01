@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: -719.01324, y: 37.681953}
   prerequisiteIds:
   - bastion_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: steam_blast

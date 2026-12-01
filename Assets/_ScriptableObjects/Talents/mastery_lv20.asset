@@ -24,7 +24,7 @@ MonoBehaviour:
   prerequisiteIds:
   - bridge_bastion_fortune
   minUnlockedStars: 0
-  shardCost: 8
+  shardCost: 16
   coinCost: 0
   effects:
   - type: 21

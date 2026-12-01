@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: -543.39087, y: -472.36255}
   prerequisiteIds:
   - bastion_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: aegis_phalanx

@@ -24,7 +24,7 @@ MonoBehaviour:
   prerequisiteIds:
   - fortune_r2
   - fury_r2
-  shardCost: 2
+  shardCost: 4
   coinCost: 0
   effects:
   - type: 1

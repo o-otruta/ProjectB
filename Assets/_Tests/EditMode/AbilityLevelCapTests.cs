@@ -344,7 +344,7 @@ namespace ProjectB.Tests.EditMode
             // Lv 5 is a cheap root star (also for coins), Lv 20 sits mid-tree, Lv 50 is the end-game star.
             Assert.AreEqual(0, lv10.prerequisiteIds.Count);
             Assert.Greater(lv10.coinCost, 0);
-            Assert.LessOrEqual(lv10.shardCost, 2);
+            Assert.LessOrEqual(lv10.shardCost, 4);
             Assert.Greater(lv20.shardCost, lv10.shardCost);
             Assert.Greater(lv50.shardCost, lv20.shardCost);
             Assert.Greater(lv50.minUnlockedStars, (tree.nodes.Count - 1) / 2, "Mythic Ascension needs most of the tree");

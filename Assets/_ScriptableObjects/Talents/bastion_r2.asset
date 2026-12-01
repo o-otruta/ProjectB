@@ -24,7 +24,7 @@ MonoBehaviour:
   prerequisiteIds:
   - bastion_r1a
   - bastion_r1b
-  shardCost: 2
+  shardCost: 4
   coinCost: 0
   effects:
   - type: 17

@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: -326.8733, y: -641.52466}
   prerequisiteIds:
   - bastion_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: shatter_nova

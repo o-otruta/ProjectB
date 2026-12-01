@@ -23,7 +23,7 @@ MonoBehaviour:
   position: {x: -502.29474, y: -290}
   prerequisiteIds:
   - bastion_r2
-  shardCost: 10
+  shardCost: 20
   coinCost: 0
   effects:
   - type: 14

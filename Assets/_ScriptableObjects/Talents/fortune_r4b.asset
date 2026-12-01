@@ -25,7 +25,7 @@ MonoBehaviour:
   prerequisiteIds:
   - fortune_syn_solar_eclipse
   - fortune_syn_phantom_legion
-  shardCost: 4
+  shardCost: 8
   coinCost: 0
   effects:
   - type: 12

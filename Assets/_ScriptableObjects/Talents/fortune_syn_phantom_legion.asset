@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: 719.0133, y: 37.6818}
   prerequisiteIds:
   - fortune_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: phantom_legion

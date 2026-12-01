@@ -25,7 +25,7 @@ MonoBehaviour:
   - fury_r4a
   - fury_r4b
   minUnlockedStars: 0
-  shardCost: 12
+  shardCost: 24
   coinCost: 0
   effects:
   - type: 13

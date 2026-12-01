@@ -25,7 +25,7 @@ MonoBehaviour:
   - fortune_syn_overcharged_grid
   - fortune_syn_cataclysm_vortex
   minUnlockedStars: 0
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects:
   - type: 11

@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: -680.7734, y: -234.409}
   prerequisiteIds:
   - bastion_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: thunder_storm

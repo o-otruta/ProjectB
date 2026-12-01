@@ -28,7 +28,7 @@ MonoBehaviour:
   position: {x: 680.7734, y: -234.40898}
   prerequisiteIds:
   - fortune_r2
-  shardCost: 3
+  shardCost: 6
   coinCost: 0
   effects: []
   synergyId: solar_eclipse

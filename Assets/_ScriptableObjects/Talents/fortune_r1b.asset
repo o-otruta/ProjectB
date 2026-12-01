@@ -23,8 +23,8 @@ MonoBehaviour:
   constellation: 3
   position: {x: 231.82217, y: -62.116627}
   prerequisiteIds: []
-  shardCost: 1
-  coinCost: 150
+  shardCost: 2
+  coinCost: 300
   effects:
   - type: 19
     value: 8
