@@ -931,10 +931,16 @@ namespace ProjectB.EditorScripts.UiKit
                 float t = i / (float)SAMPLE_RATE;
                 float f = Mathf.Lerp(190f, 120f, t / 0.2f);
                 phase += f / SAMPLE_RATE;
-                float square = Mathf.Sign(Mathf.Sin(2f * Mathf.PI * phase));
-                float env = Mathf.Clamp01(t * 300f) * Mathf.Clamp01((0.2f - t) * 25f);
-                float wobble = (t % 0.08f) < 0.05f ? 1f : 0.35f;
-                s[i] = square * env * wobble * 0.28f;
+                float p = 2f * Mathf.PI * phase;
+                float tone = (Mathf.Sin(p) + 0.26f * Mathf.Sin(3f * p) + 0.08f * Mathf.Sin(5f * p)) / 1.15f;
+                float attack = Mathf.Clamp01(t / 0.008f);
+                attack = 0.5f - 0.5f * Mathf.Cos(attack * Mathf.PI);
+                float release = Mathf.Clamp01((0.2f - t) / 0.045f);
+                release = 0.5f - 0.5f * Mathf.Cos(release * Mathf.PI);
+                float cycle = (t % 0.08f) / 0.08f;
+                float pulse = 0.5f + 0.5f * Mathf.Cos(2f * Mathf.PI * (cycle - 0.30f));
+                float wobble = 0.42f + 0.58f * pulse;
+                s[i] = tone * attack * release * wobble * 0.33f;
             }
             return s;
         }

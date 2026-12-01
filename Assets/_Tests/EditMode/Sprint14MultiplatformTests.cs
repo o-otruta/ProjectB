@@ -813,6 +813,40 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void ThemedButton_ClickDisablingButtonInOnClick_DoesNotTriggerErrorFeedback()
+        {
+            var go = Track(new GameObject("UnlockBtn", typeof(RectTransform), typeof(Image), typeof(Button), typeof(ThemedButton)));
+            var btn = go.GetComponent<Button>();
+            var themed = go.GetComponent<ThemedButton>();
+            int clicks = 0;
+            btn.onClick.AddListener(() =>
+            {
+                clicks++;
+                btn.interactable = false;
+                go.SetActive(false);
+            });
+
+            ExecuteEvents.Execute(go, new PointerEventData(null) { button = PointerEventData.InputButton.Left }, ExecuteEvents.pointerClickHandler);
+            Assert.AreEqual(1, clicks);
+            Assert.IsFalse(themed.LastClickTriggeredError);
+
+            go.SetActive(true);
+            ExecuteEvents.Execute(go, new PointerEventData(null) { button = PointerEventData.InputButton.Left }, ExecuteEvents.pointerClickHandler);
+            Assert.AreEqual(1, clicks);
+            Assert.IsTrue(themed.LastClickTriggeredError);
+
+            btn.interactable = true;
+            ExecuteEvents.Execute(go, new BaseEventData(null), ExecuteEvents.submitHandler);
+            Assert.AreEqual(2, clicks);
+            Assert.IsFalse(themed.LastClickTriggeredError);
+
+            go.SetActive(true);
+            ExecuteEvents.Execute(go, new BaseEventData(null), ExecuteEvents.submitHandler);
+            Assert.AreEqual(2, clicks);
+            Assert.IsTrue(themed.LastClickTriggeredError);
+        }
+
+        [Test]
         public void PauseMenuUI_CancelAndPauseAction_ClosesModalsAndTogglesPause()
         {
             var bus = new GameEventBus();

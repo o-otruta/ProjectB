@@ -44,6 +44,9 @@ namespace ProjectB.UI
         private bool hovered;
         private bool selected;
         private Vector3 restScale = Vector3.one;
+        private bool clickSubscribed;
+        private bool validClickPending;
+        private int validClickFrame = -1;
 
         public ButtonStyle Style => style;
         public Button Button => button != null ? button : (button = GetComponent<Button>());
@@ -52,6 +55,9 @@ namespace ProjectB.UI
         public Image Icon => icon;
         public bool IsHovered => hovered;
         public bool IsSelected => selected;
+        public bool LastClickTriggeredError { get; private set; }
+
+        public void SetSound(ButtonSound newSound) => sound = newSound;
 
         private float EffectiveHoverScale => inputConfig != null ? inputConfig.buttonHoverScale : hoverScale;
 
@@ -61,11 +67,13 @@ namespace ProjectB.UI
             rectTransform = transform as RectTransform;
             if (faceImage == null) faceImage = button.targetGraphic as Image;
             restScale = transform.localScale == Vector3.zero ? Vector3.one : transform.localScale;
+            SubscribeClick();
             ApplyTheme(UiTheme.Current);
         }
 
         private void OnEnable()
         {
+            SubscribeClick();
             if (Application.isPlaying)
             {
                 if (inputModeService == null) RootServices.TryResolve(out inputModeService);
@@ -81,6 +89,34 @@ namespace ProjectB.UI
             hovered = false;
             selected = false;
             transform.localScale = restScale;
+        }
+
+        private void OnDestroy()
+        {
+            UnsubscribeClick();
+        }
+
+        private void SubscribeClick()
+        {
+            if (clickSubscribed) return;
+            if (button == null) button = GetComponent<Button>();
+            if (button == null) return;
+            button.onClick.AddListener(HandleButtonClick);
+            clickSubscribed = true;
+        }
+
+        private void UnsubscribeClick()
+        {
+            if (!clickSubscribed || button == null) return;
+            button.onClick.RemoveListener(HandleButtonClick);
+            clickSubscribed = false;
+        }
+
+        private void HandleButtonClick()
+        {
+            if (!enabled) return;
+            validClickPending = true;
+            validClickFrame = Time.frameCount;
         }
 
         private void LateUpdate()
@@ -195,7 +231,11 @@ namespace ProjectB.UI
 
         public void OnPointerDown(PointerEventData eventData)
         {
-            if (!Button.interactable) return;
+            if (!Button.interactable)
+            {
+                validClickPending = false;
+                return;
+            }
             pressed = true;
             float s = UiTheme.Current.pressScale;
             UiTween.Kill(transform, complete: false);
@@ -260,6 +300,7 @@ namespace ProjectB.UI
 
         public void OnPointerClick(PointerEventData eventData)
         {
+            if (eventData != null && eventData.button != PointerEventData.InputButton.Left) return;
             PlayClickFeedback();
         }
 
@@ -270,8 +311,12 @@ namespace ProjectB.UI
 
         private void PlayClickFeedback()
         {
-            if (!Button.interactable)
+            bool wasValidClick = validClickPending && (!Application.isPlaying || validClickFrame == Time.frameCount);
+            validClickPending = false;
+
+            if (!wasValidClick && !Button.interactable)
             {
+                LastClickTriggeredError = errorFeedbackWhenDisabled;
                 if (errorFeedbackWhenDisabled)
                 {
                     UiAudio.Error();
@@ -280,6 +325,7 @@ namespace ProjectB.UI
                 return;
             }
 
+            LastClickTriggeredError = false;
             switch (sound)
             {
                 case ButtonSound.Click: UiAudio.Click(); break;

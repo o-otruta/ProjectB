@@ -140,8 +140,16 @@ namespace ProjectB.UI
             if (zoomOutButton != null) zoomOutButton.onClick.AddListener(() => panZoom?.ZoomOut());
             if (centerButton != null) centerButton.onClick.AddListener(() => panZoom?.CenterOnOrigin());
             if (closeDetailButton != null) closeDetailButton.onClick.AddListener(CloseDetail);
-            if (unlockButton != null) unlockButton.onClick.AddListener(() => TryUnlockSelected(false));
-            if (unlockCoinsButton != null) unlockCoinsButton.onClick.AddListener(() => TryUnlockSelected(true));
+            if (unlockButton != null)
+            {
+                unlockButton.onClick.AddListener(() => TryUnlockSelected(false));
+                if (unlockButton.TryGetComponent(out ThemedButton unlockThemed)) unlockThemed.SetSound(ButtonSound.None);
+            }
+            if (unlockCoinsButton != null)
+            {
+                unlockCoinsButton.onClick.AddListener(() => TryUnlockSelected(true));
+                if (unlockCoinsButton.TryGetComponent(out ThemedButton unlockCoinsThemed)) unlockCoinsThemed.SetSound(ButtonSound.None);
+            }
             if (backButton != null) backButton.onClick.AddListener(HandleBack);
         }
 
