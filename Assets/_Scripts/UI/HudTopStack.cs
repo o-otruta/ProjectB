@@ -4,10 +4,17 @@ using ProjectB.Data.Platform;
 
 namespace ProjectB.UI
 {
+    public enum HudStackChannel
+    {
+        CenterTop = 0,
+        RightRail = 1
+    }
+
     /// <summary>
     /// "Notification shade" for the top of the gameplay HUD: visible entries are stacked top-to-bottom in priority
     /// order (boss HP first, then wave events, then toasts); hidden entries take no space and the rest slide up.
-    /// Followers (e.g. the combo counter) sit right below the priority entry only, so events may overlap them.
+    /// In Landscape mode, entries can be routed to <see cref="HudStackChannel.RightRail"/> so only Boss HP stays
+    /// in the center-top column while Combo / WaveEvent / Achievement stack along the right edge.
     /// Zero-GC: one pass over a fixed array per frame, unscaled time so it also works under pause / Game Over.
     /// </summary>
     public sealed class HudTopStack : MonoBehaviour, ILayoutModeConsumer
@@ -21,24 +28,34 @@ namespace ProjectB.UI
             public GameObject content;
             [Tooltip("Optional: entry counts as hidden while this group is faded out (HUD under modals)")]
             public CanvasGroup visibilityGroup;
+            [Tooltip("Channel used in Landscape mode (Portrait always stacks in CenterTop).")]
+            public HudStackChannel landscapeChannel;
+            [Tooltip("When true, this entry is stacked only in Landscape (e.g. ComboHud leading the RightRail while Portrait uses priorityFollowers).")]
+            public bool landscapeOnly;
         }
 
         [SerializeField] private Entry[] entries = Array.Empty<Entry>();
         [Tooltip("Placed right below entries[0] when it is visible, otherwise at the top offset")]
         [SerializeField] private RectTransform[] priorityFollowers = Array.Empty<RectTransform>();
         [SerializeField] private float topOffset = -250f;
-        [SerializeField] private float landscapeTopOffset = -136f;
+        [SerializeField] private float landscapeTopOffset = -96f;
+        [SerializeField] private float landscapeRightTopOffset = -88f;
         [SerializeField, Min(0f)] private float spacing = 14f;
+        [SerializeField, Min(0f)] private float landscapeSpacing = 12f;
         [SerializeField, Min(0f)] private float slideSpeed = 14f;
 
         private bool[] wasVisible;
         private LayoutMode currentMode = LayoutMode.Portrait;
         private LayoutModeBinding layoutBinding;
+        private bool pendingSnap;
 
         public float TopOffset => topOffset;
         public float LandscapeTopOffset => landscapeTopOffset;
+        public float LandscapeRightTopOffset => landscapeRightTopOffset;
         public float ActiveTopOffset => currentMode == LayoutMode.Landscape ? landscapeTopOffset : topOffset;
         public float Spacing => spacing;
+        public float ActiveSpacing => currentMode == LayoutMode.Landscape && landscapeSpacing > 0f ? landscapeSpacing : spacing;
+        public LayoutMode CurrentMode => currentMode;
 
         private void OnEnable()
         {
@@ -58,12 +75,14 @@ namespace ProjectB.UI
         public void ApplyLayoutMode(LayoutMode mode)
         {
             currentMode = mode;
+            pendingSnap = true;
             Relayout(snap: true);
         }
 
         private void LateUpdate()
         {
-            Relayout(snap: false);
+            Relayout(snap: pendingSnap);
+            pendingSnap = false;
         }
 
         public static bool IsEntryVisible(in Entry e)
@@ -78,12 +97,46 @@ namespace ProjectB.UI
             if (wasVisible == null || wasVisible.Length != entries.Length) wasVisible = new bool[entries.Length];
 
             float t = snap ? 1f : 1f - Mathf.Exp(-slideSpeed * Time.unscaledDeltaTime);
-            float baseTop = ActiveTopOffset;
-            float cursor = baseTop;
+            float gap = ActiveSpacing;
+
+            if (currentMode == LayoutMode.Landscape)
+            {
+                float centerCursor = landscapeTopOffset;
+                float rightCursor = landscapeRightTopOffset;
+
+                for (int i = 0; i < entries.Length; i++)
+                {
+                    bool visible = IsEntryVisible(entries[i]);
+                    if (!visible)
+                    {
+                        wasVisible[i] = false;
+                        continue;
+                    }
+
+                    RectTransform slot = entries[i].slot;
+                    bool snapThis = snap || !wasVisible[i];
+                    ref float cursor = ref (entries[i].landscapeChannel == HudStackChannel.RightRail
+                        ? ref rightCursor
+                        : ref centerCursor);
+                    MoveY(slot, cursor, snapThis ? 1f : t);
+                    wasVisible[i] = true;
+                    cursor -= slot.rect.height + gap;
+                }
+                return;
+            }
+
+            float baseTop = topOffset;
+            float portraitCursor = baseTop;
             float followerY = baseTop;
 
             for (int i = 0; i < entries.Length; i++)
             {
+                if (entries[i].landscapeOnly)
+                {
+                    wasVisible[i] = false;
+                    continue;
+                }
+
                 bool visible = IsEntryVisible(entries[i]);
                 if (!visible)
                 {
@@ -94,11 +147,11 @@ namespace ProjectB.UI
                 RectTransform slot = entries[i].slot;
                 // A freshly shown entry appears in place; already visible ones slide to their new slot.
                 bool snapThis = snap || !wasVisible[i];
-                MoveY(slot, cursor, snapThis ? 1f : t);
+                MoveY(slot, portraitCursor, snapThis ? 1f : t);
                 wasVisible[i] = true;
 
-                cursor -= slot.rect.height + spacing;
-                if (i == 0) followerY = cursor;
+                portraitCursor -= slot.rect.height + gap;
+                if (i == 0) followerY = portraitCursor;
             }
 
             for (int i = 0; i < priorityFollowers.Length; i++)
@@ -121,6 +174,14 @@ namespace ProjectB.UI
             priorityFollowers = followers ?? Array.Empty<RectTransform>();
             topOffset = top;
             spacing = gap;
+            wasVisible = null;
+        }
+
+        public void EditorSetupLandscape(float centerTop, float rightTop, float gap)
+        {
+            landscapeTopOffset = centerTop;
+            landscapeRightTopOffset = rightTop;
+            landscapeSpacing = gap;
             wasVisible = null;
         }
     }

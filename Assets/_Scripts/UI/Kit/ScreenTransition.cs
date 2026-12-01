@@ -21,6 +21,12 @@ namespace ProjectB.UI
         private bool hasRestPosition;
 
         public CanvasGroup Group => group != null ? group : (group = GetComponent<CanvasGroup>());
+        public Vector2 SlideOffset => slideOffset;
+
+        public void SetSlideOffset(Vector2 offset)
+        {
+            slideOffset = offset;
+        }
 
         private void OnEnable()
         {

@@ -82,7 +82,7 @@ namespace ProjectB.Data.Platform
         {
             left = 220f,
             right = 200f,
-            top = 110f,
+            top = 184f,
             bottom = 90f
         };
 

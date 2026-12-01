@@ -4,11 +4,12 @@ using TMPro;
 using VContainer;
 using ProjectB.Core;
 using ProjectB.Core.Events;
+using ProjectB.Data.Platform;
 using ProjectB.Visuals;
 
 namespace ProjectB.UI
 {
-    public class BossHealthBarUI : MonoBehaviour
+    public class BossHealthBarUI : MonoBehaviour, ILayoutModeConsumer
     {
         [SerializeField] private GameObject barRoot;
         [SerializeField] private TextMeshProUGUI bossNameText;
@@ -35,6 +36,8 @@ namespace ProjectB.UI
         private long summarySum;
         private float summaryIdleTime;
         private float summaryPunch;
+        private LayoutMode currentLayoutMode = LayoutMode.Portrait;
+        private LayoutModeBinding layoutBinding;
 
         public long DamageSummaryValue => summarySum;
         public bool IsDamageSummaryVisible => damageSummaryText != null && damageSummaryText.enabled && summarySum > 0;
@@ -104,6 +107,39 @@ namespace ProjectB.UI
             tmp.text = "-0000000";
             tmp.enabled = false;
             damageSummaryText = tmp;
+            PositionDamageSummary();
+        }
+
+        public void ApplyLayoutMode(LayoutMode mode)
+        {
+            currentLayoutMode = mode;
+            PositionDamageSummary();
+        }
+
+        private void PositionDamageSummary()
+        {
+            if (damageSummaryText == null) return;
+            var rt = damageSummaryText.rectTransform;
+            if (currentLayoutMode == LayoutMode.Landscape)
+            {
+                rt.anchorMin = new Vector2(1f, 0.5f);
+                rt.anchorMax = new Vector2(1f, 0.5f);
+                rt.pivot = new Vector2(0f, 0.5f);
+                rt.anchoredPosition = new Vector2(14f, 0f);
+                rt.sizeDelta = new Vector2(190f, 46f);
+                damageSummaryText.alignment = TextAlignmentOptions.MidlineLeft;
+                damageSummaryText.fontSize = 30f;
+            }
+            else
+            {
+                rt.anchorMin = new Vector2(0f, 0f);
+                rt.anchorMax = new Vector2(1f, 0f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.anchoredPosition = new Vector2(0f, -6f);
+                rt.sizeDelta = new Vector2(-44f, 46f);
+                damageSummaryText.alignment = TextAlignmentOptions.Center;
+                damageSummaryText.fontSize = 36f;
+            }
         }
 
         /// <summary>Accumulates a positive HP drop of the tracked boss into the running sum.</summary>
@@ -190,11 +226,19 @@ namespace ProjectB.UI
 
         private void OnEnable()
         {
+            layoutBinding ??= new LayoutModeBinding(ApplyLayoutMode);
+            if (layoutBinding.Enable())
+            {
+                currentLayoutMode = layoutBinding.Service.Mode;
+            }
+            EnsureSummaryText();
+            PositionDamageSummary();
             Subscribe();
         }
 
         private void OnDisable()
         {
+            layoutBinding?.Disable();
             Unsubscribe();
         }
 

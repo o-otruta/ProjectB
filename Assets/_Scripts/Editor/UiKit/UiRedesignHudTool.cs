@@ -26,13 +26,19 @@ namespace ProjectB.EditorScripts.UiKit
 
         // Portrait top layout: row 1 = pause / timer / coins+kills, row 2 = XP bar, row 3 = wave track.
         public const float XP_TOP_Y = -132f;               // below the 96 px pause button
-        public const float TRACK_TOP_Y_PORTRAIT = -192f;   // relative to the screen top (WaveHud sits at -6)
-        public const float TRACK_TOP_Y_LANDSCAPE = -94f;   // landscape: right under the timer (XP lives top-left)
+        public const float TRACK_TOP_Y_PORTRAIT = -186f;   // relative to the screen top (WaveHud sits at -6 -> -180 inside)
+        public const float TRACK_TOP_Y_LANDSCAPE = -94f;   // landscape: inline right of the timer inside WaveHud
         public const float TIMER_HEIGHT = 80f;
         public const float TIMER_SCALE = 1.75f;
         public const float PILL_HEIGHT = 50f;
         public const float TOP_STACK_OFFSET = -266f;
-        public const float TOP_STACK_OFFSET_LANDSCAPE = -166f;
+        public const float TOP_STACK_OFFSET_LANDSCAPE = -96f;
+        public const float RIGHT_RAIL_TOP_OFFSET_LANDSCAPE = -88f;
+        public const float STACK_SPACING_LANDSCAPE = 12f;
+        public const float TOP_GRADIENT_ALPHA = 0.52f;
+        public const float TOP_GRADIENT_BLEED = 96f;
+        public const float TOP_GRADIENT_HEIGHT_PORTRAIT = 300f;
+        public const float TOP_GRADIENT_HEIGHT_LANDSCAPE = 152f;
 
         [MenuItem("ProjectB/UI/Redesign/Apply HUD (HP Under Hero, Wave Track)")]
         public static void ApplyMenu()
@@ -61,6 +67,7 @@ namespace ProjectB.EditorScripts.UiKit
             }
 
             RestyleSlotPrefab();
+            BuildTopGradientScrim(hud);
             RestyleHpBar(hud.Find("HpBar"));
             RestyleXpBar(hud.Find("XpBar"));
             BuildWaveTrack(hud.Find("WaveHud"));
@@ -75,9 +82,86 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 SetFloat(stack, "topOffset", TOP_STACK_OFFSET);
                 SetFloat(stack, "landscapeTopOffset", TOP_STACK_OFFSET_LANDSCAPE);
+                SetFloat(stack, "landscapeRightTopOffset", RIGHT_RAIL_TOP_OFFSET_LANDSCAPE);
+                SetFloat(stack, "landscapeSpacing", STACK_SPACING_LANDSCAPE);
                 EditorUtility.SetDirty(stack);
             }
             EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        /// <summary>
+        /// Updates only the top-bar widgets in <c>Gameplay.unity</c> (adds the top gradient scrim, removes pill
+        /// capsules from WaveTrack / CoinHud / KillsHud, tightens spacing, and aligns Landscape optical centerline
+        /// to Y = -51 px) without altering PauseButton, HpBar, AbilityHud, UltimateButton, or HudTopStack panels.
+        /// </summary>
+        public static void ApplyTopBarFrameless(Scene scene)
+        {
+            Transform hud = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "SafeAreaHUD") hud = t;
+                }
+            }
+            if (hud == null)
+            {
+                Debug.LogError("[UiRedesignHudTool] SafeAreaHUD not found.");
+                return;
+            }
+
+            BuildTopGradientScrim(hud);
+
+            Transform xp = hud.Find("XpBar");
+            if (xp != null && xp.TryGetComponent(out ResponsiveRect xpRr))
+            {
+                RectPreset landscape = xpRr.GetPreset(LayoutMode.Landscape);
+                landscape.captured = true;
+                landscape.anchoredPosition = new Vector2(242f, -34f);
+                landscape.sizeDelta = new Vector2(316f, 34f);
+                xpRr.SetPreset(LayoutMode.Landscape, landscape);
+                RectPreset portrait = xpRr.GetPreset(LayoutMode.Portrait);
+                if (portrait.captured) portrait.ApplyTo(Rt(xp));
+                EditorUtility.SetDirty(xpRr);
+            }
+
+            ApplyFramelessWaveHud(hud.Find("WaveHud"));
+            ApplyFramelessCounters(hud);
+
+            EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        // ------------------------------------------------------------------ top gradient scrim
+
+        private static void BuildTopGradientScrim(Transform hud)
+        {
+            Transform existing = hud.Find("TopGradientScrim");
+            GameObject go = existing != null ? existing.gameObject : Go("TopGradientScrim", hud);
+            go.transform.SetSiblingIndex(0);
+
+            if (go.TryGetComponent(out Canvas extraCanvas))
+            {
+                Object.DestroyImmediate(extraCanvas);
+            }
+
+            Image img = GetOrAdd<Image>(go);
+            img.sprite = Theme.solidSprite;
+            img.type = Image.Type.Simple;
+            img.material = null;
+            img.raycastTarget = false;
+            EditorUtility.SetDirty(img);
+
+            ThemedGraphic tg = GetOrAdd<ThemedGraphic>(go);
+            tg.Configure(UiColor.Background, TOP_GRADIENT_ALPHA, UiSprite.Solid);
+            EditorUtility.SetDirty(tg);
+
+            UiVerticalGradient grad = GetOrAdd<UiVerticalGradient>(go);
+            grad.Configure(1f, 0f, 1.5f, TOP_GRADIENT_BLEED, 4);
+            EditorUtility.SetDirty(grad);
+
+            Presets(Rt(go),
+                P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TOP_GRADIENT_BLEED), new Vector2(240f, TOP_GRADIENT_HEIGHT_PORTRAIT + TOP_GRADIENT_BLEED)),
+                P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TOP_GRADIENT_BLEED), new Vector2(240f, TOP_GRADIENT_HEIGHT_LANDSCAPE + TOP_GRADIENT_BLEED)));
         }
 
         // ------------------------------------------------------------------ HP under the hero
@@ -121,7 +205,7 @@ namespace ProjectB.EditorScripts.UiKit
             if (xp == null) return;
             Presets(Rt(xp),
                 P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(LEVEL_TAG_WIDTH * 0.5f, XP_TOP_Y), new Vector2(-48f - LEVEL_TAG_WIDTH, 38f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(124f + LEVEL_TAG_WIDTH, -46f), new Vector2(316f, 34f)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(242f, -34f), new Vector2(316f, 34f)));
 
             Transform old = xp.Find("LevelTag");
             if (old != null) Object.DestroyImmediate(old.gameObject);
@@ -157,24 +241,12 @@ namespace ProjectB.EditorScripts.UiKit
             Transform old = waveHud.Find("WaveTrack");
             if (old != null) Object.DestroyImmediate(old.gameObject);
 
-            var track = Img(waveHud, "WaveTrack", UiSprite.Pill, UiColor.SurfaceSunken, 0.98f, false, true);
-            // WaveHud is anchored 6 px below the top in Portrait and 8 px in Landscape.
-            Presets(Rt(track),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TRACK_TOP_Y_PORTRAIT + 6f), new Vector2(0f, 66f)),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TRACK_TOP_Y_LANDSCAPE + 8f), new Vector2(0f, 66f)));
-            var layout = track.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(22, 18, 4, 14);
-            layout.spacing = 6f;
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childControlWidth = false;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
-            track.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var track = Img(waveHud, "WaveTrack", UiSprite.None, UiColor.SurfaceSunken, 0f, false, true);
+            track.enabled = false;
+            track.material = null;
 
-            var caption = Txt(track.transform, "Caption", "WAVE", UiTextStyle.Micro, UiColor.TextPrimary, TextAlignmentOptions.MidlineLeft, true, 1.1f);
+            var caption = Txt(track.transform, "Caption", "WAVE", UiTextStyle.H2, UiColor.TextPrimary, TextAlignmentOptions.MidlineRight, true, 0.52f);
             caption.textWrappingMode = TextWrappingModes.NoWrap;
-            Rt(caption).sizeDelta = new Vector2(88f, 40f);
             caption.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.hud.wave_upper_prefix", true);
 
             var nodes = new Image[TRACK_NODES];
@@ -208,11 +280,107 @@ namespace ProjectB.EditorScripts.UiKit
 
             var ui = track.gameObject.AddComponent<WaveTrackUI>();
             ui.EditorSetup(nodes, labels, links, bossIcon);
+
+            ApplyFramelessWaveHud(waveHud);
+        }
+
+        private static void ApplyFramelessWaveHud(Transform waveHud)
+        {
+            if (waveHud == null) return;
+
+            Presets(Rt(waveHud),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(420f, 128f)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -15f), new Vector2(652f, 72f)));
+
+            Transform timer = waveHud.Find("TimerText");
+            if (timer != null)
+            {
+                GetOrAdd<ThemedText>(timer.gameObject).Configure(UiTextStyle.Number, TIMER_SCALE);
+                Presets(Rt(timer),
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(0f, TIMER_HEIGHT)),
+                    P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(206f, 72f)));
+            }
+
+            Transform track = waveHud.Find("WaveTrack");
+            if (track == null) return;
+
+            Presets(Rt(track),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TRACK_TOP_Y_PORTRAIT + 6f), new Vector2(0f, 56f)),
+                P(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -2f), new Vector2(0f, 56f)));
+
+            ThemedGraphic trackTg = GetOrAdd<ThemedGraphic>(track.gameObject);
+            trackTg.Configure(UiColor.SurfaceSunken, 0f, UiSprite.None);
+            EditorUtility.SetDirty(trackTg);
+
+            if (track.TryGetComponent(out Image trackImg))
+            {
+                trackImg.sprite = null;
+                trackImg.enabled = false;
+                trackImg.raycastTarget = false;
+                trackImg.material = null;
+                EditorUtility.SetDirty(trackImg);
+            }
+
+            HorizontalLayoutGroup layout = GetOrAdd<HorizontalLayoutGroup>(track.gameObject);
+            layout.padding = new RectOffset(0, 0, 0, 0);
+            layout.spacing = 6f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = false;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            EditorUtility.SetDirty(layout);
+
+            ContentSizeFitter csf = GetOrAdd<ContentSizeFitter>(track.gameObject);
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+            EditorUtility.SetDirty(csf);
+
+            Transform caption = track.Find("Caption");
+            if (caption != null)
+            {
+                ThemedText capTt = GetOrAdd<ThemedText>(caption.gameObject);
+                capTt.Configure(UiTextStyle.H2, 0.52f);
+                EditorUtility.SetDirty(capTt);
+
+                if (caption.TryGetComponent(out LayoutElement capLe))
+                {
+                    Object.DestroyImmediate(capLe);
+                }
+
+                Rt(caption).sizeDelta = new Vector2(80f, 40f);
+                if (caption.TryGetComponent(out TMP_Text capTmp))
+                {
+                    capTmp.alignment = TextAlignmentOptions.MidlineRight;
+                    capTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                    capTmp.enableAutoSizing = false;
+                    capTmp.fontSize = Theme.h2Size * 0.52f;
+                    capTmp.margin = new Vector4(0f, 0f, 4f, 5f);
+                    EditorUtility.SetDirty(capTmp);
+                }
+            }
+
+            for (int i = 1; i < TRACK_NODES; i++)
+            {
+                Transform node = track.Find($"Node_{i}");
+                if (node != null) EditorUtility.SetDirty(LE(node.gameObject, minW: NODE_SIZE, prefW: NODE_SIZE));
+
+                Transform link = track.Find($"Link_{i}");
+                if (link != null) EditorUtility.SetDirty(LE(link.gameObject, minW: 10f, prefW: 10f));
+            }
+
+            Transform bossNode = track.Find("BossNode");
+            if (bossNode != null)
+            {
+                EditorUtility.SetDirty(LE(bossNode.gameObject, minW: BOSS_NODE_SIZE, prefW: BOSS_NODE_SIZE));
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(Rt(track));
         }
 
         // ------------------------------------------------------------------ compact top row
 
-        /// <summary>Squircle pause button, timer, and opaque coin / kill pills.</summary>
+        /// <summary>Squircle pause button, timer, and frameless coin / kill counters.</summary>
         private static void CompactTopRow(Transform hud)
         {
             Transform pause = hud.Find("PauseButton");
@@ -238,44 +406,85 @@ namespace ProjectB.EditorScripts.UiKit
                 }
             }
 
-            Transform timer = hud.Find("WaveHud/TimerText");
-            if (timer != null)
-            {
-                GetOrAdd<ThemedText>(timer.gameObject).Configure(UiTextStyle.Number, TIMER_SCALE);
-                var rt = Rt(timer);
-                rt.anchoredPosition = new Vector2(0f, -6f);
-                rt.sizeDelta = new Vector2(0f, TIMER_HEIGHT);
-            }
+            ApplyFramelessWaveHud(hud.Find("WaveHud"));
+            ApplyFramelessCounters(hud);
+        }
 
+        private static void ApplyFramelessCounters(Transform hud)
+        {
             Transform coins = hud.Find("CoinHud");
             Transform kills = hud.Find("KillsHud");
             if (coins != null)
             {
-                Rt(coins).anchoredPosition = new Vector2(-24f, -12f);
-                Rt(coins).sizeDelta = new Vector2(184f, PILL_HEIGHT);
+                Presets(Rt(coins),
+                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -14f), new Vector2(196f, 42f)),
+                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-160f, -29f), new Vector2(168f, 44f)));
             }
             if (kills != null)
             {
-                Rt(kills).anchoredPosition = new Vector2(-24f, -12f - PILL_HEIGHT - 8f);
-                Rt(kills).sizeDelta = new Vector2(184f, PILL_HEIGHT);
+                Presets(Rt(kills),
+                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -60f), new Vector2(196f, 42f)),
+                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -29f), new Vector2(148f, 44f)));
             }
-            foreach (Transform pill in new[] { coins, kills })
+
+            foreach (Transform counter in new[] { coins, kills })
             {
-                if (pill == null) continue;
-                GetOrAdd<ThemedGraphic>(pill.gameObject).Configure(UiColor.SurfaceSunken, 0.98f, UiSprite.Pill);
-                if (pill.TryGetComponent(out HorizontalLayoutGroup hl))
+                if (counter == null) continue;
+
+                ThemedGraphic tg = GetOrAdd<ThemedGraphic>(counter.gameObject);
+                tg.Configure(UiColor.SurfaceSunken, 0f, UiSprite.None);
+                EditorUtility.SetDirty(tg);
+
+                if (counter.TryGetComponent(out Image img))
                 {
-                    hl.padding = new RectOffset(12, 18, 4, 10);
-                    hl.spacing = 8f;
+                    img.sprite = null;
+                    img.enabled = false;
+                    img.raycastTarget = false;
+                    img.material = null;
+                    EditorUtility.SetDirty(img);
                 }
-                Transform icon = pill.Find("Icon");
-                if (icon != null) LE(icon.gameObject, prefH: 32f, prefW: 32f);
-                Transform value = pill.Find("Value");
+
+                if (counter.TryGetComponent(out HorizontalLayoutGroup hl))
+                {
+                    hl.padding = new RectOffset(0, 0, 0, 0);
+                    hl.spacing = 8f;
+                    hl.childAlignment = TextAnchor.MiddleRight;
+                    hl.childControlWidth = true;
+                    hl.childControlHeight = true;
+                    hl.childForceExpandWidth = false;
+                    hl.childForceExpandHeight = false;
+                    EditorUtility.SetDirty(hl);
+                }
+
+                Transform icon = counter.Find("Icon");
+                if (icon != null)
+                {
+                    EditorUtility.SetDirty(LE(icon.gameObject, minW: 36f, prefW: 36f, flexW: -1f, minH: 36f, prefH: 36f, flexH: -1f));
+                }
+
+                Transform value = counter.Find("Value");
                 if (value != null)
                 {
-                    GetOrAdd<ThemedText>(value.gameObject).Configure(UiTextStyle.Number, 0.72f);
-                    GetOrAdd<ThemedGraphic>(value.gameObject).Configure(UiColor.TextPrimary);
+                    EditorUtility.SetDirty(LE(value.gameObject, minW: -1f, prefW: -1f, flexW: -1f, minH: -1f, prefH: -1f, flexH: -1f));
+
+                    ThemedText valTt = GetOrAdd<ThemedText>(value.gameObject);
+                    valTt.Configure(UiTextStyle.Number, 0.78f);
+                    EditorUtility.SetDirty(valTt);
+
+                    ThemedGraphic valTg = GetOrAdd<ThemedGraphic>(value.gameObject);
+                    valTg.Configure(UiColor.TextPrimary);
+                    EditorUtility.SetDirty(valTg);
+
+                    if (value.TryGetComponent(out TMP_Text valTmp))
+                    {
+                        valTmp.alignment = TextAlignmentOptions.MidlineRight;
+                        valTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                        valTmp.overflowMode = TextOverflowModes.Overflow;
+                        EditorUtility.SetDirty(valTmp);
+                    }
                 }
+
+                LayoutRebuilder.ForceRebuildLayoutImmediate(Rt(counter));
             }
         }
 
@@ -286,7 +495,7 @@ namespace ProjectB.EditorScripts.UiKit
             if (comboHud == null) return;
             Presets(Rt(comboHud),
                 P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, TOP_STACK_OFFSET), new Vector2(226f, 160f)),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, TOP_STACK_OFFSET_LANDSCAPE), new Vector2(226f, 160f)));
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, RIGHT_RAIL_TOP_OFFSET_LANDSCAPE), new Vector2(226f, 106f)));
 
             Transform content = comboHud.Find("Content");
             if (content == null) return;

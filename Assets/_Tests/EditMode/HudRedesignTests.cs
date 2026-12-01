@@ -6,6 +6,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using ProjectB.Data.Platform;
 using ProjectB.UI;
 
 namespace ProjectB.Tests.EditMode
@@ -115,7 +116,46 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void GameplayHud_CounterPillsAndUltimateTrack_AreTranslucent_SoTheyDoNotDistract()
+        public void UiVerticalGradient_FadesTopToZeroAtBottom_AndRespectsSolidTopPadding()
+        {
+            var go = new GameObject("TopScrim", typeof(RectTransform), typeof(Image), typeof(UiVerticalGradient));
+            created.Add(go);
+
+            var grad = go.GetComponent<UiVerticalGradient>();
+            grad.Configure(1f, 0f, 1.5f, 96f, 4);
+
+            const float yMin = -248f;
+            const float yMax = 0f;
+            Assert.AreEqual(1f, grad.EvaluateAlphaFactor(yMax, yMin, yMax), 0.001f);
+            Assert.AreEqual(1f, grad.EvaluateAlphaFactor(yMax - 96f, yMin, yMax), 0.001f);
+            float mid = grad.EvaluateAlphaFactor(-172f, yMin, yMax);
+            Assert.Greater(mid, 0f);
+            Assert.Less(mid, 1f);
+            Assert.AreEqual(0f, grad.EvaluateAlphaFactor(yMin, yMin, yMax), 0.001f);
+
+            using (var vh = new VertexHelper())
+            {
+                Color32 white = new Color32(255, 255, 255, 255);
+                vh.AddVert(new Vector3(-100f, yMin, 0f), white, new Vector4(0f, 0f, 0f, 0f));
+                vh.AddVert(new Vector3(-100f, yMax, 0f), white, new Vector4(0f, 1f, 0f, 0f));
+                vh.AddVert(new Vector3(100f, yMax, 0f), white, new Vector4(1f, 1f, 0f, 0f));
+                vh.AddVert(new Vector3(100f, yMin, 0f), white, new Vector4(1f, 0f, 0f, 0f));
+                vh.AddTriangle(0, 1, 2);
+                vh.AddTriangle(2, 3, 0);
+
+                grad.ModifyMesh(vh);
+
+                Assert.AreEqual(12, vh.currentVertCount, "4 fade strips + 1 solid band = 6 rows (12 vertices)");
+                UIVertex v = default;
+                vh.PopulateUIVertex(ref v, 0);
+                Assert.AreEqual(255, v.color.a, "top edge stays full alpha");
+                vh.PopulateUIVertex(ref v, vh.currentVertCount - 1);
+                Assert.AreEqual(0, v.color.a, "bottom edge fades cleanly to zero");
+            }
+        }
+
+        [Test]
+        public void GameplayHud_TopBarIsFrameless_OverTopGradientScrim_AndAlignedInLandscape()
         {
             Scene loaded = SceneManager.GetSceneByPath(GameplayPath);
             bool openedHere = !loaded.isLoaded;
@@ -132,21 +172,94 @@ namespace ProjectB.Tests.EditMode
                 }
                 Assert.IsNotNull(hud);
 
-                foreach (string path in new[] { "CoinHud", "KillsHud", "WaveHud/WaveTrack", "UltimateButton/RingTrack" })
+                // Top gradient scrim sits behind all HUD widgets, shares the HUD Canvas, and fades to zero.
+                Transform scrim = hud.Find("TopGradientScrim");
+                Assert.IsNotNull(scrim, "TopGradientScrim missing");
+                Assert.AreEqual(0, scrim.GetSiblingIndex(), "TopGradientScrim must stay at sibling 0 behind HUD controls");
+                Assert.IsNull(scrim.GetComponent<Canvas>(), "TopGradientScrim must share SafeAreaHUD's consolidated Canvas");
+                var scrimImg = scrim.GetComponent<Image>();
+                Assert.IsNotNull(scrimImg);
+                Assert.IsTrue(scrimImg.enabled);
+                Assert.IsFalse(scrimImg.raycastTarget);
+                var scrimThemed = scrim.GetComponent<ThemedGraphic>();
+                Assert.IsNotNull(scrimThemed);
+                float scrimAlpha = (float)GetPrivate(scrimThemed, "alpha");
+                Assert.GreaterOrEqual(scrimAlpha, 0.3f);
+                Assert.LessOrEqual(scrimAlpha, 0.65f);
+                var grad = scrim.GetComponent<UiVerticalGradient>();
+                Assert.IsNotNull(grad);
+                Assert.Greater(grad.TopAlpha, 0f);
+                Assert.AreEqual(0f, grad.BottomAlpha, 0.001f);
+                var scrimRr = scrim.GetComponent<ResponsiveRect>();
+                Assert.IsNotNull(scrimRr);
+                Assert.IsTrue(scrimRr.HasPreset(LayoutMode.Portrait));
+                Assert.IsTrue(scrimRr.HasPreset(LayoutMode.Landscape));
+
+                // Top-bar counters and wave track have no capsule backdrop.
+                foreach (string path in new[] { "CoinHud", "KillsHud", "WaveHud/WaveTrack" })
                 {
                     Transform t = hud.Find(path);
                     Assert.IsNotNull(t, path);
                     var themed = t.GetComponent<ThemedGraphic>();
                     Assert.IsNotNull(themed, $"{path} keeps its theme binding");
-                    float alpha = (float)GetPrivate(themed, "alpha");
-                    Assert.LessOrEqual(alpha, 0.6f, $"{path} backdrop must stay translucent over the arena");
-                    Assert.GreaterOrEqual(alpha, 0.3f, $"{path} backdrop still needs enough contrast for white text");
+                    Assert.AreEqual(0f, (float)GetPrivate(themed, "alpha"), 0.001f, $"{path} must be frameless (no pill)");
+                    var img = t.GetComponent<Image>();
+                    Assert.IsNotNull(img, path);
+                    Assert.IsFalse(img.enabled, $"{path} Image should be disabled when frameless");
+                    Assert.IsFalse(img.raycastTarget, $"{path} must not block raycasts");
+
+                    var hl = t.GetComponent<HorizontalLayoutGroup>();
+                    Assert.IsNotNull(hl, path);
+                    Assert.AreEqual(0, hl.padding.top, $"{path} top padding removed with pill");
+                    Assert.AreEqual(0, hl.padding.bottom, $"{path} bottom padding removed with pill");
                 }
+
+                // Coin/Kill values sit snugly beside icons without flexible spacer expansion.
+                foreach (string valuePath in new[] { "CoinHud/Value", "KillsHud/Value" })
+                {
+                    var le = hud.Find(valuePath).GetComponent<LayoutElement>();
+                    Assert.IsNotNull(le, valuePath);
+                    Assert.LessOrEqual(le.flexibleWidth, 0f, $"{valuePath} should stay snug beside its icon");
+                }
+
+                // Wave track caption uses outlined H2 style so it stays crisp over grass.
+                var captionTt = hud.Find("WaveHud/WaveTrack/Caption").GetComponent<ThemedText>();
+                Assert.IsNotNull(captionTt);
+                Assert.AreEqual(UiTextStyle.H2, captionTt.Style);
+
+                // Ultimate ring track remains translucent.
+                Transform ringTrack = hud.Find("UltimateButton/RingTrack");
+                Assert.IsNotNull(ringTrack, "UltimateButton/RingTrack");
+                var ringThemed = ringTrack.GetComponent<ThemedGraphic>();
+                Assert.IsNotNull(ringThemed);
+                float ringAlpha = (float)GetPrivate(ringThemed, "alpha");
+                Assert.LessOrEqual(ringAlpha, 0.6f);
+                Assert.GreaterOrEqual(ringAlpha, 0.3f);
+
+                // Landscape top-bar optical centers align closely around Y = -51 px.
+                const float targetOpticalY = -51f;
+                AssertLandscapeOpticalCenter(hud.Find("PauseButton"), 4.5f, targetOpticalY);
+                AssertLandscapeOpticalCenter(hud.Find("XpBar"), 0f, targetOpticalY);
+                AssertLandscapeOpticalCenter(hud.Find("WaveHud"), 0f, targetOpticalY);
+                AssertLandscapeOpticalCenter(hud.Find("CoinHud"), 0f, targetOpticalY);
+                AssertLandscapeOpticalCenter(hud.Find("KillsHud"), 0f, targetOpticalY);
             }
             finally
             {
                 if (openedHere) EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        private static void AssertLandscapeOpticalCenter(Transform t, float opticalOffsetY, float targetY)
+        {
+            Assert.IsNotNull(t);
+            var rr = t.GetComponent<ResponsiveRect>();
+            Assert.IsNotNull(rr, t.name);
+            RectPreset p = rr.GetPreset(LayoutMode.Landscape);
+            Assert.IsTrue(p.captured, $"{t.name} missing Landscape preset");
+            float rectCenterY = p.anchoredPosition.y + (0.5f - p.pivot.y) * p.sizeDelta.y;
+            float opticalCenterY = rectCenterY + opticalOffsetY;
+            Assert.That(opticalCenterY, Is.EqualTo(targetY).Within(3f), $"{t.name} Landscape optical center Y");
         }
     }
 }
