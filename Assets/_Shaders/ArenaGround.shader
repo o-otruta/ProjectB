@@ -101,7 +101,8 @@ Shader "ProjectB/ArenaGround"
             if (_GroundOcclusionRect.z > 0.0)
             {
                 float2 uv = (xz - _GroundOcclusionRect.xy) * _GroundOcclusionRect.zw;
-                half occ = SAMPLE_TEXTURE2D(_GroundOcclusion, sampler_GroundOcclusion, uv).r;
+                half inBounds = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+                half occ = lerp(1.0h, SAMPLE_TEXTURE2D(_GroundOcclusion, sampler_GroundOcclusion, saturate(uv)).r, inBounds);
                 col *= lerp(1.0h, occ, _OcclusionStrength);
             }
             return col;

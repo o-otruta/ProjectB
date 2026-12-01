@@ -30,6 +30,10 @@ MonoBehaviour:
   EnemyBlobShadowMaterial: {fileID: 2100000, guid: 97017250ee8741b18c05a5423f701cd4, type: 2}
   EnemyBlobRadiusMultiplier: 1.45
   EnemyBlobGroundOffset: 0.025
+  GroundOcclusionResolution: 512
+  GroundOcclusionDarkest: 0.55
+  GroundOcclusionInner: 0.45
+  GroundOcclusionOuter: 1.35
   ObstacleClearancePadding: 1
   DecorationPrefabs:
   - {fileID: 919132149155446097, guid: 462483952238ce544a35dc84bee3c054, type: 3}
@@ -61,3 +65,16 @@ MonoBehaviour:
   ShrineMinDistanceFromCenter: 18
   ShrineMaxDistanceFromCenter: 48
   WebGrassDensityMultiplier: 0.4
+  BorderSkirtWidth: 48
+  BorderRockPrefabs:
+  - {fileID: 4345711857564930160, guid: d7105f753e85cb547ab734073eff4e4e, type: 3}
+  - {fileID: 696824717336129043, guid: cce0335f14b2dbc4581eeef2db4b179b, type: 3}
+  BorderTreePrefabs:
+  - {fileID: 1219997083256680209, guid: 785874c69579ee44989d3c01d4ecf1fd, type: 3}
+  - {fileID: 8492293625350572105, guid: 0b0f120f90173ab43a8a32d893bcd66b, type: 3}
+  BorderMountainPrefabs:
+  - {fileID: 3321956911558106206, guid: 04e2d7335e2955a429540df487ba18af, type: 3}
+  - {fileID: 3095584560480207029, guid: a3f4f6391f9581b44ae4811169004f5b, type: 3}
+  BorderInnerSpacing: 4.2
+  BorderTreeSpacing: 5
+  BorderMountainSpacing: 11.5

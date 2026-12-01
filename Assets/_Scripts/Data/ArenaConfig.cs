@@ -144,5 +144,43 @@ namespace ProjectB.Data
             }
             return 1f;
         }
+
+        [Header("Arena Border (Perimeter Scenery)")]
+        [Min(0f)]
+        [Tooltip("Extra terrain skirt width beyond the playable arena edge on each side (m).")]
+        public float BorderSkirtWidth = 48f;
+
+        [Tooltip("Cliff and boulder prefabs placed along the immediate arena boundary and foothills.")]
+        public GameObject[] BorderRockPrefabs;
+
+        [Tooltip("Tall border tree prefabs forming the perimeter forest rings.")]
+        public GameObject[] BorderTreePrefabs;
+
+        [Tooltip("Mountain and ridge prefabs forming the outer alpine backdrop.")]
+        public GameObject[] BorderMountainPrefabs;
+
+        [Min(1f)]
+        public float BorderInnerSpacing = 4.2f;
+
+        [Min(1f)]
+        public float BorderTreeSpacing = 5.0f;
+
+        [Min(2f)]
+        public float BorderMountainSpacing = 11.5f;
+
+        public bool HasBorderPrefabs()
+        {
+            return HasAnyPrefab(BorderRockPrefabs) || HasAnyPrefab(BorderTreePrefabs) || HasAnyPrefab(BorderMountainPrefabs);
+        }
+
+        private static bool HasAnyPrefab(GameObject[] prefabs)
+        {
+            if (prefabs == null) return false;
+            for (int i = 0; i < prefabs.Length; i++)
+            {
+                if (prefabs[i] != null) return true;
+            }
+            return false;
+        }
     }
 }

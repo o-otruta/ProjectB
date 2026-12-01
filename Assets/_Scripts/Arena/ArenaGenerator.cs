@@ -24,6 +24,7 @@ namespace ProjectB.Arena
 
         private System.Random _rng;
         private ArenaDecorationRenderer _decorationRenderer;
+        private ArenaBorderRenderer _borderRenderer;
         private Material _fallbackFloorMaterial;
         private Material _fallbackWallMaterial;
 
@@ -61,6 +62,7 @@ namespace ProjectB.Arena
         public IReadOnlyList<GameObject> SpawnedObstacles => _spawnedObstacles;
         public ChallengeShrine ActiveShrine { get; private set; }
         public ArenaDecorationRenderer DecorationRenderer => _decorationRenderer;
+        public ArenaBorderRenderer BorderRenderer => _borderRenderer;
 
         [Inject]
         public void Construct(
@@ -173,6 +175,7 @@ namespace ProjectB.Arena
             BakeGroundOcclusion();
             GenerateDecorations();
             GenerateInteractables();
+            GenerateBorderScenery();
         }
 
         private void BakeGroundOcclusion()
@@ -206,6 +209,11 @@ namespace ProjectB.Arena
             if (_decorationRenderer != null)
             {
                 _decorationRenderer.Clear();
+            }
+
+            if (_borderRenderer != null)
+            {
+                _borderRenderer.Clear();
             }
 
             for (int i = transform.childCount - 1; i >= 0; i--)
@@ -257,8 +265,10 @@ namespace ProjectB.Arena
             floor.transform.SetParent(transform);
             floor.transform.position = Vector3.zero;
 
-            // A standard Unity Plane is 10x10 units. We scale it accordingly.
-            float scale = _config.ArenaSize / 10f;
+            // A standard Unity Plane is 10x10 units. We scale it accordingly (plus border skirt when border props are configured).
+            float skirt = _config.HasBorderPrefabs() ? Mathf.Max(0f, _config.BorderSkirtWidth) : 0f;
+            float floorSize = _config.ArenaSize + skirt * 2f;
+            float scale = floorSize / 10f;
             floor.transform.localScale = new Vector3(scale, 1f, scale);
 
             var renderer = floor.GetComponent<MeshRenderer>();
@@ -511,6 +521,25 @@ namespace ProjectB.Arena
                 _config.PropDecorationWeights,
                 propCount,
                 _rng);
+        }
+
+        private void GenerateBorderScenery()
+        {
+            if (_config == null || !_config.HasBorderPrefabs())
+            {
+                return;
+            }
+
+            if (_borderRenderer == null)
+            {
+                _borderRenderer = GetComponent<ArenaBorderRenderer>();
+                if (_borderRenderer == null)
+                {
+                    _borderRenderer = gameObject.AddComponent<ArenaBorderRenderer>();
+                }
+            }
+
+            _borderRenderer.Build(_config, new System.Random(CurrentSeed ^ 0x51A7B0D));
         }
 
         private void GenerateInteractables()
