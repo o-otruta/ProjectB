@@ -143,9 +143,9 @@
 | Тип | Класс | Кол-во | Примеры |
 |---|---|---|---|
 | Новая способность | `AbilityCardData` | 26 | «+Fireball», «+Chain Lightning» |
-| Улучшение способности | `AbilityModifierCardData` | 62 | «Chain Lightning: +6 Damage», «Spire: Wider Blast» |
+| Улучшение способности | `AbilityModifierCardData` | 62 | «Chain Lightning: +5 Damage», «Spire: Wider Blast»; `maxPicks` ограничивает число взятий за забег (обязателен для `Count` / `Cooldown`), карточка показывает счётчик «max 2/7» |
 | Пассивный бафф героя | `StatUpgradeCardData` | 3 | Global Damage, Max HP, Magnet Radius |
-| Улучшение оружия | `WeaponUpgradeCardData` | 3 | `Multishot` (+1 снаряд веером), `FireRate` (+20%), `Power` (+30% урона) |
+| Улучшение оружия | `WeaponUpgradeCardData` | 3 | `Multishot` (+1 снаряд веером), `FireRate` (+15%, max 10), `Power` (+25% урона) |
 
 Карточек синергий в пуле нет: синергии работают автоматически (см. 3.4), легаси `SynergyCardData` удалены.
 
@@ -228,13 +228,13 @@
 
 | Апгрейд | Эффект за уровень | Макс уровень | Базовая цена | Множитель |
 |---|---|---|---|---|
-| Hero HP | +10% | 20 | 80 | 1.22 |
-| Hero Damage | +8% | 20 | 100 | 1.26 |
-| Movement Speed | +5% | 15 | 120 | 1.26 |
+| Hero HP | +8% | 20 | 80 | 1.22 |
+| Hero Damage | +7% | 20 | 100 | 1.26 |
+| Movement Speed | +4% | 12 | 160 | 1.26 |
 | Magnet Radius | +15% | 10 | 80 | 1.24 |
-| XP Bonus | +10% | 10 | 160 | 1.28 |
-| Ability Damage | +8% | 20 | 120 | 1.26 |
-| Crit Damage | +0.1× | 10 | 120 | 1.25 |
+| XP Bonus | +8% | 10 | 160 | 1.28 |
+| Ability Damage | +7% | 20 | 120 | 1.26 |
+| Crit Damage | +0.08× | 10 | 120 | 1.25 |
 | Starting Level | +1 | 3 | 900 | 1.9 |
 
 ### 4.3 Радиальное Дерево Созвездий (`Constellation Talent Tree`)
@@ -245,7 +245,7 @@
 | Созвездие | Узлы статов | Узлы синергий | Keystone |
 |---|---|---|---|
 | **Fury** (атака) | +6% Crit, +8% Damage, +10% Global Area, **+1 активный слот** (10 Осколков), +15% Boss Damage, +10% CDR | Toxic Inferno, Dragon Lord, Blade Storm, Ricochet Barrage | **Overclocked Arsenal** — +1 активный слот и бонус к перезарядке |
-| **Bastion** (защита) | +15 Armor, +25% Healing, +8% Max HP, **+1 пассивный слот** (10 Осколков), +0.15s i-frames, +25% Ultimate Recharge | Steam Blast, Thunderstorm, Aegis Phalanx, Shatter Nova | **Second Wind** — +1 активный слот; раз за забег переживает смертельный удар |
+| **Bastion** (защита) | +15 Armor, +25% Healing, +8% Max HP, **+1 пассивный слот** (10 Осколков), +0.1s i-frames, +25% Ultimate Recharge | Steam Blast, Thunderstorm, Aegis Phalanx, Shatter Nova | **Second Wind** — +1 активный слот; раз за забег переживает смертельный удар |
 | **Fortune** (удача) | +20% Coin Gain, +8% XP, +1 Free Reroll, **+1 пассивный слот** (10 Осколков), Barrel Respawn +2, Secret & Shrine (`+20%` шанс / `+30%` награда) | Overcharged Grid, Cataclysm Vortex, Solar Eclipse, Phantom Legion | **Collector's Greed** — +1 пассивный слот и монеты за кристаллы |
 
 - Цены: внутренний круг — 1 Осколок **или** 150 монет; далее 2 / 3 (синергии) Осколка; внешнее кольцо — по ценности эффекта: 3 (i-frames, бочки), 4 (Boss Damage, Ultimate, Secret & Shrine), 5 (CDR); узлы слотов — 10 Осколков; Keystone — 12 Осколков.
@@ -322,7 +322,7 @@
 **Пассивные:**
 | Редкость | Способности |
 |---|---|
-| **Common** | Battle Fury (+15% урона), Iron Skin (+20 брони), Titan Heart (+2 HP/с) |
+| **Common** | Battle Fury (+12% урона), Iron Skin (+20 брони), Titan Heart (+2 HP/с) |
 | **Rare** | Swift Boots (+1.0 скорости), Area Tome (+12% площади), Chrono Tome (−10% перезарядки), Golden Idol (+25% монет) 🔒 |
 | **Epic** | Sniper Lens (`CriticalLens`, +12% крита) 🔒, Vampiric Fang (+2 HP за каждые 8 убийств) 🔒 |
 

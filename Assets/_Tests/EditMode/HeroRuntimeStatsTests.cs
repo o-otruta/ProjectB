@@ -39,22 +39,22 @@ namespace ProjectB.Tests.EditMode
             var saveManager = new SaveManager();
             try
             {
-                // hero_damage: +8%/lvl -> lvl 10 = +80% (1.8x)
-                // ability_damage: +8%/lvl -> lvl 5 = +40% (1.4x)
+                // hero_damage: +7%/lvl -> lvl 10 = +70% (1.7x)
+                // ability_damage: +7%/lvl -> lvl 5 = +35% (1.35x)
                 saveManager.SetMetaUpgradeLevel("hero_damage", 10, saveImmediately: false);
                 saveManager.SetMetaUpgradeLevel("ability_damage", 5, saveImmediately: false);
 
                 var meta = new MetaUpgradeManager(saveManager);
                 var stats = new HeroRuntimeStats(meta);
 
-                Assert.AreEqual(1.8f, stats.WeaponDamageMultiplier, 0.001f);
-                Assert.AreEqual(1.4f, stats.AbilityDamageMultiplier, 0.001f);
+                Assert.AreEqual(1.7f, stats.WeaponDamageMultiplier, 0.001f);
+                Assert.AreEqual(1.35f, stats.AbilityDamageMultiplier, 0.001f);
 
                 stats.AddGlobalDamagePercent(10f);
 
-                // 1.8 * 1.1 = 1.98, 1.4 * 1.1 = 1.54
-                Assert.AreEqual(1.98f, stats.WeaponDamageMultiplier, 0.001f);
-                Assert.AreEqual(1.54f, stats.AbilityDamageMultiplier, 0.001f);
+                // 1.7 * 1.1 = 1.87, 1.35 * 1.1 = 1.485
+                Assert.AreEqual(1.87f, stats.WeaponDamageMultiplier, 0.001f);
+                Assert.AreEqual(1.485f, stats.AbilityDamageMultiplier, 0.001f);
             }
             finally
             {
@@ -110,17 +110,17 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                // hero_hp: +10%/lvl -> lvl 5 = +50% (1.5x)
+                // hero_hp: +8%/lvl -> lvl 5 = +40% (1.4x)
                 saveManager.SetMetaUpgradeLevel("hero_hp", 5, saveImmediately: false);
                 var meta = new MetaUpgradeManager(saveManager);
                 var stats = new HeroRuntimeStats(meta);
                 stats.ApplyHeroPassive(knight, notify: false);
 
-                // 100 * 2.0 (Knight passive) * 1.5 (Meta HP) = 300
-                Assert.AreEqual(300, stats.GetMaxHp(knight.maxHp));
+                // 100 * 2.0 (Knight passive) * 1.4 (Meta HP) = 280
+                Assert.AreEqual(280, stats.GetMaxHp(knight.maxHp));
 
                 stats.AddMaxHp(25);
-                Assert.AreEqual(325, stats.GetMaxHp(knight.maxHp));
+                Assert.AreEqual(305, stats.GetMaxHp(knight.maxHp));
             }
             finally
             {

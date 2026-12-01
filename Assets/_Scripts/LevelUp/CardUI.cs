@@ -77,7 +77,8 @@ namespace ProjectB.LevelUp
             bool canWatchAd = true,
             string levelBadge = null,
             Color? levelBadgeColor = null,
-            Func<bool> isInputLockedCheck = null)
+            Func<bool> isInputLockedCheck = null,
+            string pickLimitLabel = null)
         {
             UiTheme theme = UiTheme.Current;
             currentData = data;
@@ -106,7 +107,7 @@ namespace ProjectB.LevelUp
             if (nameText != null) nameText.text = Loc.Name(data);
             if (descriptionText != null)
             {
-                string desc = Loc.Desc(data);
+                string desc = AppendPickLimit(Loc.Desc(data), pickLimitLabel);
                 descriptionText.text = rarityBand ? HighlightNumbers(desc, ColorUtility.ToHtmlStringRGB(theme.success)) : desc;
             }
 
@@ -325,6 +326,16 @@ namespace ProjectB.LevelUp
             string rarity = Loc.Get(RarityKeys[r], RarityFallbacks[r]).ToUpperInvariant();
             string category = FormatCardTag(card);
             return string.IsNullOrEmpty(category) ? rarity : rarity + " · " + category;
+        }
+
+        /// <summary>"Throws 1 more flask." + "max 2/5" → "Throws 1 more flask (max 2/5)."</summary>
+        public static string AppendPickLimit(string description, string pickLimitLabel)
+        {
+            if (string.IsNullOrEmpty(pickLimitLabel)) return description ?? string.Empty;
+            if (string.IsNullOrEmpty(description)) return pickLimitLabel;
+            return description.EndsWith(".")
+                ? description.Substring(0, description.Length - 1) + " (" + pickLimitLabel + ")."
+                : description + " (" + pickLimitLabel + ")";
         }
 
         /// <summary>

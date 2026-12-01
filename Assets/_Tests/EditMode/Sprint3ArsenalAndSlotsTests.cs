@@ -107,13 +107,13 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(isCritUpgraded);
             Assert.AreEqual(135, critDmgUpgraded);
 
-            // Permanent MetaUpgrade CritMultiplier (+0.1x/lvl) stacks onto BASE_CRIT_MULTIPLIER
+            // Permanent MetaUpgrade CritMultiplier (+0.08x/lvl) stacks onto BASE_CRIT_MULTIPLIER
             using (var metaSave = new SaveManager())
             {
                 metaSave.SetMetaUpgradeLevel("crit_multiplier", 3, saveImmediately: false);
                 var metaMgr = new MetaUpgradeManager(metaSave);
                 var metaStats = new HeroRuntimeStats(metaMgr);
-                Assert.AreEqual(1.4f, metaStats.CritMultiplier, 0.001f);
+                Assert.AreEqual(1.34f, metaStats.CritMultiplier, 0.001f);
             }
 
             // Coin multiplier scales HeroEconomy.AddCoin
@@ -701,7 +701,7 @@ namespace ProjectB.Tests.EditMode
             var critMultMod = AssetDatabase.LoadAssetAtPath<AbilityModifierCardData>("Assets/_ScriptableObjects/Cards/CriticalLensMod_Multiplier.asset");
             Assert.IsNotNull(critMultMod, "Missing CriticalLensMod_Multiplier");
             Assert.AreEqual(ModifierType.CritMultiplier, critMultMod.modifierType);
-            Assert.AreEqual(0.25f, critMultMod.value, 0.001f);
+            Assert.AreEqual(0.2f, critMultMod.value, 0.001f);
             Assert.IsNotNull(critMultMod.icon, "CriticalLensMod_Multiplier missing generated icon");
             Assert.Contains(critMultMod, critLensCard.unlockedModifiers);
         }

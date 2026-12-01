@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.StatPassiveAbilityData
   id: BattleFury
   abilityName: Battle Fury
-  description: Increases all weapon and ability damage by +15%.
+  description: Increases all weapon and ability damage by +12%.
   nameKey: ability.battle_fury.name
   descriptionKey: ability.battle_fury.desc
   icon: {fileID: 21300000, guid: 3cefdde3bf357054c93b01cfc52d7c72, type: 3}
@@ -25,5 +25,5 @@ MonoBehaviour:
   cooldownReductionBonus: 0
   moveSpeedBonus: 0
   effectType: 0
-  baseValue: 15
+  baseValue: 12
   killsPerTrigger: 8

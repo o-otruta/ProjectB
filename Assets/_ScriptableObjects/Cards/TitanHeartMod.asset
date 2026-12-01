@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: TitanHeartMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Titan Heart: +1.5 HP/s'
-  description: Increases health regeneration by +1.5 HP/s.
+  description: Increases health regeneration by +1.0 HP/s.
   nameKey: card.mod.titan_heart_mod.name
   descriptionKey: card.mod.titan_heart_mod.desc
   icon: {fileID: 21300000, guid: 0f4319ad4c056e44c87d74edc29e3483, type: 3}
@@ -21,7 +21,8 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: TitanHeart
   modifierType: 6
-  value: 1.5
+  value: 1
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
+  maxPicks: 12

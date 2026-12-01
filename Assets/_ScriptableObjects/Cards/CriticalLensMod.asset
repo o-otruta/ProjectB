@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CriticalLensMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Sniper Lens: +8% Crit Chance'
-  description: Increases Critical Hit Chance by +8%.
+  description: Increases Critical Hit Chance by +6%.
   nameKey: card.mod.critical_lens_mod.name
   descriptionKey: card.mod.critical_lens_mod.desc
   icon: {fileID: 21300000, guid: 5baf98600295afe4185533f0494fb23e, type: 3}
@@ -21,7 +21,7 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: CriticalLens
   modifierType: 1
-  value: 8
+  value: 6
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0

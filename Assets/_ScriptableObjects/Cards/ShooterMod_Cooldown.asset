@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ShooterMod_Cooldown
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Shooter: Rapid Fire'
-  description: Reduces fire cooldown by 0.18s.
+  description: Reduces fire cooldown by 0.15s.
   nameKey: card.mod.shooter_mod_cooldown.name
   descriptionKey: card.mod.shooter_mod_cooldown.desc
   icon: {fileID: 21300000, guid: 42521c357169362419aff03c8834c838, type: 3}
@@ -21,7 +21,8 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: Shooter
   modifierType: 4
-  value: 0.18
+  value: 0.15
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
+  maxPicks: 5

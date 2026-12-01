@@ -41,7 +41,10 @@ namespace ProjectB.LevelUp
                     ApplyAbilityCard(abilityCard, upgradeManager);
                     break;
                 case AbilityModifierCardData modifierCard:
-                    ApplyModifierCard(modifierCard);
+                    if (ApplyModifierCard(modifierCard))
+                    {
+                        upgradeManager?.RecordModifierPick(modifierCard);
+                    }
                     break;
                 case WeaponUpgradeCardData weaponCard:
                     ApplyWeaponUpgrade(weaponCard);
@@ -109,11 +112,11 @@ namespace ProjectB.LevelUp
             }
         }
 
-        private void ApplyModifierCard(AbilityModifierCardData card)
+        private bool ApplyModifierCard(AbilityModifierCardData card)
         {
             if (heroAbilities != null)
             {
-                heroAbilities.UpgradeAbility(
+                return heroAbilities.UpgradeAbility(
                     card.targetAbilityId,
                     card.modifierType,
                     card.value,
@@ -121,6 +124,7 @@ namespace ProjectB.LevelUp
                     card.secondaryModifierType,
                     card.secondaryValue);
             }
+            return false;
         }
     }
 }

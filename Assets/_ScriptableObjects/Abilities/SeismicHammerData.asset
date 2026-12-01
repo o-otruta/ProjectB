@@ -22,8 +22,8 @@ MonoBehaviour:
   type: 0
   rarity: 3
   unlockedByDefault: 0
-  baseDamage: 45
-  baseCooldown: 4
+  baseDamage: 58
+  baseCooldown: 3.6
   baseArea: 4.5
   targetLayer:
     serializedVersion: 2

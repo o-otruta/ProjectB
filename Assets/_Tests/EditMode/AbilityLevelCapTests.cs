@@ -204,6 +204,112 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void UpgradeManager_DropsModifierAtMaxPicks_KeepsUnlimitedModifier()
+        {
+            var ha = CreateHeroAbilities(new HeroRuntimeStats());
+            Assert.IsTrue(ha.AddAbility(MakePassive("IronSkin")));
+
+            var capped = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
+            capped.targetAbilityId = "IronSkin";
+            capped.modifierType = ModifierType.Damage;
+            capped.value = 1f;
+            capped.maxPicks = 1;
+            var unlimited = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
+            unlimited.targetAbilityId = "IronSkin";
+            unlimited.modifierType = ModifierType.Damage;
+            unlimited.value = 1f;
+
+            var applier = new UpgradeApplier(null, null, ha);
+            var mgr = Track(new GameObject("MaxPicksUpgradeManager")).AddComponent<UpgradeManager>();
+            mgr.cardPool = new List<CardData> { capped, unlimited };
+            mgr.Construct(null, null, null, ha, applier, null);
+            mgr.InitializeRunPool();
+            Assert.AreEqual(2, mgr.GetRandomCards(3).Count);
+
+            applier.ApplyCard(capped, mgr);
+            Assert.AreEqual(1, mgr.GetModifierPickCount(capped));
+            Assert.AreEqual(2, ha.GetAbilityLevel("IronSkin"));
+
+            var offered = mgr.GetRandomCards(3);
+            Assert.AreEqual(1, offered.Count);
+            Assert.AreSame(unlimited, offered[0], "A modifier at its maxPicks leaves the pool; unlimited ones stay");
+
+            mgr.InitializeRunPool();
+            Assert.AreEqual(0, mgr.GetModifierPickCount(capped), "Pick counts reset with the run pool");
+        }
+
+        [Test]
+        public void PickLimitLabel_CountsThisPick_AndSitsBeforeTheFinalPeriod()
+        {
+            var ha = CreateHeroAbilities(new HeroRuntimeStats());
+            Assert.IsTrue(ha.AddAbility(MakePassive("IronSkin")));
+
+            var capped = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
+            capped.targetAbilityId = "IronSkin";
+            capped.modifierType = ModifierType.Damage;
+            capped.value = 1f;
+            capped.maxPicks = 3;
+            var unlimited = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
+            unlimited.targetAbilityId = "IronSkin";
+
+            var applier = new UpgradeApplier(null, null, ha);
+            var mgr = Track(new GameObject("PickLimitUpgradeManager")).AddComponent<UpgradeManager>();
+            mgr.cardPool = new List<CardData> { capped, unlimited };
+            mgr.Construct(null, null, null, ha, applier, null);
+            mgr.InitializeRunPool();
+
+            Assert.AreEqual(Loc.Format("ui.card.pick_limit", 1, 3), CardSelectionUI.FormatPickLimit(capped, mgr),
+                "First offer shows the count after taking it");
+            applier.ApplyCard(capped, mgr);
+            Assert.AreEqual(Loc.Format("ui.card.pick_limit", 2, 3), CardSelectionUI.FormatPickLimit(capped, mgr));
+            Assert.IsNull(CardSelectionUI.FormatPickLimit(unlimited, mgr));
+            Assert.IsNull(CardSelectionUI.FormatPickLimit(capped, null));
+
+            Assert.AreEqual("Adds armor (max 2/3).", CardUI.AppendPickLimit("Adds armor.", "max 2/3"));
+            Assert.AreEqual("+1 disc (max 1/5)", CardUI.AppendPickLimit("+1 disc", "max 1/5"));
+            Assert.AreEqual("Adds armor.", CardUI.AppendPickLimit("Adds armor.", null));
+        }
+
+        [Test]
+        public void CardCatalog_EveryActiveAbility_KeepsAnUnlimitedModifier_AndCapsCountAndCooldown()
+        {
+            var catalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(catalog);
+
+            var abilityHasUnlimited = new Dictionary<string, bool>();
+            foreach (var card in catalog.cards)
+            {
+                if (card is AbilityCardData abilityCard && abilityCard.abilityData != null
+                    && abilityCard.abilityData.type == AbilityType.Active)
+                {
+                    abilityHasUnlimited[abilityCard.abilityData.id] = false;
+                }
+            }
+            Assert.Greater(abilityHasUnlimited.Count, 0);
+
+            foreach (var card in catalog.cards)
+            {
+                if (!(card is AbilityCardData abilityCard) || abilityCard.unlockedModifiers == null) continue;
+                foreach (var unlocked in abilityCard.unlockedModifiers)
+                {
+                    if (!(unlocked is AbilityModifierCardData mod)) continue;
+                    if (!abilityHasUnlimited.ContainsKey(mod.targetAbilityId)) continue;
+
+                    if (mod.modifierType == ModifierType.Count || mod.modifierType == ModifierType.Cooldown)
+                    {
+                        Assert.Greater(mod.maxPicks, 0, $"{mod.name}: count / cooldown modifiers need maxPicks");
+                    }
+                    if (mod.maxPicks == 0) abilityHasUnlimited[mod.targetAbilityId] = true;
+                }
+            }
+
+            foreach (var kv in abilityHasUnlimited)
+            {
+                Assert.IsTrue(kv.Value, $"{kv.Key} needs an unlimited modifier to reach Lv 30 under the Lv 50 star");
+            }
+        }
+
+        [Test]
         public void CardBadge_MarksLastUpgradeBeforeCap_AsMax()
         {
             var ha = CreateHeroAbilities(new HeroRuntimeStats());

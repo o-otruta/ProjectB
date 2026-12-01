@@ -17,6 +17,7 @@ namespace ProjectB.LevelUp
     {
         [SerializeField] private GameObject selectionPanel;
         [SerializeField] private CardUI[] cardSlots;
+        private UpgradeManager pickLimitSource;
         [SerializeField] private int freeCardsCount = 3;
 
         [Header("Reroll")]
@@ -422,6 +423,18 @@ namespace ProjectB.LevelUp
             OnRerollClicked();
         }
 
+        public void SetPickLimitSource(UpgradeManager source) => pickLimitSource = source;
+
+        /// <summary>
+        /// "max 2/7": how many times the card will have been taken this run after this pick, out of its limit.
+        /// Null for unlimited cards.
+        /// </summary>
+        public static string FormatPickLimit(CardData card, UpgradeManager source)
+        {
+            if (source == null || !source.TryGetPickLimit(card, out int picked, out int max)) return null;
+            return Loc.Format("ui.card.pick_limit", Mathf.Min(picked + 1, max), max);
+        }
+
         public static string FormatLevelBadge(CardData card, HeroAbilities heroAbilities, out Color badgeColor)
         {
             switch (card)
@@ -552,7 +565,8 @@ namespace ProjectB.LevelUp
                         canWatchAd,
                         badgeLabel,
                         badgeColor,
-                        cachedIsInputLockedCheck);
+                        cachedIsInputLockedCheck,
+                        FormatPickLimit(cardData, pickLimitSource));
                     GetLevelProgress(cardData, heroAbilities, out int current, out int next, out int cap);
                     cardSlots[i].SetLevelProgress(current, next, cap);
                 }

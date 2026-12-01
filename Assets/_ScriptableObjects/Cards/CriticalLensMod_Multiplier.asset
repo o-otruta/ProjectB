@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CriticalLensMod_Multiplier
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Sniper Lens: +0.25x Crit Damage'
-  description: Increases Critical Damage multiplier by +0.25x.
+  description: Increases Critical Damage multiplier by +0.2x.
   nameKey: card.mod.critical_lens_mod_multiplier.name
   descriptionKey: card.mod.critical_lens_mod_multiplier.desc
   icon: {fileID: 21300000, guid: edf920849b44b3348a0af905d1f908bc, type: 3}
@@ -21,7 +21,8 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: CriticalLens
   modifierType: 9
-  value: 0.25
+  value: 0.2
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
+  maxPicks: 8

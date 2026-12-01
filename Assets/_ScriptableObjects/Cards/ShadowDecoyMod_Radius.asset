@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ShadowDecoyMod_Radius
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Decoy: Dark Burst'
-  description: +0.8m explosion radius
+  description: +0.6m explosion radius
   nameKey: card.mod.shadow_decoy_mod_radius.name
   descriptionKey: card.mod.shadow_decoy_mod_radius.desc
   icon: {fileID: 21300000, guid: f420b8d8c5f9e6449bd121d403aac2c6, type: 3}
@@ -21,7 +21,8 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: ShadowDecoy
   modifierType: 3
-  value: 0.8
+  value: 0.6
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
+  maxPicks: 4

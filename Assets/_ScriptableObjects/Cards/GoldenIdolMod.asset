@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: GoldenIdolMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Golden Idol: +20% Coin Gain'
-  description: Increases coin gain by an extra +20%.
+  description: Increases coin gain by an extra +15%.
   nameKey: card.mod.golden_idol_mod.name
   descriptionKey: card.mod.golden_idol_mod.desc
   icon: {fileID: 21300000, guid: d8ba5175a1c39814496db9a11a8cc2b1, type: 3}
@@ -21,7 +21,8 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: GoldenIdol
   modifierType: 5
-  value: 20
+  value: 15
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
+  maxPicks: 8

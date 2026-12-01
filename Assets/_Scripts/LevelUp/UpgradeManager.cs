@@ -19,6 +19,7 @@ namespace ProjectB.LevelUp
         [System.NonSerialized] public List<CardData> cardPool; // Test override pool; production reads injected CardCatalog
         public List<SynergyData> synergies = new List<SynergyData>(); // Синергии способностей
         private List<CardData> dynamicPool = new List<CardData>(); // Пул добавленных модификаторов
+        private readonly Dictionary<CardData, int> modifierPickCounts = new Dictionary<CardData, int>();
 
         private CardCatalog cardCatalog;
         private RunRulesConfig runRulesConfig;
@@ -78,6 +79,7 @@ namespace ProjectB.LevelUp
             this.saveManager = saveManager;
             if (cardCatalog != null) this.cardCatalog = cardCatalog;
             if (runRulesConfig != null) this.runRulesConfig = runRulesConfig;
+            if (cardUI != null) cardUI.SetPickLimitSource(this);
         }
 
         private void Start()
@@ -106,9 +108,46 @@ namespace ProjectB.LevelUp
             }
         }
 
+        /// <summary>How many times a modifier card was picked this run (for <see cref="AbilityModifierCardData.maxPicks"/>).</summary>
+        public int GetModifierPickCount(CardData card)
+        {
+            return card != null && modifierPickCounts.TryGetValue(card, out int count) ? count : 0;
+        }
+
+        /// <summary>
+        /// Per-run pick limit of a card: modifier <see cref="AbilityModifierCardData.maxPicks"/> or weapon
+        /// <see cref="WeaponUpgradeCardData.maxStacks"/>. Returns false for unlimited cards.
+        /// </summary>
+        public bool TryGetPickLimit(CardData card, out int picked, out int max)
+        {
+            picked = 0;
+            max = 0;
+            switch (card)
+            {
+                case AbilityModifierCardData modifierCard when modifierCard.maxPicks > 0:
+                    picked = GetModifierPickCount(modifierCard);
+                    max = modifierCard.maxPicks;
+                    return true;
+                case WeaponUpgradeCardData weaponCard when weaponCard.maxStacks > 0:
+                    picked = heroCombat != null ? heroCombat.GetWeaponUpgradeStacks(weaponCard.upgradeType) : 0;
+                    max = weaponCard.maxStacks;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Called by <see cref="UpgradeApplier"/> after a modifier card actually upgraded its ability.</summary>
+        public void RecordModifierPick(AbilityModifierCardData card)
+        {
+            if (card == null) return;
+            modifierPickCounts[card] = GetModifierPickCount(card) + 1;
+        }
+
         public void InitializeRunPool()
         {
             dynamicPool.Clear();
+            modifierPickCounts.Clear();
             int baseFreeRerolls = runRulesConfig != null ? runRulesConfig.freeRerollsPerRun : RunRulesConfig.DEFAULT_FREE_REROLLS_PER_RUN;
             freeRerollsRemaining = Mathf.Max(0, baseFreeRerolls) + (runtimeStats != null ? runtimeStats.FreeRerollBonus : 0);
 
@@ -251,8 +290,9 @@ namespace ProjectB.LevelUp
             bool canAddPassive = heroAbilities == null || heroAbilities.CanAddPassive();
 
             // Filter out invalid, locked, already acquired, or slot-capped abilities and orphan modifiers.
-            // Modifiers of abilities at the run level cap (RunRulesConfig base 5, raised by the Constellation
-            // Path of Mastery to 10 / 20 / 50) leave the pool; stat and weapon cards keep it from running dry.
+            // Modifiers of abilities at the run level cap (RunRulesConfig base 3, raised by the Constellation
+            // Path of Mastery to 5 / 20 / 50) or at their own maxPicks leave the pool; stat and weapon cards
+            // keep it from running dry.
             // Reactive synergies auto-activate in HeroAbilities and never enter LevelUp cards.
             if (dynamicPool != null)
             {
@@ -283,6 +323,9 @@ namespace ProjectB.LevelUp
                             continue;
 
                         if (heroAbilities != null && heroAbilities.IsAbilityAtMaxLevel(modifierCard.targetAbilityId))
+                            continue;
+
+                        if (modifierCard.maxPicks > 0 && GetModifierPickCount(modifierCard) >= modifierCard.maxPicks)
                             continue;
                     }
                     else if (card is WeaponUpgradeCardData weaponCard)

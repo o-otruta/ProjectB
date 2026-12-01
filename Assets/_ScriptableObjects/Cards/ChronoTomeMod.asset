@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ChronoTomeMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Chrono Tome: +8% CDR'
-  description: Reduces active ability cooldowns by an extra 8%.
+  description: Reduces active ability cooldowns by an extra 6%.
   nameKey: card.mod.chrono_tome_mod.name
   descriptionKey: card.mod.chrono_tome_mod.desc
   icon: {fileID: 21300000, guid: b0de5b48b63168140bc1bc80c0f5c436, type: 3}
@@ -21,7 +21,7 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: ChronoTome
   modifierType: 4
-  value: 8
+  value: 6
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0

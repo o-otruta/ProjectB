@@ -22,7 +22,7 @@ MonoBehaviour:
   type: 0
   rarity: 2
   unlockedByDefault: 0
-  baseDamage: 9
+  baseDamage: 10
   baseCooldown: 3.2
   baseArea: 2.2
   targetLayer:

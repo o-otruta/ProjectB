@@ -21,5 +21,5 @@ MonoBehaviour:
   baseCost: 80
   costMultiplier: 1.22
   maxLevel: 20
-  effectPerLevel: 10
+  effectPerLevel: 8
   effectType: 0

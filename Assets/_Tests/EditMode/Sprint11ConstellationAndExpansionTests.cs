@@ -652,8 +652,8 @@ namespace ProjectB.Tests.EditMode
             applier.ApplyCard(powerCard, null);
             applier.ApplyCard(multiCard, null);
 
-            Assert.AreEqual(baseCooldown / 1.2f, controller.EffectiveAttackCooldown, 0.001f, "+20% attack speed");
-            Assert.AreEqual(baseDamage * 1.3f, controller.DamageMultiplier, 0.001f, "+30% damage");
+            Assert.AreEqual(baseCooldown / (1f + fireRateCard.value / 100f), controller.EffectiveAttackCooldown, 0.001f, "Fire Rate card attack speed");
+            Assert.AreEqual(baseDamage * (1f + powerCard.value / 100f), controller.DamageMultiplier, 0.001f, "Power card damage");
             Assert.AreEqual(2, controller.ProjectilesPerVolley);
             Assert.AreEqual(1, combat.GetWeaponUpgradeStacks(WeaponUpgradeType.Multishot));
 

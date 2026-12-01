@@ -25,3 +25,4 @@ MonoBehaviour:
   hasSecondaryModifier: 1
   secondaryModifierType: 3
   secondaryValue: 0.6
+  maxPicks: 7

@@ -284,8 +284,8 @@ namespace ProjectB.Tests.EditMode
         {
             using (var saveManager = new SaveManager())
             {
-                saveManager.SetMetaUpgradeLevel("hero_speed", 4, saveImmediately: false);   // +20% (1.2x)
-                saveManager.SetMetaUpgradeLevel("xp_bonus", 2, saveImmediately: false);     // +20% (1.2x)
+                saveManager.SetMetaUpgradeLevel("hero_speed", 4, saveImmediately: false);   // +16% (1.16x)
+                saveManager.SetMetaUpgradeLevel("xp_bonus", 2, saveImmediately: false);     // +16% (1.16x)
                 saveManager.SetMetaUpgradeLevel("magnet_radius", 2, saveImmediately: false);// +30% (1.3x)
 
                 var meta = new MetaUpgradeManager(saveManager);
@@ -298,9 +298,9 @@ namespace ProjectB.Tests.EditMode
                 ranger.passiveValue = 25f;
 
                 stats.ApplyHeroPassive(ranger, notify: false);
-                // 5.6 * 1.25 * 1.20 = 8.4
-                Assert.AreEqual(8.4f, stats.GetMoveSpeed(ranger.moveSpeed), 0.001f);
-                Assert.AreEqual(1.2f, stats.XpMultiplier, 0.001f);
+                // 5.6 * 1.25 * 1.16 = 8.12
+                Assert.AreEqual(8.12f, stats.GetMoveSpeed(ranger.moveSpeed), 0.001f);
+                Assert.AreEqual(1.16f, stats.XpMultiplier, 0.001f);
 
                 var necro = Track(ScriptableObject.CreateInstance<HeroData>());
                 necro.id = "necromancer";
@@ -309,10 +309,10 @@ namespace ProjectB.Tests.EditMode
                 necro.passiveValue = 35f;
 
                 stats.ApplyHeroPassive(necro, notify: false);
-                // Speed passive cleared: 5.0 * 1.20 = 6.0
-                Assert.AreEqual(6.0f, stats.GetMoveSpeed(necro.moveSpeed), 0.001f);
-                // XP: 1.2 * 1.35 = 1.62; Magnet: 3.0 * 1.35 * 1.30 = 5.265
-                Assert.AreEqual(1.62f, stats.XpMultiplier, 0.001f);
+                // Speed passive cleared: 5.0 * 1.16 = 5.8
+                Assert.AreEqual(5.8f, stats.GetMoveSpeed(necro.moveSpeed), 0.001f);
+                // XP: 1.16 * 1.35 = 1.566; Magnet: 3.0 * 1.35 * 1.30 = 5.265
+                Assert.AreEqual(1.566f, stats.XpMultiplier, 0.001f);
                 Assert.AreEqual(5.265f, stats.GetMagnetRadius(3.0f), 0.001f);
             }
         }

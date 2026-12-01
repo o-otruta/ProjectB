@@ -30,4 +30,4 @@ MonoBehaviour:
   turretPrefab: {fileID: 1808474423410271208, guid: 93a49a8633a5e6b46b010ed5b1a5e166, type: 3}
   turretLifetime: 5
   searchRadius: 8
-  dps: 15
+  dps: 22

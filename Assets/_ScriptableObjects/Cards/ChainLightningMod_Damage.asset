@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ChainLightningMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Chain Lightning: +6 Damage'
-  description: Increases lightning bolt damage by 6.
+  description: Increases lightning bolt damage by 5.
   nameKey: card.mod.chain_lightning_mod_damage.name
   descriptionKey: card.mod.chain_lightning_mod_damage.desc
   icon: {fileID: 21300000, guid: feea333eaca18ef43a8d0bb3715e19c0, type: 3}
@@ -21,7 +21,7 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: ChainLightning
   modifierType: 1
-  value: 6
+  value: 5
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
