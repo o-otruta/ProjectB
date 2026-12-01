@@ -36,7 +36,7 @@ namespace ProjectB.EditorScripts.UiKit
         public const float RIGHT_RAIL_TOP_OFFSET_LANDSCAPE = -88f;
         public const float STACK_SPACING_LANDSCAPE = 12f;
         public const float TOP_GRADIENT_ALPHA = 0.52f;
-        public const float TOP_GRADIENT_BLEED = 96f;
+        public const float TOP_GRADIENT_OVERBLEED = 4f;
         public const float TOP_GRADIENT_HEIGHT_PORTRAIT = 300f;
         public const float TOP_GRADIENT_HEIGHT_LANDSCAPE = 152f;
 
@@ -151,17 +151,21 @@ namespace ProjectB.EditorScripts.UiKit
             img.raycastTarget = false;
             EditorUtility.SetDirty(img);
 
+            UiVerticalGradient grad = GetOrAdd<UiVerticalGradient>(go);
+            grad.Configure(1f, 0f, 1.5f, 0f, 4);
+            EditorUtility.SetDirty(grad);
+
             ThemedGraphic tg = GetOrAdd<ThemedGraphic>(go);
             tg.Configure(UiColor.Background, TOP_GRADIENT_ALPHA, UiSprite.Solid);
             EditorUtility.SetDirty(tg);
 
-            UiVerticalGradient grad = GetOrAdd<UiVerticalGradient>(go);
-            grad.Configure(1f, 0f, 1.5f, TOP_GRADIENT_BLEED, 4);
-            EditorUtility.SetDirty(grad);
+            SafeAreaTopBleed bleed = GetOrAdd<SafeAreaTopBleed>(go);
+            bleed.Configure(true, true, true, TOP_GRADIENT_OVERBLEED, TOP_GRADIENT_HEIGHT_PORTRAIT);
+            EditorUtility.SetDirty(bleed);
 
             Presets(Rt(go),
-                P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TOP_GRADIENT_BLEED), new Vector2(240f, TOP_GRADIENT_HEIGHT_PORTRAIT + TOP_GRADIENT_BLEED)),
-                P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TOP_GRADIENT_BLEED), new Vector2(240f, TOP_GRADIENT_HEIGHT_LANDSCAPE + TOP_GRADIENT_BLEED)));
+                P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, TOP_GRADIENT_HEIGHT_PORTRAIT)),
+                P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, TOP_GRADIENT_HEIGHT_LANDSCAPE)));
         }
 
         // ------------------------------------------------------------------ HP under the hero

@@ -180,6 +180,7 @@ namespace ProjectB.Tests.EditMode
                 var scrimImg = scrim.GetComponent<Image>();
                 Assert.IsNotNull(scrimImg);
                 Assert.IsTrue(scrimImg.enabled);
+                Assert.AreEqual(Image.Type.Simple, scrimImg.type, "TopGradientScrim must stay Simple so UiVerticalGradient subdivides a quad");
                 Assert.IsFalse(scrimImg.raycastTarget);
                 var scrimThemed = scrim.GetComponent<ThemedGraphic>();
                 Assert.IsNotNull(scrimThemed);
@@ -190,6 +191,9 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(grad);
                 Assert.Greater(grad.TopAlpha, 0f);
                 Assert.AreEqual(0f, grad.BottomAlpha, 0.001f);
+                var bleed = scrim.GetComponent<SafeAreaTopBleed>();
+                Assert.IsNotNull(bleed, "SafeAreaTopBleed missing on TopGradientScrim");
+                Assert.IsTrue(bleed.BleedTop && bleed.BleedLeft && bleed.BleedRight);
                 var scrimRr = scrim.GetComponent<ResponsiveRect>();
                 Assert.IsNotNull(scrimRr);
                 Assert.IsTrue(scrimRr.HasPreset(LayoutMode.Portrait));
@@ -260,6 +264,132 @@ namespace ProjectB.Tests.EditMode
             float rectCenterY = p.anchoredPosition.y + (0.5f - p.pivot.y) * p.sizeDelta.y;
             float opticalCenterY = rectCenterY + opticalOffsetY;
             Assert.That(opticalCenterY, Is.EqualTo(targetY).Within(3f), $"{t.name} Landscape optical center Y");
+        }
+
+        [Test]
+        public void SafeAreaTopBleed_ExtendsScrimPastTallPortraitCutout_AndSyncsSolidTopPadding()
+        {
+            var outerGo = new GameObject("OuterCanvas", typeof(RectTransform));
+            created.Add(outerGo);
+            var outerRt = (RectTransform)outerGo.transform;
+            outerRt.sizeDelta = new Vector2(1080f, 2400f);
+
+            var safeGo = new GameObject("SafeAreaHUD", typeof(RectTransform));
+            safeGo.transform.SetParent(outerRt, false);
+            var safeRt = (RectTransform)safeGo.transform;
+            safeRt.anchorMin = new Vector2(0f, 60f / 2400f);
+            safeRt.anchorMax = new Vector2(1f, (2400f - 140f) / 2400f);
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+
+            var scrimGo = new GameObject("TopGradientScrim", typeof(RectTransform), typeof(Image), typeof(UiVerticalGradient), typeof(ResponsiveRect), typeof(SafeAreaTopBleed));
+            scrimGo.transform.SetParent(safeRt, false);
+            var scrimRt = (RectTransform)scrimGo.transform;
+
+            var grad = scrimGo.GetComponent<UiVerticalGradient>();
+            grad.Configure(1f, 0f, 1.5f, 0f, 4);
+
+            var rr = scrimGo.GetComponent<ResponsiveRect>();
+            rr.SetPreset(LayoutMode.Portrait, new RectPreset
+            {
+                captured = true,
+                anchorMin = new Vector2(0f, 1f),
+                anchorMax = new Vector2(1f, 1f),
+                pivot = new Vector2(0.5f, 1f),
+                anchoredPosition = Vector2.zero,
+                sizeDelta = new Vector2(0f, 300f)
+            });
+            rr.SetPreset(LayoutMode.Landscape, new RectPreset
+            {
+                captured = true,
+                anchorMin = new Vector2(0f, 1f),
+                anchorMax = new Vector2(1f, 1f),
+                pivot = new Vector2(0.5f, 1f),
+                anchoredPosition = Vector2.zero,
+                sizeDelta = new Vector2(0f, 152f)
+            });
+            rr.ApplyLayoutMode(LayoutMode.Portrait);
+
+            var bleed = scrimGo.GetComponent<SafeAreaTopBleed>();
+            bleed.Configure(true, true, true, 4f, 300f);
+            bleed.ApplyNow();
+
+            Assert.AreEqual(144f, scrimRt.offsetMax.y, 0.1f, "top edge extends past 140 px cutout + 4 px overbleed");
+            Assert.AreEqual(-300f, scrimRt.offsetMin.y, 0.1f, "bottom fade edge stays 300 px below safe top");
+            Assert.LessOrEqual(scrimRt.offsetMin.x, -4f);
+            Assert.GreaterOrEqual(scrimRt.offsetMax.x, 4f);
+            Assert.AreEqual(144f, grad.SolidTopPadding, 0.1f, "gradient keeps cutout band uniformly shaded");
+        }
+
+        [Test]
+        public void SafeAreaTopBleed_ExtendsAsymmetricLandscapeSideCutout_AndUsesLandscapeHeight()
+        {
+            var outerGo = new GameObject("OuterCanvas", typeof(RectTransform));
+            created.Add(outerGo);
+            var outerRt = (RectTransform)outerGo.transform;
+            outerRt.sizeDelta = new Vector2(2400f, 1080f);
+
+            var safeGo = new GameObject("SafeAreaHUD", typeof(RectTransform));
+            safeGo.transform.SetParent(outerRt, false);
+            var safeRt = (RectTransform)safeGo.transform;
+            safeRt.anchorMin = new Vector2(150f / 2400f, 40f / 1080f);
+            safeRt.anchorMax = Vector2.one;
+            safeRt.offsetMin = Vector2.zero;
+            safeRt.offsetMax = Vector2.zero;
+
+            var scrimGo = new GameObject("TopGradientScrim", typeof(RectTransform), typeof(Image), typeof(UiVerticalGradient), typeof(ResponsiveRect), typeof(SafeAreaTopBleed));
+            scrimGo.transform.SetParent(safeRt, false);
+            var scrimRt = (RectTransform)scrimGo.transform;
+
+            var grad = scrimGo.GetComponent<UiVerticalGradient>();
+            grad.Configure(1f, 0f, 1.5f, 0f, 4);
+
+            var rr = scrimGo.GetComponent<ResponsiveRect>();
+            rr.SetPreset(LayoutMode.Portrait, new RectPreset
+            {
+                captured = true,
+                anchorMin = new Vector2(0f, 1f),
+                anchorMax = new Vector2(1f, 1f),
+                pivot = new Vector2(0.5f, 1f),
+                anchoredPosition = Vector2.zero,
+                sizeDelta = new Vector2(0f, 300f)
+            });
+            rr.SetPreset(LayoutMode.Landscape, new RectPreset
+            {
+                captured = true,
+                anchorMin = new Vector2(0f, 1f),
+                anchorMax = new Vector2(1f, 1f),
+                pivot = new Vector2(0.5f, 1f),
+                anchoredPosition = Vector2.zero,
+                sizeDelta = new Vector2(0f, 152f)
+            });
+            rr.ApplyLayoutMode(LayoutMode.Landscape);
+
+            var bleed = scrimGo.GetComponent<SafeAreaTopBleed>();
+            bleed.Configure(true, true, true, 4f, 300f);
+            bleed.ApplyNow();
+
+            Assert.AreEqual(-154f, scrimRt.offsetMin.x, 0.1f, "left edge extends past 150 px landscape cutout + 4 px overbleed");
+            Assert.AreEqual(4f, scrimRt.offsetMax.x, 0.1f);
+            Assert.AreEqual(4f, scrimRt.offsetMax.y, 0.1f);
+            Assert.AreEqual(-152f, scrimRt.offsetMin.y, 0.1f, "landscape preset height preserved");
+            Assert.AreEqual(4f, grad.SolidTopPadding, 0.1f);
+        }
+
+        [Test]
+        public void ThemedGraphic_KeepsSimpleTypeForUiVerticalGradient_EvenWithBorderedSolidSprite()
+        {
+            UiTheme theme = UiTheme.Current;
+            Assert.IsNotNull(theme.solidSprite, "UiTheme.solidSprite expected in Resources/UiTheme");
+
+            var go = new GameObject("Scrim", typeof(RectTransform), typeof(Image), typeof(UiVerticalGradient), typeof(ThemedGraphic));
+            created.Add(go);
+
+            var img = go.GetComponent<Image>();
+            var tg = go.GetComponent<ThemedGraphic>();
+            tg.Configure(UiColor.Background, 0.52f, UiSprite.Solid);
+
+            Assert.AreEqual(Image.Type.Simple, img.type);
         }
     }
 }

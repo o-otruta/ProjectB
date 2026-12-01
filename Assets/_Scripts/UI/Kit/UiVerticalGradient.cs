@@ -37,6 +37,18 @@ namespace ProjectB.UI
             }
         }
 
+        public void SetSolidTopPadding(float solidTop)
+        {
+            float clamped = Mathf.Max(0f, solidTop);
+            if (Mathf.Abs(solidTopPadding - clamped) <= 0.01f) return;
+
+            solidTopPadding = clamped;
+            if (graphic != null)
+            {
+                graphic.SetVerticesDirty();
+            }
+        }
+
         public float EvaluateAlphaFactor(float y, float yMin, float yMax)
         {
             float fadeTopY = Mathf.Max(yMin, yMax - solidTopPadding);
@@ -82,6 +94,15 @@ namespace ProjectB.UI
             float yMax = vTL.position.y;
             float height = yMax - yMin;
             if (height <= 0.001f) return;
+
+            if (graphic is Image img && img.overrideSprite != null && img.overrideSprite.border.sqrMagnitude > 0f)
+            {
+                Vector4 inner = UnityEngine.Sprites.DataUtility.GetInnerUV(img.overrideSprite);
+                vBL.uv0 = new Vector4(inner.x, inner.y, vBL.uv0.z, vBL.uv0.w);
+                vTL.uv0 = new Vector4(inner.x, inner.w, vTL.uv0.z, vTL.uv0.w);
+                vTR.uv0 = new Vector4(inner.z, inner.w, vTR.uv0.z, vTR.uv0.w);
+                vBR.uv0 = new Vector4(inner.z, inner.y, vBR.uv0.z, vBR.uv0.w);
+            }
 
             float fadeTopY = Mathf.Max(yMin, yMax - solidTopPadding);
             bool hasSolidBand = solidTopPadding > 0.01f && fadeTopY > yMin + 0.01f && fadeTopY < yMax - 0.01f;

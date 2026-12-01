@@ -51,7 +51,10 @@ namespace ProjectB.UI
                     if (image.sprite != s) image.sprite = s;
                     if (image.type != Image.Type.Filled)
                     {
-                        Image.Type targetType = s.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+                        bool preferSimple = GetComponent<UiVerticalGradient>() != null;
+                        Image.Type targetType = (!preferSimple && s.border.sqrMagnitude > 0f)
+                            ? Image.Type.Sliced
+                            : Image.Type.Simple;
                         if (image.type != targetType) image.type = targetType;
                     }
                 }

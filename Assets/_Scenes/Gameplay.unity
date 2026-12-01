@@ -36639,6 +36639,7 @@ GameObject:
   - component: {fileID: 1555590238}
   - component: {fileID: 1555590237}
   - component: {fileID: 1555590236}
+  - component: {fileID: 1555590241}
   m_Layer: 5
   m_Name: TopGradientScrim
   m_TagString: Untagged
@@ -36662,8 +36663,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: 0, y: 96}
-  m_SizeDelta: {x: 240, y: 396}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 300}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &1555590236
 MonoBehaviour:
@@ -36682,15 +36683,15 @@ MonoBehaviour:
     anchorMin: {x: 0, y: 1}
     anchorMax: {x: 1, y: 1}
     pivot: {x: 0.5, y: 1}
-    anchoredPosition: {x: 0, y: 96}
-    sizeDelta: {x: 240, y: 396}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 300}
   landscape:
     captured: 1
     anchorMin: {x: 0, y: 1}
     anchorMax: {x: 1, y: 1}
     pivot: {x: 0.5, y: 1}
-    anchoredPosition: {x: 0, y: 96}
-    sizeDelta: {x: 240, y: 248}
+    anchoredPosition: {x: 0, y: 0}
+    sizeDelta: {x: 0, y: 152}
   appliedMode: 0
 --- !u!114 &1555590237
 MonoBehaviour:
@@ -36707,7 +36708,7 @@ MonoBehaviour:
   topAlpha: 1
   bottomAlpha: 0
   falloffExponent: 1.5
-  solidTopPadding: 96
+  solidTopPadding: 0
   segments: 4
 --- !u!114 &1555590238
 MonoBehaviour:
@@ -36745,7 +36746,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: 1ae4a5753bd47364caa5c8bf77735f3b, type: 3}
-  m_Type: 1
+  m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -36762,6 +36763,23 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1555590234}
   m_CullTransparentMesh: 1
+--- !u!114 &1555590241
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1555590234}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7b87248cb07471f4c866a80e1d713f2d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.SafeAreaTopBleed
+  bleedTop: 1
+  bleedLeft: 1
+  bleedRight: 1
+  extraBleed: 4
+  fallbackFadeHeight: 300
 --- !u!1 &1559838761
 GameObject:
   m_ObjectHideFlags: 0
