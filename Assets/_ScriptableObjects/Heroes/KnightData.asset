@@ -32,9 +32,9 @@ MonoBehaviour:
   startingWeapon: {fileID: 11400000, guid: 4fa926e9f08c2bc41bdbfa644351c788, type: 2}
   visualModelPrefab: {fileID: 4150742080916917785, guid: b206ccd16729d8048aa745a20e254c37, type: 3}
   passiveType: 1
-  passiveValue: 100
+  passiveValue: 50
   passiveName: Iron Will
-  passiveDescription: '+100% Max HP
+  passiveDescription: '+50% Max HP
 
     <b>Weapon:</b> Wind Cleave (14 dmg to all
     in a 2.6m arc ahead, 1.3/s)'

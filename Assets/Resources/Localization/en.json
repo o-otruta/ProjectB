@@ -389,7 +389,7 @@
   "ftue.upgrades_hint": "Upgrade your hero!",
   "hero.knight.desc": "Sturdy warrior cleaving foes ahead with wind-slash sweeps (14 dmg, 2.6m radius, 1.3/s) and protected by an impenetrable shield.",
   "hero.knight.name": "Knight",
-  "hero.knight.passive_desc": "+100% Max HP\n<b>Weapon:</b> Wind Cleave (14 dmg to all in a 2.6m arc ahead, 1.3/s)",
+  "hero.knight.passive_desc": "+50% Max HP\n<b>Weapon:</b> Wind Cleave (14 dmg to all in a 2.6m arc ahead, 1.3/s)",
   "hero.knight.passive_name": "Iron Will",
   "hero.knight.role": "Tank",
   "hero.knight.ult_desc": "Become invulnerable for 5 seconds and unleash a 4.5m shockwave dealing 40 damage and knocking enemies back.",
