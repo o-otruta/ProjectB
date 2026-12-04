@@ -25,11 +25,11 @@ MonoBehaviour:
   killShareCap: 0.2
   critImportanceBonus: 0.3
   killImportanceBonus: 0.15
-  fontPixelSize: 44
+  fontPixelSize: 30
   referenceShortSide: 1080
   minScale: 0.7
-  maxScale: 1.15
-  critScaleMultiplier: 1.15
+  maxScale: 1
+  critScaleMultiplier: 1.1
   heroDamageScale: 1.3
   minLifetime: 0.45
   maxLifetime: 0.8
@@ -47,7 +47,7 @@ MonoBehaviour:
   popInFraction: 0.2
   popStartScale: 0.7
   popPeakScale: 1.15
-  critPopPeakScale: 1.25
+  critPopPeakScale: 1.15
   popEndScale: 0.9
   fadeStartFraction: 0.55
   heroExclusionRadius: 1.7
