@@ -39,6 +39,8 @@ namespace ProjectB.Core
         private readonly Vector2[] frustumCornersXZ = new Vector2[4];
         private readonly Vector2[] frustumEdgeNormals = new Vector2[4];
         private readonly float[] frustumEdgeDists = new float[4];
+        private readonly float[] baseFrustumEdgeDists = new float[4];
+        private float baseFrustumMaxCorner;
 
         private float landscapeFovOverride;
 
@@ -70,13 +72,16 @@ namespace ProjectB.Core
         public float DistanceScale { get; private set; } = 1f;
         /// <summary>Camera offset from the hero actually used (base offset x <see cref="DistanceScale"/>).</summary>
         public Vector3 EffectiveOffset => offset * DistanceScale;
-        /// <summary>Meters the camera moved back from the base offset; linear fog distances add this to stay hero-relative.</summary>
+        /// <summary>
+        /// Meters the camera sits behind the base offset right now (lens back-off x run zoom x boss pullback);
+        /// linear fog distances add this to stay hero-relative. Negative while the run zoom holds the camera close.
+        /// </summary>
         public float FogDistanceBias
         {
             get
             {
                 if (!hasCachedFrustum) RefreshForAspect(ResolveCurrentAspect(), force: true);
-                return (DistanceScale - 1f) * offset.magnitude;
+                return (DistanceScale * CameraDistanceScale - 1f) * offset.magnitude;
             }
         }
         /// <summary>The gameplay camera, for systems outside the run scope (fog of lighting presets and mutators).</summary>
@@ -106,7 +111,9 @@ namespace ProjectB.Core
             CameraConfig cameraConfig = null,
             HitFeelConfig hitFeel = null,
             HitFeelOptions hitFeelOptions = null,
-            BossEncounterConfig bossEncounter = null)
+            BossEncounterConfig bossEncounter = null,
+            RunStatistics runStatistics = null,
+            ProjectB.Core.Events.GameEventBus eventBus = null)
         {
             if (target == null && hero != null)
             {
@@ -115,6 +122,7 @@ namespace ProjectB.Core
             this.hitFeel = hitFeel;
             this.hitFeelOptions = hitFeelOptions;
             encounterConfig = bossEncounter;
+            if (runStatistics != null) BindRunProgress(runStatistics, eventBus);
             BindServices(layoutModeService, cameraConfig);
         }
 
@@ -207,6 +215,8 @@ namespace ProjectB.Core
             UnsubscribeLayoutEvents();
         }
 
+        private void OnDestroy() => UnbindRunProgress();
+
         private void Start()
         {
             EnsureCameraCached();
@@ -231,9 +241,12 @@ namespace ProjectB.Core
 
             if (target == null) return;
 
+            if (!hasAppliedFogBias) TrackFogBias(); // fog was applied for the distance before this frame's dolly
             UpdateBossFraming(Time.unscaledDeltaTime);
+            UpdateRunZoom(Time.deltaTime);
             UpdateLead(Time.deltaTime);
-            Vector3 targetPosition = target.position + leadOffset + EffectiveOffset * (1f + currentPullback);
+            TrackFogBias();
+            Vector3 targetPosition = target.position + leadOffset + EffectiveOffset * CameraDistanceScale;
             if (smoothTime > 0f)
             {
                 transform.position = Vector3.SmoothDamp(transform.position, targetPosition, ref velocity, smoothTime);
@@ -281,7 +294,7 @@ namespace ProjectB.Core
             {
                 if (cam.orthographic)
                 {
-                    cam.orthographicSize = CalculateOrthoSize(aspect, cfg) * (1f + currentPullback);
+                    cam.orthographicSize = CalculateOrthoSize(aspect, cfg) * CameraDistanceScale;
                     DistanceScale = 1f;
                 }
                 else
@@ -311,23 +324,32 @@ namespace ProjectB.Core
                 orthoSize,
                 frustumCornersXZ,
                 frustumEdgeNormals,
-                frustumEdgeDists,
-                out float maxCornerRad,
+                baseFrustumEdgeDists,
+                out baseFrustumMaxCorner,
                 CachedFrameShift);
+            hasCachedFrustum = true;
+            ApplySpawnBounds();
+        }
 
-            float maxScale = 1f + MaxBossPullback;
-            float spawnScale = reserveBossSpawnBounds ? maxScale : 1f;
-            // A dolly along the optical axis scales the ground quad around the hero.
+        /// <summary>
+        /// Scales the full-framing ground quad to the reserved zoom: a dolly along the optical axis scales the quad
+        /// around the hero, so the run zoom (20.7) and the boss pullback are plain multipliers.
+        /// </summary>
+        private void ApplySpawnBounds()
+        {
+            if (!hasCachedFrustum) return;
+            CameraConfig cfg = ResolveConfig();
+            float maxScale = (1f + MaxBossPullback) * spawnRingZoom;
+            float spawnScale = (reserveBossSpawnBounds ? 1f + MaxBossPullback : 1f) * spawnRingZoom;
             // The look-ahead slides the view up to leadDistance off the hero; widen the hero-relative quad by it.
             float lead = cfg.leadDistance;
             for (int i = 0; i < frustumEdgeDists.Length; i++)
-                frustumEdgeDists[i] = frustumEdgeDists[i] * spawnScale + lead;
-            maxCornerRad += lead;
+                frustumEdgeDists[i] = baseFrustumEdgeDists[i] * spawnScale + lead;
+            float maxCornerRad = baseFrustumMaxCorner + lead;
             CachedFrustumMaxRadius = maxCornerRad * spawnScale;
             CachedSpawnRadiusMin = CachedFrustumMaxRadius + cfg.spawnMargin;
             CachedSpawnRadiusMax = CachedSpawnRadiusMin + cfg.spawnBandWidth;
             CachedLeashSpawnRadiusMax = maxCornerRad * maxScale + cfg.spawnMargin + cfg.spawnBandWidth;
-            hasCachedFrustum = true;
             FrustumCacheVersion++;
         }
 

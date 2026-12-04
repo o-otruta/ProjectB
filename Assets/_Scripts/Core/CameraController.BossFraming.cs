@@ -13,7 +13,7 @@ namespace ProjectB.Core
         private float currentPullback;
         private float pullbackVelocity;
 
-        private float MaxBossPullback => encounterConfig != null ? Mathf.Clamp(encounterConfig.maxPullback, 0f, 0.15f) : 0f;
+        private float MaxBossPullback => encounterConfig != null ? Mathf.Clamp(encounterConfig.maxPullback, 0f, BossEncounterConfig.PullbackCap) : 0f;
 
         internal void SetFramedBoss(BossBase boss)
         {
@@ -33,8 +33,10 @@ namespace ProjectB.Core
             if (framedBoss != null && !framedBoss.IsDead && cam != null)
             {
                 Bounds bounds = GetFramingBounds(framedBoss);
-                desired = RequiredPullback(cam, target.position, EffectiveOffset.magnitude, CachedAspect, bounds,
-                    CalculateOrthoSize(CachedAspect, ResolveConfig()), encounterConfig.viewportPadding, CachedFrameShift);
+                // Pullback multiplies the run-zoomed distance (20.7).
+                desired = RequiredPullback(cam, target.position, EffectiveOffset.magnitude * runZoomScale, CachedAspect, bounds,
+                    CalculateOrthoSize(CachedAspect, ResolveConfig()) * runZoomScale, encounterConfig.viewportPadding, CachedFrameShift);
+                desired = Mathf.Max(desired, encounterConfig.fightPullback);
                 if (introPullback) desired = Mathf.Max(desired, encounterConfig.introPullback);
             }
 
@@ -49,11 +51,7 @@ namespace ProjectB.Core
                 RefreshForAspect(CachedAspect, force: true);
             }
 
-            if (cam != null && cam.orthographic)
-            {
-                cam.orthographicSize = CalculateOrthoSize(CachedAspect, ResolveConfig()) * (1f + currentPullback);
-                ApplyFrameShift(cam, CachedFrameShift);
-            }
+            if (cam != null && cam.orthographic) ApplyOrthoSize();
         }
 
         internal Bounds GetFramingBounds(BossBase boss)

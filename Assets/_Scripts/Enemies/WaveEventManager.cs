@@ -1092,6 +1092,8 @@ namespace ProjectB.Enemies
             }
         }
 
+        private static float CurrentFogBias() => CameraController.Active != null ? CameraController.Active.FogDistanceBias : 0f;
+
         private void CaptureFogBaseIfNeeded()
         {
             if (hasCapturedFogBase) return;
@@ -1099,8 +1101,10 @@ namespace ProjectB.Enemies
             originalFogEnabled = RenderSettings.fog;
             originalFogMode = RenderSettings.fogMode;
             originalFogColor = RenderSettings.fogColor;
-            originalFogStartDistance = RenderSettings.fogStartDistance;
-            originalFogEndDistance = RenderSettings.fogEndDistance;
+            // Stored hero-relative: the camera dollies during the run (20.7), restore adds the bias of that moment.
+            float bias = CurrentFogBias();
+            originalFogStartDistance = RenderSettings.fogStartDistance - bias;
+            originalFogEndDistance = RenderSettings.fogEndDistance - bias;
             originalFogDensity = RenderSettings.fogDensity;
         }
 
@@ -1130,13 +1134,13 @@ namespace ProjectB.Enemies
                 RenderSettings.fog = true;
                 RenderSettings.fogMode = FogMode.Linear;
                 // Mutator fog distances are hero-relative; add how far the lens backed the camera off (19.7.4).
-                float fogBias = CameraController.Active != null ? CameraController.Active.FogDistanceBias : 0f;
+                float fogBias = CurrentFogBias();
                 float defaultStart = Mathf.Max(lastFogVisualMutator.fogEndDistance * 2.5f, 45f) + fogBias;
                 float defaultEnd = Mathf.Max(lastFogVisualMutator.fogEndDistance * 3.5f, 75f) + fogBias;
-                bool hasVisibleBaseFog = hasCapturedFogBase && originalFogEnabled && originalFogEndDistance < 200f;
+                bool hasVisibleBaseFog = hasCapturedFogBase && originalFogEnabled && originalFogEndDistance + fogBias < 200f;
                 Color baseColor = hasVisibleBaseFog ? originalFogColor : lastFogVisualMutator.fogColor;
-                float baseStart = hasVisibleBaseFog ? originalFogStartDistance : defaultStart;
-                float baseEnd = hasVisibleBaseFog ? originalFogEndDistance : defaultEnd;
+                float baseStart = hasVisibleBaseFog ? originalFogStartDistance + fogBias : defaultStart;
+                float baseEnd = hasVisibleBaseFog ? originalFogEndDistance + fogBias : defaultEnd;
                 RenderSettings.fogColor = Color.Lerp(baseColor, lastFogVisualMutator.fogColor, fogBlend);
                 RenderSettings.fogStartDistance = Mathf.Lerp(baseStart, Mathf.Max(1f, lastFogVisualMutator.fogStartDistance) + fogBias, fogBlend);
                 RenderSettings.fogEndDistance = Mathf.Lerp(baseEnd, Mathf.Max(lastFogVisualMutator.fogStartDistance + 1f, lastFogVisualMutator.fogEndDistance) + fogBias, fogBlend);
@@ -1155,8 +1159,9 @@ namespace ProjectB.Enemies
             RenderSettings.fog = originalFogEnabled;
             RenderSettings.fogMode = originalFogMode;
             RenderSettings.fogColor = originalFogColor;
-            RenderSettings.fogStartDistance = originalFogStartDistance;
-            RenderSettings.fogEndDistance = originalFogEndDistance;
+            float bias = CurrentFogBias();
+            RenderSettings.fogStartDistance = originalFogStartDistance + bias;
+            RenderSettings.fogEndDistance = originalFogEndDistance + bias;
             RenderSettings.fogDensity = originalFogDensity;
             hasCapturedFogBase = false;
         }

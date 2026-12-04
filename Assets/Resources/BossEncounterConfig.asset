@@ -22,7 +22,8 @@ MonoBehaviour:
   introTrauma: 0.22
   crackRadius: 6
   crackDuration: 0.85
-  maxPullback: 0.15
+  maxPullback: 0.3
+  fightPullback: 0.1
   framingSmoothTime: 0.22
   viewportPadding: 0.04
   framingPadding: 1.4

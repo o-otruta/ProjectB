@@ -26,6 +26,14 @@ MonoBehaviour:
   leadDistance: 0.6
   leadFullSpeed: 4.5
   leadSmoothTime: 0.35
+  runZoomEnabled: 1
+  portraitRunZoomStart: 0.82
+  landscapeRunZoomStart: 0.78
+  runZoomHold: 20
+  runZoomRampDuration: 200
+  runZoomFullWave: 10
+  runZoomSmoothTime: 1.5
+  runZoomSpawnLookahead: 15
   spawnMargin: 2.5
   spawnBandWidth: 4.5
   leashMargin: 10

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ProjectB.Tests.EditMode
 {
-    /// <summary>Sprint 19.7.4: narrow-lens framing (hero centered, flatter perspective) and movement look-ahead.</summary>
+    /// <summary>Sprint 19.7.4: narrow-lens framing (hero centered, flatter perspective) and movement look-ahead; 20.7: run zoom.</summary>
     public sealed class CameraFrameTests
     {
         private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -105,6 +105,119 @@ namespace ProjectB.Tests.EditMode
 
             for (int i = 0; i < 180; i++) step(1f / 60f);
             Assert.That(((Vector3)lead.GetValue(controller)).magnitude, Is.LessThan(0.02f), "standing still recenters");
+        }
+
+        [Test]
+        public void RunZoom_StartsClose_HoldsThenBacksOutToTheFullFraming()
+        {
+            Assert.That(config.runZoomEnabled, Is.True);
+            float start = config.EvaluateRunZoom(true, 0f, 1);
+            Assert.That(start, Is.EqualTo(config.landscapeRunZoomStart).Within(1e-4f));
+            Assert.That(start, Is.InRange(0.7f, 0.85f), "hero ~1.2-1.4x larger at the start");
+            Assert.That(config.EvaluateRunZoom(false, 0f, 1), Is.EqualTo(config.portraitRunZoomStart).Within(1e-4f));
+            Assert.That(config.EvaluateRunZoom(true, config.runZoomHold, 1), Is.EqualTo(start).Within(1e-4f));
+
+            float full = config.runZoomHold + config.runZoomRampDuration;
+            Assert.That(full, Is.InRange(150f, 300f), "full framing between minute 3 and 5");
+            Assert.That(config.EvaluateRunZoom(true, full, 1), Is.EqualTo(1f).Within(1e-4f));
+            float previous = start;
+            for (float t = 0f; t <= full + 30f; t += 5f)
+            {
+                float zoom = config.EvaluateRunZoom(true, t, 1);
+                Assert.That(zoom, Is.GreaterThanOrEqualTo(previous - 1e-5f), $"monotonic at {t}s");
+                Assert.That(zoom, Is.LessThanOrEqualTo(1f));
+                previous = zoom;
+            }
+            Assert.That(config.EvaluateRunZoom(true, 0f, config.runZoomFullWave), Is.EqualTo(1f), "debug jumps and late checkpoints use the full framing");
+        }
+
+        [TestCase(9f / 16f)]
+        [TestCase(16f / 9f)]
+        public void RunZoom_SpawnsStayOffScreenAndTheDollyNeverJumps(float aspect)
+        {
+            var stats = new RunStatistics();
+            controller.BindRunProgress(stats);
+            Place(aspect);
+            var step = RunZoomStep();
+            step(1f / 60f);
+            Assert.That(controller.RunZoomScale, Is.EqualTo(config.EvaluateRunZoom(aspect >= 1f, 0f, 1)).Within(1e-4f), "no dolly in from the full framing on the first frame");
+
+            float full = config.runZoomHold + config.runZoomRampDuration;
+            float dt = 0.25f;
+            float previous = controller.RunZoomScale;
+            for (float t = 0f; t < full + 10f; t += dt)
+            {
+                stats.UpdatePlayTime(dt);
+                step(dt);
+                float zoom = controller.RunZoomScale;
+                Assert.That(Mathf.Abs(zoom - previous), Is.LessThan(0.01f), $"smooth at {t:0}s");
+                Assert.That(controller.SpawnRingZoom, Is.GreaterThanOrEqualTo(zoom - 1e-4f), "ring reserved for the current frame");
+                previous = zoom;
+                if (Mathf.Repeat(t, 30f) < dt) AssertSpawnsOffScreen(zoom, $"t={t:0}s");
+            }
+            Assert.That(controller.RunZoomScale, Is.EqualTo(1f).Within(0.002f));
+            Assert.That(controller.SpawnRingZoom, Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void RunZoom_HoldsOnPause_AndSnapsBackOnANewRun()
+        {
+            var stats = new RunStatistics();
+            controller.BindRunProgress(stats);
+            Place(16f / 9f);
+            var step = RunZoomStep();
+            step(1f / 60f);
+            stats.UpdatePlayTime(config.runZoomHold + config.runZoomRampDuration * 0.5f);
+            for (int i = 0; i < 600; i++) step(1f / 60f);
+            float mid = controller.RunZoomScale;
+            Assert.That(mid, Is.InRange(config.landscapeRunZoomStart + 0.02f, 0.99f));
+
+            for (int i = 0; i < 120; i++) step(0f); // LevelUp: scaled time stops
+            Assert.That(controller.RunZoomScale, Is.EqualTo(mid));
+
+            stats.Reset();
+            step(1f / 60f);
+            Assert.That(controller.RunZoomScale, Is.EqualTo(config.landscapeRunZoomStart).Within(1e-4f), "new run starts close again");
+        }
+
+        [Test]
+        public void RunZoom_FogBiasFollowsTheDolly()
+        {
+            var stats = new RunStatistics();
+            controller.BindRunProgress(stats);
+            Place(16f / 9f);
+            RunZoomStep()(1f / 60f);
+            float expected = (controller.DistanceScale * controller.RunZoomScale - 1f) * controller.offset.magnitude;
+            Assert.That(controller.FogDistanceBias, Is.EqualTo(expected).Within(1e-3f));
+            Assert.That(controller.FogDistanceBias, Is.LessThan((controller.DistanceScale - 1f) * controller.offset.magnitude));
+        }
+
+        [Test]
+        public void RunZoom_WithoutARun_KeepsTheFullFraming()
+        {
+            Place(16f / 9f);
+            RunZoomStep()(1f / 60f);
+            Assert.That(controller.RunZoomScale, Is.EqualTo(1f));
+            Assert.That(controller.SpawnRingZoom, Is.EqualTo(1f));
+        }
+
+        private System.Action<float> RunZoomStep() =>
+            (System.Action<float>)typeof(CameraController).GetMethod("UpdateRunZoom", Private)
+                .CreateDelegate(typeof(System.Action<float>), controller);
+
+        private void AssertSpawnsOffScreen(float zoom, string label)
+        {
+            cameraObject.transform.position = controller.EffectiveOffset * zoom;
+            for (int i = 0; i < 72; i++)
+            {
+                float angle = i * Mathf.PI * 2f / 72f;
+                var dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                Vector3 vp = camera.WorldToViewportPoint(dir * controller.GetOffscreenSpawnDistance(dir));
+                Assert.That(vp.z <= 0f || vp.x < 0f || vp.x > 1f || vp.y < 0f || vp.y > 1f, Is.True, $"{label}: spawn at {i * 5}° is off screen");
+            }
+            // The ring hugs the frame: no more than a couple of meters beyond the smallest needed radius.
+            float needed = controller.GetOffscreenSpawnDistance(Vector3.right);
+            Assert.That(needed, Is.LessThan(controller.CachedSpawnRadiusMax + 0.01f));
         }
 
         private void Place(float aspect)
