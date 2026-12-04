@@ -211,6 +211,7 @@ namespace ProjectB.Core
         {
             if (Active == this) Active = null;
             RemoveShake();
+            ResetFovKick();
             trauma = 0f;
             UnsubscribeLayoutEvents();
         }
@@ -257,6 +258,7 @@ namespace ProjectB.Core
             }
 
             ApplyTrauma(Time.unscaledDeltaTime);
+            UpdateFovKick(Time.unscaledDeltaTime);
         }
 
         public void SetDefaultOrthoSize(float newOrthoSize)
@@ -301,7 +303,8 @@ namespace ProjectB.Core
                 {
                     float framingFov = CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
                     float lensFov = framingFov * Mathf.Clamp(cfg.lensFovScale, 0.3f, 1f);
-                    cam.fieldOfView = lensFov;
+                    baseLensFov = lensFov;
+                    cam.fieldOfView = hasAppliedFovKick ? Mathf.Clamp(lensFov + fovKickCurrent, 10f, 120f) : lensFov;
                     DistanceScale = Mathf.Tan(framingFov * 0.5f * Mathf.Deg2Rad) / Mathf.Tan(lensFov * 0.5f * Mathf.Deg2Rad);
                     cam.nearClipPlane = Mathf.Clamp(cfg.nearClipPlane, 0.1f, offset.magnitude * DistanceScale * 0.5f);
                 }
@@ -311,7 +314,7 @@ namespace ProjectB.Core
 
             Quaternion viewRot = offset != Vector3.zero ? Quaternion.LookRotation(-offset) :
                 hasShakeOffset ? unshakenRotation : transform.rotation;
-            float vFov = cam != null ? cam.fieldOfView : CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
+            float vFov = cam != null ? (baseLensFov > 0f ? baseLensFov : cam.fieldOfView) : CalculateVerticalFov(aspect, cfg, landscapeFovOverride);
             bool ortho = cam != null && cam.orthographic;
             float orthoSize = CalculateOrthoSize(aspect, cfg);
 

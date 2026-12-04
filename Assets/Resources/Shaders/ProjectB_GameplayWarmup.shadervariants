@@ -165,6 +165,8 @@ ShaderVariantCollection:
         passType: 13
       - keywords: FOG_LINEAR _EMISSION _MAIN_LIGHT_SHADOWS _SHADOWS_SOFT _SHADOWS_SOFT_LOW
         passType: 13
+      - keywords: FOG_LINEAR _GRASS_WIND
+        passType: 13
       - keywords: FOG_LINEAR _MAIN_LIGHT_SHADOWS _SHADOWS_SOFT
         passType: 13
       - keywords: FOG_LINEAR _MAIN_LIGHT_SHADOWS _SHADOWS_SOFT _SHADOWS_SOFT_LOW
@@ -178,6 +180,8 @@ ShaderVariantCollection:
       - keywords: _ALPHAPREMULTIPLY_ON _SURFACE_TYPE_TRANSPARENT
         passType: 13
       - keywords: _EMISSION
+        passType: 13
+      - keywords: _GRASS_WIND
         passType: 13
       - keywords: _MAIN_LIGHT_SHADOWS _SHADOWS_SOFT _SHADOWS_SOFT_LOW
         passType: 13
@@ -195,7 +199,7 @@ ShaderVariantCollection:
   - first: {fileID: 4800000, guid: cd0350d4cc0d6114b9da2d9bdf40074e, type: 3}
     second:
       variants:
-      - keywords:
+      - keywords: 
         passType: 13
       - keywords: FOG_LINEAR
         passType: 13
@@ -206,12 +210,12 @@ ShaderVariantCollection:
   - first: {fileID: 4800000, guid: c1b144cdda65480da245f12f228ab82d, type: 3}
     second:
       variants:
-      - keywords:
+      - keywords: 
         passType: 13
   - first: {fileID: 4800000, guid: 2cc92aae8f129c043931f3c8ad6a89ea, type: 3}
     second:
       variants:
-      - keywords:
+      - keywords: 
         passType: 0
   - first: {fileID: 4800000, guid: a6dd868aff0fdc743a7a4d25899fe68d, type: 3}
     second:
@@ -227,7 +231,7 @@ ShaderVariantCollection:
   - first: {fileID: 4800000, guid: 7efe6d638e4690d478465e89cfb58a4e, type: 3}
     second:
       variants:
-      - keywords:
+      - keywords: 
         passType: 13
       - keywords: FOG_LINEAR
         passType: 13
@@ -235,3 +239,15 @@ ShaderVariantCollection:
         passType: 13
       - keywords: INSTANCING_ON
         passType: 13
+  - first: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    second:
+      variants:
+      - keywords: FOG_LINEAR _GROUND_RELIEF
+        passType: 13
+      - keywords: _GROUND_RELIEF
+        passType: 13
+  - first: {fileID: 4800000, guid: 4045a0574adba524fa0cff02db209460, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 0

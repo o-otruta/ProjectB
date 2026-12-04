@@ -172,6 +172,7 @@ namespace ProjectB.Enemies
             // После приземления — пауза перед обычным ударом, чтобы не было двойного урона подряд
             nextSlamTime = Mathf.Max(nextSlamTime, Time.time + 1.2f);
             groundFx?.Impact(ref groundHandle);
+            eventBus?.Publish(new BossImpactEvent(leapLandingPos, bossData.leapImpactRadius, isLeapLanding: true));
             rig?.SetRush(false);
             rig?.PlayStrike();
 
@@ -234,6 +235,7 @@ namespace ProjectB.Enemies
             rig?.PlayStrike();
 
             groundFx?.Impact(ref groundHandle);
+            eventBus?.Publish(new BossImpactEvent(transform.position, bossData.slamRadius, isLeapLanding: false));
 
             SpawnHeroSlowZone(transform.position, bossData.rubbleZoneRadius, bossData.rubbleZoneDuration, bossData.rubbleSlowFactor);
 

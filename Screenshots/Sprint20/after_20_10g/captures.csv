@@ -1,0 +1,3 @@
+variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
+landscape_fovcfg,Barrels,32.83,1920,1080,70,20,101.65,123.19,,,,landscape_fovcfg/05_barrels.png
+portrait,Barrels,39.79,1080,1920,70,20,151.50,187.17,,,,portrait/05_barrels.png

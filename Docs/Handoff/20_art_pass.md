@@ -106,7 +106,7 @@
 - **d:** Game Over — причина смерти с советом, строка «почти», цель на следующий забег.
 - **e:** понятная смерть героя: замедление, падение и рассыпание, затем панель.
 - **f:** автовыбор карты.
-- **g:** ударная волна у взрывов: экранное искажение, только пока активна.
+- **g:** `[x]` ударная волна у взрывов: экранное искажение в URP RenderGraph только пока активна волна (см. [Итоги 20.10g](#итоги-2010g)).
 
 ## Правила (как в Спринте 19)
 - Пулы и Zero-GC; данные — в SO; визуал — дочерний `Visuals`; после C# — `AssetDatabase.Refresh()` и проверка компиляции; после правок `#if DEVELOPMENT_BUILD` — релизная компиляция WebGL.
@@ -451,6 +451,30 @@ WebGL Development A/B, Chrome headless (`--disable-gpu-vsync --disable-frame-rat
 
 **Что не получилось / ограничения:** формально на `Horde W34` в Web A/B `mossy` оказался на паритете с `20.9f` (`+1,2%`, около шума 0,05 мс), а не существенно быстрее, так как на открытых участках камни проходятся параллакс-циклом `TraceRelief`, от которого 20.9f избавлялся на сплошном дёрне; при этом на `W1 907×510` за счёт отсутствия соседних текстурных выборок `IsTurfVoxel` кадр ускорился на `9,4%`. Проверка на слабом мобильном GPU остаётся за живым прогоном.
 
+## Итоги 20.10g
+
+**Что сделано:**
+- **Шейдер и URP RenderGraph без холостых затрат:** создан `Assets/_Shaders/ExplosionShockwave.shader` (`Hidden/ProjectB/ExplosionShockwave`, `#pragma target 3.0`, до 8 одновременных радиальных колец через глобальные массивы `_PBShockwaveCenterRadius[8]` и `_PBShockwaveParams[8]`, асимметричный профиль ударного фронта и гребневый блик) и `Assets/_Scripts/Visuals/ExplosionShockwaveFeature.cs`, подключённый к `PC_Renderer.asset` и `Mobile_Renderer.asset` на `BeforeRenderingPostProcessing` (до `PostProcessing` и Screen-Space Overlay UI). Проход ставится в RenderGraph **только пока активны и видимы волны**, на холостом ходу даёт ноль проходов/блитов; `Web_RPAsset.asset` и `Mobile_RPAsset.asset` сохраняют `supportsCameraOpaqueTexture=False`. Шейдер добавлен в `ShaderWarmupBuilder` (97 вариантов).
+- **Сервис, баланс в SO и все источники взрывов:** созданы `Assets/_Scripts/Data/ShockwaveConfig.cs` (`Assets/Resources/ShockwaveConfig.asset`) и `Assets/_Scripts/Visuals/ShockwaveService.cs` (`IStartable, ILateTickable, IDisposable` в `GameLifetimeScope`). Сервис проецирует мировые центры в viewport каждый кадр без GC-аллокаций, объединяет близкие одновременные взрывы (`mergeDistance` / `mergeWindow`), ограничивает и вытесняет по приоритету до `maxConcurrentWaves`, поддерживает все запрошенные источники (бочки, Bomb Slime, прыжок/слэм `GolemBoss` через `BossImpactEvent`, вспышки `FrostLich` и `DemonLord`, ультимейты героя, `SeismicHammer`, удар `SkyfallSpire`) и привязан к `ScreenShakeMode` (`Off` мгновенно очищает волны и отключает проход, `Reduced` уполовинивает амплитуду).
+- **Удар по камере и фронт GroundFX:** добавлен короткий FOV-кик (`Assets/_Scripts/Core/CameraController.ShockwaveKick.cs`, не трогая позицию, дальность и спавн) и белая вспышка ведущей кромки колец `GroundFX` (`waveFlashFraction=0.28`, `waveFlashBoost=1.25` в `GroundFxConfig` / `GroundFxSystem`).
+
+**Визуал, Editor-бенчмарк и запись:**
+- В Editor `VisualBenchmark` на сцене `Barrels` (`W34`, seed `1900`, `knight`, `Full`, `234` кадра) кадр составил `p50=4.04 мс` (`p95=5.10 мс`) в `landscape` и `p50=4.23 мс` (`p95=5.55 мс`) в `portrait`.
+- Сняты кадры до/после по бочкам (включая вспышку `t=0.03s` и нецентральную проверку точности проекции) и Bomb Slime в обеих ориентациях ([Screenshots/Sprint20/after_20_10g/](../../Screenshots/Sprint20/after_20_10g/report.md)), а также 7-секундное видео `1080p 30 fps` (`210` кадров) — [Recordings/Sprint20/shockwaves_20_10g.mp4](../../Recordings/Sprint20/shockwaves_20_10g.mp4).
+
+**WebGL2 и Chrome Web A/B без vsync (`Barrels W34`, `600 rAF` × 2 триала):**
+
+Контекст `WebGL 2.0 (OpenGL ES 3.0 Chromium)` на `ANGLE NVIDIA GeForce RTX 3080 D3D11`, **0 ошибок** консоли/WebGL, точное центрирование без вертикального переворота и чистый HUD подтверждены в [webgl2_barrels_off.png](../../Screenshots/Sprint20/after_20_10g/webgl2_barrels_off.png) и [webgl2_barrels_on.png](../../Screenshots/Sprint20/after_20_10g/webgl2_barrels_on.png); сырые данные — [web_ab.csv](../../Screenshots/Sprint20/after_20_10g/web_ab.csv).
+
+| Разрешение | `off p50 / p95` | `on p50 / p95` | Проходов `on` | Дельта `p50` |
+|---|---|---|---|---|
+| `907×510` | `5.150 / 7.050 мс` | `4.950 / 5.850 мс` | `773`, `775` | **`-3.88%`** |
+| `1920×1080` | `5.000 / 6.150 мс` | `5.000 / 6.300 мс` | `767`, `775` | **`+0.00%`** (`p95 +2.44%`) |
+
+**Тесты и сборка:** `ShockwaveTests` прошли **12 / 12**, `Release` WebGL-компиляция скриптов прошла чисто (`28` сборок). Полный EditMode из чистой `Boot.unity` прошёл **639 / 640**; единственный сбой — известный посторонний `Sprint14MultiplatformTests.ThemedButton_ClickDisablingButtonInOnClick_DoesNotTriggerErrorFeedback`.
+
+**Что не получилось / ограничения:** подпункты `20.10a–f` сознательно не затрагивались; замеры WebGL2 выполнены на дискретном GPU, проверка производительности на слабом мобильном GPU остаётся за живой проверкой.
+
 ## Статус
 
 | Часть | Статус | Коммит | Заметки |
@@ -470,4 +494,5 @@ WebGL Development A/B, Chrome headless (`--disable-gpu-vsync --disable-frame-rat
 | 20.9e | техническая приёмка 04.12 | | [Лужайки вместо камня, трава в лужайках и щелях, Web A/B и тесты](#итоги-209e) |
 | 20.9f | техническая приёмка 04.12 | | [Оливково-мшистый дёрн поверх камня, ворс `0,125 м`, `Grass_Edge`, Web A/B и тесты](#итоги-209f) |
 | 20.9g | техническая приёмка 04.12 | | [Заросшая мхом мостовая: 1/8-шапки, кочки-подушки, трава в швах, Web A/B и тесты](#итоги-209g) |
-| 20.10 | передано другой модели, бриф — [20.10_feel_polish.md](20.10_feel_polish.md) | | Виньетка, серия, билд, Game Over, смерть героя, автовыбор, ударная волна |
+| 20.10g | техническая приёмка 04.12 | | [Ударная волна у взрывов: URP RenderGraph, `ShockwaveConfig`, WebGL2 A/B и тесты](#итоги-2010g) |
+| 20.10 | `20.10g` завершён; `20.10a–f` открыты ([20.10_feel_polish.md](20.10_feel_polish.md)) | | Виньетка, серия, билд, Game Over, смерть героя, автовыбор |

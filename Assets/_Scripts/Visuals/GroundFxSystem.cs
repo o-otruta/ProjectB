@@ -314,6 +314,20 @@ namespace ProjectB.Visuals
             float fillAlpha = telegraph || poisonPuddle ? colors.Fill.a : Mathf.Min(config.fieldFillLimit, colors.Fill.a);
             colors.Fill.a = (impact || wave || request.Motion == GroundFxMotion.Outline) ? 0f : fillAlpha * fillScale;
             if (impact && request.Palette == GroundFxPalette.Danger) colors.Rim = config.impactRim;
+            if (wave && config.waveFlashFraction > 0f)
+            {
+                float flash = 1f - Mathf.Clamp01(progress / config.waveFlashFraction);
+                flash *= flash;
+                if (flash > 0.001f)
+                {
+                    Color white = config.impactRim;
+                    float boost = 1f + config.waveFlashBoost * flash;
+                    colors.Rim.r = Mathf.Lerp(colors.Rim.r, white.r * boost, flash);
+                    colors.Rim.g = Mathf.Lerp(colors.Rim.g, white.g * boost, flash);
+                    colors.Rim.b = Mathf.Lerp(colors.Rim.b, white.b * boost, flash);
+                    colors.Rim.a = Mathf.Lerp(colors.Rim.a, Mathf.Max(colors.Rim.a, white.a), flash);
+                }
+            }
             float pulse = request.Motion == GroundFxMotion.Outline && request.Duration > 0f
                 ? 1f - Mathf.Clamp01(zone.Age / Mathf.Min(config.skyfallPulseDuration, request.Duration)) : 0f;
             float rimFadeStart = Mathf.Max(0.1f, config.rimFadeRadius);

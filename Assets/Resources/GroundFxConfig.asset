@@ -39,7 +39,7 @@ MonoBehaviour:
     Fill: {r: 0.25, g: 0.1, b: 0.52, a: 0.12}
     Rim: {r: 0.62, g: 0.43, b: 1, a: 0.66}
   poison:
-    Fill: {r: 0.78, g: 0.93, b: 0.10, a: 0.34}
+    Fill: {r: 0.78, g: 0.93, b: 0.1, a: 0.34}
     Rim: {r: 0.42, g: 0.81, b: 0.23, a: 0.31}
   fire:
     Fill: {r: 0.95, g: 0.53, b: 0.08, a: 0.12}
@@ -63,3 +63,5 @@ MonoBehaviour:
     Fill: {r: 0.26, g: 0.74, b: 0.9, a: 0.12}
     Rim: {r: 1, g: 0.23, b: 0.28, a: 0.78}
   impactRim: {r: 1, g: 0.98, b: 0.96, a: 0.85}
+  waveFlashFraction: 0.28
+  waveFlashBoost: 1.25

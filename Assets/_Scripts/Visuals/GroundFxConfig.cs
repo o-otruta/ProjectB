@@ -69,6 +69,10 @@ namespace ProjectB.Visuals
         public GroundFxColors frostDanger = new GroundFxColors(
             new Color(0.26f, 0.74f, 0.90f, 0.12f), new Color(1f, 0.23f, 0.28f, 0.78f));
         public Color impactRim = new Color(1f, 0.98f, 0.96f, 0.85f);
+        [Tooltip("Initial fraction of an explosion Wave ring's life that flashes bright white on the leading edge (20.10g).")]
+        [Range(0f, 0.6f)] public float waveFlashFraction = 0.28f;
+        [Tooltip("HDR brightness boost applied to the white explosion rim at t = 0.")]
+        [Range(0f, 2f)] public float waveFlashBoost = 1.25f;
 
         public GroundFxColors GetColors(GroundFxPalette palette) => palette switch
         {

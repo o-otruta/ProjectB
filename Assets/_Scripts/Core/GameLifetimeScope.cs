@@ -39,6 +39,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<AbilityVisualConfig>(builder, AbilityVisualConfig.ResourcePath);
 
             RegisterResourceConfig<HitFeelConfig>(builder, HitFeelConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<ShockwaveConfig>(builder, ShockwaveConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);
             RegisterResourceConfig<LightingConfig>(builder, LightingConfig.ResourcePath);
 
@@ -55,6 +56,7 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<ShockwaveService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LightingPresetService>(Lifetime.Scoped).AsSelf();

@@ -27,6 +27,7 @@ MonoBehaviour:
   m_RendererFeatures:
   - {fileID: 2635738080406071749}
   - {fileID: 925881617379957887}
+  - {fileID: 4977464802069211410}
   m_RendererFeatureMap: c5e992c3d10594247f1cffeb6c64d90c
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3
@@ -96,3 +97,17 @@ MonoBehaviour:
   m_Active: 1
   silhouetteShader: {fileID: 4800000, guid: 7150a1a61ebf7bc4baee1282da845908, type: 3}
   encounterConfig: {fileID: 11400000, guid: 36f1dabd579af9f4190ed3aa5583e38f, type: 2}
+--- !u!114 &4977464802069211410
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f107e63d579dfe04fb280d593cfafbaa, type: 3}
+  m_Name: Explosion Shockwave
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Visuals.ExplosionShockwaveFeature
+  m_Active: 1
+  shockwaveShader: {fileID: 4800000, guid: 4045a0574adba524fa0cff02db209460, type: 3}

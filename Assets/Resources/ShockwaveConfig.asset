@@ -1,0 +1,77 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d68330714d67f9c4684f1445440b08f6, type: 3}
+  m_Name: ShockwaveConfig
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.ShockwaveConfig
+  maxConcurrentWaves: 6
+  mergeDistance: 1.6
+  mergeWindow: 0.06
+  maxTotalUvOffset: 0.055
+  reducedModeScale: 0.5
+  viewportPadding: 0.3
+  baseDuration: 0.42
+  ringWidth: 0.075
+  baseStrength: 0.032
+  crestHighlight: 0.16
+  referenceWorldRadius: 4
+  minRadiusScale: 0.55
+  maxRadiusScale: 1.65
+  screenRadiusMultiplier: 1.35
+  minScreenRadius: 0.16
+  maxScreenRadius: 0.62
+  chainStrengthStep: 0.12
+  chainMaxDepth: 3
+  maxCameraKickFov: 1.8
+  cameraKickAttack: 0.025
+  cameraKickDecay: 0.14
+  barrel:
+    enabled: 1
+    strength: 1.05
+    durationScale: 1
+    radiusScale: 1.05
+    cameraKick: 0.85
+    priority: 3
+  bombSlime:
+    enabled: 1
+    strength: 0.85
+    durationScale: 0.9
+    radiusScale: 1
+    cameraKick: 0.6
+    priority: 2
+  bossImpact:
+    enabled: 1
+    strength: 1.2
+    durationScale: 1.15
+    radiusScale: 1.15
+    cameraKick: 1
+    priority: 4
+  heroUltimate:
+    enabled: 1
+    strength: 0.95
+    durationScale: 1.05
+    radiusScale: 1.05
+    cameraKick: 0.75
+    priority: 3
+  seismicHammer:
+    enabled: 1
+    strength: 0.72
+    durationScale: 0.9
+    radiusScale: 0.95
+    cameraKick: 0.45
+    priority: 1
+  skyfallStrike:
+    enabled: 1
+    strength: 0.8
+    durationScale: 0.92
+    radiusScale: 1
+    cameraKick: 0.5
+    priority: 1

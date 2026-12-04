@@ -948,4 +948,21 @@ namespace ProjectB.Core.Events
             UltimateType = ultimateType;
         }
     }
+
+    /// <summary>
+    /// Heavy boss impact (Stone Golem slam / leap landing) for shockwave feedback.
+    /// </summary>
+    public struct BossImpactEvent
+    {
+        public Vector3 Position;
+        public float Radius;
+        public bool IsLeapLanding;
+
+        public BossImpactEvent(Vector3 position, float radius, bool isLeapLanding)
+        {
+            Position = position;
+            Radius = radius;
+            IsLeapLanding = isLeapLanding;
+        }
+    }
 }

@@ -26,7 +26,8 @@ namespace ProjectB.EditorScripts
             "ProjectB/IceAuraGround",
             "ProjectB/GroundFX",
             "ProjectB/GroundMark",
-            "ProjectB/DamageNumberSDF"
+            "ProjectB/DamageNumberSDF",
+            "Hidden/ProjectB/ExplosionShockwave"
         };
 
         private static readonly string[][] StandardUrpKeywordSets =
@@ -106,11 +107,13 @@ namespace ProjectB.EditorScripts
                 string[][] sets = TargetShaders[i] switch
                 {
                     "ProjectB/IceAuraGround" or "ProjectB/GroundFX" or "ProjectB/GroundMark" => CustomGroundKeywordSets,
-                    "ProjectB/DamageNumberSDF" => NoKeywords,
+                    "ProjectB/DamageNumberSDF" or "Hidden/ProjectB/ExplosionShockwave" => NoKeywords,
                     _ => StandardUrpKeywordSets
                 };
 
-                PassType pass = shader.name == "ProjectB/DamageNumberSDF" ? PassType.Normal : PassType.ScriptableRenderPipeline;
+                PassType pass = shader.name is "ProjectB/DamageNumberSDF" or "Hidden/ProjectB/ExplosionShockwave"
+                    ? PassType.Normal
+                    : PassType.ScriptableRenderPipeline;
                 for (int s = 0; s < sets.Length; s++)
                 {
                     if (TryAddVariant(collection, shader, pass, sets[s]))

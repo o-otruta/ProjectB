@@ -1,5 +1,19 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!114 &-3729461857381297305
+MonoBehaviour:
+  m_ObjectHideFlags: 1
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f107e63d579dfe04fb280d593cfafbaa, type: 3}
+  m_Name: Explosion Shockwave
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Visuals.ExplosionShockwaveFeature
+  m_Active: 1
+  shockwaveShader: {fileID: 4800000, guid: 4045a0574adba524fa0cff02db209460, type: 3}
 --- !u!114 &11400000
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -28,6 +42,7 @@ MonoBehaviour:
   - {fileID: 7833122117494664109}
   - {fileID: 5850969341910524470}
   - {fileID: 6225056070564110605}
+  - {fileID: -3729461857381297305}
   m_RendererFeatureMap: ad6b866f10d7b46c362247e09dd132510de1dcb083d76356
   postProcessData: {fileID: 11400000, guid: 41439944d30ece34e96484bdb6645b55, type: 2}
   m_AssetVersion: 3

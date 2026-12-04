@@ -31,6 +31,7 @@ namespace ProjectB.Visuals
         private readonly DeathDebrisSystem debris;
         private readonly GroundFxSystem groundFx;
         private readonly GroundMarkSystem marks;
+        private readonly ShockwaveService shockwaves;
         private readonly GameObject root;
         private readonly Proxy[] proxies = new Proxy[ProxyCapacity];
         private readonly Bounds[] bounds = new Bounds[ProxyCapacity];
@@ -47,7 +48,8 @@ namespace ProjectB.Visuals
         internal int VisiblePartCount => count;
 
         public BossDeathSequence(BossEncounterConfig config, GameManager game, CameraController controller,
-            DeathDebrisSystem debris, GroundFxSystem groundFx, GroundMarkSystem marks)
+            DeathDebrisSystem debris, GroundFxSystem groundFx, GroundMarkSystem marks,
+            ShockwaveService shockwaves = null)
         {
             this.config = config;
             this.game = game;
@@ -55,6 +57,7 @@ namespace ProjectB.Visuals
             this.debris = debris;
             this.groundFx = groundFx;
             this.marks = marks;
+            this.shockwaves = shockwaves;
             camera = controller != null ? controller.GetComponent<Camera>() : null;
 
             root = new GameObject("Boss Death Proxies") { hideFlags = HideFlags.DontSave };
@@ -150,6 +153,8 @@ namespace ProjectB.Visuals
             debris?.EmitBossBurst(position + Vector3.up * bodyRadius, color, accent, bounds, partCount);
             groundFx?.SpawnWave(position, bodyRadius + config.deathWavePadding, GroundFxPalette.Gold,
                 config.deathWaveDuration);
+            shockwaves?.Spawn(ProjectB.Data.ShockwaveConfig.ShockwaveSource.BossImpact,
+                position, bodyRadius + config.deathWavePadding, 1.25f);
             controller?.AddTrauma(config.deathTrauma);
             marks?.TrySpawn(position, GroundMarkKind.Scorch, bodyRadius, color, camera);
         }
