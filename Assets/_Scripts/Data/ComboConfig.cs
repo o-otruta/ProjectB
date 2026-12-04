@@ -36,10 +36,36 @@ namespace ProjectB.Data
         [Tooltip("Окно в секундах до сброса счётчика комбо.")]
         public float comboWindowSeconds = DEFAULT_COMBO_WINDOW_SECONDS;
 
+        [Tooltip("Seconds by milestone tier, starting at tier 0. An empty list uses the base window.")]
+        public float[] windowSecondsByTier;
+
+        [Tooltip("Fraction of the window restored by kills within a tier. Missing entries restore the full window.")]
+        public float[] refillFractionByTier;
+
         [Tooltip("Отсортированные по возрастанию вехи комбо и их бонусы в % к XP и монетам.")]
         public ComboMilestoneConfig[] milestones = CreateDefaultMilestones();
 
+        public static int DefaultMilestoneCount => DefaultMilestones.Length;
+        public int MilestoneCount => milestones?.Length ?? 0;
+
         public int GetTierForCombo(int combo) => GetTierForCombo(milestones, combo);
+
+        public float GetWindowSeconds(int tier)
+        {
+            if (windowSecondsByTier != null && windowSecondsByTier.Length > 0)
+            {
+                float window = windowSecondsByTier[Mathf.Clamp(tier, 0, windowSecondsByTier.Length - 1)];
+                if (window >= 0.1f) return window;
+            }
+            return comboWindowSeconds > 0.05f ? comboWindowSeconds : DEFAULT_COMBO_WINDOW_SECONDS;
+        }
+
+        public float GetRefillFraction(int tier)
+        {
+            return refillFractionByTier != null && tier >= 0 && tier < refillFractionByTier.Length
+                ? Mathf.Clamp01(refillFractionByTier[tier])
+                : 1f;
+        }
 
         public float GetBonusPercentForTier(int tier) => GetBonusPercentForTier(milestones, tier);
 

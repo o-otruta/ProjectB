@@ -22,6 +22,9 @@ namespace ProjectB.Core.Telemetry
         public int TotalCoins;
         public int TotalShards;
         public int BestCombo;
+        public int TotalXp;
+        public int ComboExpirations;
+        public float[] ComboTierPercentages;
         public double AvgLevelUpIntervalW1_10;
         public double AvgLevelUpIntervalW10_30;
         public double AvgLevelUpIntervalW30Plus;

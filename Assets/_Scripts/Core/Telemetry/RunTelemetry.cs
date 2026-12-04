@@ -46,10 +46,10 @@ namespace ProjectB.Core.Telemetry
         }
 
         private const string WAVES_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s";
+            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp_in_wave,combo_expirations,combo_tier_seconds";
 
         private const string RUNS_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3";
+            "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct";
 
         private const string CARDS_HEADER =
             "run_id,hero_level,wave,offered_cards,selected_card,was_rerolled";
@@ -63,6 +63,14 @@ namespace ProjectB.Core.Telemetry
         private readonly WaveEventManager waveEventManager;
         private readonly ArenaGenerator arenaGenerator;
         private readonly SelectedHeroService selectedHeroService;
+        private readonly RunComboTracker comboTracker;
+        private readonly float[] waveComboTierSeconds;
+        private readonly float[] runComboTierSeconds;
+        private float comboSampleTime;
+        private int sampledComboTier;
+        private int waveStartComboExpirations;
+        private int waveStartXp;
+        private int totalXp;
 
         // Preallocated zero-GC buffers
         private readonly string[] prevWaveDamageIds = new string[RunDamageTracker.MAX_SOURCES];
@@ -94,6 +102,7 @@ namespace ProjectB.Core.Telemetry
         // Cached event delegates
         private readonly Action<WaveCompletedEvent> onWaveCompleted;
         private readonly Action<HeroDamagedEvent> onHeroDamaged;
+        private readonly Action<XpCollectedEvent> onXpCollected;
         private readonly Action<HeroLeveledUpEvent> onHeroLeveledUp;
         private readonly Action<WaveEventStartedEvent> onWaveEventStarted;
         private readonly Action<WaveMutatorStartedEvent> onWaveMutatorStarted;
@@ -142,7 +151,8 @@ namespace ProjectB.Core.Telemetry
             WaveManager waveManager = null,
             WaveEventManager waveEventManager = null,
             ArenaGenerator arenaGenerator = null,
-            SelectedHeroService selectedHeroService = null)
+            SelectedHeroService selectedHeroService = null,
+            RunComboTracker comboTracker = null)
         {
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
@@ -153,9 +163,14 @@ namespace ProjectB.Core.Telemetry
             this.waveEventManager = waveEventManager;
             this.arenaGenerator = arenaGenerator;
             this.selectedHeroService = selectedHeroService;
+            this.comboTracker = comboTracker;
+            int tierCount = 1 + (comboTracker?.MilestoneTierCount ?? 0);
+            waveComboTierSeconds = new float[tierCount];
+            runComboTierSeconds = new float[tierCount];
 
             onWaveCompleted = HandleWaveCompleted;
             onHeroDamaged = HandleHeroDamaged;
+            onXpCollected = HandleXpCollected;
             onHeroLeveledUp = HandleHeroLeveledUp;
             onWaveEventStarted = HandleWaveEventStarted;
             onWaveMutatorStarted = HandleWaveMutatorStarted;
@@ -191,11 +206,22 @@ namespace ProjectB.Core.Telemetry
         public void Tick()
         {
             if (!isStarted || isRunFinalized || !RunTelemetrySession.IsEnabled) return;
+            SampleComboTime();
             if (runStatistics == null || waveManager == null) return;
 
             int second = Mathf.FloorToInt(runStatistics.PlayTime);
             if (!densitySampler.IsDue(second)) return;
             SampleDensity(second);
+        }
+
+        private void SampleComboTime()
+        {
+            float playTime = runStatistics?.PlayTime ?? 0f;
+            float elapsed = Mathf.Max(0f, playTime - comboSampleTime);
+            waveComboTierSeconds[sampledComboTier] += elapsed;
+            runComboTierSeconds[sampledComboTier] += elapsed;
+            comboSampleTime = playTime;
+            sampledComboTier = Mathf.Min(comboTracker?.CurrentMilestoneTier ?? 0, waveComboTierSeconds.Length - 1);
         }
 
         private void SampleDensity(int second)
@@ -251,6 +277,7 @@ namespace ProjectB.Core.Telemetry
             if (isSubscribed || eventBus == null) return;
             eventBus.Subscribe(onWaveCompleted);
             eventBus.Subscribe(onHeroDamaged);
+            eventBus.Subscribe(onXpCollected);
             eventBus.Subscribe(onHeroLeveledUp);
             eventBus.Subscribe(onWaveEventStarted);
             eventBus.Subscribe(onWaveMutatorStarted);
@@ -265,6 +292,7 @@ namespace ProjectB.Core.Telemetry
             if (!isSubscribed || eventBus == null) return;
             eventBus.Unsubscribe(onWaveCompleted);
             eventBus.Unsubscribe(onHeroDamaged);
+            eventBus.Unsubscribe(onXpCollected);
             eventBus.Unsubscribe(onHeroLeveledUp);
             eventBus.Unsubscribe(onWaveEventStarted);
             eventBus.Unsubscribe(onWaveMutatorStarted);
@@ -303,6 +331,11 @@ namespace ProjectB.Core.Telemetry
             {
                 lastDeathCause = evt.SourceId;
             }
+        }
+
+        private void HandleXpCollected(XpCollectedEvent evt)
+        {
+            if (RunTelemetrySession.IsEnabled && !isRunFinalized) totalXp += evt.Amount;
         }
 
         private void HandleHeroLeveledUp(HeroLeveledUpEvent evt)
@@ -427,6 +460,9 @@ namespace ProjectB.Core.Telemetry
             waveStartSpawns = waveManager != null ? waveManager.TotalEnemiesSpawned : 0;
             waveStartCoins = runStatistics != null ? runStatistics.CoinsEarned : 0;
             waveStartShards = runStatistics != null ? runStatistics.BossShardsEarned : 0;
+            waveStartXp = totalXp;
+            waveStartComboExpirations = comboTracker?.ExpiredSeriesCount ?? 0;
+            Array.Clear(waveComboTierSeconds, 0, waveComboTierSeconds.Length);
             damageTakenInWave = 0;
             levelUpsInWave = 0;
             densitySampler.ResetWave();
@@ -478,6 +514,7 @@ namespace ProjectB.Core.Telemetry
             string path = RunTelemetrySession.WavesCsvPath;
             if (string.IsNullOrEmpty(path)) return;
 
+            SampleComboTime();
             float runTime = runStatistics != null ? runStatistics.PlayTime : 0f;
             float waveDuration = Mathf.Max(0.01f, runTime - waveStartPlayTime);
             int killsInWave = runStatistics != null ? Mathf.Max(0, runStatistics.EnemiesKilled - waveStartKills) : 0;
@@ -522,7 +559,10 @@ namespace ProjectB.Core.Telemetry
             float killsPerSec = killsInWave / waveDuration;
             float spawnsPerSec = spawnsInWave / waveDuration;
             CsvUtility.AppendFloat(lineSb, killsPerSec);
-            CsvUtility.AppendFloat(lineSb, spawnsPerSec, isLast: true);
+            CsvUtility.AppendFloat(lineSb, spawnsPerSec);
+            CsvUtility.AppendInt(lineSb, totalXp - waveStartXp);
+            CsvUtility.AppendInt(lineSb, (comboTracker?.ExpiredSeriesCount ?? 0) - waveStartComboExpirations);
+            AppendComboTiers(waveComboTierSeconds);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, WAVES_HEADER, lineSb.ToString());
         }
@@ -581,7 +621,16 @@ namespace ProjectB.Core.Telemetry
             AppendOptionalInt(lineSb, aliveMin3);
             AppendOptionalInt(lineSb, aliveMin6Plus);
             AppendOptionalInt(lineSb, aliveMin6PlusP90);
-            AppendOptionalPct(lineSb, surroundAfterMin3, isLast: true);
+            AppendOptionalPct(lineSb, surroundAfterMin3);
+            float[] tierPercentages = new float[runComboTierSeconds.Length];
+            for (int i = 0; i < tierPercentages.Length; i++)
+            {
+                tierPercentages[i] = runTime > 0f ? runComboTierSeconds[i] * 100f / runTime : 0f;
+            }
+            int comboExpirations = comboTracker?.ExpiredSeriesCount ?? 0;
+            CsvUtility.AppendInt(lineSb, totalXp);
+            CsvUtility.AppendInt(lineSb, comboExpirations);
+            AppendComboTiers(tierPercentages);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, RUNS_HEADER, lineSb.ToString());
 
@@ -600,6 +649,9 @@ namespace ProjectB.Core.Telemetry
                 TotalCoins = totalCoins,
                 TotalShards = totalShards,
                 BestCombo = bestCombo,
+                TotalXp = totalXp,
+                ComboExpirations = comboExpirations,
+                ComboTierPercentages = tierPercentages,
                 AvgLevelUpIntervalW1_10 = avgW1_10,
                 AvgLevelUpIntervalW10_30 = avgW10_30,
                 AvgLevelUpIntervalW30Plus = avgW30Plus,
@@ -612,6 +664,17 @@ namespace ProjectB.Core.Telemetry
                 SurroundPctAfterMin3 = surroundAfterMin3,
                 TopDamageShares = topShares
             });
+        }
+
+        private void AppendComboTiers(float[] values)
+        {
+            subFieldSb.Clear();
+            for (int i = 0; i < values.Length; i++)
+            {
+                if (i > 0) subFieldSb.Append('|');
+                subFieldSb.Append(values[i].ToString("F3", CultureInfo.InvariantCulture));
+            }
+            CsvUtility.AppendCell(lineSb, subFieldSb.ToString(), isLast: true);
         }
 
         private static void AppendOptionalInt(StringBuilder sb, int value, bool isLast = false)

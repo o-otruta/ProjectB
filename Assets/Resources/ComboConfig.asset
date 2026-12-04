@@ -13,6 +13,18 @@ MonoBehaviour:
   m_Name: ComboConfig
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.ComboConfig
   comboWindowSeconds: 3
+  windowSecondsByTier:
+  - 1.6
+  - 1.3
+  - 1.1
+  - 0.9
+  - 0.5
+  refillFractionByTier:
+  - 1
+  - 1
+  - 1
+  - 0.05
+  - 0
   milestones:
   - killsRequired: 15
     rewardBonusPercent: 10

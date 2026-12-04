@@ -710,6 +710,42 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(100, combo.BestCombo);
         }
 
+        [TestCase(2, 1.6f)]
+        [TestCase(15, 1.3f)]
+        [TestCase(30, 1.1f)]
+        [TestCase(50, 0.9f)]
+        [TestCase(100, 0.5f)]
+        public void RunComboTracker_UsesTheNewTierWindowImmediately(int kills, float window)
+        {
+            var combo = new RunComboTracker(comboConfig: Resources.Load<ComboConfig>(ComboConfig.DEFAULT_RESOURCE_PATH));
+            for (int i = 0; i < kills; i++) combo.RegisterKill();
+
+            Assert.That(combo.ComboWindowSeconds, Is.EqualTo(window).Within(0.001f));
+            Assert.That(combo.RemainingTime, Is.EqualTo(window).Within(0.001f));
+            combo.Tick(window * 0.5f);
+            Assert.That(combo.NormalizedRemainingTime, Is.EqualTo(0.5f).Within(0.001f));
+            combo.Tick(window * 0.5f);
+            Assert.AreEqual(0, combo.CurrentCombo);
+            Assert.AreEqual(1, combo.ExpiredSeriesCount);
+            Assert.AreEqual(kills, combo.BestCombo);
+        }
+
+        [TestCase(15, 1f)]
+        [TestCase(50, 0.05f)]
+        [TestCase(100, 0f)]
+        public void RunComboTracker_RefillsWithinTierWithoutExceedingItsWindow(int kills, float refillFraction)
+        {
+            var config = Resources.Load<ComboConfig>(ComboConfig.DEFAULT_RESOURCE_PATH);
+            var combo = new RunComboTracker(comboConfig: config);
+            for (int i = 0; i < kills; i++) combo.RegisterKill();
+            float window = combo.ComboWindowSeconds;
+            combo.Tick(window * 0.5f);
+            combo.RegisterKill();
+
+            float expected = Mathf.Min(window, window * (0.5f + refillFraction));
+            Assert.That(combo.RemainingTime, Is.EqualTo(expected).Within(0.001f));
+        }
+
         [Test]
         public void RunDamageTracker_ZeroGc_AndGameOverBreakdownAndSceneWiring_PassValidation()
         {

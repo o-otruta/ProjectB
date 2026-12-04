@@ -19,13 +19,17 @@ namespace ProjectB.Core
         public int CurrentCombo { get; private set; }
         public int BestCombo { get; private set; }
         public float RemainingTime { get; private set; }
-        public float ComboWindowSeconds => comboConfig != null && comboConfig.comboWindowSeconds > 0.05f
-            ? comboConfig.comboWindowSeconds
-            : ComboConfig.DEFAULT_COMBO_WINDOW_SECONDS;
+        public float ComboWindowSeconds => comboConfig?.GetWindowSeconds(CurrentMilestoneTier) ??
+            ComboConfig.DEFAULT_COMBO_WINDOW_SECONDS;
         public float NormalizedRemainingTime => CurrentCombo > 0 ? Mathf.Clamp01(RemainingTime / ComboWindowSeconds) : 0f;
         public int CurrentMilestoneTier { get; private set; }
         public float RewardBonusPercent => GetBonusPercentForTierInstance(CurrentMilestoneTier);
         public float RewardMultiplier => 1f + RewardBonusPercent / 100f;
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        public int ExpiredSeriesCount { get; private set; }
+        public int MilestoneTierCount => comboConfig != null ? comboConfig.MilestoneCount : ComboConfig.DefaultMilestoneCount;
+#endif
 
         public event Action<int, int, float> OnComboChanged;
 
@@ -45,7 +49,6 @@ namespace ProjectB.Core
         public void RegisterKill()
         {
             CurrentCombo++;
-            RemainingTime = ComboWindowSeconds;
 
             if (CurrentCombo > BestCombo)
             {
@@ -56,6 +59,11 @@ namespace ProjectB.Core
             int previousTier = CurrentMilestoneTier;
             int newTier = GetTierForComboInstance(CurrentCombo);
             CurrentMilestoneTier = newTier;
+            float window = ComboWindowSeconds;
+            float refill = comboConfig?.GetRefillFraction(newTier) ?? 1f;
+            RemainingTime = CurrentCombo == 1 || newTier != previousTier
+                ? window
+                : Mathf.Min(window, RemainingTime + window * refill);
 
             float bonusPercent = GetBonusPercentForTierInstance(newTier);
             if (newTier > previousTier)
@@ -73,6 +81,9 @@ namespace ProjectB.Core
             RemainingTime -= deltaTime;
             if (RemainingTime <= 0f)
             {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (CurrentCombo >= 2) ExpiredSeriesCount++;
+#endif
                 ResetCombo();
             }
         }
@@ -90,6 +101,9 @@ namespace ProjectB.Core
         public void ResetAll()
         {
             BestCombo = 0;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            ExpiredSeriesCount = 0;
+#endif
             ResetCombo();
         }
 

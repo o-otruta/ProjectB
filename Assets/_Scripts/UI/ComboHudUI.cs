@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.UI;
 using TMPro;
 using VContainer;
 using ProjectB.Core;
@@ -23,9 +24,10 @@ namespace ProjectB.UI
         [SerializeField] private TextMeshProUGUI comboText;
         [SerializeField] private TextMeshProUGUI bonusText;
 
-        [Header("Expiry blink (replaces the timer bar)")]
-        [Tooltip("Fades the combo texts; the combo timer is shown by blinking instead of a bar.")]
+        [Header("Expiry and reset")]
         [SerializeField] private CanvasGroup fadeGroup;
+        [SerializeField] private Image timerFill;
+        [SerializeField, Min(0.01f)] private float resetDuration = 0.18f;
         [Tooltip("Remaining combo time (0..1) below which the counter starts blinking.")]
         [SerializeField, Range(0.05f, 1f)] private float blinkStartThreshold = 0.35f;
         [SerializeField, Range(0f, 1f)] private float blinkMinAlpha = 0.3f;
@@ -37,6 +39,7 @@ namespace ProjectB.UI
         private bool isSubscribed;
         private float blinkPhase;
         private float punchScale = 1f;
+        private float resetRemaining;
         private int lastDisplayedCombo = -1;
         private int lastDisplayedTier = -1;
         private Action cachedLanguageChanged;
@@ -138,6 +141,14 @@ namespace ProjectB.UI
 
         private void HandleComboChanged(int combo, int tier, float bonusPercent)
         {
+            if (combo == 0 && lastDisplayedCombo >= 2 && rootContainer != null && fadeGroup != null)
+            {
+                resetRemaining = resetDuration;
+                lastDisplayedCombo = 0;
+                SetTimer(0f);
+                fadeGroup.alpha = 1f;
+                return;
+            }
             if (combo >= 2 && combo > lastDisplayedCombo)
             {
                 punchScale = 1.24f;
@@ -149,7 +160,20 @@ namespace ProjectB.UI
         {
             if (comboTracker == null || rootContainer == null || !rootContainer.activeSelf) return;
 
-            UpdateExpiryBlink(comboTracker.NormalizedRemainingTime);
+            if (resetRemaining > 0f)
+            {
+                resetRemaining = Mathf.Max(0f, resetRemaining - Time.deltaTime);
+                float remaining = resetRemaining / resetDuration;
+                fadeGroup.alpha = remaining;
+                float scale = Mathf.Lerp(0.85f, 1f, remaining);
+                rootContainer.transform.localScale = new Vector3(scale, scale, 1f);
+                if (resetRemaining == 0f) RefreshDisplay();
+                return;
+            }
+
+            float time = comboTracker.NormalizedRemainingTime;
+            SetTimer(time);
+            UpdateExpiryBlink(time);
 
             if (punchScale > 1.001f)
             {
@@ -161,6 +185,11 @@ namespace ProjectB.UI
                 punchScale = 1f;
                 rootContainer.transform.localScale = Vector3.one;
             }
+        }
+
+        private void SetTimer(float remaining)
+        {
+            if (timerFill != null) timerFill.rectTransform.localScale = new Vector3(remaining, 1f, 1f);
         }
 
         private void UpdateExpiryBlink(float remaining)
@@ -187,6 +216,8 @@ namespace ProjectB.UI
             int combo = comboTracker != null ? comboTracker.CurrentCombo : 0;
             int tier = comboTracker != null ? comboTracker.CurrentMilestoneTier : 0;
             bool visible = combo >= 2;
+            if (!visible && resetRemaining > 0f) return;
+            resetRemaining = 0f;
 
             if (rootContainer != null && rootContainer.activeSelf != visible)
             {
@@ -206,6 +237,7 @@ namespace ProjectB.UI
             }
 
             Color tierColor = GetTierColor(tier);
+            if (timerFill != null) timerFill.color = tierColor;
 
             if (comboText != null && combo != lastDisplayedCombo)
             {
@@ -231,7 +263,9 @@ namespace ProjectB.UI
                 bonusText.color = UiTheme.Current.textPrimary;
             }
 
-            UpdateExpiryBlink(comboTracker.NormalizedRemainingTime);
+            float time = comboTracker.NormalizedRemainingTime;
+            SetTimer(time);
+            UpdateExpiryBlink(time);
         }
 
         private static Color GetTierColor(int tier)
