@@ -176,8 +176,8 @@ namespace ProjectB.Arena
             GenerateArenaLights();
             ObstacleGrid = ObstacleGrid.Bake(_config.ArenaSize, _config.EnemyObstacleCellSize,
                 _config.EnemyObstacleClearance, _spawnedObstacles, LayerMask.GetMask("Obstacles"));
-            BakeGroundOcclusion();
             GenerateDecorations();
+            BakeGroundOcclusion();
             GenerateInteractables();
             GenerateBorderScenery();
         }
@@ -187,7 +187,8 @@ namespace ProjectB.Arena
             ReleaseGroundOcclusion();
             _groundOcclusion = GroundOcclusionMap.Bake(_config.ArenaSize, _obstacleFootprints, _obstacleFootprintRadii,
                 _config.GroundOcclusionResolution, _config.GroundOcclusionDarkest,
-                _config.GroundOcclusionInner, _config.GroundOcclusionOuter);
+                _config.GroundOcclusionInner, _config.GroundOcclusionOuter,
+                _config.ResolveGrassPattern(), _decorationRenderer != null ? _decorationRenderer.GrassPatchOffset : null);
             GroundOcclusionMap.Bind(_groundOcclusion, _config.ArenaSize);
         }
 
@@ -606,7 +607,8 @@ namespace ProjectB.Arena
                 _config.PropDecorationWeights,
                 propCount,
                 _rng,
-                primaryPattern: _config.ResolveGrassPattern());
+                primaryPattern: _config.ResolveGrassPattern(),
+                primaryWeights: _config.GrassVariantWeights);
         }
 
         private void GenerateBorderScenery()

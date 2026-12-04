@@ -55,6 +55,7 @@ namespace ProjectB.Arena
         public int PrimaryInstanceCount { get; private set; }
         public int PropInstanceCount { get; private set; }
         public int ChunkCount => _chunks.Count;
+        internal Vector2? GrassPatchOffset { get; private set; }
 
         public void Build(
             GameObject[] decorationPrefabs,
@@ -90,7 +91,8 @@ namespace ProjectB.Arena
             float primaryMaxScale = 1.2f,
             float propMinScale = 0.85f,
             float propMaxScale = 1.25f,
-            ProjectB.Data.GrassScatterPattern primaryPattern = default)
+            ProjectB.Data.GrassScatterPattern primaryPattern = default,
+            float[] primaryWeights = null)
         {
             Clear();
 
@@ -103,8 +105,10 @@ namespace ProjectB.Arena
             var materialCache = new Dictionary<Material, Material>();
             var allPrefabs = new List<PrefabRenderData>();
             var primaryIndices = new List<int>();
+            var primaryWeightList = new List<float>();
             var propIndices = new List<int>();
             var propWeightList = new List<float>();
+            float totalPrimaryWeight = 0f;
 
             if (primaryPrefabs != null && primaryCount > 0)
             {
@@ -117,6 +121,10 @@ namespace ProjectB.Arena
                     if (data != null && data.Parts.Length > 0)
                     {
                         primaryIndices.Add(allPrefabs.Count);
+                        float weight = primaryWeights != null && i < primaryWeights.Length && primaryWeights[i] > 0f
+                            ? primaryWeights[i] : 1f;
+                        primaryWeightList.Add(weight);
+                        totalPrimaryWeight += weight;
                         allPrefabs.Add(data);
                     }
                 }
@@ -173,6 +181,21 @@ namespace ProjectB.Arena
 
             int actualPrimary = primaryIndices.Count > 0 ? Mathf.Max(0, primaryCount) : 0;
             int actualProps = propIndices.Count > 0 ? Mathf.Max(0, propCount) : 0;
+
+            int PickPrimary()
+            {
+                if (primaryWeights == null || primaryWeights.Length == 0)
+                    return primaryIndices[rng.Next(0, primaryIndices.Count)];
+
+                double roll = rng.NextDouble() * totalPrimaryWeight;
+                double weight = 0.0;
+                for (int i = 0; i < primaryWeightList.Count; i++)
+                {
+                    weight += primaryWeightList[i];
+                    if (roll < weight) return primaryIndices[i];
+                }
+                return primaryIndices[primaryIndices.Count - 1];
+            }
 
             void PlaceInstance(int allPrefabIdx, float minScale, float maxScale)
             {
@@ -241,8 +264,7 @@ namespace ProjectB.Arena
                 placedPrimary = actualPrimary;
                 for (int i = 0; i < actualPrimary; i++)
                 {
-                    int allIdx = primaryIndices[rng.Next(0, primaryIndices.Count)];
-                    PlaceInstance(allIdx, primaryMinScale, primaryMaxScale);
+                    PlaceInstance(PickPrimary(), primaryMinScale, primaryMaxScale);
                 }
             }
             else if (actualPrimary > 0)
@@ -250,6 +272,7 @@ namespace ProjectB.Arena
                 // Sprint 20.4: grass grows in noise patches of clumps, leaving clean floor between them.
                 float offsetX = (float)rng.NextDouble() * 1000f;
                 float offsetZ = (float)rng.NextDouble() * 1000f;
+                GrassPatchOffset = new Vector2(offsetX, offsetZ);
                 int clumpMin = Mathf.Max(1, primaryPattern.ClumpMin);
                 int clumpMax = Mathf.Max(clumpMin, primaryPattern.ClumpMax);
                 float clumpRadius = Mathf.Max(0f, primaryPattern.ClumpRadius);
@@ -265,14 +288,14 @@ namespace ProjectB.Arena
                     if (keep <= 0f || rng.NextDouble() > keep) continue;
 
                     int clump = rng.Next(clumpMin, clumpMax + 1);
+                    float patchScale = Mathf.Lerp(1f, Mathf.Max(1f, primaryPattern.CenterScale), keep);
                     for (int k = 0; k < clump && placed < actualPrimary; k++)
                     {
                         float a = (float)rng.NextDouble() * Mathf.PI * 2f;
                         float r = clumpRadius * Mathf.Sqrt((float)rng.NextDouble());
                         float px = Mathf.Clamp(x + Mathf.Cos(a) * r, -halfSize, halfSize);
                         float pz = Mathf.Clamp(z + Mathf.Sin(a) * r, -halfSize, halfSize);
-                        int allIdx = primaryIndices[rng.Next(0, primaryIndices.Count)];
-                        PlaceInstanceAt(allIdx, px, pz, primaryMinScale, primaryMaxScale);
+                        PlaceInstanceAt(PickPrimary(), px, pz, primaryMinScale * patchScale, primaryMaxScale * patchScale);
                         placed++;
                     }
                 }
@@ -462,6 +485,7 @@ namespace ProjectB.Arena
 
         public void Clear()
         {
+            GrassPatchOffset = null;
             _chunks.Clear();
             TotalInstanceCount = 0;
             PrimaryInstanceCount = 0;

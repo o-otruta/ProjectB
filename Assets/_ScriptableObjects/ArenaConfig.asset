@@ -46,17 +46,26 @@ MonoBehaviour:
   LightMaxDistanceFromCenter: 150
   LightMinSpacing: 26
   DecorationPrefabs:
-  - {fileID: 919132149155446097, guid: 462483952238ce544a35dc84bee3c054, type: 3}
-  - {fileID: 919132149155446097, guid: 75c91536f428a0a4f8356c03f427add6, type: 3}
-  - {fileID: 919132149155446097, guid: 31cb9ca8b7016f548a0b89031f0ce036, type: 3}
+  - {fileID: 919132149155446097, guid: 29ddab907df321b4497a4a376a0c6bd4, type: 3}
+  - {fileID: 919132149155446097, guid: 9ce5ee94ae7b66142bd5488b7cecc23e, type: 3}
+  - {fileID: 919132149155446097, guid: b1f036f0348c2d2499108c326541aff4, type: 3}
+  - {fileID: 919132149155446097, guid: a9d3d3037b7a1af438b19bf04d1c3250, type: 3}
+  - {fileID: 919132149155446097, guid: 894fa788f6de6dc4da7d4e28d5f53f3f, type: 3}
   MinDecorations: 40000
   MaxDecorations: 40000
+  GrassVariantWeights:
+  - 5
+  - 4
+  - 3
+  - 1
+  - 0.75
   GrassPatchScale: 18
   GrassPatchThreshold: 0.54
   GrassPatchEdge: 0.07
   GrassClumpMin: 3
   GrassClumpMax: 7
   GrassClumpRadius: 0.7
+  GrassPatchCenterScale: 1.32
   PropDecorationPrefabs:
   - {fileID: 7948656569620401389, guid: 40e2ff5c91028114cbf439a9cfda356d, type: 3}
   - {fileID: 3595000718546885656, guid: 40a5a8c6d98b3b3418be1619f6e49f5a, type: 3}

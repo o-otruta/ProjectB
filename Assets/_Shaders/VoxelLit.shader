@@ -22,6 +22,12 @@ Shader "ProjectB/VoxelLit"
         _BobSpeed("Bob Speed (rad/s)", Range(0.0, 10.0)) = 2.6
         _SpinSpeed("Spin Speed (deg/s)", Range(-360.0, 360.0)) = 90
 
+        [Header(Grass wind)]
+        [Toggle(_GRASS_WIND)] _GrassWind("Enable Grass Wind", Float) = 0
+        _GrassWindAmplitude("Tip amplitude (m)", Range(0.0, 0.1)) = 0.045
+        _GrassWindSpeed("Wind speed (rad/s)", Range(0.0, 6.0)) = 1.8
+        _GrassWindScale("Spatial frequency (rad/m)", Range(0.01, 2.0)) = 0.35
+
         [HideInInspector] _Cutoff("Alpha Cutoff", Range(0.0, 1.0)) = 0.5
         [HideInInspector] _MainTex("Legacy BaseMap", 2D) = "white" {}
         [HideInInspector] _Color("Legacy Color", Color) = (1, 1, 1, 1)
@@ -55,6 +61,9 @@ Shader "ProjectB/VoxelLit"
             float _BobAmplitude;
             float _BobSpeed;
             float _SpinSpeed;
+            float _GrassWindAmplitude;
+            float _GrassWindSpeed;
+            float _GrassWindScale;
         #if !defined(UNITY_INSTANCING_ENABLED)
             half4 _BaseColor;
             half4 _RimColor;
@@ -97,6 +106,19 @@ Shader "ProjectB/VoxelLit"
             positionOS.y += (sin(_Time.y * _BobSpeed + phase) * 0.5 + 0.5) * _BobAmplitude;
         #endif
         }
+
+        void ApplyGrassWind(inout float3 positionOS, float normalizedHeight)
+        {
+        #if defined(_GRASS_WIND)
+            float2 originXZ = float2(UNITY_MATRIX_M._m03, UNITY_MATRIX_M._m23);
+            float2 phase = float2(dot(originXZ, float2(0.85, 0.53)), dot(originXZ, float2(-0.46, 0.89)))
+                * _GrassWindScale + _Time.y * _GrassWindSpeed * float2(1.0, 0.73);
+            float2 gust = sin(phase) * float2(0.85, 0.52);
+            float bend = normalizedHeight * normalizedHeight * _GrassWindAmplitude;
+            float3 offsetWS = float3(gust.x, 0.0, gust.y) * bend;
+            positionOS += mul((float3x3)UNITY_MATRIX_I_M, offsetWS);
+        #endif
+        }
         ENDHLSL
 
         Pass
@@ -118,6 +140,7 @@ Shader "ProjectB/VoxelLit"
 
             #pragma shader_feature_local_fragment _EMISSION
             #pragma shader_feature_local_vertex _PICKUP_MOTION
+            #pragma shader_feature_local_vertex _GRASS_WIND
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
@@ -164,6 +187,7 @@ Shader "ProjectB/VoxelLit"
                 float3 positionOS = input.positionOS.xyz;
                 float3 normalOS = input.normalOS;
                 ApplyPickupMotion(positionOS, normalOS);
+                ApplyGrassWind(positionOS, input.texcoord.y);
 
                 VertexPositionInputs posInputs = GetVertexPositionInputs(positionOS);
                 VertexNormalInputs normInputs = GetVertexNormalInputs(normalOS);
@@ -284,6 +308,7 @@ Shader "ProjectB/VoxelLit"
             #pragma multi_compile_instancing
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
             #pragma shader_feature_local_vertex _PICKUP_MOTION
+            #pragma shader_feature_local_vertex _GRASS_WIND
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
 
@@ -294,6 +319,7 @@ Shader "ProjectB/VoxelLit"
             {
                 float4 positionOS   : POSITION;
                 float3 normalOS     : NORMAL;
+                float2 texcoord     : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -312,6 +338,7 @@ Shader "ProjectB/VoxelLit"
                 float3 positionOS = input.positionOS.xyz;
                 float3 normalOS = input.normalOS;
                 ApplyPickupMotion(positionOS, normalOS);
+                ApplyGrassWind(positionOS, input.texcoord.y);
 
                 float3 positionWS = TransformObjectToWorld(positionOS);
                 float3 normalWS = TransformObjectToWorldNormal(normalOS);
@@ -354,10 +381,12 @@ Shader "ProjectB/VoxelLit"
 
             #pragma multi_compile_instancing
             #pragma shader_feature_local_vertex _PICKUP_MOTION
+            #pragma shader_feature_local_vertex _GRASS_WIND
 
             struct Attributes
             {
                 float4 positionOS   : POSITION;
+                float2 texcoord     : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -377,6 +406,7 @@ Shader "ProjectB/VoxelLit"
                 float3 positionOS = input.positionOS.xyz;
                 float3 normalOS = float3(0, 1, 0);
                 ApplyPickupMotion(positionOS, normalOS);
+                ApplyGrassWind(positionOS, input.texcoord.y);
                 output.positionCS = TransformObjectToHClip(positionOS);
                 return output;
             }

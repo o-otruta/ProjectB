@@ -45,6 +45,7 @@ Material:
     - _DetailChance: 0.1
     - _EdgeDarken: 0.1
     - _GroundRelief: 1
+    - _GrassMossAmount: 0.34
     - _LargeAmount: 0.12
     - _LargeScale: 14
     - _MossNearProps: 0.6

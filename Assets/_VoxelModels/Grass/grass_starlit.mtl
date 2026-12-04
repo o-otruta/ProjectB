@@ -1,0 +1,4 @@
+newmtl palette
+illum 1
+Kd 1 1 1
+map_Kd grass_starlit.png

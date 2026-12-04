@@ -70,10 +70,29 @@ namespace ProjectB.Tests.EditMode
             var renderer = go.AddComponent<ArenaDecorationRenderer>();
 
             renderer.BuildWithProps(config.DecorationPrefabs, 120f, 3000, null, null, 0, new System.Random(20),
-                primaryPattern: config.ResolveGrassPattern());
+                primaryPattern: config.ResolveGrassPattern(), primaryWeights: config.GrassVariantWeights);
 
             Assert.That(renderer.PrimaryInstanceCount, Is.EqualTo(3000));
             Assert.That(renderer.ChunkCount, Is.GreaterThan(0));
+            renderer.Clear();
+        }
+
+        [Test]
+        public void WeightedVariantsPreserveSubsequentRandomState()
+        {
+            ArenaConfig config = ShippedConfig();
+            var go = new GameObject("GrassScatterRandomState");
+            spawned.Add(go);
+            var renderer = go.AddComponent<ArenaDecorationRenderer>();
+            var uniform = new System.Random(20);
+            var weighted = new System.Random(20);
+            var pattern = config.ResolveGrassPattern();
+            renderer.BuildWithProps(config.DecorationPrefabs, 120f, 500, null, null, 0, uniform,
+                primaryPattern: pattern);
+            renderer.BuildWithProps(config.DecorationPrefabs, 120f, 500, null, null, 0, weighted,
+                primaryPattern: pattern, primaryWeights: config.GrassVariantWeights);
+
+            Assert.That(weighted.Next(), Is.EqualTo(uniform.Next()));
             renderer.Clear();
         }
     }

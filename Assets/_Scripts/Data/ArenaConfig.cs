@@ -71,6 +71,9 @@ namespace ProjectB.Data
         public int MaxDecorations = 100;
 
         [Header("Grass Patches (20.4)")]
+        [Tooltip("Relative variant weights matching DecorationPrefabs. Empty entries have weight 1.")]
+        public float[] GrassVariantWeights;
+
         [Tooltip("Size of grass patches, metres (low-frequency noise). 0 = old uniform scatter.")]
         [Min(0f)] public float GrassPatchScale;
 
@@ -87,6 +90,9 @@ namespace ProjectB.Data
         [Tooltip("Clump radius, metres.")]
         [Min(0f)] public float GrassClumpRadius = 0.6f;
 
+        [Tooltip("Tuft scale multiplier near the centre of a grass patch.")]
+        [Min(1f)] public float GrassPatchCenterScale = 1f;
+
         public GrassScatterPattern ResolveGrassPattern() => new GrassScatterPattern
         {
             PatchScale = GrassPatchScale,
@@ -95,6 +101,7 @@ namespace ProjectB.Data
             ClumpMin = GrassClumpMin,
             ClumpMax = Mathf.Max(GrassClumpMin, GrassClumpMax),
             ClumpRadius = GrassClumpRadius,
+            CenterScale = GrassPatchCenterScale,
         };
 
         [Header("Decorative Props (Instanced)")]
@@ -233,6 +240,7 @@ namespace ProjectB.Data
         public int ClumpMin;
         public int ClumpMax;
         public float ClumpRadius;
+        public float CenterScale;
 
         public bool Enabled => PatchScale > 0f;
 

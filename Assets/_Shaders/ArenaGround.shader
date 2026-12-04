@@ -27,6 +27,7 @@ Shader "ProjectB/ArenaGround"
         _LargeAmount ("Large value variation", Range(0, 0.4)) = 0.12
         _DetailChance ("Pebble / crack tile share", Range(0, 0.4)) = 0.1
         _MossNearProps ("Moss tiles near prop bases", Range(0, 1)) = 0.6
+        _GrassMossAmount ("Moss tint under grass", Range(0, 1)) = 0.34
     }
 
     SubShader
@@ -56,6 +57,7 @@ Shader "ProjectB/ArenaGround"
             half _LargeAmount;
             half _DetailChance;
             half _MossNearProps;
+            half _GrassMossAmount;
         CBUFFER_END
 
         half4 _GroundBase;
@@ -264,14 +266,18 @@ Shader "ProjectB/ArenaGround"
 
             // Moss tiles around prop bases (occlusion map sampled at the tile centre, scattered by tile hash).
             half occCell = 1.0h;
+            half grassCoverage = 0.0h;
             if (_GroundOcclusionRect.z > 0.0)
             {
                 float2 uvc = saturate((cellCenter - _GroundOcclusionRect.xy) * _GroundOcclusionRect.zw);
-                occCell = SAMPLE_TEXTURE2D_LOD(_GroundOcclusion, sampler_GroundOcclusion, uvc, 0).r;
+                half2 groundMask = SAMPLE_TEXTURE2D_LOD(_GroundOcclusion, sampler_GroundOcclusion, uvc, 0).rg;
+                occCell = groundMask.r;
+                grassCoverage = groundMask.g;
             }
             half nearProp = saturate((1.0h - occCell) * 3.0h);
             half moss = step(Hash12(cell + 5.3), nearProp * _MossNearProps) * (1.0h - path);
             col = lerp(col, patchCol * lerp(1.0h, 1.18h, shade), moss);
+            col = lerp(col, patchCol * lerp(0.84h, 1.02h, shade), grassCoverage * _GrassMossAmount * (1.0h - path));
 
             col *= (1.0h + surface.pebble * 0.12h) * (1.0h - surface.crack * 0.38h);
             col *= 1.0h - surface.wall * _ReliefWallShade;
