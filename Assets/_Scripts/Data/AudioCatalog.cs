@@ -26,7 +26,8 @@ namespace ProjectB.Data
         ComboMilestone = 19,
         UiConfirm = 20,
         UiError = 21,
-        UltReady = 22
+        UltReady = 22,
+        HeroDeath = 23
     }
 
     public enum MusicType
@@ -67,6 +68,9 @@ namespace ProjectB.Data
         public AudioClip uiErrorClip;
         public AudioClip ultReadyClip;
 
+        [Header("Hero (Sprint 20.10e)")]
+        public AudioClip heroDeathClip;
+
         [Header("Music")]
         public AudioClip menuMusicClip;
         public AudioClip gameplayMusicClip;
@@ -103,6 +107,7 @@ namespace ProjectB.Data
                 SfxType.UiConfirm => uiConfirmClip != null ? uiConfirmClip : uiClickClip,
                 SfxType.UiError => uiErrorClip,
                 SfxType.UltReady => ultReadyClip,
+                SfxType.HeroDeath => heroDeathClip,
                 _ => null
             };
         }

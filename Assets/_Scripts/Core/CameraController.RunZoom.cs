@@ -92,7 +92,7 @@ namespace ProjectB.Core
             if (cam != null && cam.orthographic) ApplyOrthoSize();
         }
 
-        private float CameraDistanceScale => runZoomScale * (1f + currentPullback);
+        private float CameraDistanceScale => runZoomScale * (1f + currentPullback) * (1f - deathFocus);
 
         private void ApplyOrthoSize()
         {

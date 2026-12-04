@@ -99,14 +99,19 @@ namespace ProjectB.Visuals
             count++;
         }
 
-        internal void EmitBossBurst(Vector3 center, Color color, Color accent, Bounds[] parts, int partCount)
+        internal void EmitBossBurst(Vector3 center, Color color, Color accent, Bounds[] parts, int partCount) =>
+            EmitBurst(center, color, accent, parts, partCount, config.bossDebris, config.bossDebrisSize);
+
+        /// <summary>Large volume-stratified burst (boss collapse, Sprint 20.10e hero death) from the shared pool.</summary>
+        internal void EmitBurst(Vector3 center, Color color, Color accent, Bounds[] parts, int partCount,
+            int requested, Vector2 sizeRange)
         {
-            if (particles == null || !options.EffectsEnabled || partCount == 0) return;
+            if (particles == null || !options.EffectsEnabled || partCount == 0 || requested <= 0) return;
 
             float totalVolume = 0f;
             for (int i = 0; i < partCount; i++) totalVolume += Volume(parts[i]);
 
-            int emitCount = Mathf.Min(config.bossDebris, bossPending.Length - bossCount);
+            int emitCount = Mathf.Min(requested, bossPending.Length - bossCount);
             int part = 0;
             float cumulativeVolume = Volume(parts[0]);
             for (int i = 0; i < emitCount; i++)
@@ -126,7 +131,7 @@ namespace ProjectB.Visuals
                     position = position,
                     velocity = direction * Mathf.Lerp(config.debrisSpeed.x, config.debrisSpeed.y, BossRandom()),
                     startColor = i % 4 == 0 ? accent : color,
-                    startSize = Mathf.Lerp(config.bossDebrisSize.x, config.bossDebrisSize.y, BossRandom())
+                    startSize = Mathf.Lerp(sizeRange.x, sizeRange.y, BossRandom())
                 };
                 bossCount++;
             }

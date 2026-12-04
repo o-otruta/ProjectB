@@ -175,6 +175,7 @@ namespace ProjectB.EditorScripts.UiKit
             catalog.uiConfirmClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ui_confirm.wav");
             catalog.uiErrorClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ui_error.wav");
             catalog.ultReadyClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ult_ready.wav");
+            catalog.heroDeathClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_hero_death.wav");
             EditorUtility.SetDirty(catalog);
         }
 

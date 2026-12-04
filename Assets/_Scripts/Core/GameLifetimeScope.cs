@@ -43,6 +43,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<ShockwaveConfig>(builder, ShockwaveConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);
             RegisterResourceConfig<LightingConfig>(builder, LightingConfig.ResourcePath);
+            RegisterResourceConfig<HeroDeathConfig>(builder, HeroDeathConfig.DEFAULT_RESOURCE_PATH);
 
             // Register Core Systems
             builder.Register<RunStatistics>(Lifetime.Scoped);
@@ -60,6 +61,7 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<ShockwaveService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<HeroDeathSequence>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LightingPresetService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LocalLightService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<AmbientParticlesService>(Lifetime.Scoped).AsSelf();

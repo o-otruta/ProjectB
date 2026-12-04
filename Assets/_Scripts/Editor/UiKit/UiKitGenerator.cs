@@ -901,6 +901,7 @@ namespace ProjectB.EditorScripts.UiKit
             WriteWav($"{AUDIO_DIR}/sfx_ui_confirm.wav", SynthConfirm());
             WriteWav($"{AUDIO_DIR}/sfx_ui_error.wav", SynthError());
             WriteWav($"{AUDIO_DIR}/sfx_ult_ready.wav", SynthUltReady());
+            WriteWav($"{AUDIO_DIR}/sfx_hero_death.wav", SynthHeroDeath());
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
 
@@ -963,6 +964,41 @@ namespace ProjectB.EditorScripts.UiKit
                     v += (Mathf.Sin(2f * Mathf.PI * notes[k] * t) + 0.3f * Mathf.Sin(2f * Mathf.PI * notes[k] * 2.01f * t)) * env;
                 }
                 s[i] = v * 0.26f;
+            }
+            return s;
+        }
+
+        /// <summary>Sprint 20.10e: low thud, then a falling minor triad (A4 - F4 - D4) that fades over ~1.3 s.</summary>
+        private static float[] SynthHeroDeath()
+        {
+            const float length = 1.3f;
+            int n = (int)(SAMPLE_RATE * length);
+            var s = new float[n];
+            float[] notes = { 440f, 349.2f, 293.7f };
+            float thudPhase = 0f;
+            var noise = new System.Random(2010);
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)SAMPLE_RATE;
+                float thudFreq = Mathf.Lerp(120f, 42f, Mathf.Clamp01(t / 0.25f));
+                thudPhase += thudFreq / SAMPLE_RATE;
+                float thudEnv = Mathf.Exp(-t * 14f) * Mathf.Clamp01(t * 600f);
+                float thud = Mathf.Sin(2f * Mathf.PI * thudPhase) * thudEnv * 0.75f;
+                float crack = ((float)noise.NextDouble() * 2f - 1f) * Mathf.Exp(-t * 60f) * 0.25f;
+
+                float chord = 0f;
+                for (int k = 0; k < notes.Length; k++)
+                {
+                    float start = 0.08f + k * 0.16f;
+                    if (t < start) continue;
+                    float lt = t - start;
+                    float env = Mathf.Exp(-lt * 2.6f) * Mathf.Clamp01(lt * 120f);
+                    float f = notes[k] * (1f - 0.012f * lt);
+                    chord += (Mathf.Sin(2f * Mathf.PI * f * t) + 0.35f * Mathf.Sin(2f * Mathf.PI * f * 0.5f * t)
+                        + 0.12f * Mathf.Sin(2f * Mathf.PI * f * 2f * t)) * env;
+                }
+                float tail = Mathf.Clamp01((length - t) / 0.25f);
+                s[i] = (thud + crack + chord * 0.22f) * tail * 0.8f;
             }
             return s;
         }

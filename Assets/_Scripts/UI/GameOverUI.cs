@@ -177,7 +177,7 @@ namespace ProjectB.UI
 
             if (this.gameManager != null)
             {
-                this.gameManager.OnGameOver += Show;
+                this.gameManager.OnGameOverPresented += Show;
                 this.gameManager.OnHeroRevived += Hide;
                 this.gameManager.OnCoinsDoubled += HandleCoinsDoubled;
             }
@@ -202,7 +202,7 @@ namespace ProjectB.UI
             UnsubscribeInputMode();
             if (gameManager != null)
             {
-                gameManager.OnGameOver -= Show;
+                gameManager.OnGameOverPresented -= Show;
                 gameManager.OnHeroRevived -= Hide;
                 gameManager.OnCoinsDoubled -= HandleCoinsDoubled;
             }

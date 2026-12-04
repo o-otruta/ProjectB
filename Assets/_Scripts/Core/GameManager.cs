@@ -22,7 +22,10 @@ namespace ProjectB.Core
 
     public class GameManager : MonoBehaviour
     {
+        /// <summary>Moment of death: save, telemetry, run cleanup. The panel listens to <see cref="OnGameOverPresented"/>.</summary>
         public event System.Action<int, int> OnGameOver;
+        /// <summary>Sprint 20.10e: the Game Over panel may appear (after the hero death beat, or at once without it).</summary>
+        public event System.Action<int, int> OnGameOverPresented;
         public event System.Action OnHeroRevived;
         public event System.Action<int> OnCoinsDoubled;
         public event System.Action<bool> OnPauseStateChanged;
@@ -48,6 +51,9 @@ namespace ProjectB.Core
         private int recordedKillsThisRun;
         private float recordedPlayTimeThisRun;
         private int lastShownRunCoins;
+        private HeroDeathSequence deathSequence;
+        private System.Action cachedPresentGameOver;
+        private int presentedWave;
 
         [Inject]
         public void Construct(
@@ -78,6 +84,7 @@ namespace ProjectB.Core
 
         public GameState CurrentState => currentState;
         public bool IsGameOver => currentState == GameState.GameOver;
+        public bool IsGameOverPresented { get; private set; }
         public bool IsPaused => currentState == GameState.Paused;
         public bool CanPause => currentState == GameState.Playing;
         public bool HasRevivedThisRun => hasRevivedThisRun;
@@ -102,6 +109,7 @@ namespace ProjectB.Core
         }
 
         internal void BindGameplayTime(HitStopService service) => gameplayTime = service;
+        internal void BindDeathSequence(HeroDeathSequence sequence) => deathSequence = sequence;
 
         public void SetGameplaySpeed(float scale)
         {
@@ -216,6 +224,19 @@ namespace ProjectB.Core
 
             OnGameOver?.Invoke(wave, coins);
             eventBus?.Publish(new GameOverEvent(wave, coins));
+
+            // Sprint 20.10e: the panel waits for the hero death beat; everything above runs at the moment of death.
+            presentedWave = wave;
+            IsGameOverPresented = false;
+            cachedPresentGameOver ??= PresentGameOver;
+            if (deathSequence == null || !deathSequence.Play(cachedPresentGameOver)) PresentGameOver();
+        }
+
+        private void PresentGameOver()
+        {
+            if (currentState != GameState.GameOver || IsGameOverPresented) return;
+            IsGameOverPresented = true;
+            OnGameOverPresented?.Invoke(presentedWave, lastShownRunCoins);
         }
 
         private void RecordRunProgressToSave(int wave, int coins, bool notifyAdRunCompleted, bool isCheckpoint = false)
@@ -432,6 +453,7 @@ namespace ProjectB.Core
             void ExecuteRevive()
             {
                 hasRevivedThisRun = true;
+                IsGameOverPresented = false;
                 currentState = GameState.Playing;
                 ApplyGameStateTime();
                 audioManager?.SetMusicDucked(false);
