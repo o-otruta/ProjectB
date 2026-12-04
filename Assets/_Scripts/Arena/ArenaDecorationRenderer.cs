@@ -89,7 +89,8 @@ namespace ProjectB.Arena
             float primaryMinScale = 0.8f,
             float primaryMaxScale = 1.2f,
             float propMinScale = 0.85f,
-            float propMaxScale = 1.25f)
+            float propMaxScale = 1.25f,
+            ProjectB.Data.GrassScatterPattern primaryPattern = default)
         {
             Clear();
 
@@ -177,6 +178,11 @@ namespace ProjectB.Arena
             {
                 float x = -halfSize + (float)rng.NextDouble() * arenaSize;
                 float z = -halfSize + (float)rng.NextDouble() * arenaSize;
+                PlaceInstanceAt(allPrefabIdx, x, z, minScale, maxScale);
+            }
+
+            void PlaceInstanceAt(int allPrefabIdx, float x, float z, float minScale, float maxScale)
+            {
                 float yRot = (float)rng.NextDouble() * 360f;
                 float randomScale = minScale + (float)rng.NextDouble() * (maxScale - minScale);
 
@@ -229,10 +235,48 @@ namespace ProjectB.Arena
                 }
             }
 
-            for (int i = 0; i < actualPrimary; i++)
+            int placedPrimary = 0;
+            if (!primaryPattern.Enabled)
             {
-                int allIdx = primaryIndices[rng.Next(0, primaryIndices.Count)];
-                PlaceInstance(allIdx, primaryMinScale, primaryMaxScale);
+                placedPrimary = actualPrimary;
+                for (int i = 0; i < actualPrimary; i++)
+                {
+                    int allIdx = primaryIndices[rng.Next(0, primaryIndices.Count)];
+                    PlaceInstance(allIdx, primaryMinScale, primaryMaxScale);
+                }
+            }
+            else if (actualPrimary > 0)
+            {
+                // Sprint 20.4: grass grows in noise patches of clumps, leaving clean floor between them.
+                float offsetX = (float)rng.NextDouble() * 1000f;
+                float offsetZ = (float)rng.NextDouble() * 1000f;
+                int clumpMin = Mathf.Max(1, primaryPattern.ClumpMin);
+                int clumpMax = Mathf.Max(clumpMin, primaryPattern.ClumpMax);
+                float clumpRadius = Mathf.Max(0f, primaryPattern.ClumpRadius);
+                int placed = 0;
+                int attempts = 0;
+                int maxAttempts = actualPrimary * 40;
+                while (placed < actualPrimary && attempts < maxAttempts)
+                {
+                    attempts++;
+                    float x = -halfSize + (float)rng.NextDouble() * arenaSize;
+                    float z = -halfSize + (float)rng.NextDouble() * arenaSize;
+                    float keep = primaryPattern.Acceptance(primaryPattern.Noise(x, z, offsetX, offsetZ));
+                    if (keep <= 0f || rng.NextDouble() > keep) continue;
+
+                    int clump = rng.Next(clumpMin, clumpMax + 1);
+                    for (int k = 0; k < clump && placed < actualPrimary; k++)
+                    {
+                        float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                        float r = clumpRadius * Mathf.Sqrt((float)rng.NextDouble());
+                        float px = Mathf.Clamp(x + Mathf.Cos(a) * r, -halfSize, halfSize);
+                        float pz = Mathf.Clamp(z + Mathf.Sin(a) * r, -halfSize, halfSize);
+                        int allIdx = primaryIndices[rng.Next(0, primaryIndices.Count)];
+                        PlaceInstanceAt(allIdx, px, pz, primaryMinScale, primaryMaxScale);
+                        placed++;
+                    }
+                }
+                placedPrimary = placed;
             }
 
             for (int i = 0; i < actualProps; i++)
@@ -302,9 +346,9 @@ namespace ProjectB.Arena
                 }
             }
 
-            PrimaryInstanceCount = actualPrimary;
+            PrimaryInstanceCount = placedPrimary;
             PropInstanceCount = actualProps;
-            TotalInstanceCount = actualPrimary + actualProps;
+            TotalInstanceCount = placedPrimary + actualProps;
         }
 
         private PrefabRenderData ExtractPrefabData(GameObject prefab, Dictionary<Material, Material> materialCache)

@@ -1,0 +1,80 @@
+using System.Collections.Generic;
+using NUnit.Framework;
+using ProjectB.Arena;
+using ProjectB.Data;
+using UnityEditor;
+using UnityEngine;
+
+namespace ProjectB.Tests.EditMode
+{
+    /// <summary>Sprint 20.4: grass grows in noise patches of clumps instead of a uniform speckle.</summary>
+    public sealed class GrassScatterTests
+    {
+        private readonly List<Object> spawned = new();
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int i = spawned.Count - 1; i >= 0; i--) if (spawned[i] != null) Object.DestroyImmediate(spawned[i]);
+            spawned.Clear();
+        }
+
+        private static ArenaConfig ShippedConfig() =>
+            AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
+
+        [Test]
+        public void Pattern_ZeroScale_IsDisabled()
+        {
+            Assert.That(default(GrassScatterPattern).Enabled, Is.False);
+            Assert.That(new GrassScatterPattern { PatchScale = 10f }.Enabled, Is.True);
+        }
+
+        [Test]
+        public void Acceptance_IsZeroBelowTheEdgeBand_AndOneAboveIt()
+        {
+            var p = new GrassScatterPattern { PatchScale = 10f, Threshold = 0.5f, Edge = 0.1f };
+            Assert.That(p.Acceptance(0.35f), Is.EqualTo(0f));
+            Assert.That(p.Acceptance(0.5f), Is.EqualTo(0.5f).Within(1e-4f));
+            Assert.That(p.Acceptance(0.65f), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void ShippedConfig_LeavesCleanFloorBetweenPatches()
+        {
+            ArenaConfig config = ShippedConfig();
+            GrassScatterPattern p = config.ResolveGrassPattern();
+            Assert.That(p.Enabled, Is.True, "grass patches are on in the shipped arena");
+            Assert.That(p.ClumpMax, Is.GreaterThanOrEqualTo(p.ClumpMin));
+
+            // Expected share of the arena that can grow grass, sampled on a grid.
+            float grow = 0f;
+            int samples = 0;
+            for (float x = -200f; x <= 200f; x += 2.5f)
+            {
+                for (float z = -200f; z <= 200f; z += 2.5f)
+                {
+                    grow += p.Acceptance(p.Noise(x, z, 123.4f, 567.8f));
+                    samples++;
+                }
+            }
+            float coverage = grow / samples;
+            Assert.That(coverage, Is.InRange(0.15f, 0.6f), $"coverage {coverage:P0}: patches, not a carpet or a desert");
+        }
+
+        [Test]
+        public void BuildWithProps_Patches_PlaceEveryRequestedTuft()
+        {
+            ArenaConfig config = ShippedConfig();
+            var go = new GameObject("GrassScatterTest");
+            spawned.Add(go);
+            var renderer = go.AddComponent<ArenaDecorationRenderer>();
+
+            renderer.BuildWithProps(config.DecorationPrefabs, 120f, 3000, null, null, 0, new System.Random(20),
+                primaryPattern: config.ResolveGrassPattern());
+
+            Assert.That(renderer.PrimaryInstanceCount, Is.EqualTo(3000));
+            Assert.That(renderer.ChunkCount, Is.GreaterThan(0));
+            renderer.Clear();
+        }
+    }
+}

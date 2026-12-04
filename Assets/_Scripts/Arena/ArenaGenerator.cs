@@ -520,7 +520,8 @@ namespace ProjectB.Arena
                 _config.PropDecorationPrefabs,
                 _config.PropDecorationWeights,
                 propCount,
-                _rng);
+                _rng,
+                primaryPattern: _config.ResolveGrassPattern());
         }
 
         private void GenerateBorderScenery()

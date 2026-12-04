@@ -21,15 +21,15 @@ PALETTE = [
     "#6b4226",
     "#8c5a36",
     # Pine foliage ramp (5..8)
-    "#143d22",
-    "#1b5732",
-    "#277844",
-    "#3da158",
+    "#10302c",
+    "#1a4236",
+    "#1f4c3e",
+    "#356b52",
     # Oak foliage ramp (9..12)
-    "#1d5e26",
-    "#329a34",
-    "#5cc43b",
-    "#94df4f",
+    "#173a30",
+    "#2b5a45",
+    "#3f7a58",
+    "#6a9f72",
     # Cliff/mountain slate ramp (13..18)
     "#2c323b",
     "#434b57",
@@ -40,8 +40,8 @@ PALETTE = [
     # Alpine snow (19)
     "#eef3f7",
     # Moss ledges (20..21)
-    "#3c692b",
-    "#588f35",
+    "#2e5040",
+    "#446e55",
     # Earthy talus/base (22..23)
     "#4e4234",
     "#6c5b46",

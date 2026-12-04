@@ -58,6 +58,33 @@ namespace ProjectB.Data
         [Tooltip("Maximum number of decorations to spawn")]
         public int MaxDecorations = 100;
 
+        [Header("Grass Patches (20.4)")]
+        [Tooltip("Size of grass patches, metres (low-frequency noise). 0 = old uniform scatter.")]
+        [Min(0f)] public float GrassPatchScale;
+
+        [Tooltip("Grass grows where the patch noise (0..1, mean ~0.5) is above this; higher = fewer, smaller patches.")]
+        [Range(0f, 1f)] public float GrassPatchThreshold = 0.52f;
+
+        [Tooltip("Soft edge of a patch in noise units: tufts thin out over this band instead of a hard border.")]
+        [Range(0.01f, 0.3f)] public float GrassPatchEdge = 0.08f;
+
+        [Tooltip("Tufts per clump (min..max): grass reads as tussocks, not a uniform speckle.")]
+        [Min(1)] public int GrassClumpMin = 1;
+        [Min(1)] public int GrassClumpMax = 1;
+
+        [Tooltip("Clump radius, metres.")]
+        [Min(0f)] public float GrassClumpRadius = 0.6f;
+
+        public GrassScatterPattern ResolveGrassPattern() => new GrassScatterPattern
+        {
+            PatchScale = GrassPatchScale,
+            Threshold = GrassPatchThreshold,
+            Edge = GrassPatchEdge,
+            ClumpMin = GrassClumpMin,
+            ClumpMax = Mathf.Max(GrassClumpMin, GrassClumpMax),
+            ClumpRadius = GrassClumpRadius,
+        };
+
         [Header("Decorative Props (Instanced)")]
         [Tooltip("Additional decorative voxel props rendered via GPU Instancing alongside grass")]
         public GameObject[] PropDecorationPrefabs;
@@ -182,5 +209,31 @@ namespace ProjectB.Data
             }
             return false;
         }
+    }
+
+    /// <summary>Sprint 20.4: how grass tufts are scattered - noise patches of clumps instead of a uniform speckle.</summary>
+    [System.Serializable]
+    public struct GrassScatterPattern
+    {
+        public float PatchScale;
+        public float Threshold;
+        public float Edge;
+        public int ClumpMin;
+        public int ClumpMax;
+        public float ClumpRadius;
+
+        public bool Enabled => PatchScale > 0f;
+
+        /// <summary>Two-octave patch noise at a world position (0..1, mean ~0.5).</summary>
+        public float Noise(float x, float z, float offsetX, float offsetZ)
+        {
+            float f = 1f / Mathf.Max(0.01f, PatchScale);
+            float a = Mathf.PerlinNoise(x * f + offsetX, z * f + offsetZ);
+            float b = Mathf.PerlinNoise(x * f * 2.3f + offsetZ, z * f * 2.3f + offsetX);
+            return a * 0.72f + b * 0.28f;
+        }
+
+        /// <summary>Chance to keep a clump at this noise value (soft patch edge).</summary>
+        public float Acceptance(float noise) => Mathf.InverseLerp(Threshold - Edge, Threshold + Edge, noise);
     }
 }
