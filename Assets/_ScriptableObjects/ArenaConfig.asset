@@ -68,6 +68,7 @@ MonoBehaviour:
   GrassPatchCenterScale: 1.28
   LawnEdgeStart: 0.15
   LawnEdgeEnd: 0.68
+  MossCushionChance: 0.16
   SeamGrassPrefab: {fileID: 919132149155446097, guid: 83acad6f745a8c64cab3ac4d9678e75a, type: 3}
   MinSeamGrass: 2400
   MaxSeamGrass: 2400

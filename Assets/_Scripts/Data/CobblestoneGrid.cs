@@ -31,6 +31,49 @@ namespace ProjectB.Data
 
         public static Vector2 CellOrigin(int col, int row) => new Vector2(col + RowOffset(row), row);
 
+        public static Vector2 CellCenter(int col, int row, float tileSize)
+        {
+            float tile = Mathf.Max(0.05f, tileSize);
+            return new Vector2((col + RowOffset(row) + 0.5f) * tile, (row + 0.5f) * tile);
+        }
+
+        /// <summary>Matches Hoskins <c>Hash12</c> in <c>Assets/_Shaders/ArenaGround.shader</c>.</summary>
+        public static float Hash12(float x, float y)
+        {
+            float px = x * 0.1031f;
+            px -= Mathf.Floor(px);
+            float py = y * 0.1031f;
+            py -= Mathf.Floor(py);
+            float pz = px;
+            float dot = px * (py + 33.33f) + py * (pz + 33.33f) + pz * (px + 33.33f);
+            px += dot;
+            py += dot;
+            pz += dot;
+            float f = (px + py) * pz;
+            return f - Mathf.Floor(f);
+        }
+
+        /// <summary>Matches <c>isCushion</c> in <c>ArenaGround.shader</c> (interior stone completely enveloped in moss).</summary>
+        public static bool IsMossCushion(int col, int row, float lawnCoverage, float lawnEdgeStart, float lawnEdgeEnd, float cushionChance = 0.16f)
+        {
+            if (cushionChance <= 0f) return false;
+            float lawnT = Mathf.Clamp01((lawnCoverage - lawnEdgeStart) / Mathf.Max(0.001f, lawnEdgeEnd - lawnEdgeStart));
+            return lawnT >= 0.65f && Hash12(col + 157.3f, row + 157.3f) < cushionChance;
+        }
+
+        /// <summary>Snaps a world XZ coordinate to the nearest staggered stone T-junction corner.</summary>
+        public static void SnapToJunction(float worldX, float worldZ, float tileSize, out float snappedX, out float snappedZ)
+        {
+            float tile = Mathf.Max(0.05f, tileSize);
+            float gx = worldX / tile;
+            float gz = worldZ / tile;
+            float jRow = Mathf.Round(gz);
+            float offset = RowOffset(jRow);
+            float jCol = Mathf.Round(gx - offset);
+            snappedX = (jCol + offset) * tile;
+            snappedZ = jRow * tile;
+        }
+
         /// <summary>
         /// Snaps a world XZ coordinate onto the nearest horizontal row seam or staggered vertical stone seam,
         /// clamped away from T-junction corners so a narrow wisp stays inside the groove.

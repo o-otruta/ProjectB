@@ -19,7 +19,7 @@ namespace ProjectB.Visuals
         private static readonly int GroundDarkId = Shader.PropertyToID("_GroundDark");
         private static readonly int GroundPatchId = Shader.PropertyToID("_GroundPatch");
         private static readonly int GroundPathId = Shader.PropertyToID("_GroundPath");
-        private static readonly int GroundSoilId = Shader.PropertyToID("_GroundSoil");
+        private static readonly int GroundMossId = Shader.PropertyToID("_GroundMoss");
 
         private readonly LightingConfig config;
         private readonly WaveEventManager waveEvents;
@@ -95,7 +95,7 @@ namespace ProjectB.Visuals
             Shader.SetGlobalColor(GroundDarkId, Opaque(preset.groundDark));
             Shader.SetGlobalColor(GroundPatchId, Opaque(preset.groundPatch));
             Shader.SetGlobalColor(GroundPathId, Opaque(preset.groundPath));
-            Shader.SetGlobalColor(GroundSoilId, Opaque(preset.groundSoil));
+            Shader.SetGlobalColor(GroundMossId, Opaque(preset.groundMoss));
         }
 
         // SetGlobalColor passes values through unconverted; the shader works in linear space.

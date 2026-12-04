@@ -98,6 +98,8 @@ namespace ProjectB.Data
         [Range(0f, 1f)] public float LawnEdgeStart = 0.15f;
         [Tooltip("Coverage threshold matching FloorMat _LawnEdgeEnd: interior edge of lawn border transition.")]
         [Range(0f, 1f)] public float LawnEdgeEnd = 0.68f;
+        [Tooltip("Share of deep lawn stones completely covered by raised moss cushions (matching FloorMat _MossCushionChance).")]
+        [Range(0f, 0.35f)] public float MossCushionChance = 0.16f;
         [Tooltip("Narrow grass wisp prefab placed strictly in cobblestone grooves outside lawns.")]
         public GameObject SeamGrassPrefab;
         [Min(0)] public int MinSeamGrass = 1800;

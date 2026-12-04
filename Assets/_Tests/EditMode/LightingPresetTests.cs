@@ -163,10 +163,10 @@ namespace ProjectB.Tests.EditMode
             Assert.That(actual.a, Is.EqualTo(1f), "alpha 1 tells ArenaGround the preset palette is set");
             Assert.That(Vector3.Distance(new Vector3(actual.r, actual.g, actual.b), new Vector3(expected.r, expected.g, expected.b)), Is.LessThan(0.001f));
 
-            Color expectedSoil = QualitySettings.activeColorSpace == ColorSpace.Linear ? day.groundSoil.linear : day.groundSoil;
-            Color actualSoil = Shader.GetGlobalColor("_GroundSoil");
-            Assert.That(actualSoil.a, Is.EqualTo(1f), "alpha 1 tells ArenaGround the preset soil colour is set");
-            Assert.That(Vector3.Distance(new Vector3(actualSoil.r, actualSoil.g, actualSoil.b), new Vector3(expectedSoil.r, expectedSoil.g, expectedSoil.b)), Is.LessThan(0.001f));
+            Color expectedMoss = QualitySettings.activeColorSpace == ColorSpace.Linear ? day.groundMoss.linear : day.groundMoss;
+            Color actualMoss = Shader.GetGlobalColor("_GroundMoss");
+            Assert.That(actualMoss.a, Is.EqualTo(1f), "alpha 1 tells ArenaGround the preset moss colour is set");
+            Assert.That(Vector3.Distance(new Vector3(actualMoss.r, actualMoss.g, actualMoss.b), new Vector3(expectedMoss.r, expectedMoss.g, expectedMoss.b)), Is.LessThan(0.001f));
         }
 
         [Test]

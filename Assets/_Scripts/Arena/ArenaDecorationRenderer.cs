@@ -136,7 +136,8 @@ namespace ProjectB.Arena
             float edgeMinScale = 0.78f,
             float edgeMaxScale = 1.08f,
             float lawnEdgeEnd = 0.68f,
-            int? edgeRngSeed = null)
+            int? edgeRngSeed = null,
+            float mossCushionChance = 0.16f)
         {
             Clear();
 
@@ -369,19 +370,81 @@ namespace ProjectB.Arena
 
                         int clump = rng.Next(clumpMin, clumpMax + 1);
                         float patchScale = Mathf.Lerp(1f, Mathf.Max(1f, primaryPattern.CenterScale), cov);
-                        for (int k = 0; k < clump && placed < actualPrimary; k++)
+                        Vector2Int cell = ProjectB.Data.CobblestoneGrid.WorldToCell(x, z, floorTileSize);
+                        Vector2 cellCenter = ProjectB.Data.CobblestoneGrid.CellCenter(cell.x, cell.y, floorTileSize);
+                        float cellCov = primaryPattern.Acceptance(primaryPattern.Noise(cellCenter.x, cellCenter.y, lawnOffsetX, lawnOffsetZ));
+                        float resolvedEnd = Mathf.Max(edgeMin, lawnEdgeEnd);
+                        bool onCushion = ProjectB.Data.CobblestoneGrid.IsMossCushion(cell.x, cell.y, cellCov, edgeMin, resolvedEnd, mossCushionChance);
+
+                        if (onCushion)
                         {
-                            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                            float r = clumpRadius * Mathf.Sqrt((float)rng.NextDouble());
-                            float px = Mathf.Clamp(x + Mathf.Cos(a) * r, -halfSize, halfSize);
-                            float pz = Mathf.Clamp(z + Mathf.Sin(a) * r, -halfSize, halfSize);
-                            if (edgeMin > 0f)
+                            float cushionRadius = 0.24f * Mathf.Max(0.05f, floorTileSize);
+                            for (int k = 0; k < clump && placed < actualPrimary; k++)
                             {
-                                float tuftCov = primaryPattern.Acceptance(primaryPattern.Noise(px, pz, lawnOffsetX, lawnOffsetZ));
-                                if (tuftCov < edgeMin) continue;
+                                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                                float r = cushionRadius * Mathf.Sqrt((float)rng.NextDouble());
+                                float px = Mathf.Clamp(cellCenter.x + Mathf.Cos(a) * r, -halfSize, halfSize);
+                                float pz = Mathf.Clamp(cellCenter.y + Mathf.Sin(a) * r, -halfSize, halfSize);
+                                if (edgeMin > 0f)
+                                {
+                                    float tuftCov = primaryPattern.Acceptance(primaryPattern.Noise(px, pz, lawnOffsetX, lawnOffsetZ));
+                                    if (tuftCov < edgeMin) continue;
+                                }
+                                PlaceInstanceAt(PickPrimary(), px, pz, primaryMinScale * patchScale, primaryMaxScale * patchScale);
+                                placed++;
                             }
-                            PlaceInstanceAt(PickPrimary(), px, pz, primaryMinScale * patchScale, primaryMaxScale * patchScale);
-                            placed++;
+                        }
+                        else
+                        {
+                            float tile = Mathf.Max(0.05f, floorTileSize);
+                            bool useJunction = rng.NextDouble() < 0.55;
+                            float anchorX, anchorZ;
+                            bool horiz = false;
+                            if (useJunction)
+                            {
+                                ProjectB.Data.CobblestoneGrid.SnapToJunction(x, z, tile, out anchorX, out anchorZ);
+                            }
+                            else
+                            {
+                                horiz = rng.Next(2) == 0;
+                                ProjectB.Data.CobblestoneGrid.SnapToSeam(x, z, tile, horiz, out anchorX, out anchorZ);
+                            }
+                            float rowMinZ = (Mathf.Floor(anchorZ / tile) + 0.12f) * tile;
+                            float rowMaxZ = (Mathf.Floor(anchorZ / tile) + 0.88f) * tile;
+
+                            for (int k = 0; k < clump && placed < actualPrimary; k++)
+                            {
+                                float px, pz;
+                                if (useJunction)
+                                {
+                                    float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                                    float r = 0.055f * tile * Mathf.Sqrt((float)rng.NextDouble());
+                                    px = Mathf.Clamp(anchorX + Mathf.Cos(a) * r, -halfSize, halfSize);
+                                    pz = Mathf.Clamp(anchorZ + Mathf.Sin(a) * r, -halfSize, halfSize);
+                                }
+                                else if (horiz)
+                                {
+                                    float along = ((float)rng.NextDouble() * 2f - 1f) * 0.28f * tile;
+                                    float perp = ((float)rng.NextDouble() * 2f - 1f) * 0.03f * tile;
+                                    px = Mathf.Clamp(anchorX + along, -halfSize, halfSize);
+                                    pz = Mathf.Clamp(anchorZ + perp, -halfSize, halfSize);
+                                }
+                                else
+                                {
+                                    float along = ((float)rng.NextDouble() * 2f - 1f) * 0.24f * tile;
+                                    float perp = ((float)rng.NextDouble() * 2f - 1f) * 0.03f * tile;
+                                    px = Mathf.Clamp(anchorX + perp, -halfSize, halfSize);
+                                    pz = Mathf.Clamp(Mathf.Clamp(anchorZ + along, rowMinZ, rowMaxZ), -halfSize, halfSize);
+                                }
+
+                                if (edgeMin > 0f)
+                                {
+                                    float tuftCov = primaryPattern.Acceptance(primaryPattern.Noise(px, pz, lawnOffsetX, lawnOffsetZ));
+                                    if (tuftCov < edgeMin) continue;
+                                }
+                                PlaceInstanceAt(PickPrimary(), px, pz, primaryMinScale * patchScale, primaryMaxScale * patchScale);
+                                placed++;
+                            }
                         }
                     }
                     placedPrimary = placed;
@@ -469,8 +532,17 @@ namespace ProjectB.Arena
                     int maxEdgeAttempts = edgeCount * 40;
                     for (int attempt = 0; attempt < maxEdgeAttempts && placedEdge < edgeCount; attempt++)
                     {
-                        float ex = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
-                        float ez = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
+                        float rx = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
+                        float rz = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
+                        float ex, ez;
+                        if (edgeRng.Next(2) == 0)
+                            ProjectB.Data.CobblestoneGrid.SnapToJunction(rx, rz, floorTileSize, out ex, out ez);
+                        else
+                            ProjectB.Data.CobblestoneGrid.SnapToSeam(rx, rz, floorTileSize, edgeRng.Next(2) == 0, out ex, out ez);
+
+                        float tile = Mathf.Max(0.05f, floorTileSize);
+                        ex = Mathf.Clamp(ex + ((float)edgeRng.NextDouble() * 2f - 1f) * 0.04f * tile, -halfSize, halfSize);
+                        ez = Mathf.Clamp(ez + ((float)edgeRng.NextDouble() * 2f - 1f) * 0.04f * tile, -halfSize, halfSize);
                         float cov = primaryPattern.Acceptance(primaryPattern.Noise(ex, ez, lawnOffsetX, lawnOffsetZ));
                         if (cov < edgeMin || cov > edgeEnd) continue;
 

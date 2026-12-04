@@ -128,9 +128,21 @@ namespace ProjectB.Tests.EditMode
                         float colFraction = vx / tile - expectedOffset;
                         Assert.That(Mathf.Abs(colFraction - Mathf.Round(colFraction)), Is.LessThan(1e-4f),
                             $"vertical seam X={vx} must align to staggered row {row} (offset {expectedOffset})");
+
+                        CobblestoneGrid.SnapToJunction(x, z, tile, out float jx, out float jz);
+                        Assert.That(CobblestoneGrid.DistanceToNearestSeam(jx, jz, tile), Is.LessThan(1e-4f),
+                            $"junction snap ({x},{z}) -> ({jx},{jz}) tile={tile}");
                     }
                 }
             }
+
+            int hits = 0;
+            for (int r = 0; r < 20; r++)
+                for (int c = 0; c < 20; c++)
+                    if (CobblestoneGrid.IsMossCushion(c, r, 0.9f, 0.15f, 0.68f, 0.16f)) hits++;
+            Assert.That(hits, Is.InRange(30, 100), $"expected ~16% of 400 interior cells to be cushions, got {hits}");
+            Assert.That(CobblestoneGrid.IsMossCushion(5, 5, 0.30f, 0.15f, 0.68f, 1.0f), Is.False,
+                "edge cells with lawnT < 0.65 must never become full cushions");
         }
 
         [Test]
@@ -178,13 +190,29 @@ namespace ProjectB.Tests.EditMode
             var positions = new List<Vector3>();
             renderer.CollectInstancePositions(ArenaDecorationRenderer.KindPrimary, positions);
             Assert.That(positions.Count, Is.EqualTo(renderer.PrimaryInstanceCount));
+            int cushionTufts = 0;
             for (int i = 0; i < positions.Count; i++)
             {
                 Vector3 p = positions[i];
                 float cov = pattern.Acceptance(pattern.Noise(p.x, p.z, offset.x, offset.y));
                 Assert.That(cov, Is.GreaterThanOrEqualTo(pattern.LawnEdgeStart - 1e-5f),
                     $"tuft #{i} at ({p.x:F2},{p.z:F2}) landed outside lawn (cov={cov:F3} < {pattern.LawnEdgeStart:F3})");
+
+                Vector2Int cell = CobblestoneGrid.WorldToCell(p.x, p.z, 1f);
+                Vector2 cellCenter = CobblestoneGrid.CellCenter(cell.x, cell.y, 1f);
+                float cellCov = pattern.Acceptance(pattern.Noise(cellCenter.x, cellCenter.y, offset.x, offset.y));
+                bool cushion = CobblestoneGrid.IsMossCushion(cell.x, cell.y, cellCov, pattern.LawnEdgeStart, config.LawnEdgeEnd, config.MossCushionChance);
+                if (cushion)
+                {
+                    cushionTufts++;
+                }
+                else
+                {
+                    Assert.That(CobblestoneGrid.DistanceToNearestSeam(p.x, p.z, 1f), Is.LessThanOrEqualTo(0.10f),
+                        $"non-cushion tuft #{i} at ({p.x:F2},{p.z:F2}) landed inside stone center instead of seam/junction");
+                }
             }
+            Assert.That(cushionTufts, Is.GreaterThan(0), "expected some primary tufts on moss cushion stones");
 
             renderer.CollectInstancePositions(ArenaDecorationRenderer.KindSeam, positions);
             Assert.That(positions.Count, Is.EqualTo(renderer.SeamInstanceCount));
@@ -206,6 +234,8 @@ namespace ProjectB.Tests.EditMode
                 float cov = pattern.Acceptance(pattern.Noise(p.x, p.z, offset.x, offset.y));
                 Assert.That(cov, Is.InRange(pattern.LawnEdgeStart - 1e-5f, config.LawnEdgeEnd + 1e-5f),
                     $"edge tuft #{i} at ({p.x:F2},{p.z:F2}) outside border band [{pattern.LawnEdgeStart:F2}, {config.LawnEdgeEnd:F2}] (cov={cov:F3})");
+                Assert.That(CobblestoneGrid.DistanceToNearestSeam(p.x, p.z, 1f), Is.LessThanOrEqualTo(0.10f),
+                    $"edge tuft #{i} at ({p.x:F2},{p.z:F2}) is not anchored to a cobblestone seam/junction");
             }
 
             renderer.Clear();

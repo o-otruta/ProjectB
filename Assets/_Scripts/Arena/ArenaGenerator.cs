@@ -618,6 +618,9 @@ namespace ProjectB.Arena
             float lawnEdgeEnd = (_floorMaterial != null && _floorMaterial.HasProperty("_LawnEdgeEnd"))
                 ? _floorMaterial.GetFloat("_LawnEdgeEnd")
                 : _config.LawnEdgeEnd;
+            float mossCushionChance = (_floorMaterial != null && _floorMaterial.HasProperty("_MossCushionChance"))
+                ? _floorMaterial.GetFloat("_MossCushionChance")
+                : _config.MossCushionChance;
 
             _decorationRenderer.BuildWithProps(
                 _config.DecorationPrefabs,
@@ -641,7 +644,8 @@ namespace ProjectB.Arena
                 edgeMinScale: _config.EdgeGrassMinScale,
                 edgeMaxScale: _config.EdgeGrassMaxScale,
                 lawnEdgeEnd: lawnEdgeEnd,
-                edgeRngSeed: unchecked(CurrentSeed * 41 + 2096));
+                edgeRngSeed: unchecked(CurrentSeed * 41 + 2096),
+                mossCushionChance: mossCushionChance);
         }
 
         private void GenerateBorderScenery()
