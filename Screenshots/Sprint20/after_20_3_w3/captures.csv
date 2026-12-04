@@ -1,0 +1,4 @@
+variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
+landscape_fovcfg,NaturalW34,32.50,1920,1080,15,2,92.55,129.69,,,,landscape_fovcfg/01_natural_w34.png
+landscape_light_day,NaturalW34,32.50,1920,1080,15,2,90.16,128.44,,,,landscape_light_day/01_natural_w34.png
+landscape_light_dusk,NaturalW34,32.50,1920,1080,14,3,74.16,118.88,,,,landscape_light_dusk/01_natural_w34.png

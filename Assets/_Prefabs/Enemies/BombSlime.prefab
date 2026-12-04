@@ -210,10 +210,10 @@ MonoBehaviour:
   - {fileID: -2432090755550338912, guid: ba0efb1ca17b91e49b298868932d1135, type: 3}
   - {fileID: -2432090755550338912, guid: 4ddc66b54b2028a409536b0dc1d778d8, type: 3}
   playOnEnable: 1
-  framesPerSecond: 10
+  framesPerSecond: 9
   loop: 1
   randomizeStartOffset: 1
-  enableBobbing: 1
-  bobbingTransform: {fileID: 1231024292967265081}
+  enableBobbing: 0
+  bobbingTransform: {fileID: 0}
   bobbingSpeed: 7
   bobbingHeight: 0.08

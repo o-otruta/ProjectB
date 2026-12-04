@@ -210,7 +210,7 @@ MonoBehaviour:
   - {fileID: -2432090755550338912, guid: d048aad1ab67bab42992e2a1ae96a8bd, type: 3}
   - {fileID: -2432090755550338912, guid: e348e0a4b4ec71b4f915fefcf2b52f00, type: 3}
   playOnEnable: 1
-  framesPerSecond: 10
+  framesPerSecond: 12
   loop: 1
   randomizeStartOffset: 1
   enableBobbing: 0

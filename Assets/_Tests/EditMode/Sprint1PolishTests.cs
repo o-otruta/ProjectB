@@ -377,16 +377,18 @@ namespace ProjectB.Tests.EditMode
             var turretMr = turretPrefab.transform.Find("Visuals").GetComponent<MeshRenderer>();
             Assert.AreSame(turretMat, turretMr.sharedMaterial);
 
-            // 3. Slime prefab position + bobbing
+            // 3. Slime prefab position + hop flipbook (20.3: the hop lives in the frames, no bobbing on top)
             var slimePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/Slime.prefab");
             Assert.IsNotNull(slimePrefab);
             Assert.AreEqual(Vector3.zero, slimePrefab.transform.localPosition);
-            var slimeChild = slimePrefab.transform.Find("Visuals/slime");
-            Assert.IsNotNull(slimeChild);
-            var slimeAnim = slimeChild.GetComponent<VoxelMeshAnimator>();
+            var slimeVisuals = slimePrefab.transform.Find("Visuals");
+            Assert.IsNotNull(slimeVisuals);
+            var slimeAnim = slimeVisuals.GetComponent<VoxelMeshAnimator>();
             Assert.IsNotNull(slimeAnim);
-            Assert.IsTrue(slimeAnim.EnableBobbing);
-            Assert.AreSame(slimeChild, slimeAnim.BobbingTransform);
+            Assert.IsNotNull(slimeAnim.IdleMesh);
+            Assert.AreEqual(4, slimeAnim.Frames.Length);
+            Assert.IsFalse(slimeAnim.EnableBobbing);
+            Assert.AreEqual(2, slimeVisuals.GetComponent<MeshRenderer>().sharedMaterials.Length, "palette + glow");
 
             // 4. ProjectB_PostFX profile clean & configured
             string volYaml = File.ReadAllText("Assets/Settings/ProjectB_PostFX.asset");

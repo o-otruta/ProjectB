@@ -89,7 +89,7 @@ namespace ProjectB.Tests.EditMode
         public void VoxelMeshesCarrySmoothNormalsForTheHull()
         {
             Mesh mesh = null;
-            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath("Assets/_VoxelModels/Slime/slime.obj"))
+            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath("Assets/_VoxelModels/Slime/Slime_Idle.obj"))
                 if (asset is Mesh m) mesh = m;
             Assert.That(mesh, Is.Not.Null);
             var smooth = new List<Vector3>();
