@@ -523,7 +523,8 @@ namespace ProjectB.Tests.EditMode
             string[] blends = { "SplitterSlime", "SplitSlimelet", "FrostWisp", "SiegeGolemite" };
             foreach (string b in blends)
             {
-                Assert.IsTrue(File.Exists($"ArtSources/Blender/{b}.blend"), $"Missing {b}.blend");
+                string source = b.Contains("Slime") ? "Slimes" : b; // 20.3: the slime family shares Slimes.blend
+                Assert.IsTrue(File.Exists($"ArtSources/Blender/{source}.blend"), $"Missing {source}.blend");
                 var mat = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Materials/Voxels/{b}_Mat.mat");
                 var glow = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Materials/Voxels/{b}_Glow_Mat.mat");
                 Assert.IsNotNull(mat, $"Missing {b}_Mat.mat");

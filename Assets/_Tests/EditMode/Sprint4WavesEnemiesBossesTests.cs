@@ -104,7 +104,7 @@ namespace ProjectB.Tests.EditMode
             string[] expectedBlends =
             {
                 "ArtSources/Blender/Skeleton.blend",
-                "ArtSources/Blender/BombSlime.blend",
+                "ArtSources/Blender/Slimes.blend", // 20.3: the slime family shares one source
                 "ArtSources/Blender/OrcCharger.blend",
                 "ArtSources/Blender/FrostLich.blend"
             };
