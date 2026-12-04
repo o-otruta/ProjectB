@@ -2,6 +2,9 @@
 // Per-tile shade, low-frequency patches and meandering paths, all quantized to the tile grid so the floor
 // reads as voxels at any camera distance. Palette comes from the lighting preset (_Ground* globals);
 // prop-base occlusion from a map baked once per arena (_GroundOcclusion, _GroundOcclusionRect).
+// Sprint 20.5: tile bevel (lit top-left / shaded bottom-right edge) so tiles read as voxel blocks, large-scale
+// value variation for composition, procedural pebbles and cracks on a share of tiles (1/8-tile voxels, no extra
+// draw calls), moss tiles around prop bases from the occlusion map.
 Shader "ProjectB/ArenaGround"
 {
     Properties
@@ -14,6 +17,12 @@ Shader "ProjectB/ArenaGround"
         _PathScale ("Path scale (m)", Float) = 46
         _PathWidth ("Path width", Range(0, 0.2)) = 0.03
         _OcclusionStrength ("Prop base occlusion", Range(0, 1)) = 0.65
+        _BevelLight ("Tile bevel strength", Range(0, 0.5)) = 0.08
+        _BevelWidth ("Tile bevel width (tile share)", Range(0.01, 0.25)) = 0.08
+        _LargeScale ("Large value variation scale (m)", Float) = 14
+        _LargeAmount ("Large value variation", Range(0, 0.4)) = 0.12
+        _DetailChance ("Pebble / crack tile share", Range(0, 0.4)) = 0.1
+        _MossNearProps ("Moss tiles near prop bases", Range(0, 1)) = 0.6
     }
 
     SubShader
@@ -32,6 +41,12 @@ Shader "ProjectB/ArenaGround"
             float _PathScale;
             half _PathWidth;
             half _OcclusionStrength;
+            half _BevelLight;
+            half _BevelWidth;
+            float _LargeScale;
+            half _LargeAmount;
+            half _DetailChance;
+            half _MossNearProps;
         CBUFFER_END
 
         half4 _GroundBase;
@@ -46,6 +61,15 @@ Shader "ProjectB/ArenaGround"
         float Hash21(float2 p)
         {
             return frac(52.9829189 * frac(dot(p, float2(0.06711056, 0.00583715))));
+        }
+
+        // Decorrelated per-cell hash (Hoskins hash12): unlike Hash21, offsets give independent values,
+        // so detail picks, crack slopes and pebble positions don't line up in diagonal bands.
+        float Hash12(float2 p)
+        {
+            float3 p3 = frac(float3(p.xyx) * 0.1031);
+            p3 += dot(p3, p3.yzx + 33.33);
+            return frac((p3.x + p3.y) * p3.z);
         }
 
         float ValueNoise(float2 p)
@@ -84,15 +108,68 @@ Shader "ProjectB/ArenaGround"
             half path = 1.0h - smoothstep(_PathWidth * 0.55h, _PathWidth, abs(pathNoise - 0.5));
 
             half shade = Hash21(cell + 91.0);
+            float2 g = xz / tile;
+            float2 f = frac(g);
+            float2 w = max(fwidth(g), 1e-4);
+            float wMax = max(w.x, w.y);
             half3 tileCol = shade < 0.5h ? lerp(darkCol, baseCol, shade * 2.0h) : lerp(baseCol, lightCol, shade * 2.0h - 1.0h);
             half3 col = lerp(baseCol, tileCol, _TileJitter);
             col = lerp(col, patchCol * lerp(0.9h, 1.1h, shade), patch);
             col = lerp(col, pathCol * lerp(0.88h, 1.08h, shade), path);
 
+            // Large-scale value variation (8-20 m blotches), quantized per tile: the frame gets light and dark areas.
+            float large = ValueNoise(cellCenter / max(1.0, _LargeScale) + 73.1) * 0.7
+                        + ValueNoise(cellCenter / max(1.0, _LargeScale * 0.37) + 11.9) * 0.3;
+            col *= 1.0h + (half)(large - 0.5) * 2.0h * _LargeAmount;
+
+            // Moss tiles around prop bases (occlusion map sampled at the tile centre, scattered by tile hash).
+            half occCell = 1.0h;
+            if (_GroundOcclusionRect.z > 0.0)
+            {
+                float2 uvc = saturate((cellCenter - _GroundOcclusionRect.xy) * _GroundOcclusionRect.zw);
+                occCell = SAMPLE_TEXTURE2D_LOD(_GroundOcclusion, sampler_GroundOcclusion, uvc, 0).r;
+            }
+            half nearProp = saturate((1.0h - occCell) * 3.0h);
+            half moss = step(Hash12(cell + 5.3), nearProp * _MossNearProps) * (1.0h - path);
+            col = lerp(col, patchCol * lerp(1.0h, 1.18h, shade), moss);
+
+            // Pebbles and cracks: a share of tiles carries 1/8-tile voxel details; fades out where they would alias.
+            half detailLod = saturate(1.6h - (half)(wMax * 8.0) * 1.6h);
+            float detail = Hash12(cell + 13.7);
+            if (detail < _DetailChance && detailLod > 0.0h)
+            {
+                float2 sub = floor(f * 8.0);
+                half3 detailCol = col;
+                if (detail < _DetailChance * 0.6)
+                {
+                    // Up to three pebbles, each a lit voxel with a shaded one below it on screen (-z).
+                    [unroll] for (int k = 0; k < 3; k++)
+                    {
+                        float2 pk = floor(float2(Hash12(cell + k * 7.1 + 1.3), Hash12(cell + k * 3.7 + 9.1)) * 6.0) + 1.0;
+                        float2 dpk = sub - pk;
+                        if (all(dpk == float2(0.0, 0.0))) detailCol = lightCol * 1.22h;
+                        else if (all(dpk == float2(0.0, -1.0)) || all(dpk == float2(1.0, 0.0))) detailCol = col * 0.72h;
+                    }
+                }
+                else
+                {
+                    // Crack: a voxel staircase across part of the tile.
+                    float slope = Hash12(cell + 4.4) * 2.0 - 1.0;
+                    float y0 = 2.0 + floor(Hash12(cell + 8.8) * 4.0);
+                    float len = 2.0 + floor(Hash12(cell + 2.2) * 3.0);
+                    float y = floor(y0 + slope * (sub.x - 3.5));
+                    if (sub.y == y && abs(sub.x - 3.5) <= len) detailCol = col * 0.62h;
+                }
+                col = lerp(col, detailCol, detailLod);
+            }
+
+            // Bevel: lit top-left edges, shaded bottom-right edges (screen up = +z, right = +x), faded when tiny.
+            half bevelLod = saturate(1.0h - (half)(wMax / max(1e-3, _BevelWidth * 0.8)));
+            half litEdge = 1.0h - smoothstep(_BevelWidth - w.x, _BevelWidth + w.x, min(f.x, 1.0 - f.y));
+            half darkEdge = 1.0h - smoothstep(_BevelWidth - w.x, _BevelWidth + w.x, min(1.0 - f.x, f.y));
+            col *= 1.0h + (litEdge - darkEdge * 1.3h) * _BevelLight * bevelLod;
+
             // Tile seams fade out where they would alias (far away / grazing angles).
-            float2 g = xz / tile;
-            float2 f = frac(g);
-            float2 w = max(fwidth(g), 1e-4);
             float2 seam = min(f, 1.0 - f) / w;
             half seamMask = 1.0h - saturate(min(seam.x, seam.y) - 0.5h);
             half seamFade = saturate(1.0h - max(w.x, w.y) * 6.0h);

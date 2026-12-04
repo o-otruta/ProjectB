@@ -39,7 +39,13 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
+    - _BevelLight: 0.1
+    - _BevelWidth: 0.08
+    - _DetailChance: 0.1
     - _EdgeDarken: 0.1
+    - _LargeAmount: 0.12
+    - _LargeScale: 14
+    - _MossNearProps: 0.6
     - _OcclusionStrength: 0.65
     - _PatchAmount: 0.42
     - _PatchScale: 18
