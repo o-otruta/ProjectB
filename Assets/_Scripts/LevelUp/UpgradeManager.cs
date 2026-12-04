@@ -4,6 +4,7 @@ using UnityEngine;
 using ProjectB.Player;
 using ProjectB.UI;
 using ProjectB.Core;
+using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Meta;
 using VContainer;
@@ -31,11 +32,16 @@ namespace ProjectB.LevelUp
         private SaveManager saveManager;
         private HeroRuntimeStats runtimeStats;
         private ProjectB.Combat.HeroCombat heroCombat;
+        private GameEventBus eventBus;
+        private HudTopStack hudTopStack;
+        private AutoPickToastUI autoPickToast;
         
-        private int pendingLevelUps = 0;
+        private readonly Queue<int> pendingLevelUps = new Queue<int>();
+        private bool isProcessingLevelUps;
         private int freeRerollsRemaining = 0;
 
         public int FreeRerollsRemaining => freeRerollsRemaining;
+        public bool AutoPickAvailable => saveManager != null && saveManager.AutoPickCardsAvailable;
 
         public IReadOnlyList<CardData> ResolvedCardPool
         {
@@ -67,7 +73,9 @@ namespace ProjectB.LevelUp
             HeroRuntimeStats runtimeStats = null,
             ProjectB.Combat.HeroCombat heroCombat = null,
             CardCatalog cardCatalog = null,
-            RunRulesConfig runRulesConfig = null)
+            RunRulesConfig runRulesConfig = null,
+            GameEventBus eventBus = null,
+            HudTopStack hudTopStack = null)
         {
             this.runtimeStats = runtimeStats;
             this.heroCombat = heroCombat;
@@ -77,6 +85,8 @@ namespace ProjectB.LevelUp
             this.heroAbilities = heroAbilities;
             this.upgradeApplier = upgradeApplier;
             this.saveManager = saveManager;
+            this.eventBus = eventBus;
+            this.hudTopStack = hudTopStack;
             if (cardCatalog != null) this.cardCatalog = cardCatalog;
             if (runRulesConfig != null) this.runRulesConfig = runRulesConfig;
             if (cardUI != null) cardUI.SetPickLimitSource(this);
@@ -91,6 +101,7 @@ namespace ProjectB.LevelUp
             if (gameManager != null)
             {
                 gameManager.OnGameOver += HandleGameOver;
+                gameManager.OnPauseStateChanged += HandlePauseStateChanged;
             }
             
             // Формируем пул на текущий забег: фиксируем снапшот разблокированных способностей на старте забега,
@@ -192,11 +203,8 @@ namespace ProjectB.LevelUp
             yield return null;
             if (gameManager != null && gameManager.IsGameOver) yield break;
 
-            pendingLevelUps += count;
-            if (cardUI != null && !cardUI.IsActive)
-            {
-                ProcessNextLevelUp();
-            }
+            for (int level = 2; level <= count + 1; level++) pendingLevelUps.Enqueue(level);
+            ProcessNextLevelUp();
         }
 
         private void OnDestroy()
@@ -208,12 +216,14 @@ namespace ProjectB.LevelUp
             if (gameManager != null)
             {
                 gameManager.OnGameOver -= HandleGameOver;
+                gameManager.OnPauseStateChanged -= HandlePauseStateChanged;
             }
         }
 
         private void HandleGameOver(int wave, int coins)
         {
-            pendingLevelUps = 0;
+            pendingLevelUps.Clear();
+            autoPickToast?.Clear();
             if (cardUI != null && cardUI.IsActive)
             {
                 cardUI.Hide();
@@ -223,51 +233,100 @@ namespace ProjectB.LevelUp
         private void HandleLevelUp(int newLevel)
         {
             if (gameManager != null && gameManager.IsGameOver) return;
+            pendingLevelUps.Enqueue(newLevel);
+            ProcessNextLevelUp();
+        }
 
-            pendingLevelUps++;
-            
-            if (cardUI != null && !cardUI.IsActive)
-            {
-                ProcessNextLevelUp();
-            }
+        private void HandlePauseStateChanged(bool paused)
+        {
+            if (!paused && pendingLevelUps.Count > 0) ProcessNextLevelUp();
         }
 
         private void ProcessNextLevelUp()
         {
+            if (isProcessingLevelUps || (cardUI != null && cardUI.IsActive)) return;
             if (gameManager != null && gameManager.IsGameOver)
             {
-                pendingLevelUps = 0;
-                if (cardUI != null) cardUI.Hide();
+                pendingLevelUps.Clear();
                 return;
             }
 
-            if (pendingLevelUps > 0)
+            if (gameManager != null && gameManager.CurrentState == GameState.Paused) return;
+
+            isProcessingLevelUps = true;
+            try
             {
-                pendingLevelUps--;
-                if (gameManager != null && !gameManager.PauseForLevelUp())
+                while (pendingLevelUps.Count > 0 && (gameManager == null || !gameManager.IsGameOver))
                 {
-                    pendingLevelUps = 0;
-                    if (cardUI != null) cardUI.Hide();
+                    int level = pendingLevelUps.Dequeue();
+                    List<CardData> offer = GetRandomCards(maxCardsToOffer);
+                    if (offer.Count == 0) continue;
+
+                    int freeCount = Mathf.Min(offer.Count, cardUI != null ? cardUI.FreeSlotsCount : maxCardsToOffer);
+                    if (saveManager != null && saveManager.AutoPickCardsEnabled)
+                    {
+                        int index = FindAutoPick(offer, freeCount);
+                        if (index >= 0)
+                        {
+                            PublishAutomaticPick(level, offer, freeCount, offer[index]);
+                            ApplyPickedCard(offer[index]);
+                            ShowAutoPickToast(offer[index]);
+                        }
+                        continue;
+                    }
+
+                    if (cardUI == null) continue;
+                    if (gameManager != null && !gameManager.PauseForLevelUp()) return;
+                    cardUI.ShowCards(offer, OnCardSelected, HandleRerollRequested, freeRerollsRemaining);
                     return;
                 }
-                
-                // Determine how many slots the UI has. By default 3 in our project.
-                List<CardData> cardsToOffer = GetRandomCards(maxCardsToOffer);
-                if (cardsToOffer.Count > 0)
-                {
-                    cardUI.ShowCards(cardsToOffer, OnCardSelected, HandleRerollRequested, freeRerollsRemaining);
-                }
-                else
-                {
-                    // No cards left
-                    ResumeGame();
-                }
+
+                if (gameManager != null && gameManager.CurrentState == GameState.LevelUp)
+                    gameManager.ResumeFromLevelUp();
             }
-            else
+            finally
             {
-                if (cardUI != null) cardUI.Hide();
-                ResumeGame();
+                isProcessingLevelUps = false;
             }
+        }
+
+        internal int FindAutoPick(IReadOnlyList<CardData> offer, int freeCount)
+        {
+            if (offer == null) return -1;
+            bool canAddActive = heroAbilities == null || heroAbilities.CanAddActive();
+            bool canAddPassive = heroAbilities == null || heroAbilities.CanAddPassive();
+            int bestIndex = -1;
+            float bestScore = float.NegativeInfinity;
+            for (int i = 0; i < Mathf.Min(freeCount, offer.Count); i++)
+            {
+                CardData card = offer[i];
+                if (!IsCardEligible(card, canAddActive, canAddPassive)) continue;
+                float score = AutoPickCardPolicy.Score(card, heroAbilities, runRulesConfig);
+                if (score <= bestScore) continue;
+                bestScore = score;
+                bestIndex = i;
+            }
+            return bestIndex;
+        }
+
+        internal void EnableAutoPick() => saveManager?.SetAutoPickCards(true);
+
+        internal void ShowAutoPickToast(CardData card)
+        {
+            if (hudTopStack == null) return;
+            if (autoPickToast == null) autoPickToast = AutoPickToastUI.Create(hudTopStack);
+            autoPickToast.Enqueue(card);
+        }
+
+        private void PublishAutomaticPick(int level, IReadOnlyList<CardData> offer, int freeCount, CardData picked)
+        {
+            if (eventBus == null) return;
+            CardData c0 = offer.Count > 0 ? offer[0] : null;
+            CardData c1 = offer.Count > 1 ? offer[1] : null;
+            CardData c2 = offer.Count > 2 ? offer[2] : null;
+            eventBus.Publish(new CardOfferShownEvent(level, c0, c1, c2, offer.Count, freeCount, isReroll: false));
+            eventBus.Publish(new CardSelectedEvent(level, picked, c0, c1, c2, offer.Count, freeCount,
+                wasRerolled: false, wasAutoPicked: true));
         }
 
         public void AddCardsToPool(List<CardData> newCards)
@@ -289,62 +348,37 @@ namespace ProjectB.LevelUp
             bool canAddActive = heroAbilities == null || heroAbilities.CanAddActive();
             bool canAddPassive = heroAbilities == null || heroAbilities.CanAddPassive();
 
-            // Filter out invalid, locked, already acquired, or slot-capped abilities and orphan modifiers.
-            // Modifiers of abilities at the run level cap (RunRulesConfig base 3, raised by the Constellation
-            // Path of Mastery to 5 / 20 / 50) or at their own maxPicks leave the pool; stat and weapon cards
-            // keep it from running dry.
-            // Reactive synergies auto-activate in HeroAbilities and never enter LevelUp cards.
-            if (dynamicPool != null)
+            foreach (var card in dynamicPool)
             {
-                foreach (var card in dynamicPool)
-                {
-                    if (card == null) continue;
-
-                    if (card is AbilityCardData abilityCard)
-                    {
-                        if (abilityCard.abilityData == null)
-                            continue;
-
-                        // Skip if we already have this ability
-                        if (heroAbilities != null && heroAbilities.HasAbility(abilityCard.abilityData.id))
-                            continue;
-                            
-                        if (abilityCard.abilityData.type == AbilityType.Active && !canAddActive)
-                            continue;
-                        if (abilityCard.abilityData.type == AbilityType.Passive && !canAddPassive)
-                            continue;
-                    }
-                    else if (card is AbilityModifierCardData modifierCard)
-                    {
-                        if (string.IsNullOrEmpty(modifierCard.targetAbilityId))
-                            continue;
-
-                        if (heroAbilities != null && !heroAbilities.HasAbility(modifierCard.targetAbilityId))
-                            continue;
-
-                        if (heroAbilities != null && heroAbilities.IsAbilityAtMaxLevel(modifierCard.targetAbilityId))
-                            continue;
-
-                        if (modifierCard.maxPicks > 0 && GetModifierPickCount(modifierCard) >= modifierCard.maxPicks)
-                            continue;
-                    }
-                    else if (card is WeaponUpgradeCardData weaponCard)
-                    {
-                        if (weaponCard.maxStacks > 0 && heroCombat != null &&
-                            heroCombat.GetWeaponUpgradeStacks(weaponCard.upgradeType) >= weaponCard.maxStacks)
-                            continue;
-                        // Melee weapons (Knight) take Radius instead of Multishot; ranged weapons never see Radius.
-                        if (heroCombat != null
-                                ? !heroCombat.SupportsWeaponUpgrade(weaponCard.upgradeType)
-                                : weaponCard.upgradeType == WeaponUpgradeType.Radius)
-                            continue;
-                    }
-                    
-                    validPool.Add(card);
-                }
+                if (IsCardEligible(card, canAddActive, canAddPassive)) validPool.Add(card);
             }
 
             return validPool;
+        }
+
+        private bool IsCardEligible(CardData card, bool canAddActive, bool canAddPassive)
+        {
+            if (card == null) return false;
+            switch (card)
+            {
+                case AbilityCardData abilityCard:
+                    var ability = abilityCard.abilityData;
+                    return ability != null &&
+                        (heroAbilities == null || !heroAbilities.HasAbility(ability.id)) &&
+                        (ability.type != AbilityType.Active || canAddActive) &&
+                        (ability.type != AbilityType.Passive || canAddPassive);
+                case AbilityModifierCardData modifier:
+                    return !string.IsNullOrEmpty(modifier.targetAbilityId) &&
+                        (heroAbilities == null || (heroAbilities.HasAbility(modifier.targetAbilityId) &&
+                            !heroAbilities.IsAbilityAtMaxLevel(modifier.targetAbilityId))) &&
+                        (modifier.maxPicks <= 0 || GetModifierPickCount(modifier) < modifier.maxPicks);
+                case WeaponUpgradeCardData weapon:
+                    if (heroCombat == null) return weapon.upgradeType != WeaponUpgradeType.Radius;
+                    return heroCombat.SupportsWeaponUpgrade(weapon.upgradeType) &&
+                        (weapon.maxStacks <= 0 || heroCombat.GetWeaponUpgradeStacks(weapon.upgradeType) < weapon.maxStacks);
+                default:
+                    return true;
+            }
         }
 
         public List<CardData> GetRandomCards(int count)
@@ -498,6 +532,13 @@ namespace ProjectB.LevelUp
 
         private void OnCardSelected(CardData selectedCard)
         {
+            if (gameManager != null && gameManager.IsGameOver) return;
+            ApplyPickedCard(selectedCard);
+            ProcessNextLevelUp();
+        }
+
+        private void ApplyPickedCard(CardData selectedCard)
+        {
             if (selectedCard.isConsumable)
             {
                 dynamicPool.Remove(selectedCard);
@@ -505,7 +546,6 @@ namespace ProjectB.LevelUp
             }
             
             ApplyCardEffect(selectedCard);
-            ProcessNextLevelUp();
         }
 
         private void ApplyCardEffect(CardData card)
@@ -517,9 +557,5 @@ namespace ProjectB.LevelUp
             }
         }
 
-        private void ResumeGame()
-        {
-            if (gameManager != null) gameManager.ResumeFromLevelUp();
-        }
     }
 }

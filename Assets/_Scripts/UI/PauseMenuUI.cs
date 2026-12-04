@@ -10,6 +10,7 @@ using ProjectB.Core;
 using ProjectB.Data;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
+using ProjectB.Meta;
 
 namespace ProjectB.UI
 {
@@ -60,6 +61,8 @@ namespace ProjectB.UI
         private Action<InputMode> cachedInputModeHandler;
         private Action cachedSettingsClosedHandler;
         private AbilityCardPopup abilityCard;
+        private SaveManager saveManager;
+        private AutoPickToggleUI autoPickToggle;
         private bool isSubscribedToGameOver;
         private bool isSubscribedToPause;
         private readonly List<AbilityHudSlotUI> buildSlots = new List<AbilityHudSlotUI>(12);
@@ -77,7 +80,8 @@ namespace ProjectB.UI
             WaveManager waveManager = null,
             HeroAbilities heroAbilities = null,
             GameInputService gameInput = null,
-            InputModeService inputModeService = null)
+            InputModeService inputModeService = null,
+            SaveManager saveManager = null)
         {
             if (this.gameManager != null)
             {
@@ -102,6 +106,7 @@ namespace ProjectB.UI
             this.heroAbilities = heroAbilities;
             this.gameInput = gameInput;
             this.inputModeService = inputModeService;
+            this.saveManager = saveManager;
 
             if (this.gameManager != null)
             {
@@ -313,6 +318,7 @@ namespace ProjectB.UI
             SyncAudioControls();
             RefreshSummary();
             RefreshBuild();
+            RefreshAutoPickToggle();
 
             if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
             if (pausePanel != null)
@@ -337,6 +343,34 @@ namespace ProjectB.UI
         public void OnSettingsClicked()
         {
             if (settingsPopup != null) settingsPopup.Show();
+        }
+
+        private void RefreshAutoPickToggle()
+        {
+            bool available = saveManager != null && saveManager.AutoPickCardsAvailable && pausePanel != null;
+            if (available && autoPickToggle == null)
+            {
+                Transform window = pausePanel.transform.Find("Window");
+                autoPickToggle = new AutoPickToggleUI(window != null ? window : pausePanel.transform, ToggleAutoPick);
+                RectTransform rect = autoPickToggle.Rect;
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+                rect.anchoredPosition = new Vector2(-28, -32);
+                rect.sizeDelta = new Vector2(262, 62);
+                var layout = rect.gameObject.AddComponent<LayoutElement>();
+                layout.ignoreLayout = true;
+            }
+
+            if (autoPickToggle == null) return;
+            autoPickToggle.Rect.gameObject.SetActive(available);
+            if (available) autoPickToggle.Refresh(saveManager.AutoPickCardsEnabled);
+        }
+
+        private void ToggleAutoPick()
+        {
+            if (saveManager == null || !saveManager.AutoPickCardsAvailable) return;
+            saveManager.SetAutoPickCards(!saveManager.AutoPickCardsEnabled);
+            audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
+            RefreshAutoPickToggle();
         }
 
         public void OnQuitToMenuClicked()

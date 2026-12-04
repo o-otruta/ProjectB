@@ -54,6 +54,8 @@ namespace ProjectB.Meta
         public bool IsDirty { get; private set; }
         public bool WasInterruptedRunRecovered { get; private set; }
         public bool IsFirstRun => Data == null || Data.totalRuns == 0;
+        public bool AutoPickCardsAvailable => !IsFirstRun;
+        public bool AutoPickCardsEnabled => AutoPickCardsAvailable && Data.autoPickCards;
         public event Action OnDataChanged;
 
         [Inject]
@@ -492,6 +494,13 @@ namespace ProjectB.Meta
             if (Data.languageCode == normalized) return;
             Data.languageCode = normalized;
             CommitChange(saveImmediately);
+        }
+
+        public void SetAutoPickCards(bool enabled)
+        {
+            if (!AutoPickCardsAvailable || Data.autoPickCards == enabled) return;
+            Data.autoPickCards = enabled;
+            CommitChange(saveImmediately: true);
         }
 
         public void SetScreenShakeMode(int mode, bool saveImmediately = true)

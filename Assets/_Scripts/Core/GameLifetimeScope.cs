@@ -97,6 +97,7 @@ namespace ProjectB.Core
             builder.RegisterComponentInHierarchy<CoinHudUI>();
             builder.RegisterComponentInHierarchy<ComboHudUI>();
             builder.RegisterComponentInHierarchy<AbilityHudUI>();
+            builder.RegisterComponentInHierarchy<HudTopStack>();
             builder.RegisterComponentInHierarchy<BossHealthBarUI>();
             builder.RegisterComponentInHierarchy<UltimateButtonUI>();
             builder.RegisterComponentInHierarchy<SecretCompassIndicatorUI>();

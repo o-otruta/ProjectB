@@ -1,4 +1,7 @@
 {
+  "ui.auto_pick.off": "Auto-pick: OFF",
+  "ui.auto_pick.on": "Auto-pick: ON",
+  "ui.auto_pick.toast": "Auto-picked: {0}",
   "ui.ability_detail.area": "Ability area +{0}%",
   "ui.ability_detail.armor": "Armor +{0}",
   "ui.ability_detail.bonus_damage": "Damage +{0}%",

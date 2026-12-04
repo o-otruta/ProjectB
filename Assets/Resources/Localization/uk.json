@@ -1,4 +1,7 @@
 {
+  "ui.auto_pick.off": "Автовибір: ВИМК",
+  "ui.auto_pick.on": "Автовибір: УВІМК",
+  "ui.auto_pick.toast": "Автовибір: {0}",
   "ui.ability_detail.area": "Радіус здібностей +{0}%",
   "ui.ability_detail.armor": "Броня +{0}",
   "ui.ability_detail.bonus_damage": "Шкода +{0}%",

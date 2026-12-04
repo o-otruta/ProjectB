@@ -33,6 +33,7 @@ namespace ProjectB.Core.Telemetry
             public int OfferedCount;
             public string SelectedCard;
             public bool WasRerolled;
+            public bool WasAutoPicked;
         }
 
         private sealed class DamageSourceDescendingComparer : IComparer<DamageSourceEntry>
@@ -52,7 +53,7 @@ namespace ProjectB.Core.Telemetry
             "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct";
 
         private const string CARDS_HEADER =
-            "run_id,hero_level,wave,offered_cards,selected_card,was_rerolled";
+            "run_id,hero_level,wave,offered_cards,selected_card,was_rerolled,was_auto_picked";
 
         private readonly GameEventBus eventBus;
         private readonly RunStatistics runStatistics;
@@ -426,7 +427,8 @@ namespace ProjectB.Core.Telemetry
                     Offered2 = CsvUtility.GetCardId(evt.Offered2),
                     OfferedCount = evt.OfferedCount,
                     SelectedCard = selectedId,
-                    WasRerolled = evt.WasRerolled
+                    WasRerolled = evt.WasRerolled,
+                    WasAutoPicked = evt.WasAutoPicked
                 };
             }
         }
@@ -501,7 +503,8 @@ namespace ProjectB.Core.Telemetry
                 CsvUtility.AppendInt(lineSb, rec.Wave);
                 CsvUtility.AppendCell(lineSb, subFieldSb.ToString());
                 CsvUtility.AppendCell(lineSb, rec.SelectedCard);
-                CsvUtility.AppendBool(lineSb, rec.WasRerolled, isLast: true);
+                CsvUtility.AppendBool(lineSb, rec.WasRerolled);
+                CsvUtility.AppendBool(lineSb, rec.WasAutoPicked, isLast: true);
 
                 CsvUtility.EnsureHeaderAndAppendLine(path, CARDS_HEADER, lineSb.ToString());
             }

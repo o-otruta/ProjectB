@@ -322,6 +322,7 @@ namespace ProjectB.Core.BalanceBot
                 cachedTalentTree,
                 null,
                 cachedHeroCatalog);
+            profileData.autoPickCards = job.StrategyKind == BalanceBotStrategyKind.AutoPick;
             saveManager.ReplaceDataInMemory(profileData, saveToActiveStorage: true);
 
             // Re-evaluate TalentTreeManager & AbilitySlotService after replacing SaveData
@@ -478,7 +479,7 @@ namespace ProjectB.Core.BalanceBot
         {
             return kind switch
             {
-                BalanceBotStrategyKind.Random => new RandomCardPickStrategy(seed),
+                BalanceBotStrategyKind.Random or BalanceBotStrategyKind.AutoPick => new RandomCardPickStrategy(seed),
                 BalanceBotStrategyKind.FixedBuild => new FixedBuildCardPickStrategy(config.fixedBuildPreset),
                 _ => new GreedyDamageCardPickStrategy()
             };

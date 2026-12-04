@@ -57,6 +57,13 @@ namespace ProjectB.UI
         public float ActiveSpacing => currentMode == LayoutMode.Landscape && landscapeSpacing > 0f ? landscapeSpacing : spacing;
         public LayoutMode CurrentMode => currentMode;
 
+        internal void AddEntry(Entry entry)
+        {
+            int index = entries.Length;
+            Array.Resize(ref entries, index + 1);
+            entries[index] = entry;
+        }
+
         private void OnEnable()
         {
             if (layoutBinding == null) layoutBinding = new LayoutModeBinding(ApplyLayoutMode);

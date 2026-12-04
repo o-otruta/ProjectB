@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
 using VContainer;
@@ -57,6 +58,7 @@ namespace ProjectB.LevelUp
         private System.Func<bool> cachedIsInputLockedCheck;
         private System.Action<InputMode> cachedInputModeHandler;
         private AbilityCardPopup abilityCard;
+        private AutoPickToggleUI autoPickToggle;
         private bool IsAbilityCardOpen => abilityCard != null && abilityCard.IsOpen;
         private readonly char[] levelBuffer = new char[16];
 
@@ -172,6 +174,7 @@ namespace ProjectB.LevelUp
 
         private void HandleInputModeChanged(InputMode mode)
         {
+            RefreshAutoPickLabel();
             if (mode == InputMode.Touch)
             {
                 UiFocusHelper.ClearSelection();
@@ -194,6 +197,8 @@ namespace ProjectB.LevelUp
                 {
                     if (gameInput.WasCancelPressedThisFrame() || gameInput.WasPausePressedThisFrame()) abilityCard.Hide();
                 }
+                else if (gameInput.WasAutoPickPressedThisFrame() && pickLimitSource != null && pickLimitSource.AutoPickAvailable)
+                    EnableAutoPick();
                 else if (gameInput.WasCardPressedThisFrame(0)) TrySelectSlotByIndex(0);
                 else if (gameInput.WasCardPressedThisFrame(1)) TrySelectSlotByIndex(1);
                 else if (gameInput.WasCardPressedThisFrame(2)) TrySelectSlotByIndex(2);
@@ -246,6 +251,7 @@ namespace ProjectB.LevelUp
             RefreshSlots();
             RefreshRerollButton();
             RefreshHeader();
+            RefreshAutoPickToggle();
             if (buildBar != null)
             {
                 buildBar.InspectSlot ??= InspectBuildSlot;
@@ -321,7 +327,7 @@ namespace ProjectB.LevelUp
             eventBus.Publish(new CardOfferShownEvent(level, c0, c1, c2, count, freeCardsCount, isReroll));
         }
 
-        private void PublishCardSelected(CardData selectedCard)
+        private void PublishCardSelected(CardData selectedCard, bool wasAutoPicked = false)
         {
             if (eventBus == null) return;
             int count = currentCards != null ? currentCards.Count : 0;
@@ -329,7 +335,51 @@ namespace ProjectB.LevelUp
             CardData c1 = count > 1 ? currentCards[1] : null;
             CardData c2 = count > 2 ? currentCards[2] : null;
             int level = heroExperience != null ? heroExperience.CurrentLevel : 1;
-            eventBus.Publish(new CardSelectedEvent(level, selectedCard, c0, c1, c2, count, freeCardsCount, hasRerolledThisLevelUp));
+            eventBus.Publish(new CardSelectedEvent(level, selectedCard, c0, c1, c2, count, freeCardsCount,
+                hasRerolledThisLevelUp, wasAutoPicked));
+        }
+
+        private void RefreshAutoPickToggle()
+        {
+            bool available = pickLimitSource != null && pickLimitSource.AutoPickAvailable && selectionPanel != null;
+            if (autoPickToggle == null && available)
+            {
+                autoPickToggle = new AutoPickToggleUI(selectionPanel.transform, EnableAutoPick);
+                var rect = autoPickToggle.Rect;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 0);
+                rect.anchoredPosition = new Vector2(-26, 220);
+                rect.sizeDelta = new Vector2(345, 68);
+                var responsive = rect.gameObject.AddComponent<ResponsiveRect>();
+                responsive.SetPreset(LayoutMode.Portrait, RectPreset.Capture(rect));
+                rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.one;
+                rect.anchoredPosition = new Vector2(-34, -26);
+                responsive.SetPreset(LayoutMode.Landscape, RectPreset.Capture(rect));
+                responsive.ApplyLayoutMode(responsive.AppliedMode);
+            }
+            if (autoPickToggle == null) return;
+            autoPickToggle.Rect.gameObject.SetActive(available);
+            RefreshAutoPickLabel();
+        }
+
+        private void RefreshAutoPickLabel()
+        {
+            if (autoPickToggle == null) return;
+            string keyHint = inputModeService?.Mode == InputMode.KeyboardMouse
+                ? gameInput?.AutoPickAction?.GetBindingDisplayString(0) : null;
+            // The visible offer is manual. Turning auto-pick on immediately resolves it.
+            autoPickToggle.Refresh(false, keyHint);
+        }
+
+        private void EnableAutoPick()
+        {
+            if (!IsActive || IsInputLocked || IsAbilityCardOpen || onCardSelectedCallback == null ||
+                (adManager != null && adManager.IsShowingAd) || pickLimitSource == null || !pickLimitSource.AutoPickAvailable)
+                return;
+
+            int index = pickLimitSource.FindAutoPick(currentCards, freeCardsCount);
+            if (index < 0) return;
+            pickLimitSource.EnableAutoPick();
+            CompleteSelection(currentCards[index], wasAutoPicked: true);
         }
 
         public bool TrySelectSlotByIndex(int slotIndex)
@@ -760,12 +810,12 @@ namespace ProjectB.LevelUp
                 onFailed: RefreshSlots);
         }
 
-        private void CompleteSelection(CardData card)
+        private void CompleteSelection(CardData card, bool wasAutoPicked = false)
         {
             if (onCardSelectedCallback == null) return;
 
             var callback = onCardSelectedCallback;
-            PublishCardSelected(card);
+            PublishCardSelected(card, wasAutoPicked);
             onCardSelectedCallback = null; // Защита от двойного клика (мультитач на смартфонах)
             onRerollCallback = null;
             currentCards = null;
@@ -774,7 +824,9 @@ namespace ProjectB.LevelUp
 
             OnCardChosen?.Invoke();
 
-            if (Application.isPlaying && isActiveAndEnabled && selectFeedbackDuration > 0f)
+            if (wasAutoPicked) pickLimitSource?.ShowAutoPickToast(card);
+
+            if (!wasAutoPicked && Application.isPlaying && isActiveAndEnabled && selectFeedbackDuration > 0f)
             {
                 PlaySelectFeedback(card);
                 StartCoroutine(FinishSelectionAfterFeedback(callback, card));

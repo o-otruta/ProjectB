@@ -29,6 +29,7 @@ namespace ProjectB.Core
         public InputAction Card2Action { get; }
         public InputAction Card3Action { get; }
         public InputAction RerollAction { get; }
+        public InputAction AutoPickAction { get; }
 
         [Inject]
         public GameInputService()
@@ -74,6 +75,7 @@ namespace ProjectB.Core
                 Card2Action = uiMap.FindAction("Card2", throwIfNotFound: false);
                 Card3Action = uiMap.FindAction("Card3", throwIfNotFound: false);
                 RerollAction = uiMap.FindAction("Reroll", throwIfNotFound: false);
+                AutoPickAction = uiMap.FindAction("AutoPick", throwIfNotFound: false);
                 uiMap.Enable();
             }
         }
@@ -113,6 +115,8 @@ namespace ProjectB.Core
         {
             return RerollAction != null && RerollAction.WasPressedThisFrame();
         }
+
+        public bool WasAutoPickPressedThisFrame() => AutoPickAction != null && AutoPickAction.WasPressedThisFrame();
 
         public void Dispose()
         {
@@ -167,6 +171,7 @@ namespace ProjectB.Core
             ui.AddAction("Card2", InputActionType.Button).AddBinding("<Keyboard>/2");
             ui.AddAction("Card3", InputActionType.Button).AddBinding("<Keyboard>/3");
             ui.AddAction("Reroll", InputActionType.Button).AddBinding("<Keyboard>/r");
+            ui.AddAction("AutoPick", InputActionType.Button).AddBinding("<Keyboard>/t");
 
             return asset;
         }

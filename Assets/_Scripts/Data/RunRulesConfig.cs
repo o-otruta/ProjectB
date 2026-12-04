@@ -8,6 +8,10 @@ namespace ProjectB.Data
         public const string DEFAULT_RESOURCE_PATH = "RunRulesConfig";
 
         public const int DEFAULT_FREE_REROLLS_PER_RUN = 1;
+        public const float DEFAULT_AUTO_PICK_RARITY_WEIGHT = 1f;
+        public const float DEFAULT_AUTO_PICK_SYNERGY_BONUS = 40f;
+        public const float DEFAULT_AUTO_PICK_ACTIVE_UPGRADE_BONUS = 25f;
+        public const float DEFAULT_AUTO_PICK_NEW_RARE_BONUS = 12f;
         public const int DEFAULT_BASE_ABILITY_MAX_LEVEL = 3;
         public const float DEFAULT_POST_HIT_IFRAMES = 0.18f;
         public const float DEFAULT_SECOND_WIND_HP_PERCENT = 0.30f;
@@ -26,6 +30,12 @@ namespace ProjectB.Data
         [Min(0)]
         [Tooltip("Базовое количество бесплатных рероллов карточек за забег.")]
         public int freeRerollsPerRun = DEFAULT_FREE_REROLLS_PER_RUN;
+
+        [Header("LevelUp Auto-Pick")]
+        [Min(0f)] public float autoPickRarityWeight = DEFAULT_AUTO_PICK_RARITY_WEIGHT;
+        [Min(0f)] public float autoPickSynergyBonus = DEFAULT_AUTO_PICK_SYNERGY_BONUS;
+        [Min(0f)] public float autoPickActiveUpgradeBonus = DEFAULT_AUTO_PICK_ACTIVE_UPGRADE_BONUS;
+        [Min(0f)] public float autoPickNewRareBonus = DEFAULT_AUTO_PICK_NEW_RARE_BONUS;
 
         [Header("Ability Level Cap")]
         [Min(1)]

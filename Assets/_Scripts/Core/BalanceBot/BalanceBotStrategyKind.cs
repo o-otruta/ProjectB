@@ -5,7 +5,8 @@ namespace ProjectB.Core.BalanceBot
     {
         Random = 0,
         GreedyDamage = 1,
-        FixedBuild = 2
+        FixedBuild = 2,
+        AutoPick = 3
     }
 }
 #endif

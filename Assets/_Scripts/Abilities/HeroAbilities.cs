@@ -319,14 +319,28 @@ namespace ProjectB.Abilities
             eventBus?.Publish(new SynergyActivatedEvent(synergyId, formattedBanner));
         }
 
-        private bool AreRequiredAbilitiesEquipped(SynergyData syn)
+        internal bool WouldCompleteUnlockedSynergy(string abilityId)
+        {
+            var pool = ResolveSynergyPool();
+            if (pool == null || string.IsNullOrEmpty(abilityId) || HasAbility(abilityId)) return false;
+            foreach (var synergy in pool)
+            {
+                if (synergy == null || synergy.requiredAbilityIds == null ||
+                    !synergy.requiredAbilityIds.Contains(abilityId) || HasSynergy(synergy.id) ||
+                    !IsSynergyUnlocked(synergy.id)) continue;
+                if (AreRequiredAbilitiesEquipped(synergy, abilityId)) return true;
+            }
+            return false;
+        }
+
+        private bool AreRequiredAbilitiesEquipped(SynergyData syn, string additionalAbilityId = null)
         {
             if (syn.requiredAbilityIds == null || syn.requiredAbilityIds.Count == 0) return false;
 
             for (int i = 0; i < syn.requiredAbilityIds.Count; i++)
             {
                 string reqId = syn.requiredAbilityIds[i];
-                if (string.IsNullOrEmpty(reqId) || !HasAbility(reqId))
+                if (string.IsNullOrEmpty(reqId) || (reqId != additionalAbilityId && !HasAbility(reqId)))
                 {
                     return false;
                 }

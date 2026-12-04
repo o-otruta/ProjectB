@@ -1,4 +1,7 @@
 {
+  "ui.auto_pick.off": "Автовыбор: ВЫКЛ",
+  "ui.auto_pick.on": "Автовыбор: ВКЛ",
+  "ui.auto_pick.toast": "Автовыбор: {0}",
   "ui.ability_detail.area": "Радиус способностей +{0}%",
   "ui.ability_detail.armor": "Броня +{0}",
   "ui.ability_detail.bonus_damage": "Урон +{0}%",

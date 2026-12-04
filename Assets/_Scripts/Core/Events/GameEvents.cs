@@ -914,6 +914,7 @@ namespace ProjectB.Core.Events
         public int OfferedCount;
         public int FreeSlotsCount;
         public bool WasRerolled;
+        public bool WasAutoPicked;
 
         public CardSelectedEvent(
             int heroLevel,
@@ -923,7 +924,8 @@ namespace ProjectB.Core.Events
             CardData offered2,
             int offeredCount,
             int freeSlotsCount,
-            bool wasRerolled)
+            bool wasRerolled,
+            bool wasAutoPicked = false)
         {
             HeroLevel = heroLevel;
             SelectedCard = selectedCard;
@@ -933,6 +935,7 @@ namespace ProjectB.Core.Events
             OfferedCount = offeredCount;
             FreeSlotsCount = freeSlotsCount;
             WasRerolled = wasRerolled;
+            WasAutoPicked = wasAutoPicked;
         }
     }
 
