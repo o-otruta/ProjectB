@@ -16,9 +16,9 @@ HERE = Path(__file__).resolve().parent
 BUILDER = HERE.parent / "voxel_boss_builder.py"
 UNITY = HERE.parents[2] / "Assets/_VoxelModels/Grass"
 PALETTE = (
-    "#1f352b", "#2d4f3d", "#416e55", "#5a8c6e",  # moss root -> muted cool-green body -> subtle moonlit tip
-    "#262c25", "#3f4333", "#5d5a42", "#7e7857",  # deep muted olive-bronze dry grass
-    "#56778f", "#7ca0ba", "#b4b088",             # subtle moonlit blue petals & muted cream heart
+    "#2b3721", "#3e4f2d", "#566d3e", "#769156",  # olive-moss root -> olive-sage body -> bright sage tip
+    "#343122", "#514a32", "#726846", "#968a60",  # warm olive-ochre dry grass -> straw tip
+    "#608198", "#88acc4", "#c6c094",             # muted starlight blue petals & cream heart
 )
 VOXEL = 0.05
 MAX_VERTICES = 700
@@ -115,6 +115,15 @@ def build_grass(builder):
     seam.box(1, 1, 0, 0, 3, 3, 2)
     seam.box(2, 2, 0, 0, 1, 1, 1)
     seam.box(2, 2, 0, 0, 2, 2, 3)
+
+    # Low fluffy edge cluster (~100 welded verts) for soft grass framing along lawn borders.
+    edge = model.add(builder.Part("Edge", (0.5, 0.5, 0)))
+    edge.box(-1, 1, -1, 1, 0, 0, 0)
+    blade(edge, -1, 0, 3, (-1, 0), 1, 2, 3)
+    blade(edge, 1, 0, 3, (1, 0), 1, 2, 2)
+    blade(edge, 0, -1, 4, (0, -1), 1, 2, 3)
+    blade(edge, 0, 1, 3, (0, 1), 1, 2, 3)
+    edge.box(0, 0, 0, 0, 1, 2, 2)
     return model
 
 
@@ -160,7 +169,7 @@ def preview(model):
     ground.name = "Starlit Preview Ground"
     material = bpy.data.materials.new("Night Moss")
     material.use_nodes = True
-    material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.018, 0.059, 0.032, 1)
+    material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.048, 0.068, 0.026, 1)
     ground.data.materials.append(material)
 
     def add_aimed(data, position, focus):
@@ -177,7 +186,7 @@ def preview(model):
     lantern.energy, lantern.size, lantern.color = 62, 2, (1.0, 0.73, 0.48)
     add_aimed(lantern, (-1.4, -1.6, 1.4), (0, 0, 0))
     camera = bpy.data.cameras.new("Grass Preview")
-    camera.type, camera.ortho_scale = "ORTHO", 4.3
+    camera.type, camera.ortho_scale = "ORTHO", 4.9
     scene.camera = add_aimed(camera, (0, -3.0, 3.12), (0, 0, 0.08))
     scene.world = bpy.data.worlds.new("Starlit Sky")
     scene.world.use_nodes = True

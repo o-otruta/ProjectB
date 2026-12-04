@@ -96,12 +96,22 @@ namespace ProjectB.Data
         [Header("Lawns & Stone Seams (20.9e)")]
         [Tooltip("Coverage threshold matching FloorMat _LawnEdgeStart: tufts only spawn where coverage >= this.")]
         [Range(0f, 1f)] public float LawnEdgeStart = 0.15f;
+        [Tooltip("Coverage threshold matching FloorMat _LawnEdgeEnd: interior edge of lawn border transition.")]
+        [Range(0f, 1f)] public float LawnEdgeEnd = 0.68f;
         [Tooltip("Narrow grass wisp prefab placed strictly in cobblestone grooves outside lawns.")]
         public GameObject SeamGrassPrefab;
         [Min(0)] public int MinSeamGrass = 1800;
         [Min(0)] public int MaxSeamGrass = 1800;
         [Min(0.1f)] public float SeamGrassMinScale = 0.85f;
         [Min(0.1f)] public float SeamGrassMaxScale = 1.15f;
+
+        [Header("Lawn Edge Tufts (20.9f)")]
+        [Tooltip("Low-poly grass tuft prefab placed along lawn border transitions [LawnEdgeStart, LawnEdgeEnd].")]
+        public GameObject EdgeGrassPrefab;
+        [Min(0)] public int MinEdgeGrass = 1600;
+        [Min(0)] public int MaxEdgeGrass = 1600;
+        [Min(0.1f)] public float EdgeGrassMinScale = 0.78f;
+        [Min(0.1f)] public float EdgeGrassMaxScale = 1.08f;
 
         public GrassScatterPattern ResolveGrassPattern() => new GrassScatterPattern
         {

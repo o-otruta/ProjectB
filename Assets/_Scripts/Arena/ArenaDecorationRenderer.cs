@@ -20,6 +20,7 @@ namespace ProjectB.Arena
         public const byte KindPrimary = 0;
         public const byte KindProp = 1;
         public const byte KindSeam = 2;
+        public const byte KindEdge = 3;
 
         private struct MeshPart
         {
@@ -63,6 +64,7 @@ namespace ProjectB.Arena
         public int PrimaryInstanceCount { get; private set; }
         public int PropInstanceCount { get; private set; }
         public int SeamInstanceCount { get; private set; }
+        public int EdgeInstanceCount { get; private set; }
         public int ChunkCount => _chunks.Count;
         public Vector2? GrassPatchOffset { get; private set; }
 
@@ -128,7 +130,13 @@ namespace ProjectB.Arena
             float seamMaxScale = 1.15f,
             float floorTileSize = 1f,
             float propLawnBias = 0f,
-            int? seamRngSeed = null)
+            int? seamRngSeed = null,
+            GameObject edgePrefab = null,
+            int edgeCount = 0,
+            float edgeMinScale = 0.78f,
+            float edgeMaxScale = 1.08f,
+            float lawnEdgeEnd = 0.68f,
+            int? edgeRngSeed = null)
         {
             Clear();
 
@@ -137,7 +145,7 @@ namespace ProjectB.Arena
                 return;
             }
 
-            // 1. Extract meshes & instancing-enabled materials for primary, prop, and seam prefabs
+            // 1. Extract meshes & instancing-enabled materials for primary, prop, seam, and edge prefabs
             var materialCache = new Dictionary<Material, Material>();
             var allPrefabs = new List<PrefabRenderData>();
             var primaryIndices = new List<int>();
@@ -145,6 +153,7 @@ namespace ProjectB.Arena
             var propIndices = new List<int>();
             var propWeightList = new List<float>();
             int seamPrefabIndex = -1;
+            int edgePrefabIndex = -1;
             float totalPrimaryWeight = 0f;
 
             if (primaryPrefabs != null && primaryCount > 0)
@@ -195,6 +204,16 @@ namespace ProjectB.Arena
                 if (data != null && data.Parts.Length > 0)
                 {
                     seamPrefabIndex = allPrefabs.Count;
+                    allPrefabs.Add(data);
+                }
+            }
+
+            if (edgePrefab != null && edgeCount > 0)
+            {
+                PrefabRenderData data = ExtractPrefabData(edgePrefab, materialCache, KindEdge);
+                if (data != null && data.Parts.Length > 0)
+                {
+                    edgePrefabIndex = allPrefabs.Count;
                     allPrefabs.Add(data);
                 }
             }
@@ -440,6 +459,27 @@ namespace ProjectB.Arena
                 }
             }
 
+            int placedEdge = 0;
+            if (edgePrefabIndex >= 0 && edgeCount > 0 && primaryPattern.Enabled)
+            {
+                float edgeEnd = Mathf.Clamp(lawnEdgeEnd, edgeMin, 1f);
+                if (edgeEnd > edgeMin)
+                {
+                    var edgeRng = new System.Random(edgeRngSeed ?? unchecked(rng.Next() ^ 0x4ED6E));
+                    int maxEdgeAttempts = edgeCount * 40;
+                    for (int attempt = 0; attempt < maxEdgeAttempts && placedEdge < edgeCount; attempt++)
+                    {
+                        float ex = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
+                        float ez = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
+                        float cov = primaryPattern.Acceptance(primaryPattern.Noise(ex, ez, lawnOffsetX, lawnOffsetZ));
+                        if (cov < edgeMin || cov > edgeEnd) continue;
+
+                        PlaceInstanceAt(edgePrefabIndex, ex, ez, edgeMinScale, edgeMaxScale, customRng: edgeRng);
+                        placedEdge++;
+                    }
+                }
+            }
+
             // 3. Finalize compact chunk arrays for zero-GC rendering
             int layer = gameObject.layer;
             ShadowCastingMode shadowMode = _castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
@@ -492,7 +532,8 @@ namespace ProjectB.Arena
             PrimaryInstanceCount = placedPrimary;
             PropInstanceCount = actualProps;
             SeamInstanceCount = placedSeam;
-            TotalInstanceCount = placedPrimary + actualProps + placedSeam;
+            EdgeInstanceCount = placedEdge;
+            TotalInstanceCount = placedPrimary + actualProps + placedSeam + placedEdge;
         }
 
         private PrefabRenderData ExtractPrefabData(GameObject prefab, Dictionary<Material, Material> materialCache, byte kind)
@@ -614,6 +655,7 @@ namespace ProjectB.Arena
             PrimaryInstanceCount = 0;
             PropInstanceCount = 0;
             SeamInstanceCount = 0;
+            EdgeInstanceCount = 0;
 
             for (int i = 0; i < _ownedMaterials.Count; i++)
             {

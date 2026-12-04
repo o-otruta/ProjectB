@@ -588,11 +588,17 @@ namespace ProjectB.Arena
             int seamCount = rawSeamCount > 0
                 ? Mathf.Max(0, Mathf.RoundToInt(rawSeamCount * grassMultiplier))
                 : 0;
+            int rawEdgeCount = _config.EdgeGrassPrefab != null && _config.MaxEdgeGrass > 0
+                ? Range(Mathf.Max(0, _config.MinEdgeGrass), Mathf.Max(_config.MinEdgeGrass, _config.MaxEdgeGrass) + 1)
+                : 0;
+            int edgeCount = rawEdgeCount > 0
+                ? Mathf.Max(0, Mathf.RoundToInt(rawEdgeCount * grassMultiplier))
+                : 0;
             int propCount = (_config.PropDecorationPrefabs != null && _config.PropDecorationPrefabs.Length > 0)
                 ? Range(Mathf.Max(0, _config.MinPropDecorations), Mathf.Max(_config.MinPropDecorations, _config.MaxPropDecorations) + 1)
                 : 0;
 
-            if (primaryCount <= 0 && propCount <= 0 && seamCount <= 0)
+            if (primaryCount <= 0 && propCount <= 0 && seamCount <= 0 && edgeCount <= 0)
             {
                 return;
             }
@@ -609,6 +615,9 @@ namespace ProjectB.Arena
             float tileSize = (_floorMaterial != null && _floorMaterial.HasProperty("_TileSize"))
                 ? _floorMaterial.GetFloat("_TileSize")
                 : 1f;
+            float lawnEdgeEnd = (_floorMaterial != null && _floorMaterial.HasProperty("_LawnEdgeEnd"))
+                ? _floorMaterial.GetFloat("_LawnEdgeEnd")
+                : _config.LawnEdgeEnd;
 
             _decorationRenderer.BuildWithProps(
                 _config.DecorationPrefabs,
@@ -626,7 +635,13 @@ namespace ProjectB.Arena
                 seamMaxScale: _config.SeamGrassMaxScale,
                 floorTileSize: tileSize,
                 propLawnBias: _config.PropLawnBias,
-                seamRngSeed: unchecked(CurrentSeed * 37 + 2095));
+                seamRngSeed: unchecked(CurrentSeed * 37 + 2095),
+                edgePrefab: _config.EdgeGrassPrefab,
+                edgeCount: edgeCount,
+                edgeMinScale: _config.EdgeGrassMinScale,
+                edgeMaxScale: _config.EdgeGrassMaxScale,
+                lawnEdgeEnd: lawnEdgeEnd,
+                edgeRngSeed: unchecked(CurrentSeed * 41 + 2096));
         }
 
         private void GenerateBorderScenery()

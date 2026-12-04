@@ -33,8 +33,11 @@ Shader "ProjectB/ArenaGround"
         _LawnEdgeStart ("Lawn edge start", Range(0, 1)) = 0.15
         _LawnEdgeEnd ("Lawn edge end", Range(0, 1)) = 0.68
         _LawnSunkenStoneChance ("Rare stone inside lawn", Range(0, 0.25)) = 0.04
-        _SoilDepth ("Lawn soil depth below stone (m)", Range(0, 0.05)) = 0.042
+        _SoilDepth ("Edge stone sink below turf (m)", Range(0, 0.06)) = 0.045
         _GrooveMoss ("Moss in cobblestone grooves", Range(0, 1)) = 0.55
+        _TurfNapNormal ("Turf nap normal strength", Range(0, 1)) = 0.34
+        _TurfLipNormal ("Turf overhang lip bevel", Range(0, 1.5)) = 0.75
+        _TurfShadow ("Turf overhang shadow on stone", Range(0, 1)) = 0.45
     }
 
     SubShader
@@ -72,6 +75,9 @@ Shader "ProjectB/ArenaGround"
             half _LawnSunkenStoneChance;
             float _SoilDepth;
             half _GrooveMoss;
+            half _TurfNapNormal;
+            half _TurfLipNormal;
+            half _TurfShadow;
         CBUFFER_END
 
         half4 _GroundBase;
@@ -150,6 +156,9 @@ Shader "ProjectB/ArenaGround"
             half occCell;
             half grassCoverage;
             half lawnEdge;
+            half turfLip;
+            half turfFrontShade;
+            half turfShadow;
         };
 
         half2 SampleCellMask(float2 cellCenter)
@@ -160,12 +169,65 @@ Shader "ProjectB/ArenaGround"
             return SAMPLE_TEXTURE2D_LOD(_GroundOcclusion, sampler_GroundOcclusion, uvc, 0).rg;
         }
 
-        half3 SoilNormal(float3 positionWS, half relief, half detailLod)
+        half3 TurfNormal(float2 xz, half2 lipGrad, half relief, half detailLod)
         {
-            float2 sc = floor(positionWS.xz * 2.0);
-            float2 tilt = float2(Hash12(sc + 31.4), Hash12(sc + 67.9)) * 2.0 - 1.0;
-            half strength = 0.045h * relief * detailLod;
-            return normalize(half3(tilt.x * strength, 1.0h, tilt.y * strength));
+            float2 napCell = floor(xz * 8.0);
+            float2 tilt = float2(Hash12(napCell + 31.4), Hash12(napCell + 67.9)) * 2.0 - 1.0;
+            half napStr = _TurfNapNormal * relief * detailLod;
+            half lipStr = _TurfLipNormal * relief * smoothstep(0.0h, 0.35h, detailLod + 0.30h);
+            half2 n = (half2)tilt * napStr + lipGrad * lipStr;
+            return normalize(half3(n.x, 1.0h, n.y));
+        }
+
+        void EvaluateCellLawn(float2 cell, float2 cellOrigin, float tile, half path,
+            out half occCell, out half grassCoverage, out half edgeT, out bool hasStone, out float keepRoll)
+        {
+            half2 groundMask = SampleCellMask((cellOrigin + 0.5) * tile);
+            occCell = groundMask.r;
+            grassCoverage = groundMask.g;
+
+            // Paths cut cleanly across lawns so trodden routes remain stone/earth.
+            half lawnCov = grassCoverage * (1.0h - saturate(path * 1.5h));
+            edgeT = saturate((lawnCov - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
+            keepRoll = Hash12(cell + 109.7);
+
+            if (edgeT >= 1.0h)
+            {
+                hasStone = Hash12(cell + 157.3) < _LawnSunkenStoneChance;
+            }
+            else if (edgeT > 0.0h)
+            {
+                float dropProb = smoothstep(0.0, 1.0, (float)edgeT);
+                hasStone = keepRoll >= dropProb;
+            }
+            else
+            {
+                hasStone = true;
+            }
+        }
+
+        bool IsTurfVoxel(float2 vCell, float tile, float2 cacheCell, half cacheEdgeT, bool cacheHasStone)
+        {
+            float2 vGrid = (vCell + 0.5) * (0.125 / tile);
+            float2 c = GridCell(vGrid);
+            float2 cOrigin = CellOrigin(c);
+            half edgeT = cacheEdgeT;
+            bool hasStone = cacheHasStone;
+            if (any(c != cacheCell))
+            {
+                half occDummy, gcDummy;
+                float rollDummy;
+                half cPath = TilePath((cOrigin + 0.5) * tile);
+                EvaluateCellLawn(c, cOrigin, tile, cPath, occDummy, gcDummy, edgeT, hasStone, rollDummy);
+            }
+            if (edgeT <= 0.0h) return false;
+            if (!hasStone) return true;
+
+            float2 uv = vGrid - cOrigin;
+            float inward = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+            float creep = lerp(0.06, 0.34, (float)edgeT);
+            float ragged = (Hash12(vCell + 13.1) - 0.5) * 0.24;
+            return inward < creep + ragged;
         }
 
         float2 TopSlope(float2 cell, half path, float maxSlope)
@@ -178,13 +240,8 @@ Shader "ProjectB/ArenaGround"
             out half occCell, out half grassCoverage, out half edgeT, out bool hasStone,
             out float2 slope, out float topHeight, out float stoneSize, out float stoneRadius, out float cellBottom)
         {
-            half2 groundMask = SampleCellMask((cellOrigin + 0.5) * tile);
-            occCell = groundMask.r;
-            grassCoverage = groundMask.g;
-
-            // Paths cut cleanly across lawns so trodden routes remain stone/earth.
-            half lawnCov = grassCoverage * (1.0h - saturate(path * 1.5h));
-            edgeT = saturate((lawnCov - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
+            float keepRoll;
+            EvaluateCellLawn(cell, cellOrigin, tile, path, occCell, grassCoverage, edgeT, hasStone, keepRoll);
 
             slope = TopSlope(cell, path, maxSlope);
             float variation = Hash12(cell + 76.1);
@@ -194,36 +251,31 @@ Shader "ProjectB/ArenaGround"
             stoneRadius = _CornerRadius * relief * lerp(1.0, 0.35, path);
 
             float grooveBottom = _GrooveDepth * max(0.35, relief);
-            float soilDepth = _SoilDepth * relief;
+            float soilDepth = max(_SoilDepth, 0.085) * relief;
 
-            hasStone = true;
             cellBottom = grooveBottom;
 
             if (edgeT >= 1.0h)
             {
-                hasStone = Hash12(cell + 157.3) < _LawnSunkenStoneChance;
                 if (hasStone)
                 {
-                    stoneSize = lerp(0.27, 0.35, variation);
+                    slope *= 0.25;
+                    stoneSize = lerp(0.32, 0.40, variation);
                     stoneRadius = min(stoneRadius, stoneSize * 0.45);
-                    topHeight = relief * lerp(-0.026, -0.012, variation);
+                    topHeight = relief * lerp(-0.022, -0.014, variation);
                 }
                 cellBottom = soilDepth;
             }
             else if (edgeT > 0.0h)
             {
-                float keepRoll = Hash12(cell + 109.7);
-                float dropProb = smoothstep(0.0, 1.0, (float)edgeT);
-                if (keepRoll < dropProb)
-                {
-                    hasStone = false;
-                }
-                else
+                if (hasStone)
                 {
                     float shrink = lerp((float)edgeT, saturate((float)edgeT / max(0.08, keepRoll)), 0.5);
-                    stoneSize = max(0.24, stoneSize - shrink * 0.15);
+                    slope *= lerp(0.45, 0.25, (float)edgeT);
+                    stoneSize = max(0.32, stoneSize - shrink * 0.08);
                     stoneRadius = min(stoneRadius, stoneSize * 0.45);
-                    topHeight = relief * (lerp(-0.024, 0.010, variation) - shrink * 0.014 - path * 0.026);
+                    topHeight = relief * lerp(lerp(-0.022, 0.004, variation), lerp(-0.024, -0.013, variation), (float)edgeT)
+                                - relief * (shrink * 0.008 + path * 0.008);
                 }
                 cellBottom = soilDepth;
             }
@@ -365,7 +417,7 @@ Shader "ProjectB/ArenaGround"
                     surface.lawnEdge = edgeT;
                     surface.tileUV = firstGrid + travel * soilHit - cellOrigin;
                     surface.soil = edgeT > 0.0h ? 1.0h : 0.0h;
-                    surface.groove = edgeT > 0.0h ? (hasStone ? 0.35h : 0.0h) : 1.0h;
+                    surface.groove = edgeT > 0.0h ? (hasStone ? 0.80h : 0.0h) : 1.0h;
                     topSlope = 0.0;
                     halfSize = 0.0;
                     return;
@@ -396,7 +448,7 @@ Shader "ProjectB/ArenaGround"
             surface.positionWS.xz = (firstGrid + travel) * tile;
             surface.lawnEdge = lastEdgeT;
             surface.soil = lastEdgeT > 0.0h ? 1.0h : 0.0h;
-            surface.groove = lastEdgeT > 0.0h ? 0.0h : 1.0h;
+            surface.groove = lastEdgeT > 0.0h ? 0.80h : 1.0h;
             topSlope = 0.0;
             halfSize = 0.0;
         }
@@ -409,7 +461,8 @@ Shader "ProjectB/ArenaGround"
             surface = (GroundSurface)0;
             surface.positionWS = positionWS;
             surface.cell = GridCell(grid);
-            float2 cellOrigin = CellOrigin(surface.cell);
+            float2 planeCell = surface.cell;
+            float2 cellOrigin = CellOrigin(planeCell);
             surface.tileUV = grid - cellOrigin;
             // Derivatives of the undisplaced plane stay continuous across a cell boundary.
             surface.pixelWidth = max(fwidth(grid), 1e-4);
@@ -438,6 +491,32 @@ Shader "ProjectB/ArenaGround"
             surface.grassCoverage = grassCoverage;
             surface.lawnEdge = edgeT;
 
+            // Turf sits ON TOP at y = 0 above recessed stones: hit the turf carpet before tracing underlying stone.
+            float2 vCell = floor(positionWS.xz * 8.0);
+            bool hitTurf = IsTurfVoxel(vCell, tile, surface.cell, edgeT, hasStone);
+            if (hitTurf)
+            {
+                surface.soil = 1.0h;
+                half2 lipGrad = 0.0h;
+                if (surface.relief >= 0.05h)
+                {
+                    bool nR = IsTurfVoxel(vCell + float2(1, 0), tile, surface.cell, edgeT, hasStone);
+                    bool nL = IsTurfVoxel(vCell + float2(-1, 0), tile, surface.cell, edgeT, hasStone);
+                    bool nU = IsTurfVoxel(vCell + float2(0, 1), tile, surface.cell, edgeT, hasStone);
+                    bool nD = IsTurfVoxel(vCell + float2(0, -1), tile, surface.cell, edgeT, hasStone);
+                    float2 vuv = frac(positionWS.xz * 8.0);
+                    half rE = !nR ? (half)smoothstep(0.55, 1.0, vuv.x) : 0.0h;
+                    half lE = !nL ? (half)smoothstep(0.55, 1.0, 1.0 - vuv.x) : 0.0h;
+                    half uE = !nU ? (half)smoothstep(0.55, 1.0, vuv.y) : 0.0h;
+                    half dE = !nD ? (half)smoothstep(0.50, 1.0, 1.0 - vuv.y) : 0.0h;
+                    lipGrad = half2(rE - lE, uE - dE);
+                    surface.turfLip = max(max(rE, lE), uE);
+                    surface.turfFrontShade = !nD ? (half)smoothstep(0.32, 0.0, vuv.y) : 0.0h;
+                }
+                surface.normalWS = TurfNormal(positionWS.xz, lipGrad, surface.relief, detailLod);
+                return;
+            }
+
             #if defined(_GROUND_RELIEF)
             bool reliefTraced = surface.relief >= 0.01h && (_GrooveWidth >= 0.001 || edgeT > 0.0h);
             if (reliefTraced)
@@ -447,7 +526,7 @@ Shader "ProjectB/ArenaGround"
                 if (halfSize == 0.0)
                 {
                     if (surface.soil > 0.0h)
-                        surface.normalWS = SoilNormal(surface.positionWS, surface.relief, detailLod);
+                        surface.normalWS = TurfNormal(surface.positionWS.xz, 0.0h, surface.relief, detailLod);
                     return;
                 }
             }
@@ -457,7 +536,7 @@ Shader "ProjectB/ArenaGround"
                 if (!hasStone)
                 {
                     surface.soil = 1.0h;
-                    surface.normalWS = SoilNormal(surface.positionWS, surface.relief, detailLod);
+                    surface.normalWS = TurfNormal(surface.positionWS.xz, 0.0h, surface.relief, detailLod);
                     return;
                 }
                 if (edgeT > 0.0h)
@@ -466,6 +545,26 @@ Shader "ProjectB/ArenaGround"
                     float farEdge = -StoneEdge(surface.tileUV - 0.5, halfSize, radius, farOutward);
                     surface.soil = 1.0h - (half)smoothstep(-wMax, wMax, farEdge);
                 }
+            }
+
+            // Cast contact/overhang shadow from adjacent y=0 turf onto lowered stone below (skip interior pure cobble).
+            if (surface.relief >= 0.05h && (edgeT > 0.0h || surface.lawnEdge > 0.0h ||
+                surface.tileUV.x < 0.14 || surface.tileUV.x > 0.86 || surface.tileUV.y < 0.14 || surface.tileUV.y > 0.72))
+            {
+                float2 sCell = floor(surface.positionWS.xz * 8.0);
+                float2 suv = frac(surface.positionWS.xz * 8.0);
+                bool tU = IsTurfVoxel(sCell + float2(0, 1), tile, planeCell, edgeT, hasStone);
+                bool tU2 = !tU && IsTurfVoxel(sCell + float2(0, 2), tile, planeCell, edgeT, hasStone);
+                bool tR = IsTurfVoxel(sCell + float2(1, 0), tile, planeCell, edgeT, hasStone);
+                bool tL = IsTurfVoxel(sCell + float2(-1, 0), tile, planeCell, edgeT, hasStone);
+                bool tD = IsTurfVoxel(sCell + float2(0, -1), tile, planeCell, edgeT, hasStone);
+                half sh = 0.0h;
+                if (tU) sh = max(sh, (half)smoothstep(0.25, 1.0, suv.y) * 0.95h);
+                if (tU2) sh = max(sh, (half)smoothstep(0.45, 1.0, suv.y) * 0.42h);
+                if (tR) sh = max(sh, (half)smoothstep(0.45, 1.0, suv.x) * 0.55h);
+                if (tL) sh = max(sh, (half)smoothstep(0.45, 1.0, 1.0 - suv.x) * 0.55h);
+                if (tD) sh = max(sh, (half)smoothstep(0.55, 1.0, 1.0 - suv.y) * 0.45h);
+                surface.turfShadow = sh;
             }
 
             float2 f = surface.tileUV;
@@ -511,7 +610,7 @@ Shader "ProjectB/ArenaGround"
             half3 stoneNormal = normalize(half3(tilt.x, 1.0h, tilt.y));
             if (surface.soil > 0.0h)
             {
-                surface.normalWS = normalize(lerp(stoneNormal, SoilNormal(surface.positionWS, surface.relief, detailLod), surface.soil));
+                surface.normalWS = normalize(lerp(stoneNormal, TurfNormal(surface.positionWS.xz, 0.0h, surface.relief, detailLod), surface.soil));
             }
             else
             {
@@ -571,32 +670,63 @@ Shader "ProjectB/ArenaGround"
             half3 mossyGroove = lerp(soilCol * 0.68h, soilCol * 0.96h, 1.0h - groove * 0.35h);
             col = lerp(col, lerp(darkGroove, mossyGroove, grooveMoss), groove);
 
-            // Tile seams fade out where they would alias (far away / grazing angles) and never appear on soil.
+            // Tile seams fade out where they would alias (far away / grazing angles) and never appear on turf.
             float2 seam = min(f, 1.0 - f) / w;
             half seamMask = 1.0h - saturate(min(seam.x, seam.y) - 0.5h);
             half seamFade = saturate(1.0h - max(w.x, w.y) * 6.0h);
             col *= 1.0h - _EdgeDarken * seamMask * seamFade * (1.0h - surface.soil) * (1.0h - saturate(surface.lawnEdge * 2.0h) * 0.5h);
+            col *= 1.0h - _TurfShadow * surface.turfShadow * surface.relief * (1.0h - surface.soil);
 
-            // Voxel-quantized mossy soil inside lawns (fine 0.25 m / 0.5 m voxels, independent of 1 m stone grid).
+            // Fuzzy mossy turf carpet on top of stones (0.5 m dappled patches + 0.125 m nap voxels + sparse 2-voxel blades).
             if (surface.soil > 0.0h)
             {
-                float2 soilCell = floor(xz * 2.0);
-                float2 microCell = floor(xz * 4.0);
-                half soilVal = (half)(ValueNoise(microCell * 0.18 + 19.4) * 0.65 + ValueNoise(microCell * 0.42 + 53.1) * 0.35);
-                half soilLarge = (half)(ValueNoise(soilCell * (0.5 / max(1.0, _LargeScale)) + 73.1) * 0.7
-                                      + ValueNoise(soilCell * (0.5 / max(1.0, _LargeScale * 0.37)) + 11.9) * 0.3);
-                half soilJitter = (half)Hash12(soilCell + 41.2);
-                half microJitter = (half)Hash12(microCell + 77.6);
-                half microLod = saturate(1.4h - max(w.x, w.y) * 5.0h);
+                float2 clumpCell = floor(xz * 2.0);
+                float2 midCell = floor(xz * 4.0);
+                float2 napCell = floor(xz * 8.0);
+                half clumpNoise = (half)(ValueNoise(clumpCell * 0.24 + 19.4) * 0.65 + ValueNoise(clumpCell * 0.55 + 53.1) * 0.35);
+                half turfLarge = (half)(ValueNoise(clumpCell * (0.5 / max(1.0, _LargeScale)) + 73.1) * 0.7
+                                      + ValueNoise(clumpCell * (0.5 / max(1.0, _LargeScale * 0.37)) + 11.9) * 0.3);
+                half midJitter = (half)Hash12(midCell + 39.5);
+                half napHash = (half)Hash12(napCell + 77.6);
+                half fleckHash = (half)Hash12(napCell + 41.2);
+                half midLod = saturate(1.4h - max(w.x, w.y) * 5.6h);
+                half detailLod = saturate(1.6h - max(w.x, w.y) * 12.8h);
 
-                half3 earthCol = lerp(soilCol * 0.74h, pathCol * 0.46h, 0.22h);
-                half3 mossCol = lerp(soilCol * 0.96h, soilCol * 1.16h, saturate(surface.grassCoverage));
-                half3 soilFinal = lerp(earthCol, mossCol, smoothstep(0.28h, 0.72h, soilVal));
-                soilFinal *= 1.0h + (soilLarge - 0.5h) * (2.0h * _LargeAmount * 0.8h);
-                soilFinal *= lerp(0.965h, 1.035h, soilJitter);
-                soilFinal *= lerp(1.0h, lerp(0.94h, 1.06h, microJitter), microLod);
-                soilFinal *= 1.0h - surface.groove * 0.22h;
-                col = lerp(col, soilFinal, surface.soil);
+                half3 earthCol = lerp(soilCol * 0.72h, pathCol * 0.74h, 0.34h);
+                half3 lightMossCol = soilCol * half3(1.18h, 1.20h, 1.00h);
+                half3 dryStrawCol = lerp(soilCol, pathCol * 1.24h + half3(0.09h, 0.08h, 0.02h), 0.65h);
+
+                half3 turfCol = lerp(earthCol, soilCol, smoothstep(0.24h, 0.58h, clumpNoise));
+                half lightIsland = smoothstep(0.56h, 0.88h, clumpNoise) * saturate(0.50h + surface.grassCoverage * 0.70h);
+                turfCol = lerp(turfCol, lightMossCol, lightIsland);
+
+                // Subtle macro earth/straw patches at 0.25 m so texture reads on W34 too.
+                half midWarm = step(0.86h, midJitter) * 0.35h * midLod;
+                turfCol = lerp(turfCol, earthCol * 0.94h, midWarm);
+
+                // Per-0.125 m voxel warm earth & dry-straw flecks.
+                half earthFleck = (1.0h - step(0.11h, fleckHash)) * lerp(0.35h, 0.80h, detailLod);
+                half strawFleck = step(0.92h, fleckHash) * lerp(0.35h, 0.85h, detailLod);
+                turfCol = lerp(turfCol, earthCol * 0.88h, earthFleck);
+                turfCol = lerp(turfCol, dryStrawCol, strawFleck);
+
+                turfCol *= 1.0h + (turfLarge - 0.5h) * (2.0h * _LargeAmount * 0.85h);
+                turfCol *= lerp(1.0h, lerp(0.89h, 1.11h, napHash), detailLod);
+
+                // Sparse 2-voxel vertical grass blades baked in texture (dark root + light tip above).
+                if (detailLod > 0.02h)
+                {
+                    half bladeSelf = Hash12(napCell + 193.7) < 0.16 ? 1.0h : 0.0h;
+                    half bladeTip = Hash12(napCell - float2(0.0, 1.0) + 193.7) < 0.16 ? 1.0h : 0.0h;
+                    turfCol *= 1.0h - bladeSelf * 0.22h * detailLod;
+                    turfCol = lerp(turfCol, lightMossCol * 1.24h + half3(0.03h, 0.04h, 0.01h), bladeTip * 0.56h * detailLod);
+                }
+
+                // Overhanging turf edge bevel highlight + front root thickness shade + deep crevice shade.
+                turfCol = lerp(turfCol, lightMossCol * 1.10h, surface.turfLip * 0.35h * (1.0h - surface.turfFrontShade));
+                turfCol *= 1.0h - surface.turfFrontShade * 0.34h;
+                turfCol *= 1.0h - surface.groove * 0.48h;
+                col = lerp(col, turfCol, surface.soil);
             }
 
             if (_GroundOcclusionRect.z > 0.0)

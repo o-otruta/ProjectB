@@ -29,7 +29,7 @@ MonoBehaviour:
   groundDark: {r: 0.33, g: 0.5, b: 0.24, a: 1}
   groundPatch: {r: 0.29, g: 0.45, b: 0.22, a: 1}
   groundPath: {r: 0.62, g: 0.52, b: 0.36, a: 1}
-  groundSoil: {r: 0.24, g: 0.43, b: 0.21, a: 1}
+  groundSoil: {r: 0.44, g: 0.58, b: 0.25, a: 1}
   heroLightColor: {r: 1, g: 0.78, b: 0.52, a: 1}
   heroLightIntensity: 0
   heroLightRange: 9

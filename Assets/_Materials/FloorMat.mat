@@ -62,10 +62,13 @@ Material:
     - _PatchScale: 18
     - _PathScale: 46
     - _PathWidth: 0.03
-    - _SoilDepth: 0.042
+    - _SoilDepth: 0.045
     - _TileJitter: 0.4
     - _TileSize: 1
     - _TopTilt: 5
+    - _TurfLipNormal: 0.75
+    - _TurfNapNormal: 0.34
+    - _TurfShadow: 0.45
     m_Colors:
     - _ReliefFade: {r: 38, g: 70, b: 0, a: 0}
   m_BuildTextureStacks: []

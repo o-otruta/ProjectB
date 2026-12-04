@@ -45,8 +45,8 @@ Material:
     - _GrassWindAmplitude: 0.035
     - _GrassWindScale: 0.35
     - _GrassWindSpeed: 1.8
-    - _HeightAO: 0.28
-    - _HeightAORange: 0.18
+    - _HeightAO: 0.22
+    - _HeightAORange: 0.16
     - _HitFlash: 0
     - _PickupMotion: 0
     - _RimPower: 2.6

@@ -67,11 +67,17 @@ MonoBehaviour:
   GrassClumpRadius: 0.85
   GrassPatchCenterScale: 1.28
   LawnEdgeStart: 0.15
+  LawnEdgeEnd: 0.68
   SeamGrassPrefab: {fileID: 919132149155446097, guid: 83acad6f745a8c64cab3ac4d9678e75a, type: 3}
   MinSeamGrass: 2400
   MaxSeamGrass: 2400
   SeamGrassMinScale: 0.85
   SeamGrassMaxScale: 1.15
+  EdgeGrassPrefab: {fileID: 919132149155446097, guid: dba71362dc327c94791fbe33c52ca27c, type: 3}
+  MinEdgeGrass: 1600
+  MaxEdgeGrass: 1600
+  EdgeGrassMinScale: 0.78
+  EdgeGrassMaxScale: 1.08
   PropDecorationPrefabs:
   - {fileID: 7948656569620401389, guid: 40e2ff5c91028114cbf439a9cfda356d, type: 3}
   - {fileID: 3595000718546885656, guid: 40a5a8c6d98b3b3418be1619f6e49f5a, type: 3}
