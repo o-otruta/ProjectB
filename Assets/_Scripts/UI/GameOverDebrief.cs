@@ -11,6 +11,10 @@ namespace ProjectB.UI
 {
     internal sealed class GameOverDebrief
     {
+        private const float ProgressWidth = 420f;
+        private const float ProgressHeight = 10f;
+        private const int ProgressBottomGap = 14;
+
         private readonly TMP_Text cause;
         private readonly TMP_Text tip;
         private readonly TMP_Text nearMiss;
@@ -28,8 +32,10 @@ namespace ProjectB.UI
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
+            // Texts stretch via flexibleWidth; the progress track keeps its own width and stays centred.
+            layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = false;
+            layout.padding = new RectOffset(0, 0, 0, ProgressBottomGap);
 
             cause = AddText(block.transform, "Cause", theme.bodyBoldFont, theme.textPrimary, 36f);
             tip = AddText(block.transform, "Tip", theme.bodyFont, theme.textSecondary, 33f);
@@ -38,7 +44,10 @@ namespace ProjectB.UI
 
             var trackObject = new GameObject("UpgradeProgress", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             trackObject.transform.SetParent(block.transform, false);
-            trackObject.GetComponent<LayoutElement>().minHeight = 8f;
+            var trackLayout = trackObject.GetComponent<LayoutElement>();
+            trackLayout.minHeight = ProgressHeight;
+            trackLayout.preferredWidth = ProgressWidth;
+            trackLayout.flexibleWidth = 0f;
             Image track = trackObject.GetComponent<Image>();
             track.color = theme.surfaceRaised;
             track.raycastTarget = false;
@@ -102,7 +111,9 @@ namespace ProjectB.UI
             label.color = color;
             label.alignment = TextAlignmentOptions.Center;
             label.raycastTarget = false;
-            textObject.GetComponent<LayoutElement>().minHeight = size * 1.15f;
+            var element = textObject.GetComponent<LayoutElement>();
+            element.minHeight = size * 1.15f;
+            element.flexibleWidth = 1f;
             return label;
         }
 

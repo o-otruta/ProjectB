@@ -28,7 +28,7 @@ MonoBehaviour:
     category: melee
   - id: GoblinData
     nameKey: ui.gameover.source.goblin
-    category: melee
+    category: projectile
   - id: GoldGoblinData
     nameKey: ui.gameover.source.gold_goblin
     category: melee
