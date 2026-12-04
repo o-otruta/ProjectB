@@ -31,6 +31,8 @@ namespace ProjectB.Visuals
         [Min(0)] public int dangerReserve = 16;
         [Min(0)] public int maxLargeFills = 2;
         [Min(0.1f)] public float largeRadius = 6f;
+        [Tooltip("Radius where ability rims begin to fade. Danger rims retain their full contrast.")]
+        [Min(0.1f)] public float rimFadeRadius = 8f;
         [Range(0f, 0.12f)] public float fieldFillLimit = 0.12f;
         [Range(0f, 1f)] public float rimAlphaLimit = 0.85f;
         [Min(0.01f)] public float voxelSize = 0.25f;

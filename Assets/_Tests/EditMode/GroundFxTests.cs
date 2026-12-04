@@ -159,6 +159,23 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNull(fx.GetVisualTransform(impact));
         }
 
+        [TestCase(GroundFxPalette.Gold, 0.5f)]
+        [TestCase(GroundFxPalette.Danger, 1f)]
+        [TestCase(GroundFxPalette.FrostDanger, 1f)]
+        public void GrowingARingFadesAbilityRimsAndPreservesDangerRims(GroundFxPalette palette, float scale)
+        {
+            int handle = fx.Spawn(new GroundFxRequest(owner.transform, Vector3.zero, config.rimFadeRadius, palette,
+                GroundFxMotion.Outline, 1f));
+            fx.Tick(0.6f);
+            float originalAlpha = GetColor(handle, "_RimColor").a;
+            float radius = config.rimFadeRadius * 2f;
+            fx.Update(handle, Vector3.zero, radius);
+            fx.Tick(0f);
+
+            Assert.AreEqual(originalAlpha * scale, GetColor(handle, "_RimColor").a, 0.0001f);
+            Assert.AreEqual(radius * 2f, fx.GetVisualTransform(handle).localScale.x);
+        }
+
         [TestCase("BlackHoleData", GroundFxShape.Disk)]
         [TestCase("PoisonFlaskData", GroundFxShape.Disk)]
         [TestCase("SeismicHammerData", GroundFxShape.Ring)]

@@ -109,8 +109,7 @@ namespace ProjectB.Visuals
         public int Spawn(in GroundFxRequest request)
         {
             if (disposed || config.material == null || freeCount == 0) return 0;
-            bool danger = request.Palette == GroundFxPalette.Danger || request.Palette == GroundFxPalette.FrostDanger;
-            if (!danger && freeCount <= Mathf.Min(config.dangerReserve, zones.Length - 1)) return 0;
+            if (!IsDanger(request.Palette) && freeCount <= Mathf.Min(config.dangerReserve, zones.Length - 1)) return 0;
 
             int index = freeSlots[--freeCount];
             ref Zone zone = ref zones[index];
@@ -317,7 +316,10 @@ namespace ProjectB.Visuals
             if (impact && request.Palette == GroundFxPalette.Danger) colors.Rim = config.impactRim;
             float pulse = request.Motion == GroundFxMotion.Outline && request.Duration > 0f
                 ? 1f - Mathf.Clamp01(zone.Age / Mathf.Min(config.skyfallPulseDuration, request.Duration)) : 0f;
-            colors.Rim.a = Mathf.Min(config.rimAlphaLimit, colors.Rim.a * (1f + pulse * 0.25f));
+            float rimFadeStart = Mathf.Max(0.1f, config.rimFadeRadius);
+            float rimScale = IsDanger(request.Palette) ? 1f :
+                rimFadeStart / Mathf.Max(rimFadeStart, request.Radius + request.Length * 0.5f);
+            colors.Rim.a = Mathf.Min(config.rimAlphaLimit, colors.Rim.a * (1f + pulse * 0.25f)) * rimScale;
 
             properties.SetColor(FillId, colors.Fill);
             properties.SetColor(RimId, colors.Rim);
@@ -330,6 +332,9 @@ namespace ProjectB.Visuals
             zone.LastFillScale = fillScale;
             zone.Dirty = false;
         }
+
+        private static bool IsDanger(GroundFxPalette palette) =>
+            palette is GroundFxPalette.Danger or GroundFxPalette.FrostDanger;
 
         public void Dispose()
         {

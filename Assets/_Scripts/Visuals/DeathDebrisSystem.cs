@@ -19,6 +19,7 @@ namespace ProjectB.Visuals
         private readonly ParticleSystem.EmitParams[] bossPending;
         private readonly System.Random bossRandom = new();
         private Vector3 emitterScale;
+        private float emitterSizeScale = 1f;
         private int next;
         private int count;
         private int bossNext;
@@ -186,6 +187,8 @@ namespace ProjectB.Visuals
 
             float radius = death.BodyRadius > 0f ? death.BodyRadius : config.debrisFallbackRadius;
             float height = death.BodyHeight > 0f ? death.BodyHeight : config.debrisFallbackHeight;
+            float sizeScale = death.EnemyData?.tier == EnemyTier.Fodder && !death.WasMiniBoss && !death.WasElite
+                ? config.fodderDebrisScale : 1f;
             Vector3 center = death.Position + Vector3.up * (height * 0.5f);
             var flash = new ParticleSystem.EmitParams
             {
@@ -193,7 +196,7 @@ namespace ProjectB.Visuals
                 velocity = Vector3.zero,
                 startColor = Color.Lerp(color, Color.white, config.deathFlashLighten),
                 startLifetime = config.deathFlashDuration,
-                startSize = config.deathFlashSize * Mathf.Min(height, config.deathFlashMaxHeightScale)
+                startSize = config.deathFlashSize * Mathf.Min(height, config.deathFlashMaxHeightScale) * sizeScale
             };
             particles.Emit(flash, 1);
 
@@ -205,6 +208,13 @@ namespace ProjectB.Visuals
                     emitterScale = scale;
                     var shape = particles.shape;
                     shape.scale = scale;
+                }
+                if (emitterSizeScale != sizeScale)
+                {
+                    emitterSizeScale = sizeScale;
+                    var main = particles.main;
+                    main.startSize = new ParticleSystem.MinMaxCurve(
+                        config.debrisSize.x * sizeScale, config.debrisSize.y * sizeScale);
                 }
                 var burst = new ParticleSystem.EmitParams
                 {

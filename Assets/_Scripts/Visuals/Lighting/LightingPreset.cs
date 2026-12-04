@@ -53,6 +53,13 @@ namespace ProjectB.Visuals
         [Tooltip("Multiplies the light pools of lanterns and braziers (0 = off, e.g. by day; the flames still glow).")]
         [Min(0f)] public float arenaLightScale;
 
+        [Header("Boss light (20.9)")]
+        public Color bossLightColor = new(0.73f, 0.85f, 1f);
+        [Min(0f)] public float bossLightIntensity;
+        [Min(0.5f)] public float bossLightRange = 7f;
+        [Min(0f)] public float bossLightHeight = 4f;
+        [Min(0f)] public float bossLightCameraOffset = 2f;
+
         [Header("Ambient particles (20.6)")]
         [Tooltip("Particle prefab that follows the hero (fireflies at night); null = none. World-space simulation.")]
         public GameObject ambientParticles;

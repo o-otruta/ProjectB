@@ -34,5 +34,10 @@ MonoBehaviour:
   heroLightRange: 10
   heroLightHeight: 2.5
   arenaLightScale: 1
+  bossLightColor: {r: 0.73, g: 0.85, b: 1, a: 1}
+  bossLightIntensity: 1.35
+  bossLightRange: 7
+  bossLightHeight: 4
+  bossLightCameraOffset: 2
   ambientParticles: {fileID: 7688711175908071809, guid: 23ee3e833c71f9946b607891b86f09fa, type: 3}
   grading: {fileID: 11400000, guid: ee63f0b10c03f4d4a992ce3e91c65e11, type: 2}

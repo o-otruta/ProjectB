@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using ProjectB.Arena;
+using ProjectB.Core;
+using ProjectB.Enemies;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -10,7 +12,7 @@ namespace ProjectB.Visuals
     /// <summary>
     /// Sprint 20.2: feeds authored light pools to <c>ProjectBLocalLights.hlsl</c> (VoxelLit, ArenaGround) as
     /// shader globals once per frame. Slot 0 is the hero light of the current <see cref="LightingPreset"/>;
-    /// the rest go to the arena lanterns and braziers nearest to the hero (20.6). Not URP lights: same look on
+    /// the active boss gets the next slot and nearby arena lanterns and braziers use the remaining slots. Same look on
     /// Forward and Forward+, no per-object limit.
     /// </summary>
     public sealed class LocalLightService : ILateTickable, IDisposable
@@ -27,6 +29,7 @@ namespace ProjectB.Visuals
         private readonly Transform hero;
         private readonly Func<IReadOnlyList<ArenaLightSource>> arenaLights;
         private readonly Func<float> viewRadius;
+        private readonly BossEncounter bossEncounter;
         private readonly ArenaLightSource[] picked = new ArenaLightSource[MaxLights];
         private readonly float[] pickedDistSq = new float[MaxLights];
 
@@ -35,10 +38,11 @@ namespace ProjectB.Visuals
 
         [Inject]
         public LocalLightService(LightingPresetService lighting = null, ProjectB.Player.HeroMovement hero = null,
-            ArenaGenerator arena = null)
+            ArenaGenerator arena = null, BossEncounter bossEncounter = null)
             : this(lighting != null ? () => lighting.Current : null, hero != null ? hero.transform : null,
                 arena != null ? () => arena.ArenaLights : null, ResolveViewRadius)
         {
+            this.bossEncounter = bossEncounter;
         }
 
         /// <param name="currentPreset">Returns the active preset (null = no lights).</param>
@@ -66,6 +70,18 @@ namespace ProjectB.Visuals
             {
                 WriteLight(count++, hero.position + new Vector3(0f, preset.heroLightHeight, 0f),
                     preset.heroLightRange, preset.heroLightColor, preset.heroLightIntensity);
+            }
+
+            if (preset != null && preset.bossLightIntensity > 0f && bossEncounter?.ActiveBoss is BossBase boss)
+            {
+                Vector3 position = boss.transform.position + Vector3.up * preset.bossLightHeight;
+                if (CameraController.Active != null)
+                {
+                    Vector3 towardCamera = CameraController.Active.transform.position - position;
+                    towardCamera.y = 0f;
+                    position += towardCamera.normalized * preset.bossLightCameraOffset;
+                }
+                WriteLight(count++, position, preset.bossLightRange, preset.bossLightColor, preset.bossLightIntensity);
             }
 
             if (preset != null && hero != null && preset.arenaLightScale > 0f && arenaLights != null)

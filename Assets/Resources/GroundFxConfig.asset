@@ -18,6 +18,7 @@ MonoBehaviour:
   dangerReserve: 16
   maxLargeFills: 2
   largeRadius: 6
+  rimFadeRadius: 8
   fieldFillLimit: 0.12
   rimAlphaLimit: 0.85
   voxelSize: 0.25

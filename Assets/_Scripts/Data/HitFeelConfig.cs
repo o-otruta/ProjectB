@@ -39,7 +39,8 @@ namespace ProjectB.Data
         public Material debrisMaterial;
         [Min(1)] public int debrisCapacity = 1500;
         [Min(1)] public int debrisFrameBudget = 160;
-        [Min(1)] public int fodderDebris = 11;
+        [Min(1)] public int fodderDebris = 8;
+        [Range(0.1f, 1f)] public float fodderDebrisScale = 0.72f;
         [Min(1)] public int regularDebris = 15;
         [Min(1)] public int heavyDebris = 19;
         [Min(1)] public int miniBossDebris = 24;
@@ -60,7 +61,7 @@ namespace ProjectB.Data
         [Min(0.01f)] public float deathFlashDuration = 0.075f;
         [Min(0.01f)] public float deathFlashMaxHeightScale = 2f;
         [Min(0f)] public float deathFlashSize = 0.50f;
-        [Range(0f, 1f)] public float deathFlashLighten = 0.7f;
+        [Range(0f, 1f)] public float deathFlashLighten = 0.28f;
         [Min(0f)] public float viewportPadding = 0.08f;
 
         [Header("Ground marks")]

@@ -26,7 +26,7 @@ MonoBehaviour:
   bypassTierScaling: 0
   modelPrefab: {fileID: 1386261852905966500, guid: b0bfa03e048f3ef429ee2adc80e4721a, type: 3}
   castRealShadow: 0
-  deathColor: {r: 0.4392153, g: 0.65097934, b: 0.22745146, a: 1}
+  deathColor: {r: 0.4235294, g: 0.5058824, b: 0.3058824, a: 1}
   deathMark: 3
   icon: {fileID: 21300000, guid: 93ca9c5d588804c409fd44a85172d3c2, type: 3}
   weaponData: {fileID: 11400000, guid: 2c5abec34284fd44c993c5342ca9c3eb, type: 2}

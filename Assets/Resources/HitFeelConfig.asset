@@ -35,7 +35,8 @@ MonoBehaviour:
   debrisMaterial: {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
   debrisCapacity: 1500
   debrisFrameBudget: 160
-  fodderDebris: 11
+  fodderDebris: 8
+  fodderDebrisScale: 0.72
   regularDebris: 15
   heavyDebris: 19
   miniBossDebris: 24
@@ -56,7 +57,7 @@ MonoBehaviour:
   deathFlashDuration: 0.075
   deathFlashMaxHeightScale: 2
   deathFlashSize: 0.5
-  deathFlashLighten: 0.7
+  deathFlashLighten: 0.28
   viewportPadding: 0.08
   markMaterial: {fileID: 2100000, guid: 02ca91e1201db024584ce826661d393a, type: 2}
   markCapacity: 64

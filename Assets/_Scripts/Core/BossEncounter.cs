@@ -35,6 +35,7 @@ namespace ProjectB.Core
 
         internal bool SuppressIntro { get; set; }
         internal bool IsIntroPlaying => playingIntro;
+        internal BossBase ActiveBoss => boss != null && !boss.IsDead && !game.IsGameOver ? boss : null;
 
         public BossEncounter(BossEncounterConfig config, GameEventBus events, GameManager game,
             CameraController controller, HitStopService gameplayTime, GroundFxSystem groundFx,
