@@ -1,0 +1,11 @@
+variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
+landscape_fovcfg,NaturalW34,32.50,1920,1080,185,20,76.07,120.07,,,,landscape_fovcfg/01_natural_w34.png
+landscape_fovcfg,Horde,32.50,1920,1080,91,20,105.89,135.76,,,,landscape_fovcfg/02_horde_w34.png
+landscape_fovcfg,Boss,32.50,1920,1080,29,6,71.69,114.05,300.66,452.41,1,landscape_fovcfg/03_boss.png
+landscape_fovcfg,Synergy,32.50,1920,1080,91,20,102.76,139.44,,,,landscape_fovcfg/04_synergy_lv20.png
+landscape_fovcfg,Barrels,32.50,1920,1080,59,20,95.75,105.29,,,,landscape_fovcfg/05_barrels.png
+portrait,NaturalW34,39.00,1080,1920,196,17,145.48,195.28,,,,portrait/01_natural_w34.png
+portrait,Horde,39.00,1080,1920,110,16,134.31,190.57,,,,portrait/02_horde_w34.png
+portrait,Boss,39.00,1080,1920,28,6,122.46,152.10,440.13,604.09,1,portrait/03_boss.png
+portrait,Synergy,39.00,1080,1920,0,20,96.72,176.25,,,,portrait/04_synergy_lv20.png
+portrait,Barrels,39.00,1080,1920,59,20,132.38,165.11,,,,portrait/05_barrels.png
