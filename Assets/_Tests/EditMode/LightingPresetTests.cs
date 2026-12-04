@@ -83,6 +83,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.That(preset.sunIntensity, Is.GreaterThan(0f));
             }
             Assert.That(ids, Does.Contain("day").And.Contain("dusk"));
+            Assert.That(config.Get(config.defaultPreset).id, Is.EqualTo("dusk"), "D3 (04.12.2026): runs start at night");
         }
 
         [Test]

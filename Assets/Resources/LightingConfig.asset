@@ -15,5 +15,5 @@ MonoBehaviour:
   presets:
   - {fileID: 11400000, guid: aa9ec4f0f0cbf894ea1f3df50959178a, type: 2}
   - {fileID: 11400000, guid: 471675c28d46f7844a6f6875c4d9b8a8, type: 2}
-  defaultPreset: 0
+  defaultPreset: 1
   gradingPriority: 10
