@@ -70,14 +70,119 @@ namespace ProjectB.Tests.EditMode
             Assert.That(weights, Has.Length.EqualTo(config.DecorationPrefabs.Length));
             Assert.That(weights, Is.All.Positive);
 
-            int webTufts = Mathf.RoundToInt(config.MaxDecorations * config.ResolveGrassDensityMultiplier("Web", true));
+            float webMul = config.ResolveGrassDensityMultiplier("Web", true);
+            int webTufts = Mathf.RoundToInt(config.MaxDecorations * webMul);
             float verticesPerTuft = config.DecorationPrefabs
                 .Select(p => p.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.vertexCount))
                 .Zip(weights, (vertices, weight) => vertices * weight)
                 .Sum() / weights.Sum();
 
-            Assert.That(webTufts * verticesPerTuft, Is.LessThanOrEqualTo(4_140_000),
-                "expected vertices across the whole Web arena before chunk culling");
+            float seamVertices = 0f;
+            if (config.SeamGrassPrefab != null && config.MaxSeamGrass > 0)
+            {
+                int webSeams = Mathf.RoundToInt(config.MaxSeamGrass * webMul);
+                int seamVertsPerInstance = config.SeamGrassPrefab.GetComponentsInChildren<MeshFilter>()
+                    .Sum(f => f.sharedMesh.vertexCount);
+                seamVertices = webSeams * seamVertsPerInstance;
+            }
+
+            Assert.That(webTufts * verticesPerTuft + seamVertices, Is.LessThanOrEqualTo(4_140_000),
+                "expected vertices across the whole Web arena (lawns + stone seams) before chunk culling");
+        }
+
+        [Test]
+        public void CobblestoneGrid_RowOffsetAndSnapToSeam_MatchShaderStaggeredRows()
+        {
+            Assert.That(CobblestoneGrid.RowOffset(0f), Is.EqualTo(0f).Within(1e-5f));
+            Assert.That(CobblestoneGrid.RowOffset(1f), Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(CobblestoneGrid.RowOffset(-1f), Is.EqualTo(0.5f).Within(1e-5f));
+            Assert.That(CobblestoneGrid.RowOffset(-2f), Is.EqualTo(0f).Within(1e-5f));
+
+            float[] tileSizes = { 1f, 1.5f };
+            float[] sampleCoords = { -12.3f, -3.7f, -0.4f, 0.25f, 1.8f, 14.6f };
+            foreach (float tile in tileSizes)
+            {
+                foreach (float x in sampleCoords)
+                {
+                    foreach (float z in sampleCoords)
+                    {
+                        CobblestoneGrid.SnapToSeam(x, z, tile, horizontal: true, out float hx, out float hz);
+                        Assert.That(CobblestoneGrid.DistanceToNearestSeam(hx, hz, tile), Is.LessThan(1e-4f),
+                            $"horizontal snap ({x},{z}) -> ({hx},{hz}) tile={tile}");
+
+                        CobblestoneGrid.SnapToSeam(x, z, tile, horizontal: false, out float vx, out float vz);
+                        Assert.That(CobblestoneGrid.DistanceToNearestSeam(vx, vz, tile), Is.LessThan(1e-4f),
+                            $"vertical snap ({x},{z}) -> ({vx},{vz}) tile={tile}");
+
+                        float row = Mathf.Floor(vz / tile);
+                        float expectedOffset = CobblestoneGrid.RowOffset(row);
+                        float colFraction = vx / tile - expectedOffset;
+                        Assert.That(Mathf.Abs(colFraction - Mathf.Round(colFraction)), Is.LessThan(1e-4f),
+                            $"vertical seam X={vx} must align to staggered row {row} (offset {expectedOffset})");
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void BuildWithProps_PlacesTuftsOnlyInLawns_AndSeamWispsOnlyOnStoneSeams()
+        {
+            ArenaConfig config = ShippedConfig();
+            Assert.That(config.SeamGrassPrefab, Is.Not.Null, "shipped ArenaConfig must assign SeamGrassPrefab");
+            Assert.That(config.LawnEdgeStart, Is.GreaterThan(0f));
+
+            var go = new GameObject("LawnAndSeamScatterTest");
+            spawned.Add(go);
+            var renderer = go.AddComponent<ArenaDecorationRenderer>();
+            GrassScatterPattern pattern = config.ResolveGrassPattern();
+
+            renderer.BuildWithProps(
+                config.DecorationPrefabs,
+                120f,
+                1800,
+                config.PropDecorationPrefabs,
+                config.PropDecorationWeights,
+                120,
+                new System.Random(1900),
+                primaryPattern: pattern,
+                primaryWeights: config.GrassVariantWeights,
+                seamPrefab: config.SeamGrassPrefab,
+                seamCount: 250,
+                seamMinScale: config.SeamGrassMinScale,
+                seamMaxScale: config.SeamGrassMaxScale,
+                floorTileSize: 1f,
+                propLawnBias: config.PropLawnBias,
+                seamRngSeed: 42);
+
+            Assert.That(renderer.PrimaryInstanceCount, Is.EqualTo(1800));
+            Assert.That(renderer.SeamInstanceCount, Is.EqualTo(250));
+            Assert.That(renderer.GrassPatchOffset, Is.Not.Null);
+            Vector2 offset = renderer.GrassPatchOffset.Value;
+
+            var positions = new List<Vector3>();
+            renderer.CollectInstancePositions(ArenaDecorationRenderer.KindPrimary, positions);
+            Assert.That(positions.Count, Is.EqualTo(renderer.PrimaryInstanceCount));
+            for (int i = 0; i < positions.Count; i++)
+            {
+                Vector3 p = positions[i];
+                float cov = pattern.Acceptance(pattern.Noise(p.x, p.z, offset.x, offset.y));
+                Assert.That(cov, Is.GreaterThanOrEqualTo(pattern.LawnEdgeStart - 1e-5f),
+                    $"tuft #{i} at ({p.x:F2},{p.z:F2}) landed outside lawn (cov={cov:F3} < {pattern.LawnEdgeStart:F3})");
+            }
+
+            renderer.CollectInstancePositions(ArenaDecorationRenderer.KindSeam, positions);
+            Assert.That(positions.Count, Is.EqualTo(renderer.SeamInstanceCount));
+            for (int i = 0; i < positions.Count; i++)
+            {
+                Vector3 p = positions[i];
+                float cov = pattern.Acceptance(pattern.Noise(p.x, p.z, offset.x, offset.y));
+                Assert.That(cov, Is.LessThan(pattern.LawnEdgeStart),
+                    $"seam wisp #{i} at ({p.x:F2},{p.z:F2}) landed inside a lawn (cov={cov:F3})");
+                Assert.That(CobblestoneGrid.DistanceToNearestSeam(p.x, p.z, 1f), Is.LessThan(1e-3f),
+                    $"seam wisp #{i} at ({p.x:F2},{p.z:F2}) is not snapped to a cobblestone seam");
+            }
+
+            renderer.Clear();
         }
 
         [Test]

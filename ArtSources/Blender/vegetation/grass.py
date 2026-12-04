@@ -16,9 +16,9 @@ HERE = Path(__file__).resolve().parent
 BUILDER = HERE.parent / "voxel_boss_builder.py"
 UNITY = HERE.parents[2] / "Assets/_VoxelModels/Grass"
 PALETTE = (
-    "#1e302c", "#29433a", "#385a4a", "#4b735d",  # moss root -> muted cool-green body -> subtle cool tip
-    "#262c25", "#3b3e30", "#54523d", "#6e684c",  # deep muted olive-bronze dry grass
-    "#466073", "#668499", "#969473",             # subtle moonlit blue petals & muted cream heart
+    "#1f352b", "#2d4f3d", "#416e55", "#5a8c6e",  # moss root -> muted cool-green body -> subtle moonlit tip
+    "#262c25", "#3f4333", "#5d5a42", "#7e7857",  # deep muted olive-bronze dry grass
+    "#56778f", "#7ca0ba", "#b4b088",             # subtle moonlit blue petals & muted cream heart
 )
 VOXEL = 0.05
 MAX_VERTICES = 700
@@ -102,6 +102,19 @@ def build_grass(builder):
     blossom.box(2, 2, -1, -1, 4, 4, 10)
 
     tuft("Dry", (3, 4, 3, 4, 3, 4, 3, 4, 5, 6, 5, 5), palette_start=4, spread=2)
+
+    # Narrow 1-voxel-wide wisp that sits along a cobblestone groove without spilling onto stones.
+    seam = model.add(builder.Part("Seam", (0.5, 0.5, 0)))
+    seam.box(-2, 2, 0, 0, 0, 0, 0)
+    seam.box(-2, -2, 0, 0, 1, 1, 1)
+    seam.box(-2, -2, 0, 0, 2, 2, 2)
+    seam.box(-1, -1, 0, 0, 1, 2, 1)
+    seam.box(-1, -1, 0, 0, 3, 3, 3)
+    seam.box(0, 0, 0, 0, 1, 1, 2)
+    seam.box(1, 1, 0, 0, 1, 2, 1)
+    seam.box(1, 1, 0, 0, 3, 3, 2)
+    seam.box(2, 2, 0, 0, 1, 1, 1)
+    seam.box(2, 2, 0, 0, 2, 2, 3)
     return model
 
 
@@ -139,14 +152,15 @@ def export_meshes(model):
 
 def preview(model):
     scene = bpy.context.scene
+    half = (len(model.parts) - 1) * 0.5
     for i, part in enumerate(model.parts):
-        bpy.data.objects[f"{model.name}_{part.name}"].location.x = (i - 2) * 0.72
+        bpy.data.objects[f"{model.name}_{part.name}"].location.x = (i - half) * 0.65
     bpy.ops.mesh.primitive_plane_add(size=30)
     ground = bpy.context.object
     ground.name = "Starlit Preview Ground"
     material = bpy.data.materials.new("Night Moss")
     material.use_nodes = True
-    material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.027, 0.041, 0.035, 1)
+    material.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.018, 0.059, 0.032, 1)
     ground.data.materials.append(material)
 
     def add_aimed(data, position, focus):
@@ -163,7 +177,7 @@ def preview(model):
     lantern.energy, lantern.size, lantern.color = 62, 2, (1.0, 0.73, 0.48)
     add_aimed(lantern, (-1.4, -1.6, 1.4), (0, 0, 0))
     camera = bpy.data.cameras.new("Grass Preview")
-    camera.type, camera.ortho_scale = "ORTHO", 3.8
+    camera.type, camera.ortho_scale = "ORTHO", 4.3
     scene.camera = add_aimed(camera, (0, -3.0, 3.12), (0, 0, 0.08))
     scene.world = bpy.data.worlds.new("Starlit Sky")
     scene.world.use_nodes = True

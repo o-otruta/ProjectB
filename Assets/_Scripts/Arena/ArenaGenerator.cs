@@ -575,17 +575,24 @@ namespace ProjectB.Arena
 
         private void GenerateDecorations()
         {
+            float grassMultiplier = _config.ResolveGrassDensityMultiplier();
             int rawPrimaryCount = (_config.DecorationPrefabs != null && _config.DecorationPrefabs.Length > 0)
                 ? Range(_config.MinDecorations, _config.MaxDecorations + 1)
                 : 0;
             int primaryCount = rawPrimaryCount > 0
-                ? Mathf.Max(0, Mathf.RoundToInt(rawPrimaryCount * _config.ResolveGrassDensityMultiplier()))
+                ? Mathf.Max(0, Mathf.RoundToInt(rawPrimaryCount * grassMultiplier))
+                : 0;
+            int rawSeamCount = _config.SeamGrassPrefab != null && _config.MaxSeamGrass > 0
+                ? Range(Mathf.Max(0, _config.MinSeamGrass), Mathf.Max(_config.MinSeamGrass, _config.MaxSeamGrass) + 1)
+                : 0;
+            int seamCount = rawSeamCount > 0
+                ? Mathf.Max(0, Mathf.RoundToInt(rawSeamCount * grassMultiplier))
                 : 0;
             int propCount = (_config.PropDecorationPrefabs != null && _config.PropDecorationPrefabs.Length > 0)
                 ? Range(Mathf.Max(0, _config.MinPropDecorations), Mathf.Max(_config.MinPropDecorations, _config.MaxPropDecorations) + 1)
                 : 0;
 
-            if (primaryCount <= 0 && propCount <= 0)
+            if (primaryCount <= 0 && propCount <= 0 && seamCount <= 0)
             {
                 return;
             }
@@ -599,6 +606,10 @@ namespace ProjectB.Arena
                 }
             }
 
+            float tileSize = (_floorMaterial != null && _floorMaterial.HasProperty("_TileSize"))
+                ? _floorMaterial.GetFloat("_TileSize")
+                : 1f;
+
             _decorationRenderer.BuildWithProps(
                 _config.DecorationPrefabs,
                 _config.ArenaSize,
@@ -608,7 +619,14 @@ namespace ProjectB.Arena
                 propCount,
                 _rng,
                 primaryPattern: _config.ResolveGrassPattern(),
-                primaryWeights: _config.GrassVariantWeights);
+                primaryWeights: _config.GrassVariantWeights,
+                seamPrefab: _config.SeamGrassPrefab,
+                seamCount: seamCount,
+                seamMinScale: _config.SeamGrassMinScale,
+                seamMaxScale: _config.SeamGrassMaxScale,
+                floorTileSize: tileSize,
+                propLawnBias: _config.PropLawnBias,
+                seamRngSeed: unchecked(CurrentSeed * 37 + 2095));
         }
 
         private void GenerateBorderScenery()

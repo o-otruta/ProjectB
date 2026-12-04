@@ -93,6 +93,16 @@ namespace ProjectB.Data
         [Tooltip("Tuft scale multiplier near the centre of a grass patch.")]
         [Min(1f)] public float GrassPatchCenterScale = 1f;
 
+        [Header("Lawns & Stone Seams (20.9e)")]
+        [Tooltip("Coverage threshold matching FloorMat _LawnEdgeStart: tufts only spawn where coverage >= this.")]
+        [Range(0f, 1f)] public float LawnEdgeStart = 0.15f;
+        [Tooltip("Narrow grass wisp prefab placed strictly in cobblestone grooves outside lawns.")]
+        public GameObject SeamGrassPrefab;
+        [Min(0)] public int MinSeamGrass = 1800;
+        [Min(0)] public int MaxSeamGrass = 1800;
+        [Min(0.1f)] public float SeamGrassMinScale = 0.85f;
+        [Min(0.1f)] public float SeamGrassMaxScale = 1.15f;
+
         public GrassScatterPattern ResolveGrassPattern() => new GrassScatterPattern
         {
             PatchScale = GrassPatchScale,
@@ -102,6 +112,7 @@ namespace ProjectB.Data
             ClumpMax = Mathf.Max(GrassClumpMin, GrassClumpMax),
             ClumpRadius = GrassClumpRadius,
             CenterScale = GrassPatchCenterScale,
+            LawnEdgeStart = LawnEdgeStart,
         };
 
         [Header("Decorative Props (Instanced)")]
@@ -116,6 +127,9 @@ namespace ProjectB.Data
 
         [Min(0)]
         public int MaxPropDecorations = 1800;
+
+        [Tooltip("Bias placing flowers, mushrooms and small ruins inside/near lawns (0 = uniform, 1 = strong lawn preference).")]
+        [Range(0f, 1f)] public float PropLawnBias = 0.82f;
 
         [Header("Dynamic Arena Respawn")]
         [Min(0)]
@@ -241,15 +255,23 @@ namespace ProjectB.Data
         public int ClumpMax;
         public float ClumpRadius;
         public float CenterScale;
+        public float LawnEdgeStart;
 
         public bool Enabled => PatchScale > 0f;
 
-        /// <summary>Two-octave patch noise at a world position (0..1, mean ~0.5).</summary>
+        /// <summary>Domain-warped, rotated two-octave patch noise at a world position (0..1, mean ~0.48).</summary>
         public float Noise(float x, float z, float offsetX, float offsetZ)
         {
             float f = 1f / Mathf.Max(0.01f, PatchScale);
-            float a = Mathf.PerlinNoise(x * f + offsetX, z * f + offsetZ);
-            float b = Mathf.PerlinNoise(x * f * 2.3f + offsetZ, z * f * 2.3f + offsetX);
+            float wf = f * 1.6f;
+            float warpX = (Mathf.PerlinNoise(x * wf + offsetX + 17.3f, z * wf + offsetZ + 9.1f) - 0.5f) * (PatchScale * 0.42f);
+            float warpZ = (Mathf.PerlinNoise(x * wf + offsetZ + 31.7f, z * wf + offsetX + 5.9f) - 0.5f) * (PatchScale * 0.42f);
+            float qx = x + warpX;
+            float qz = z + warpZ;
+            float a = Mathf.PerlinNoise(qx * f + offsetX, qz * f + offsetZ);
+            float rx = 0.8f * qx - 0.6f * qz;
+            float rz = 0.6f * qx + 0.8f * qz;
+            float b = Mathf.PerlinNoise(rx * f * 2.15f + offsetZ, rz * f * 2.15f + offsetX);
             return a * 0.72f + b * 0.28f;
         }
 

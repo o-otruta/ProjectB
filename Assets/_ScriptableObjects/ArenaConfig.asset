@@ -51,21 +51,27 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: b1f036f0348c2d2499108c326541aff4, type: 3}
   - {fileID: 919132149155446097, guid: a9d3d3037b7a1af438b19bf04d1c3250, type: 3}
   - {fileID: 919132149155446097, guid: 894fa788f6de6dc4da7d4e28d5f53f3f, type: 3}
-  MinDecorations: 20900
-  MaxDecorations: 20900
+  MinDecorations: 20500
+  MaxDecorations: 20500
   GrassVariantWeights:
-  - 7.5
-  - 1.5
-  - 5.5
-  - 0.9
-  - 0.6
-  GrassPatchScale: 18
-  GrassPatchThreshold: 0.54
-  GrassPatchEdge: 0.07
+  - 6.8
+  - 1.4
+  - 6.2
+  - 1.1
+  - 0.5
+  GrassPatchScale: 21.5
+  GrassPatchThreshold: 0.545
+  GrassPatchEdge: 0.065
   GrassClumpMin: 3
-  GrassClumpMax: 6
-  GrassClumpRadius: 0.65
-  GrassPatchCenterScale: 1.22
+  GrassClumpMax: 5
+  GrassClumpRadius: 0.85
+  GrassPatchCenterScale: 1.28
+  LawnEdgeStart: 0.15
+  SeamGrassPrefab: {fileID: 919132149155446097, guid: 83acad6f745a8c64cab3ac4d9678e75a, type: 3}
+  MinSeamGrass: 2400
+  MaxSeamGrass: 2400
+  SeamGrassMinScale: 0.85
+  SeamGrassMaxScale: 1.15
   PropDecorationPrefabs:
   - {fileID: 7948656569620401389, guid: 40e2ff5c91028114cbf439a9cfda356d, type: 3}
   - {fileID: 3595000718546885656, guid: 40a5a8c6d98b3b3418be1619f6e49f5a, type: 3}
@@ -76,6 +82,7 @@ MonoBehaviour:
   - 0.15
   MinPropDecorations: 1400
   MaxPropDecorations: 1800
+  PropLawnBias: 0.82
   DynamicRespawnWaveInterval: 12
   DynamicRespawnMinBarrels: 2
   DynamicRespawnMaxBarrels: 3

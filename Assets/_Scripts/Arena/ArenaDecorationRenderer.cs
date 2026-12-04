@@ -17,6 +17,10 @@ namespace ProjectB.Arena
         [SerializeField] private bool _castShadows = false;
         [SerializeField] private bool _receiveShadows = true;
 
+        public const byte KindPrimary = 0;
+        public const byte KindProp = 1;
+        public const byte KindSeam = 2;
+
         private struct MeshPart
         {
             public Mesh Mesh;
@@ -24,6 +28,8 @@ namespace ProjectB.Arena
             public Matrix4x4 LocalToPrefab;
             public int SubMeshIndex;
             public Bounds LocalBounds;
+            public byte Kind;
+            public bool IsRootPart;
         }
 
         private class PrefabRenderData
@@ -38,6 +44,8 @@ namespace ProjectB.Arena
             public int SubMeshIndex;
             public RenderParams RenderParams;
             public Matrix4x4[] Matrices;
+            public byte Kind;
+            public bool IsRootPart;
         }
 
         private class Chunk
@@ -54,8 +62,29 @@ namespace ProjectB.Arena
         public int TotalInstanceCount { get; private set; }
         public int PrimaryInstanceCount { get; private set; }
         public int PropInstanceCount { get; private set; }
+        public int SeamInstanceCount { get; private set; }
         public int ChunkCount => _chunks.Count;
-        internal Vector2? GrassPatchOffset { get; private set; }
+        public Vector2? GrassPatchOffset { get; private set; }
+
+        public void CollectInstancePositions(byte kind, List<Vector3> results)
+        {
+            results.Clear();
+            for (int c = 0; c < _chunks.Count; c++)
+            {
+                ChunkBatch[] batches = _chunks[c].Batches;
+                for (int b = 0; b < batches.Length; b++)
+                {
+                    ChunkBatch batch = batches[b];
+                    if (batch.Kind != kind || !batch.IsRootPart) continue;
+                    Matrix4x4[] mats = batch.Matrices;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        Vector4 col = mats[i].GetColumn(3);
+                        results.Add(new Vector3(col.x, col.y, col.z));
+                    }
+                }
+            }
+        }
 
         public void Build(
             GameObject[] decorationPrefabs,
@@ -92,7 +121,14 @@ namespace ProjectB.Arena
             float propMinScale = 0.85f,
             float propMaxScale = 1.25f,
             ProjectB.Data.GrassScatterPattern primaryPattern = default,
-            float[] primaryWeights = null)
+            float[] primaryWeights = null,
+            GameObject seamPrefab = null,
+            int seamCount = 0,
+            float seamMinScale = 0.85f,
+            float seamMaxScale = 1.15f,
+            float floorTileSize = 1f,
+            float propLawnBias = 0f,
+            int? seamRngSeed = null)
         {
             Clear();
 
@@ -101,13 +137,14 @@ namespace ProjectB.Arena
                 return;
             }
 
-            // 1. Extract meshes & instancing-enabled materials for primary and prop prefabs
+            // 1. Extract meshes & instancing-enabled materials for primary, prop, and seam prefabs
             var materialCache = new Dictionary<Material, Material>();
             var allPrefabs = new List<PrefabRenderData>();
             var primaryIndices = new List<int>();
             var primaryWeightList = new List<float>();
             var propIndices = new List<int>();
             var propWeightList = new List<float>();
+            int seamPrefabIndex = -1;
             float totalPrimaryWeight = 0f;
 
             if (primaryPrefabs != null && primaryCount > 0)
@@ -117,7 +154,7 @@ namespace ProjectB.Arena
                     GameObject prefab = primaryPrefabs[i];
                     if (prefab == null) continue;
 
-                    PrefabRenderData data = ExtractPrefabData(prefab, materialCache);
+                    PrefabRenderData data = ExtractPrefabData(prefab, materialCache, KindPrimary);
                     if (data != null && data.Parts.Length > 0)
                     {
                         primaryIndices.Add(allPrefabs.Count);
@@ -138,7 +175,7 @@ namespace ProjectB.Arena
                     GameObject prefab = propPrefabs[i];
                     if (prefab == null) continue;
 
-                    PrefabRenderData data = ExtractPrefabData(prefab, materialCache);
+                    PrefabRenderData data = ExtractPrefabData(prefab, materialCache, KindProp);
                     if (data != null && data.Parts.Length > 0)
                     {
                         float w = (propWeights != null && i < propWeights.Length && propWeights[i] > 0f)
@@ -149,6 +186,16 @@ namespace ProjectB.Arena
                         totalPropWeight += w;
                         allPrefabs.Add(data);
                     }
+                }
+            }
+
+            if (seamPrefab != null && seamCount > 0)
+            {
+                PrefabRenderData data = ExtractPrefabData(seamPrefab, materialCache, KindSeam);
+                if (data != null && data.Parts.Length > 0)
+                {
+                    seamPrefabIndex = allPrefabs.Count;
+                    allPrefabs.Add(data);
                 }
             }
 
@@ -204,10 +251,11 @@ namespace ProjectB.Arena
                 PlaceInstanceAt(allPrefabIdx, x, z, minScale, maxScale);
             }
 
-            void PlaceInstanceAt(int allPrefabIdx, float x, float z, float minScale, float maxScale)
+            void PlaceInstanceAt(int allPrefabIdx, float x, float z, float minScale, float maxScale, float? explicitYRot = null, System.Random customRng = null)
             {
-                float yRot = (float)rng.NextDouble() * 360f;
-                float randomScale = minScale + (float)rng.NextDouble() * (maxScale - minScale);
+                System.Random r = customRng ?? rng;
+                float yRot = explicitYRot ?? (float)r.NextDouble() * 360f;
+                float randomScale = minScale + (float)r.NextDouble() * (maxScale - minScale);
 
                 int cx = Mathf.Clamp(Mathf.FloorToInt((x + halfSize) / chunkSize), 0, gridDim - 1);
                 int cz = Mathf.Clamp(Mathf.FloorToInt((z + halfSize) / chunkSize), 0, gridDim - 1);
@@ -259,6 +307,10 @@ namespace ProjectB.Arena
             }
 
             int placedPrimary = 0;
+            float lawnOffsetX = 0f;
+            float lawnOffsetZ = 0f;
+            float edgeMin = Mathf.Clamp01(primaryPattern.LawnEdgeStart);
+
             if (!primaryPattern.Enabled)
             {
                 placedPrimary = actualPrimary;
@@ -267,39 +319,54 @@ namespace ProjectB.Arena
                     PlaceInstance(PickPrimary(), primaryMinScale, primaryMaxScale);
                 }
             }
-            else if (actualPrimary > 0)
+            else
             {
-                // Sprint 20.4: grass grows in noise patches of clumps, leaving clean floor between them.
-                float offsetX = (float)rng.NextDouble() * 1000f;
-                float offsetZ = (float)rng.NextDouble() * 1000f;
-                GrassPatchOffset = new Vector2(offsetX, offsetZ);
-                int clumpMin = Mathf.Max(1, primaryPattern.ClumpMin);
-                int clumpMax = Mathf.Max(clumpMin, primaryPattern.ClumpMax);
-                float clumpRadius = Mathf.Max(0f, primaryPattern.ClumpRadius);
-                int placed = 0;
-                int attempts = 0;
-                int maxAttempts = actualPrimary * 40;
-                while (placed < actualPrimary && attempts < maxAttempts)
-                {
-                    attempts++;
-                    float x = -halfSize + (float)rng.NextDouble() * arenaSize;
-                    float z = -halfSize + (float)rng.NextDouble() * arenaSize;
-                    float keep = primaryPattern.Acceptance(primaryPattern.Noise(x, z, offsetX, offsetZ));
-                    if (keep <= 0f || rng.NextDouble() > keep) continue;
+                // Sprint 20.4 / 20.9e: compute patch offset whenever patch noise is enabled so lawns,
+                // seam wisps and lawn-biased props share one deterministic coordinate frame.
+                lawnOffsetX = (float)rng.NextDouble() * 1000f;
+                lawnOffsetZ = (float)rng.NextDouble() * 1000f;
+                GrassPatchOffset = new Vector2(lawnOffsetX, lawnOffsetZ);
 
-                    int clump = rng.Next(clumpMin, clumpMax + 1);
-                    float patchScale = Mathf.Lerp(1f, Mathf.Max(1f, primaryPattern.CenterScale), keep);
-                    for (int k = 0; k < clump && placed < actualPrimary; k++)
+                if (actualPrimary > 0)
+                {
+                    int clumpMin = Mathf.Max(1, primaryPattern.ClumpMin);
+                    int clumpMax = Mathf.Max(clumpMin, primaryPattern.ClumpMax);
+                    float clumpRadius = Mathf.Max(0f, primaryPattern.ClumpRadius);
+                    int placed = 0;
+                    int attempts = 0;
+                    int maxAttempts = actualPrimary * 80;
+                    while (placed < actualPrimary && attempts < maxAttempts)
                     {
-                        float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                        float r = clumpRadius * Mathf.Sqrt((float)rng.NextDouble());
-                        float px = Mathf.Clamp(x + Mathf.Cos(a) * r, -halfSize, halfSize);
-                        float pz = Mathf.Clamp(z + Mathf.Sin(a) * r, -halfSize, halfSize);
-                        PlaceInstanceAt(PickPrimary(), px, pz, primaryMinScale * patchScale, primaryMaxScale * patchScale);
-                        placed++;
+                        attempts++;
+                        float x = -halfSize + (float)rng.NextDouble() * arenaSize;
+                        float z = -halfSize + (float)rng.NextDouble() * arenaSize;
+                        float cov = primaryPattern.Acceptance(primaryPattern.Noise(x, z, lawnOffsetX, lawnOffsetZ));
+                        if (cov < edgeMin || cov <= 0f) continue;
+
+                        float centerKeep = edgeMin > 0f
+                            ? Mathf.Pow(Mathf.InverseLerp(edgeMin, 1f, cov), 1.25f)
+                            : cov;
+                        if (centerKeep <= 0f || rng.NextDouble() > centerKeep) continue;
+
+                        int clump = rng.Next(clumpMin, clumpMax + 1);
+                        float patchScale = Mathf.Lerp(1f, Mathf.Max(1f, primaryPattern.CenterScale), cov);
+                        for (int k = 0; k < clump && placed < actualPrimary; k++)
+                        {
+                            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                            float r = clumpRadius * Mathf.Sqrt((float)rng.NextDouble());
+                            float px = Mathf.Clamp(x + Mathf.Cos(a) * r, -halfSize, halfSize);
+                            float pz = Mathf.Clamp(z + Mathf.Sin(a) * r, -halfSize, halfSize);
+                            if (edgeMin > 0f)
+                            {
+                                float tuftCov = primaryPattern.Acceptance(primaryPattern.Noise(px, pz, lawnOffsetX, lawnOffsetZ));
+                                if (tuftCov < edgeMin) continue;
+                            }
+                            PlaceInstanceAt(PickPrimary(), px, pz, primaryMinScale * patchScale, primaryMaxScale * patchScale);
+                            placed++;
+                        }
                     }
+                    placedPrimary = placed;
                 }
-                placedPrimary = placed;
             }
 
             for (int i = 0; i < actualProps; i++)
@@ -319,7 +386,58 @@ namespace ProjectB.Arena
                         }
                     }
                 }
-                PlaceInstance(propIndices[chosenPropSlot], propMinScale, propMaxScale);
+                if (propLawnBias > 0f && primaryPattern.Enabled)
+                {
+                    float px = 0f;
+                    float pz = 0f;
+                    float edgeLow = Mathf.Max(0.02f, edgeMin * 0.5f);
+                    float edgeHigh = Mathf.Max(edgeMin + 0.25f, 0.35f);
+                    for (int attempt = 0; attempt < 24; attempt++)
+                    {
+                        px = -halfSize + (float)rng.NextDouble() * arenaSize;
+                        pz = -halfSize + (float)rng.NextDouble() * arenaSize;
+                        float cov = primaryPattern.Acceptance(primaryPattern.Noise(px, pz, lawnOffsetX, lawnOffsetZ));
+                        float keep = Mathf.Lerp(1f - propLawnBias, 1f, Mathf.InverseLerp(edgeLow, edgeHigh, cov));
+                        if (rng.NextDouble() <= keep) break;
+                    }
+                    PlaceInstanceAt(propIndices[chosenPropSlot], px, pz, propMinScale, propMaxScale);
+                }
+                else
+                {
+                    PlaceInstance(propIndices[chosenPropSlot], propMinScale, propMaxScale);
+                }
+            }
+
+            int placedSeam = 0;
+            if (seamPrefabIndex >= 0 && seamCount > 0)
+            {
+                var seamRng = new System.Random(seamRngSeed ?? unchecked(rng.Next() ^ 0x5E4A1));
+                float stoneMaxCov = edgeMin > 0f ? edgeMin : 0.05f;
+                int maxSeamAttempts = seamCount * 20;
+                for (int attempt = 0; attempt < maxSeamAttempts && placedSeam < seamCount; attempt++)
+                {
+                    float rx = -halfSize + (float)seamRng.NextDouble() * arenaSize;
+                    float rz = -halfSize + (float)seamRng.NextDouble() * arenaSize;
+                    if (primaryPattern.Enabled)
+                    {
+                        float cov = primaryPattern.Acceptance(primaryPattern.Noise(rx, rz, lawnOffsetX, lawnOffsetZ));
+                        if (cov >= stoneMaxCov) continue;
+                    }
+
+                    bool horizontal = seamRng.Next(2) == 0;
+                    ProjectB.Data.CobblestoneGrid.SnapToSeam(rx, rz, floorTileSize, horizontal, out float sx, out float sz);
+                    if (sx < -halfSize || sx > halfSize || sz < -halfSize || sz > halfSize) continue;
+
+                    if (primaryPattern.Enabled)
+                    {
+                        float snappedCov = primaryPattern.Acceptance(primaryPattern.Noise(sx, sz, lawnOffsetX, lawnOffsetZ));
+                        if (snappedCov >= stoneMaxCov) continue;
+                    }
+
+                    float yRot = (horizontal ? 0f : 90f) + seamRng.Next(2) * 180f;
+                    PlaceInstanceAt(seamPrefabIndex, sx, sz, seamMinScale, seamMaxScale, yRot, seamRng);
+                    placedSeam++;
+                }
             }
 
             // 3. Finalize compact chunk arrays for zero-GC rendering
@@ -355,7 +473,9 @@ namespace ProjectB.Arena
                         Mesh = part.Mesh,
                         SubMeshIndex = part.SubMeshIndex,
                         RenderParams = renderParams,
-                        Matrices = list.ToArray()
+                        Matrices = list.ToArray(),
+                        Kind = part.Kind,
+                        IsRootPart = part.IsRootPart
                     });
                 }
 
@@ -371,10 +491,11 @@ namespace ProjectB.Arena
 
             PrimaryInstanceCount = placedPrimary;
             PropInstanceCount = actualProps;
-            TotalInstanceCount = placedPrimary + actualProps;
+            SeamInstanceCount = placedSeam;
+            TotalInstanceCount = placedPrimary + actualProps + placedSeam;
         }
 
-        private PrefabRenderData ExtractPrefabData(GameObject prefab, Dictionary<Material, Material> materialCache)
+        private PrefabRenderData ExtractPrefabData(GameObject prefab, Dictionary<Material, Material> materialCache, byte kind)
         {
             var renderers = prefab.GetComponentsInChildren<MeshRenderer>(false);
             if (renderers == null || renderers.Length == 0) return null;
@@ -405,7 +526,9 @@ namespace ProjectB.Arena
                         Material = instancedMat,
                         LocalToPrefab = localToPrefab,
                         SubMeshIndex = sub,
-                        LocalBounds = mesh.bounds
+                        LocalBounds = mesh.bounds,
+                        Kind = kind,
+                        IsRootPart = parts.Count == 0
                     });
                 }
             }
@@ -490,6 +613,7 @@ namespace ProjectB.Arena
             TotalInstanceCount = 0;
             PrimaryInstanceCount = 0;
             PropInstanceCount = 0;
+            SeamInstanceCount = 0;
 
             for (int i = 0; i < _ownedMaterials.Count; i++)
             {
