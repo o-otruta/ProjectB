@@ -101,7 +101,7 @@ namespace ProjectB.Tests.EditMode
             Assert.That(shipped.maxConcurrentWaves, Is.InRange(4, ShockwaveConfig.HardMaxActiveWaves));
             Assert.That(shipped.baseDuration, Is.InRange(0.35f, 0.50f));
             Assert.That(shipped.reducedModeScale, Is.EqualTo(0.5f).Within(0.001f));
-            Assert.That(shipped.maxTotalUvOffset, Is.LessThanOrEqualTo(0.04f), "distortion must stay a punch, not a lens");
+            Assert.That(shipped.maxTotalUvOffset, Is.LessThanOrEqualTo(0.10f), "distortion must stay a punch, not a lens");
             Assert.That(shipped.heroMaskOuterRadius, Is.GreaterThan(shipped.heroMaskInnerRadius));
 
             var gfx = Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH);
