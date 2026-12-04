@@ -39,6 +39,16 @@ namespace ProjectB.Visuals
         public Color groundPatch = new(0.27f, 0.43f, 0.23f);
         public Color groundPath = new(0.58f, 0.49f, 0.35f);
 
+        [Header("Hero light (20.2)")]
+        [Tooltip("Warm pool of light carried by the hero (LocalLightService, not a URP light). Intensity 0 disables it.")]
+        public Color heroLightColor = new(1f, 0.78f, 0.52f);
+        [Tooltip("Multiplies albedo at the centre of the pool (1 ≈ as bright as the key light straight on).")]
+        [Min(0f)] public float heroLightIntensity;
+        [Tooltip("Radius of the pool, metres (smooth falloff to zero).")]
+        [Min(0.5f)] public float heroLightRange = 7f;
+        [Tooltip("Height of the light above the hero's pivot, metres.")]
+        [Min(0f)] public float heroLightHeight = 2.5f;
+
         [Header("Grading")]
         [Tooltip("Volume profile layered over ProjectB_PostFX (color adjustments, split toning, bloom tint).")]
         public VolumeProfile grading;

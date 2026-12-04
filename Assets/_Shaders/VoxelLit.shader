@@ -128,6 +128,7 @@ Shader "ProjectB/VoxelLit"
             #pragma multi_compile_instancing
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "ProjectBLocalLights.hlsl"
 
             struct Attributes
             {
@@ -236,6 +237,8 @@ Shader "ProjectB/VoxelLit"
                     directDiffuse += addLight.color * (addNdotL * addLight.distanceAttenuation * addLight.shadowAttenuation);
                 LIGHT_LOOP_END
                 #endif
+
+                directDiffuse += PBLocalLights(input.positionWS, normalWS);
 
                 half3 ambient = SampleSHPixel(input.vertexSH, normalWS) * ao;
                 half3 color = albedo * (ambient + directDiffuse) + directSpec;

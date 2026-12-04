@@ -1,0 +1,13 @@
+variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
+landscape_fovcfg,NaturalW34,32.50,1920,1080,188,20,104.63,127.95,,,,landscape_fovcfg/01_natural_w34.png
+landscape_light_day,NaturalW34,32.50,1920,1080,196,20,104.69,128.08,,,,landscape_light_day/01_natural_w34.png
+landscape_light_dusk,NaturalW34,32.50,1920,1080,193,20,103.34,125.80,,,,landscape_light_dusk/01_natural_w34.png
+landscape_fovcfg,Horde,32.50,1920,1080,110,12,106.85,120.13,,,,landscape_fovcfg/02_horde_w34.png
+landscape_light_day,Horde,32.50,1920,1080,110,12,112.27,138.26,,,,landscape_light_day/02_horde_w34.png
+landscape_light_dusk,Horde,32.50,1920,1080,110,12,102.57,138.92,,,,landscape_light_dusk/02_horde_w34.png
+landscape_fovcfg,Boss,32.50,1920,1080,28,5,68.71,115.27,325.61,493.69,1,landscape_fovcfg/03_boss.png
+landscape_light_day,Boss,32.50,1920,1080,28,5,81.77,126.16,323.77,491.24,1,landscape_light_day/03_boss.png
+landscape_light_dusk,Boss,32.50,1920,1080,28,5,101.33,135.75,317.59,490.23,1,landscape_light_dusk/03_boss.png
+landscape_fovcfg,Synergy,32.50,1920,1080,70,20,101.24,135.49,,,,landscape_fovcfg/04_synergy_lv20.png
+landscape_light_day,Synergy,32.50,1920,1080,68,20,101.65,135.59,,,,landscape_light_day/04_synergy_lv20.png
+landscape_light_dusk,Synergy,32.50,1920,1080,110,20,101.53,132.80,,,,landscape_light_dusk/04_synergy_lv20.png

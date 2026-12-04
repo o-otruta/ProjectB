@@ -65,19 +65,19 @@ MonoBehaviour:
   active: 1
   postExposure:
     m_OverrideState: 1
-    m_Value: 0.3
+    m_Value: 0.05
   contrast:
     m_OverrideState: 1
-    m_Value: 14
+    m_Value: 18
   colorFilter:
     m_OverrideState: 1
-    m_Value: {r: 0.97, g: 0.97, b: 1, a: 1}
+    m_Value: {r: 0.97, g: 0.98, b: 1, a: 1}
   hueShift:
     m_OverrideState: 0
     m_Value: 0
   saturation:
     m_OverrideState: 1
-    m_Value: 0
+    m_Value: -10
 --- !u!114 &-1456311770533476573
 MonoBehaviour:
   m_ObjectHideFlags: 3
@@ -93,10 +93,10 @@ MonoBehaviour:
   active: 1
   shadows:
     m_OverrideState: 1
-    m_Value: {r: 0.45, g: 0.45, b: 0.58, a: 1}
+    m_Value: {r: 0.44, g: 0.48, b: 0.55, a: 1}
   highlights:
     m_OverrideState: 1
-    m_Value: {r: 0.55, g: 0.54, b: 0.5, a: 1}
+    m_Value: {r: 0.56, g: 0.53, b: 0.47, a: 1}
   balance:
     m_OverrideState: 1
     m_Value: 0
@@ -116,3 +116,32 @@ MonoBehaviour:
   - {fileID: -1693756240667428640}
   - {fileID: -1456311770533476573}
   - {fileID: -7708857683288831039}
+  - {fileID: 6084674418504978532}
+--- !u!114 &6084674418504978532
+MonoBehaviour:
+  m_ObjectHideFlags: 3
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 899c54efeace73346a0a16faa3afe726, type: 3}
+  m_Name: Vignette
+  m_EditorClassIdentifier: Unity.RenderPipelines.Universal.Runtime::UnityEngine.Rendering.Universal.Vignette
+  active: 1
+  color:
+    m_OverrideState: 1
+    m_Value: {r: 0.02, g: 0.03, b: 0.06, a: 1}
+  center:
+    m_OverrideState: 0
+    m_Value: {x: 0.5, y: 0.5}
+  intensity:
+    m_OverrideState: 1
+    m_Value: 0.32
+  smoothness:
+    m_OverrideState: 1
+    m_Value: 0.45
+  rounded:
+    m_OverrideState: 1
+    m_Value: 0

@@ -125,6 +125,7 @@ Shader "ProjectB/ArenaGround"
             #pragma multi_compile_fog
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "ProjectBLocalLights.hlsl"
 
             struct Attributes
             {
@@ -161,6 +162,7 @@ Shader "ProjectB/ArenaGround"
                 Light mainLight = GetMainLight(shadowCoord);
                 half ndotl = saturate(dot(normalWS, mainLight.direction));
                 half3 direct = mainLight.color * (ndotl * mainLight.distanceAttenuation * mainLight.shadowAttenuation);
+                direct += PBLocalLights(input.positionWS, normalWS);
                 half3 ambient = SampleSH(normalWS);
 
                 #if defined(_SCREEN_SPACE_OCCLUSION)
