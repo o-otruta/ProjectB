@@ -818,6 +818,8 @@ namespace ProjectB.Tests.EditMode
             var go = Track(new GameObject("UnlockBtn", typeof(RectTransform), typeof(Image), typeof(Button), typeof(ThemedButton)));
             var btn = go.GetComponent<Button>();
             var themed = go.GetComponent<ThemedButton>();
+            // EditMode does not run Awake; it subscribes ThemedButton to onClick before the test listener, as in play.
+            typeof(ThemedButton).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(themed, null);
             int clicks = 0;
             btn.onClick.AddListener(() =>
             {
