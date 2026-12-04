@@ -2,8 +2,8 @@
 // Per-tile shade, low-frequency patches and meandering paths, all quantized to the tile grid so the floor
 // reads as voxels at any camera distance. Palette comes from the lighting preset (_Ground* globals);
 // prop-base occlusion from a map baked once per arena (_GroundOcclusion, _GroundOcclusionRect).
-// Tile bevel and pebble normals are shared by the lighting and DepthNormals passes. Optional box parallax
-// traces tile tops and risers below the floor plane. Depth and gameplay still use the plane.
+// Lighting and DepthNormals share the bevels, pebble normals and optional cobblestone trace.
+// Scene depth and gameplay still use the floor plane.
 Shader "ProjectB/ArenaGround"
 {
     Properties
@@ -18,11 +18,13 @@ Shader "ProjectB/ArenaGround"
         _OcclusionStrength ("Prop base occlusion", Range(0, 1)) = 0.65
         _BevelNormal ("Tile bevel normal strength", Range(0, 2)) = 0.68
         _BevelWidth ("Tile bevel width (tile share)", Range(0.01, 0.25)) = 0.08
-        [Toggle(_GROUND_RELIEF)] _GroundRelief ("Stepped relief", Float) = 0
-        _ReliefHeight ("Max relief depth (m)", Range(0, 0.15)) = 0.12
-        _ReliefFade ("Relief fade range (m)", Vector) = (30, 55, 0, 0)
-        _ReliefPlateauScale ("Relief plateau scale (m)", Float) = 5
-        _ReliefWallShade ("Relief wall darkening", Range(0, 1)) = 0.35
+        [Toggle(_GROUND_RELIEF)] _GroundRelief ("Cobblestone relief", Float) = 0
+        _GrooveWidth ("Groove width (tile share)", Range(0, 0.2)) = 0.09
+        _GrooveDepth ("Groove depth (m)", Range(0.06, 0.3)) = 0.23
+        _GrooveShade ("Groove brightness", Range(0, 1)) = 0.43
+        _TopTilt ("Maximum top tilt (degrees)", Range(0, 8)) = 5
+        _CornerRadius ("Corner radius (tile share)", Range(0, 0.25)) = 0.13
+        _ReliefFade ("Relief fade range (m)", Vector) = (38, 70, 0, 0)
         _LargeScale ("Large value variation scale (m)", Float) = 14
         _LargeAmount ("Large value variation", Range(0, 0.4)) = 0.12
         _DetailChance ("Pebble / crack tile share", Range(0, 0.4)) = 0.1
@@ -49,10 +51,12 @@ Shader "ProjectB/ArenaGround"
             half _BevelNormal;
             half _BevelWidth;
             float _GroundRelief;
-            float _ReliefHeight;
+            float _GrooveWidth;
+            float _GrooveDepth;
+            half _GrooveShade;
+            float _TopTilt;
+            float _CornerRadius;
             float4 _ReliefFade;
-            float _ReliefPlateauScale;
-            half _ReliefWallShade;
             float _LargeScale;
             half _LargeAmount;
             half _DetailChance;
@@ -103,6 +107,22 @@ Shader "ProjectB/ArenaGround"
             return 1.0h - smoothstep(_PathWidth * 0.55h, _PathWidth, abs(pathNoise - 0.5));
         }
 
+        float RowOffset(float row)
+        {
+            return frac(row * 0.5);
+        }
+
+        float2 CellOrigin(float2 cell)
+        {
+            return cell + float2(RowOffset(cell.y), 0.0);
+        }
+
+        float2 GridCell(float2 grid)
+        {
+            float row = floor(grid.y);
+            return float2(floor(grid.x - RowOffset(row)), row);
+        }
+
         struct GroundSurface
         {
             float3 positionWS;
@@ -113,94 +133,187 @@ Shader "ProjectB/ArenaGround"
             half path;
             half pebble;
             half crack;
-            half wall;
+            half relief;
+            half groove;
         };
 
-        #if defined(_GROUND_RELIEF)
-        float TileDepth(float2 cell, float tile, half path)
+        float2 TopSlope(float2 cell, half path, float maxSlope)
         {
-            float plateau = ValueNoise((cell + 0.5) * tile / max(tile, _ReliefPlateauScale) + 7.3);
-            float variation = Hash12(cell + 23.8);
-            float depth = 0.14 + plateau * 0.52 + variation * 0.17;
-            // An occasional raised stone breaks up the broader plateaus.
-            depth *= lerp(1.0, 0.15, step(0.94, variation));
-            return lerp(depth, 1.0, path * 0.9);
+            float2 tilt = float2(Hash12(cell + 23.8), Hash12(cell + 49.2)) * 2.0 - 1.0;
+            return tilt * rsqrt(max(1.0, dot(tilt, tilt))) * (maxSlope * lerp(1.0, 0.35, path));
         }
 
-        void TraceRelief(float3 planeWS, float tile, float2 grid, inout GroundSurface surface)
+        // The signed distance and outward direction of an inset rounded square.
+        float StoneEdge(float2 localPos, float halfSize, float radius, out float2 outward)
         {
+            float2 q = abs(localPos) - (halfSize - radius);
+            float2 corner = max(q, 0.0);
+            float len = length(corner);
+            float useX = step(q.y, q.x);
+            float2 axis = float2(useX, 1.0 - useX);
+            outward = (len > 1e-5 ? corner / max(len, 1e-5) : axis) * sign(localPos);
+            return len + min(max(q.x, q.y), 0.0) - radius;
+        }
+
+        #if defined(_GROUND_RELIEF)
+        bool HitStone(float2 origin, float2 travel, float2 inverseTravel, float startHeight, float heightRange,
+            float topHeight, float2 slope, float tile, float halfSize, float radius, out float hit, out half wall)
+        {
+            // Solve the tilted top first. Most rays stop here, inside the first stone.
+            float top = (startHeight - topHeight - dot(origin, slope) * tile)
+                / max(1e-4, heightRange + dot(travel, slope) * tile);
+            hit = top;
+            wall = 0.0h;
+            float2 localPos = origin + travel * top;
+            float2 outward;
+            if (top >= 0.0 && top <= 1.0 && StoneEdge(localPos, halfSize, radius, outward) <= 0.0)
+                return true;
+
+            // The sides are the inset slab, with the corners replaced by quarter cylinders.
+            float2 near = (-sign(inverseTravel) * halfSize - origin) * inverseTravel;
+            float2 far = (sign(inverseTravel) * halfSize - origin) * inverseTravel;
+            float enter = max(0.0, max(near.x, near.y));
+            float exit = min(1.0, min(far.x, far.y));
+            if (enter > exit || exit < top) return false;
+
+            hit = max(enter, top);
+            localPos = origin + travel * hit;
+            float2 corner = sign(localPos) * (halfSize - radius);
+            float2 delta = localPos - corner;
+            if (all(abs(localPos) > halfSize - radius) && dot(delta, delta) > radius * radius)
+            {
+                float a = max(dot(travel, travel), 1e-10);
+                float b = dot(delta, travel);
+                float c = dot(delta, delta) - radius * radius;
+                float discriminant = b * b - a * c;
+                if (b >= 0.0 || discriminant < 0.0) return false;
+                hit += (-b - sqrt(discriminant)) / a;
+                if (hit > exit) return false;
+            }
+
+            wall = saturate((hit - top) * heightRange / max(0.001, _GrooveDepth * 0.5));
+            return true;
+        }
+
+        void TraceRelief(float3 planeWS, float tile, float2 grid, float maxSlope, inout GroundSurface surface,
+            inout float2 topSlope, inout float halfSize, inout float radius)
+        {
+            if (surface.relief < 0.01h || _GrooveWidth < 0.001) return;
+
             float3 toView = GetWorldSpaceViewDir(planeWS);
-            float distanceToView = distance(GetCameraPositionWS(), planeWS);
-            float screenFade = 1.0 - smoothstep(0.025, 0.12, max(surface.pixelWidth.x, surface.pixelWidth.y));
-            float distanceFade = 1.0 - smoothstep(_ReliefFade.x, max(_ReliefFade.x + 0.01, _ReliefFade.y), distanceToView);
-            float depth = _ReliefHeight * screenFade * distanceFade;
-            float2 slope = -toView.xz / max(toView.y, 0.01);
-            // At grazing angles, each axis crosses at most one grid line. Limit depth before computing the ray.
-            depth = min(depth, tile * 0.9 / max(1.0, max(abs(slope.x), abs(slope.y))));
-            if (depth < 0.001) return;
+            float2 ray = -toView.xz / max(toView.y, 0.01) / tile;
+            float startHeight = surface.relief * 0.014 + maxSlope * tile * 0.71;
+            float bottom = _GrooveDepth * max(0.35, surface.relief);
+            float heightRange = startHeight + bottom;
+            // Cap parallax at grazing angles. Each axis then crosses at most one grid line.
+            ray *= min(1.0, 0.85 / max(1e-4, heightRange * max(abs(ray.x), abs(ray.y))));
+            float2 firstGrid = grid - ray * startHeight;
+            float2 travel = ray * heightRange;
+            float2 forward = step(0.0, travel);
+            float2 stepCell = forward * 2.0 - 1.0;
+            float2 inverseTravel = stepCell / max(abs(travel), 1e-5);
+            float2 cell = GridCell(firstGrid);
+            float2 cellOrigin = CellOrigin(cell);
+            float2 boundary = (cellOrigin + forward - firstGrid) * inverseTravel;
+            float hit = 1.0;
 
-            float2 travel = slope * (depth / tile);
-            float2 positive = step(0.0, travel);
-            float2 stepCell = positive * 2.0 - 1.0;
-            float2 boundary = lerp(surface.tileUV, 1.0 - surface.tileUV, positive) / max(abs(travel), 1e-5);
-            float enter = 0.0;
-            float2 outward = 0.0;
-            float top = TileDepth(surface.cell, tile, surface.path);
-
-            [unroll] for (int i = 0; i < 2; i++)
+            // A ray can cross one row boundary and at most one column boundary per staggered row.
+            [loop] for (int i = 0; i < 4; i++)
             {
-                if (top <= min(boundary.x, boundary.y)) break;
+                bool planeCell = all(cell == surface.cell);
+                half path = planeCell ? surface.path : TilePath((cellOrigin + 0.5) * tile);
+                float2 slope = planeCell ? topSlope : TopSlope(cell, path, maxSlope);
+                float variation = Hash12(cell + 76.1);
+                float topHeight = surface.relief * (lerp(-0.028, 0.009, variation) - path * 0.026);
+                float width = _GrooveWidth * surface.relief * lerp(0.8, 1.2, variation);
+                float stoneSize = 0.5 - width * lerp(0.5, 0.12, path);
+                float stoneRadius = radius * lerp(1.0, 0.35, path);
+                half wall;
+                if (HitStone(firstGrid - cellOrigin - 0.5, travel, inverseTravel, startHeight, heightRange,
+                    topHeight, slope, tile, stoneSize, stoneRadius, hit, wall))
+                {
+                    surface.positionWS.y += startHeight - hit * heightRange;
+                    surface.positionWS.xz = (firstGrid + travel * hit) * tile;
+                    surface.cell = cell;
+                    surface.path = path;
+                    surface.tileUV = firstGrid + travel * hit - cellOrigin;
+                    surface.groove = wall > 0.0h ? lerp(0.4h, 1.0h, wall) : 0.0h;
+                    topSlope = slope;
+                    halfSize = stoneSize;
+                    radius = stoneRadius;
+                    return;
+                }
 
-                float2 axis = boundary.x <= boundary.y ? float2(1.0, 0.0) : float2(0.0, 1.0);
-                enter = min(boundary.x, boundary.y);
-                boundary += 2.0 * axis;
-                surface.cell += axis * stepCell;
-                outward = -axis * stepCell;
-                surface.path = TilePath((surface.cell + 0.5) * tile);
-                top = TileDepth(surface.cell, tile, surface.path);
+                if (min(boundary.x, boundary.y) >= 1.0) break;
+                if (boundary.y < boundary.x)
+                {
+                    cell.y += stepCell.y;
+                    float nextX = firstGrid.x + travel.x * boundary.y;
+                    cell.x = floor(nextX - RowOffset(cell.y) + stepCell.x * 1e-5);
+                    cellOrigin = CellOrigin(cell);
+                    boundary.x = (cellOrigin.x + forward.x - firstGrid.x) * inverseTravel.x;
+                    boundary.y = 2.0;
+                }
+                else
+                {
+                    cell.x += stepCell.x;
+                    cellOrigin.x += stepCell.x;
+                    boundary.x = 2.0;
+                }
             }
 
-            float hit = max(enter, top);
-            surface.positionWS += float3(travel.x * tile, -depth, travel.y * tile) * hit;
-            surface.tileUV = saturate(grid + travel * hit - surface.cell);
-            if (enter > top)
-            {
-                surface.wall = 1.0h;
-                surface.normalWS = half3(outward.x, 0.0h, outward.y);
-            }
+            // The ray saw the soil between stones. Keep its colour tied to the original cell.
+            surface.positionWS.y -= bottom;
+            surface.positionWS.xz = (firstGrid + travel) * tile;
+            surface.groove = 1.0h;
+            topSlope = 0.0;
+            halfSize = 0.0;
         }
         #endif
 
-        GroundSurface SampleGround(float3 positionWS)
+        void SampleGround(float3 positionWS, out GroundSurface surface)
         {
             float tile = max(0.05, _TileSize);
             float2 grid = positionWS.xz / tile;
-            GroundSurface surface = (GroundSurface)0;
+            surface = (GroundSurface)0;
             surface.positionWS = positionWS;
-            surface.cell = floor(grid);
-            surface.tileUV = frac(grid);
+            surface.cell = GridCell(grid);
+            float2 cellOrigin = CellOrigin(surface.cell);
+            surface.tileUV = grid - cellOrigin;
             // Derivatives of the undisplaced plane stay continuous across a cell boundary.
             surface.pixelWidth = max(fwidth(grid), 1e-4);
-            surface.path = TilePath((surface.cell + 0.5) * tile);
+            surface.path = TilePath((cellOrigin + 0.5) * tile);
             surface.normalWS = half3(0.0h, 1.0h, 0.0h);
+            float wMax = max(surface.pixelWidth.x, surface.pixelWidth.y);
+            float screenFade = 1.0 - smoothstep(0.035, 0.16, wMax);
+            float distanceFade = 1.0 - smoothstep(_ReliefFade.x, max(_ReliefFade.x + 0.01, _ReliefFade.y),
+                distance(GetCameraPositionWS(), positionWS));
+            surface.relief = screenFade * distanceFade;
+            float maxSlope = tan(radians(_TopTilt)) * surface.relief;
+            float2 topSlope = TopSlope(surface.cell, surface.path, maxSlope);
+            float halfSize = 0.5;
+            float radius = _CornerRadius * surface.relief;
 
             #if defined(_GROUND_RELIEF)
-            TraceRelief(positionWS, tile, grid, surface);
-            if (surface.wall > 0.0h) return surface;
+            TraceRelief(positionWS, tile, grid, maxSlope, surface, topSlope, halfSize, radius);
+            if (halfSize == 0.0) return;
             #endif
 
             float2 f = surface.tileUV;
-            float2 w = surface.pixelWidth;
-            float wMax = max(w.x, w.y);
-            float2 edge = min(f, 1.0 - f);
-            half2 bevel = (half2)(1.0 - smoothstep(_BevelWidth * 0.18, _BevelWidth, edge));
-            bevel *= (half2)(step(0.5, f) * 2.0 - 1.0);
-            bevel *= _BevelNormal * saturate(1.0h - (half)(wMax / max(1e-3, _BevelWidth)));
+            float2 outward;
+            float edge = -StoneEdge(f - 0.5, halfSize, radius, outward);
+            if (surface.groove > 0.0h)
+            {
+                surface.normalWS = normalize(half3(outward.x, 0.15h, outward.y));
+                return;
+            }
+            half bevel = (1.0h - smoothstep(0.0, _BevelWidth, edge)) * _BevelNormal;
+            bevel *= saturate(1.0h - (half)(wMax / max(1e-3, _BevelWidth))) * lerp(1.0h, 0.4h, surface.path);
 
             half detailLod = saturate(1.6h - (half)(wMax * 8.0) * 1.6h);
             float detail = Hash12(surface.cell + 13.7);
             half2 pebbleNormal = 0.0h;
-            if (detail < _DetailChance && detailLod > 0.0h)
+            if (detail < _DetailChance && detailLod > 0.0h && edge > _BevelWidth * 0.45)
             {
                 float2 sub = floor(f * 8.0);
                 float2 cell = surface.cell;
@@ -226,9 +339,8 @@ Shader "ProjectB/ArenaGround"
                     if (sub.y == y && abs(sub.x - 3.5) <= len) surface.crack = detailLod;
                 }
             }
-            half2 tilt = bevel + pebbleNormal;
+            half2 tilt = outward * bevel - topSlope + pebbleNormal;
             surface.normalWS = normalize(half3(tilt.x, 1.0h, tilt.y));
-            return surface;
         }
 
         half3 GroundAlbedo(GroundSurface surface)
@@ -242,7 +354,7 @@ Shader "ProjectB/ArenaGround"
 
             float tile = max(0.05, _TileSize);
             float2 cell = surface.cell;
-            float2 cellCenter = (cell + 0.5) * tile;
+            float2 cellCenter = (CellOrigin(cell) + 0.5) * tile;
             float2 xz = surface.positionWS.xz;
 
             // Low-frequency patches (moss / dry grass), quantized per tile.
@@ -279,8 +391,9 @@ Shader "ProjectB/ArenaGround"
             col = lerp(col, patchCol * lerp(1.0h, 1.18h, shade), moss);
             col = lerp(col, patchCol * lerp(0.84h, 1.02h, shade), grassCoverage * _GrassMossAmount * (1.0h - path));
 
-            col *= (1.0h + surface.pebble * 0.12h) * (1.0h - surface.crack * 0.38h);
-            col *= 1.0h - surface.wall * _ReliefWallShade;
+            col *= (1.0h + surface.pebble * 0.2h) * (1.0h - surface.crack * 0.44h);
+            half groove = surface.groove * surface.relief;
+            col = lerp(col, lerp(col, patchCol, 0.25h) * _GrooveShade, groove);
 
             // Tile seams fade out where they would alias (far away / grazing angles).
             float2 seam = min(f, 1.0 - f) / w;
@@ -342,7 +455,8 @@ Shader "ProjectB/ArenaGround"
 
             half4 GroundFragment(Varyings input) : SV_Target
             {
-                GroundSurface surface = SampleGround(input.positionWS);
+                GroundSurface surface;
+                SampleGround(input.positionWS, surface);
                 half3 albedo = GroundAlbedo(surface);
                 half3 normalWS = surface.normalWS;
 
@@ -425,7 +539,9 @@ Shader "ProjectB/ArenaGround"
 
             half4 DepthNormalsFragment(DepthNormalsVaryings input) : SV_Target
             {
-                half3 normalWS = SampleGround(input.positionWS).normalWS;
+                GroundSurface surface;
+                SampleGround(input.positionWS, surface);
+                half3 normalWS = surface.normalWS;
                 #if defined(_GBUFFER_NORMALS_OCT)
                 float2 oct = PackNormalOctQuadEncode(normalWS);
                 return half4(PackFloat2To888(saturate(oct * 0.5 + 0.5)), 0.0h);
