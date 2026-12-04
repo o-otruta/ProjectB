@@ -48,16 +48,21 @@ Material:
     - _GroundRelief: 1
     - _GrassMossAmount: 0.34
     - _GrooveDepth: 0.23
+    - _GrooveMoss: 0.55
     - _GrooveShade: 0.43
     - _GrooveWidth: 0.095
     - _LargeAmount: 0.12
     - _LargeScale: 14
+    - _LawnEdgeEnd: 0.68
+    - _LawnEdgeStart: 0.15
+    - _LawnSunkenStoneChance: 0.04
     - _MossNearProps: 0.6
     - _OcclusionStrength: 0.65
     - _PatchAmount: 0.42
     - _PatchScale: 18
     - _PathScale: 46
     - _PathWidth: 0.03
+    - _SoilDepth: 0.042
     - _TileJitter: 0.4
     - _TileSize: 1
     - _TopTilt: 5
