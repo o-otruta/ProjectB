@@ -48,6 +48,18 @@ namespace ProjectB.Data
         [Tooltip("Extra radial clearance around each obstacle collider to prevent overlaps")]
         public float ObstacleClearancePadding = 1.0f;
 
+        [Header("Arena Lights (20.6)")]
+        [Tooltip("Light props (stone lantern, brazier) with an ArenaLightSource; placed as obstacles by seed.")]
+        public GameObject[] LightPrefabs;
+        [Tooltip("Relative spawn weights matching LightPrefabs (empty = equal).")]
+        public float[] LightPrefabWeights;
+        [Min(0)] public int MinLights;
+        [Min(0)] public int MaxLights;
+        [Tooltip("Lights sit within this distance of the arena centre, where most of the run is played.")]
+        [Min(0f)] public float LightMaxDistanceFromCenter = 150f;
+        [Tooltip("Minimum distance between two lights: keeps at most a handful in and around the frame (8 shader slots).")]
+        [Min(1f)] public float LightMinSpacing = 26f;
+
         [Header("Decorations")]
         [Tooltip("List of prefabs to spawn as decorations (e.g. grass)")]
         public GameObject[] DecorationPrefabs;

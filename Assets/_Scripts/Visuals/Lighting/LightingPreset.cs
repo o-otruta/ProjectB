@@ -49,6 +49,14 @@ namespace ProjectB.Visuals
         [Tooltip("Height of the light above the hero's pivot, metres.")]
         [Min(0f)] public float heroLightHeight = 2.5f;
 
+        [Header("Arena lights (20.6)")]
+        [Tooltip("Multiplies the light pools of lanterns and braziers (0 = off, e.g. by day; the flames still glow).")]
+        [Min(0f)] public float arenaLightScale;
+
+        [Header("Ambient particles (20.6)")]
+        [Tooltip("Particle prefab that follows the hero (fireflies at night); null = none. World-space simulation.")]
+        public GameObject ambientParticles;
+
         [Header("Grading")]
         [Tooltip("Volume profile layered over ProjectB_PostFX (color adjustments, split toning, bloom tint).")]
         public VolumeProfile grading;

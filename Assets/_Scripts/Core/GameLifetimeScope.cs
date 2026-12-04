@@ -59,6 +59,7 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LightingPresetService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LocalLightService>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<AmbientParticlesService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<GroundMarkSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<DeathDebrisSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();

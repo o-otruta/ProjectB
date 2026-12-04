@@ -1,0 +1,6 @@
+pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg
+landscape,NaturalW34,252,5.09,7.02,19.73,5.08,6.96,188.62,202,16.65,20,2709.48,2493.66,160.30,331562.90,56.85,10953.63
+landscape,Horde,239,4.54,5.79,11.99,4.54,5.84,101.23,110,13.51,20,2716.95,2549.41,146.62,360915.60,9.47,10399.05
+landscape,Boss,234,3.97,4.65,5.97,3.91,4.75,25.02,30,7.63,20,2760.13,2550.72,147.12,388635.60,29.26,10132.60
+landscape,Synergy,246,5.50,9.27,14.99,5.40,9.93,74.43,110,20.00,20,3820.22,3518.90,165.49,448477.30,9.54,23739.41
+landscape,Barrels,245,4.71,6.71,14.17,4.66,6.92,47.22,70,20.00,20,3563.27,3280.53,158.61,373681.50,11.11,15289.47

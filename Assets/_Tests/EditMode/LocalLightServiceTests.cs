@@ -1,12 +1,13 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using ProjectB.Arena;
 using ProjectB.Visuals;
 using UnityEditor;
 using UnityEngine;
 
 namespace ProjectB.Tests.EditMode
 {
-    /// <summary>Sprint 20.2: the hero's light pool is fed to the voxel / ground shaders as globals.</summary>
+    /// <summary>Sprint 20.2: the hero's light pool is fed to the voxel / ground shaders as globals; 20.6: arena lights.</summary>
     public sealed class LocalLightServiceTests
     {
         private static readonly int PositionsId = Shader.PropertyToID("_PBLocalLightPos");
@@ -116,6 +117,113 @@ namespace ProjectB.Tests.EditMode
                 Assert.That(shader, Is.Not.Null, name);
                 Assert.That(ShaderUtil.ShaderHasError(shader), Is.False, name);
             }
+        }
+
+        [Test]
+        public void ArenaLights_NearestFillFreeSlots_FarOnesAreCulled()
+        {
+            LightingPreset preset = CreatePreset(intensity: 1f, range: 6f, height: 2f);
+            preset.arenaLightScale = 1f;
+            var lights = new List<ArenaLightSource>();
+            // 12 props on a line away from the hero: only the 7 nearest fit next to the hero light.
+            for (int i = 0; i < 12; i++) lights.Add(CreateArenaLight(new Vector3(4f + 3f * i, 0f, -2f), range: 6f));
+            lights.Add(CreateArenaLight(new Vector3(400f, 0f, 0f), range: 6f)); // far outside the frame
+            service = new LocalLightService(() => preset, hero, () => lights, () => 60f);
+
+            service.Refresh();
+
+            Assert.That(service.ActiveCount, Is.EqualTo(LocalLightService.MaxLights));
+            Shader.GetGlobalVectorArray(PositionsId, buffer);
+            for (int i = 1; i < LocalLightService.MaxLights; i++)
+                Assert.That(buffer[i].x, Is.EqualTo(4f + 3f * (i - 1)).Within(1e-3f), $"slot {i} holds the {i}-th nearest");
+        }
+
+        [Test]
+        public void ArenaLights_FadeOutOnlyBeyondTheFrame()
+        {
+            LightingPreset preset = CreatePreset(intensity: 0f, range: 6f, height: 2f);
+            preset.arenaLightScale = 1f;
+            ArenaLightSource light = CreateArenaLight(hero.position + new Vector3(20f, 0f, 0f), range: 8f);
+            var lights = new List<ArenaLightSource> { light };
+            service = new LocalLightService(() => preset, hero, () => lights, () => 20f);
+
+            service.Refresh();
+            Assert.That(service.ActiveCount, Is.EqualTo(1), "at the frame edge the pool is fully on");
+            Shader.GetGlobalVectorArray(ColorsId, buffer);
+            float full = buffer[0].x;
+
+            light.transform.position = hero.position + new Vector3(26f, 0f, 0f); // frame + 3/4 of the range
+            service.Refresh();
+            Shader.GetGlobalVectorArray(ColorsId, buffer);
+            Assert.That(buffer[0].x, Is.InRange(full * 0.05f, full * 0.95f), "fades while the pool leaves the frame");
+
+            light.transform.position = hero.position + new Vector3(29f, 0f, 0f);
+            service.Refresh();
+            Assert.That(service.ActiveCount, Is.Zero, "gone once the pool cannot reach the frame");
+        }
+
+        [Test]
+        public void ArenaLights_OffByDay_OnAtNight_InShippedPresets()
+        {
+            var dusk = AssetDatabase.LoadAssetAtPath<LightingPreset>("Assets/_ScriptableObjects/Lighting/LightingPreset_Dusk.asset");
+            var day = AssetDatabase.LoadAssetAtPath<LightingPreset>("Assets/_ScriptableObjects/Lighting/LightingPreset_Day.asset");
+            Assert.That(dusk.arenaLightScale, Is.GreaterThan(0f));
+            Assert.That(dusk.ambientParticles, Is.Not.Null, "fireflies at night");
+            Assert.That(day.arenaLightScale, Is.Zero);
+            Assert.That(day.ambientParticles, Is.Null);
+
+            var lights = new List<ArenaLightSource> { CreateArenaLight(hero.position, range: 6f) };
+            service = new LocalLightService(() => day, hero, () => lights, () => 30f);
+            service.Refresh();
+            Assert.That(service.ActiveCount, Is.Zero);
+        }
+
+        [Test]
+        public void ArenaLights_RefreshAllocatesNothing()
+        {
+            LightingPreset preset = CreatePreset(intensity: 1f, range: 6f, height: 2f);
+            preset.arenaLightScale = 1f;
+            var lights = new List<ArenaLightSource>();
+            for (int i = 0; i < 40; i++) lights.Add(CreateArenaLight(new Vector3(i * 2f, 0f, i % 5), range: 7f));
+            IReadOnlyList<ArenaLightSource> view = lights;
+            System.Func<IReadOnlyList<ArenaLightSource>> source = () => view;
+            System.Func<float> radius = () => 30f;
+            service = new LocalLightService(() => preset, hero, source, radius);
+            for (int i = 0; i < 10; i++) service.Refresh();
+
+            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            for (int i = 0; i < 300; i++) service.Refresh();
+            Assert.That(System.GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+        }
+
+        [Test]
+        public void ShippedArena_PlacesLightPropsAsObstaclesWithLightSources()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<ProjectB.Data.ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
+            Assert.That(config.LightPrefabs, Is.Not.Empty);
+            Assert.That(config.MaxLights, Is.GreaterThanOrEqualTo(config.MinLights));
+            Assert.That(config.LightMinSpacing, Is.GreaterThanOrEqualTo(20f), "few lights per frame: 8 shader slots");
+            foreach (GameObject prefab in config.LightPrefabs)
+            {
+                Assert.That(prefab.GetComponent<ArenaLightSource>(), Is.Not.Null, prefab.name);
+                Assert.That(prefab.GetComponent<Collider>(), Is.Not.Null, prefab.name);
+                Assert.That(prefab.transform.Find("Visuals"), Is.Not.Null, prefab.name + ": visuals in a child");
+                ArenaLightSource light = prefab.GetComponent<ArenaLightSource>();
+                Assert.That(light.color.r, Is.GreaterThanOrEqualTo(light.color.g), "warm");
+                Assert.That(light.color.g, Is.GreaterThan(0.5f), "amber or yellow, never red (danger)");
+            }
+        }
+
+        private ArenaLightSource CreateArenaLight(Vector3 position, float range)
+        {
+            var go = new GameObject("ArenaLight");
+            objects.Add(go);
+            go.transform.position = position;
+            var light = go.AddComponent<ArenaLightSource>();
+            light.range = range;
+            light.intensity = 1f;
+            light.flicker = 0f;
+            return light;
         }
 
         private LocalLightService CreateService(LightingPreset preset)

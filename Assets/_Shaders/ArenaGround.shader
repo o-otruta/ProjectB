@@ -162,7 +162,8 @@ Shader "ProjectB/ArenaGround"
                 Light mainLight = GetMainLight(shadowCoord);
                 half ndotl = saturate(dot(normalWS, mainLight.direction));
                 half3 direct = mainLight.color * (ndotl * mainLight.distanceAttenuation * mainLight.shadowAttenuation);
-                direct += PBLocalLights(input.positionWS, normalWS);
+                half3 localHaze;
+                direct += PBLocalLightsWithHaze(input.positionWS, normalWS, localHaze);
                 half3 ambient = SampleSH(normalWS);
 
                 #if defined(_SCREEN_SPACE_OCCLUSION)
@@ -171,7 +172,7 @@ Shader "ProjectB/ArenaGround"
                 direct *= ssao.directAmbientOcclusion;
                 #endif
 
-                half3 color = albedo * (ambient + direct);
+                half3 color = albedo * (ambient + direct) + localHaze;
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }

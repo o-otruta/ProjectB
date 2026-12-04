@@ -35,6 +35,16 @@ MonoBehaviour:
   GroundOcclusionInner: 0.45
   GroundOcclusionOuter: 1.35
   ObstacleClearancePadding: 1
+  LightPrefabs:
+  - {fileID: 86231149562851434, guid: 8afc3f0d07eab6646aeae27129d241f5, type: 3}
+  - {fileID: 301356242581837428, guid: a0beabd009880a340b5bdb4aca8bb95b, type: 3}
+  LightPrefabWeights:
+  - 0.6
+  - 0.4
+  MinLights: 30
+  MaxLights: 40
+  LightMaxDistanceFromCenter: 150
+  LightMinSpacing: 26
   DecorationPrefabs:
   - {fileID: 919132149155446097, guid: 462483952238ce544a35dc84bee3c054, type: 3}
   - {fileID: 919132149155446097, guid: 75c91536f428a0a4f8356c03f427add6, type: 3}

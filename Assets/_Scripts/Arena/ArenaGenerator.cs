@@ -43,6 +43,7 @@ namespace ProjectB.Arena
         private readonly List<GameObject> _spawnedObstacles = new List<GameObject>();
         private readonly List<Vector3> _obstacleFootprints = new List<Vector3>();
         private readonly List<float> _obstacleFootprintRadii = new List<float>();
+        private readonly List<ArenaLightSource> _arenaLights = new List<ArenaLightSource>();
         private Texture2D _groundOcclusion;
         private Transform _interactablesContainer;
         private bool _isSubscribed;
@@ -60,6 +61,8 @@ namespace ProjectB.Arena
         public float ArenaSize => _config != null ? _config.ArenaSize : 100f;
         public IReadOnlyList<ExplosiveBarrel> SpawnedBarrels => _spawnedBarrels;
         public IReadOnlyList<GameObject> SpawnedObstacles => _spawnedObstacles;
+        /// <summary>Sprint 20.6: lantern / brazier light pools of the current arena.</summary>
+        public IReadOnlyList<ArenaLightSource> ArenaLights => _arenaLights;
         public ChallengeShrine ActiveShrine { get; private set; }
         public ArenaDecorationRenderer DecorationRenderer => _decorationRenderer;
         public ArenaBorderRenderer BorderRenderer => _borderRenderer;
@@ -170,6 +173,7 @@ namespace ProjectB.Arena
             GenerateFloor();
             GenerateBoundaries();
             GenerateObstacles();
+            GenerateArenaLights();
             ObstacleGrid = ObstacleGrid.Bake(_config.ArenaSize, _config.EnemyObstacleCellSize,
                 _config.EnemyObstacleClearance, _spawnedObstacles, LayerMask.GetMask("Obstacles"));
             BakeGroundOcclusion();
@@ -203,6 +207,7 @@ namespace ProjectB.Arena
             _spawnedObstacles.Clear();
             _obstacleFootprints.Clear();
             _obstacleFootprintRadii.Clear();
+            _arenaLights.Clear();
             ActiveShrine = null;
             _interactablesContainer = null;
 
@@ -456,6 +461,86 @@ namespace ProjectB.Arena
             }
 
             Physics.SyncTransforms();
+        }
+
+        /// <summary>
+        /// Sprint 20.6: lanterns and braziers as obstacles near the centre, spaced so only a few light the frame.
+        /// Own RNG from the seed: the rest of the arena keeps its layout.
+        /// </summary>
+        private void GenerateArenaLights()
+        {
+            GameObject[] prefabs = _config.LightPrefabs;
+            if (prefabs == null || prefabs.Length == 0 || _config.MaxLights <= 0) return;
+
+            var rng = new System.Random(unchecked(CurrentSeed * 31 + 2006));
+            int count = rng.Next(_config.MinLights, Mathf.Max(_config.MinLights, _config.MaxLights) + 1);
+            float maxDist = Mathf.Min(_config.LightMaxDistanceFromCenter, _config.ArenaSize * 0.5f - 4f);
+            float minDist = _config.SafeZoneRadius;
+            float spacingSq = _config.LightMinSpacing * _config.LightMinSpacing;
+            float padding = Mathf.Max(0f, _config.ObstacleClearancePadding);
+            int obstacleLayer = LayerMask.NameToLayer("Obstacles");
+
+            float totalWeight = 0f;
+            for (int i = 0; i < prefabs.Length; i++) totalWeight += LightWeight(i);
+
+            var container = new GameObject("ArenaLights");
+            container.transform.SetParent(transform);
+            int obstacleCount = _obstacleFootprints.Count;
+            for (int attempt = 0; attempt < count * 30 && _arenaLights.Count < count; attempt++)
+            {
+                float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
+                // sqrt: uniform over the disc area.
+                float dist = Mathf.Lerp(minDist, maxDist, Mathf.Sqrt((float)rng.NextDouble()));
+                var position = new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+
+                int prefabIdx = PickLight(rng, totalWeight);
+                GameObject prefab = prefabs[prefabIdx];
+                if (prefab == null) continue;
+                float clearance = ComputeObstacleClearanceRadius(prefab) + padding;
+
+                bool blocked = false;
+                for (int i = 0; i < _arenaLights.Count && !blocked; i++)
+                {
+                    Vector3 d = _arenaLights[i].transform.position - position;
+                    blocked = d.x * d.x + d.z * d.z < spacingSq;
+                }
+                for (int i = 0; i < obstacleCount && !blocked; i++)
+                {
+                    float sep = clearance + _obstacleFootprintRadii[i] + padding;
+                    Vector3 d = _obstacleFootprints[i] - position;
+                    blocked = d.x * d.x + d.z * d.z < sep * sep;
+                }
+                if (blocked) continue;
+
+                GameObject go = Instantiate(prefab, position, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), container.transform);
+                if (obstacleLayer != -1)
+                {
+                    foreach (Transform child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = obstacleLayer;
+                }
+                if (go.TryGetComponent(out ArenaLightSource light)) _arenaLights.Add(light);
+                _spawnedObstacles.Add(go);
+                _obstacleFootprints.Add(position);
+                _obstacleFootprintRadii.Add(Mathf.Max(0.45f, clearance - padding));
+            }
+            Physics.SyncTransforms();
+
+            float LightWeight(int i)
+            {
+                float[] w = _config.LightPrefabWeights;
+                return w != null && i < w.Length ? Mathf.Max(0f, w[i]) : 1f;
+            }
+
+            int PickLight(System.Random r, float total)
+            {
+                if (total <= 0f) return r.Next(0, prefabs.Length);
+                float pick = (float)r.NextDouble() * total;
+                for (int i = 0; i < prefabs.Length; i++)
+                {
+                    pick -= LightWeight(i);
+                    if (pick <= 0f) return i;
+                }
+                return prefabs.Length - 1;
+            }
         }
 
         public static float ComputeObstacleClearanceRadius(GameObject prefab)

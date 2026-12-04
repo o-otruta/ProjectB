@@ -33,4 +33,6 @@ MonoBehaviour:
   heroLightIntensity: 0
   heroLightRange: 9
   heroLightHeight: 3
+  arenaLightScale: 0
+  ambientParticles: {fileID: 0}
   grading: {fileID: 11400000, guid: 1edf356186b56804384cb204eb38089b, type: 2}
