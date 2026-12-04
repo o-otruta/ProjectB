@@ -321,7 +321,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void DamageVignetteUI_ExistsInGameplayScene_FlashesAndPulsesAtLowHp()
+        public void DamageVignetteUI_ExistsInGameplayScene_FlashesOnlyOnHits()
         {
             Scene alreadyLoaded = SceneManager.GetSceneByPath("Assets/_Scenes/Gameplay.unity");
             bool openedHere = !alreadyLoaded.isLoaded;
@@ -365,16 +365,26 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0f, vig.CurrentAlpha, 0.001f);
 
             heroHealth.TakeDamage(20);
-            Assert.Greater(vig.CurrentAlpha, 0.35f);
-            vig.TickVignette(0.5f);
+            Assert.AreEqual(0.036f, vig.CurrentAlpha, 0.001f);
+            vig.TriggerDamageFlash(2f);
+            Assert.AreEqual(0.18f, vig.CurrentAlpha, 0.001f);
+            vig.TickVignette(0.14f);
             Assert.AreEqual(0f, vig.CurrentAlpha, 0.01f);
 
-            // Drop HP below 30% -> steady low-HP pulse
             heroHealth.TickInvulnerability(1f);
             heroHealth.TakeDamage(60); // 20 HP left
             Assert.AreEqual(20, heroHealth.CurrentHp);
+            Assert.AreEqual(0.108f, vig.CurrentAlpha, 0.001f);
+            vig.TickVignette(0.14f);
+            Assert.AreEqual(0f, vig.CurrentAlpha);
             vig.TickVignette(1f);
-            Assert.Greater(vig.CurrentAlpha, 0.1f);
+            Assert.AreEqual(0f, vig.CurrentAlpha);
+
+            heroHealth.TickInvulnerability(1f);
+            heroHealth.TakeDamage(5);
+            Assert.AreEqual(0.009f, vig.CurrentAlpha, 0.001f);
+            vig.TickVignette(0.14f);
+            Assert.AreEqual(0f, vig.CurrentAlpha);
         }
 
         [Test]

@@ -6,26 +6,21 @@ using ProjectB.Player;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Full-screen crimson vignette overlay that flashes on hero hit and pulses softly at low HP.
+    /// Full-screen crimson vignette overlay that flashes on hero hit.
     /// Zero GC allocations in Update.
     /// </summary>
     public class DamageVignetteUI : MonoBehaviour
     {
         [SerializeField] private Image vignetteImage;
         [SerializeField] private Color hitFlashColor = new Color(0.95f, 0.08f, 0.08f, 1f);
-        [SerializeField] [Range(0f, 1f)] private float maxFlashAlpha = 0.55f;
-        [SerializeField] [Min(0.1f)] private float flashDecaySpeed = 2.4f;
-        [SerializeField] [Range(0.05f, 0.6f)] private float lowHpThreshold = 0.30f;
-        [SerializeField] [Range(0f, 0.6f)] private float lowHpPulseMinAlpha = 0.14f;
-        [SerializeField] [Range(0f, 0.8f)] private float lowHpPulseMaxAlpha = 0.36f;
-        [SerializeField] [Min(0.1f)] private float lowHpPulseSpeed = 4.2f;
+        [SerializeField] [Range(0f, 1f)] private float maxFlashAlpha = 0.18f;
+        [SerializeField] [Min(0.01f)] private float flashDuration = 0.14f;
 
         private HeroHealth heroHealth;
         private bool isSubscribed;
-        private float flashAlpha;
-        private float pulsePhase;
+        private float flashStrength;
+        private float flashRemaining;
         private float currentAlpha = -1f;
-        private bool isLowHp;
         private bool isDead;
 
         public float CurrentAlpha => Mathf.Max(0f, currentAlpha);
@@ -89,62 +84,40 @@ namespace ProjectB.UI
 
         private void HandleHeroDamageTaken(int amount)
         {
-            if (amount > 0)
+            if (amount > 0 && heroHealth.MaxHp > 0)
             {
-                TriggerDamageFlash(1f);
+                TriggerDamageFlash((float)amount / heroHealth.MaxHp);
             }
         }
 
         private void HandleHeroHealthChanged(int curHp, int maxHp)
         {
             isDead = curHp <= 0;
-            isLowHp = maxHp > 0 && curHp > 0 && ((float)curHp / maxHp) <= lowHpThreshold;
             if (isDead)
             {
-                flashAlpha = 0f;
+                flashRemaining = 0f;
                 ApplyAlpha(0f);
-            }
-            else
-            {
-                TickVignette(0f);
             }
         }
 
         public void TriggerDamageFlash(float normalizedStrength = 1f)
         {
             if (isDead) return;
-            flashAlpha = Mathf.Max(flashAlpha, Mathf.Clamp01(normalizedStrength) * maxFlashAlpha);
+            float strength = Mathf.Clamp01(normalizedStrength);
+            if (strength <= 0f) return;
+            flashStrength = Mathf.Max(strength, flashStrength * flashRemaining);
+            flashRemaining = 1f;
             TickVignette(0f);
         }
 
         public void TickVignette(float deltaTime)
         {
-            if (deltaTime > 0f)
+            if (deltaTime > 0f && flashRemaining > 0f)
             {
-                if (flashAlpha > 0f)
-                {
-                    flashAlpha = Mathf.Max(0f, flashAlpha - flashDecaySpeed * deltaTime);
-                }
-
-                if (isLowHp && !isDead)
-                {
-                    pulsePhase += deltaTime * lowHpPulseSpeed;
-                }
-                else
-                {
-                    pulsePhase = 0f;
-                }
+                flashRemaining = Mathf.Max(0f, flashRemaining - deltaTime / flashDuration);
             }
 
-            float lowHpAlpha = 0f;
-            if (isLowHp && !isDead)
-            {
-                float wave = 0.5f + 0.5f * Mathf.Sin(pulsePhase);
-                lowHpAlpha = Mathf.Lerp(lowHpPulseMinAlpha, lowHpPulseMaxAlpha, wave);
-            }
-
-            float targetAlpha = isDead ? 0f : Mathf.Max(flashAlpha, lowHpAlpha);
-            ApplyAlpha(targetAlpha);
+            ApplyAlpha(maxFlashAlpha * flashStrength * flashRemaining);
         }
 
         private void Update()

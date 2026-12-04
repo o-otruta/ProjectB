@@ -41509,12 +41509,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.DamageVignetteUI
   vignetteImage: {fileID: 1713491163}
   hitFlashColor: {r: 0.95, g: 0.08, b: 0.08, a: 1}
-  maxFlashAlpha: 0.55
-  flashDecaySpeed: 2.4
-  lowHpThreshold: 0.3
-  lowHpPulseMinAlpha: 0.14
-  lowHpPulseMaxAlpha: 0.36
-  lowHpPulseSpeed: 4.2
+  maxFlashAlpha: 0.18
+  flashDuration: 0.14
 --- !u!114 &1713491163
 MonoBehaviour:
   m_ObjectHideFlags: 0
