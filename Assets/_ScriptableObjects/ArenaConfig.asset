@@ -51,21 +51,21 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: b1f036f0348c2d2499108c326541aff4, type: 3}
   - {fileID: 919132149155446097, guid: a9d3d3037b7a1af438b19bf04d1c3250, type: 3}
   - {fileID: 919132149155446097, guid: 894fa788f6de6dc4da7d4e28d5f53f3f, type: 3}
-  MinDecorations: 40000
-  MaxDecorations: 40000
+  MinDecorations: 20900
+  MaxDecorations: 20900
   GrassVariantWeights:
-  - 5
-  - 4
-  - 3
-  - 1
-  - 0.75
+  - 7.5
+  - 1.5
+  - 5.5
+  - 0.9
+  - 0.6
   GrassPatchScale: 18
   GrassPatchThreshold: 0.54
   GrassPatchEdge: 0.07
   GrassClumpMin: 3
-  GrassClumpMax: 7
-  GrassClumpRadius: 0.7
-  GrassPatchCenterScale: 1.32
+  GrassClumpMax: 6
+  GrassClumpRadius: 0.65
+  GrassPatchCenterScale: 1.22
   PropDecorationPrefabs:
   - {fileID: 7948656569620401389, guid: 40e2ff5c91028114cbf439a9cfda356d, type: 3}
   - {fileID: 3595000718546885656, guid: 40a5a8c6d98b3b3418be1619f6e49f5a, type: 3}

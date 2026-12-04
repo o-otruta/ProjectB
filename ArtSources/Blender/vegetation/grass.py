@@ -16,11 +16,12 @@ HERE = Path(__file__).resolve().parent
 BUILDER = HERE.parent / "voxel_boss_builder.py"
 UNITY = HERE.parents[2] / "Assets/_VoxelModels/Grass"
 PALETTE = (
-    "#293e36", "#355346", "#487059", "#6b9a7a",  # cool green from root to tip
-    "#3b4133", "#575742", "#786b4d", "#9c8864",  # dry grass
-    "#5f829c", "#93b8cc", "#c4c6a1",           # blue flower and pale centre
+    "#1e302c", "#29433a", "#385a4a", "#4b735d",  # moss root -> muted cool-green body -> subtle cool tip
+    "#262c25", "#3b3e30", "#54523d", "#6e684c",  # deep muted olive-bronze dry grass
+    "#466073", "#668499", "#969473",             # subtle moonlit blue petals & muted cream heart
 )
 VOXEL = 0.05
+MAX_VERTICES = 700
 
 
 def load_builder():
@@ -32,61 +33,75 @@ def load_builder():
     return builder
 
 
-def blade(part, x, y, height, lean=(0, 0), palette_start=0):
-    """A tapered blade with a connected step and four bands of colour."""
+def blade(part, x, y, height, lean, stem, upper, tip):
+    """Two-segment splayed blade with early elbow and single-voxel tip cap."""
     dx, dy = lean
-    bend = height - 2
-    for z in range(height):
-        color = palette_start + min(3, z * 4 // height)
-        if z <= bend:
-            part.box(x, x, y, y, z, z, color)
-        if z >= bend:
-            part.box(x + dx, x + dx, y + dy, y + dy, z, z, color)
+    bend = max(1, height // 2)
+    part.box(x, x, y, y, 1, bend, stem)
+    part.box(min(x, x + dx), max(x, x + dx), min(y, y + dy), max(y, y + dy), bend, bend, stem)
+    if height - 2 >= bend + 1:
+        part.box(x + dx, x + dx, y + dy, y + dy, bend + 1, height - 2, upper)
+    part.box(x + dx, x + dx, y + dy, y + dy, height - 1, height - 1, tip)
 
 
 def build_grass(builder):
-    model = builder.VoxelModel("Grass", PALETTE)
-    tuft = model.add(builder.Part("Tuft", (0.5, 0.5, 0)))
-    blade(tuft, -2, 0, 5, (-1, 0))
-    blade(tuft, 0, 0, 6, (0, -1))
-    blade(tuft, 2, 0, 4, (1, 0))
-    tuft.box(-2, 2, 0, 1, 0, 0, 0)
+    class GrassModel(builder.VoxelModel):
+        @staticmethod
+        def _greedy_quads(part):
+            # The camera sees the cap and sides of the tuft. Omit underside quads.
+            return (quad for quad in builder.VoxelModel._greedy_quads(part) if quad[:2] != (2, -1))
 
-    reeds = model.add(builder.Part("Reeds", (0.5, 0.5, 0)))
-    blade(reeds, -1, 0, 8, (-1, 0))
-    blade(reeds, 1, 0, 9, (1, 0))
-    blade(reeds, 0, 2, 7, (0, 1))
-    reeds.box(-1, 1, 0, 0, 0, 1, 0)
-    reeds.box(0, 0, 0, 2, 0, 0, 0)
+    model = GrassModel("Grass", PALETTE)
+    roots = (
+        (-2, 0, (-1, 0)), (-2, -1, (-1, 0)), (0, -2, (0, -1)), (1, -2, (0, -1)),
+        (2, 0, (1, 0)), (2, 1, (1, 0)), (0, 2, (0, 1)), (-1, 2, (0, 1)),
+        (-1, -1, (-1, 0)), (1, -1, (1, 0)), (1, 1, (0, 1)), (-1, 1, (0, 1)),
+    )
+    tip_indices = {1, 5, 8, 10, 11}
 
-    clover = model.add(builder.Part("Clover", (0.5, 0.5, 0)))
-    clover.box(0, 0, 0, 0, 0, 1, 0)
-    clover.box(-1, 1, -1, 1, 2, 2, 1)
-    clover.box(-3, -1, -1, 0, 3, 3, 2)
-    clover.box(1, 3, -1, 0, 3, 3, 2)
-    clover.box(-1, 1, 1, 3, 3, 3, 2)
-    clover.box(-2, -2, -1, 0, 4, 4, 3)
-    clover.box(2, 2, -1, 0, 4, 4, 3)
-    clover.box(0, 0, 2, 3, 4, 4, 3)
-    clover.box(0, 0, -3, 0, 0, 0, 0)
-    clover.box(0, 0, -3, -2, 1, 1, 2)
+    def tuft(name, heights, palette_start=0, spread=1):
+        part = model.add(builder.Part(name, (0.5, 0.5, 0)))
+        part.box(-2, 2, -2, 2, 0, 0, palette_start)
+        for cx, cy in ((-2, -2), (2, -2), (-2, 2), (2, 2)):
+            part.box(cx, cx, cy, cy, 0, 0, carve=True)
+        part.box(-1, 1, -1, 1, 1, 1, palette_start + 1)
+        for i, ((x, y, lean), height) in enumerate(zip(roots, heights, strict=True)):
+            upper = palette_start + 2
+            tip = palette_start + (3 if i in tip_indices else 2)
+            reach = spread if i < 8 else 1
+            blade(part, x, y, height, (lean[0] * reach, lean[1] * reach), palette_start + 1, upper, tip)
+        return part
 
-    blossom = model.add(builder.Part("Blossom", (0.5, 0.5, 0)))
-    blade(blossom, -2, 0, 5, (-1, 0))
-    blossom.box(1, 3, 0, 0, 0, 0, 0)
-    blossom.box(2, 3, 0, 0, 1, 1, 2)
-    blade(blossom, 0, 0, 7)
-    blossom.box(-1, 1, 0, 0, 6, 6, 8)
-    blossom.box(0, 0, -1, 1, 6, 6, 8)
-    blossom.box(-1, 1, 0, 0, 7, 7, 9)
-    blossom.box(0, 0, 0, 0, 7, 7, 10)
+    tuft("Tuft", (3, 4, 3, 4, 3, 4, 3, 4, 5, 5, 6, 5), spread=2)
+    tuft("Reeds", (4, 5, 4, 5, 4, 5, 5, 4, 7, 6, 8, 7), spread=1)
 
-    dry = model.add(builder.Part("Dry", (0.5, 0.5, 0)))
-    blade(dry, -2, 0, 6, (-1, 0), 4)
-    blade(dry, 0, 0, 8, (0, -1), 4)
-    blade(dry, 2, 1, 5, (1, 0), 4)
-    dry.box(-2, 2, 0, 0, 0, 0, 4)
-    dry.box(2, 2, 0, 1, 0, 0, 4)
+    clover = tuft("Clover", (2, 3, 2, 3, 2, 3, 2, 3, 3, 4, 3, 4), spread=2)
+    clover.box(-4, -2, -1, 1, 1, 1, 1)
+    clover.box(2, 4, -1, 1, 1, 1, 1)
+    clover.box(-1, 1, 2, 4, 1, 1, 1)
+    clover.box(-1, 1, -4, -2, 1, 1, 1)
+    clover.box(-3, -2, -1, 0, 2, 2, 2)
+    clover.box(2, 3, 0, 1, 2, 2, 2)
+    clover.box(-1, 0, 2, 3, 2, 2, 2)
+    clover.box(0, 1, -3, -2, 2, 2, 2)
+    clover.box(-4, -3, 0, 0, 2, 2, 3)
+    clover.box(3, 4, 0, 0, 2, 2, 3)
+    clover.box(0, 0, 3, 4, 2, 2, 3)
+    clover.box(0, 0, -4, -3, 2, 2, 3)
+
+    blossom = tuft("Blossom", (3, 4, 3, 4, 3, 4, 3, 4, 5, 4, 5, 5), spread=2)
+    blossom.box(0, 0, 0, 0, 2, 4, 1)
+    blossom.box(-1, 1, 0, 0, 5, 5, 8)
+    blossom.box(0, 0, -1, 1, 5, 5, 9)
+    blossom.box(0, 0, 0, 0, 5, 5, 10)
+    blossom.box(-2, -2, 1, 1, 2, 3, 1)
+    blossom.box(-3, -2, 1, 1, 4, 4, 8)
+    blossom.box(-2, -2, 1, 1, 4, 4, 10)
+    blossom.box(2, 2, -1, -1, 2, 3, 1)
+    blossom.box(2, 3, -1, -1, 4, 4, 9)
+    blossom.box(2, 2, -1, -1, 4, 4, 10)
+
+    tuft("Dry", (3, 4, 3, 4, 3, 4, 3, 4, 5, 6, 5, 5), palette_start=4, spread=2)
     return model
 
 
@@ -149,7 +164,7 @@ def preview(model):
     add_aimed(lantern, (-1.4, -1.6, 1.4), (0, 0, 0))
     camera = bpy.data.cameras.new("Grass Preview")
     camera.type, camera.ortho_scale = "ORTHO", 3.8
-    scene.camera = add_aimed(camera, (0, -3.0, 2.8), (0, 0, 0.12))
+    scene.camera = add_aimed(camera, (0, -3.0, 3.12), (0, 0, 0.08))
     scene.world = bpy.data.worlds.new("Starlit Sky")
     scene.world.use_nodes = True
     background = scene.world.node_tree.nodes["Background"]
@@ -172,7 +187,7 @@ if __name__ == "__main__":
     for name, mesh in stats.items():
         print(f"{name}: {mesh['quads']} greedy quads, {mesh['voxels']} voxels")
     for name, mesh in stats.items():
-        if mesh["quads"] * 4 > 300:
-            raise ValueError(f"{name} exceeds 300 vertices before welding")
+        if mesh["quads"] * 4 > MAX_VERTICES:
+            raise ValueError(f"{name} exceeds {MAX_VERTICES} vertices before welding")
     export_meshes(grass)
     preview(grass)

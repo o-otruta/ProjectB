@@ -20,7 +20,7 @@ Material:
   m_CustomRenderQueue: -1
   stringTagMap: {}
   disabledShaderPasses: []
-  m_LockedProperties:
+  m_LockedProperties: 
   m_SavedProperties:
     serializedVersion: 3
     m_TexEnvs:
@@ -42,11 +42,11 @@ Material:
     - _BobSpeed: 2.6
     - _Cutoff: 0.5
     - _GrassWind: 1
-    - _GrassWindAmplitude: 0.05
+    - _GrassWindAmplitude: 0.035
     - _GrassWindScale: 0.35
     - _GrassWindSpeed: 1.8
-    - _HeightAO: 0.14
-    - _HeightAORange: 0.28
+    - _HeightAO: 0.38
+    - _HeightAORange: 0.22
     - _HitFlash: 0
     - _PickupMotion: 0
     - _RimPower: 2.6

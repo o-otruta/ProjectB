@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using ProjectB.Arena;
 using ProjectB.Data;
@@ -58,7 +59,25 @@ namespace ProjectB.Tests.EditMode
                 }
             }
             float coverage = grow / samples;
-            Assert.That(coverage, Is.InRange(0.15f, 0.6f), $"coverage {coverage:P0}: patches, not a carpet or a desert");
+            Assert.That(coverage, Is.InRange(0.25f, 0.35f), $"expected about 30% patch coverage, got {coverage:P0}");
+        }
+
+        [Test]
+        public void ShippedWebGrass_FitsVertexBudget()
+        {
+            ArenaConfig config = ShippedConfig();
+            var weights = config.GrassVariantWeights;
+            Assert.That(weights, Has.Length.EqualTo(config.DecorationPrefabs.Length));
+            Assert.That(weights, Is.All.Positive);
+
+            int webTufts = Mathf.RoundToInt(config.MaxDecorations * config.ResolveGrassDensityMultiplier("Web", true));
+            float verticesPerTuft = config.DecorationPrefabs
+                .Select(p => p.GetComponentsInChildren<MeshFilter>().Sum(f => f.sharedMesh.vertexCount))
+                .Zip(weights, (vertices, weight) => vertices * weight)
+                .Sum() / weights.Sum();
+
+            Assert.That(webTufts * verticesPerTuft, Is.LessThanOrEqualTo(4_140_000),
+                "expected vertices across the whole Web arena before chunk culling");
         }
 
         [Test]
