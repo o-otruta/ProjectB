@@ -70,15 +70,15 @@ namespace ProjectB.Data
         [Range(1, HardMaxActiveWaves)] public int maxConcurrentWaves = 6;
         [Min(0f)] public float mergeDistance = 1.6f;
         [Min(0f)] public float mergeWindow = 0.06f;
-        [Range(0.005f, 0.2f)] public float maxTotalUvOffset = 0.055f;
+        [Range(0.005f, 0.2f)] public float maxTotalUvOffset = 0.03f;
         [Range(0f, 1f)] public float reducedModeScale = 0.5f;
         [Min(0f)] public float viewportPadding = 0.30f;
 
         [Header("Wave Shape & Scaling")]
         [Min(0.05f)] public float baseDuration = 0.42f;
-        [Min(0.005f)] public float ringWidth = 0.075f;
-        [Range(0.002f, 0.1f)] public float baseStrength = 0.032f;
-        [Range(0f, 0.4f)] public float crestHighlight = 0.16f;
+        [Min(0.005f)] public float ringWidth = 0.05f;
+        [Range(0.002f, 0.1f)] public float baseStrength = 0.026f;
+        [Range(0f, 0.4f)] public float crestHighlight = 0.22f;
         [Min(0.1f)] public float referenceWorldRadius = 4f;
         [Range(0.3f, 2f)] public float minRadiusScale = 0.55f;
         [Range(0.5f, 3f)] public float maxRadiusScale = 1.65f;
@@ -87,6 +87,14 @@ namespace ProjectB.Data
         [Range(0.15f, 1.0f)] public float maxScreenRadius = 0.62f;
         [Min(0f)] public float chainStrengthStep = 0.12f;
         [Min(0)] public int chainMaxDepth = 3;
+
+        [Header("Hero Readability")]
+        [Tooltip("Height above the hero pivot (m) used as the centre of the no-distortion zone.")]
+        [Min(0f)] public float heroMaskHeight = 0.9f;
+        [Tooltip("World radius (m) around the hero with no distortion at all.")]
+        [Min(0f)] public float heroMaskInnerRadius = 1.0f;
+        [Tooltip("World radius (m) where distortion reaches full strength again.")]
+        [Min(0f)] public float heroMaskOuterRadius = 1.9f;
 
         [Header("Camera Kick")]
         [Range(-6f, 6f)] public float maxCameraKickFov = 1.8f;

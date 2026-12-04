@@ -28,6 +28,8 @@ Shader "Hidden/ProjectB/ExplosionShockwave"
             float4 _PBShockwaveParams[PB_MAX_SHOCKWAVES];
             float _PBShockwaveCount;
             float _PBShockwaveMaxOffset;
+            // xy = hero viewport centre, z = inner radius (no distortion), w = outer radius (full distortion).
+            float4 _PBShockwaveHeroMask;
 
             struct Attributes
             {
@@ -84,13 +86,27 @@ Shader "Hidden/ProjectB/ExplosionShockwave"
 
                     // Asymmetric ripple profile: sharp outer shock front, softer trailing wake.
                     float profile = env * (1.0 - 0.30 * signedD);
+                    // While the radius is smaller than the band the "ring" is a filled disc:
+                    // fade it in as it forms so the centre neither swirls nor turns milky.
+                    float formed = saturate(cr.z / max(1e-4, 1.5 * cr.w));
+                    formed *= formed;
+                    profile *= formed;
                     float2 dirAspect = deltaAspect / dist;
                     float4 wp = _PBShockwaveParams[i];
                     float2 offAspect = -dirAspect * (wp.x * profile);
 
                     totalOffset += float2(offAspect.x * invAspect, offAspect.y);
-                    crestGlow += wp.y * (env * env);
+                    crestGlow += wp.y * (env * env) * formed;
                 }
+
+                // Hero stays readable: no distortion or glow on and around the hero.
+                float2 heroDelta = uv - _PBShockwaveHeroMask.xy;
+                float heroDist = length(float2(heroDelta.x * aspect, heroDelta.y));
+                float heroMask = _PBShockwaveHeroMask.w > 0.0
+                    ? smoothstep(_PBShockwaveHeroMask.z, _PBShockwaveHeroMask.w, heroDist)
+                    : 1.0;
+                totalOffset *= heroMask;
+                crestGlow *= heroMask;
 
                 float offLenSq = dot(totalOffset, totalOffset);
                 float maxOff = max(0.0001, _PBShockwaveMaxOffset);
@@ -103,7 +119,8 @@ Shader "Hidden/ProjectB/ExplosionShockwave"
                 float2 sampleUv = finalUv * _BlitScaleBias.xy + _BlitScaleBias.zw;
                 half4 col = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, sampleUv);
                 half glow = (half)saturate(crestGlow);
-                col.rgb += col.rgb * (glow * 1.25h) + glow * half3(0.42h, 0.50h, 0.60h);
+                // Brighten what is already there (warm fire stays warm, dark night stays dark) - no grey lift.
+                col.rgb *= 1.0h + glow;
                 return col;
             }
             ENDHLSL

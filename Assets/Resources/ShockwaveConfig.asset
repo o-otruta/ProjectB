@@ -15,13 +15,13 @@ MonoBehaviour:
   maxConcurrentWaves: 6
   mergeDistance: 1.6
   mergeWindow: 0.06
-  maxTotalUvOffset: 0.055
+  maxTotalUvOffset: 0.03
   reducedModeScale: 0.5
   viewportPadding: 0.3
   baseDuration: 0.42
-  ringWidth: 0.075
-  baseStrength: 0.032
-  crestHighlight: 0.16
+  ringWidth: 0.05
+  baseStrength: 0.026
+  crestHighlight: 0.22
   referenceWorldRadius: 4
   minRadiusScale: 0.55
   maxRadiusScale: 1.65
@@ -30,6 +30,9 @@ MonoBehaviour:
   maxScreenRadius: 0.62
   chainStrengthStep: 0.12
   chainMaxDepth: 3
+  heroMaskHeight: 0.9
+  heroMaskInnerRadius: 1
+  heroMaskOuterRadius: 1.9
   maxCameraKickFov: 1.8
   cameraKickAttack: 0.025
   cameraKickDecay: 0.14

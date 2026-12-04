@@ -20,6 +20,7 @@ namespace ProjectB.Visuals
         private static readonly int WaveParamsId = Shader.PropertyToID("_PBShockwaveParams");
         private static readonly int WaveCountId = Shader.PropertyToID("_PBShockwaveCount");
         private static readonly int MaxOffsetId = Shader.PropertyToID("_PBShockwaveMaxOffset");
+        private static readonly int HeroMaskId = Shader.PropertyToID("_PBShockwaveHeroMask");
 
         private struct ActiveWave
         {
@@ -61,6 +62,7 @@ namespace ProjectB.Visuals
 
         public int ActiveCount { get; private set; }
         public int LastUploadedCount { get; private set; }
+        public Vector4 LastHeroMask { get; private set; }
 
         private ScreenShakeMode CurrentMode => (hitFeelOptions ?? HitFeelOptions.Current).ShakeMode;
 
@@ -244,6 +246,8 @@ namespace ProjectB.Visuals
                 Shader.SetGlobalVectorArray(WaveParamsId, waveParams);
                 Shader.SetGlobalFloat(WaveCountId, uploaded);
                 Shader.SetGlobalFloat(MaxOffsetId, config.maxTotalUvOffset * modeScale);
+                LastHeroMask = ComputeHeroMask(camera, camRight, aspect);
+                Shader.SetGlobalVector(HeroMaskId, LastHeroMask);
             }
             else
             {
@@ -251,6 +255,34 @@ namespace ProjectB.Visuals
             }
 
             return uploaded;
+        }
+
+        /// <summary>
+        /// Viewport-space no-distortion zone around the hero (xy centre, z inner, w outer radius;
+        /// radii in aspect-corrected viewport units). w = 0 disables the mask.
+        /// </summary>
+        private Vector4 ComputeHeroMask(Camera camera, Vector3 camRight, float aspect)
+        {
+            Transform hero = cameraController != null ? cameraController.target : null;
+            if (hero == null || config.heroMaskOuterRadius <= 0f) return Vector4.zero;
+
+            Vector3 centre = hero.position + Vector3.up * config.heroMaskHeight;
+            Vector3 vp = camera.WorldToViewportPoint(centre);
+            if (vp.z <= camera.nearClipPlane) return Vector4.zero;
+
+            float inner = ProjectRadius(camera, centre, vp, camRight, config.heroMaskInnerRadius, aspect);
+            float outer = ProjectRadius(camera, centre, vp, camRight,
+                Mathf.Max(config.heroMaskOuterRadius, config.heroMaskInnerRadius + 0.05f), aspect);
+            return new Vector4(vp.x, vp.y, inner, outer);
+        }
+
+        private static float ProjectRadius(Camera camera, Vector3 centre, Vector3 centreVp, Vector3 camRight,
+            float worldRadius, float aspect)
+        {
+            Vector3 edgeVp = camera.WorldToViewportPoint(centre + camRight * worldRadius);
+            float dx = (edgeVp.x - centreVp.x) * aspect;
+            float dy = edgeVp.y - centreVp.y;
+            return Mathf.Sqrt(dx * dx + dy * dy);
         }
 
         public void Clear()

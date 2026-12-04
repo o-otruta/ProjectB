@@ -101,6 +101,8 @@ namespace ProjectB.Tests.EditMode
             Assert.That(shipped.maxConcurrentWaves, Is.InRange(4, ShockwaveConfig.HardMaxActiveWaves));
             Assert.That(shipped.baseDuration, Is.InRange(0.35f, 0.50f));
             Assert.That(shipped.reducedModeScale, Is.EqualTo(0.5f).Within(0.001f));
+            Assert.That(shipped.maxTotalUvOffset, Is.LessThanOrEqualTo(0.04f), "distortion must stay a punch, not a lens");
+            Assert.That(shipped.heroMaskOuterRadius, Is.GreaterThan(shipped.heroMaskInnerRadius));
 
             var gfx = Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH);
             Assert.That(gfx, Is.Not.Null);
@@ -160,6 +162,28 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, service.ActiveCount);
             Assert.IsFalse(service.HasRenderableWaves);
             Assert.AreEqual(0f, Shader.GetGlobalFloat(WaveCountId));
+        }
+
+        [Test]
+        public void HeroMaskIsUploadedAroundHeroWithInnerInsideOuter()
+        {
+            service = new ShockwaveService(config, bus, options, controller);
+            hero.position = new Vector3(0f, 0f, 2f);
+
+            Assert.IsTrue(service.Spawn(ShockwaveSource.HeroUltimate, hero.position, 4f));
+            Assert.AreEqual(1, service.PrepareAndUpload(camera));
+
+            Vector4 mask = service.LastHeroMask;
+            Vector3 heroVp = camera.WorldToViewportPoint(hero.position + Vector3.up * config.heroMaskHeight);
+            Assert.That(mask.x, Is.EqualTo(heroVp.x).Within(1e-4f));
+            Assert.That(mask.y, Is.EqualTo(heroVp.y).Within(1e-4f));
+            Assert.That(mask.z, Is.GreaterThan(0f), "inner radius must cover the hero");
+            Assert.That(mask.w, Is.GreaterThan(mask.z), "outer radius must feather outside the inner one");
+            Assert.That(mask.w, Is.LessThan(0.5f), "mask must stay local to the hero");
+
+            controller.target = null;
+            service.PrepareAndUpload(camera);
+            Assert.AreEqual(Vector4.zero, service.LastHeroMask, "no hero - no mask");
         }
 
         [Test]
