@@ -24,7 +24,8 @@ Material:
   m_Shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
-  m_ValidKeywords: []
+  m_ValidKeywords:
+  - _GROUND_RELIEF
   m_InvalidKeywords: []
   m_LightmapFlags: 4
   m_EnableInstancingVariants: 1
@@ -39,10 +40,11 @@ Material:
     m_TexEnvs: []
     m_Ints: []
     m_Floats:
-    - _BevelLight: 0.1
+    - _BevelNormal: 0.68
     - _BevelWidth: 0.08
     - _DetailChance: 0.1
     - _EdgeDarken: 0.1
+    - _GroundRelief: 1
     - _LargeAmount: 0.12
     - _LargeScale: 14
     - _MossNearProps: 0.6
@@ -51,8 +53,12 @@ Material:
     - _PatchScale: 18
     - _PathScale: 46
     - _PathWidth: 0.03
+    - _ReliefHeight: 0.12
+    - _ReliefPlateauScale: 5
+    - _ReliefWallShade: 0.35
     - _TileJitter: 0.4
     - _TileSize: 1
-    m_Colors: []
+    m_Colors:
+    - _ReliefFade: {r: 30, g: 55, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
