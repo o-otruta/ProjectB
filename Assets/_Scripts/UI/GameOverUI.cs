@@ -8,8 +8,10 @@ using VContainer;
 using ProjectB.Abilities;
 using ProjectB.Core;
 using ProjectB.Data;
+using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
+using ProjectB.Player;
 
 namespace ProjectB.UI
 {
@@ -61,6 +63,7 @@ namespace ProjectB.UI
         [SerializeField] private Transform achievementsContainer;
 
         [Header("Ad Buttons")]
+        [SerializeField] private GameObject adButtonsRow;
         [SerializeField] private Button reviveButton;
         [SerializeField] private Button doubleCoinsButton;
         [SerializeField] private TextMeshProUGUI doubleCoinsButtonText;
@@ -75,6 +78,7 @@ namespace ProjectB.UI
         [Header("Sprint 13: redesigned layout")]
         [SerializeField] private TMP_Text titleText;
         [SerializeField] private GameObject newBestBadge;
+        [SerializeField] private GameObject newBestRow;
         [SerializeField] private TMP_Text killsValueText;
         [SerializeField] private TMP_Text timeValueText;
         [SerializeField] private TMP_Text comboValueText;
@@ -87,6 +91,7 @@ namespace ProjectB.UI
         [SerializeField] private float breakdownHeaderHeight = 86f;
         [SerializeField] private float breakdownMaxHeight = 420f;
         [SerializeField] private CanvasGroup panelGroup;
+        [SerializeField] private RectTransform debriefBefore;
 
         [Header("Count-Up Animation")]
         [SerializeField, Min(0f)] private float countUpDuration = 0.90f;
@@ -102,6 +107,11 @@ namespace ProjectB.UI
         private SelectedHeroService selectedHeroService;
         private SaveManager saveManager;
         private InputModeService inputModeService;
+        private HeroHealth heroHealth;
+        private WaveManager waveManager;
+        private MetaUpgradeManager metaUpgradeManager;
+        private DeathTipCatalog deathTipCatalog;
+        private GameOverDebrief debrief;
         private Action<InputMode> cachedInputModeHandler;
         private int bestWaveBeforeRun = -1;
         private bool isFirstRunGameOver;
@@ -122,6 +132,17 @@ namespace ProjectB.UI
         public bool IsAutoMenuPending => isAutoMenuPending;
         public float AutoMenuRemaining => autoMenuRemaining;
 
+        public static string GetNearMissText(string bossName, float remaining, int wave, int record)
+        {
+            if (!string.IsNullOrEmpty(bossName) && remaining > 0f)
+                return Loc.Format("ui.gameover.boss_remaining", bossName, Mathf.CeilToInt(Mathf.Clamp01(remaining) * 100f));
+
+            int wavesToRecord = record - wave;
+            return wavesToRecord >= 1 && wavesToRecord <= 3
+                ? Loc.FormatInt("ui.gameover.waves_to_record", wavesToRecord)
+                : null;
+        }
+
         [Inject]
         public void Construct(
             GameManager gameManager,
@@ -130,7 +151,11 @@ namespace ProjectB.UI
             SelectedHeroService selectedHeroService = null,
             RunComboTracker comboTracker = null,
             SaveManager saveManager = null,
-            InputModeService inputModeService = null)
+            InputModeService inputModeService = null,
+            HeroHealth heroHealth = null,
+            WaveManager waveManager = null,
+            MetaUpgradeManager metaUpgradeManager = null,
+            DeathTipCatalog deathTipCatalog = null)
         {
             UnsubscribeInputMode();
             this.saveManager = saveManager;
@@ -145,6 +170,10 @@ namespace ProjectB.UI
             this.selectedHeroService = selectedHeroService;
             this.comboTracker = comboTracker;
             this.inputModeService = inputModeService;
+            this.heroHealth = heroHealth;
+            this.waveManager = waveManager;
+            this.metaUpgradeManager = metaUpgradeManager;
+            this.deathTipCatalog = deathTipCatalog;
 
             if (this.gameManager != null)
             {
@@ -264,6 +293,7 @@ namespace ProjectB.UI
             }
 
             bool isNewBest = bestWaveBeforeRun >= 0 && currentWave > bestWaveBeforeRun;
+            if (newBestRow != null) newBestRow.SetActive(isNewBest);
             if (newBestBadge != null)
             {
                 newBestBadge.SetActive(isNewBest);
@@ -343,6 +373,13 @@ namespace ProjectB.UI
 
             PopulateDamageBreakdown();
             PopulateRunAchievements();
+            if (debriefBefore != null && deathTipCatalog != null)
+            {
+                debrief ??= new GameOverDebrief(debriefBefore);
+                debrief.SetDeath(deathTipCatalog, heroHealth?.LastDamageSourceId, isFirstRunGameOver,
+                    waveManager, currentWave, bestWaveBeforeRun);
+                RefreshUpgradeGoal();
+            }
             RefreshAdButtons();
             ApplyFirstRunNavigation();
             FocusPrimaryAction();
@@ -635,7 +672,7 @@ namespace ProjectB.UI
             {
                 float h = CalculateBreakdownHeight(breakdownBuffer.Count, breakdownHeaderHeight, breakdownMaxHeight);
                 breakdownLayout.preferredHeight = h;
-                breakdownLayout.minHeight = h;
+                breakdownLayout.minHeight = Mathf.Min(h, breakdownHeaderHeight + BREAKDOWN_ROW_HEIGHT);
             }
 
             if (!hasData || damageBreakdownContainer == null) return;
@@ -895,7 +932,8 @@ namespace ProjectB.UI
 
         private void RefreshAdButtons()
         {
-            bool adsSupported = gameManager == null || gameManager.IsAdsAvailable;
+            bool adsSupported = !isFirstRunGameOver && (gameManager == null || gameManager.IsAdsAvailable);
+            if (adButtonsRow != null) adButtonsRow.SetActive(adsSupported);
             bool canRevive = gameManager != null && gameManager.CanRevive;
             bool canDouble = gameManager != null && gameManager.CanDoubleCoins;
 
@@ -933,7 +971,13 @@ namespace ProjectB.UI
             }
             if (coinsLabel != null) coinsLabel.SetValue(newTotal, animate: true);
             UiAudio.Play(SfxType.CoinPickup);
+            RefreshUpgradeGoal();
             RefreshAdButtons();
+        }
+
+        private void RefreshUpgradeGoal()
+        {
+            debrief?.SetGoal(isFirstRunGameOver ? null : metaUpgradeManager, saveManager?.Data?.coins ?? 0);
         }
 
         private void PopulateRunAchievements()

@@ -1,0 +1,115 @@
+using ProjectB.Core;
+using ProjectB.Data;
+using ProjectB.Data.Enemies;
+using ProjectB.Enemies;
+using ProjectB.Meta;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ProjectB.UI
+{
+    internal sealed class GameOverDebrief
+    {
+        private readonly TMP_Text cause;
+        private readonly TMP_Text tip;
+        private readonly TMP_Text nearMiss;
+        private readonly TMP_Text goal;
+        private readonly Image progress;
+
+        public GameOverDebrief(RectTransform before)
+        {
+            UiTheme theme = UiTheme.Current;
+            var block = new GameObject("Debrief", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            block.transform.SetParent(before.parent, false);
+            block.transform.SetSiblingIndex(before.GetSiblingIndex());
+            var layout = block.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 4f;
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            cause = AddText(block.transform, "Cause", theme.bodyBoldFont, theme.textPrimary, 36f);
+            tip = AddText(block.transform, "Tip", theme.bodyFont, theme.textSecondary, 33f);
+            nearMiss = AddText(block.transform, "NearMiss", theme.bodyFont, theme.textPrimary, 33f);
+            goal = AddText(block.transform, "UpgradeGoal", theme.bodyFont, theme.gold, 33f);
+
+            var trackObject = new GameObject("UpgradeProgress", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            trackObject.transform.SetParent(block.transform, false);
+            trackObject.GetComponent<LayoutElement>().minHeight = 8f;
+            Image track = trackObject.GetComponent<Image>();
+            track.color = theme.surfaceRaised;
+            track.raycastTarget = false;
+
+            var fillObject = new GameObject("Fill", typeof(RectTransform), typeof(Image));
+            fillObject.transform.SetParent(track.transform, false);
+            progress = fillObject.GetComponent<Image>();
+            progress.color = theme.gold;
+            progress.raycastTarget = false;
+            progress.rectTransform.anchorMin = Vector2.zero;
+            progress.rectTransform.offsetMin = Vector2.zero;
+        }
+
+        public void SetDeath(DeathTipCatalog catalog, string sourceId, bool firstRun, WaveManager waves,
+            int wave, int record)
+        {
+            var (nameKey, tipKey) = catalog.Resolve(sourceId);
+            SetText(cause, Loc.Format("ui.gameover.cause", Loc.Get(nameKey)));
+            SetText(tip, string.IsNullOrEmpty(tipKey) ? null : Loc.Get(tipKey));
+
+            BossData boss = null;
+            float remaining = 0f;
+            if (!firstRun && waves != null)
+            {
+                foreach (EnemyBase enemy in waves.ActiveEnemies)
+                {
+                    if (enemy == null || enemy.IsDead || !enemy.IsBoss || enemy.MaxHp <= 0 ||
+                        !(enemy.EnemyData is BossData data)) continue;
+                    float fraction = (float)enemy.CurrentHp / enemy.MaxHp;
+                    if (boss != null && fraction >= remaining) continue;
+                    boss = data;
+                    remaining = fraction;
+                }
+            }
+            SetText(nearMiss, firstRun ? null : GameOverUI.GetNearMissText(Loc.Name(boss), remaining, wave, record));
+        }
+
+        public void SetGoal(MetaUpgradeManager upgrades, int coins)
+        {
+            int cost = -1;
+            MetaUpgradeData upgrade = upgrades?.GetCheapestAvailableUpgrade(out cost);
+            bool showProgress = upgrade != null && coins < cost;
+            SetText(goal, upgrade == null ? null : showProgress
+                ? Loc.Format("ui.gameover.goal_coins", cost - coins, Loc.Name(upgrade))
+                : Loc.Format("ui.gameover.goal_ready", Loc.Name(upgrade)));
+            progress.transform.parent.gameObject.SetActive(showProgress);
+            if (showProgress)
+            {
+                progress.rectTransform.anchorMax = new Vector2(Mathf.Clamp01((float)coins / cost), 1f);
+                progress.rectTransform.offsetMax = Vector2.zero;
+            }
+        }
+
+        private static TMP_Text AddText(Transform parent, string name, TMP_FontAsset font, Color color, float size)
+        {
+            var textObject = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+            textObject.transform.SetParent(parent, false);
+            var label = textObject.GetComponent<TextMeshProUGUI>();
+            if (font != null) label.font = font;
+            label.fontSize = size;
+            label.color = color;
+            label.alignment = TextAlignmentOptions.Center;
+            label.raycastTarget = false;
+            textObject.GetComponent<LayoutElement>().minHeight = size * 1.15f;
+            return label;
+        }
+
+        private static void SetText(TMP_Text label, string value)
+        {
+            label.text = value ?? string.Empty;
+            label.gameObject.SetActive(!string.IsNullOrEmpty(value));
+        }
+    }
+}

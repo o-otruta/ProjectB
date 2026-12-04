@@ -1,0 +1,110 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2df44ccd846b44ad93a73f91f551c7ee, type: 3}
+  m_Name: DeathTipCatalog
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.DeathTipCatalog
+  unknownNameKey: ui.gameover.source.unknown
+  sources:
+  - id: EnemyContact
+    nameKey: ui.gameover.source.contact
+    category: melee
+  - id: DefaultEnemyData
+    nameKey: ui.gameover.source.contact
+    category: melee
+  - id: SkeletonData
+    nameKey: ui.gameover.source.skeleton
+    category: melee
+  - id: SlimeData
+    nameKey: ui.gameover.source.slime
+    category: melee
+  - id: GoblinData
+    nameKey: ui.gameover.source.goblin
+    category: melee
+  - id: GoldGoblinData
+    nameKey: ui.gameover.source.gold_goblin
+    category: melee
+  - id: ShieldBearerData
+    nameKey: ui.gameover.source.shield_bearer
+    category: melee
+  - id: SplitterSlimeData
+    nameKey: ui.gameover.source.splitter
+    category: melee
+  - id: SplitSlimeletData
+    nameKey: ui.gameover.source.slimelet
+    category: melee
+  - id: FrostWispData
+    nameKey: ui.gameover.source.frost_wisp
+    category: melee
+  - id: SiegeGolemiteData
+    nameKey: ui.gameover.source.golemite
+    category: melee
+  - id: VoidSummonerData
+    nameKey: ui.gameover.source.summoner
+    category: melee
+  - id: OrcChargerData
+    nameKey: ui.gameover.source.orc_charger
+    category: charge
+  - id: BombSlimeData
+    nameKey: ui.gameover.source.bomb_slime
+    category: explosion
+  - id: BatData
+    nameKey: ui.gameover.source.bat
+    category: projectile
+  - id: EnemyProjectile
+    nameKey: ui.gameover.source.projectile
+    category: projectile
+  - id: Necromancer_Volley
+    nameKey: ui.gameover.source.necro_volley
+    category: projectile
+  - id: StoneGolem_Slam
+    nameKey: ui.gameover.source.golem_slam
+    category: telegraph
+  - id: StoneGolem_Leap
+    nameKey: ui.gameover.source.golem_leap
+    category: telegraph
+  - id: FrostLich_IceSpikes
+    nameKey: ui.gameover.source.ice_spikes
+    category: telegraph
+  - id: FrostLich_Blizzard
+    nameKey: ui.gameover.source.blizzard
+    category: ground
+  - id: DemonLord_FireCharge
+    nameKey: ui.gameover.source.fire_charge
+    category: charge
+  - id: DemonLord_Meteor
+    nameKey: ui.gameover.source.meteor
+    category: telegraph
+  - id: golem
+    nameKey: boss.golem.name
+    category: melee
+  - id: frost_lich
+    nameKey: boss.frost_lich.name
+    category: melee
+  - id: necromancer
+    nameKey: boss.necromancer.name
+    category: melee
+  - id: demon_lord
+    nameKey: boss.demon_lord.name
+    category: melee
+  categories:
+  - id: melee
+    tipKey: ui.gameover.tip.melee
+  - id: projectile
+    tipKey: ui.gameover.tip.projectile
+  - id: telegraph
+    tipKey: ui.gameover.tip.telegraph
+  - id: charge
+    tipKey: ui.gameover.tip.charge
+  - id: explosion
+    tipKey: ui.gameover.tip.explosion
+  - id: ground
+    tipKey: ui.gameover.tip.ground

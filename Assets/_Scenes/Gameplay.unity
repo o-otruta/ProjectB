@@ -824,6 +824,7 @@ MonoBehaviour:
   heroCatalog: {fileID: 11400000, guid: 77d0098c0a938134ba57243c8d14abdf, type: 2}
   achievementsSection: {fileID: 500453651}
   achievementsContainer: {fileID: 1754622967}
+  adButtonsRow: {fileID: 550545125}
   reviveButton: {fileID: 96184242}
   doubleCoinsButton: {fileID: 76505078}
   doubleCoinsButtonText: {fileID: 246224059}
@@ -832,6 +833,7 @@ MonoBehaviour:
   firstRunAutoMenuDelay: 3
   titleText: {fileID: 850653660}
   newBestBadge: {fileID: 1470984694}
+  newBestRow: {fileID: 1538593196}
   killsValueText: {fileID: 388982487}
   timeValueText: {fileID: 1530868427}
   comboValueText: {fileID: 2022700024}
@@ -843,6 +845,7 @@ MonoBehaviour:
   breakdownHeaderHeight: 86
   breakdownMaxHeight: 430
   panelGroup: {fileID: 35736064}
+  debriefBefore: {fileID: 1618604291}
   countUpDuration: 0.9
   countStaggerDelay: 0.07
   countPulseAmplitude: 0.24

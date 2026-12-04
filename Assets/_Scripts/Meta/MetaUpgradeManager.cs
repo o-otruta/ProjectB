@@ -77,19 +77,24 @@ namespace ProjectB.Meta
             return false;
         }
 
-        public int GetCheapestAvailableUpgradeCost()
+        public int GetCheapestAvailableUpgradeCost() => GetCheapestAvailableUpgrade(out int cost) != null ? cost : -1;
+
+        public MetaUpgradeData GetCheapestAvailableUpgrade(out int minCost)
         {
-            int minCost = -1;
+            MetaUpgradeData cheapest = null;
+            minCost = -1;
             foreach (var data in upgradeDataMap.Values)
             {
                 if (data == null) continue;
                 int cost = GetUpgradeCost(data.id);
-                if (cost >= 0 && (minCost < 0 || cost < minCost))
+                if (cost >= 0 && (minCost < 0 || cost < minCost ||
+                    (cost == minCost && string.CompareOrdinal(data.id, cheapest.id) < 0)))
                 {
+                    cheapest = data;
                     minCost = cost;
                 }
             }
-            return minCost;
+            return cheapest;
         }
 
         public int GetUpgradeCost(string id)

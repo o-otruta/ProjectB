@@ -28,6 +28,7 @@ namespace ProjectB.Core
             // Register ScriptableObject Configs (single source of truth via DI)
             RegisterResourceConfig<RunRulesConfig>(builder, RunRulesConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ComboConfig>(builder, ComboConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<DeathTipCatalog>(builder, DeathTipCatalog.ResourcePath);
             RegisterResourceConfig<PickupConfig>(builder, PickupConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<SecretConfig>(builder, SecretConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<BarrelConfig>(builder, BarrelConfig.DEFAULT_RESOURCE_PATH);
