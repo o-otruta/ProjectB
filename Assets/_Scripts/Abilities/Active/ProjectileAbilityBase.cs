@@ -8,6 +8,12 @@ namespace ProjectB.Abilities
     public abstract class ProjectileAbilityBase<TData> : ActiveAbility 
         where TData : ActiveAbilityData
     {
+        protected virtual float ReadoutRadius => currentRange;
+        protected virtual bool ReadoutRadiusIsRange => true;
+        private float FireInterval => GetEffectiveCooldown(currentCooldown);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentCount, ReadoutRadius, isRange: ReadoutRadiusIsRange);
+
         protected TData ProjectileData => Data as TData;
 
         protected float currentDamage;
@@ -113,7 +119,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 Fire();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

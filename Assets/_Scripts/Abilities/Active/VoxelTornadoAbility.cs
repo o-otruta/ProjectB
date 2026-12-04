@@ -8,6 +8,10 @@ namespace ProjectB.Abilities
 {
     public class VoxelTornadoAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.4f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentCount, currentRadius);
+
         private const int CATACLYSM_SHARD_COUNT = 6;
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
@@ -197,7 +201,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 SpawnTornadoes();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.4f);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

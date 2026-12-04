@@ -7,6 +7,10 @@ namespace ProjectB.Abilities
 {
     public class BlackHoleAbility : ActiveAbility
     {
+        private float TickInterval => GetEffectiveCooldown(HoleData.tickRate, 0.15f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), TickInterval, radius: CurrentRadius, isTickInterval: true);
+
         private BlackHoleAbilityData HoleData => Data as BlackHoleAbilityData;
 
         private const float SCAN_INTERVAL = 0.1f;
@@ -115,7 +119,7 @@ namespace ProjectB.Abilities
 
             if (applyDamage)
             {
-                nextTickTime = Time.time + GetEffectiveCooldown(HoleData.tickRate, 0.15f);
+                nextTickTime = Time.time + TickInterval;
             }
 
             UpdateVisual();

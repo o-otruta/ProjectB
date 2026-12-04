@@ -25,11 +25,44 @@ namespace ProjectB.UI
         private readonly char[] levelBuffer = new char[8];
         private int overdriveTier;
         private float animTime;
+        private Button inspectButton;
+        private System.Action<AbilityHudSlotUI> inspect;
 
         public AbilityData CurrentData { get; private set; }
         public bool IsLocked { get; private set; }
         public bool IsEmpty => CurrentData == null && !IsLocked;
         public int OverdriveTier => overdriveTier;
+        public Button InspectButton => inspectButton;
+
+        public void SetInspectHandler(System.Action<AbilityHudSlotUI> handler)
+        {
+            inspect = handler;
+            if (inspectButton == null)
+            {
+                inspectButton = gameObject.AddComponent<Button>();
+                inspectButton.targetGraphic = borderImage;
+                var colors = inspectButton.colors;
+                colors.highlightedColor = UiTheme.Current.gold;
+                colors.selectedColor = UiTheme.Current.gold;
+                inspectButton.colors = colors;
+                inspectButton.onClick.AddListener(Inspect);
+            }
+            RefreshInspectState();
+        }
+
+        private void Inspect()
+        {
+            if (CurrentData != null) inspect?.Invoke(this);
+        }
+
+        private void RefreshInspectState()
+        {
+            if (inspectButton == null) return;
+            bool available = CurrentData != null && inspect != null;
+            inspectButton.enabled = available;
+            if (backgroundImage != null) backgroundImage.raycastTarget = available;
+            if (borderImage != null) borderImage.raycastTarget = available;
+        }
 
         public void SetAbility(AbilityData data, int level)
         {
@@ -42,6 +75,7 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             CurrentData = data;
             IsLocked = false;
+            RefreshInspectState();
             gameObject.SetActive(true);
 
             Color rarityColor = theme.GetRarityColor(data.rarity);
@@ -117,6 +151,7 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             CurrentData = null;
             IsLocked = false;
+            RefreshInspectState();
             overdriveTier = 0;
             gameObject.SetActive(true);
 
@@ -146,6 +181,7 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             CurrentData = null;
             IsLocked = true;
+            RefreshInspectState();
             overdriveTier = 0;
             gameObject.SetActive(true);
 

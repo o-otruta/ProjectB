@@ -15,6 +15,8 @@ namespace ProjectB.Abilities
         public float CurrentRegenPerSecond => regenPerSecond;
         public int HealPerTrigger => healPerTrigger;
         public int KillsPerTrigger => statData != null ? Mathf.Max(1, statData.killsPerTrigger) : 8;
+        public float CurrentEffectValue { get; private set; }
+        public float CurrentCritMultiplierBonus { get; private set; }
 
         public override void Initialize(AbilityData data)
         {
@@ -24,6 +26,8 @@ namespace ProjectB.Abilities
             regenAccumulator = 0f;
             healPerTrigger = 0;
             killsSinceHeal = 0;
+            CurrentEffectValue = 0f;
+            CurrentCritMultiplierBonus = 0f;
 
             if (statData != null)
             {
@@ -36,6 +40,7 @@ namespace ProjectB.Abilities
             if (type == ModifierType.CritMultiplier)
             {
                 runtimeStats?.AddCritMultiplier(value);
+                CurrentCritMultiplierBonus += value;
                 return;
             }
 
@@ -46,6 +51,7 @@ namespace ProjectB.Abilities
         {
             if (statData == null || Mathf.Approximately(value, 0f)) return;
 
+            CurrentEffectValue += value;
             switch (statData.effectType)
             {
                 case PassiveEffectType.DamagePercent:
@@ -65,6 +71,7 @@ namespace ProjectB.Abilities
                     break;
                 case PassiveEffectType.MaxHpFlat:
                     int hpBonus = Mathf.RoundToInt(value);
+                    CurrentEffectValue += hpBonus - value;
                     if (heroHealth != null)
                     {
                         heroHealth.IncreaseMaxHealth(hpBonus);

@@ -1,9 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 using TMPro;
 using VContainer;
 using ProjectB.Abilities;
+using ProjectB.Core;
 using ProjectB.Data.Platform;
 
 namespace ProjectB.UI
@@ -32,15 +34,21 @@ namespace ProjectB.UI
         private bool isSubscribed;
         private LayoutModeBinding layoutBinding;
         private VerticalLayoutGroup cachedVerticalGroup;
+        private PauseMenuUI pauseMenu;
+        private InputModeService inputModeService;
+        private Canvas canvas;
+        private AbilityHudSlotUI pressedSlot;
 
         public IReadOnlyList<AbilityHudSlotUI> ActiveSlots => activeSlots;
         public IReadOnlyList<AbilityHudSlotUI> PassiveSlots => passiveSlots;
         public bool HidesLockedSlots => hideLockedSlots;
 
         [Inject]
-        public void Construct(HeroAbilities heroAbilities)
+        public void Construct(HeroAbilities heroAbilities, PauseMenuUI pauseMenu = null, InputModeService inputModeService = null)
         {
             this.heroAbilities = heroAbilities;
+            this.pauseMenu = pauseMenu;
+            this.inputModeService = inputModeService;
             if (isActiveAndEnabled)
             {
                 Subscribe();
@@ -64,8 +72,46 @@ namespace ProjectB.UI
 
         private void OnDisable()
         {
+            pressedSlot = null;
             layoutBinding?.Disable();
             Unsubscribe();
+        }
+
+        private void Update()
+        {
+            Mouse mouse = Mouse.current;
+            if (pauseMenu == null || !pauseMenu.CanInspectFromHud || mouse == null ||
+                inputModeService?.Mode == InputMode.Touch)
+            {
+                pressedSlot = null;
+                return;
+            }
+            if (!mouse.leftButton.wasPressedThisFrame && !mouse.leftButton.wasReleasedThisFrame) return;
+
+            // Leave HUD graphics outside the EventSystem so touch can still reach the joystick underneath.
+            Vector2 position = mouse.position.ReadValue();
+            if (mouse.leftButton.wasPressedThisFrame)
+                pressedSlot = FindSlotAt(position, activeSlots) ?? FindSlotAt(position, passiveSlots) ?? FindSlotAt(position, legacySlots);
+            if (mouse.leftButton.wasReleasedThisFrame)
+            {
+                if (ContainsPointer(pressedSlot, position)) pauseMenu.InspectFromHud(pressedSlot.CurrentData);
+                pressedSlot = null;
+            }
+        }
+
+        private AbilityHudSlotUI FindSlotAt(Vector2 position, List<AbilityHudSlotUI> slots)
+        {
+            foreach (var slot in slots)
+                if (ContainsPointer(slot, position)) return slot;
+            return null;
+        }
+
+        private bool ContainsPointer(AbilityHudSlotUI slot, Vector2 position)
+        {
+            if (slot == null || slot.CurrentData == null || !slot.isActiveAndEnabled) return false;
+            if (canvas == null) canvas = GetComponentInParent<Canvas>();
+            Camera camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            return RectTransformUtility.RectangleContainsScreenPoint((RectTransform)slot.transform, position, camera);
         }
 
         public void ApplyLayoutMode(LayoutMode mode)

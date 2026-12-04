@@ -9,6 +9,10 @@ namespace ProjectB.Abilities
 {
     public class PoisonFlaskAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.35f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentFlaskCount, EffectivePuddleRadius);
+
         private PoisonFlaskAbilityData FlaskData => Data as PoisonFlaskAbilityData;
 
         private float currentDamage;
@@ -167,7 +171,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 ThrowFlasks();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.35f);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

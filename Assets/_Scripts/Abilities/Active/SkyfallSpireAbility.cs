@@ -13,6 +13,10 @@ namespace ProjectB.Abilities
     /// </summary>
     public class SkyfallSpireAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 1.2f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentStrikeCount, EffectiveStrikeRadius);
+
         public const int MAX_CONCURRENT_STRIKES = 6;
         private const int MAX_CANDIDATES = 64;
 
@@ -124,7 +128,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 int launched = Fire();
-                nextFireTime = Time.time + (launched > 0 ? GetEffectiveCooldown(currentCooldown, 1.2f) : 0.3f);
+                nextFireTime = Time.time + (launched > 0 ? FireInterval : 0.3f);
             }
         }
 

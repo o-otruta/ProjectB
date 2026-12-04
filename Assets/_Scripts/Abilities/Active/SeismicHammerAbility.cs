@@ -7,6 +7,10 @@ namespace ProjectB.Abilities
 {
     public class SeismicHammerAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.8f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, radius: EffectiveRadius);
+
         private SeismicHammerAbilityData HammerData => Data as SeismicHammerAbilityData;
 
         private const float WAVE_ANIM_DURATION = 0.28f;
@@ -139,7 +143,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 TriggerSlam();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.8f);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

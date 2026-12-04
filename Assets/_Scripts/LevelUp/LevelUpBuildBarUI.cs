@@ -19,6 +19,7 @@ namespace ProjectB.LevelUp
 
         private readonly List<AbilityHudSlotUI> activeSlots = new List<AbilityHudSlotUI>(HeroAbilities.MAX_ACTIVE_SLOTS);
         private readonly List<AbilityHudSlotUI> passiveSlots = new List<AbilityHudSlotUI>(HeroAbilities.MAX_PASSIVE_SLOTS);
+        internal System.Action<AbilityHudSlotUI> InspectSlot { get; set; }
 
         public int VisibleActiveSlots { get; private set; }
         public int VisiblePassiveSlots { get; private set; }
@@ -72,6 +73,7 @@ namespace ProjectB.LevelUp
             while (pool.Count <= index)
             {
                 AbilityHudSlotUI slot = Instantiate(slotPrefab, container);
+                if (InspectSlot != null) slot.SetInspectHandler(InspectSlot);
                 if (slot.transform is RectTransform rt) rt.sizeDelta = new Vector2(slotSize, slotSize);
                 pool.Add(slot);
             }

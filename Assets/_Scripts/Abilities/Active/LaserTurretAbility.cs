@@ -7,6 +7,10 @@ namespace ProjectB.Abilities
 {
     public class LaserTurretAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.5f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(currentDps, FireInterval, radius: currentSearchRadius, isDamagePerSecond: true, isRange: true);
+
         private const int MAX_FENCE_LINKS = 12;
         private const float FENCE_MAX_RANGE = 12f;
         private const float FENCE_TICK_INTERVAL = 0.25f;
@@ -172,7 +176,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 SpawnTurret();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.5f);
+                nextFireTime = Time.time + FireInterval;
             }
 
             if (HasSynergy(SynergyIds.OverchargedGrid))

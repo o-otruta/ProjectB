@@ -6,6 +6,10 @@ namespace ProjectB.Abilities
 {
     public class IceAuraAbility : ActiveAbility
     {
+        private float TickInterval => GetEffectiveCooldown(IceData.tickRate, 0.15f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), TickInterval, radius: EffectiveRadius, isTickInterval: true);
+
         public const float VISUAL_Y_OFFSET = 0.03f;
         private const float PULSE_DURATION = 0.32f;
         private static readonly int PulsePropertyId = Shader.PropertyToID("_Pulse");
@@ -246,7 +250,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextTickTime)
             {
                 ApplyAuraTick();
-                nextTickTime = Time.time + GetEffectiveCooldown(IceData.tickRate, 0.15f);
+                nextTickTime = Time.time + TickInterval;
             }
         }
 

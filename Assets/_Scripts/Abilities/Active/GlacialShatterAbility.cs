@@ -13,6 +13,10 @@ namespace ProjectB.Abilities
     /// </summary>
     public class GlacialShatterAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 1.0f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, radius: EffectiveRadius);
+
         public const int MAX_TRACKED = 64;
         private const int MAX_SHATTER_VFX_PER_WAVE = 8;
         private const float WAVE_ANIM_DURATION = 0.35f;
@@ -90,7 +94,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 TriggerFreezeWave();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 1.0f);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

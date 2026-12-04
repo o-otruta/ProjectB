@@ -8,6 +8,10 @@ namespace ProjectB.Abilities
 {
     public class OrbitalCompanionAbility : ActiveAbility
     {
+        private float TickInterval => GetEffectiveCooldown(tickRate, 0.15f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), TickInterval, currentCount, HitRadius, isTickInterval: true);
+
         private const float SCAN_INTERVAL = 0.08f;
         private const float BLADE_STORM_INTERVAL = 2.8f;
 
@@ -366,7 +370,7 @@ namespace ProjectB.Abilities
         {
             float hitRadius = HitRadius;
             float currentTime = Time.time;
-            float effectiveTick = GetEffectiveCooldown(tickRate, 0.15f);
+            float effectiveTick = TickInterval;
 
             foreach (var inst in instances)
             {

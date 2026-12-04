@@ -9,6 +9,10 @@ namespace ProjectB.Abilities
 {
     public class ChainLightningAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.25f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentBounceCount, currentBounceRadius, isBounceCount: true);
+
         private const float THUNDERSTORM_DEEP_SLOW_FACTOR = 0.10f;
         private const float THUNDERSTORM_DEEP_SLOW_DURATION = 0.65f;
         private const float THUNDERSTORM_ARC_RADIUS = 4.2f;
@@ -178,7 +182,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 TriggerChainCast();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.25f);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

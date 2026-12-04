@@ -9,6 +9,10 @@ namespace ProjectB.Abilities
 {
     public class MiniDragonAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.3f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDragonCount, currentSearchRadius, isRange: true);
+
         private MiniDragonAbilityData DragonData => Data as MiniDragonAbilityData;
 
         private readonly List<DragonFollower> followers = new List<DragonFollower>();
@@ -262,7 +266,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime)
             {
                 FireAllDragons();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.3f);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

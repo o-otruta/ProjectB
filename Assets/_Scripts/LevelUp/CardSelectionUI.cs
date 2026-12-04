@@ -56,6 +56,8 @@ namespace ProjectB.LevelUp
         private System.Func<float> unscaledTimeProvider;
         private System.Func<bool> cachedIsInputLockedCheck;
         private System.Action<InputMode> cachedInputModeHandler;
+        private AbilityCardPopup abilityCard;
+        private bool IsAbilityCardOpen => abilityCard != null && abilityCard.IsOpen;
         private readonly char[] levelBuffer = new char[16];
 
         private int freeRerollsAvailable;
@@ -177,7 +179,8 @@ namespace ProjectB.LevelUp
             else if (IsActive && !IsInputLocked && UnityEngine.EventSystems.EventSystem.current != null &&
                      UnityEngine.EventSystems.EventSystem.current.currentSelectedGameObject == null)
             {
-                FocusFirstCard();
+                if (IsAbilityCardOpen) abilityCard.FocusClose();
+                else FocusFirstCard();
             }
         }
 
@@ -187,7 +190,11 @@ namespace ProjectB.LevelUp
 
             if (IsActive && !IsInputLocked && onCardSelectedCallback != null && gameInput != null)
             {
-                if (gameInput.WasCardPressedThisFrame(0)) TrySelectSlotByIndex(0);
+                if (IsAbilityCardOpen)
+                {
+                    if (gameInput.WasCancelPressedThisFrame() || gameInput.WasPausePressedThisFrame()) abilityCard.Hide();
+                }
+                else if (gameInput.WasCardPressedThisFrame(0)) TrySelectSlotByIndex(0);
                 else if (gameInput.WasCardPressedThisFrame(1)) TrySelectSlotByIndex(1);
                 else if (gameInput.WasCardPressedThisFrame(2)) TrySelectSlotByIndex(2);
                 else if (gameInput.WasRerollPressedThisFrame() && CanRerollCurrentOffer) OnRerollClicked();
@@ -239,7 +246,11 @@ namespace ProjectB.LevelUp
             RefreshSlots();
             RefreshRerollButton();
             RefreshHeader();
-            if (buildBar != null) buildBar.Refresh(heroAbilities);
+            if (buildBar != null)
+            {
+                buildBar.InspectSlot ??= InspectBuildSlot;
+                buildBar.Refresh(heroAbilities);
+            }
 
             if (selectionPanel != null)
                 selectionPanel.SetActive(true);
@@ -323,7 +334,7 @@ namespace ProjectB.LevelUp
 
         public bool TrySelectSlotByIndex(int slotIndex)
         {
-            if (IsInputLocked || !IsActive || onCardSelectedCallback == null || cardSlots == null || currentCards == null) return false;
+            if (IsAbilityCardOpen || IsInputLocked || !IsActive || onCardSelectedCallback == null || cardSlots == null || currentCards == null) return false;
             if (slotIndex < 0 || slotIndex >= cardSlots.Length || slotIndex >= currentCards.Count) return false;
 
             CardUI slot = cardSlots[slotIndex];
@@ -344,6 +355,13 @@ namespace ProjectB.LevelUp
         }
 
         private bool IsInputLockedCheck() => IsInputLocked;
+
+        private void InspectBuildSlot(AbilityHudSlotUI slot)
+        {
+            if (IsInputLocked || !IsActive || onCardSelectedCallback == null) return;
+            if (abilityCard == null) abilityCard = AbilityCardPopup.Create(selectionPanel.transform);
+            abilityCard.Show(slot.CurrentData, heroAbilities, slot.InspectButton);
+        }
 
         private float GetUnscaledTime() => unscaledTimeProvider != null ? unscaledTimeProvider() : Time.unscaledTime;
 
@@ -407,6 +425,7 @@ namespace ProjectB.LevelUp
 
         public void Hide()
         {
+            abilityCard?.Hide(restoreFocus: false);
             isAnimatingCards = false;
             pendingInitialFocus = false;
             inputUnlockTime = 0f;

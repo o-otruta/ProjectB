@@ -2,10 +2,13 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using ProjectB.Abilities;
 using ProjectB.LevelUp;
 using ProjectB.UI;
 
@@ -193,6 +196,48 @@ namespace ProjectB.Tests.EditMode
             var go = Track(new GameObject("BuildBar", typeof(RectTransform), typeof(LevelUpBuildBarUI)));
             go.GetComponent<LevelUpBuildBarUI>().Refresh(null);
             Assert.IsFalse(go.activeSelf);
+        }
+
+        [Test]
+        public void PauseBuildSlot_ClickOpensMatchingAbility_AndBackClosesCardFirst()
+        {
+            var root = Track(new GameObject("Pause UI", typeof(RectTransform), typeof(PauseMenuUI)));
+            var ui = root.GetComponent<PauseMenuUI>();
+            var panel = new GameObject("Panel", typeof(RectTransform));
+            panel.transform.SetParent(root.transform, false);
+            var build = new GameObject("Build", typeof(RectTransform));
+            build.transform.SetParent(panel.transform, false);
+            var slotPrefab = AssetDatabase.LoadAssetAtPath<AbilityHudSlotUI>("Assets/_Prefabs/UI/AbilityHudSlot.prefab");
+            SetPrivate(ui, "pausePanel", panel);
+            SetPrivate(ui, "buildContainer", build.transform);
+            SetPrivate(ui, "buildSlotPrefab", slotPrefab);
+
+            var hero = Track(new GameObject("Hero")).AddComponent<HeroAbilities>();
+            var armor = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
+            armor.id = "test_armor";
+            armor.abilityName = "Armor";
+            armor.effectType = PassiveEffectType.ArmorFlat;
+            var area = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
+            area.id = "test_area";
+            area.abilityName = "Area";
+            area.effectType = PassiveEffectType.AreaPercent;
+            Assert.IsTrue(hero.AddAbility(armor));
+            Assert.IsTrue(hero.AddAbility(area));
+
+            ui.Construct(null, heroAbilities: hero);
+            ui.OnPauseClicked();
+            var slots = build.GetComponentsInChildren<AbilityHudSlotUI>();
+            slots[1].InspectButton.OnPointerClick(new PointerEventData(EventSystem.current)
+            {
+                button = PointerEventData.InputButton.Left
+            });
+            var popup = panel.GetComponentInChildren<AbilityCardPopup>();
+            Assert.IsNotNull(popup);
+            Assert.AreSame(area, popup.CurrentData);
+
+            ui.HandlePauseOrBackInput();
+            Assert.IsFalse(popup.IsOpen);
+            Assert.IsTrue(ui.IsPanelOpen);
         }
     }
 }

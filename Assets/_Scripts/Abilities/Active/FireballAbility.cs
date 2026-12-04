@@ -5,6 +5,8 @@ namespace ProjectB.Abilities
     public class FireballAbility : ProjectileAbilityBase<FireballAbilityData>
     {
         private float currentExplosionRadius;
+        protected override float ReadoutRadius => ScaleArea(currentExplosionRadius);
+        protected override bool ReadoutRadiusIsRange => false;
 
         protected override void LoadBaseStats()
         {
@@ -74,7 +76,7 @@ namespace ProjectB.Abilities
                 p.InitializeFireball(
                     GetScaledDamage(currentDamage),
                     currentSpeed,
-                    ScaleArea(currentExplosionRadius),
+                    ReadoutRadius,
                     chosenTarget,
                     ProjectileData.targetLayer,
                     projectilePool,

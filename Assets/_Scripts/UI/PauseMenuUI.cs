@@ -59,6 +59,7 @@ namespace ProjectB.UI
         private InputModeService inputModeService;
         private Action<InputMode> cachedInputModeHandler;
         private Action cachedSettingsClosedHandler;
+        private AbilityCardPopup abilityCard;
         private bool isSubscribedToGameOver;
         private bool isSubscribedToPause;
         private readonly List<AbilityHudSlotUI> buildSlots = new List<AbilityHudSlotUI>(12);
@@ -183,7 +184,11 @@ namespace ProjectB.UI
 
         public void HandlePauseOrBackInput()
         {
-            if (settingsPopup != null && settingsPopup.IsOpen)
+            if (abilityCard != null && abilityCard.IsOpen)
+            {
+                abilityCard.Hide();
+            }
+            else if (settingsPopup != null && settingsPopup.IsOpen)
             {
                 settingsPopup.Hide();
             }
@@ -232,7 +237,11 @@ namespace ProjectB.UI
         private void RestorePauseFocus()
         {
             if (!IsPanelOpen) return;
-            if (IsQuitConfirmOpen)
+            if (abilityCard != null && abilityCard.IsOpen)
+            {
+                abilityCard.FocusClose();
+            }
+            else if (IsQuitConfirmOpen)
             {
                 UiFocusHelper.SetFirstSelected(cancelQuitButton, inputModeService);
             }
@@ -253,6 +262,24 @@ namespace ProjectB.UI
 
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
             ShowPausePanel();
+        }
+
+        internal bool CanInspectFromHud => gameManager != null && gameManager.CanPause;
+
+        internal void InspectFromHud(AbilityData data)
+        {
+            if (!CanInspectFromHud) return;
+            OnPauseClicked();
+            ShowAbilityCard(data, resumeButton);
+        }
+
+        private void InspectSlot(AbilityHudSlotUI slot) => ShowAbilityCard(slot.CurrentData, slot.InspectButton);
+
+        private void ShowAbilityCard(AbilityData data, Selectable source)
+        {
+            if (!IsPanelOpen) return;
+            if (abilityCard == null) abilityCard = AbilityCardPopup.Create(pausePanel.transform);
+            abilityCard.Show(data, heroAbilities, source);
         }
 
         public void OnResumeClicked()
@@ -297,6 +324,7 @@ namespace ProjectB.UI
 
         private void HidePausePanel()
         {
+            abilityCard?.Hide(restoreFocus: false);
             if (settingsPopup != null && settingsPopup.IsOpen) settingsPopup.Hide();
             if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
             if (pausePanel != null)
@@ -431,7 +459,9 @@ namespace ProjectB.UI
         {
             while (buildSlots.Count <= index)
             {
-                buildSlots.Add(Instantiate(buildSlotPrefab, buildContainer));
+                var slot = Instantiate(buildSlotPrefab, buildContainer);
+                slot.SetInspectHandler(InspectSlot);
+                buildSlots.Add(slot);
             }
             return buildSlots[index];
         }
@@ -475,6 +505,7 @@ namespace ProjectB.UI
 
         private void HandleGameOver(int _, int __)
         {
+            abilityCard?.Hide(restoreFocus: false);
             if (settingsPopup != null && settingsPopup.IsOpen) settingsPopup.Hide();
             if (quitConfirmPanel != null)
             {

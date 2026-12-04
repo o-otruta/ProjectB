@@ -13,6 +13,10 @@ namespace ProjectB.Abilities
     /// </summary>
     public class BuzzsawChakramAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.35f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDiscCount, HitRadius);
+
         private const float MAX_DISC_SPEED = 32f;
 
         private BuzzsawChakramAbilityData ChakramData => Data as BuzzsawChakramAbilityData;
@@ -135,7 +139,7 @@ namespace ProjectB.Abilities
             {
                 if (Fire() > 0)
                 {
-                    nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 0.35f);
+                    nextFireTime = Time.time + FireInterval;
                 }
                 else
                 {

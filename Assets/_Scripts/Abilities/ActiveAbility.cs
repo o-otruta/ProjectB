@@ -30,6 +30,7 @@ namespace ProjectB.Abilities
         public float OverdriveSizeMultiplier { get; private set; } = 1f;
         public float VisualScaleMultiplier => VisualConfig.EvaluateScale(OverdriveSizeMultiplier);
         public float OverdriveDamageMultiplier { get; private set; } = 1f;
+        public virtual AbilityReadout Readout => default;
 
         public static int CalculateOverdriveTier(int level)
         {

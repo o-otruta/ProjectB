@@ -12,6 +12,10 @@ namespace ProjectB.Abilities
     /// </summary>
     public class ShadowDecoyAbility : ActiveAbility
     {
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, 2f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDecoyCount, ScaleArea(currentExplosionRadius));
+
         public const int MAX_DECOYS = 4;
 
         private ShadowDecoyAbilityData DecoyData => Data as ShadowDecoyAbilityData;
@@ -136,7 +140,7 @@ namespace ProjectB.Abilities
             if (Time.time >= nextFireTime && ActiveDecoyCount == 0)
             {
                 Deploy();
-                nextFireTime = Time.time + GetEffectiveCooldown(currentCooldown, 2f);
+                nextFireTime = Time.time + FireInterval;
             }
         }
 

@@ -8,6 +8,10 @@ namespace ProjectB.Abilities
 {
     public class GuardianShieldAbility : ActiveAbility
     {
+        private float TickInterval => GetEffectiveCooldown(ShieldData.hitCooldownPerEnemy, 0.15f);
+        public override AbilityReadout Readout =>
+            new AbilityReadout(GetScaledDamage(currentDamage), TickInterval, currentCount, HitRadius, isTickInterval: true);
+
         private GuardianShieldAbilityData ShieldData => Data as GuardianShieldAbilityData;
 
         private const float SCAN_INTERVAL = 0.08f;
@@ -213,7 +217,7 @@ namespace ProjectB.Abilities
             if (ShieldData == null) return;
 
             float hitRadius = HitRadius;
-            float cooldown = GetEffectiveCooldown(ShieldData.hitCooldownPerEnemy, 0.15f);
+            float cooldown = TickInterval;
             float now = Time.time;
             bool hasAegisPhalanx = HasSynergy(SynergyIds.AegisPhalanx);
 
