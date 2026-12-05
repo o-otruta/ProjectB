@@ -62,10 +62,13 @@ namespace ProjectB.Visuals
             return material;
         }
 
+        /// <summary>DEV graphics toggle (GraphicsDebugToggles): skip the pass to measure its GPU cost.</summary>
+        public static bool DebugDisabled;
+
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             Camera camera = renderingData.cameraData.camera;
-            if (pass != null && camera.cameraType == CameraType.Game && camera.TryGetComponent<CameraController>(out _))
+            if (pass != null && !DebugDisabled && camera.cameraType == CameraType.Game && camera.TryGetComponent<CameraController>(out _))
                 renderer.EnqueuePass(pass);
         }
 

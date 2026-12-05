@@ -57,6 +57,26 @@ mergeInto(LibraryManager.library, {
         } catch (err) {}
     },
 
+    // DEV graphics toggle: canvas backbuffer = CSS size x Module.devicePixelRatio (read by the player every frame).
+    // ratio <= 0 restores the template default (min(window DPR, 2)).
+    ProjectB_SetDevicePixelRatio: function(ratio) {
+        try {
+            Module.devicePixelRatio = ratio > 0 ? ratio : Math.min(window.devicePixelRatio || 1, 2);
+        } catch (err) {}
+    },
+
+    ProjectB_GetDevicePixelRatio: function() {
+        try {
+            return Module.devicePixelRatio || window.devicePixelRatio || 1;
+        } catch (err) {
+            return 1;
+        }
+    },
+
+    ProjectB_GetWindowDevicePixelRatio: function() {
+        return window.devicePixelRatio || 1;
+    },
+
     ProjectB_FlushStorage: function() {
         try {
             if (typeof FS !== "undefined" && FS.syncfs) {

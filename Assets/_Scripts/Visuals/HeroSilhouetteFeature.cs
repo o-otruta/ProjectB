@@ -28,10 +28,13 @@ namespace ProjectB.Visuals
             pass = new SilhouettePass(material, 1 << heroLayer);
         }
 
+        /// <summary>DEV graphics toggle (GraphicsDebugToggles): skip the pass to measure its GPU cost.</summary>
+        public static bool DebugDisabled;
+
         public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
         {
             Camera camera = renderingData.cameraData.camera;
-            if (pass != null && encounterConfig.silhouetteColor.a > 0f &&
+            if (pass != null && !DebugDisabled && encounterConfig.silhouetteColor.a > 0f &&
                 camera.cameraType == CameraType.Game && camera.TryGetComponent<CameraController>(out _))
                 renderer.EnqueuePass(pass);
         }

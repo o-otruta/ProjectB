@@ -119,6 +119,15 @@ namespace ProjectB.UI
         private TextMeshProUGUI lightingLabel;
         private TextMeshProUGUI damageNumbersLabel;
 
+        // Graphics panel: GPU-cost bisection switches (mobile Web perf).
+        private readonly ProjectB.Visuals.GraphicsDebugToggles graphicsToggles = new ProjectB.Visuals.GraphicsDebugToggles();
+        private GameObject graphicsPanel;
+        private TextMeshProUGUI graphicsStatusLabel;
+        private readonly List<(TextMeshProUGUI label, Func<string> text)> graphicsButtonLabels = new List<(TextMeshProUGUI, Func<string>)>();
+        private int fpsFrames;
+        private float fpsWindowStart;
+        private float fpsValue;
+
         private float timeSpeedScale = 1f;
         private float nextInfoRefreshTime;
         private TextMeshProUGUI telemetryLabel;
@@ -135,9 +144,23 @@ namespace ProjectB.UI
                 ToggleMenu();
             }
 
+            fpsFrames++;
+            float fpsElapsed = Time.unscaledTime - fpsWindowStart;
+            if (fpsElapsed >= 0.5f)
+            {
+                fpsValue = fpsFrames / fpsElapsed;
+                fpsFrames = 0;
+                fpsWindowStart = Time.unscaledTime;
+            }
+
             if (Time.unscaledTime >= nextInfoRefreshTime)
             {
-                if (menuPanel != null && menuPanel.activeSelf)
+                if (graphicsPanel != null && graphicsPanel.activeSelf)
+                {
+                    nextInfoRefreshTime = Time.unscaledTime + 0.25f;
+                    RefreshGraphicsPanel();
+                }
+                else if (menuPanel != null && menuPanel.activeSelf)
                 {
                     nextInfoRefreshTime = Time.unscaledTime + 0.2f;
                     RefreshInfoHeader();
@@ -152,6 +175,7 @@ namespace ProjectB.UI
 
         private void OnDestroy()
         {
+            graphicsToggles.RestoreAll();
             if (Mathf.Abs(timeSpeedScale - 1f) > 0.01f && gameManager != null && gameManager.CurrentState == GameState.Playing)
             {
                 gameManager.SetGameplaySpeed(1f);
@@ -168,6 +192,11 @@ namespace ProjectB.UI
             if (enemyPickerPanel != null && enemyPickerPanel.activeSelf)
             {
                 enemyPickerPanel.SetActive(false);
+                return;
+            }
+            if (graphicsPanel != null && graphicsPanel.activeSelf)
+            {
+                graphicsPanel.SetActive(false);
                 return;
             }
 
@@ -195,6 +224,7 @@ namespace ProjectB.UI
         {
             if (abilityPickerPanel != null) abilityPickerPanel.SetActive(false);
             if (enemyPickerPanel != null) enemyPickerPanel.SetActive(false);
+            if (graphicsPanel != null) graphicsPanel.SetActive(false);
             if (menuPanel != null)
             {
                 menuPanel.SetActive(true);
@@ -543,6 +573,7 @@ namespace ProjectB.UI
             var abilityRow = CreateRow(menuPanel.transform, 72f, 14f);
             AddFlexButton(abilityRow.transform, "Grant Abilities...", new Color(0.76f, 0.42f, 0.14f, 1f), OpenAbilityPicker);
             AddFlexButton(abilityRow.transform, "Spawn Mobs...", new Color(0.62f, 0.2f, 0.32f, 1f), OpenEnemyPicker);
+            AddFlexButton(abilityRow.transform, "Graphics...", new Color(0.2f, 0.46f, 0.4f, 1f), OpenGraphicsPanel);
 
             var arenaRow = CreateRow(menuPanel.transform, 72f, 12f);
             AddFlexButton(arenaRow.transform, "Spawn Barrel", new Color(0.78f, 0.24f, 0.18f, 1f), () =>
@@ -609,6 +640,105 @@ namespace ProjectB.UI
 
             BuildAbilityPickerPanel();
             BuildEnemyPickerPanel();
+            BuildGraphicsPanel();
+        }
+
+        private void OpenGraphicsPanel()
+        {
+            if (menuPanel != null) menuPanel.SetActive(false);
+            if (graphicsPanel == null) return;
+            graphicsPanel.SetActive(true);
+            RefreshGraphicsPanel();
+        }
+
+        /// <summary>Graphics switches for measuring GPU cost on a device (Chrome remote DevTools + this FPS line).</summary>
+        private void BuildGraphicsPanel()
+        {
+            graphicsPanel = new GameObject("GraphicsPanel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));
+            graphicsPanel.transform.SetParent(transform, false);
+            var panelRt = graphicsPanel.GetComponent<RectTransform>();
+            panelRt.anchorMin = new Vector2(0.5f, 0.5f);
+            panelRt.anchorMax = new Vector2(0.5f, 0.5f);
+            panelRt.pivot = new Vector2(0.5f, 0.5f);
+            panelRt.anchoredPosition = new Vector2(0f, 50f);
+            panelRt.sizeDelta = new Vector2(760f, 760f);
+            graphicsPanel.GetComponent<Image>().color = new Color(0.05f, 0.06f, 0.09f, 0.93f);
+
+            var vlg = graphicsPanel.GetComponent<VerticalLayoutGroup>();
+            vlg.padding = new RectOffset(24, 24, 20, 20);
+            vlg.spacing = 14f;
+            vlg.childControlWidth = true;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
+
+            var headerRow = CreateRow(graphicsPanel.transform, 58f, 12f);
+            var titleTmp = CreateLabel(headerRow.transform, "GRAPHICS (perf)", 32, Color.yellow, TextAlignmentOptions.MidlineLeft);
+            titleTmp.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            var backBtn = CreateButton(headerRow.transform, "BackBtn", "Back", new Color(0.26f, 0.28f, 0.36f, 1f), 26, BackToCheatMenu);
+            var backLe = backBtn.gameObject.AddComponent<LayoutElement>();
+            backLe.preferredWidth = 120f;
+            backLe.minWidth = 120f;
+            var closeBtn = CreateButton(headerRow.transform, "CloseBtn", "X", new Color(0.75f, 0.18f, 0.18f, 1f), 28, ToggleMenu);
+            var closeLe = closeBtn.gameObject.AddComponent<LayoutElement>();
+            closeLe.preferredWidth = 70f;
+            closeLe.minWidth = 70f;
+
+            graphicsStatusLabel = CreateLabel(graphicsPanel.transform, "", 24, new Color(0.6f, 0.9f, 1f, 1f), TextAlignmentOptions.Center);
+            graphicsStatusLabel.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, 72f);
+
+            graphicsButtonLabels.Clear();
+            var t = graphicsToggles;
+            var row1 = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddGraphicsButton(row1.transform, () => t.PixelRatioLabel, t.CyclePixelRatio);
+            AddGraphicsButton(row1.transform, () => t.RenderScaleLabel, t.CycleRenderScale);
+            var row2 = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddGraphicsButton(row2.transform, () => t.FloorModeLabel, t.CycleFloorMode);
+            AddGraphicsButton(row2.transform, () => t.FloorQueueLabel, t.ToggleFloorQueue);
+            var row3 = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddGraphicsButton(row3.transform, () => t.ShadowsLabel, t.ToggleShadows);
+            AddGraphicsButton(row3.transform, () => t.DecorLabel, t.ToggleDecor);
+            var row4 = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddGraphicsButton(row4.transform, () => t.PostLabel, t.TogglePost);
+            AddGraphicsButton(row4.transform, () => t.HdrLabel, t.ToggleHdr);
+            var row5 = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddGraphicsButton(row5.transform, () => t.OutlineLabel, t.ToggleOutline);
+            AddGraphicsButton(row5.transform, () => t.SilhouetteLabel, t.ToggleSilhouette);
+
+            var resetRow = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddFlexButton(resetRow.transform, "Reset all", new Color(0.55f, 0.3f, 0.16f, 1f), () =>
+            {
+                graphicsToggles.RestoreAll();
+                RefreshGraphicsPanel();
+            });
+
+            graphicsPanel.SetActive(false);
+        }
+
+        private void AddGraphicsButton(Transform row, Func<string> text, Action onClick)
+        {
+            var button = AddFlexButton(row, text(), new Color(0.26f, 0.28f, 0.36f, 1f), null);
+            var label = button.GetComponentInChildren<TextMeshProUGUI>();
+            graphicsButtonLabels.Add((label, text));
+            button.onClick.AddListener(() =>
+            {
+                onClick();
+                RefreshGraphicsPanel();
+            });
+        }
+
+        private void RefreshGraphicsPanel()
+        {
+            if (graphicsStatusLabel != null)
+            {
+                int mobs = waveManager != null ? waveManager.EnemiesAlive : 0;
+                graphicsStatusLabel.text = $"{fpsValue:0} fps | Mobs:{mobs}\n{graphicsToggles.StatusLine}";
+            }
+            for (int i = 0; i < graphicsButtonLabels.Count; i++)
+            {
+                var entry = graphicsButtonLabels[i];
+                if (entry.label != null) entry.label.text = entry.text();
+            }
         }
 
         /// <summary>Cycles the landscape FOV override: config → 50° → 44° → 40° (Sprint 19, D2).</summary>
