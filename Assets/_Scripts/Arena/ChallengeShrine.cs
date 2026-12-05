@@ -7,6 +7,7 @@ using ProjectB.Data.Enemies;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Player;
+using ProjectB.Visuals;
 
 namespace ProjectB.Arena
 {
@@ -20,10 +21,15 @@ namespace ProjectB.Arena
     /// <summary>
     /// Challenge Shrine spawned once per arena: stepping inside summons a ring of 6 elite enemies.
     /// Clearing all summoned elites awards +100 coins and a guaranteed Level Up.
+    /// Visuals (v2): stone dais with rune obelisks; the runes, the floating crystal and its orbiting shards glow in the
+    /// state colour (idle arcane violet, active danger red, completed gold that settles to a dim "spent" glow), together
+    /// with a soft beacon beam, a light pool (<see cref="ArenaLightSource"/>) and a GroundFX disk on the trigger radius.
     /// </summary>
     public class ChallengeShrine : MonoBehaviour
     {
         private static readonly int BaseColorPropertyId = Shader.PropertyToID("_BaseColor");
+        private static readonly int EmissionColorPropertyId = Shader.PropertyToID("_EmissionColor");
+        private static readonly int BeamColorPropertyId = Shader.PropertyToID("_Color");
 
         [Header("Challenge Settings")]
         [SerializeField] private float activationRadius = 2.6f;
@@ -34,11 +40,34 @@ namespace ProjectB.Arena
 
         [Header("Visuals")]
         [SerializeField] private Transform visualRoot;
+        [Tooltip("Shards orbiting the crystal; spins around Y, faster while the challenge is active.")]
         [SerializeField] private Transform runeRingVisual;
+        [Tooltip("Floating crystal above the pedestal; bobs and spins, settles onto the pedestal once cleared.")]
+        [SerializeField] private Transform crystalVisual;
+        [Tooltip("Renderers of the glowing parts (runes, crystal, shards), tinted per state via _BaseColor / _EmissionColor.")]
+        [SerializeField] private Renderer[] glowRenderers = Array.Empty<Renderer>();
         [SerializeField] private GameObject beaconBeam;
-        [SerializeField] private Color idleRingColor = new Color(0.68f, 0.25f, 0.96f, 0.68f);
-        [SerializeField] private Color activeRingColor = new Color(1f, 0.22f, 0.22f, 0.85f);
-        [SerializeField] private Color completedRingColor = new Color(1f, 0.84f, 0.22f, 0.55f);
+        [SerializeField] private ArenaLightSource glowLight;
+
+        [Header("State Colours")]
+        [SerializeField, ColorUsage(false)] private Color idleGlowColor = new Color(0.55f, 0.28f, 1f);
+        [SerializeField, ColorUsage(false)] private Color activeGlowColor = new Color(1f, 0.2f, 0.24f);
+        [SerializeField, ColorUsage(false)] private Color completedGlowColor = new Color(1f, 0.78f, 0.32f);
+
+        [Header("Glow")]
+        [SerializeField, Min(0f)] private float glowEmission = 1.0f;
+        [Tooltip("Emission of the cleared shrine after the gold flash.")]
+        [SerializeField, Min(0f)] private float spentEmission = 0.22f;
+        [SerializeField, Min(0.1f)] private float completedFlashDuration = 1.8f;
+        [SerializeField, Range(0f, 2f)] private float beamIntensity = 0.55f;
+        [SerializeField, Min(0f)] private float lightIntensity = 1.0f;
+
+        [Header("Motion")]
+        [SerializeField, Min(0f)] private float crystalBobHeight = 0.12f;
+        [SerializeField, Min(0f)] private float crystalBobSpeed = 1.7f;
+        [SerializeField] private float crystalSpinSpeed = 30f;
+        [Tooltip("How far the crystal sinks once the shrine is cleared, metres.")]
+        [SerializeField, Min(0f)] private float crystalRestDrop = 0.32f;
 
         private readonly List<EnemyBase> trackedElites = new List<EnemyBase>(8);
 
@@ -50,10 +79,16 @@ namespace ProjectB.Arena
         private GameEventBus eventBus;
         private Func<Vector3, EliteArchetype, EnemyBase> customEliteSpawner;
 
-        private MeshRenderer[] runeRingRenderers;
         private MaterialPropertyBlock propBlock;
         private int totalSpawned;
         private float nextValidationTime;
+        private GroundFxSystem groundFx;
+        private int groundFxHandle;
+        private Vector3 crystalRestPosition;
+        private bool crystalPositionCached;
+        private float stateStartTime;
+        private float crystalSpin;
+        private Renderer beamRenderer;
 
         public ShrineState State { get; private set; } = ShrineState.Idle;
         public int SpawnedEliteCount => totalSpawned;
@@ -79,36 +114,45 @@ namespace ProjectB.Arena
 
             ClearTrackedElites();
             totalSpawned = 0;
-            State = ShrineState.Idle;
+            EnterState(ShrineState.Idle);
 
             if (beaconBeam != null)
             {
                 beaconBeam.SetActive(true);
             }
 
-            ApplyRingColor(idleRingColor);
+            ApplyVisuals(0f);
+        }
+
+        /// <summary>Shows the trigger radius as a GroundFX disk in the state colour (optional; no-op without the system).</summary>
+        public void SetGroundFx(GroundFxSystem system)
+        {
+            ReleaseGroundFx();
+            groundFx = system;
+            if (groundFx == null || State == ShrineState.Completed) return;
+            groundFxHandle = groundFx.Spawn(new GroundFxRequest(transform, transform.position, activationRadius,
+                StatePalette(State), GroundFxMotion.Field));
         }
 
         private void Awake()
         {
-            CacheRingRenderers();
-            ApplyRingColor(idleRingColor);
+            CacheCrystalRest();
+            ApplyVisuals(0f);
         }
 
         private void OnDestroy()
         {
             ClearTrackedElites();
+            ReleaseGroundFx();
         }
 
         private void Update()
         {
-            if (Time.deltaTime <= 0f) return;
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
 
-            if (runeRingVisual != null)
-            {
-                float spinSpeed = State == ShrineState.Active ? 95f : 28f;
-                runeRingVisual.Rotate(0f, spinSpeed * Time.deltaTime, 0f, Space.Self);
-            }
+            AnimateParts(dt);
+            ApplyVisuals(Time.time - stateStartTime);
 
             if (State == ShrineState.Idle)
             {
@@ -177,9 +221,8 @@ namespace ProjectB.Arena
             }
 
             totalSpawned = trackedElites.Count;
-            State = ShrineState.Active;
+            EnterState(ShrineState.Active);
             nextValidationTime = Time.time + 0.25f;
-            ApplyRingColor(activeRingColor);
 
             eventBus?.Publish(new ChallengeShrineEvent(
                 ShrineEventType.Started,
@@ -252,9 +295,8 @@ namespace ProjectB.Arena
         private void CompleteChallenge()
         {
             if (State == ShrineState.Completed) return;
-            State = ShrineState.Completed;
+            EnterState(ShrineState.Completed);
 
-            ApplyRingColor(completedRingColor);
             if (beaconBeam != null)
             {
                 beaconBeam.SetActive(false);
@@ -301,27 +343,133 @@ namespace ProjectB.Arena
             trackedElites.Clear();
         }
 
-        private void CacheRingRenderers()
+        private void EnterState(ShrineState state)
         {
-            if (runeRingVisual != null && runeRingRenderers == null)
+            State = state;
+            stateStartTime = Time.time;
+            if (groundFxHandle != 0) groundFx?.SetPalette(groundFxHandle, StatePalette(state));
+            ApplyVisuals(0f);
+        }
+
+        private static GroundFxPalette StatePalette(ShrineState state) => state switch
+        {
+            ShrineState.Active => GroundFxPalette.Danger,
+            ShrineState.Completed => GroundFxPalette.Gold,
+            _ => GroundFxPalette.Arcane
+        };
+
+        private void ReleaseGroundFx()
+        {
+            if (groundFxHandle != 0) groundFx?.Release(ref groundFxHandle);
+            groundFxHandle = 0;
+        }
+
+        private void CacheCrystalRest()
+        {
+            if (crystalPositionCached || crystalVisual == null) return;
+            crystalRestPosition = crystalVisual.localPosition;
+            crystalPositionCached = true;
+        }
+
+        private void AnimateParts(float dt)
+        {
+            float elapsed = Time.time - stateStartTime;
+            float settle = State == ShrineState.Completed
+                ? Mathf.SmoothStep(0f, 1f, elapsed / completedFlashDuration)
+                : 0f;
+
+            if (runeRingVisual != null)
             {
-                runeRingRenderers = runeRingVisual.GetComponentsInChildren<MeshRenderer>(true);
+                float spin = State switch
+                {
+                    ShrineState.Active => 110f,
+                    ShrineState.Completed => Mathf.Lerp(160f, 8f, settle),
+                    _ => 28f
+                };
+                runeRingVisual.Rotate(0f, spin * dt, 0f, Space.Self);
+            }
+
+            if (crystalVisual != null)
+            {
+                CacheCrystalRest();
+                float spinSpeed = State == ShrineState.Active ? crystalSpinSpeed * 3f : crystalSpinSpeed * (1f - settle);
+                crystalSpin = Mathf.Repeat(crystalSpin + spinSpeed * dt, 360f);
+                float bobSpeed = State == ShrineState.Active ? crystalBobSpeed * 2.2f : crystalBobSpeed;
+                float bob = Mathf.Sin(Time.time * bobSpeed) * crystalBobHeight * (1f - settle);
+                crystalVisual.localPosition = crystalRestPosition + new Vector3(0f, bob - crystalRestDrop * settle, 0f);
+                crystalVisual.localRotation = Quaternion.Euler(0f, crystalSpin, 0f);
+            }
+
+            if (State == ShrineState.Completed && groundFxHandle != 0 && elapsed >= completedFlashDuration)
+            {
+                ReleaseGroundFx();
             }
         }
 
-        private void ApplyRingColor(Color color)
+        /// <summary>Tints the glow parts, the beam and the light pool for the current state.</summary>
+        private void ApplyVisuals(float elapsed)
         {
-            CacheRingRenderers();
-            if (runeRingRenderers == null || runeRingRenderers.Length == 0) return;
-
-            if (propBlock == null) propBlock = new MaterialPropertyBlock();
-            propBlock.SetColor(BaseColorPropertyId, color);
-            for (int i = 0; i < runeRingRenderers.Length; i++)
+            Color color;
+            float emission;
+            float beam;
+            float light;
+            float albedo = 1f;
+            float t = Application.isPlaying ? Time.time : 0f;
+            switch (State)
             {
-                if (runeRingRenderers[i] != null)
+                case ShrineState.Active:
                 {
-                    runeRingRenderers[i].SetPropertyBlock(propBlock);
+                    float pulse = 0.78f + 0.22f * Mathf.Sin(t * 6.5f);
+                    color = activeGlowColor;
+                    emission = glowEmission * 1.15f * pulse;
+                    beam = beamIntensity * 1.3f * pulse;
+                    light = lightIntensity * 1.15f * pulse;
+                    break;
                 }
+                case ShrineState.Completed:
+                {
+                    float k = Mathf.Clamp01(elapsed / completedFlashDuration);
+                    float fade = 1f - k * k * (3f - 2f * k);
+                    color = completedGlowColor;
+                    emission = Mathf.Lerp(spentEmission, glowEmission * 2.4f, fade);
+                    albedo = Mathf.Lerp(0.4f, 1f, fade);   // spent runes read as dim amber, not lit gold
+                    beam = 0f;
+                    light = Mathf.Lerp(lightIntensity * 0.25f, lightIntensity * 2f, fade);
+                    break;
+                }
+                default:
+                {
+                    float pulse = 0.86f + 0.14f * Mathf.Sin(t * 2.1f);
+                    color = idleGlowColor;
+                    emission = glowEmission * pulse;
+                    beam = beamIntensity * (0.9f + 0.1f * Mathf.Sin(t * 1.3f));
+                    light = lightIntensity * pulse;
+                    break;
+                }
+            }
+
+            propBlock ??= new MaterialPropertyBlock();
+            propBlock.SetColor(BaseColorPropertyId, new Color(color.r * albedo, color.g * albedo, color.b * albedo, 1f));
+            propBlock.SetColor(EmissionColorPropertyId, color * emission);
+            propBlock.SetColor(BeamColorPropertyId, new Color(color.r, color.g, color.b, beam));
+            if (glowRenderers != null)
+            {
+                for (int i = 0; i < glowRenderers.Length; i++)
+                {
+                    if (glowRenderers[i] != null) glowRenderers[i].SetPropertyBlock(propBlock);
+                }
+            }
+
+            if (beamRenderer == null && beaconBeam != null) beamRenderer = beaconBeam.GetComponent<Renderer>();
+            if (beamRenderer != null && beaconBeam.activeSelf)
+            {
+                beamRenderer.SetPropertyBlock(propBlock);
+            }
+
+            if (glowLight != null)
+            {
+                glowLight.color = color;
+                glowLight.intensity = light;
             }
         }
     }

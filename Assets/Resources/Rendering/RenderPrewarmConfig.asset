@@ -17,6 +17,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 276adc4498079dc48a6f12c9f9d7757b, type: 2}
   - {fileID: 2100000, guid: 02ca91e1201db024584ce826661d393a, type: 2}
   - {fileID: 2100000, guid: fa2ba77a23585e04aad29bdee34a480b, type: 2}
+  - {fileID: 2100000, guid: 7f920e68f0ffc7a4ead0a07c2d5f0442, type: 2}
   - {fileID: 2100000, guid: b6d921af4991aac4783db02762d6932d, type: 2}
   - {fileID: 2100000, guid: 2e0c2fc0b2e9c664ba12619f047f2c99, type: 2}
   - {fileID: 2100000, guid: 82359e0e112cbe94094b28776b5d5e1d, type: 2}
@@ -29,7 +30,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 56f61790adcfda94ebd8036118f98c2e, type: 2}
   - {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
   - {fileID: 2100000, guid: 873bc50919eb57e4ab49a1bd2a1f8e55, type: 2}
-  - {fileID: 2100000, guid: a1d40244e5f0f50448d91282b9bda52e, type: 2}
+  - {fileID: 2100000, guid: 48222459952775341921e6582b4860c8, type: 2}
   instancedParticleMaterials:
   - {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
   frames: 2

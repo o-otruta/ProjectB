@@ -1,0 +1,56 @@
+{
+  "model": "ChallengeShrine",
+  "voxel": 0.1,
+  "palette": "challenge_shrine.png",
+  "parts": [
+    {
+      "name": "Main",
+      "mesh": "ChallengeShrine_Main",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Glyphs",
+      "mesh": "ChallengeShrine_Glyphs",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        0.0,
+        -0.0
+      ]
+    },
+    {
+      "name": "Crystal",
+      "mesh": "ChallengeShrine_Crystal",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        1.9,
+        -0.0
+      ]
+    },
+    {
+      "name": "Orbit",
+      "mesh": "ChallengeShrine_Orbit",
+      "parent": null,
+      "localPosition": [
+        -0.0,
+        1.9,
+        -0.0
+      ]
+    }
+  ],
+  "stats": {
+    "size_m": [
+      3.0,
+      3.0,
+      2.6
+    ],
+    "top_area_m2": 8.17,
+    "voxels": 4339
+  }
+}

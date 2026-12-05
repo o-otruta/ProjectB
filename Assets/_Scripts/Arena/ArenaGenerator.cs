@@ -7,6 +7,7 @@ using ProjectB.Data;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Player;
+using ProjectB.Visuals;
 
 namespace ProjectB.Arena
 {
@@ -44,6 +45,8 @@ namespace ProjectB.Arena
         private readonly List<Vector3> _obstacleFootprints = new List<Vector3>();
         private readonly List<float> _obstacleFootprintRadii = new List<float>();
         private readonly List<ArenaLightSource> _arenaLights = new List<ArenaLightSource>();
+        private ArenaLightSource _shrineLight;
+        private GroundFxSystem _groundFx;
         private Texture2D _groundOcclusion;
         private Transform _interactablesContainer;
         private bool _isSubscribed;
@@ -209,6 +212,7 @@ namespace ProjectB.Arena
             _obstacleFootprints.Clear();
             _obstacleFootprintRadii.Clear();
             _arenaLights.Clear();
+            _shrineLight = null;
             ActiveShrine = null;
             _interactablesContainer = null;
 
@@ -785,6 +789,14 @@ namespace ProjectB.Arena
             if (shrine == null) shrine = go.AddComponent<ChallengeShrine>();
             shrine.Initialize(_heroHealth, _heroEconomy, _heroExperience, _waveManager, _gameManager, _eventBus);
             shrine.SetRewardMultiplier(_runtimeStats != null ? _runtimeStats.SecretRewardMultiplier : 1f);
+            if (_groundFx == null) _resolver?.TryResolve(out _groundFx);
+            shrine.SetGroundFx(_groundFx);
+
+            // The shrine glow joins the lantern light pools; only the newest shrine keeps a slot in the list.
+            if (_shrineLight != null) _arenaLights.Remove(_shrineLight);
+            _shrineLight = go.GetComponentInChildren<ArenaLightSource>();
+            if (_shrineLight != null) _arenaLights.Add(_shrineLight);
+
             ActiveShrine = shrine;
             return shrine;
         }

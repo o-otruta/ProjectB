@@ -77,15 +77,16 @@ namespace ProjectB.Tests.EditMode
                 "ArtSources/Blender/SoulBolt.blend",
                 "ArtSources/Blender/ExplosiveBarrel.blend",
                 "ArtSources/Blender/VacuumMagnet.blend",
-                "ArtSources/Blender/ChallengeShrine.blend"
+                "ArtSources/Blender/ChallengeShrineV2.blend"
             };
             foreach (string blendPath in expectedBlends)
             {
                 Assert.IsTrue(File.Exists(blendPath), $"Missing Blender source file: {blendPath}");
             }
 
-            // 2. Verify all 14 voxel materials (VoxelLit for heroes and the explosive barrel — it needs _HitFlash/_RimColor
-            //    for its fuse flash and idle glow; URP Lit for other props/projectiles + GPU Instancing + textures)
+            // 2. Verify all 14 voxel materials (VoxelLit for heroes, the explosive barrel — it needs _HitFlash/_RimColor
+            //    for its fuse flash and idle glow — and the Challenge Shrine v2, whose glow is tinted per state;
+            //    URP Lit for other props/projectiles + GPU Instancing + textures)
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             Shader voxelLit = Shader.Find("ProjectB/VoxelLit");
             Assert.IsNotNull(urpLit);
@@ -101,7 +102,8 @@ namespace ProjectB.Tests.EditMode
                 Material glowMat = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Materials/Voxels/{prefix}_Glow_Mat.mat");
                 Assert.IsNotNull(baseMat, $"Missing {prefix}_Mat.mat");
                 Assert.IsNotNull(glowMat, $"Missing {prefix}_Glow_Mat.mat");
-                Shader expectedShader = (prefix == "Ranger" || prefix == "NecromancerHero" || prefix == "ExplosiveBarrel") ? voxelLit : urpLit;
+                Shader expectedShader = (prefix == "Ranger" || prefix == "NecromancerHero" || prefix == "ExplosiveBarrel" ||
+                                         prefix == "ChallengeShrine") ? voxelLit : urpLit;
                 Assert.AreEqual(expectedShader, baseMat.shader);
                 Assert.AreEqual(expectedShader, glowMat.shader);
                 Assert.IsTrue(baseMat.enableInstancing);
@@ -111,11 +113,10 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(glowMat.GetTexture("_EmissionMap"));
             }
 
-            // 3. Verify 3 FX materials
+            // 3. Verify FX materials
             string[] fxMatPaths =
             {
-                "Assets/_Materials/ShrineRingMat.mat",
-                "Assets/_Materials/ShrineBeaconMat.mat",
+                "Assets/_Materials/ShrineBeam_Mat.mat",
                 "Assets/_Materials/VacuumBeaconMat.mat"
             };
             foreach (string path in fxMatPaths)
@@ -174,7 +175,15 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(LayerMask.NameToLayer("Pickups"), shrinePrefab.layer);
             Assert.IsNotNull(shrinePrefab.GetComponent<ChallengeShrine>());
             Assert.IsNotNull(shrinePrefab.transform.Find("BeaconBeam"));
-            Assert.IsNotNull(shrinePrefab.transform.Find("RuneRing"));
+            Assert.AreEqual("ProjectB/LightBeam", shrinePrefab.transform.Find("BeaconBeam").GetComponent<Renderer>().sharedMaterial.shader.name);
+            Assert.IsNull(shrinePrefab.transform.Find("BeaconBeam").GetComponent<Collider>(), "The beacon beam must not block anything");
+            foreach (string part in new[] { "Main", "Glyphs", "Crystal", "Orbit" })
+            {
+                var partRenderer = shrinePrefab.transform.Find("Visuals/" + part)?.GetComponent<MeshRenderer>();
+                Assert.IsNotNull(partRenderer, $"Missing shrine part Visuals/{part}");
+                Assert.IsNotNull(partRenderer.GetComponent<MeshFilter>().sharedMesh, $"Shrine part {part} has no mesh");
+            }
+            Assert.IsNotNull(shrinePrefab.GetComponent<ArenaLightSource>(), "The shrine glow is a LocalLightService light pool");
 
             // 8. Verify HeroData, WeaponData, HeroCatalog, Achievements, ArenaConfig, WaveConfig
             var ranger = AssetDatabase.LoadAssetAtPath<HeroData>("Assets/_ScriptableObjects/Heroes/RangerData.asset");
@@ -643,9 +652,12 @@ namespace ProjectB.Tests.EditMode
                     return e;
                 });
 
+            var glowLight = shrineGo.GetComponent<ArenaLightSource>();
             Assert.AreEqual(ShrineState.Idle, shrine.State);
+            Assert.Greater(glowLight.color.b, glowLight.color.r, "Idle shrine glows arcane violet");
             Assert.IsTrue(shrine.ActivateChallenge());
             Assert.AreEqual(ShrineState.Active, shrine.State);
+            Assert.Greater(glowLight.color.r, glowLight.color.b * 2f, "Active challenge glows danger red");
             Assert.AreEqual(6, shrine.SpawnedEliteCount);
             Assert.AreEqual(6, shrine.RemainingEliteCount);
             Assert.AreEqual(6, spawnedElites.Count);
@@ -663,6 +675,8 @@ namespace ProjectB.Tests.EditMode
             spawnedElites[5].TakeDamage(9999);
 
             Assert.AreEqual(ShrineState.Completed, shrine.State);
+            Assert.Greater(glowLight.color.g, glowLight.color.b * 1.5f, "Cleared shrine glows gold");
+            Assert.IsFalse(shrineGo.transform.Find("BeaconBeam").gameObject.activeSelf, "Beacon turns off once cleared");
             Assert.AreEqual(0, shrine.RemainingEliteCount);
             Assert.AreEqual(100, runStats.CoinsEarned);
             Assert.AreEqual(startLevel + 1, heroExp.CurrentLevel);
