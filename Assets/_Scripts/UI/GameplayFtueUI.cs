@@ -568,20 +568,7 @@ namespace ProjectB.UI
         /// <summary>Human-readable keyboard key of the Ultimate action ("Space"), or null if it has none.</summary>
         private string GetUltimateKeyLabel()
         {
-            UnityEngine.InputSystem.InputAction action = gameInput != null ? gameInput.UltimateAction : null;
-            if (action == null) return null;
-
-            var bindings = action.bindings;
-            for (int i = 0; i < bindings.Count; i++)
-            {
-                string path = bindings[i].effectivePath;
-                if (!string.IsNullOrEmpty(path) && path.StartsWith("<Keyboard>", StringComparison.Ordinal))
-                {
-                    return UnityEngine.InputSystem.InputControlPath.ToHumanReadableString(
-                        path, UnityEngine.InputSystem.InputControlPath.HumanReadableStringOptions.OmitDevice);
-                }
-            }
-            return null;
+            return GameInputService.GetKeyboardKeyLabel(gameInput != null ? gameInput.UltimateAction : null);
         }
 
         private void HandleInputModeChanged(InputMode _)

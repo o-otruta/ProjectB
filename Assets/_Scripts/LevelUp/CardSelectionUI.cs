@@ -365,7 +365,7 @@ namespace ProjectB.LevelUp
         {
             if (autoPickToggle == null) return;
             string keyHint = inputModeService?.Mode == InputMode.KeyboardMouse
-                ? gameInput?.AutoPickAction?.GetBindingDisplayString(0) : null;
+                ? GameInputService.GetKeyboardKeyLabel(gameInput?.AutoPickAction) : null;
             // The visible offer is manual. Turning auto-pick on immediately resolves it.
             autoPickToggle.Refresh(false, keyHint);
         }

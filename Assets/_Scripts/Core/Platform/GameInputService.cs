@@ -118,6 +118,26 @@ namespace ProjectB.Core
 
         public bool WasAutoPickPressedThisFrame() => AutoPickAction != null && AutoPickAction.WasPressedThisFrame();
 
+        /// <summary>
+        /// Physical keyboard key of the action ("T", "Space"), or null if it has no keyboard binding. Read from the binding
+        /// path, not from the device: <c>GetBindingDisplayString</c> follows the OS layout and shows "Е" for T on a
+        /// Ukrainian or Russian layout, while the binding (and our hint) is the physical key.
+        /// </summary>
+        public static string GetKeyboardKeyLabel(InputAction action)
+        {
+            if (action == null) return null;
+            var bindings = action.bindings;
+            for (int i = 0; i < bindings.Count; i++)
+            {
+                string path = bindings[i].effectivePath;
+                if (!string.IsNullOrEmpty(path) && path.StartsWith("<Keyboard>", StringComparison.Ordinal))
+                {
+                    return InputControlPath.ToHumanReadableString(path, InputControlPath.HumanReadableStringOptions.OmitDevice);
+                }
+            }
+            return null;
+        }
+
         public void Dispose()
         {
             gameplayMap?.Disable();
