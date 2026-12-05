@@ -27,6 +27,7 @@ namespace ProjectB.Arena
         private ArenaDecorationRenderer _decorationRenderer;
         private ArenaBorderRenderer _borderRenderer;
         private Material _fallbackFloorMaterial;
+        private GroundCellMap _groundCells;
         private Material _fallbackWallMaterial;
 
         private IObjectResolver _resolver;
@@ -193,10 +194,14 @@ namespace ProjectB.Arena
                 _config.GroundOcclusionInner, _config.GroundOcclusionOuter,
                 _config.ResolveGrassPattern(), _decorationRenderer != null ? _decorationRenderer.GrassPatchOffset : null);
             GroundOcclusionMap.Bind(_groundOcclusion, _config.ArenaSize);
+            // Per-tile floor data reads the occlusion / grass mask, so it bakes right after it.
+            _groundCells = GroundCellMap.Bake(_floorMaterial, FloorSize());
         }
 
         private void ReleaseGroundOcclusion()
         {
+            _groundCells?.Release();
+            _groundCells = null;
             if (_groundOcclusion == null) return;
             GroundOcclusionMap.Unbind();
             if (Application.isPlaying) Destroy(_groundOcclusion);
@@ -268,6 +273,12 @@ namespace ProjectB.Arena
             return minInclusive + (float)_rng.NextDouble() * (maxInclusive - minInclusive);
         }
 
+        private float FloorSize()
+        {
+            float skirt = _config.HasBorderPrefabs() ? Mathf.Max(0f, _config.BorderSkirtWidth) : 0f;
+            return _config.ArenaSize + skirt * 2f;
+        }
+
         private void GenerateFloor()
         {
             GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -276,9 +287,7 @@ namespace ProjectB.Arena
             floor.transform.position = Vector3.zero;
 
             // A standard Unity Plane is 10x10 units. We scale it accordingly (plus border skirt when border props are configured).
-            float skirt = _config.HasBorderPrefabs() ? Mathf.Max(0f, _config.BorderSkirtWidth) : 0f;
-            float floorSize = _config.ArenaSize + skirt * 2f;
-            float scale = floorSize / 10f;
+            float scale = FloorSize() / 10f;
             floor.transform.localScale = new Vector3(scale, 1f, scale);
 
             var renderer = floor.GetComponent<MeshRenderer>();

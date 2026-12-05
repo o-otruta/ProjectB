@@ -1,6 +1,9 @@
 // Sprint 19.7.2 / 20.9d / 20.9g: voxel arena cobblestone ground with moss-overgrown lawns.
 // Per-tile shade, low-frequency patches, meandering paths, and moss caps quantized to 1/8 tile grid
 // so both bare cobblestone and mossy lawns share one unified voxel block language at every zoom.
+// Mobile Web perf: everything that depends only on the tile (path, lawn moss, stone tilt, patches, the 8x8 moss
+// cap mask) is baked once per arena by the BakeCells / BakeMoss passes (GroundCellMap.cs) into one texel per tile,
+// so the per-pixel pass and every relief-trace step read it with a texel fetch instead of recomputing noise.
 Shader "ProjectB/ArenaGround"
 {
     Properties
@@ -82,6 +85,14 @@ Shader "ProjectB/ArenaGround"
         float4 _GroundOcclusionRect; // xy = world min XZ, zw = 1 / size; z == 0 → no map
         TEXTURE2D(_GroundOcclusion);
         SAMPLER(sampler_GroundOcclusion);
+
+        // Per-tile bake (GroundCellMap): texel (cell.x, row) - xy; z = texels per side.
+        float4 _GroundCellRect;
+        TEXTURE2D(_GroundCells0); // r path, g lawn moss amount, b prop occlusion, a grass coverage
+        TEXTURE2D(_GroundCells1); // rg normalised top tilt * 0.5 + 0.5, b stone variation, a full moss cushion
+        TEXTURE2D(_GroundCells2); // r patch mask, g large-scale value
+        TEXTURE2D(_GroundMossLo); // 8x8 moss cap mask rows 0-3, one byte (bit x = sub-voxel x) per channel
+        TEXTURE2D(_GroundMossHi); // rows 4-7
 
         float Hash21(float2 p)
         {
@@ -186,20 +197,61 @@ Shader "ProjectB/ArenaGround"
             }
         }
 
-        float2 TopSlope(float2 cell, half path, float maxSlope)
+        // Unit-capped random top tilt of a stone; scaled per pixel by the relief slope.
+        float2 CellTilt(float2 cell)
         {
             float2 tilt = float2(Hash12(cell + 23.8), Hash12(cell + 49.2)) * 2.0 - 1.0;
-            return tilt * rsqrt(max(1.0, dot(tilt, tilt))) * (maxSlope * lerp(1.0, 0.35, path));
+            return tilt * rsqrt(max(1.0, dot(tilt, tilt)));
         }
 
-        void EvaluateCellStone(float2 cell, float2 cellOrigin, float tile, half path, float relief, float maxSlope,
-            out half occCell, out half grassCoverage, out half mossAmount, out bool isCushion,
+        struct CellData
+        {
+            half path;
+            half mossAmount;
+            half occCell;
+            half grassCoverage;
+            float2 tilt;
+            float variation;
+            bool isCushion;
+        };
+
+        int2 CellTexel(float2 cell)
+        {
+            int last = max(0, (int)_GroundCellRect.z - 1);
+            return clamp((int2)(cell - _GroundCellRect.xy), int2(0, 0), int2(last, last));
+        }
+
+        CellData LoadCell(float2 cell)
+        {
+            int2 texel = CellTexel(cell);
+            half4 a = LOAD_TEXTURE2D(_GroundCells0, texel);
+            float4 b = LOAD_TEXTURE2D(_GroundCells1, texel);
+            CellData data;
+            data.path = a.r;
+            data.mossAmount = a.g;
+            data.occCell = a.b;
+            data.grassCoverage = a.a;
+            data.tilt = b.rg * 2.0 - 1.0;
+            data.variation = b.b;
+            data.isCushion = b.a > 0.5;
+            return data;
+        }
+
+        // Bit sub.x of mask row sub.y (rows are bytes stored as unorm8).
+        bool MossBit(float4 lo, float4 hi, float2 sub)
+        {
+            float4 rows = sub.y < 4.0 ? lo : hi;
+            float r = sub.y < 4.0 ? sub.y : sub.y - 4.0;
+            float rowByte = floor(dot(rows, float4(r == 0.0, r == 1.0, r == 2.0, r == 3.0)) * 255.0 + 0.5);
+            return frac(floor(rowByte * exp2(-sub.x)) * 0.5) > 0.25;
+        }
+
+        void EvaluateCellStone(CellData data, float relief, float maxSlope,
             out float2 slope, out float topHeight, out float stoneSize, out float stoneRadius, out float cellBottom)
         {
-            EvaluateCellMoss(cell, cellOrigin, tile, path, occCell, grassCoverage, mossAmount, isCushion);
-
-            slope = TopSlope(cell, path, maxSlope);
-            float variation = Hash12(cell + 76.1);
+            half path = data.path;
+            slope = data.tilt * (maxSlope * lerp(1.0, 0.35, path));
+            float variation = data.variation;
             topHeight = relief * (lerp(-0.028, 0.009, variation) - path * 0.026);
             float width = _GrooveWidth * relief * lerp(0.8, 1.2, variation);
             stoneSize = 0.5 - width * lerp(0.5, 0.12, path);
@@ -207,9 +259,9 @@ Shader "ProjectB/ArenaGround"
             float grooveBottom = _GrooveDepth * max(0.35, relief);
 
             // Grooves fill with moss inside lawns (~38% of bare cobblestone depth at m = 1).
-            cellBottom = grooveBottom * lerp(1.0, 0.38, (float)mossAmount);
+            cellBottom = grooveBottom * lerp(1.0, 0.38, (float)data.mossAmount);
 
-            if (isCushion)
+            if (data.isCushion)
             {
                 slope *= 0.25;
                 topHeight = relief * lerp(0.012, 0.024, variation);
@@ -289,7 +341,7 @@ Shader "ProjectB/ArenaGround"
 
         void TraceRelief(float3 planeWS, float tile, float2 grid, float maxSlope,
             float2 firstSlope, float firstTopHeight, float firstStoneSize, float firstStoneRadius,
-            float firstCellBottom, half firstMossAmount, bool firstIsCushion,
+            float firstCellBottom, CellData firstData,
             inout GroundSurface surface, inout float2 topSlope, inout float halfSize, inout float radius)
         {
             if (surface.relief < 0.01h || _GrooveWidth < 0.001) return;
@@ -315,11 +367,7 @@ Shader "ProjectB/ArenaGround"
             [loop] for (int i = 0; i < 4; i++)
             {
                 bool planeCell = all(cell == surface.cell);
-                half path = planeCell ? surface.path : TilePath((cellOrigin + 0.5) * tile);
-                half occCell = surface.occCell;
-                half grassCov = surface.grassCoverage;
-                half mossAmount = firstMossAmount;
-                bool isCushion = firstIsCushion;
+                CellData data = firstData;
                 float2 slope = firstSlope;
                 float topHeight = firstTopHeight;
                 float stoneSize = firstStoneSize;
@@ -327,9 +375,14 @@ Shader "ProjectB/ArenaGround"
                 float cellBottom = firstCellBottom;
                 if (!planeCell)
                 {
-                    EvaluateCellStone(cell, cellOrigin, tile, path, surface.relief, maxSlope,
-                        occCell, grassCov, mossAmount, isCushion, slope, topHeight, stoneSize, stoneRadius, cellBottom);
+                    data = LoadCell(cell);
+                    EvaluateCellStone(data, surface.relief, maxSlope, slope, topHeight, stoneSize, stoneRadius, cellBottom);
                 }
+                half path = data.path;
+                half occCell = data.occCell;
+                half grassCov = data.grassCoverage;
+                half mossAmount = data.mossAmount;
+                bool isCushion = data.isCushion;
 
                 float tGroove = (startHeight + cellBottom) / heightRange;
                 float tExit = min(1.0, min(boundary.x, boundary.y));
@@ -412,7 +465,8 @@ Shader "ProjectB/ArenaGround"
             surface.tileUV = grid - cellOrigin;
             // Derivatives of the undisplaced plane stay continuous across a cell boundary.
             surface.pixelWidth = max(fwidth(grid), 1e-4);
-            surface.path = TilePath((cellOrigin + 0.5) * tile);
+            CellData cellData = LoadCell(surface.cell);
+            surface.path = cellData.path;
             surface.normalWS = half3(0.0h, 1.0h, 0.0h);
             float wMax = max(surface.pixelWidth.x, surface.pixelWidth.y);
             float screenFade = 1.0 - smoothstep(0.035, 0.16, wMax);
@@ -423,27 +477,22 @@ Shader "ProjectB/ArenaGround"
             half detailLod = saturate(1.6h - (half)(wMax * 8.0) * 1.6h);
             surface.capLod = saturate(1.35h - (half)(wMax * 14.0));
 
-            half occCell;
-            half grassCoverage;
-            half mossAmount;
-            bool isCushion;
             float2 topSlope;
             float topHeight;
             float halfSize;
             float radius;
             float cellBottom;
-            EvaluateCellStone(surface.cell, cellOrigin, tile, surface.path, surface.relief, maxSlope,
-                occCell, grassCoverage, mossAmount, isCushion, topSlope, topHeight, halfSize, radius, cellBottom);
-            surface.occCell = occCell;
-            surface.grassCoverage = grassCoverage;
-            surface.mossAmount = mossAmount;
-            surface.isCushion = isCushion ? 1.0h : 0.0h;
+            EvaluateCellStone(cellData, surface.relief, maxSlope, topSlope, topHeight, halfSize, radius, cellBottom);
+            surface.occCell = cellData.occCell;
+            surface.grassCoverage = cellData.grassCoverage;
+            surface.mossAmount = cellData.mossAmount;
+            surface.isCushion = cellData.isCushion ? 1.0h : 0.0h;
 
             #if defined(_GROUND_RELIEF)
             if (surface.relief >= 0.01h && _GrooveWidth >= 0.001)
             {
                 TraceRelief(positionWS, tile, grid, maxSlope, topSlope, topHeight, halfSize, radius,
-                    cellBottom, mossAmount, isCushion, surface, topSlope, halfSize, radius);
+                    cellBottom, cellData, surface, topSlope, halfSize, radius);
                 if (halfSize == 0.0) return;
             }
             #endif
@@ -462,7 +511,16 @@ Shader "ProjectB/ArenaGround"
 
             float2 sub = clamp(floor(f * 8.0), 0.0, 7.0);
             bool hitCushion = surface.isCushion > 0.5h;
-            bool inCap = surface.mossAmount > 0.04h && HasMossVoxel(surface.cell, sub, surface.mossAmount, hitCushion);
+            float4 mossLo = 0.0;
+            float4 mossHi = 0.0;
+            bool inCap = false;
+            if (surface.mossAmount > 0.04h)
+            {
+                int2 mossTexel = CellTexel(surface.cell);
+                mossLo = LOAD_TEXTURE2D(_GroundMossLo, mossTexel);
+                mossHi = LOAD_TEXTURE2D(_GroundMossHi, mossTexel);
+                inCap = hitCushion || MossBit(mossLo, mossHi, sub);
+            }
 
             // Coherent 4-shade discrete moss step across 1/8 cells (zero salt-and-pepper noise).
             if (inCap)
@@ -482,10 +540,10 @@ Shader "ProjectB/ArenaGround"
                 {
                     // Cap lifts slightly and bevels along its blocky edge facing bare stone inside the tile.
                     surface.positionWS.y += 0.015 * surface.relief * surface.capLod;
-                    bool nR = sub.x >= 7.0 || HasMossVoxel(surface.cell, sub + float2(1, 0), surface.mossAmount, false);
-                    bool nL = sub.x <= 0.0 || HasMossVoxel(surface.cell, sub + float2(-1, 0), surface.mossAmount, false);
-                    bool nU = sub.y >= 7.0 || HasMossVoxel(surface.cell, sub + float2(0, 1), surface.mossAmount, false);
-                    bool nD = sub.y <= 0.0 || HasMossVoxel(surface.cell, sub + float2(0, -1), surface.mossAmount, false);
+                    bool nR = sub.x >= 7.0 || MossBit(mossLo, mossHi, sub + float2(1, 0));
+                    bool nL = sub.x <= 0.0 || MossBit(mossLo, mossHi, sub + float2(-1, 0));
+                    bool nU = sub.y >= 7.0 || MossBit(mossLo, mossHi, sub + float2(0, 1));
+                    bool nD = sub.y <= 0.0 || MossBit(mossLo, mossHi, sub + float2(0, -1));
                     half rE = !nR ? (half)smoothstep(0.55, 1.0, suv.x) : 0.0h;
                     half lE = !nL ? (half)smoothstep(0.55, 1.0, 1.0 - suv.x) : 0.0h;
                     half uE = !nU ? (half)smoothstep(0.55, 1.0, suv.y) : 0.0h;
@@ -496,10 +554,10 @@ Shader "ProjectB/ArenaGround"
                 }
                 else
                 {
-                    bool tU = sub.y < 7.0 && HasMossVoxel(surface.cell, sub + float2(0, 1), surface.mossAmount, false);
-                    bool tR = sub.x < 7.0 && HasMossVoxel(surface.cell, sub + float2(1, 0), surface.mossAmount, false);
-                    bool tL = sub.x > 0.0 && HasMossVoxel(surface.cell, sub + float2(-1, 0), surface.mossAmount, false);
-                    bool tD = sub.y > 0.0 && HasMossVoxel(surface.cell, sub + float2(0, -1), surface.mossAmount, false);
+                    bool tU = sub.y < 7.0 && MossBit(mossLo, mossHi, sub + float2(0, 1));
+                    bool tR = sub.x < 7.0 && MossBit(mossLo, mossHi, sub + float2(1, 0));
+                    bool tL = sub.x > 0.0 && MossBit(mossLo, mossHi, sub + float2(-1, 0));
+                    bool tD = sub.y > 0.0 && MossBit(mossLo, mossHi, sub + float2(0, -1));
                     half sh = 0.0h;
                     if (tU) sh = max(sh, (half)smoothstep(0.25, 1.0, suv.y));
                     if (tR) sh = max(sh, (half)smoothstep(0.45, 1.0, suv.x) * 0.55h);
@@ -551,14 +609,11 @@ Shader "ProjectB/ArenaGround"
             half3 pathCol = _GroundPath.a > 0.5h ? _GroundPath.rgb : half3(0.30h, 0.21h, 0.10h);
             half3 mossCol = _GroundMoss.a > 0.5h ? _GroundMoss.rgb : half3(0.06h, 0.09h, 0.025h);
 
-            float tile = max(0.05, _TileSize);
             float2 cell = surface.cell;
-            float2 cellCenter = (CellOrigin(cell) + 0.5) * tile;
             float2 xz = surface.positionWS.xz;
 
-            float patchNoise = ValueNoise(cellCenter / max(0.5, _PatchScale)) * 0.65
-                             + ValueNoise(cellCenter / max(0.5, _PatchScale * 0.43) + 17.3) * 0.35;
-            half patch = smoothstep(1.0 - _PatchAmount, 1.0 - _PatchAmount + 0.08, patchNoise);
+            half2 patchLarge = LOAD_TEXTURE2D(_GroundCells2, CellTexel(cell)).rg;
+            half patch = patchLarge.x;
 
             half shade = Hash21(cell + 91.0);
             float2 f = surface.tileUV;
@@ -569,9 +624,7 @@ Shader "ProjectB/ArenaGround"
             col = lerp(col, patchCol * lerp(0.9h, 1.1h, shade), patch);
             col = lerp(col, pathCol * lerp(0.88h, 1.08h, shade), path);
 
-            float large = ValueNoise(cellCenter / max(1.0, _LargeScale) + 73.1) * 0.7
-                        + ValueNoise(cellCenter / max(1.0, _LargeScale * 0.37) + 11.9) * 0.3;
-            col *= 1.0h + (half)(large - 0.5) * 2.0h * _LargeAmount;
+            col *= 1.0h + (patchLarge.y - 0.5h) * 2.0h * _LargeAmount;
 
             // Subtle prop-base moss & light lawn tint before discrete voxel moss caps.
             half nearProp = saturate((1.0h - surface.occCell) * 3.0h);
@@ -595,13 +648,16 @@ Shader "ProjectB/ArenaGround"
 
             // Moss-filled grooves darken clearly underneath stone tops & cushion edges.
             half groove = surface.groove * surface.relief;
-            half lawnProx = smoothstep(0.0h, max(0.01h, _LawnEdgeStart), surface.grassCoverage);
-            half mossField = (half)(ValueNoise(xz * 0.22 + 61.3) * 0.65 + Hash12(cell + 88.1) * 0.35);
-            half grooveMoss = saturate((mossField - 0.42h) * 2.1h + lawnProx * 0.70h + nearProp * 0.75h + surface.mossAmount * 0.95h)
-                            * _GrooveMoss * (1.0h - path);
-            half3 darkGroove = lerp(col, patchCol, 0.25h) * _GrooveShade;
-            half3 mossyGroove = lerp(mossCol * 0.46h, mossCol * 0.74h, 1.0h - groove * 0.55h);
-            col = lerp(col, lerp(darkGroove, mossyGroove, grooveMoss), groove);
+            if (groove > 0.0h)
+            {
+                half lawnProx = smoothstep(0.0h, max(0.01h, _LawnEdgeStart), surface.grassCoverage);
+                half mossField = (half)(ValueNoise(xz * 0.22 + 61.3) * 0.65 + Hash12(cell + 88.1) * 0.35);
+                half grooveMoss = saturate((mossField - 0.42h) * 2.1h + lawnProx * 0.70h + nearProp * 0.75h + surface.mossAmount * 0.95h)
+                                * _GrooveMoss * (1.0h - path);
+                half3 darkGroove = lerp(col, patchCol, 0.25h) * _GrooveShade;
+                half3 mossyGroove = lerp(mossCol * 0.46h, mossCol * 0.74h, 1.0h - groove * 0.55h);
+                col = lerp(col, lerp(darkGroove, mossyGroove, grooveMoss), groove);
+            }
 
             // Tile seams fade out at distance / grazing angles.
             float2 seam = min(f, 1.0 - f) / w;
@@ -626,10 +682,11 @@ Shader "ProjectB/ArenaGround"
             Tags { "LightMode" = "UniversalForward" }
 
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 3.5
             #pragma vertex GroundVertex
             #pragma fragment GroundFragment
-            #pragma multi_compile_local_fragment _ _GROUND_RELIEF
+            // _GROUND_FLAT: DEV-menu measurement variant (GraphicsDebugToggles) — same lighting, no procedural surface.
+            #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_FLAT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -664,8 +721,15 @@ Shader "ProjectB/ArenaGround"
             half4 GroundFragment(Varyings input) : SV_Target
             {
                 GroundSurface surface;
+                #if defined(_GROUND_FLAT)
+                surface = (GroundSurface)0;
+                surface.positionWS = input.positionWS;
+                surface.normalWS = half3(0.0h, 1.0h, 0.0h);
+                half3 albedo = _GroundBase.a > 0.5h ? _GroundBase.rgb : half3(0.13h, 0.27h, 0.07h);
+                #else
                 SampleGround(input.positionWS, surface);
                 half3 albedo = GroundAlbedo(surface);
+                #endif
                 half3 normalWS = surface.normalWS;
 
                 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
@@ -701,7 +765,7 @@ Shader "ProjectB/ArenaGround"
             ColorMask R
 
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 3.5
             #pragma vertex DepthVertex
             #pragma fragment DepthFragment
 
@@ -724,7 +788,7 @@ Shader "ProjectB/ArenaGround"
             ZWrite On
 
             HLSLPROGRAM
-            #pragma target 2.0
+            #pragma target 3.5
             #pragma vertex DepthNormalsVertex
             #pragma fragment DepthNormalsFragment
             #pragma multi_compile_local_fragment _ _GROUND_RELIEF
@@ -756,6 +820,117 @@ Shader "ProjectB/ArenaGround"
                 #else
                 return half4(normalWS, 0.0h);
                 #endif
+            }
+            ENDHLSL
+        }
+
+        // One-time per-arena bakes (GroundCellMap.Bake via DrawProceduralNow). The custom LightMode keeps URP from
+        // ever drawing these passes with the floor mesh.
+        Pass
+        {
+            Name "BakeCells"
+            Tags { "LightMode" = "ProjectBGroundBake" }
+            ZTest Always ZWrite Off Cull Off
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex BakeVertex
+            #pragma fragment BakeCellsFragment
+
+            float4 BakeVertex(uint vertexID : SV_VertexID) : SV_POSITION
+            {
+                return GetFullScreenTriangleVertexPosition(vertexID);
+            }
+
+            struct CellTargets
+            {
+                float4 cells0 : SV_Target0;
+                float4 cells1 : SV_Target1;
+                float4 cells2 : SV_Target2;
+            };
+
+            CellTargets BakeCellsFragment(float4 positionCS : SV_POSITION)
+            {
+                float tile = max(0.05, _TileSize);
+                float2 cell = _GroundCellRect.xy + floor(positionCS.xy);
+                float2 cellOrigin = CellOrigin(cell);
+                float2 cellCenter = (cellOrigin + 0.5) * tile;
+                half path = TilePath(cellCenter);
+                half occCell;
+                half grassCoverage;
+                half mossAmount;
+                bool isCushion;
+                EvaluateCellMoss(cell, cellOrigin, tile, path, occCell, grassCoverage, mossAmount, isCushion);
+
+                float patchNoise = ValueNoise(cellCenter / max(0.5, _PatchScale)) * 0.65
+                                 + ValueNoise(cellCenter / max(0.5, _PatchScale * 0.43) + 17.3) * 0.35;
+                float large = ValueNoise(cellCenter / max(1.0, _LargeScale) + 73.1) * 0.7
+                            + ValueNoise(cellCenter / max(1.0, _LargeScale * 0.37) + 11.9) * 0.3;
+
+                CellTargets o;
+                o.cells0 = float4(path, mossAmount, occCell, grassCoverage);
+                o.cells1 = float4(CellTilt(cell) * 0.5 + 0.5, Hash12(cell + 76.1), isCushion ? 1.0 : 0.0);
+                o.cells2 = float4(smoothstep(1.0 - _PatchAmount, 1.0 - _PatchAmount + 0.08, patchNoise), large, 0.0, 0.0);
+                return o;
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "BakeMoss"
+            Tags { "LightMode" = "ProjectBGroundBake" }
+            ZTest Always ZWrite Off Cull Off
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex BakeVertex
+            #pragma fragment BakeMossFragment
+
+            float4 BakeVertex(uint vertexID : SV_VertexID) : SV_POSITION
+            {
+                return GetFullScreenTriangleVertexPosition(vertexID);
+            }
+
+            struct MossTargets
+            {
+                float4 lo : SV_Target0;
+                float4 hi : SV_Target1;
+            };
+
+            float MossRow(float2 cell, float y, half mossAmount)
+            {
+                float rowByte = 0.0;
+                [loop] for (int x = 0; x < 8; x++)
+                {
+                    if (HasMossVoxel(cell, float2(x, y), mossAmount, false)) rowByte += exp2((float)x);
+                }
+                return rowByte / 255.0;
+            }
+
+            MossTargets BakeMossFragment(float4 positionCS : SV_POSITION)
+            {
+                float tile = max(0.05, _TileSize);
+                float2 cell = _GroundCellRect.xy + floor(positionCS.xy);
+                float2 cellOrigin = CellOrigin(cell);
+                half path = TilePath((cellOrigin + 0.5) * tile);
+                half occCell;
+                half grassCoverage;
+                half mossAmount;
+                bool isCushion;
+                EvaluateCellMoss(cell, cellOrigin, tile, path, occCell, grassCoverage, mossAmount, isCushion);
+
+                MossTargets o;
+                o.lo = 0.0;
+                o.hi = 0.0;
+                if (mossAmount > 0.04h)
+                {
+                    o.lo = float4(MossRow(cell, 0.0, mossAmount), MossRow(cell, 1.0, mossAmount),
+                                  MossRow(cell, 2.0, mossAmount), MossRow(cell, 3.0, mossAmount));
+                    o.hi = float4(MossRow(cell, 4.0, mossAmount), MossRow(cell, 5.0, mossAmount),
+                                  MossRow(cell, 6.0, mossAmount), MossRow(cell, 7.0, mossAmount));
+                }
+                return o;
             }
             ENDHLSL
         }
