@@ -31,6 +31,7 @@ namespace ProjectB.Enemies
         private ChargeState state;
         private float stateTimer;
         private float cooldownRemaining;
+        private bool wasInTriggerRange;
         private Vector3 chargeDirection;
         private float plannedChargeDistance;
         private float chargeDistanceTravelled;
@@ -52,7 +53,8 @@ namespace ProjectB.Enemies
             chargerData = data as ChargerEnemyData;
             state = ChargeState.Chasing;
             stateTimer = 0f;
-            cooldownRemaining = chargerData != null ? chargerData.chargeCooldown * 0.35f : 1.5f;
+            cooldownRemaining = (chargerData != null ? chargerData.chargeCooldown * 0.35f : 1.5f) + RandomAttackDelay();
+            wasInTriggerRange = false;
             chargeDirection = transform.forward;
             plannedChargeDistance = 0f;
             chargeDistanceTravelled = 0f;
@@ -114,12 +116,20 @@ namespace ProjectB.Enemies
                         cooldownRemaining -= deltaTime;
                     }
 
-                    if (cooldownRemaining <= 0f && target != null && !IsTargetDead())
+                    if (target != null && !IsTargetDead())
                     {
                         Vector3 diff = target.position - transform.position;
                         diff.y = 0f;
                         float triggerRange = Mathf.Max(1f, chargerData.chargeTriggerRange);
-                        if (diff.sqrMagnitude <= triggerRange * triggerRange)
+                        bool inRange = diff.sqrMagnitude <= triggerRange * triggerRange;
+                        if (inRange && !wasInTriggerRange && cooldownRemaining <= 0f)
+                        {
+                            // Несколько орков догоняют героя вместе с готовым рывком — разводим старт.
+                            cooldownRemaining = RandomAttackDelay();
+                        }
+                        wasInTriggerRange = inRange;
+
+                        if (inRange && cooldownRemaining <= 0f)
                         {
                             BeginWindup();
                         }
@@ -143,7 +153,8 @@ namespace ProjectB.Enemies
                     if (stateTimer <= 0f)
                     {
                         state = ChargeState.Chasing;
-                        cooldownRemaining = Mathf.Max(0.5f, chargerData.chargeCooldown);
+                        cooldownRemaining = JitterCooldown(chargerData.chargeCooldown, 0.5f);
+                        wasInTriggerRange = true; // Рывок уже рассинхронизирован перезарядкой.
                     }
                     break;
             }

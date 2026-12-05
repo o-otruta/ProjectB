@@ -973,6 +973,21 @@ namespace ProjectB.Enemies
             return (targetDamageable != null && targetDamageable.IsDead);
         }
 
+        /// <summary>Attack timing spread from <see cref="EnemyData.attackTimingJitter"/>, seconds.</summary>
+        protected float AttackTimingJitter => enemyData != null ? Mathf.Max(0f, enemyData.attackTimingJitter) : 0f;
+
+        /// <summary>Cooldown varied by ±half the jitter: the average attack rate stays the same, packs drift apart.</summary>
+        protected float JitterCooldown(float cooldown, float minCooldown)
+        {
+            return Mathf.Max(minCooldown, cooldown + Random.Range(-0.5f, 0.5f) * AttackTimingJitter);
+        }
+
+        /// <summary>Random reaction delay in [0, jitter] — used when a pack enters range together.</summary>
+        protected float RandomAttackDelay()
+        {
+            return Random.Range(0f, AttackTimingJitter);
+        }
+
         protected virtual void UpdateMovement()
         {
             var enemyTransform = transform;

@@ -12,6 +12,7 @@ namespace ProjectB.Enemies
         private ShootingEnemyData shootingData;
         private EnemyProjectilePool sharedProjectilePool;
         private float nextFireTime;
+        private bool wasInRange;
 
         protected override bool UsesFlankApproach => false;
 
@@ -26,7 +27,8 @@ namespace ProjectB.Enemies
             base.Initialize(data, heroTarget, enemyPool, bus, difficultyMultiplier, damageDifficultyMultiplier);
             
             shootingData = data as ShootingEnemyData;
-            nextFireTime = Time.time + Random.Range(0f, 1f); // Рассинхронизация
+            nextFireTime = Time.time + RandomAttackDelay(); // Рассинхронизация
+            wasInRange = false;
         }
 
         protected override void UpdateMovement()
@@ -65,13 +67,18 @@ namespace ProjectB.Enemies
             float distSqr = direction.sqrMagnitude;
             float range = shootingData.weaponData.range;
 
-            if (distSqr <= range * range)
+            bool inRange = distSqr <= range * range;
+            if (inRange && !wasInRange && Time.time >= nextFireTime)
             {
-                if (Time.time >= nextFireTime)
-                {
-                    Fire();
-                    nextFireTime = Time.time + shootingData.weaponData.attackCooldown;
-                }
+                // Стая входит в радиус одновременно, а перезарядка у всех уже прошла — без задержки был бы общий залп.
+                nextFireTime = Time.time + RandomAttackDelay();
+            }
+            wasInRange = inRange;
+
+            if (inRange && Time.time >= nextFireTime)
+            {
+                Fire();
+                nextFireTime = Time.time + JitterCooldown(shootingData.weaponData.attackCooldown, 0.1f);
             }
         }
 

@@ -20,6 +20,10 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Cooldown between contact damage (seconds)")]
         public float damageCooldown = 1f;
 
+        [Tooltip("Spread of ranged / dash attack timing (seconds). Each cooldown varies by ±half of it, " +
+                 "and the first attack after entering range waits up to the full value, so a pack does not fire in one volley")]
+        [Min(0f)] public float attackTimingJitter = 1f;
+
         [Tooltip("Contact damage radius")]
         public float contactRadius = 1.0f;
 
