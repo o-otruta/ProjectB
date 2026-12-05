@@ -414,26 +414,64 @@ namespace ProjectB.EditorScripts.UiKit
             ApplyFramelessCounters(hud);
         }
 
-        private static void ApplyFramelessCounters(Transform hud)
+        public const string COUNTERS_NAME = "Counters";
+
+        /// <summary>
+        /// Coins and kills live in one top-right <see cref="AdaptiveLayoutGroup"/>: a column in Portrait, a row in
+        /// Landscape. Each counter is as wide as its number, so large values push the neighbour aside instead of
+        /// overlapping it (fixed 168 / 148 px slots overlapped at five-digit kill counts).
+        /// </summary>
+        public static void ApplyFramelessCounters(Transform hud)
         {
-            Transform coins = hud.Find("CoinHud");
-            Transform kills = hud.Find("KillsHud");
-            if (coins != null)
+            Transform counters = hud.Find(COUNTERS_NAME);
+            if (counters == null)
             {
-                Presets(Rt(coins),
-                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -14f), new Vector2(196f, 42f)),
-                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-160f, -29f), new Vector2(168f, 44f)));
+                var go = new GameObject(COUNTERS_NAME, typeof(RectTransform));
+                Undo.RegisterCreatedObjectUndo(go, "Create HUD counters");
+                counters = go.transform;
+                counters.SetParent(hud, false);
+                Transform firstCounter = hud.Find("CoinHud");
+                if (firstCounter != null) counters.SetSiblingIndex(firstCounter.GetSiblingIndex());
             }
-            if (kills != null)
+            counters.gameObject.layer = hud.gameObject.layer;
+
+            Transform coins = counters.Find("CoinHud") ?? hud.Find("CoinHud");
+            Transform kills = counters.Find("KillsHud") ?? hud.Find("KillsHud");
+            if (coins != null) { coins.SetParent(counters, false); coins.SetSiblingIndex(0); }
+            if (kills != null) { kills.SetParent(counters, false); kills.SetSiblingIndex(coins != null ? 1 : 0); }
+
+            Presets(Rt(counters),
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -14f), new Vector2(196f, 88f)),
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -29f), new Vector2(320f, 44f)));
+
+            AdaptiveLayoutGroup stack = GetOrAdd<AdaptiveLayoutGroup>(counters.gameObject);
+            stack.childControlWidth = true;
+            stack.childControlHeight = true;
+            stack.childForceExpandWidth = false;
+            stack.childForceExpandHeight = false;
+            stack.padding = new RectOffset(0, 0, 0, 0);
+            stack.SetSettings(LayoutMode.Portrait, new StackModeSettings
             {
-                Presets(Rt(kills),
-                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -60f), new Vector2(196f, 42f)),
-                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -29f), new Vector2(148f, 44f)));
-            }
+                axis = LayoutAxis.Vertical, spacing = 4f, childAlignment = TextAnchor.UpperRight
+            });
+            stack.SetSettings(LayoutMode.Landscape, new StackModeSettings
+            {
+                axis = LayoutAxis.Horizontal, spacing = 20f, childAlignment = TextAnchor.MiddleRight
+            });
+            EditorUtility.SetDirty(stack);
+
+            ContentSizeFitter fitter = GetOrAdd<ContentSizeFitter>(counters.gameObject);
+            fitter.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            EditorUtility.SetDirty(fitter);
 
             foreach (Transform counter in new[] { coins, kills })
             {
                 if (counter == null) continue;
+
+                // The parent group places and sizes the counter now; a ResponsiveRect would fight it.
+                if (counter.TryGetComponent(out ResponsiveRect oldPresets)) Undo.DestroyObjectImmediate(oldPresets);
+                EditorUtility.SetDirty(LE(counter.gameObject, minW: -1f, prefW: -1f, flexW: -1f, minH: 42f, prefH: 42f, flexH: -1f));
 
                 ThemedGraphic tg = GetOrAdd<ThemedGraphic>(counter.gameObject);
                 tg.Configure(UiColor.SurfaceSunken, 0f, UiSprite.None);
@@ -490,6 +528,8 @@ namespace ProjectB.EditorScripts.UiKit
 
                 LayoutRebuilder.ForceRebuildLayoutImmediate(Rt(counter));
             }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(Rt(counters));
         }
 
         // ------------------------------------------------------------------ combo & ultimate & slots

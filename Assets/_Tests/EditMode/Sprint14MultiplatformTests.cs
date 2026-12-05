@@ -1508,7 +1508,7 @@ namespace ProjectB.Tests.EditMode
                 Transform hud = canvasTf.Find("SafeAreaHUD");
                 Assert.IsNotNull(hud);
                 Assert.IsNotNull(hud.GetComponent<Canvas>(), "SafeAreaHUD owns one consolidated HUD sub-canvas");
-                foreach (string widgetName in new[] { "XpBar", "HpBar", "WaveHud", "CoinHud", "KillsHud", "AbilityHud", "UltimateButton", "BossHealthBar", "ComboHud" })
+                foreach (string widgetName in new[] { "XpBar", "HpBar", "WaveHud", "Counters/CoinHud", "Counters/KillsHud", "AbilityHud", "UltimateButton", "BossHealthBar", "ComboHud" })
                 {
                     Transform child = hud.Find(widgetName);
                     Assert.IsNotNull(child, widgetName);

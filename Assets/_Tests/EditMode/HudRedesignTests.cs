@@ -200,7 +200,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(scrimRr.HasPreset(LayoutMode.Landscape));
 
                 // Top-bar counters and wave track have no capsule backdrop.
-                foreach (string path in new[] { "CoinHud", "KillsHud", "WaveHud/WaveTrack" })
+                foreach (string path in new[] { "Counters/CoinHud", "Counters/KillsHud", "WaveHud/WaveTrack" })
                 {
                     Transform t = hud.Find(path);
                     Assert.IsNotNull(t, path);
@@ -219,7 +219,7 @@ namespace ProjectB.Tests.EditMode
                 }
 
                 // Coin/Kill values sit snugly beside icons without flexible spacer expansion.
-                foreach (string valuePath in new[] { "CoinHud/Value", "KillsHud/Value" })
+                foreach (string valuePath in new[] { "Counters/CoinHud/Value", "Counters/KillsHud/Value" })
                 {
                     var le = hud.Find(valuePath).GetComponent<LayoutElement>();
                     Assert.IsNotNull(le, valuePath);
@@ -245,13 +245,72 @@ namespace ProjectB.Tests.EditMode
                 AssertLandscapeOpticalCenter(hud.Find("PauseButton"), 4.5f, targetOpticalY);
                 AssertLandscapeOpticalCenter(hud.Find("XpBar"), 0f, targetOpticalY);
                 AssertLandscapeOpticalCenter(hud.Find("WaveHud"), 0f, targetOpticalY);
-                AssertLandscapeOpticalCenter(hud.Find("CoinHud"), 0f, targetOpticalY);
-                AssertLandscapeOpticalCenter(hud.Find("KillsHud"), 0f, targetOpticalY);
+                AssertLandscapeOpticalCenter(hud.Find("Counters"), 0f, targetOpticalY);
             }
             finally
             {
                 if (openedHere) EditorSceneManager.CloseScene(scene, true);
             }
+        }
+
+        [Test]
+        public void HudCounters_LargeValues_DoNotOverlap_InLandscapeRow_OrPortraitColumn()
+        {
+            var canvasGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            created.Add(canvasGo);
+            var hud = new GameObject("SafeAreaHUD", typeof(RectTransform)).transform as RectTransform;
+            hud.SetParent(canvasGo.transform, false);
+            hud.sizeDelta = new Vector2(1920f, 1080f);
+
+            TMP_Text MakeCounter(string name)
+            {
+                var counter = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup));
+                counter.transform.SetParent(hud, false);
+                var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                icon.transform.SetParent(counter.transform, false);
+                var value = new GameObject("Value", typeof(RectTransform), typeof(TextMeshProUGUI));
+                value.transform.SetParent(counter.transform, false);
+                return value.GetComponent<TMP_Text>();
+            }
+
+            TMP_Text coins = MakeCounter("CoinHud");
+            TMP_Text kills = MakeCounter("KillsHud");
+            ProjectB.EditorScripts.UiKit.UiRedesignHudTool.ApplyFramelessCounters(hud);
+
+            Transform counters = hud.Find("Counters");
+            Assert.IsNotNull(counters);
+            Assert.AreSame(counters, coins.transform.parent.parent, "CoinHud moves under Counters");
+            Assert.AreSame(counters, kills.transform.parent.parent, "KillsHud moves under Counters");
+            Assert.IsNull(coins.transform.parent.GetComponent<ResponsiveRect>(), "The group sizes counters; no per-counter presets");
+
+            coins.text = "999 999";
+            kills.text = "22 194";
+            var stack = counters.GetComponent<AdaptiveLayoutGroup>();
+            var presets = counters.GetComponent<ResponsiveRect>();
+
+            presets.ApplyLayoutMode(LayoutMode.Landscape);
+            stack.ApplyLayoutMode(LayoutMode.Landscape);
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)counters);
+            Rect coinRect = WorldRect(coins.transform.parent);
+            Rect killRect = WorldRect(kills.transform.parent);
+            Assert.LessOrEqual(coinRect.xMax, killRect.xMin - 8f, "Landscape: coins sit left of kills with a gap");
+            Assert.Greater(coinRect.width, 36f + 8f + coins.preferredWidth - 1f, "Counter grows with its number");
+            Assert.AreEqual(coinRect.center.y, killRect.center.y, 0.5f, "Landscape: one row");
+
+            presets.ApplyLayoutMode(LayoutMode.Portrait);
+            stack.ApplyLayoutMode(LayoutMode.Portrait);
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)counters);
+            coinRect = WorldRect(coins.transform.parent);
+            killRect = WorldRect(kills.transform.parent);
+            Assert.GreaterOrEqual(coinRect.yMin, killRect.yMax, "Portrait: coins above kills");
+            Assert.AreEqual(coinRect.xMax, killRect.xMax, 0.5f, "Portrait: right edges aligned");
+        }
+
+        private static Rect WorldRect(Transform t)
+        {
+            var corners = new Vector3[4];
+            ((RectTransform)t).GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
         }
 
         private static void AssertLandscapeOpticalCenter(Transform t, float opticalOffsetY, float targetY)
