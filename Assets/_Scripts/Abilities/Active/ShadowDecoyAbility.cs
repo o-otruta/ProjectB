@@ -30,7 +30,6 @@ namespace ProjectB.Abilities
         private int currentDecoyCount;
         private float currentLifetime;
         private float currentExplosionRadius;
-        private float nextFireTime;
 
         public float TauntPulseInterval => DecoyData != null ? DecoyData.tauntPulseInterval : 0.4f;
         public int PhantomVolleys { get; private set; }
@@ -137,10 +136,10 @@ namespace ProjectB.Abilities
         private void Update()
         {
             if (Data == null || Time.deltaTime <= 0f) return;
-            if (Time.time >= nextFireTime && ActiveDecoyCount == 0)
+            if (IsCooldownReady && ActiveDecoyCount == 0)
             {
                 Deploy();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

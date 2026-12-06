@@ -23,7 +23,6 @@ namespace ProjectB.Abilities
         protected float currentSpeed;
         protected float currentRange;
 
-        protected float nextFireTime;
         protected Collider[] hitBuffer = new Collider[128];
         protected IObjectPool<AbilityProjectile> projectilePool;
         protected Transform projectileContainer;
@@ -116,10 +115,10 @@ namespace ProjectB.Abilities
         {
             if (Data == null || projectilePool == null || Time.deltaTime <= 0f) return;
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 Fire();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

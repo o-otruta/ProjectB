@@ -23,7 +23,6 @@ namespace ProjectB.Abilities
         private int currentFlaskCount;
         private float currentThrowRange;
 
-        private float nextFireTime;
         private Transform zoneContainer;
         private IObjectPool<PoisonFlaskProjectile> flaskPool;
         private IObjectPool<PoisonPuddle> puddlePool;
@@ -168,10 +167,10 @@ namespace ProjectB.Abilities
         {
             if (Data == null || flaskPool == null || Time.deltaTime <= 0f) return;
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 ThrowFlasks();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

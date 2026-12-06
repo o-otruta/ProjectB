@@ -32,7 +32,6 @@ namespace ProjectB.Abilities
         private int currentRicochets;
         private float currentSpeed;
         private float currentRicochetRange;
-        private float nextFireTime;
 
         public int CurrentRicochets => currentRicochets;
         public int CurrentDiscCount => currentDiscCount;
@@ -135,15 +134,15 @@ namespace ProjectB.Abilities
         private void Update()
         {
             if (Data == null || Time.deltaTime <= 0f) return;
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 if (Fire() > 0)
                 {
-                    nextFireTime = Time.time + FireInterval;
+                    StartCooldown(FireInterval);
                 }
                 else
                 {
-                    nextFireTime = Time.time + 0.2f;
+                    DelayActivationRetry(0.2f);
                 }
             }
         }

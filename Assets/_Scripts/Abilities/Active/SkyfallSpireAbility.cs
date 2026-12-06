@@ -42,7 +42,6 @@ namespace ProjectB.Abilities
         private float currentCooldown;
         private int currentStrikeCount;
         private float currentStrikeRadius;
-        private float nextFireTime;
 
         public int ActiveStrikeCount
         {
@@ -125,10 +124,11 @@ namespace ProjectB.Abilities
 
             StepStrikes(Time.deltaTime);
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 int launched = Fire();
-                nextFireTime = Time.time + (launched > 0 ? FireInterval : 0.3f);
+                if (launched > 0) StartCooldown(FireInterval);
+                else DelayActivationRetry(0.3f);
             }
         }
 

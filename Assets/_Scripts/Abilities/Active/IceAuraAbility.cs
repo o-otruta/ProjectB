@@ -22,7 +22,6 @@ namespace ProjectB.Abilities
         private float currentSlowFactor;
         private float currentSlowDuration;
         
-        private float nextTickTime;
         private Collider[] hitBuffer = new Collider[128];
         private GameObject visualAura;
         private int fallbackHandle;
@@ -247,10 +246,10 @@ namespace ProjectB.Abilities
                 PushPulseProperty(0f);
             }
 
-            if (Time.time >= nextTickTime)
+            if (IsCooldownReady)
             {
                 ApplyAuraTick();
-                nextTickTime = Time.time + TickInterval;
+                StartCooldown(TickInterval);
             }
         }
 

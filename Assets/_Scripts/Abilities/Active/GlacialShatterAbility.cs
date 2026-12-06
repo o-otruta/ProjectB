@@ -33,7 +33,6 @@ namespace ProjectB.Abilities
         private float currentCooldown;
         private float currentRadius;
         private float currentFreezeDuration;
-        private float nextFireTime;
 
         private int waveHandle;
 
@@ -91,10 +90,10 @@ namespace ProjectB.Abilities
 
             StepShatter(Time.deltaTime);
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 TriggerFreezeWave();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

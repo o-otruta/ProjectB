@@ -319,8 +319,8 @@ namespace ProjectB.Enemies
 
             int spawned = 0;
             bool spawnedElite = false;
-            float flankMin = densityConfig != null ? densityConfig.flankMinAngleDeg : 20f;
-            float flankMax = densityConfig != null ? densityConfig.flankMaxAngleDeg : 70f;
+            float flankMin = densityConfig != null ? densityConfig.flankMinAngleDeg : DensityCurveConfig.DefaultFlankMinAngleDeg;
+            float flankMax = densityConfig != null ? densityConfig.flankMaxAngleDeg : DensityCurveConfig.DefaultFlankMaxAngleDeg;
             float flankDirect = densityConfig != null ? densityConfig.flankDirectRadius : 4f;
 
             for (int i = 0; i < generated; i++)
@@ -446,8 +446,8 @@ namespace ProjectB.Enemies
             float spreadMax = densityConfig != null ? densityConfig.packSpreadMax : 2.0f;
             Vector3 anchor = GetDirectionalPackAnchor(count > 1 ? spreadMax : 0f);
 
-            float flankMin = densityConfig != null ? densityConfig.flankMinAngleDeg : 20f;
-            float flankMax = densityConfig != null ? densityConfig.flankMaxAngleDeg : 70f;
+            float flankMin = densityConfig != null ? densityConfig.flankMinAngleDeg : DensityCurveConfig.DefaultFlankMinAngleDeg;
+            float flankMax = densityConfig != null ? densityConfig.flankMaxAngleDeg : DensityCurveConfig.DefaultFlankMaxAngleDeg;
             float flankDirect = densityConfig != null ? densityConfig.flankDirectRadius : 4f;
 
             int spawned = 0;

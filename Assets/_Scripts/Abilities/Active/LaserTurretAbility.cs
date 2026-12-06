@@ -23,7 +23,6 @@ namespace ProjectB.Abilities
         private float currentSearchRadius;
         private float currentLifetime;
 
-        private float nextFireTime;
         private float nextFenceTickTime;
         private IObjectPool<LaserTurret> turretPool;
         private Transform turretContainer;
@@ -173,10 +172,10 @@ namespace ProjectB.Abilities
         {
             if (Data == null || turretPool == null || Time.deltaTime <= 0f) return;
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 SpawnTurret();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
 
             if (HasSynergy(SynergyIds.OverchargedGrid))

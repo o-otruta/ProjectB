@@ -23,7 +23,6 @@ namespace ProjectB.Abilities
         private float currentDuration;
         private int currentCount;
 
-        private float nextFireTime;
         private Transform tornadoContainer;
         private IObjectPool<TornadoProjectile> tornadoPool;
         private IObjectPool<GravityShardProjectile> shardPool;
@@ -198,10 +197,10 @@ namespace ProjectB.Abilities
         {
             if (Data == null || tornadoPool == null || Time.deltaTime <= 0f) return;
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 SpawnTornadoes();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

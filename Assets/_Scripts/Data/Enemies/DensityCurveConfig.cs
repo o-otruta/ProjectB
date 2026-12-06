@@ -7,6 +7,8 @@ namespace ProjectB.Data.Enemies
     public class DensityCurveConfig : ScriptableObject
     {
         public const string DEFAULT_RESOURCE_PATH = "DensityCurveConfig";
+        public const float DefaultFlankMinAngleDeg = 5f;
+        public const float DefaultFlankMaxAngleDeg = 15f;
 
         [Header("Population Curve")]
         [Tooltip("Target alive enemy count as a function of play time in minutes.")]
@@ -93,8 +95,8 @@ namespace ProjectB.Data.Enemies
         public List<SpawnPatternData> patterns = new List<SpawnPatternData>();
 
         [Header("Flanking Approach (M6)")]
-        [Range(0f, 85f)] public float flankMinAngleDeg = 20f;
-        [Range(0f, 89f)] public float flankMaxAngleDeg = 70f;
+        [Range(0f, 85f)] public float flankMinAngleDeg = DefaultFlankMinAngleDeg;
+        [Range(0f, 89f)] public float flankMaxAngleDeg = DefaultFlankMaxAngleDeg;
         [Min(0.5f)] public float flankDirectRadius = 4f;
 
         [Header("Directional Pack Mix")]

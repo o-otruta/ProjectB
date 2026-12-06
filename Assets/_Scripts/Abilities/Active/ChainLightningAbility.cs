@@ -26,7 +26,6 @@ namespace ProjectB.Abilities
         private float currentSearchRadius;
         private float currentBounceRadius;
 
-        private float nextFireTime;
         private float boltHideTime;
         private float frostHideTime;
         private LineRenderer lineRenderer;
@@ -179,10 +178,10 @@ namespace ProjectB.Abilities
                 if (frostArcLineRenderer != null) frostArcLineRenderer.enabled = false;
             }
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 TriggerChainCast();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

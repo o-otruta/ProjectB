@@ -28,7 +28,6 @@ namespace ProjectB.Abilities
         private float currentSlowFactor;
         private float currentSlowDuration;
 
-        private float nextFireTime;
         private int waveHandle;
 
         public override void Initialize(AbilityData data)
@@ -140,10 +139,10 @@ namespace ProjectB.Abilities
         {
             if (Data == null || Time.deltaTime <= 0f) return;
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 TriggerSlam();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

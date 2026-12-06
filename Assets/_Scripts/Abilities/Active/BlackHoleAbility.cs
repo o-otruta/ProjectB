@@ -21,7 +21,6 @@ namespace ProjectB.Abilities
         private float currentRadius;
         private float currentPullForce;
         
-        private float nextTickTime;
         private float nextScanTime;
         private Collider[] hitBuffer = new Collider[128];
         private readonly System.Collections.Generic.List<EnemyBase> capturedEnemies = new System.Collections.Generic.List<EnemyBase>(128);
@@ -114,12 +113,12 @@ namespace ProjectB.Abilities
                 RefreshCapturedEnemies();
             }
 
-            bool applyDamage = Time.time >= nextTickTime;
+            bool applyDamage = IsCooldownReady;
             ApplyPullAndDamage(applyDamage);
 
             if (applyDamage)
             {
-                nextTickTime = Time.time + TickInterval;
+                StartCooldown(TickInterval);
             }
 
             UpdateVisual();

@@ -175,7 +175,7 @@ namespace ProjectB.UI
                 var ability = actives[i];
                 if (ability != null && slotIndex < legacySlots.Count)
                 {
-                    legacySlots[slotIndex].SetAbility(ability.Data, ability.Level);
+                    legacySlots[slotIndex].SetAbility(ability.Data, ability.Level, ability);
                     slotIndex++;
                 }
             }
@@ -217,7 +217,7 @@ namespace ProjectB.UI
             {
                 var ability = abilities[i];
                 if (ability == null) continue;
-                slots[filledCount].SetAbility(ability.Data, ability.Level);
+                slots[filledCount].SetAbility(ability.Data, ability.Level, ability as ActiveAbility);
                 filledCount++;
             }
 

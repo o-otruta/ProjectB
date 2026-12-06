@@ -23,7 +23,6 @@ namespace ProjectB.Abilities
         private float currentSearchRadius;
         private int currentDragonCount;
 
-        private float nextFireTime;
         private Transform dragonContainer;
         private IObjectPool<DragonFlameProjectile> flamePool;
         private IObjectPool<DragonBurnZone> burnZonePool;
@@ -263,10 +262,10 @@ namespace ProjectB.Abilities
         {
             if (Data == null || flamePool == null || Time.deltaTime <= 0f) return;
 
-            if (Time.time >= nextFireTime)
+            if (IsCooldownReady)
             {
                 FireAllDragons();
-                nextFireTime = Time.time + FireInterval;
+                StartCooldown(FireInterval);
             }
         }
 

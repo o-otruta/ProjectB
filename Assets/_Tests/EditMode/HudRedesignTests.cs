@@ -2,10 +2,12 @@ using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
 using TMPro;
+using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using ProjectB.Abilities;
 using ProjectB.Data.Platform;
 using ProjectB.UI;
 
@@ -66,6 +68,48 @@ namespace ProjectB.Tests.EditMode
             bar.EditorSetup(fill, null, label, ProgressLabelFormat.Current, UiColor.HpFill);
             bar.SetValue(176, 200, true);
             Assert.AreEqual("176", label.text);
+        }
+
+        [Test]
+        public void AbilityHudSlot_RevealsActiveIconAsCooldownRunsDown()
+        {
+            const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var prefab = AssetDatabase.LoadAssetAtPath<AbilityHudSlotUI>("Assets/_Prefabs/UI/AbilityHudSlot.prefab");
+            var data = AssetDatabase.LoadAssetAtPath<FireballAbilityData>("Assets/_ScriptableObjects/Abilities/FireballData.asset");
+            var slot = Object.Instantiate(prefab);
+            created.Add(slot.gameObject);
+            var ability = new GameObject("Fireball").AddComponent<FireballAbility>();
+            created.Add(ability.gameObject);
+            var overlay = (Image)GetPrivate(slot, "cooldownOverlay");
+            Assert.IsNotNull(overlay.sprite);
+            Assert.AreEqual(Image.Type.Filled, overlay.type);
+            Assert.AreEqual(Image.FillMethod.Radial360, overlay.fillMethod);
+            Assert.AreEqual((int)Image.Origin360.Top, overlay.fillOrigin);
+            Assert.IsFalse(overlay.fillClockwise, "A shrinking overlay reveals the icon clockwise");
+            Assert.IsFalse(overlay.raycastTarget);
+            Assert.IsFalse(overlay.enabled);
+
+            var startCooldown = typeof(ActiveAbility).GetMethod("StartCooldown", privateInstance);
+            var nextActivationTime = typeof(ActiveAbility).GetField("nextActivationTime", privateInstance);
+            var lateUpdate = typeof(AbilityHudSlotUI).GetMethod("LateUpdate", privateInstance);
+            startCooldown.Invoke(ability, new object[] { 4f });
+            slot.SetAbility(data, 1, ability);
+            Assert.IsTrue(overlay.enabled);
+            Assert.AreEqual(1f, overlay.fillAmount, 0.001f);
+
+            nextActivationTime.SetValue(ability, Time.time + 2f);
+            lateUpdate.Invoke(slot, null);
+            Assert.AreEqual(0.5f, overlay.fillAmount, 0.001f);
+
+            nextActivationTime.SetValue(ability, Time.time);
+            lateUpdate.Invoke(slot, null);
+            Assert.IsFalse(overlay.enabled);
+
+            startCooldown.Invoke(ability, new object[] { 4f });
+            lateUpdate.Invoke(slot, null);
+            Assert.IsTrue(overlay.enabled);
+            slot.SetEmpty(AbilityType.Active);
+            Assert.IsFalse(overlay.enabled);
         }
 
         [Test]

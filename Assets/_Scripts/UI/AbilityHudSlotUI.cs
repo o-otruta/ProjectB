@@ -15,6 +15,7 @@ namespace ProjectB.UI
         [SerializeField] private Image borderImage;
         [SerializeField] private Image backgroundImage;
         [SerializeField] private Image iconImage;
+        [SerializeField] private Image cooldownOverlay;
         [SerializeField] private TextMeshProUGUI initialsText;
         [SerializeField] private TextMeshProUGUI levelText;
         [SerializeField] private Image levelBadgeBackground;
@@ -25,6 +26,7 @@ namespace ProjectB.UI
         private readonly char[] levelBuffer = new char[8];
         private int overdriveTier;
         private float animTime;
+        private ActiveAbility cooldownSource;
         private Button inspectButton;
         private System.Action<AbilityHudSlotUI> inspect;
 
@@ -64,7 +66,7 @@ namespace ProjectB.UI
             if (borderImage != null) borderImage.raycastTarget = available;
         }
 
-        public void SetAbility(AbilityData data, int level)
+        public void SetAbility(AbilityData data, int level, ActiveAbility cooldownSource = null)
         {
             if (data == null)
             {
@@ -75,6 +77,7 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             CurrentData = data;
             IsLocked = false;
+            SetCooldownSource(cooldownSource);
             RefreshInspectState();
             gameObject.SetActive(true);
 
@@ -151,6 +154,7 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             CurrentData = null;
             IsLocked = false;
+            SetCooldownSource(null);
             RefreshInspectState();
             overdriveTier = 0;
             gameObject.SetActive(true);
@@ -181,6 +185,7 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             CurrentData = null;
             IsLocked = true;
+            SetCooldownSource(null);
             RefreshInspectState();
             overdriveTier = 0;
             gameObject.SetActive(true);
@@ -219,8 +224,27 @@ namespace ProjectB.UI
             SetLevelBadgeVisible(false);
         }
 
-        private void Update()
+        private void SetCooldownSource(ActiveAbility source)
         {
+            cooldownSource = source;
+            RefreshCooldown();
+        }
+
+        private void RefreshCooldown()
+        {
+            if (cooldownOverlay == null) return;
+            float remaining = cooldownSource != null ? cooldownSource.CooldownRemainingFraction : 0f;
+            cooldownOverlay.fillAmount = remaining;
+            cooldownOverlay.enabled = remaining > 0f;
+        }
+
+        private void LateUpdate()
+        {
+            if (cooldownSource != null || (cooldownOverlay != null && cooldownOverlay.enabled))
+            {
+                RefreshCooldown();
+            }
+
             if (overdriveTier < 2 || CurrentData == null) return;
             animTime += Time.unscaledDeltaTime;
 

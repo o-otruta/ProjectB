@@ -19,6 +19,8 @@ namespace ProjectB.Abilities
         protected RunStatistics runStatistics;
         protected GroundFxSystem groundFx;
         private AbilityVisualConfig visualConfig;
+        private float nextActivationTime;
+        private float cooldownDuration;
         protected AbilityVisualConfig VisualConfig => visualConfig != null ? visualConfig : AbilityVisualConfig.Default;
 
         internal void SetVisualConfig(AbilityVisualConfig config) => visualConfig = config;
@@ -31,6 +33,11 @@ namespace ProjectB.Abilities
         public float VisualScaleMultiplier => VisualConfig.EvaluateScale(OverdriveSizeMultiplier);
         public float OverdriveDamageMultiplier { get; private set; } = 1f;
         public virtual AbilityReadout Readout => default;
+        public float CooldownRemainingFraction => cooldownDuration > 0f
+            ? Mathf.Clamp01((nextActivationTime - Time.time) / cooldownDuration)
+            : 0f;
+
+        protected bool IsCooldownReady => Time.time >= nextActivationTime;
 
         public static int CalculateOverdriveTier(int level)
         {
@@ -56,6 +63,8 @@ namespace ProjectB.Abilities
             OverdriveTier = 0;
             OverdriveSizeMultiplier = 1f;
             OverdriveDamageMultiplier = 1f;
+            nextActivationTime = 0f;
+            cooldownDuration = 0f;
         }
 
         public void SetRuntimeStats(HeroRuntimeStats stats)
@@ -129,6 +138,18 @@ namespace ProjectB.Abilities
 
         public virtual void SimulateFrameTick()
         {
+        }
+
+        protected void StartCooldown(float duration)
+        {
+            nextActivationTime = Time.time + duration;
+            cooldownDuration = duration;
+        }
+
+        protected void DelayActivationRetry(float delay)
+        {
+            nextActivationTime = Time.time + delay;
+            cooldownDuration = 0f;
         }
 
         protected float GetScaledDamage(float rawDamage)

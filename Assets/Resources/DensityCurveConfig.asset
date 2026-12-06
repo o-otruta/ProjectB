@@ -311,8 +311,8 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3df4909b345fcdc49bdf24dd4bee9ae8, type: 2}
   - {fileID: 11400000, guid: fbc6a0534ef0766449ab4464b42d3620, type: 2}
   - {fileID: 11400000, guid: c7f8fa387e9b97c46b7b4f4574d7866b, type: 2}
-  flankMinAngleDeg: 20
-  flankMaxAngleDeg: 70
+  flankMinAngleDeg: 5
+  flankMaxAngleDeg: 15
   flankDirectRadius: 4
   forwardPackChance: 0.35
   flankPackChance: 0.35
