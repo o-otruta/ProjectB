@@ -31,11 +31,16 @@ namespace ProjectB.UI
         [Tooltip("Seconds the elastic bounce takes to return inside the bounds")]
         [SerializeField] private float elasticity = 0.12f;
 
+        [Header("Input Isolation")]
+        [Tooltip("Pointer drag, wheel scroll, and pinch gestures starting over this active RectTransform are ignored.")]
+        [SerializeField] private RectTransform pointerBlocker;
+
         private Vector2 velocity;
         private bool isDragging;
         private bool isPinching;
         private float lastPinchDistance;
         private Vector2 elasticVelocity;
+        private Canvas cachedCanvas;
 
         private bool isAnimating;
         private Vector2 animFromPos, animToPos;
@@ -44,6 +49,7 @@ namespace ProjectB.UI
 
         public RectTransform Content => content;
         public RectTransform Viewport => viewport;
+        public RectTransform PointerBlocker => pointerBlocker;
         public float Zoom => content != null ? content.localScale.x : 1f;
         public Vector2 Position => content != null ? content.anchoredPosition : Vector2.zero;
         public float MinZoom => minZoom;
@@ -57,6 +63,18 @@ namespace ProjectB.UI
         {
             viewport = viewportRect;
             content = contentRect;
+            cachedCanvas = null;
+        }
+
+        public void SetPointerBlocker(RectTransform blocker) => pointerBlocker = blocker;
+
+        /// <summary>Returns true when <paramref name="screenPos"/> lies inside the active pointer-blocker panel (e.g. DetailSheet).</summary>
+        public bool IsScreenPointBlocked(Vector2 screenPos)
+        {
+            if (pointerBlocker == null || !pointerBlocker.gameObject.activeInHierarchy) return false;
+            Canvas canvas = ResolveCanvas();
+            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            return RectTransformUtility.RectangleContainsScreenPoint(pointerBlocker, screenPos, cam);
         }
 
         private void OnEnable()
@@ -179,7 +197,7 @@ namespace ProjectB.UI
 
         public void OnBeginDrag(PointerEventData eventData)
         {
-            if (isPinching) return;
+            if (isPinching || IsScreenPointBlocked(eventData.position)) return;
             isDragging = true;
             isAnimating = false;
             velocity = Vector2.zero;
@@ -215,15 +233,24 @@ namespace ProjectB.UI
 
         public void OnScroll(PointerEventData eventData)
         {
-            if (viewport == null) return;
+            if (viewport == null || IsScreenPointBlocked(eventData.position)) return;
             float factor = 1f + eventData.scrollDelta.y * wheelZoomSpeed * 60f;
             Vector2 pivot = ScreenToViewportLocal(eventData.position);
             ZoomByFactor(Mathf.Clamp(factor, 0.5f, 1.5f), pivot, 0f);
         }
 
+        private Canvas ResolveCanvas()
+        {
+            if (cachedCanvas == null)
+            {
+                cachedCanvas = viewport != null ? viewport.GetComponentInParent<Canvas>() : GetComponentInParent<Canvas>();
+            }
+            return cachedCanvas;
+        }
+
         private Vector2 ScreenDeltaToViewport(Vector2 screenDelta)
         {
-            Canvas canvas = viewport != null ? viewport.GetComponentInParent<Canvas>() : null;
+            Canvas canvas = ResolveCanvas();
             float scale = canvas != null ? Mathf.Max(0.0001f, canvas.scaleFactor) : 1f;
             return screenDelta / scale;
         }
@@ -231,7 +258,7 @@ namespace ProjectB.UI
         private Vector2 ScreenToViewportLocal(Vector2 screenPos)
         {
             if (viewport == null) return Vector2.zero;
-            Canvas canvas = viewport.GetComponentInParent<Canvas>();
+            Canvas canvas = ResolveCanvas();
             Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(viewport, screenPos, cam, out Vector2 local);
             // viewport local is relative to its pivot; content is anchored at the viewport centre
@@ -339,6 +366,7 @@ namespace ProjectB.UI
             float dist = Vector2.Distance(p0, p1);
             if (!isPinching)
             {
+                if (IsScreenPointBlocked(p0) || IsScreenPointBlocked(p1)) return;
                 isPinching = true;
                 isDragging = false;
                 isAnimating = false;

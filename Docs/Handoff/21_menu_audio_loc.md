@@ -219,4 +219,30 @@ CrazyGames отклонили игру дважды (02.12 и 06.12.2026) с ш�
 ---
 
 ## Итоги
-*(исполнитель дописывает разделы «Итоги 21.x» сюда)*
+
+### Итоги 21.1 — Созвездие: описание крупнее, прокрутка
+**Что сделано:**
+- **Кегль и читаемость:** `DetailSheet/Description` переведён со стиля `Caption` (auto-size `14,4–24`) на `UiTextStyle.Body` с `sizeScale = 1,125` (`36` ед. канваса, `enableAutoSizing = false`, `lineSpacing = 4`, цвет `TextPrimary`, шрифт `Rubik-Medium SDF` для явного выделения `<b>`).
+- **Вертикальный `ScrollRect` (`DescriptionScroll`):** в `Assets/_Scenes/MainMenu.unity` описание перенесено в `DetailSheet/DescriptionScroll/Viewport/Content/Description` (`RectMask2D` + `InvisibleRaycastTarget`, `VerticalLayoutGroup` + `ContentSizeFitter (Vertical = PreferredSize)`, отступ `24` ед. под скроллбар справа). `Scrollbar` (`UiSprite.Solid`, ширина `12`, `AutoHide`) скрывается при помещении текста и синхронизируется с реальными высотами в `ConstellationTreeUI.RebuildDescriptionScrollLayout`. При выборе другого узла прокрутка сбрасывается наверх (`ResetDescriptionScroll`), при смене разрешения/ориентации пересчитывается в `LateUpdate` через `LayoutModeBinding`.
+- **Кнопки и заголовок:** `UnlockButton` и `UnlockCoinsButton` вынесены в общий `ActionButtons` (`HorizontalLayoutGroup`), заголовок/тип/статус/кнопки зафиксированы; в ландшафте `Type` и `Status` выровнены на полную ширину под иконкой, чтобы длинные строки («Звезда синергии • Созвездие Фортуны и Хаоса») не наезжали. В портрете высота `DetailSheet` увеличена (`330 → 480`).
+- **Изоляция ввода:** на `ConstellationPanZoom` добавлен `pointerBlocker` (`DetailSheet`), блокирующий `OnBeginDrag`, `OnScroll` и двухпальцевый `HandlePinch` при попадании курсора/пальца на открытую детальную панель.
+
+**Замеры (Play Mode, Game View FixedResolution, DPR 1):**
+
+| Разрешение | Ориентация | Масштаб канваса | Размер описания на экране | Высота вьюпорта | Высота контента (EN / UK / RU макс.) | Короткий узел `fury_r1a` (скроллбар) |
+|---|---|---:|---:|---:|---:|---:|
+| `800×450` | Landscape | `0,4167` | **`15,0 px`** (цель `≥ 13`) | `454,0` | `511,7 / 511,7 / 511,7` | — |
+| `907×510` | Landscape | `0,4722` | **`17,0 px`** (цель `≥ 14`) | `454,0` | `511,7 / 511,7 / 511,7` | `158,9` (`False`) |
+| `1280×720` | Landscape | `0,6667` | **`24,0 px`** | `454,0` | `511,7 / 511,7 / 511,7` | — |
+| `1920×1080` | Landscape | `1,0000` | **`36,0 px`** | `454,0` | `511,7 / 511,7 / 511,7` | — |
+| `1080×1920` | Portrait | `1,0000` | **`36,0 px`** (было `14,4–24`) | `188,0` | `291,2 / 291,2 / 335,3` | `114,8` (`False`) |
+
+**Кадры приёмки (`Screenshots/Sprint21/21_1/`, 19 шт.):**
+- `800x450_{en,uk,ru}.png`, `907x510_{en,uk,ru}.png`, `1280x720_{en,uk,ru}.png`, `1920x1080_{en,uk,ru}.png`, `1080x1920_{en,uk,ru}.png`
+- Проверка прокрутки и скрытия скроллбара: `907x510_en_scrolled.png`, `1080x1920_ru_scrolled.png`, `907x510_short_coins.png`, `1080x1920_short_coins.png`
+
+**Тесты:**
+- EditMode (на чистой `Boot.unity`, после всех правок): **683 / 683** зелёных (`ConstellationDetailSheetLayoutTests`: **5 / 5**, включая 4 новых теста на размер шрифта, `ScrollRect`/автоскрытие скроллбара/сброс наверх и изоляцию `ConstellationPanZoom`).
+
+**Открыто / заметки:**
+- В EN-описаниях синергий (`bastion_syn_aegis_phalanx`, `fortune_syn_solar_eclipse` и др.) внутри скобок встречаются внутренние ID способностей (`orbital_small_sword + GuardianShield`) — это исходный текст таблицы локализации, исправляется в **21.3**.

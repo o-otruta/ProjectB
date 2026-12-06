@@ -67,6 +67,7 @@ namespace ProjectB.UI
         [SerializeField] private Image detailIcon;
         [SerializeField] private TextMeshProUGUI detailTitle;
         [SerializeField] private TextMeshProUGUI detailType;
+        [SerializeField] private ScrollRect descriptionScrollRect;
         [SerializeField] private TextMeshProUGUI detailDescription;
         [SerializeField] private TextMeshProUGUI detailStatus;
         [SerializeField] private Button unlockButton;
@@ -111,12 +112,16 @@ namespace ProjectB.UI
         private bool built;
         private TalentNodeData selectedNode;
         private Action cachedLanguageChanged;
+        private LayoutModeBinding layoutBinding;
+        private bool descriptionLayoutDirty;
+        private Action cachedScreenChanged;
 
         public bool IsBuilt => built;
         public int NodeViewCount => nodeViews.Count;
         public int LineViewCount => lineViews.Count;
         public TalentNodeData SelectedNode => selectedNode;
         public ConstellationPanZoom PanZoom => panZoom;
+        public ScrollRect DescriptionScrollRect => descriptionScrollRect;
         public bool IsOpen => panel != null && panel.activeSelf;
         public bool IsDetailOpen => detailSheet != null && detailSheet.activeSelf;
 
@@ -136,6 +141,14 @@ namespace ProjectB.UI
 
         private void Awake()
         {
+            if (descriptionScrollRect == null && detailDescription != null)
+            {
+                descriptionScrollRect = detailDescription.GetComponentInParent<ScrollRect>(true);
+            }
+            if (panZoom != null && panZoom.PointerBlocker == null && detailSheet != null)
+            {
+                panZoom.SetPointerBlocker(detailSheet.transform as RectTransform);
+            }
             if (zoomInButton != null) zoomInButton.onClick.AddListener(() => panZoom?.ZoomIn());
             if (zoomOutButton != null) zoomOutButton.onClick.AddListener(() => panZoom?.ZoomOut());
             if (centerButton != null) centerButton.onClick.AddListener(() => panZoom?.CenterOnOrigin());
@@ -158,6 +171,13 @@ namespace ProjectB.UI
             cachedLanguageChanged ??= RefreshAll;
             LocalizationService.Current.LanguageChanged -= cachedLanguageChanged;
             LocalizationService.Current.LanguageChanged += cachedLanguageChanged;
+
+            cachedScreenChanged ??= HandleScreenChanged;
+            layoutBinding ??= new LayoutModeBinding(null, cachedScreenChanged);
+            if (layoutBinding.Enable())
+            {
+                HandleScreenChanged();
+            }
         }
 
         private void OnDisable()
@@ -166,6 +186,7 @@ namespace ProjectB.UI
             {
                 LocalizationService.Current.LanguageChanged -= cachedLanguageChanged;
             }
+            layoutBinding?.Disable();
         }
 
         private void OnDestroy()
@@ -472,6 +493,18 @@ namespace ProjectB.UI
             }
         }
 
+        private void LateUpdate()
+        {
+            if (!descriptionLayoutDirty) return;
+            descriptionLayoutDirty = false;
+            if (IsDetailOpen) RebuildDescriptionScrollLayout(resetToTop: false);
+        }
+
+        private void HandleScreenChanged()
+        {
+            if (IsDetailOpen) descriptionLayoutDirty = true;
+        }
+
         public void SelectNode(TalentNodeData node)
         {
             SelectNodeInternal(node, playSound: true);
@@ -491,6 +524,8 @@ namespace ProjectB.UI
         {
             if (node == null) return;
             if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
+            bool wasOpen = IsDetailOpen;
+            bool nodeChanged = selectedNode != node;
             selectedNode = node;
             if (detailSheet != null) detailSheet.SetActive(true);
 
@@ -505,6 +540,7 @@ namespace ProjectB.UI
             }
 
             RefreshAll();
+            if (nodeChanged || !wasOpen) ResetDescriptionScroll();
         }
 
         public void CloseDetail()
@@ -527,7 +563,11 @@ namespace ProjectB.UI
             }
             if (detailTitle != null) detailTitle.text = Loc.Name(node);
             if (detailType != null) detailType.text = DescribeType(node);
-            if (detailDescription != null) detailDescription.text = Loc.Desc(node);
+            if (detailDescription != null)
+            {
+                detailDescription.text = Loc.Desc(node);
+                RebuildDescriptionScrollLayout(resetToTop: false);
+            }
 
             bool canShards = talentTree.CanUnlock(node.id, false) == TalentUnlockResult.Success;
             bool canCoins = talentTree.CanUnlock(node.id, true) == TalentUnlockResult.Success;
@@ -559,6 +599,59 @@ namespace ProjectB.UI
                 unlockCoinsButton.gameObject.SetActive(showCoins);
                 unlockCoinsButton.interactable = canCoins;
                 if (unlockCoinsButtonText != null) unlockCoinsButtonText.text = Loc.Format("ui.constellation.unlock_coins", node.coinCost);
+            }
+        }
+
+        /// <summary>Stops inertial scrolling, rebuilds content bounds, and returns the description scroll to the top.</summary>
+        public void ResetDescriptionScroll()
+        {
+            if (descriptionScrollRect == null) return;
+            descriptionScrollRect.StopMovement();
+            RebuildDescriptionScrollLayout(resetToTop: true);
+        }
+
+        private void RebuildDescriptionScrollLayout(bool resetToTop)
+        {
+            if (descriptionScrollRect == null) return;
+
+            RectTransform contentRect = descriptionScrollRect.content;
+            RectTransform viewportRect = descriptionScrollRect.viewport != null
+                ? descriptionScrollRect.viewport
+                : (RectTransform)descriptionScrollRect.transform;
+
+            if (detailDescription != null && detailDescription.gameObject.activeInHierarchy)
+            {
+                detailDescription.ForceMeshUpdate(false, false);
+            }
+            if (contentRect != null)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(contentRect);
+            }
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)descriptionScrollRect.transform);
+
+            if (resetToTop)
+            {
+                if (contentRect != null)
+                {
+                    contentRect.anchoredPosition = new Vector2(contentRect.anchoredPosition.x, 0f);
+                }
+                descriptionScrollRect.verticalNormalizedPosition = 1f;
+            }
+
+            Scrollbar bar = descriptionScrollRect.verticalScrollbar;
+            if (bar != null && contentRect != null && viewportRect != null)
+            {
+                float contentHeight = contentRect.rect.height;
+                float viewHeight = viewportRect.rect.height;
+                bool overflows = viewHeight > 0.01f && contentHeight > viewHeight + 0.5f;
+                if (bar.gameObject.activeSelf != overflows)
+                {
+                    bar.gameObject.SetActive(overflows);
+                }
+                if (overflows && contentHeight > 0.01f)
+                {
+                    bar.size = Mathf.Clamp(viewHeight / contentHeight, 0.15f, 1f);
+                }
             }
         }
 
