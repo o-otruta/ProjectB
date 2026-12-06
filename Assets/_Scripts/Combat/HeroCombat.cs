@@ -20,18 +20,21 @@ namespace ProjectB.Combat
         private HeroRuntimeStats runtimeStats;
         private SelectedHeroService selectedHeroService;
         private RunStatistics runStatistics;
+        private RunLaunchContext launchContext;
 
         [Inject]
         public void Construct(
             HeroHealth heroHealth,
             HeroRuntimeStats runtimeStats,
             SelectedHeroService selectedHeroService = null,
-            RunStatistics runStatistics = null)
+            RunStatistics runStatistics = null,
+            RunLaunchContext launchContext = null)
         {
             hp = heroHealth;
             this.runtimeStats = runtimeStats;
             this.selectedHeroService = selectedHeroService;
             this.runStatistics = runStatistics;
+            this.launchContext = launchContext;
         }
 
         private void Start()
@@ -52,7 +55,9 @@ namespace ProjectB.Combat
 
             if (activeWeapons.Count == 0)
             {
-                HeroData selectedHero = selectedHeroService?.GetSelectedHero();
+                HeroData selectedHero = launchContext != null && launchContext.IsAttract
+                    ? launchContext.ResolveHero(selectedHeroService)
+                    : selectedHeroService?.GetSelectedHero();
                 if (selectedHero != null && selectedHero.startingWeapon != null)
                 {
                     AddWeapon(selectedHero.startingWeapon);
@@ -66,6 +71,30 @@ namespace ProjectB.Combat
                     }
                 }
             }
+        }
+
+        /// <summary>Live hero swap while running an Attract battle in the main menu.</summary>
+        public void SetAttractHero(HeroData hero)
+        {
+            EnsureInitialized();
+            for (int i = 0; i < activeWeapons.Count; i++)
+            {
+                activeWeapons[i]?.Dispose();
+            }
+            activeWeapons.Clear();
+
+            if (hero != null && hero.startingWeapon != null)
+            {
+                AddWeapon(hero.startingWeapon);
+            }
+            else
+            {
+                foreach (var weapon in startingWeapons)
+                {
+                    AddWeapon(weapon);
+                }
+            }
+            RefreshWeaponMultipliers();
         }
 
         public void PrewarmWeapons(int countPerWeapon = 20)

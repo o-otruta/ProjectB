@@ -51,16 +51,7 @@ namespace ProjectB.EditorScripts
                 return;
             }
 
-            // Re-frame 3D hero slightly to the right to compensate for the 200px left nav rail in Landscape
-            Camera mainCam = Camera.main;
-            if (mainCam != null && mainCam.TryGetComponent<MenuPreviewFraming>(out var framing))
-            {
-                var soFraming = new SerializedObject(framing);
-                soFraming.FindProperty("landscapeViewportPoint").vector2Value = new Vector2(0.32f, 0.45f);
-                soFraming.FindProperty("landscapeDistance").floatValue = 5.4f;
-                soFraming.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(framing);
-            }
+            // 3D hero podium framing was replaced by live Attract backdrop in Sprint 21.4.
 
             // Top bar: slightly slimmer in Landscape (150 -> 120)
             SetLandscapePreset(safe.Find("TopBar"),

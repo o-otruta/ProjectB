@@ -220,7 +220,6 @@ namespace ProjectB.EditorScripts.UiKit
             foreach (var t in root.GetComponentsInChildren<CurrencyLabel>(true)) { t.ApplyTheme(theme); EditorUtility.SetDirty(t); }
             foreach (var t in root.GetComponentsInChildren<BadgeUI>(true)) { t.ApplyTheme(theme); EditorUtility.SetDirty(t); }
             foreach (var t in root.GetComponentsInChildren<ProgressBarUI>(true)) { t.ApplyTheme(theme); EditorUtility.SetDirty(t); }
-            foreach (var t in root.GetComponentsInChildren<TabBarUI>(true)) { t.ApplyTheme(theme); EditorUtility.SetDirty(t); }
 
             // Any remaining LiberationSans text (scripts that build rows at runtime keep their own) → theme fonts.
             foreach (var text in root.GetComponentsInChildren<TMP_Text>(true))
@@ -250,8 +249,7 @@ namespace ProjectB.EditorScripts.UiKit
 
                 if (theme.surfaceMaterial != null && theme.UsesSurfaceMaterial(image.sprite))
                 {
-                    bool isTabPlate = image.GetComponentInParent<BottomTabUI>() is BottomTabUI tab && tab.bgImage == image;
-                    Material desired = (isTabPlate || image.color.a >= 0.85f) ? theme.surfaceMaterial : null;
+                    Material desired = image.color.a >= 0.85f ? theme.surfaceMaterial : null;
                     if (image.material != desired)
                     {
                         image.material = desired;

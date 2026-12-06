@@ -55,6 +55,10 @@ namespace ProjectB.Core
 
         private float RunZoomTarget(float playTime)
         {
+            if (IsAttractMode)
+            {
+                return attractConfig != null ? Mathf.Clamp(attractConfig.cameraDistanceMultiplier, 0.7f, 1.8f) : 1.15f;
+            }
             if (runStatistics == null || framedBoss != null) return 1f;
             return ResolveConfig().EvaluateRunZoom(CachedAspect >= 1f, playTime, runZoomWave);
         }
@@ -64,6 +68,7 @@ namespace ProjectB.Core
         {
             float playTime = runStatistics != null ? runStatistics.PlayTime : 0f;
             float target = RunZoomTarget(playTime);
+            float maxScale = IsAttractMode ? 1.8f : 1f;
             if (!hasRunZoomSample || playTime + 1f < lastRunZoomTime)
             {
                 // First frame of a run (or a restored checkpoint, or a new run on the same camera): no dolly from 1.
@@ -75,7 +80,7 @@ namespace ProjectB.Core
             {
                 runZoomScale = Mathf.SmoothDamp(runZoomScale, target, ref runZoomVelocity,
                     ResolveConfig().runZoomSmoothTime, Mathf.Infinity, deltaTime);
-                runZoomScale = Mathf.Clamp(runZoomScale, 0.5f, 1f);
+                runZoomScale = Mathf.Clamp(runZoomScale, 0.5f, maxScale);
             }
             lastRunZoomTime = playTime;
 
@@ -97,7 +102,7 @@ namespace ProjectB.Core
         private void ApplyOrthoSize()
         {
             cam.orthographicSize = CalculateOrthoSize(CachedAspect, ResolveConfig()) * CameraDistanceScale;
-            ApplyFrameShift(cam, CachedFrameShift);
+            ApplyFrameShift(cam, CachedFrameShift, CachedHorizontalShift);
         }
 
         /// <summary>

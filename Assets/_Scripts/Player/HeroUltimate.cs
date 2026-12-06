@@ -43,6 +43,7 @@ namespace ProjectB.Player
         private HeroRuntimeStats runtimeStats;
         private RunStatistics runStatistics;
         private GameInputService gameInput;
+        private RunLaunchContext launchContext;
 
         private HeroData activeHeroData;
         private HeroUltimateType activeUltimateType;
@@ -65,7 +66,11 @@ namespace ProjectB.Player
 
         private int resolvedEnemyLayerMask;
 
-        public HeroData ActiveHeroData => activeHeroData != null ? activeHeroData : (selectedHeroService?.GetSelectedHero() ?? fallbackHeroData);
+        public HeroData ActiveHeroData => activeHeroData != null
+            ? activeHeroData
+            : (launchContext != null && launchContext.IsAttract
+                ? launchContext.ResolveHero(selectedHeroService) ?? fallbackHeroData
+                : (selectedHeroService?.GetSelectedHero() ?? fallbackHeroData));
         public bool IsActive => isActive;
         public float ActiveRemaining => activeRemaining;
         public float ActiveDuration => ActiveHeroData != null ? Mathf.Max(0.1f, ActiveHeroData.ultimateDuration) : 5f;
@@ -86,7 +91,8 @@ namespace ProjectB.Player
             GameEventBus eventBus = null,
             HeroRuntimeStats runtimeStats = null,
             RunStatistics runStatistics = null,
-            GameInputService gameInput = null)
+            GameInputService gameInput = null,
+            RunLaunchContext launchContext = null)
         {
             this.heroHealth = heroHealth;
             this.gameManager = gameManager;
@@ -95,6 +101,7 @@ namespace ProjectB.Player
             this.runtimeStats = runtimeStats;
             this.runStatistics = runStatistics;
             this.gameInput = gameInput;
+            this.launchContext = launchContext;
         }
 
         private void Awake()
@@ -114,12 +121,40 @@ namespace ProjectB.Player
 
         private void Start()
         {
-            activeHeroData = selectedHeroService?.GetSelectedHero() ?? fallbackHeroData;
+            activeHeroData = launchContext != null && launchContext.IsAttract
+                ? launchContext.ResolveHero(selectedHeroService) ?? fallbackHeroData
+                : (selectedHeroService?.GetSelectedHero() ?? fallbackHeroData);
             if (heroHealth != null)
             {
                 heroHealth.OnDied += HandleHeroDied;
             }
             if (activeHeroData != null && activeHeroData.ultimateType == HeroUltimateType.SoulNova)
+            {
+                EnsureSoulNovaState();
+            }
+            OnStateChanged?.Invoke();
+        }
+
+        /// <summary>Live hero swap while running an Attract battle in the main menu.</summary>
+        public void SetAttractHero(HeroData hero)
+        {
+            if (hero == null) return;
+            isActive = false;
+            activeRemaining = 0f;
+            cooldownRemaining = 0f;
+            meteorsRemaining = 0;
+            arrowWavesRemaining = 0;
+            if (shieldVisual != null) shieldVisual.SetActive(false);
+            if (soulNovaVisualRoot != null)
+            {
+                if (Application.isPlaying) Destroy(soulNovaVisualRoot.gameObject);
+                else DestroyImmediate(soulNovaVisualRoot.gameObject);
+                soulNovaVisualRoot = null;
+                soulBoltVisuals = null;
+                soulBolts = null;
+            }
+            activeHeroData = hero;
+            if (activeHeroData.ultimateType == HeroUltimateType.SoulNova)
             {
                 EnsureSoulNovaState();
             }
@@ -161,7 +196,8 @@ namespace ProjectB.Player
             if (heroHealth != null && heroHealth.IsDead) return;
             if (gameManager != null && gameManager.CurrentState != GameState.Playing) return;
 
-            if (gameInput != null && gameInput.WasUltimatePressedThisFrame())
+            bool isAttract = launchContext != null && launchContext.IsAttract;
+            if (!isAttract && gameInput != null && gameInput.WasUltimatePressedThisFrame())
             {
                 TryActivate();
             }

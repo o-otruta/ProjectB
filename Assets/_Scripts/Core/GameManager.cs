@@ -41,6 +41,9 @@ namespace ProjectB.Core
         private RunComboTracker comboTracker;
         private AudioManager audioManager;
         private HitStopService gameplayTime;
+        private RunLaunchContext launchContext;
+
+        public bool IsAttractMode => launchContext != null && launchContext.IsAttract;
 
         private bool hasRevivedThisRun;
         private bool hasDoubledCoinsThisRun;
@@ -55,7 +58,6 @@ namespace ProjectB.Core
         private System.Action cachedPresentGameOver;
         private int presentedWave;
 
-        [Inject]
         public void Construct(
             HeroHealth heroHealth, 
             WaveManager waveManager, 
@@ -66,7 +68,8 @@ namespace ProjectB.Core
             VirtualJoystick virtualJoystick = null,
             AdManager adManager = null,
             RunComboTracker comboTracker = null,
-            AudioManager audioManager = null)
+            AudioManager audioManager = null,
+            RunLaunchContext launchContext = null)
         {
             this.heroHealth = heroHealth;
             this.waveManager = waveManager;
@@ -78,6 +81,26 @@ namespace ProjectB.Core
             this.adManager = adManager;
             this.comboTracker = comboTracker;
             this.audioManager = audioManager;
+            this.launchContext = launchContext;
+        }
+
+        [Inject]
+        private void InjectFromContainer(IObjectResolver resolver)
+        {
+            if (resolver == null) return;
+            resolver.TryResolve(out HeroHealth resolvedHero);
+            resolver.TryResolve(out WaveManager resolvedWave);
+            resolver.TryResolve(out SaveManager resolvedSave);
+            resolver.TryResolve(out RunStatistics resolvedStats);
+            resolver.TryResolve(out AchievementManager resolvedAch);
+            resolver.TryResolve(out GameEventBus resolvedBus);
+            resolver.TryResolve(out VirtualJoystick resolvedJoystick);
+            resolver.TryResolve(out AdManager resolvedAds);
+            resolver.TryResolve(out RunComboTracker resolvedCombo);
+            resolver.TryResolve(out AudioManager resolvedAudio);
+            resolver.TryResolve(out RunLaunchContext resolvedLaunch);
+            Construct(resolvedHero, resolvedWave, resolvedSave, resolvedStats, resolvedAch, resolvedBus,
+                resolvedJoystick, resolvedAds, resolvedCombo, resolvedAudio, resolvedLaunch);
         }
 
         private GameState currentState;
@@ -133,12 +156,15 @@ namespace ProjectB.Core
         {
             currentState = GameState.Playing;
             ApplyGameStateTime();
-            audioManager?.SetMusicDucked(false);
 
-            achievementManager?.ClearRunUnlocks();
+            if (!IsAttractMode)
+            {
+                audioManager?.SetMusicDucked(false);
+                achievementManager?.ClearRunUnlocks();
+            }
             UiFocusHelper.ClearSelection();
 
-            if (heroHealth != null)
+            if (heroHealth != null && !IsAttractMode)
             {
                 heroHealth.OnDied += HandleHeroDeath;
             }
@@ -180,6 +206,8 @@ namespace ProjectB.Core
 
         public void HandleApplicationBackgrounded()
         {
+            if (IsAttractMode) return;
+
             if (currentState == GameState.GameOver)
             {
                 saveManager?.SaveIfDirty();
@@ -196,6 +224,8 @@ namespace ProjectB.Core
 
         public void CheckpointRunProgress()
         {
+            if (IsAttractMode) return;
+
             if (currentState == GameState.GameOver)
             {
                 saveManager?.SaveIfDirty();
@@ -209,7 +239,7 @@ namespace ProjectB.Core
 
         private void HandleHeroDeath()
         {
-            if (currentState == GameState.GameOver) return;
+            if (IsAttractMode || currentState == GameState.GameOver) return;
 
             currentState = GameState.GameOver;
             ApplyGameStateTime();

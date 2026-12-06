@@ -1,20 +1,22 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
 using VContainer;
 using ProjectB.Core;
 using ProjectB.Data;
+using ProjectB.Data.Platform;
 using ProjectB.Meta;
-using UnityEngine.SceneManagement;
 
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Main menu shell. Sprint 13.2: shared header with coin and Boss Shard pills (count-up), bottom
-    /// <see cref="TabBarUI"/> with numeric badges, opaque screens, and the 3D hero preview (camera culling +
-    /// <see cref="MenuHeroRotator"/>) switched off on every tab except Play.
+    /// Main menu portal hub (Sprint 21.4): lightweight hub widgets over a live/static attract background,
+    /// full-screen dimmed overlay sub-pages with top-left Back/Esc, popups without pausing background fight,
+    /// and keyboard/gamepad shortcuts (Enter/Space PLAY, Esc back/close, Tab focus cycle, Left/Right/A/D hero switch).
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
@@ -24,28 +26,47 @@ namespace ProjectB.UI
         public const int TAB_ABILITIES = 3;
         public const int TAB_ACHIEVEMENTS = 4;
 
+        [Header("Hub Containers & Backdrop")]
+        [SerializeField] private GameObject hubRoot;
+        [SerializeField] private GameObject overlayDimBackdrop;
+        [SerializeField] private GameObject playScreenPanel;
+        [SerializeField] private MenuAttractHost attractHost;
+
+        [Header("Hub Navigation Buttons")]
+        [SerializeField] private Button playButton;
+        [SerializeField] private Button upgradesButton;
+        [SerializeField] private Button constellationButton;
+        [SerializeField] private Button abilitiesButton;
+        [SerializeField] private Button achievementsButton;
+        [SerializeField] private Button dailyBonusButton;
+        [SerializeField] private Button settingsButton;
+
+        [Header("Currency & Badges")]
         [SerializeField] private TextMeshProUGUI coinsText;
+        [SerializeField] private CurrencyLabel coinsLabel;
+        [SerializeField] private CurrencyLabel shardsLabel;
+        [SerializeField] private GameObject upgradesCanBuyPill;
+        [SerializeField] private BadgeUI constellationShardBadge;
+        [SerializeField] private BadgeUI achievementsDotBadge;
         [SerializeField] private GameObject achievementsBadge;
+        [SerializeField] private BadgeUI dailyBonusBadge;
         [SerializeField] private GameObject bonusBadge;
+
+        [Header("Overlay Screens & Popups")]
         [SerializeField] private MetaUpgradeUI metaUpgradeUI;
+        [SerializeField] private ConstellationTreeUI constellationTreeUI;
         [SerializeField] private AbilitiesScreenUI abilitiesScreenUI;
         [SerializeField] private AchievementScreenUI achievementScreenUI;
         [SerializeField] private DailyBonusScreenUI dailyBonusScreenUI;
         [SerializeField] private SettingsPopupUI settingsPopupUI;
-        [SerializeField] private BottomTabUI[] tabs;
-        [SerializeField] private GameObject playScreenPanel;
-        [SerializeField] private ConstellationTreeUI constellationTreeUI;
 
-        [Header("Sprint 13: header, tabs, preview")]
-        [SerializeField] private CurrencyLabel coinsLabel;
-        [SerializeField] private CurrencyLabel shardsLabel;
-        [SerializeField] private TabBarUI tabBar;
-        [SerializeField] private Button dailyBonusButton;
-        [SerializeField] private BadgeUI dailyBonusBadge;
-        [SerializeField] private Camera previewCamera;
-        [SerializeField] private GameObject heroPreviewRoot;
+        [Header("Overlay Back Buttons")]
+        [SerializeField] private Button upgradesBackButton;
+        [SerializeField] private Button constellationBackButton;
+        [SerializeField] private Button abilitiesBackButton;
+        [SerializeField] private Button achievementsBackButton;
 
-        [Header("FTUE pointer (glow + hint bubble, moved between targets by MenuFtueFlow)")]
+        [Header("FTUE Pointer")]
         [SerializeField] private GameObject ftueUpgradesGlow;
         [SerializeField] private GameObject ftueUpgradesHintRoot;
         [SerializeField] private TMP_Text ftueUpgradesHintText;
@@ -60,18 +81,25 @@ namespace ProjectB.UI
         private InputModeService inputModeService;
         private TalentTreeManager talentTreeManager;
         private HeroSelectionUI heroSelectionUI;
+
         private Action<InputMode> cachedInputModeHandler;
         private Action cachedSettingsClosedHandler;
-        private int previewCullingMask = -1;
-        private bool previewActive = true;
-        private int selectedTab = -1;
+        private int selectedTab = TAB_PLAY;
         private FtueSpotlight ftueSpotlight;
         private MenuFtueStep ftueStep;
+        private readonly Button[] tabOrderBuffer = new Button[10];
 
-        public bool IsHeroPreviewActive => previewActive;
         public int SelectedTab => selectedTab;
         public MenuFtueStep FtueStep => ftueStep;
         public FtueSpotlight FtueSpotlight => ftueSpotlight;
+        public Button PlayButton => playButton;
+        public Button UpgradesButton => upgradesButton;
+        public Button ConstellationButton => constellationButton;
+        public Button AbilitiesButton => abilitiesButton;
+        public Button AchievementsButton => achievementsButton;
+        public Button DailyBonusButton => dailyBonusButton;
+        public Button SettingsButton => settingsButton;
+        public bool IsHubVisible => hubRoot == null ? selectedTab == TAB_PLAY : hubRoot.activeSelf;
 
         [Inject]
         public void Construct(
@@ -90,6 +118,7 @@ namespace ProjectB.UI
             {
                 this.talentTreeManager.OnTreeChanged -= UpdateBadges;
             }
+
             this.saveManager = saveManager;
             this.bonusManager = bonusManager;
             this.achievementManager = achievementManager;
@@ -102,22 +131,26 @@ namespace ProjectB.UI
 
             if (this.saveManager != null)
             {
+                this.saveManager.OnDataChanged -= UpdateCoinsDisplay;
                 this.saveManager.OnDataChanged += UpdateCoinsDisplay;
                 UpdateCoinsDisplay();
             }
 
             if (this.bonusManager != null)
             {
+                this.bonusManager.OnBonusStateChanged -= UpdateBadges;
                 this.bonusManager.OnBonusStateChanged += UpdateBadges;
             }
 
             if (this.achievementManager != null)
             {
+                this.achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
                 this.achievementManager.OnAchievementUnlocked += HandleAchievementUnlocked;
             }
 
             if (this.metaUpgradeManager != null)
             {
+                this.metaUpgradeManager.OnUpgradePurchased -= HandleMetaUpgradePurchased;
                 this.metaUpgradeManager.OnUpgradePurchased += HandleMetaUpgradePurchased;
             }
 
@@ -128,6 +161,7 @@ namespace ProjectB.UI
 
             if (this.localization != null)
             {
+                this.localization.LanguageChanged -= RefreshFtueGuide;
                 this.localization.LanguageChanged += RefreshFtueGuide;
             }
 
@@ -137,17 +171,14 @@ namespace ProjectB.UI
 
         private void Awake()
         {
-            if (previewCamera != null) previewCullingMask = previewCamera.cullingMask;
-            if (playScreenPanel != null) heroSelectionUI = playScreenPanel.GetComponentInChildren<HeroSelectionUI>(true);
+            ResolveHeroSelection();
+            if (attractHost == null) attractHost = GetComponentInParent<MenuAttractHost>() ?? FindAnyObjectByType<MenuAttractHost>();
+
+            WireButtons();
+
             cachedSettingsClosedHandler ??= FocusCurrentTab;
-            if (settingsPopupUI != null)
-            {
-                settingsPopupUI.OnClosed += cachedSettingsClosedHandler;
-            }
-            if (dailyBonusScreenUI != null)
-            {
-                dailyBonusScreenUI.OnClosed += cachedSettingsClosedHandler;
-            }
+            if (settingsPopupUI != null) settingsPopupUI.OnClosed += cachedSettingsClosedHandler;
+            if (dailyBonusScreenUI != null) dailyBonusScreenUI.OnClosed += cachedSettingsClosedHandler;
         }
 
         private void Start()
@@ -155,14 +186,12 @@ namespace ProjectB.UI
             UpdateBadges();
             audioManager?.PlayMusic(MusicType.Menu);
 
-            // FTUE: right after the first run the menu opens on Upgrades with enough coins for the cheapest upgrade.
             if (BeginFtueMenuFlow())
             {
                 OpenUpgradesTab(playSound: false);
                 return;
             }
 
-            // Set default tab on startup
             OpenPlayTab(playSound: false);
         }
 
@@ -171,10 +200,157 @@ namespace ProjectB.UI
             ftueSpotlight?.LateTick();
         }
 
-        /// <summary>
-        /// Starts the post-first-run menu onboarding: tops coins up to the cheapest upgrade once.
-        /// Returns true when the menu should open on the Upgrades tab.
-        /// </summary>
+        private void Update()
+        {
+            if (gameInput != null && gameInput.WasCancelPressedThisFrame())
+            {
+                HandleCancelInput();
+                return;
+            }
+
+            if (IsPopupOpen()) return;
+
+            if (selectedTab == TAB_PLAY)
+            {
+                HandleHubShortcuts();
+            }
+        }
+
+        private void OnDestroy()
+        {
+            UnwireButtons();
+            UnsubscribeInputMode();
+
+            if (settingsPopupUI != null && cachedSettingsClosedHandler != null) settingsPopupUI.OnClosed -= cachedSettingsClosedHandler;
+            if (dailyBonusScreenUI != null && cachedSettingsClosedHandler != null) dailyBonusScreenUI.OnClosed -= cachedSettingsClosedHandler;
+            if (saveManager != null) saveManager.OnDataChanged -= UpdateCoinsDisplay;
+            if (bonusManager != null) bonusManager.OnBonusStateChanged -= UpdateBadges;
+            if (achievementManager != null) achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
+            if (metaUpgradeManager != null) metaUpgradeManager.OnUpgradePurchased -= HandleMetaUpgradePurchased;
+            if (talentTreeManager != null) talentTreeManager.OnTreeChanged -= UpdateBadges;
+            if (localization != null) localization.LanguageChanged -= RefreshFtueGuide;
+        }
+
+        private void WireButtons()
+        {
+            if (playButton != null) playButton.onClick.AddListener(StartGame);
+            if (upgradesButton != null) upgradesButton.onClick.AddListener(OnUpgradesClicked);
+            if (constellationButton != null) constellationButton.onClick.AddListener(OnConstellationClicked);
+            if (abilitiesButton != null) abilitiesButton.onClick.AddListener(OnAbilitiesClicked);
+            if (achievementsButton != null) achievementsButton.onClick.AddListener(OnAchievementsClicked);
+            if (dailyBonusButton != null) dailyBonusButton.onClick.AddListener(OnBonusClicked);
+            if (settingsButton != null) settingsButton.onClick.AddListener(OnSettingsClicked);
+            if (upgradesBackButton != null) upgradesBackButton.onClick.AddListener(OnPlayClicked);
+            if (constellationBackButton != null) constellationBackButton.onClick.AddListener(OnPlayClicked);
+            if (abilitiesBackButton != null) abilitiesBackButton.onClick.AddListener(OnPlayClicked);
+            if (achievementsBackButton != null) achievementsBackButton.onClick.AddListener(OnPlayClicked);
+        }
+
+        private void UnwireButtons()
+        {
+            if (playButton != null) playButton.onClick.RemoveListener(StartGame);
+            if (upgradesButton != null) upgradesButton.onClick.RemoveListener(OnUpgradesClicked);
+            if (constellationButton != null) constellationButton.onClick.RemoveListener(OnConstellationClicked);
+            if (abilitiesButton != null) abilitiesButton.onClick.RemoveListener(OnAbilitiesClicked);
+            if (achievementsButton != null) achievementsButton.onClick.RemoveListener(OnAchievementsClicked);
+            if (dailyBonusButton != null) dailyBonusButton.onClick.RemoveListener(OnBonusClicked);
+            if (settingsButton != null) settingsButton.onClick.RemoveListener(OnSettingsClicked);
+            if (upgradesBackButton != null) upgradesBackButton.onClick.RemoveListener(OnPlayClicked);
+            if (constellationBackButton != null) constellationBackButton.onClick.RemoveListener(OnPlayClicked);
+            if (abilitiesBackButton != null) abilitiesBackButton.onClick.RemoveListener(OnPlayClicked);
+            if (achievementsBackButton != null) achievementsBackButton.onClick.RemoveListener(OnPlayClicked);
+        }
+
+        private bool IsPopupOpen()
+        {
+            return (settingsPopupUI != null && settingsPopupUI.IsOpen) ||
+                   (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen);
+        }
+
+        private void HandleHubShortcuts()
+        {
+            Keyboard kb = Keyboard.current;
+            if (kb == null) return;
+
+            if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
+            {
+                ResolveHeroSelection();
+                heroSelectionUI?.SelectPrevious();
+                return;
+            }
+
+            if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
+            {
+                ResolveHeroSelection();
+                heroSelectionUI?.SelectNext();
+                return;
+            }
+
+            if (kb.tabKey.wasPressedThisFrame)
+            {
+                bool reverse = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
+                CycleHubFocus(reverse);
+                return;
+            }
+
+            if (kb.spaceKey.wasPressedThisFrame)
+            {
+                StartGame();
+                return;
+            }
+
+            if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame)
+            {
+                GameObject current = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+                if (current == null || (playButton != null && current == playButton.gameObject))
+                {
+                    StartGame();
+                }
+            }
+        }
+
+        private void CycleHubFocus(bool reverse)
+        {
+            ResolveHeroSelection();
+            int count = 0;
+            void Add(Button b)
+            {
+                if (b != null && b.gameObject.activeInHierarchy && b.interactable && count < tabOrderBuffer.Length)
+                {
+                    tabOrderBuffer[count++] = b;
+                }
+            }
+
+            Add(playButton);
+            Add(upgradesButton);
+            Add(constellationButton);
+            Add(abilitiesButton);
+            Add(achievementsButton);
+            Add(dailyBonusButton);
+            Add(settingsButton);
+            if (heroSelectionUI != null)
+            {
+                Add(heroSelectionUI.PrevHeroButton);
+                Add(heroSelectionUI.NextHeroButton);
+            }
+
+            if (count == 0) return;
+
+            GameObject current = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            int idx = -1;
+            for (int i = 0; i < count; i++)
+            {
+                if (tabOrderBuffer[i].gameObject == current)
+                {
+                    idx = i;
+                    break;
+                }
+            }
+
+            int nextIdx = idx < 0 ? 0 : (reverse ? (idx - 1 + count) % count : (idx + 1) % count);
+            EventSystem.current?.SetSelectedGameObject(tabOrderBuffer[nextIdx].gameObject);
+        }
+
         public bool BeginFtueMenuFlow()
         {
             if (!MenuFtueFlow.IsFlowPending(saveManager) || saveManager.HasAnyMetaUpgrade()) return false;
@@ -186,14 +362,6 @@ namespace ProjectB.UI
             }
 
             return MenuFtueFlow.ShouldBuyUpgrade(saveManager, metaUpgradeManager != null && metaUpgradeManager.CanAffordAnyUpgrade());
-        }
-
-        private void Update()
-        {
-            if (gameInput != null && gameInput.WasCancelPressedThisFrame())
-            {
-                HandleCancelInput();
-            }
         }
 
         public void HandleCancelInput()
@@ -229,52 +397,8 @@ namespace ProjectB.UI
             }
         }
 
-        private void OnDestroy()
-        {
-            UnsubscribeInputMode();
-            if (settingsPopupUI != null && cachedSettingsClosedHandler != null)
-            {
-                settingsPopupUI.OnClosed -= cachedSettingsClosedHandler;
-            }
-            if (dailyBonusScreenUI != null && cachedSettingsClosedHandler != null)
-            {
-                dailyBonusScreenUI.OnClosed -= cachedSettingsClosedHandler;
-            }
-            if (saveManager != null)
-            {
-                saveManager.OnDataChanged -= UpdateCoinsDisplay;
-            }
-            if (bonusManager != null)
-            {
-                bonusManager.OnBonusStateChanged -= UpdateBadges;
-            }
-            if (achievementManager != null)
-            {
-                achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
-            }
-            if (metaUpgradeManager != null)
-            {
-                metaUpgradeManager.OnUpgradePurchased -= HandleMetaUpgradePurchased;
-            }
-            if (talentTreeManager != null)
-            {
-                talentTreeManager.OnTreeChanged -= UpdateBadges;
-            }
-            if (localization != null)
-            {
-                localization.LanguageChanged -= RefreshFtueGuide;
-            }
-        }
-
-        private void HandleAchievementUnlocked(AchievementData _)
-        {
-            UpdateBadges();
-        }
-
-        private void HandleMetaUpgradePurchased(string _)
-        {
-            UpdateBadges();
-        }
+        private void HandleAchievementUnlocked(AchievementData _) => UpdateBadges();
+        private void HandleMetaUpgradePurchased(string _) => UpdateBadges();
 
         private void UpdateCoinsDisplay()
         {
@@ -293,28 +417,19 @@ namespace ProjectB.UI
             int newAchievements = achievementManager != null ? achievementManager.unlockedThisRun.Count : 0;
             int affordableStars = talentTreeManager != null ? talentTreeManager.GetAffordableWithShardsCount() : 0;
             bool bonusAvailable = bonusManager != null && bonusManager.IsRewardAvailable();
+            bool canBuyUpgrade = metaUpgradeManager != null && metaUpgradeManager.CanAffordAnyUpgrade();
 
             RefreshFtueGuide();
 
-            if (dailyBonusBadge != null)
-            {
-                dailyBonusBadge.SetDot(bonusAvailable);
-            }
-
-            if (tabBar != null)
-            {
-                bool upgradesDot = ftueStep == MenuFtueStep.OpenUpgrades || ftueStep == MenuFtueStep.BuyUpgrade;
-                tabBar.SetBadgeDot(TAB_UPGRADES, upgradesDot);
-                tabBar.SetBadge(TAB_CONSTELLATIONS, affordableStars);
-                tabBar.SetBadge(TAB_ACHIEVEMENTS, newAchievements);
-                return;
-            }
-
+            if (upgradesCanBuyPill != null) upgradesCanBuyPill.SetActive(canBuyUpgrade);
+            if (constellationShardBadge != null) constellationShardBadge.SetCount(affordableStars);
+            if (achievementsDotBadge != null) achievementsDotBadge.SetDot(newAchievements > 0);
             if (achievementsBadge != null) achievementsBadge.SetActive(newAchievements > 0);
+            if (dailyBonusBadge != null) dailyBonusBadge.SetDot(bonusAvailable);
             if (dailyBonusBadge == null && bonusBadge != null) bonusBadge.SetActive(bonusAvailable);
         }
 
-        /// <summary>Re-evaluates the onboarding step and moves the pointer (glow + bubble) to its target.</summary>
+        /// <summary>Re-evaluates onboarding step and moves highlight + bubble onto a visible target.</summary>
         public void RefreshFtueGuide()
         {
             bool canAfford = metaUpgradeManager != null && metaUpgradeManager.CanAffordAnyUpgrade();
@@ -325,22 +440,26 @@ namespace ProjectB.UI
             switch (ftueStep)
             {
                 case MenuFtueStep.OpenUpgrades:
-                    ShowFtueOnTab(TAB_UPGRADES, LocalizationService.KEY_FTUE_UPGRADES_HINT, "Upgrade your hero!");
+                    ShowFtueOnTarget(upgradesButton != null ? upgradesButton.transform as RectTransform : null,
+                        FtueText(LocalizationService.KEY_FTUE_UPGRADES_HINT, "Upgrade your hero!"));
                     break;
                 case MenuFtueStep.BuyUpgrade:
                     Button buy = metaUpgradeUI != null ? metaUpgradeUI.GetCheapestAffordableBuyButton() : null;
-                    ftueSpotlight.Show(buy != null ? buy.transform as RectTransform : null,
+                    ShowFtueOnTarget(buy != null ? buy.transform as RectTransform : null,
                         FtueText(LocalizationService.KEY_FTUE_UPGRADE_BUY_HINT, "Buy your first upgrade"));
                     break;
                 case MenuFtueStep.OpenConstellations:
-                    ShowFtueOnTab(TAB_CONSTELLATIONS, LocalizationService.KEY_FTUE_CONSTELLATIONS_HINT, "Spend Boss Shards on Constellation stars");
+                    ShowFtueOnTarget(constellationButton != null ? constellationButton.transform as RectTransform : null,
+                        FtueText(LocalizationService.KEY_FTUE_CONSTELLATIONS_HINT, "Spend Boss Shards on Constellation stars"));
                     break;
                 case MenuFtueStep.OpenPlayTab:
-                    ShowFtueOnTab(TAB_PLAY, LocalizationService.KEY_FTUE_PLAY_TAB_HINT, "Ready for the next run?");
+                    Button back = GetActiveOverlayBackButton();
+                    ShowFtueOnTarget(back != null ? back.transform as RectTransform : null,
+                        FtueText("ui.ftue.menu.return_hub", FtueText(LocalizationService.KEY_FTUE_PLAY_TAB_HINT, "Return to menu")));
                     break;
                 case MenuFtueStep.PressStart:
-                    // The big START button speaks for itself: pulse only, a bubble would cover the hero tiles.
-                    Button start = heroSelectionUI != null ? heroSelectionUI.StartRunButton : null;
+                    ResolveHeroSelection();
+                    Button start = playButton != null ? playButton : heroSelectionUI?.StartRunButton;
                     ftueSpotlight.Show(start != null ? start.transform as RectTransform : null, null);
                     break;
                 default:
@@ -349,10 +468,26 @@ namespace ProjectB.UI
             }
         }
 
-        private void ShowFtueOnTab(int tabIndex, string key, string fallback)
+        private void ShowFtueOnTarget(RectTransform target, string text)
         {
-            BottomTabUI tab = tabBar != null ? tabBar.GetTab(tabIndex) : (tabs != null && tabIndex < tabs.Length ? tabs[tabIndex] : null);
-            ftueSpotlight.Show(tab != null ? tab.transform as RectTransform : null, FtueText(key, fallback), isTab: true);
+            if (target == null || !target.gameObject.activeInHierarchy)
+            {
+                ftueSpotlight.Hide();
+                return;
+            }
+            ftueSpotlight.Show(target, text);
+        }
+
+        private Button GetActiveOverlayBackButton()
+        {
+            return selectedTab switch
+            {
+                TAB_UPGRADES => upgradesBackButton,
+                TAB_CONSTELLATIONS => constellationBackButton,
+                TAB_ABILITIES => abilitiesBackButton,
+                TAB_ACHIEVEMENTS => achievementsBackButton,
+                _ => null
+            };
         }
 
         private string FtueText(string key, string fallback)
@@ -360,86 +495,17 @@ namespace ProjectB.UI
             return localization != null ? localization.Get(key, fallback) : fallback;
         }
 
-        /// <summary>
-        /// Hero preview only renders on the Play tab: other screens are opaque, so the camera culls nothing and the
-        /// rotating preview hero is deactivated (no GPU / CPU cost behind menus).
-        /// </summary>
-        public void SetHeroPreviewActive(bool active)
-        {
-            previewActive = active;
-            if (previewCamera != null)
-            {
-                if (previewCullingMask == -1 && previewCamera.cullingMask != 0) previewCullingMask = previewCamera.cullingMask;
-                previewCamera.cullingMask = active ? (previewCullingMask == -1 ? ~0 : previewCullingMask) : 0;
-            }
-            if (heroPreviewRoot != null && heroPreviewRoot.activeSelf != active)
-            {
-                heroPreviewRoot.SetActive(active);
-            }
-        }
-
-        private void CloseAllPanels()
+        private void CloseAllPanels(bool showOverlayBackdrop)
         {
             if (achievementScreenUI != null) achievementScreenUI.Hide();
             if (abilitiesScreenUI != null) abilitiesScreenUI.Hide();
             if (metaUpgradeUI != null) metaUpgradeUI.Hide();
             if (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen) dailyBonusScreenUI.Hide();
-            if (playScreenPanel != null) playScreenPanel.SetActive(false);
+            if (settingsPopupUI != null && settingsPopupUI.IsOpen) settingsPopupUI.Hide();
             if (constellationTreeUI != null) constellationTreeUI.Hide();
-            SetHeroPreviewActive(false);
-        }
-
-        /// <summary>Opens the Radial Constellation Tree tab.</summary>
-        public void OnConstellationClicked()
-        {
-            OpenConstellationTab(playSound: true);
-        }
-
-        private void OpenConstellationTab(bool playSound)
-        {
-            if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            if (MenuFtueFlow.IsConstellationsHintPending(saveManager))
-            {
-                saveManager.MarkFtueConstellationsHintDismissed(saveImmediately: true);
-            }
-            CloseAllPanels();
-            SelectTab(TAB_CONSTELLATIONS);
-            if (constellationTreeUI != null)
-            {
-                constellationTreeUI.SetMainMenu(this);
-                constellationTreeUI.Show();
-            }
-            else
-            {
-                Debug.LogWarning("[MainMenuUI] ConstellationTreeUI reference is missing!");
-            }
-            FocusCurrentTab();
-        }
-
-        /// <summary>Switches to the Constellations tab and focuses a specific star node.</summary>
-        public void OpenConstellationNode(string nodeId)
-        {
-            OpenConstellationTab(playSound: false);
-            if (constellationTreeUI != null && !string.IsNullOrEmpty(nodeId))
-            {
-                constellationTreeUI.FocusNode(nodeId, playSound: false);
-            }
-        }
-
-        private void SelectTab(int index)
-        {
-            selectedTab = index;
-            RefreshFtueGuide();
-            if (tabBar != null)
-            {
-                tabBar.Select(index);
-                return;
-            }
-            if (tabs == null) return;
-            for (int i = 0; i < tabs.Length; i++)
-            {
-                if (tabs[i] != null) tabs[i].SetActiveState(i == index);
-            }
+            if (playScreenPanel != null) playScreenPanel.SetActive(!showOverlayBackdrop);
+            if (hubRoot != null) hubRoot.SetActive(!showOverlayBackdrop);
+            if (overlayDimBackdrop != null) overlayDimBackdrop.SetActive(showOverlayBackdrop);
         }
 
         public void StartGame()
@@ -450,82 +516,88 @@ namespace ProjectB.UI
             {
                 saveManager.MarkFtueMenuFlowCompleted(saveImmediately: true);
             }
-            SceneManager.LoadScene("Gameplay");
+            attractHost?.PrepareForRunTransition();
+            SceneManager.LoadScene(BootRouter.GAMEPLAY_SCENE, LoadSceneMode.Single);
         }
 
-        public void OnPlayClicked()
-        {
-            OpenPlayTab(playSound: true);
-        }
+        public void OnPlayClicked() => OpenPlayTab(playSound: true);
 
         private void OpenPlayTab(bool playSound)
         {
             if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            DevLog.Log("[MainMenuUI] Play tab clicked");
-            CloseAllPanels();
+            CloseAllPanels(showOverlayBackdrop: false);
             SelectTab(TAB_PLAY);
-            if (playScreenPanel != null)
-            {
-                playScreenPanel.SetActive(true);
-            }
-            SetHeroPreviewActive(true);
             FocusCurrentTab();
         }
 
-        public void OnUpgradesClicked()
-        {
-            OpenUpgradesTab(playSound: true);
-        }
+        public void OnUpgradesClicked() => OpenUpgradesTab(playSound: true);
 
         private void OpenUpgradesTab(bool playSound)
         {
             if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            DevLog.Log("[MainMenuUI] Upgrades clicked");
-            CloseAllPanels();
+            CloseAllPanels(showOverlayBackdrop: true);
             SelectTab(TAB_UPGRADES);
-            if (metaUpgradeUI != null)
-            {
-                metaUpgradeUI.Show();
-            }
-            else
-            {
-                Debug.LogWarning("[MainMenuUI] MetaUpgradeUI reference is missing!");
-            }
+            if (metaUpgradeUI != null) metaUpgradeUI.Show();
+            else Debug.LogWarning("[MainMenuUI] MetaUpgradeUI reference is missing!");
+            RefreshFtueGuide();
             FocusCurrentTab();
+        }
+
+        public void OnConstellationClicked() => OpenConstellationTab(playSound: true);
+
+        private void OpenConstellationTab(bool playSound)
+        {
+            if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
+            if (MenuFtueFlow.IsConstellationsHintPending(saveManager))
+            {
+                saveManager.MarkFtueConstellationsHintDismissed(saveImmediately: true);
+            }
+            CloseAllPanels(showOverlayBackdrop: false);
+            if (hubRoot != null) hubRoot.SetActive(false);
+            if (playScreenPanel != null) playScreenPanel.SetActive(false);
+            SelectTab(TAB_CONSTELLATIONS);
+            if (constellationTreeUI != null)
+            {
+                constellationTreeUI.SetMainMenu(this);
+                constellationTreeUI.Show();
+            }
+            else Debug.LogWarning("[MainMenuUI] ConstellationTreeUI reference is missing!");
+            RefreshFtueGuide();
+            FocusCurrentTab();
+        }
+
+        public void OpenConstellationNode(string nodeId)
+        {
+            OpenConstellationTab(playSound: false);
+            if (constellationTreeUI != null && !string.IsNullOrEmpty(nodeId))
+            {
+                constellationTreeUI.FocusNode(nodeId, playSound: false);
+            }
         }
 
         public void OnAbilitiesClicked()
         {
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            CloseAllPanels();
+            CloseAllPanels(showOverlayBackdrop: true);
             SelectTab(TAB_ABILITIES);
-            if (abilitiesScreenUI != null)
-            {
-                abilitiesScreenUI.Show();
-            }
-            else
-            {
-                Debug.LogWarning("[MainMenuUI] AbilitiesScreenUI reference is missing!");
-            }
+            if (abilitiesScreenUI != null) abilitiesScreenUI.Show();
+            else Debug.LogWarning("[MainMenuUI] AbilitiesScreenUI reference is missing!");
+            RefreshFtueGuide();
             FocusCurrentTab();
         }
 
         public void OnAchievementsClicked()
         {
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            DevLog.Log("[MainMenuUI] Achievements clicked");
-            CloseAllPanels();
+            CloseAllPanels(showOverlayBackdrop: true);
             SelectTab(TAB_ACHIEVEMENTS);
             achievementManager?.ClearRunUnlocks();
             UpdateBadges();
-            if (achievementScreenUI != null)
-            {
-                achievementScreenUI.Show();
-            }
+            if (achievementScreenUI != null) achievementScreenUI.Show();
+            RefreshFtueGuide();
             FocusCurrentTab();
         }
 
-        /// <summary>Opens the Achievements tab focused on <paramref name="achievementId"/> (Play tab goal card).</summary>
         public void OpenAchievement(string achievementId)
         {
             OnAchievementsClicked();
@@ -538,15 +610,21 @@ namespace ProjectB.UI
         public void OnBonusClicked()
         {
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            DevLog.Log("[MainMenuUI] Bonus clicked");
-            if (dailyBonusScreenUI != null)
-            {
-                dailyBonusScreenUI.Show();
-            }
-            else
-            {
-                Debug.LogWarning("[MainMenuUI] DailyBonusScreenUI reference is missing!");
-            }
+            if (dailyBonusScreenUI != null) dailyBonusScreenUI.Show();
+            else Debug.LogWarning("[MainMenuUI] DailyBonusScreenUI reference is missing!");
+        }
+
+        public void OnSettingsClicked()
+        {
+            audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
+            if (settingsPopupUI != null) settingsPopupUI.Show();
+            else Debug.LogWarning("[MainMenuUI] SettingsPopupUI reference is missing!");
+        }
+
+        private void SelectTab(int index)
+        {
+            selectedTab = index;
+            RefreshFtueGuide();
         }
 
         private void SubscribeInputMode()
@@ -579,51 +657,40 @@ namespace ProjectB.UI
 
         public void FocusCurrentTab()
         {
-            if (settingsPopupUI != null && settingsPopupUI.IsOpen) return;
-            if (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen) return;
+            if (IsPopupOpen()) return;
 
             Selectable target = null;
             switch (selectedTab)
             {
                 case TAB_PLAY:
-                    if (heroSelectionUI == null && playScreenPanel != null)
-                    {
-                        heroSelectionUI = playScreenPanel.GetComponentInChildren<HeroSelectionUI>(true);
-                    }
-                    target = heroSelectionUI != null ? heroSelectionUI.GetFirstSelectable() : null;
+                    ResolveHeroSelection();
+                    target = playButton != null && playButton.gameObject.activeInHierarchy && playButton.interactable
+                        ? playButton
+                        : (heroSelectionUI != null ? heroSelectionUI.GetFirstSelectable() : null);
                     break;
                 case TAB_UPGRADES:
-                    target = metaUpgradeUI != null ? metaUpgradeUI.GetFirstSelectable() : null;
+                    target = metaUpgradeUI != null ? metaUpgradeUI.GetFirstSelectable() : upgradesBackButton;
                     break;
                 case TAB_CONSTELLATIONS:
-                    target = constellationTreeUI != null ? constellationTreeUI.GetFirstSelectable() : null;
+                    target = constellationTreeUI != null ? constellationTreeUI.GetFirstSelectable() : constellationBackButton;
                     break;
                 case TAB_ABILITIES:
-                    target = abilitiesScreenUI != null ? abilitiesScreenUI.GetFirstSelectable() : null;
+                    target = abilitiesScreenUI != null ? abilitiesScreenUI.GetFirstSelectable() : abilitiesBackButton;
                     break;
                 case TAB_ACHIEVEMENTS:
-                    target = achievementScreenUI != null ? achievementScreenUI.GetFirstSelectable() : null;
+                    target = achievementScreenUI != null ? achievementScreenUI.GetFirstSelectable() : achievementsBackButton;
                     break;
             }
 
-            if (target == null && tabBar != null)
-            {
-                target = UiFocusHelper.FindFirstInteractable(tabBar.transform);
-            }
             UiFocusHelper.SetFirstSelected(target, inputModeService);
         }
 
-        public void OnSettingsClicked()
+        private void ResolveHeroSelection()
         {
-            audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            if (settingsPopupUI != null)
-            {
-                settingsPopupUI.Show();
-            }
-            else
-            {
-                Debug.LogWarning("[MainMenuUI] SettingsPopupUI reference is missing!");
-            }
+            if (heroSelectionUI != null) return;
+            if (hubRoot != null) heroSelectionUI = hubRoot.GetComponentInChildren<HeroSelectionUI>(true);
+            if (heroSelectionUI == null && playScreenPanel != null) heroSelectionUI = playScreenPanel.GetComponentInChildren<HeroSelectionUI>(true);
+            if (heroSelectionUI == null) heroSelectionUI = GetComponentInChildren<HeroSelectionUI>(true);
         }
     }
 }

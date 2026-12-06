@@ -36,13 +36,27 @@ namespace ProjectB.Visuals
         /// <summary>Lights written to the shader globals on the last refresh.</summary>
         public int ActiveCount { get; private set; }
 
-        [Inject]
         public LocalLightService(LightingPresetService lighting = null, ProjectB.Player.HeroMovement hero = null,
             ArenaGenerator arena = null, BossEncounter bossEncounter = null)
             : this(lighting != null ? () => lighting.Current : null, hero != null ? hero.transform : null,
                 arena != null ? () => arena.ArenaLights : null, ResolveViewRadius)
         {
             this.bossEncounter = bossEncounter;
+        }
+
+        [Inject]
+        public LocalLightService(IObjectResolver resolver)
+            : this(
+                TryResolve<LightingPresetService>(resolver),
+                TryResolve<ProjectB.Player.HeroMovement>(resolver),
+                TryResolve<ArenaGenerator>(resolver),
+                TryResolve<BossEncounter>(resolver))
+        {
+        }
+
+        private static T TryResolve<T>(IObjectResolver resolver) where T : class
+        {
+            return resolver != null && resolver.TryResolve(out T value) ? value : null;
         }
 
         /// <param name="currentPreset">Returns the active preset (null = no lights).</param>

@@ -62,20 +62,20 @@ namespace ProjectB.LevelUp
             runRulesConfig = rules;
         }
 
-        [Inject]
         public void Construct(
             GameManager gameManager,
-            CardSelectionUI cardUI,
-            HeroExperience heroExp,
-            HeroAbilities heroAbilities,
-            UpgradeApplier upgradeApplier,
-            SaveManager saveManager,
+            CardSelectionUI cardUI = null,
+            HeroExperience heroExp = null,
+            HeroAbilities heroAbilities = null,
+            UpgradeApplier upgradeApplier = null,
+            SaveManager saveManager = null,
             HeroRuntimeStats runtimeStats = null,
             ProjectB.Combat.HeroCombat heroCombat = null,
             CardCatalog cardCatalog = null,
             RunRulesConfig runRulesConfig = null,
             GameEventBus eventBus = null,
-            HudTopStack hudTopStack = null)
+            HudTopStack hudTopStack = null,
+            RunLaunchContext launchContext = null)
         {
             this.runtimeStats = runtimeStats;
             this.heroCombat = heroCombat;
@@ -87,10 +87,36 @@ namespace ProjectB.LevelUp
             this.saveManager = saveManager;
             this.eventBus = eventBus;
             this.hudTopStack = hudTopStack;
+            this.launchContext = launchContext;
             if (cardCatalog != null) this.cardCatalog = cardCatalog;
             if (runRulesConfig != null) this.runRulesConfig = runRulesConfig;
             if (cardUI != null) cardUI.SetPickLimitSource(this);
         }
+
+        [Inject]
+        private void InjectFromContainer(IObjectResolver resolver)
+        {
+            if (resolver == null) return;
+            resolver.TryResolve(out GameManager resolvedGm);
+            resolver.TryResolve(out CardSelectionUI resolvedCardUi);
+            resolver.TryResolve(out HeroExperience resolvedExp);
+            resolver.TryResolve(out HeroAbilities resolvedAbilities);
+            resolver.TryResolve(out UpgradeApplier resolvedApplier);
+            resolver.TryResolve(out SaveManager resolvedSave);
+            resolver.TryResolve(out HeroRuntimeStats resolvedStats);
+            resolver.TryResolve(out ProjectB.Combat.HeroCombat resolvedCombat);
+            resolver.TryResolve(out CardCatalog resolvedCards);
+            resolver.TryResolve(out RunRulesConfig resolvedRules);
+            resolver.TryResolve(out GameEventBus resolvedBus);
+            resolver.TryResolve(out HudTopStack resolvedHud);
+            resolver.TryResolve(out RunLaunchContext resolvedLaunch);
+            Construct(resolvedGm, resolvedCardUi, resolvedExp, resolvedAbilities, resolvedApplier,
+                resolvedSave, resolvedStats, resolvedCombat, resolvedCards, resolvedRules,
+                resolvedBus, resolvedHud, resolvedLaunch);
+        }
+
+        private RunLaunchContext launchContext;
+        private bool IsAttractMode => launchContext != null && launchContext.IsAttract;
 
         private void Start()
         {
@@ -109,7 +135,7 @@ namespace ProjectB.LevelUp
             InitializeRunPool();
 
             // Выдаём стартовые выборы карточек за купленный мета-апгрейд StartLevel
-            if (heroExp != null)
+            if (!IsAttractMode && heroExp != null)
             {
                 int startingLevelUps = heroExp.ConsumeStartingLevelUps();
                 if (startingLevelUps > 0)
@@ -194,6 +220,10 @@ namespace ProjectB.LevelUp
         private bool IsAbilityUnlockedForRun(AbilityData abilityData)
         {
             if (abilityData == null) return false;
+            if (IsAttractMode)
+            {
+                return abilityData.id != "BlackHole";
+            }
             if (abilityData.unlockedByDefault) return true;
             return saveManager != null && saveManager.IsAbilityUnlocked(abilityData.id);
         }
@@ -263,6 +293,15 @@ namespace ProjectB.LevelUp
                     if (offer.Count == 0) continue;
 
                     int freeCount = Mathf.Min(offer.Count, cardUI != null ? cardUI.FreeSlotsCount : maxCardsToOffer);
+                    if (IsAttractMode)
+                    {
+                        int index = FindAutoPick(offer, freeCount);
+                        if (index >= 0)
+                        {
+                            ApplyPickedCard(offer[index]);
+                        }
+                        continue;
+                    }
                     if (saveManager != null && saveManager.AutoPickCardsEnabled)
                     {
                         int index = FindAutoPick(offer, freeCount);

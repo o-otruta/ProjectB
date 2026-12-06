@@ -154,7 +154,7 @@ namespace ProjectB.UI
 
             Vector2 pos;
             FtuePointerSide side;
-            if (nx < 0.18f)
+            if (nx < 0.28f)
             {
                 pos = new Vector2(max.x + gap + half.x, center.y);
                 side = FtuePointerSide.Left;

@@ -1,0 +1,217 @@
+using System.Collections;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using ProjectB.Core;
+using ProjectB.Data;
+using ProjectB.Enemies;
+using ProjectB.Meta;
+using ProjectB.Player;
+using ProjectB.UI;
+
+namespace ProjectB.Tests.PlayMode
+{
+    public class AttractModePlayModeTests
+    {
+        private bool hadOriginalSave;
+        private string originalSaveJson;
+        private float originalTimeScale;
+
+        [SetUp]
+        public void SetUp()
+        {
+            originalTimeScale = Time.timeScale;
+            hadOriginalSave = PlayerPrefs.HasKey(SaveManager.SAVE_KEY);
+            originalSaveJson = hadOriginalSave ? PlayerPrefs.GetString(SaveManager.SAVE_KEY) : null;
+
+            // Prepare a non-first-run save in Live mode with 2+ unlocked heroes.
+            var data = new SaveData();
+            data.totalRuns = 3;
+            data.ftueMenuFlowCompleted = true;
+            data.ftueConstellationsHintDismissed = true;
+            data.ftueShardHintShown = true;
+            data.coins = 250;
+            data.bossShards = 2;
+            data.menuBackgroundMode = (int)MenuBackgroundMode.Live;
+            if (!data.unlockedHeroIds.Contains("mage")) data.unlockedHeroIds.Add("mage");
+            if (!data.unlockedHeroIds.Contains("ranger")) data.unlockedHeroIds.Add("ranger");
+            PlayerPrefs.SetString(SaveManager.SAVE_KEY, JsonUtility.ToJson(data));
+            PlayerPrefs.Save();
+            if (RootServices.TryResolve<SaveManager>(out var existingSave))
+            {
+                existingSave.Load();
+            }
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            Time.timeScale = originalTimeScale;
+
+            if (hadOriginalSave) PlayerPrefs.SetString(SaveManager.SAVE_KEY, originalSaveJson);
+            else PlayerPrefs.DeleteKey(SaveManager.SAVE_KEY);
+            PlayerPrefs.Save();
+            if (RootServices.TryResolve<SaveManager>(out var existingSave))
+            {
+                existingSave.Load();
+            }
+
+            if (RootServices.TryResolve<RunLaunchContext>(out var ctx))
+            {
+                ctx.SetNormal();
+            }
+            if (RootServices.TryResolve<AudioManager>(out var am))
+            {
+                am.SetGameplaySfxMultiplier(1f);
+            }
+        }
+
+        private static IEnumerator LoadBootAndWaitMenuAttract(float timeoutSec = 12f)
+        {
+            AsyncOperation loadBoot = SceneManager.LoadSceneAsync("Boot", LoadSceneMode.Single);
+            while (loadBoot != null && !loadBoot.isDone) yield return null;
+
+            float deadline = Time.realtimeSinceStartup + timeoutSec;
+            MenuAttractHost host = null;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                host = Object.FindAnyObjectByType<MenuAttractHost>();
+                if (host != null && host.IsAttractLoaded) break;
+                yield return null;
+            }
+            Assert.IsNotNull(host, "MenuAttractHost must exist in MainMenu");
+            Assert.IsTrue(host.IsAttractLoaded, "Attract Gameplay scene must finish loading additively");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AttractMode_60sSimulatedFight_ZeroSaveOrMetaLeak_AndSingleAudioAndEventSystem()
+        {
+            yield return LoadBootAndWaitMenuAttract();
+
+            Assert.IsTrue(RootServices.TryResolve<SaveManager>(out var saveManager));
+            Assert.IsTrue(RootServices.TryResolve<AudioManager>(out var audioManager));
+            Assert.IsTrue(RootServices.TryResolve<RunLaunchContext>(out var launchCtx));
+            Assert.IsTrue(launchCtx.IsAttract);
+
+            string snapshotJson = JsonUtility.ToJson(saveManager.Data);
+            Assert.IsFalse(saveManager.Data.runInProgress, "Attract must never mark runInProgress");
+            Assert.AreEqual(MusicType.Menu, audioManager.CurrentMusic, "Menu music must stay playing in Attract mode");
+            Assert.AreEqual(0f, audioManager.GameplaySfxMultiplier, 0.001f, "Attract mode must mute Gameplay SFX");
+
+            Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length, "Exactly 1 active AudioListener");
+            Assert.AreEqual(1, Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude).Length, "Exactly 1 active EventSystem");
+
+            var gm = Object.FindAnyObjectByType<GameManager>();
+            var wm = Object.FindAnyObjectByType<WaveManager>();
+            Assert.IsNotNull(gm);
+            Assert.IsTrue(gm.IsAttractMode);
+            Assert.IsNotNull(wm);
+
+            // Simulate 60 seconds of Attract combat (accelerated cleanly via timeScale = 6).
+            Time.timeScale = 6f;
+            float targetRealEnd = Time.realtimeSinceStartup + 10.2f;
+            while (Time.realtimeSinceStartup < targetRealEnd)
+            {
+                yield return null;
+            }
+            Time.timeScale = 1f;
+            yield return null;
+
+            Assert.Greater(wm.EnemiesAlive, 15, "Attract wave should keep enemies alive");
+            string afterJson = JsonUtility.ToJson(saveManager.Data);
+            Assert.AreEqual(snapshotJson, afterJson, "SaveData JSON must remain byte-for-byte identical during Attract fight");
+            Assert.IsFalse(saveManager.Data.runInProgress);
+            Assert.AreEqual(MusicType.Menu, audioManager.CurrentMusic);
+            Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
+            Assert.AreEqual(1, Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude).Length);
+        }
+
+        [UnityTest]
+        public IEnumerator AttractMode_LiveHeroSwitch_And_StaticLiveToggle_WorkCleanly()
+        {
+            yield return LoadBootAndWaitMenuAttract();
+
+            var host = Object.FindAnyObjectByType<MenuAttractHost>();
+            var heroSel = Object.FindAnyObjectByType<HeroSelectionUI>();
+            Assert.IsNotNull(heroSel);
+
+            var hh = Object.FindAnyObjectByType<HeroHealth>();
+            string firstHeroId = hh.ActiveHeroData != null ? hh.ActiveHeroData.id : string.Empty;
+
+            heroSel.SelectNext();
+            yield return null;
+            yield return null;
+            string secondHeroId = hh.ActiveHeroData != null ? hh.ActiveHeroData.id : string.Empty;
+            Assert.AreNotEqual(firstHeroId, secondHeroId, "HeroHealth in live Attract fight should swap immediately on hero switch");
+
+            // Toggle Static -> unloads Gameplay cleanly
+            MenuBackgroundSettings bg = MenuBackgroundSettings.Current;
+            bg.SetMode(MenuBackgroundMode.Static, persist: false);
+            float deadline = Time.realtimeSinceStartup + 4f;
+            while (host.IsAttractLoaded && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsFalse(host.IsAttractLoaded, "Switching to Static must unload additive Gameplay");
+            Assert.IsTrue(host.IsUsingStaticBackdrop);
+            Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
+
+            // Toggle back Live -> loads Gameplay additively again
+            bg.SetMode(MenuBackgroundMode.Live, persist: false);
+            deadline = Time.realtimeSinceStartup + 8f;
+            while (!host.IsAttractLoaded && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(host.IsAttractLoaded, "Switching back to Live must reload additive Gameplay");
+            Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
+        }
+
+        [UnityTest]
+        public IEnumerator AttractMode_ThreeCycleMenuGameplayMenu_NoDuplicateListenersOrRunawayObjects()
+        {
+            yield return LoadBootAndWaitMenuAttract();
+
+            double memStartMb = System.GC.GetTotalMemory(true) / (1024d * 1024d);
+            var counts = new List<int>(3);
+            for (int cycle = 0; cycle < 3; cycle++)
+            {
+                var mainMenu = Object.FindAnyObjectByType<MainMenuUI>();
+                Assert.IsNotNull(mainMenu);
+                mainMenu.StartGame();
+
+                float deadline = Time.realtimeSinceStartup + 8f;
+                GameManager gm = null;
+                while (Time.realtimeSinceStartup < deadline)
+                {
+                    gm = Object.FindAnyObjectByType<GameManager>();
+                    if (gm != null && !gm.IsAttractMode && SceneManager.GetSceneByName("Gameplay").isLoaded && !SceneManager.GetSceneByName("MainMenu").isLoaded)
+                        break;
+                    yield return null;
+                }
+                Assert.IsNotNull(gm);
+                Assert.IsFalse(gm.IsAttractMode, $"Cycle {cycle}: PLAY must launch Normal Gameplay");
+                Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
+                Assert.AreEqual(1, Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude).Length);
+
+                // Return to MainMenu
+                SceneManager.LoadScene("MainMenu", LoadSceneMode.Single);
+                deadline = Time.realtimeSinceStartup + 10f;
+                MenuAttractHost host = null;
+                while (Time.realtimeSinceStartup < deadline)
+                {
+                    host = Object.FindAnyObjectByType<MenuAttractHost>();
+                    if (host != null && host.IsAttractLoaded) break;
+                    yield return null;
+                }
+                Assert.IsTrue(host != null && host.IsAttractLoaded, $"Cycle {cycle}: returning to MainMenu reloads Attract");
+                Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
+                Assert.AreEqual(1, Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude).Length);
+
+                counts.Add(Object.FindObjectsByType<GameObject>(FindObjectsInactive.Include).Length);
+            }
+
+            double memEndMb = System.GC.GetTotalMemory(true) / (1024d * 1024d);
+            Debug.Log($"[AttractPlayMode] 3-cycle objects: {counts[0]} -> {counts[1]} -> {counts[2]}, managedMiB: {memStartMb:F2} -> {memEndMb:F2}");
+            Assert.Less(Mathf.Abs(counts[2] - counts[0]), 250, $"Object count grew unboundedly across 3 cycles: {counts[0]} -> {counts[1]} -> {counts[2]}");
+        }
+    }
+}

@@ -89,30 +89,16 @@ namespace ProjectB.Tests.EditMode
             return tree;
         }
 
-        private static TabBarUI BuildTabBar(Transform parent, out BadgeUI[] badges)
+        private static BadgeUI CreateTestBadge(Transform parent, string name)
         {
-            var barGo = new GameObject("BottomBar", typeof(RectTransform), typeof(TabBarUI));
-            barGo.transform.SetParent(parent, false);
-            var tabBar = barGo.GetComponent<TabBarUI>();
-            var tabs = new BottomTabUI[5];
-            badges = new BadgeUI[5];
-
-            for (int i = 0; i < 5; i++)
-            {
-                var tabGo = new GameObject($"Tab_{i}", typeof(RectTransform), typeof(BottomTabUI));
-                tabGo.transform.SetParent(barGo.transform, false);
-                tabs[i] = tabGo.GetComponent<BottomTabUI>();
-
-                var badgeGo = new GameObject($"Badge_{i}", typeof(RectTransform), typeof(Image), typeof(BadgeUI));
-                badgeGo.transform.SetParent(tabGo.transform, false);
-                var countGo = new GameObject("Count", typeof(RectTransform), typeof(TextMeshProUGUI));
-                countGo.transform.SetParent(badgeGo.transform, false);
-                badges[i] = badgeGo.GetComponent<BadgeUI>();
-                badges[i].EditorSetup(badgeGo.GetComponent<Image>(), countGo.GetComponent<TMP_Text>());
-                badgeGo.SetActive(false);
-            }
-            tabBar.EditorSetup(tabs, badges, null);
-            return tabBar;
+            var badgeGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(BadgeUI));
+            badgeGo.transform.SetParent(parent, false);
+            var countGo = new GameObject("Count", typeof(RectTransform), typeof(TextMeshProUGUI));
+            countGo.transform.SetParent(badgeGo.transform, false);
+            var badge = badgeGo.GetComponent<BadgeUI>();
+            badge.EditorSetup(badgeGo.GetComponent<Image>(), countGo.GetComponent<TMP_Text>());
+            badgeGo.SetActive(false);
+            return badge;
         }
 
         [Test]
@@ -138,7 +124,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MainMenuUI_DrivesConstellationsNumericBadge_AndTopBarDailyBonusDotBadge()
+        public void MainMenuUI_DrivesConstellationsNumericBadge_AndDailyBonusDotBadge()
         {
             var save = new SaveManager(new InMemorySaveStorage());
             disposables.Add(save);
@@ -148,33 +134,27 @@ namespace ProjectB.Tests.EditMode
             disposables.Add(talentMgr);
 
             var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(MainMenuUI)));
-            TabBarUI tabBar = BuildTabBar(rootGo.transform, out BadgeUI[] badges);
-
-            var dailyBadgeGo = new GameObject("DailyBadge", typeof(RectTransform), typeof(Image), typeof(BadgeUI));
-            dailyBadgeGo.transform.SetParent(rootGo.transform, false);
-            var dailyCountGo = new GameObject("Count", typeof(RectTransform), typeof(TextMeshProUGUI));
-            dailyCountGo.transform.SetParent(dailyBadgeGo.transform, false);
-            var dailyBadge = dailyBadgeGo.GetComponent<BadgeUI>();
-            dailyBadge.EditorSetup(dailyBadgeGo.GetComponent<Image>(), dailyCountGo.GetComponent<TMP_Text>());
+            BadgeUI constBadge = CreateTestBadge(rootGo.transform, "ConstellationBadge");
+            BadgeUI dailyBadge = CreateTestBadge(rootGo.transform, "DailyBadge");
 
             var menu = rootGo.GetComponent<MainMenuUI>();
-            SetPrivate(menu, "tabBar", tabBar);
+            SetPrivate(menu, "constellationShardBadge", constBadge);
             SetPrivate(menu, "dailyBonusBadge", dailyBadge);
 
             menu.Construct(save, bonus, talentTreeManager: talentMgr);
 
-            Assert.IsFalse(badges[MainMenuUI.TAB_CONSTELLATIONS].IsVisible, "No shards -> no Constellations badge");
-            Assert.IsTrue(dailyBadge.IsVisible, "Daily reward available -> TopBar badge visible");
+            Assert.IsFalse(constBadge.IsVisible, "No shards -> no Constellations badge");
+            Assert.IsTrue(dailyBadge.IsVisible, "Daily reward available -> DailyBonus badge visible");
 
             save.AddBossShards(1, saveImmediately: false);
-            Assert.IsTrue(badges[MainMenuUI.TAB_CONSTELLATIONS].IsVisible);
-            Assert.AreEqual(1, badges[MainMenuUI.TAB_CONSTELLATIONS].Count);
+            Assert.IsTrue(constBadge.IsVisible);
+            Assert.AreEqual(1, constBadge.Count);
 
             Assert.AreEqual(TalentUnlockResult.Success, talentMgr.TryUnlock("root_a", payWithCoins: false));
-            Assert.IsFalse(badges[MainMenuUI.TAB_CONSTELLATIONS].IsVisible);
+            Assert.IsFalse(constBadge.IsVisible);
 
             Assert.IsTrue(bonus.ClaimReward(watchAdForDouble: false));
-            Assert.IsFalse(dailyBadge.IsVisible, "Claiming daily bonus hides TopBar dot badge");
+            Assert.IsFalse(dailyBadge.IsVisible, "Claiming daily bonus hides DailyBonus dot badge");
         }
 
         [Test]
@@ -296,11 +276,11 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MainMenuScene_HasFiveTabsWithConstellations_TopBarDailyBonusButton_AndDailyPopup()
+        public void MainMenuScene_HasPortalHubNavigation_AndDailyBonusPopupBelowAchievementPopup()
         {
             UiTheme theme = UiTheme.Current;
             Assert.IsNotNull(theme.tabConstellations, "UiTheme.tabConstellations must be assigned");
-            Assert.IsNotNull(theme.tabBonus, "UiTheme.tabBonus must remain assigned for TopBar DailyBonusButton");
+            Assert.IsNotNull(theme.tabBonus, "UiTheme.tabBonus must remain assigned for DailyBonusButton");
 
             Scene loaded = SceneManager.GetSceneByPath(MainMenuPath);
             bool openedHere = !loaded.isLoaded;
@@ -309,45 +289,41 @@ namespace ProjectB.Tests.EditMode
             {
                 Transform safe = null;
                 MainMenuUI menu = null;
+                MenuAttractHost attractHost = null;
                 foreach (GameObject root in scene.GetRootGameObjects())
                 {
                     if (root.name == "Canvas")
                     {
                         safe = root.transform.Find("SafeAreaRoot");
                         menu = root.GetComponent<MainMenuUI>();
+                        attractHost = root.GetComponent<MenuAttractHost>();
                         break;
                     }
                 }
                 Assert.IsNotNull(safe);
                 Assert.IsNotNull(menu);
+                Assert.IsNotNull(attractHost, "Canvas needs MenuAttractHost");
 
-                // 1. BottomBar order & Constellations tab
-                Transform bottomBar = safe.Find("BottomBar");
-                var barTabs = new List<BottomTabUI>();
-                for (int i = 0; i < bottomBar.childCount; i++)
-                {
-                    var bt = bottomBar.GetChild(i).GetComponent<BottomTabUI>();
-                    if (bt != null) barTabs.Add(bt);
-                }
-                CollectionAssert.AreEqual(
-                    new[] { "UpgradesButton", "ConstellationsButton", "PlayButton", "AbilitiesButton", "AchievementsButton" },
-                    barTabs.ConvertAll(t => t.name));
+                Transform hub = safe.Find("HubRoot");
+                Assert.IsNotNull(hub, "SafeAreaRoot/HubRoot must exist");
+                Assert.IsNotNull(hub.Find("LogoBlock"));
+                Assert.IsNotNull(hub.Find("PlayButton")?.GetComponent<Button>());
+                Assert.IsNotNull(hub.Find("UpgradesButton")?.GetComponent<Button>());
 
-                Transform constTab = bottomBar.Find("ConstellationsButton");
-                Assert.AreSame(theme.tabConstellations, constTab.Find("Icon").GetComponent<Image>().sprite);
-                Assert.AreEqual("ui.tab.constellations", constTab.Find("Label").GetComponent<LocalizedText>().Key);
-                Assert.AreEqual("OnConstellationClicked", constTab.GetComponent<Button>().onClick.GetPersistentMethodName(0));
+                Transform constBtn = hub.Find("ConstellationButton");
+                Assert.IsNotNull(constBtn?.GetComponent<Button>());
+                Assert.AreSame(theme.tabConstellations, constBtn.Find("Icon").GetComponent<Image>().sprite);
+                Assert.AreEqual("ui.menu.constellation", constBtn.Find("Label").GetComponent<LocalizedText>().Key);
 
-                // 2. TopBar DailyBonusButton
-                Transform dailyBtnT = safe.Find("TopBar/DailyBonusButton");
-                Assert.IsNotNull(dailyBtnT, "TopBar/DailyBonusButton must exist");
+                Transform iconRow = hub.Find("IconRow");
+                Assert.IsNotNull(iconRow, "HubRoot/IconRow");
+                Transform dailyBtnT = iconRow.Find("DailyBonusButton");
+                Assert.IsNotNull(dailyBtnT, "IconRow/DailyBonusButton must exist");
                 Assert.AreSame(theme.tabBonus, dailyBtnT.Find("Icon").GetComponent<Image>().sprite);
                 Assert.IsNotNull(dailyBtnT.Find("Badge")?.GetComponent<BadgeUI>());
-                Assert.AreEqual("OnBonusClicked", dailyBtnT.GetComponent<Button>().onClick.GetPersistentMethodName(0));
                 Assert.AreSame(dailyBtnT.GetComponent<Button>(), GetPrivate(menu, "dailyBonusButton"));
                 Assert.AreSame(dailyBtnT.Find("Badge").GetComponent<BadgeUI>(), GetPrivate(menu, "dailyBonusBadge"));
 
-                // 3. DailyBonusPopup modal
                 Transform dailyPopup = safe.Find("DailyBonusPopup");
                 Transform achPopup = safe.Find("AchievementPopup");
                 Assert.IsNotNull(dailyPopup);

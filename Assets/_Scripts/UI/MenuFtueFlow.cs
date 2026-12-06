@@ -43,25 +43,29 @@ namespace ProjectB.UI
             if (saveManager?.Data == null || saveManager.Data.totalRuns < 1) return MenuFtueStep.None;
 
             bool constellationsPending = IsConstellationsHintPending(saveManager);
+            bool onHub = selectedTab == MainMenuUI.TAB_PLAY;
 
             if (!IsFlowPending(saveManager))
             {
-                return constellationsPending && selectedTab != MainMenuUI.TAB_CONSTELLATIONS
+                // Post-flow Constellation reminder shows only on the Hub, never over overlays or popups.
+                return constellationsPending && onHub
                     ? MenuFtueStep.OpenConstellations
                     : MenuFtueStep.None;
             }
 
             if (ShouldBuyUpgrade(saveManager, canAffordAnyUpgrade))
             {
-                return selectedTab == MainMenuUI.TAB_UPGRADES ? MenuFtueStep.BuyUpgrade : MenuFtueStep.OpenUpgrades;
+                if (selectedTab == MainMenuUI.TAB_UPGRADES) return MenuFtueStep.BuyUpgrade;
+                return onHub ? MenuFtueStep.OpenUpgrades : MenuFtueStep.OpenPlayTab;
             }
 
-            if (constellationsPending && selectedTab != MainMenuUI.TAB_CONSTELLATIONS)
+            if (constellationsPending)
             {
-                return MenuFtueStep.OpenConstellations;
+                if (onHub) return MenuFtueStep.OpenConstellations;
+                return MenuFtueStep.OpenPlayTab;
             }
 
-            return selectedTab == MainMenuUI.TAB_PLAY ? MenuFtueStep.PressStart : MenuFtueStep.OpenPlayTab;
+            return onHub ? MenuFtueStep.PressStart : MenuFtueStep.OpenPlayTab;
         }
     }
 }

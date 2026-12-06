@@ -20,6 +20,10 @@ namespace ProjectB.Core
         private IEnumerator Start()
         {
             RootServices.TryResolve(out SaveManager saveManager);
+            if (RootServices.TryResolve(out RunLaunchContext launchContext))
+            {
+                launchContext.SetNormal();
+            }
             DontDestroyOnLoad(gameObject);
             SceneManager.LoadScene(ResolveStartScene(saveManager));
 

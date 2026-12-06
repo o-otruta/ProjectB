@@ -453,6 +453,19 @@ namespace ProjectB.Combat
             return count;
         }
 
+        /// <summary>Releases pooled weapon projectiles/VFX container when swapping heroes in Attract mode.</summary>
+        public void Dispose()
+        {
+            projectilePool?.Clear();
+            meleeVfxPool?.Clear();
+            if (projectileContainer != null)
+            {
+                if (Application.isPlaying) Object.Destroy(projectileContainer.gameObject);
+                else Object.DestroyImmediate(projectileContainer.gameObject);
+                projectileContainer = null;
+            }
+        }
+
         public void DrawGizmos()
         {
             if (IsMelee)

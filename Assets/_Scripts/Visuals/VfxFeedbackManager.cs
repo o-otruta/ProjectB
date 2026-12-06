@@ -41,6 +41,8 @@ namespace ProjectB.Visuals
         private HitStopService hitStop;
         private DeathDebrisSystem deathDebris;
         private GroundMarkSystem groundMarks;
+        private RunLaunchContext launchContext;
+        private bool IsAttractMode => launchContext != null && launchContext.IsAttract;
 
         public bool IsHitStopActive => hitStop?.IsActive == true;
 
@@ -149,7 +151,6 @@ namespace ProjectB.Visuals
 
         private GroundFxSystem groundFx;
 
-        [Inject]
         public void Construct(
             GameEventBus eventBus,
             AudioManager audioManager = null,
@@ -165,7 +166,8 @@ namespace ProjectB.Visuals
             HitFeelOptions hitFeelOptions = null,
             HitStopService hitStop = null,
             DeathDebrisSystem deathDebris = null,
-            GroundMarkSystem groundMarks = null)
+            GroundMarkSystem groundMarks = null,
+            RunLaunchContext launchContext = null)
         {
             this.barrelConfig = barrelConfig;
             this.groundFx = groundFx;
@@ -174,6 +176,7 @@ namespace ProjectB.Visuals
             this.hitStop = hitStop;
             this.deathDebris = deathDebris;
             this.groundMarks = groundMarks;
+            this.launchContext = launchContext;
             if (damageNumberConfig != null) this.damageNumberConfig = damageNumberConfig;
             if (damageNumberSettings != null)
             {
@@ -188,10 +191,38 @@ namespace ProjectB.Visuals
             this.gameManager = gameManager;
         }
 
+        [Inject]
+        private void InjectFromContainer(IObjectResolver resolver)
+        {
+            if (resolver == null) return;
+            resolver.TryResolve(out GameEventBus resolvedBus);
+            resolver.TryResolve(out AudioManager resolvedAudio);
+            resolver.TryResolve(out CameraController resolvedCam);
+            resolver.TryResolve(out HeroHealth resolvedHealth);
+            resolver.TryResolve(out HeroUltimate resolvedUlt);
+            resolver.TryResolve(out GameManager resolvedGm);
+            resolver.TryResolve(out BarrelConfig resolvedBarrel);
+            resolver.TryResolve(out DamageNumberConfig resolvedDmgCfg);
+            resolver.TryResolve(out DamageNumberSettings resolvedDmgSettings);
+            resolver.TryResolve(out GroundFxSystem resolvedGroundFx);
+            resolver.TryResolve(out HitFeelConfig resolvedHitFeel);
+            resolver.TryResolve(out HitFeelOptions resolvedHitFeelOpt);
+            resolver.TryResolve(out HitStopService resolvedHitStop);
+            resolver.TryResolve(out DeathDebrisSystem resolvedDebris);
+            resolver.TryResolve(out GroundMarkSystem resolvedMarks);
+            resolver.TryResolve(out RunLaunchContext resolvedLaunch);
+            Construct(resolvedBus, resolvedAudio, resolvedCam, resolvedHealth, resolvedUlt, resolvedGm,
+                resolvedBarrel, resolvedDmgCfg, resolvedDmgSettings, resolvedGroundFx, resolvedHitFeel,
+                resolvedHitFeelOpt, resolvedHitStop, resolvedDebris, resolvedMarks, resolvedLaunch);
+        }
+
         private void Start()
         {
             EnsureInitialized();
-            audioManager?.PlayMusic(MusicType.Gameplay);
+            if (!IsAttractMode)
+            {
+                audioManager?.PlayMusic(MusicType.Gameplay);
+            }
         }
 
         public void EnsureInitialized()
@@ -204,12 +235,12 @@ namespace ProjectB.Visuals
                 if (mainCamera == null) mainCamera = Camera.main;
             }
 
-            if (textPopupPool == null)
+            if (!IsAttractMode && textPopupPool == null)
             {
                 InitializeTextPopupPool();
             }
 
-            if (damageDisplay == null)
+            if (!IsAttractMode && damageDisplay == null)
             {
                 InitializeDamageNumbers();
             }
@@ -458,7 +489,7 @@ namespace ProjectB.Visuals
 
         private DamageNumberItem AcquireTextPopupItem()
         {
-            if (textPopupPool == null) return null;
+            if (IsAttractMode || textPopupPool == null) return null;
 
             if (activeTextPopups.Count >= MAX_ACTIVE_TEXT_POPUPS)
             {
@@ -798,7 +829,7 @@ namespace ProjectB.Visuals
 
         private void OnBossSpawned(BossSpawnedEvent evt)
         {
-            if (!evt.IsMiniBoss)
+            if (!evt.IsMiniBoss && !IsAttractMode)
             {
                 audioManager?.PlayMusic(MusicType.Boss);
                 if (evt.Boss != null) return;
@@ -809,7 +840,7 @@ namespace ProjectB.Visuals
 
         private void OnBossDefeated(BossDefeatedEvent evt)
         {
-            if (!evt.IsMiniBoss)
+            if (!evt.IsMiniBoss && !IsAttractMode)
             {
                 audioManager?.PlayMusic(MusicType.Gameplay);
             }

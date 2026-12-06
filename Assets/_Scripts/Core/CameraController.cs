@@ -46,6 +46,9 @@ namespace ProjectB.Core
 
         private HitFeelConfig hitFeel;
         private HitFeelOptions hitFeelOptions;
+        private RunLaunchContext launchContext;
+        private AttractModeConfig attractConfig;
+        private bool IsAttractMode => launchContext != null && launchContext.IsAttract;
         private float trauma;
         private float noiseTime;
         private float nextHeroHitShake;
@@ -68,6 +71,8 @@ namespace ProjectB.Core
         public float CachedLeashSpawnRadiusMax { get; private set; }
         /// <summary>Sprint 19.7.4: off-axis vertical frustum shift in half-heights (negative = less ground above the hero).</summary>
         public float CachedFrameShift { get; private set; }
+        /// <summary>Sprint 21.4: off-axis horizontal frustum shift in half-widths (+ = hero framed right of center for landscape menu).</summary>
+        public float CachedHorizontalShift { get; private set; }
         /// <summary>Sprint 19.7.4: how far the lens backs the camera off to keep the framing with a narrower FOV.</summary>
         public float DistanceScale { get; private set; } = 1f;
         /// <summary>Camera offset from the hero actually used (base offset x <see cref="DistanceScale"/>).</summary>
@@ -113,7 +118,9 @@ namespace ProjectB.Core
             HitFeelOptions hitFeelOptions = null,
             BossEncounterConfig bossEncounter = null,
             RunStatistics runStatistics = null,
-            ProjectB.Core.Events.GameEventBus eventBus = null)
+            ProjectB.Core.Events.GameEventBus eventBus = null,
+            RunLaunchContext launchContext = null,
+            AttractModeConfig attractConfig = null)
         {
             if (target == null && hero != null)
             {
@@ -121,6 +128,8 @@ namespace ProjectB.Core
             }
             this.hitFeel = hitFeel;
             this.hitFeelOptions = hitFeelOptions;
+            this.launchContext = launchContext;
+            this.attractConfig = attractConfig;
             encounterConfig = bossEncounter;
             if (runStatistics != null) BindRunProgress(runStatistics, eventBus);
             BindServices(layoutModeService, cameraConfig);
@@ -137,7 +146,7 @@ namespace ProjectB.Core
 
         public void Shake(float intensity = 0.28f, float duration = 0.16f)
         {
-            if (intensity <= 0f || duration <= 0f) return;
+            if (IsAttractMode || intensity <= 0f || duration <= 0f) return;
             HitFeelConfig config = hitFeel ?? HitFeelConfig.Default;
             AddTrauma(Mathf.Sqrt(intensity) * config.legacyIntensityScale *
                       Mathf.Clamp01(duration * config.legacyDurationScale));
@@ -145,12 +154,13 @@ namespace ProjectB.Core
 
         public void AddTrauma(float amount)
         {
-            if ((hitFeelOptions ?? HitFeelOptions.Current).ShakeMode == ScreenShakeMode.Off) return;
+            if (IsAttractMode || (hitFeelOptions ?? HitFeelOptions.Current).ShakeMode == ScreenShakeMode.Off) return;
             trauma = Mathf.Clamp01(trauma + Mathf.Max(0f, amount));
         }
 
         public void AddHeroHitTrauma()
         {
+            if (IsAttractMode) return;
             HitFeelConfig config = hitFeel ?? HitFeelConfig.Default;
             float now = Time.unscaledTime;
             if (now < nextHeroHitShake ||
@@ -309,8 +319,13 @@ namespace ProjectB.Core
                     cam.nearClipPlane = Mathf.Clamp(cfg.nearClipPlane, 0.1f, offset.magnitude * DistanceScale * 0.5f);
                 }
             }
-            CachedFrameShift = ResolveFrameShift(aspect, cfg);
-            ApplyFrameShift(cam, CachedFrameShift);
+            CachedFrameShift = IsAttractMode && aspect < 1f && attractConfig != null
+                ? attractConfig.portraitVerticalFrameShift
+                : ResolveFrameShift(aspect, cfg);
+            CachedHorizontalShift = IsAttractMode && aspect >= 1f && attractConfig != null
+                ? attractConfig.landscapeHorizontalFrameShift
+                : 0f;
+            ApplyFrameShift(cam, CachedFrameShift, CachedHorizontalShift);
 
             Quaternion viewRot = offset != Vector3.zero ? Quaternion.LookRotation(-offset) :
                 hasShakeOffset ? unshakenRotation : transform.rotation;
@@ -329,7 +344,8 @@ namespace ProjectB.Core
                 frustumEdgeNormals,
                 baseFrustumEdgeDists,
                 out baseFrustumMaxCorner,
-                CachedFrameShift);
+                CachedFrameShift,
+                CachedHorizontalShift);
             hasCachedFrustum = true;
             ApplySpawnBounds();
         }
@@ -482,11 +498,14 @@ namespace ProjectB.Core
             Vector2[] outEdgeNormals,
             float[] outEdgeDists,
             out float maxCornerRadius,
-            float verticalShift = 0f)
+            float verticalShift = 0f,
+            float horizontalShift = 0f)
         {
             if (aspect <= 0.01f) aspect = 9f / 16f;
             float topScale = 1f + verticalShift;
             float bottomScale = 1f - verticalShift;
+            float leftScale = 1f - horizontalShift;
+            float rightScale = 1f + horizontalShift;
 
             Vector3 fwd = cameraRotation * Vector3.forward;
             Vector3 right = cameraRotation * Vector3.right;
@@ -496,19 +515,19 @@ namespace ProjectB.Core
             {
                 float halfH = Mathf.Max(0.5f, orthoSize);
                 float halfW = halfH * aspect;
-                outCornersXZ[0] = IntersectGround(cameraOffset - right * halfW - up * (halfH * bottomScale), fwd);
-                outCornersXZ[1] = IntersectGround(cameraOffset + right * halfW - up * (halfH * bottomScale), fwd);
-                outCornersXZ[2] = IntersectGround(cameraOffset + right * halfW + up * (halfH * topScale), fwd);
-                outCornersXZ[3] = IntersectGround(cameraOffset - right * halfW + up * (halfH * topScale), fwd);
+                outCornersXZ[0] = IntersectGround(cameraOffset - right * (halfW * leftScale) - up * (halfH * bottomScale), fwd);
+                outCornersXZ[1] = IntersectGround(cameraOffset + right * (halfW * rightScale) - up * (halfH * bottomScale), fwd);
+                outCornersXZ[2] = IntersectGround(cameraOffset + right * (halfW * rightScale) + up * (halfH * topScale), fwd);
+                outCornersXZ[3] = IntersectGround(cameraOffset - right * (halfW * leftScale) + up * (halfH * topScale), fwd);
             }
             else
             {
                 float halfH = Mathf.Tan(Mathf.Clamp(verticalFovDeg, 5f, 140f) * 0.5f * Mathf.Deg2Rad);
                 float halfW = halfH * aspect;
-                outCornersXZ[0] = IntersectGround(cameraOffset, (fwd - right * halfW - up * (halfH * bottomScale)).normalized);
-                outCornersXZ[1] = IntersectGround(cameraOffset, (fwd + right * halfW - up * (halfH * bottomScale)).normalized);
-                outCornersXZ[2] = IntersectGround(cameraOffset, (fwd + right * halfW + up * (halfH * topScale)).normalized);
-                outCornersXZ[3] = IntersectGround(cameraOffset, (fwd - right * halfW + up * (halfH * topScale)).normalized);
+                outCornersXZ[0] = IntersectGround(cameraOffset, (fwd - right * (halfW * leftScale) - up * (halfH * bottomScale)).normalized);
+                outCornersXZ[1] = IntersectGround(cameraOffset, (fwd + right * (halfW * rightScale) - up * (halfH * bottomScale)).normalized);
+                outCornersXZ[2] = IntersectGround(cameraOffset, (fwd + right * (halfW * rightScale) + up * (halfH * topScale)).normalized);
+                outCornersXZ[3] = IntersectGround(cameraOffset, (fwd - right * (halfW * leftScale) + up * (halfH * topScale)).normalized);
             }
 
             Vector2 centroid = Vector2.zero;
@@ -558,14 +577,22 @@ namespace ProjectB.Core
         /// Off-axis projection: the frustum keeps its angle and FOV but slides vertically, so the hero sits off
         /// screen center. Same effect as a physical lens shift, without switching the camera to physical mode.
         /// </summary>
-        public static void ApplyFrameShift(Camera camera, float shift)
+        public static void ApplyFrameShift(Camera camera, float shift, float horizontalShift = 0f)
         {
             if (camera == null) return;
             camera.ResetProjectionMatrix();
-            if (Mathf.Abs(shift) < 1e-4f) return;
+            if (Mathf.Abs(shift) < 1e-4f && Mathf.Abs(horizontalShift) < 1e-4f) return;
             Matrix4x4 projection = camera.projectionMatrix;
-            if (camera.orthographic) projection[1, 3] = -shift;
-            else projection[1, 2] = shift;
+            if (camera.orthographic)
+            {
+                projection[1, 3] = -shift;
+                projection[0, 3] = -horizontalShift;
+            }
+            else
+            {
+                projection[1, 2] = shift;
+                projection[0, 2] = horizontalShift;
+            }
             camera.projectionMatrix = projection;
         }
 

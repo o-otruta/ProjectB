@@ -29,6 +29,7 @@ namespace ProjectB.Arena
         private AchievementManager achievementManager;
         private GameEventBus eventBus;
         private HeroRuntimeStats runtimeStats;
+        private RunLaunchContext launchContext;
 
         private bool hasSpawnedThisRun;
         private int obstacleMask;
@@ -69,7 +70,8 @@ namespace ProjectB.Arena
             AchievementManager achievementManager = null,
             GameEventBus eventBus = null,
             HeroRuntimeStats runtimeStats = null,
-            SecretConfig secretConfig = null)
+            SecretConfig secretConfig = null,
+            RunLaunchContext launchContext = null)
         {
             this.runtimeStats = runtimeStats;
             this.arenaGenerator = arenaGenerator;
@@ -80,6 +82,7 @@ namespace ProjectB.Arena
             this.achievementManager = achievementManager;
             this.eventBus = eventBus;
             if (secretConfig != null) this.secretConfig = secretConfig;
+            this.launchContext = launchContext;
         }
 
         private void Start()
@@ -90,6 +93,7 @@ namespace ProjectB.Arena
 
         public bool TrySpawnSecretForRun(float? overrideRoll = null)
         {
+            if (launchContext != null && launchContext.IsAttract) return false;
             if (hasSpawnedThisRun) return false;
             if (secretItemPrefabs == null || secretItemPrefabs.Count == 0) return false;
 

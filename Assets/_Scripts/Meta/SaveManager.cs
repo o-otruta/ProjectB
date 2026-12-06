@@ -519,6 +519,20 @@ namespace ProjectB.Meta
             CommitChange(saveImmediately);
         }
 
+        public int GetMenuBackgroundMode()
+        {
+            return Data != null ? Data.menuBackgroundMode : 0;
+        }
+
+        /// <summary>Sprint 21.4: режим фона главного меню (0 = Live, 1 = Static).</summary>
+        public void SetMenuBackgroundMode(int mode, bool saveImmediately = true)
+        {
+            if (Data == null) return;
+            if (Data.menuBackgroundMode == mode) return;
+            Data.menuBackgroundMode = mode;
+            CommitChange(saveImmediately);
+        }
+
         public int GetBonusActiveSlots() => Data != null ? Mathf.Max(0, Data.bonusActiveSlots) : 0;
         public int GetBonusPassiveSlots() => Data != null ? Mathf.Max(0, Data.bonusPassiveSlots) : 0;
 

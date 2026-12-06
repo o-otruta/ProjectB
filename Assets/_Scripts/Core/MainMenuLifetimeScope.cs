@@ -20,6 +20,7 @@ namespace ProjectB.Core
             builder.RegisterComponentInHierarchy<DailyBonusScreenUI>();
             builder.RegisterComponentInHierarchy<SettingsPopupUI>();
             builder.RegisterComponentInHierarchy<ConstellationTreeUI>();
+            builder.RegisterComponentInHierarchy<MenuAttractHost>();
         }
     }
 }

@@ -259,6 +259,29 @@ namespace ProjectB.LevelUp
             return magnetized;
         }
 
+        /// <summary>Returns all active XP crystals to the pool without awarding XP (used on Attract soft reset).</summary>
+        public void ClearAllActive()
+        {
+            if (activeCrystals.Count == 0) return;
+
+            magnetizeBuffer.Clear();
+            for (int i = 0; i < activeCrystals.Count; i++)
+            {
+                if (activeCrystals[i] != null) magnetizeBuffer.Add(activeCrystals[i]);
+            }
+
+            for (int i = 0; i < magnetizeBuffer.Count; i++)
+            {
+                var crystal = magnetizeBuffer[i];
+                UntrackActive(crystal);
+                if (crystal != null && xpPool != null && crystal.gameObject.activeInHierarchy)
+                {
+                    xpPool.Release(crystal);
+                }
+            }
+            magnetizeBuffer.Clear();
+        }
+
         private void OnDestroy()
         {
             if (poolContainer != null)

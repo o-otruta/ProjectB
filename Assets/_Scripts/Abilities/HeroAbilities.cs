@@ -67,6 +67,7 @@ namespace ProjectB.Abilities
 
         private GroundFxSystem groundFx;
         private AbilityVisualConfig abilityVisualConfig;
+        private RunLaunchContext launchContext;
 
         [Inject]
         public void Construct(
@@ -79,7 +80,8 @@ namespace ProjectB.Abilities
             ISynergyUnlockProvider synergyUnlockProvider = null,
             RunRulesConfig runRulesConfig = null,
             GroundFxSystem groundFx = null,
-            AbilityVisualConfig abilityVisualConfig = null)
+            AbilityVisualConfig abilityVisualConfig = null,
+            RunLaunchContext launchContext = null)
         {
             if (this.abilitySlotService != null)
             {
@@ -96,6 +98,7 @@ namespace ProjectB.Abilities
             this.runRulesConfig = runRulesConfig;
             this.groundFx = groundFx;
             this.abilityVisualConfig = abilityVisualConfig;
+            this.launchContext = launchContext;
 
             for (int i = 0; i < activeAbilities.Count; i++)
             {
@@ -248,10 +251,14 @@ namespace ProjectB.Abilities
                 }
             }
 
+            bool isAttract = launchContext != null && launchContext.IsAttract;
             if (added)
             {
                 OnAbilitiesChanged();
-                achievementManager?.OnAbilitiesCollectedInRun(TotalAbilitiesCount);
+                if (!isAttract)
+                {
+                    achievementManager?.OnAbilitiesCollectedInRun(TotalAbilitiesCount);
+                }
                 eventBus?.Publish(new AbilityUnlockedEvent(data.id, data.type));
                 EvaluateAutoSynergies();
             }
@@ -413,7 +420,10 @@ namespace ProjectB.Abilities
                     active.ApplyModifier(secondaryType, secondaryValue);
                 }
                 active.IncrementLevel();
-                achievementManager?.OnAbilityUpgraded(id, active.Level);
+                if (launchContext == null || !launchContext.IsAttract)
+                {
+                    achievementManager?.OnAbilityUpgraded(id, active.Level);
+                }
                 OnAbilitiesChanged();
             }
             else if (HasPassive(id, out PassiveAbility passive))
@@ -424,7 +434,10 @@ namespace ProjectB.Abilities
                     passive.ApplyModifier(secondaryType, secondaryValue);
                 }
                 passive.IncrementLevel();
-                achievementManager?.OnAbilityUpgraded(id, passive.Level);
+                if (launchContext == null || !launchContext.IsAttract)
+                {
+                    achievementManager?.OnAbilityUpgraded(id, passive.Level);
+                }
                 OnAbilitiesChanged();
             }
             else
@@ -433,6 +446,31 @@ namespace ProjectB.Abilities
                 return false;
             }
             return true;
+        }
+
+        /// <summary>Clears all active and passive abilities/synergies cleanly for Attract soft reset.</summary>
+        public void ClearAllForAttract()
+        {
+            for (int i = 0; i < activeAbilities.Count; i++)
+            {
+                var ability = activeAbilities[i];
+                if (ability == null) continue;
+                ability.gameObject.SetActive(false);
+                Destroy(ability.gameObject);
+            }
+            for (int i = 0; i < passiveAbilities.Count; i++)
+            {
+                var passive = passiveAbilities[i];
+                if (passive == null) continue;
+                passive.gameObject.SetActive(false);
+                Destroy(passive.gameObject);
+            }
+
+            activeAbilities.Clear();
+            passiveAbilities.Clear();
+            activeSynergies.Clear();
+            activeSynergyIds.Clear();
+            OnAbilitiesChanged();
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD

@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using ProjectB.Core;
 using ProjectB.Data;
 using ProjectB.Meta;
 
@@ -92,9 +93,11 @@ namespace ProjectB.Player
         public HeroRuntimeStats(
             MetaUpgradeManager metaUpgradeManager = null,
             SelectedHeroService selectedHeroService = null,
-            TalentTreeManager talentTree = null)
+            TalentTreeManager talentTree = null,
+            RunLaunchContext launchContext = null)
         {
-            if (metaUpgradeManager != null)
+            bool isAttract = launchContext != null && launchContext.IsAttract;
+            if (metaUpgradeManager != null && !isAttract)
             {
                 MetaHpMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.HeroHP) / 100f;
                 MetaSpeedMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.HeroSpeed) / 100f;
@@ -117,14 +120,21 @@ namespace ProjectB.Player
                 CritMultiplier = BASE_CRIT_MULTIPLIER;
             }
 
-            if (selectedHeroService != null)
+            if (isAttract)
             {
-                ApplyHeroPassive(selectedHeroService.GetSelectedHero(), notify: false);
+                ApplyHeroPassive(launchContext.ResolveHero(selectedHeroService), notify: false);
             }
-
-            if (talentTree != null)
+            else
             {
-                ApplyTalentBonuses(talentTree, notify: false);
+                if (selectedHeroService != null)
+                {
+                    ApplyHeroPassive(selectedHeroService.GetSelectedHero(), notify: false);
+                }
+
+                if (talentTree != null)
+                {
+                    ApplyTalentBonuses(talentTree, notify: false);
+                }
             }
         }
 

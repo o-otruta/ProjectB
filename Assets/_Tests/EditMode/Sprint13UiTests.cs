@@ -302,114 +302,90 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MainMenuTabs_UseRedrawnIcons_AndNumericBadges()
+        public void MainMenuHub_UsesKitIcons_AndResponsiveHubWidgets()
         {
             UiTheme theme = LoadTheme();
             WithScene(MainMenuPath, scene =>
             {
-                TabBarUI tabBar = FindInScene<TabBarUI>(scene).Find(t => t != null);
-                Assert.IsNotNull(tabBar, "MainMenu needs a TabBarUI");
-                Assert.AreEqual(5, tabBar.TabCount);
-
-                var expected = new[] { theme.tabUpgrades, theme.tabConstellations, theme.tabPlay, theme.tabAbilities, theme.tabAchievements };
-                var tabs = (BottomTabUI[])GetPrivate(tabBar, "tabs");
-                for (int i = 0; i < tabs.Length; i++)
-                {
-                    Assert.AreEqual(expected[i], tabs[i].iconImage.sprite, $"tab {i} must use the redrawn kit icon");
-                    Assert.IsNotNull(tabBar.GetBadge(i), $"tab {i} needs a BadgeUI");
-                }
+                MainMenuUI menu = FindInScene<MainMenuUI>(scene)[0];
+                Transform safe = menu.transform.Find("SafeAreaRoot");
+                Transform hub = safe.Find("HubRoot");
+                Assert.IsNotNull(hub, "MainMenu needs SafeAreaRoot/HubRoot");
+                Assert.AreSame(theme.tabUpgrades, hub.Find("UpgradesButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabConstellations, hub.Find("ConstellationButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabAbilities, hub.Find("IconRow/AbilitiesButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabAchievements, hub.Find("IconRow/AchievementsButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabBonus, hub.Find("IconRow/DailyBonusButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.iconGear, hub.Find("IconRow/SettingsButton/Icon").GetComponent<Image>().sprite);
             });
         }
 
         // ───────────────────────── 13.2 Menu ─────────────────────────
 
         [Test]
-        public void MainMenu_HeroPreviewCamera_IsOffOnEveryTabExceptPlay()
+        public void MainMenu_Overlays_HideHub_WhileDailyBonusKeepsHubVisible()
         {
-            var camGo = Track(new GameObject("PreviewCam", typeof(Camera)));
-            var cam = camGo.GetComponent<Camera>();
-            cam.cullingMask = 1 << 3 | 1;
-            var hero = Track(new GameObject("Hero"));
             var menuGo = Track(new GameObject("Menu", typeof(RectTransform)));
+            var hubGo = Track(new GameObject("HubRoot", typeof(RectTransform)));
+            hubGo.transform.SetParent(menuGo.transform, false);
+            var backdropGo = Track(new GameObject("OverlayDimBackdrop", typeof(RectTransform)));
+            backdropGo.transform.SetParent(menuGo.transform, false);
+            backdropGo.SetActive(false);
+
             var menu = menuGo.AddComponent<MainMenuUI>();
-            SetPrivate(menu, "previewCamera", cam);
-            SetPrivate(menu, "heroPreviewRoot", hero);
-            typeof(MainMenuUI).GetMethod("Awake", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(menu, null);
-            int originalMask = cam.cullingMask;
+            SetPrivate(menu, "hubRoot", hubGo);
+            SetPrivate(menu, "overlayDimBackdrop", backdropGo);
 
             menu.OnUpgradesClicked();
-            Assert.IsFalse(menu.IsHeroPreviewActive);
-            Assert.AreEqual(0, cam.cullingMask, "camera renders nothing behind opaque screens");
-            Assert.IsFalse(hero.activeSelf, "rotating preview hero is deactivated");
-
-            menu.OnConstellationClicked();
-            Assert.IsFalse(menu.IsHeroPreviewActive);
-            menu.OnAchievementsClicked();
-            Assert.IsFalse(menu.IsHeroPreviewActive);
-            menu.OnAbilitiesClicked();
-            Assert.IsFalse(menu.IsHeroPreviewActive);
+            Assert.IsFalse(hubGo.activeSelf, "Upgrades hides HubRoot");
+            Assert.IsTrue(backdropGo.activeSelf, "Upgrades shows dimmed overlay backdrop");
 
             menu.OnPlayClicked();
-            Assert.IsTrue(menu.IsHeroPreviewActive);
-            Assert.AreEqual(originalMask, cam.cullingMask);
-            Assert.IsTrue(hero.activeSelf);
+            Assert.IsTrue(hubGo.activeSelf, "Returning to hub shows HubRoot");
+            Assert.IsFalse(backdropGo.activeSelf);
 
-            // Daily Bonus is a modal popup: opening it on Play keeps Play tab and hero preview state intact.
+            // Daily Bonus is a popup: opening it on Hub keeps Hub visible and SelectedTab == TAB_PLAY.
             menu.OnBonusClicked();
             Assert.AreEqual(MainMenuUI.TAB_PLAY, menu.SelectedTab);
-            Assert.IsTrue(menu.IsHeroPreviewActive);
+            Assert.IsTrue(hubGo.activeSelf);
 
             WithScene(MainMenuPath, scene =>
             {
                 MainMenuUI sceneMenu = FindInScene<MainMenuUI>(scene)[0];
-                Assert.IsNotNull(GetPrivate(sceneMenu, "previewCamera"), "MainMenuUI.previewCamera must be wired");
-                Assert.IsNotNull(GetPrivate(sceneMenu, "heroPreviewRoot"), "MainMenuUI.heroPreviewRoot must be wired");
-                Assert.IsNotNull(GetPrivate(sceneMenu, "coinsLabel"), "header coin pill");
-                Assert.IsNotNull(GetPrivate(sceneMenu, "shardsLabel"), "header Boss Shard pill (shards visible everywhere)");
+                Assert.IsNotNull(GetPrivate(sceneMenu, "coinsLabel"), "hub coin label");
+                Assert.IsNotNull(GetPrivate(sceneMenu, "shardsLabel"), "hub Boss Shard label");
 
-                // Every non-Play screen is opaque.
-                foreach (string name in new[] { "UpgradesPanel", "ConstellationPanel", "AbilitiesPanel", "AchievementsPanel" })
-                {
-                    GameObject panel = null;
-                    foreach (RectTransform rt in FindInScene<RectTransform>(scene)) if (rt.name == name) panel = rt.gameObject;
-                    Assert.IsNotNull(panel, name);
-                    var img = panel.GetComponent<Image>();
-                    Assert.IsNotNull(img, $"{name} needs an opaque background");
-                    Assert.GreaterOrEqual(img.color.a, 0.99f, $"{name} must be opaque");
-                }
+                GameObject dimBackdrop = null;
+                foreach (RectTransform rt in FindInScene<RectTransform>(scene)) if (rt.name == "OverlayDimBackdrop") dimBackdrop = rt.gameObject;
+                Assert.IsNotNull(dimBackdrop, "OverlayDimBackdrop");
+                var dimImg = dimBackdrop.GetComponent<Image>();
+                Assert.IsNotNull(dimImg);
+                Assert.GreaterOrEqual(dimImg.color.a, 0.7f);
             });
         }
 
         [Test]
-        public void PlayScreen_Landscape_PutsHeroLeft_AndStatsRight()
+        public void PlayScreen_Landscape_UsesLeftNavColumn_TopRightCurrency_BottomRightHeroCard()
         {
-            // Camera math: the focus projects onto the requested viewport point.
-            var camGo = Track(new GameObject("Cam", typeof(Camera)));
-            var cam = camGo.GetComponent<Camera>();
-            cam.fieldOfView = 60f;
-            cam.aspect = 16f / 9f;
-            var focus = new Vector3(0f, 1.5f, -5f);
-            camGo.transform.position = MenuPreviewFraming.CalculateCameraPosition(focus, Quaternion.identity, 60f, cam.aspect, new Vector2(0.25f, 0.45f), 6.6f);
-            Vector3 vp = cam.WorldToViewportPoint(focus);
-            Assert.AreEqual(0.25f, vp.x, 1e-3f, "landscape: hero in the centre of the left half");
-            Assert.AreEqual(0.45f, vp.y, 1e-3f);
-            Assert.AreEqual(6.6f, vp.z, 1e-3f);
-
             WithScene(MainMenuPath, scene =>
             {
-                MenuPreviewFraming framing = FindInScene<MenuPreviewFraming>(scene).Find(f => f != null);
-                Assert.IsNotNull(framing, "main camera re-frames the hero per layout mode");
+                MainMenuUI menu = FindInScene<MainMenuUI>(scene)[0];
+                Transform hub = menu.transform.Find("SafeAreaRoot/HubRoot");
+                RectPreset Land(string child) => hub.Find(child).GetComponent<ResponsiveRect>().GetPreset(LayoutMode.Landscape);
 
-                HeroSelectionUI play = FindInScene<HeroSelectionUI>(scene)[0];
-                RectPreset Land(string child) => play.transform.Find(child).GetComponent<ResponsiveRect>().GetPreset(LayoutMode.Landscape);
+                RectPreset logo = Land("LogoBlock");
+                RectPreset play = Land("PlayButton");
+                RectPreset upg = Land("UpgradesButton");
+                RectPreset icons = Land("IconRow");
+                RectPreset currency = Land("CurrencyPill");
+                RectPreset hero = Land("HeroCard");
+                Assert.IsTrue(logo.captured && play.captured && upg.captured && icons.captured && currency.captured && hero.captured);
 
-                // UI redesign: the ability tiles (+ detail panel) live in AbilityBlock.
-                RectPreset card = Land("AbilityBlock");
-                Assert.IsTrue(card.captured);
-                Assert.GreaterOrEqual(card.anchorMin.x, 0.5f, "ability tiles live in the right half");
-                Assert.GreaterOrEqual(Land("StartButton").anchorMin.x, 0.5f, "START in the right half");
-                Assert.LessOrEqual(Land("NamePlate").anchorMax.x, 0.5f, "name plate above the hero (left half)");
-                Assert.LessOrEqual(Land("NextHeroButton").anchorMax.x, 0.5f, "chevrons frame the hero in the left half");
+                Assert.LessOrEqual(play.anchorMax.x, 0.5f, "PLAY in left column");
+                Assert.LessOrEqual(upg.anchorMax.x, 0.5f, "Upgrades in left column");
+                Assert.LessOrEqual(icons.anchorMax.x, 0.5f, "IconRow in bottom-left");
+                Assert.GreaterOrEqual(currency.anchorMin.x, 0.5f, "CurrencyPill in top-right");
+                Assert.GreaterOrEqual(hero.anchorMin.x, 0.5f, "HeroCard in bottom-right");
             });
         }
 

@@ -95,7 +95,7 @@ namespace ProjectB.Core
                 float baseFov = baseLensFov > 0f ? baseLensFov : cam.fieldOfView;
                 cam.fieldOfView = Mathf.Clamp(baseFov + fovKickCurrent, 10f, 120f);
             }
-            ApplyFrameShift(cam, CachedFrameShift);
+            ApplyFrameShift(cam, CachedFrameShift, CachedHorizontalShift);
         }
 
         private void ResetFovKick()

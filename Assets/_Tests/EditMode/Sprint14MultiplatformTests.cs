@@ -1375,75 +1375,30 @@ namespace ProjectB.Tests.EditMode
                 }
                 Assert.IsNotNull(safe, "MainMenu SafeAreaRoot missing");
 
-                Transform bottomBar = safe.Find("BottomBar");
-                Assert.IsNotNull(bottomBar);
-                var bottomAdaptive = bottomBar.GetComponent<AdaptiveLayoutGroup>();
-                Assert.IsNotNull(bottomAdaptive, "BottomBar must use AdaptiveLayoutGroup");
-                Assert.AreEqual(LayoutAxis.Vertical, bottomAdaptive.GetSettings(LayoutMode.Landscape).axis, "Landscape nav rail must stack vertically");
-                var bottomRr = bottomBar.GetComponent<ResponsiveRect>();
-                Assert.IsNotNull(bottomRr);
-                Assert.AreEqual(LayoutMode.Portrait, bottomRr.AppliedMode, "MainMenu scene saves Portrait as default");
-                Assert.IsTrue(bottomRr.HasPreset(LayoutMode.Portrait));
-                Assert.IsTrue(bottomRr.HasPreset(LayoutMode.Landscape));
+                Transform hub = safe.Find("HubRoot");
+                Assert.IsNotNull(hub, "MainMenu HubRoot missing");
+                Transform currencyPill = hub.Find("CurrencyPill");
+                Assert.IsNotNull(currencyPill, "HubRoot/CurrencyPill missing");
+                var currencyAdaptive = currencyPill.GetComponent<AdaptiveLayoutGroup>();
+                Assert.IsNotNull(currencyAdaptive, "CurrencyPill must use AdaptiveLayoutGroup");
+                Assert.AreEqual(LayoutAxis.Vertical, currencyAdaptive.GetSettings(LayoutMode.Portrait).axis);
+                Assert.AreEqual(LayoutAxis.Horizontal, currencyAdaptive.GetSettings(LayoutMode.Landscape).axis);
 
-                RectPreset bottomPortrait = bottomRr.GetPreset(LayoutMode.Portrait);
-                Assert.AreEqual(0f, bottomPortrait.anchorMin.x, 0.01f);
-                Assert.AreEqual(0f, bottomPortrait.anchorMin.y, 0.01f);
-                Assert.AreEqual(1f, bottomPortrait.anchorMax.x, 0.01f);
-                Assert.AreEqual(0f, bottomPortrait.anchorMax.y, 0.01f);
-                Assert.AreEqual(200f, bottomPortrait.sizeDelta.y, 0.01f);
-
-                RectPreset bottomLand = bottomRr.GetPreset(LayoutMode.Landscape);
-                Assert.AreEqual(0f, bottomLand.anchorMin.x, 0.01f, "Left rail anchored on left edge");
-                Assert.AreEqual(0f, bottomLand.anchorMin.y, 0.01f, "Left rail stretches from bottom edge");
-                Assert.LessOrEqual(bottomLand.anchorMax.x, 0.01f, "Left rail anchored on left edge");
-                Assert.AreEqual(1f, bottomLand.anchorMax.y, 0.01f, "Left rail stretches to top edge (full height)");
-                Assert.AreEqual(0f, bottomLand.anchoredPosition.y, 0.01f, "Full-height left rail has zero vertical offset");
-                Assert.AreEqual(0f, bottomLand.sizeDelta.y, 0.01f, "Full-height left rail has zero vertical sizeDelta");
-                Assert.AreEqual(200f, bottomLand.sizeDelta.x, 0.01f, "Left rail width is 200px");
-
-                Transform topBar = safe.Find("TopBar");
-                Assert.IsNotNull(topBar, "MainMenu TopBar missing");
-                var topRr = topBar.GetComponent<ResponsiveRect>();
-                Assert.IsNotNull(topRr, "TopBar needs ResponsiveRect");
-                Assert.AreEqual(LayoutMode.Portrait, topRr.AppliedMode, "TopBar saves Portrait as default");
-                Assert.IsTrue(topRr.HasPreset(LayoutMode.Portrait));
-                Assert.IsTrue(topRr.HasPreset(LayoutMode.Landscape));
-
-                RectPreset topPortrait = topRr.GetPreset(LayoutMode.Portrait);
-                float portraitLeftInset = topPortrait.anchoredPosition.x - topPortrait.pivot.x * topPortrait.sizeDelta.x;
-                float portraitRightInset = topPortrait.anchoredPosition.x + (1f - topPortrait.pivot.x) * topPortrait.sizeDelta.x;
-                Assert.AreEqual(0f, portraitLeftInset, 0.01f, "Portrait TopBar spans from left edge");
-                Assert.AreEqual(0f, portraitRightInset, 0.01f, "Portrait TopBar spans to right edge");
-
-                RectPreset topLand = topRr.GetPreset(LayoutMode.Landscape);
-                Assert.AreEqual(0f, topLand.anchorMin.x, 0.01f);
-                Assert.AreEqual(1f, topLand.anchorMin.y, 0.01f);
-                Assert.AreEqual(1f, topLand.anchorMax.x, 0.01f);
-                Assert.AreEqual(1f, topLand.anchorMax.y, 0.01f);
-                float topLeftInset = topLand.anchoredPosition.x - topLand.pivot.x * topLand.sizeDelta.x;
-                float topRightInset = topLand.anchoredPosition.x + (1f - topLand.pivot.x) * topLand.sizeDelta.x;
-                Assert.GreaterOrEqual(topLeftInset, bottomLand.sizeDelta.x - 0.01f, "Landscape TopBar starts at/after right edge of BottomBar");
-                Assert.AreEqual(0f, topRightInset, 0.01f, "Landscape TopBar extends to right edge");
-
-                var settingsRt = topBar.Find("SettingsButton") as RectTransform;
-                var dailyRt = topBar.Find("DailyBonusButton") as RectTransform;
-                var currenciesRt = topBar.Find("Currencies") as RectTransform;
-                Assert.IsNotNull(settingsRt);
-                Assert.IsNotNull(dailyRt);
-                Assert.IsNotNull(currenciesRt);
-                foreach (float safeWidth in new[] { 1920f, 1440f })
+                foreach (string hubChild in new[] { "LogoBlock", "PlayButton", "UpgradesButton", "ConstellationButton", "IconRow", "CurrencyPill", "HeroCard" })
                 {
-                    float topBarWidth = safeWidth - topLeftInset + topRightInset;
-                    float settingsMinXInTop = settingsRt.anchorMin.x * topBarWidth + settingsRt.anchoredPosition.x - settingsRt.pivot.x * settingsRt.sizeDelta.x;
-                    float dailyMinXInTop = dailyRt.anchorMin.x * topBarWidth + dailyRt.anchoredPosition.x - dailyRt.pivot.x * dailyRt.sizeDelta.x;
-                    float dailyMaxXInTop = dailyMinXInTop + dailyRt.sizeDelta.x;
-                    float currenciesMinXInTop = currenciesRt.anchorMin.x * topBarWidth + currenciesRt.anchoredPosition.x - currenciesRt.pivot.x * currenciesRt.sizeDelta.x;
-
-                    Assert.Greater(topLeftInset + settingsMinXInTop, bottomLand.sizeDelta.x, $"SettingsButton must clear BottomBar at width {safeWidth}");
-                    Assert.Greater(topLeftInset + dailyMinXInTop, bottomLand.sizeDelta.x, $"DailyBonusButton must clear BottomBar at width {safeWidth}");
-                    Assert.Less(dailyMaxXInTop, currenciesMinXInTop, $"DailyBonusButton must not overlap Currencies at width {safeWidth}");
+                    Transform child = hub.Find(hubChild);
+                    Assert.IsNotNull(child, $"HubRoot/{hubChild} missing");
+                    var rr = child.GetComponent<ResponsiveRect>();
+                    Assert.IsNotNull(rr, $"{hubChild} needs ResponsiveRect");
+                    Assert.AreEqual(LayoutMode.Portrait, rr.AppliedMode, $"{hubChild} saves Portrait as default");
+                    Assert.IsTrue(rr.HasPreset(LayoutMode.Portrait));
+                    Assert.IsTrue(rr.HasPreset(LayoutMode.Landscape));
                 }
+
+                RectPreset playLand = hub.Find("PlayButton").GetComponent<ResponsiveRect>().GetPreset(LayoutMode.Landscape);
+                RectPreset heroLand = hub.Find("HeroCard").GetComponent<ResponsiveRect>().GetPreset(LayoutMode.Landscape);
+                Assert.LessOrEqual(playLand.anchorMax.x, 0.5f, "PLAY docks on left in Landscape");
+                Assert.GreaterOrEqual(heroLand.anchorMin.x, 0.5f, "HeroCard docks bottom-right in Landscape");
 
                 foreach (string panelName in new[] { "UpgradesPanel", "AbilitiesPanel", "AchievementsPanel" })
                 {
@@ -1625,24 +1580,18 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void BottomTabUI_AndAdaptiveGridLayout_FitContainer_UpdateCleanlyInLandscape()
+        public void LayoutModeVisibility_AndAdaptiveGridLayout_FitContainer_UpdateCleanlyInLandscape()
         {
-            var tabGo = Track(new GameObject("Tab", typeof(RectTransform), typeof(LayoutElement), typeof(Button), typeof(BottomTabUI)));
-            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-            iconGo.transform.SetParent(tabGo.transform, false);
-            var tab = tabGo.GetComponent<BottomTabUI>();
-            var le = tabGo.GetComponent<LayoutElement>();
-            tab.layoutElement = le;
-            tab.iconRect = (RectTransform)iconGo.transform;
+            var visGo = Track(new GameObject("ScrimVis", typeof(RectTransform), typeof(LayoutModeVisibility)));
+            var vis = visGo.GetComponent<LayoutModeVisibility>();
+            vis.Configure(portrait: false, landscape: true);
+            Assert.IsFalse(visGo.activeSelf);
 
-            tab.SetActiveState(true, instant: true);
-            tab.ApplyLayoutMode(LayoutMode.Portrait);
-            Assert.AreEqual(tab.activeWidth, le.preferredWidth, 0.5f);
-            Assert.AreEqual(tab.activeIconY, tab.iconRect.anchoredPosition.y, 0.5f);
+            vis.ApplyLayoutMode(LayoutMode.Landscape);
+            Assert.IsTrue(visGo.activeSelf);
 
-            tab.ApplyLayoutMode(LayoutMode.Landscape);
-            Assert.AreEqual(tab.landscapeActiveHeight, le.preferredHeight, 0.5f);
-            Assert.AreEqual(tab.landscapeActiveIconY, tab.iconRect.anchoredPosition.y, 0.5f);
+            vis.ApplyLayoutMode(LayoutMode.Portrait);
+            Assert.IsFalse(visGo.activeSelf);
 
             var gridGo = Track(new GameObject("FitGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(AdaptiveGridLayout)));
             ((RectTransform)gridGo.transform).sizeDelta = new Vector2(1600f, 900f);

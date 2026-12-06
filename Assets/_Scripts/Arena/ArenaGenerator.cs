@@ -80,7 +80,9 @@ namespace ProjectB.Arena
             HeroExperience heroExperience = null,
             RunStatistics runStatistics = null,
             HeroRuntimeStats runtimeStats = null,
-            BarrelConfig barrelConfig = null)
+            BarrelConfig barrelConfig = null,
+            RunLaunchContext launchContext = null,
+            AttractModeConfig attractConfig = null)
         {
             _runtimeStats = runtimeStats;
             _barrelConfig = barrelConfig;
@@ -90,9 +92,14 @@ namespace ProjectB.Arena
             _heroEconomy = heroEconomy;
             _heroExperience = heroExperience;
             _runStatistics = runStatistics;
+            _launchContext = launchContext;
+            _attractConfig = attractConfig;
 
             SubscribeToEvents();
         }
+
+        private RunLaunchContext _launchContext;
+        private AttractModeConfig _attractConfig;
 
         private void ResolveDeferredDependencies()
         {
@@ -111,6 +118,10 @@ namespace ProjectB.Arena
 
         private void Start()
         {
+            if (_launchContext != null && _launchContext.IsAttract && _attractConfig != null && _attractConfig.attractArenaConfig != null)
+            {
+                _config = _attractConfig.attractArenaConfig;
+            }
             SubscribeToEvents();
             if (_generateOnStart)
             {

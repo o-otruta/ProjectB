@@ -65,6 +65,9 @@ namespace ProjectB.UI
         [Tooltip("Gold frames on the Passive / Weapon / Ultimate tiles, shown for the expanded one.")]
         [SerializeField] private GameObject[] tileHighlights;
 
+        [Header("Sprint 21.4: Compact Hub Hero Card")]
+        [SerializeField] private TMP_Text compactSummaryText;
+
         [Header("Swipe Settings")]
         [SerializeField] private float swipeThreshold = 50f;
 
@@ -86,6 +89,7 @@ namespace ProjectB.UI
 
         public int CurrentIndex => currentIndex;
         public Button StartRunButton => startRunButton;
+        public Button PrevHeroButton => prevHeroButton;
         public Button NextHeroButton => nextHeroButton;
 
         public Selectable GetFirstSelectable()
@@ -377,11 +381,29 @@ namespace ProjectB.UI
                 passiveIcon.enabled = hero.icon != null;
             }
 
-            if (weaponNameText != null || weaponDescriptionText != null)
+            if (weaponNameText != null || weaponDescriptionText != null || compactSummaryText != null)
             {
                 SplitWeapon(weaponLine, out string weaponName, out string weaponDetails);
                 if (weaponNameText != null) weaponNameText.text = string.IsNullOrEmpty(weaponName) ? Loc.Get("ui.hero.weapon", "Weapon") : weaponName;
                 if (weaponDescriptionText != null) weaponDescriptionText.text = weaponDetails;
+
+                if (compactSummaryText != null)
+                {
+                    if (isUnlocked)
+                    {
+                        string wLabel = !string.IsNullOrEmpty(weaponName) ? weaponName : Loc.Get("ui.hero.weapon", "Weapon");
+                        compactSummaryText.text = !string.IsNullOrEmpty(localizedRole)
+                            ? $"{localizedRole} · {wLabel}"
+                            : $"{wLabel} · {localizedUltimateName}";
+                        compactSummaryText.color = theme.textSecondary;
+                    }
+                    else
+                    {
+                        string lockedLabel = Loc.Get("ui.common.locked_upper", "LOCKED");
+                        compactSummaryText.text = string.IsNullOrEmpty(requirement) ? lockedLabel : $"{lockedLabel} — {requirement}";
+                        compactSummaryText.color = theme.warning;
+                    }
+                }
             }
 
             if (ultimateText != null && ultimateNameText == null)
@@ -693,5 +715,28 @@ namespace ProjectB.UI
             string desc = Loc.Desc(ach);
             return !string.IsNullOrEmpty(desc) ? desc : Loc.Title(ach);
         }
+#if UNITY_EDITOR
+        public void EditorConfigureCompactCard(
+            TMP_Text nameText,
+            TMP_Text summaryText,
+            Button prevBtn,
+            Button nextBtn,
+            GameObject lockedOverlayGo = null,
+            TMP_Text lockedReqText = null,
+            TMP_Text lockedProgText = null,
+            Image lockedProgFill = null,
+            GameObject lockedProgBar = null)
+        {
+            heroNameText = nameText as TextMeshProUGUI;
+            compactSummaryText = summaryText;
+            prevHeroButton = prevBtn;
+            nextHeroButton = nextBtn;
+            lockOverlay = lockedOverlayGo;
+            lockRequirementText = lockedReqText;
+            lockProgressText = lockedProgText;
+            lockProgressFill = lockedProgFill;
+            lockProgressBar = lockedProgBar;
+        }
+#endif
     }
 }

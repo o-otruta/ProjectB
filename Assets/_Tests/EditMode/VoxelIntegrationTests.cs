@@ -377,42 +377,6 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MenuHeroRotator_ConfigureAsPreviewDummy_DisablesPhysicsAndGameplayBehaviours()
-        {
-            GameObject heroPrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Hero.prefab");
-            Assert.IsNotNull(heroPrefab);
-
-            GameObject instance = Object.Instantiate(heroPrefab);
-            spawned.Add(instance);
-
-            var rotator = instance.AddComponent<MenuHeroRotator>();
-            rotator.ConfigureAsPreviewDummy();
-
-            var rb = instance.GetComponent<Rigidbody>();
-            Assert.IsNotNull(rb);
-            Assert.IsTrue(rb.isKinematic, "Preview hero Rigidbody must be kinematic");
-            Assert.AreEqual(RigidbodyInterpolation.None, rb.interpolation, "Preview hero Rigidbody must disable interpolation");
-            Assert.IsFalse(rb.detectCollisions, "Preview hero Rigidbody must disable collision detection");
-
-            var col = instance.GetComponent<Collider>();
-            Assert.IsNotNull(col);
-            Assert.IsFalse(col.enabled, "Preview hero Collider must be disabled");
-
-            var rootBehaviours = instance.GetComponents<MonoBehaviour>();
-            for (int i = 0; i < rootBehaviours.Length; i++)
-            {
-                if (rootBehaviours[i] == rotator)
-                {
-                    Assert.IsTrue(rotator.enabled);
-                }
-                else
-                {
-                    Assert.IsFalse(rootBehaviours[i].enabled, $"{rootBehaviours[i].GetType().Name} must be disabled on menu preview");
-                }
-            }
-        }
-
-        [Test]
         public void EnemyDeathHandler_NormalEnemyLootDrop_SpawnsXpAndCoinWithoutOverlapping()
         {
             var bus = new GameEventBus();

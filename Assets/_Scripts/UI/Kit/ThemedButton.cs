@@ -34,6 +34,11 @@ namespace ProjectB.UI
         [SerializeField] private bool tintIcon = true;
         [SerializeField] private bool keepCustomSprite;
         [SerializeField, Range(1f, 1.15f)] private float hoverScale = 1.04f;
+        [SerializeField] private Image focusRingImage;
+        [SerializeField] private bool showFocusRing = true;
+
+        private static readonly Color FocusRingColor = new Color(1f, 213f / 255f, 74f / 255f, 1f);
+        private static readonly Color HoverRingColor = new Color(1f, 213f / 255f, 74f / 255f, 0.72f);
 
         private Button button;
         private RectTransform rectTransform;
@@ -89,6 +94,7 @@ namespace ProjectB.UI
             hovered = false;
             selected = false;
             transform.localScale = restScale;
+            UpdateFocusRingVisual();
         }
 
         private void OnDestroy()
@@ -218,6 +224,7 @@ namespace ProjectB.UI
                 selected = false;
                 pressed = false;
                 transform.localScale = restScale;
+                UpdateFocusRingVisual();
             }
         }
 
@@ -226,6 +233,7 @@ namespace ProjectB.UI
             if (!Button.interactable) return;
             if (inputModeService != null && inputModeService.Mode == InputMode.Touch) return;
             hovered = true;
+            UpdateFocusRingVisual();
             if (!pressed) ApplyHoverOrRestScale();
         }
 
@@ -251,6 +259,7 @@ namespace ProjectB.UI
         public void OnPointerExit(PointerEventData eventData)
         {
             hovered = false;
+            UpdateFocusRingVisual();
             if (pressed) Release();
             else ApplyHoverOrRestScale();
         }
@@ -260,13 +269,73 @@ namespace ProjectB.UI
             if (!Button.interactable) return;
             if (inputModeService != null && inputModeService.Mode == InputMode.Touch) return;
             selected = true;
+            UpdateFocusRingVisual();
             if (!pressed) ApplyHoverOrRestScale();
         }
 
         public void OnDeselect(BaseEventData eventData)
         {
             selected = false;
+            UpdateFocusRingVisual();
             if (!pressed) ApplyHoverOrRestScale();
+        }
+
+        public bool IsFocusRingVisible => focusRingImage != null && focusRingImage.gameObject.activeSelf;
+
+        private void UpdateFocusRingVisual()
+        {
+            bool visible = showFocusRing && Button != null && Button.interactable && (selected || hovered);
+            if (!visible)
+            {
+                if (focusRingImage != null && focusRingImage.gameObject.activeSelf)
+                {
+                    focusRingImage.gameObject.SetActive(false);
+                }
+                return;
+            }
+
+            if (!EnsureFocusRingVisual()) return;
+            focusRingImage.color = selected ? FocusRingColor : HoverRingColor;
+            if (!focusRingImage.gameObject.activeSelf)
+            {
+                focusRingImage.gameObject.SetActive(true);
+            }
+            focusRingImage.transform.SetAsLastSibling();
+        }
+
+        private bool EnsureFocusRingVisual()
+        {
+            if (focusRingImage != null) return true;
+            if (!Application.isPlaying) return false;
+
+            var ringGo = new GameObject("FocusRing", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            ringGo.transform.SetParent(transform, false);
+            var rt = (RectTransform)ringGo.transform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(-6f, -6f);
+            rt.offsetMax = new Vector2(6f, 6f);
+
+            var le = ringGo.GetComponent<LayoutElement>();
+            le.ignoreLayout = true;
+
+            focusRingImage = ringGo.GetComponent<Image>();
+            focusRingImage.raycastTarget = false;
+
+            UiTheme theme = UiTheme.Current;
+            Sprite ringSprite = theme != null
+                ? (style == ButtonStyle.Icon && keepCustomSprite == false && theme.outlineSprite != null
+                    ? theme.outlineSprite
+                    : theme.outlineSprite ?? theme.ringThinSprite)
+                : null;
+            if (ringSprite != null)
+            {
+                focusRingImage.sprite = ringSprite;
+                focusRingImage.type = ringSprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
+            }
+
+            ringGo.SetActive(false);
+            return true;
         }
 
         private void ApplyHoverOrRestScale()

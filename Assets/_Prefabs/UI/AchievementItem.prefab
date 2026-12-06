@@ -538,8 +538,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 24
-  m_fontSizeBase: 24
+  m_fontSize: 30
+  m_fontSizeBase: 30
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -597,7 +597,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedText
   style: 4
   applySize: 1
-  sizeScale: 1
+  sizeScale: 1.25
+  useHeavyFlat: 0
 --- !u!114 &1986342709004497578
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -727,8 +728,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 26.400002
-  m_fontSizeBase: 26.400002
+  m_fontSize: 34
+  m_fontSizeBase: 34
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -786,7 +787,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedText
   style: 4
   applySize: 1
-  sizeScale: 1.1
+  sizeScale: 1.4166666
+  useHeavyFlat: 0
 --- !u!114 &2711855347321369826
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -895,8 +897,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 25.199999
-  m_fontSizeBase: 25.199999
+  m_fontSize: 30
+  m_fontSizeBase: 30
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -954,7 +956,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedText
   style: 4
   applySize: 1
-  sizeScale: 1.05
+  sizeScale: 1.25
+  useHeavyFlat: 0
 --- !u!1 &4658198430868584379
 GameObject:
   m_ObjectHideFlags: 0
@@ -1049,8 +1052,8 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 33
-  m_fontSizeBase: 33
+  m_fontSize: 36
+  m_fontSizeBase: 36
   m_fontWeight: 400
   m_enableAutoSizing: 0
   m_fontSizeMin: 18
@@ -1108,7 +1111,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedText
   style: 2
   applySize: 1
-  sizeScale: 0.75
+  sizeScale: 0.8181818
+  useHeavyFlat: 0
 --- !u!114 &7697246130557053275
 MonoBehaviour:
   m_ObjectHideFlags: 0

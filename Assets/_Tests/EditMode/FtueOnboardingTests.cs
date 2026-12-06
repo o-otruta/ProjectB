@@ -473,26 +473,38 @@ namespace ProjectB.Tests.EditMode
             var hintTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             hintTxt.transform.SetParent(hintRoot.transform, false);
 
-            var tabBarGo = Track(new GameObject("TabBar", typeof(RectTransform), typeof(TabBarUI)));
-            var tabBar = tabBarGo.GetComponent<TabBarUI>();
-            var tabs = new BottomTabUI[5];
-            var badges = new BadgeUI[5];
-            for (int i = 0; i < 5; i++)
-            {
-                var tabGo = new GameObject($"Tab_{i}", typeof(RectTransform), typeof(BottomTabUI));
-                tabGo.transform.SetParent(tabBarGo.transform, false);
-                tabs[i] = tabGo.GetComponent<BottomTabUI>();
+            var upgBtnGo = Track(new GameObject("UpgradesBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
+            upgBtnGo.transform.SetParent(menuGo.transform, false);
+            var canBuyPill = new GameObject("CanBuyPill", typeof(RectTransform));
+            canBuyPill.transform.SetParent(upgBtnGo.transform, false);
+            var upgBtn = upgBtnGo.GetComponent<Button>();
 
-                var badgeGo = new GameObject($"Badge_{i}", typeof(RectTransform), typeof(Image), typeof(BadgeUI));
-                badgeGo.transform.SetParent(tabGo.transform, false);
-                badges[i] = badgeGo.GetComponent<BadgeUI>();
-                badgeGo.SetActive(false);
-            }
-            tabBar.EditorSetup(tabs, badges, null);
+            var constBtnGo = Track(new GameObject("ConstellationBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
+            constBtnGo.transform.SetParent(menuGo.transform, false);
+            var constBadgeGo = new GameObject("Badge", typeof(RectTransform), typeof(Image), typeof(BadgeUI));
+            constBadgeGo.transform.SetParent(constBtnGo.transform, false);
+            var constCountGo = new GameObject("Count", typeof(RectTransform), typeof(TextMeshProUGUI));
+            constCountGo.transform.SetParent(constBadgeGo.transform, false);
+            var constBadge = constBadgeGo.GetComponent<BadgeUI>();
+            constBadge.EditorSetup(constBadgeGo.GetComponent<Image>(), constCountGo.GetComponent<TMP_Text>());
+            constBadgeGo.SetActive(false);
+            var constBtn = constBtnGo.GetComponent<Button>();
+
+            var playBtnGo = Track(new GameObject("PlayBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
+            playBtnGo.transform.SetParent(menuGo.transform, false);
+            var playBtn = playBtnGo.GetComponent<Button>();
+
+            var upgBackGo = Track(new GameObject("UpgradesBackBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
+            upgBackGo.transform.SetParent(menuGo.transform, false);
+            var upgBack = upgBackGo.GetComponent<Button>();
 
             var menu = menuGo.GetComponent<MainMenuUI>();
-            SetPrivate(menu, "tabBar", tabBar);
-            SetPrivate(menu, "tabs", tabs);
+            SetPrivate(menu, "upgradesButton", upgBtn);
+            SetPrivate(menu, "upgradesCanBuyPill", canBuyPill);
+            SetPrivate(menu, "constellationButton", constBtn);
+            SetPrivate(menu, "constellationShardBadge", constBadge);
+            SetPrivate(menu, "playButton", playBtn);
+            SetPrivate(menu, "upgradesBackButton", upgBack);
             SetPrivate(menu, "ftueUpgradesGlow", glow);
             SetPrivate(menu, "ftueUpgradesHintRoot", hintRoot);
             SetPrivate(menu, "ftueUpgradesHintText", hintTxt);
@@ -514,39 +526,36 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(menu.BeginFtueMenuFlow());
             Assert.AreEqual(cheapestCost, sm.Data.coins, "Starter coins are granted only once");
 
-            // Step 1: pointer on the Upgrades tab (glow + bubble + badge dot).
+            // Step 1: pointer on Upgrades Hub button.
             menu.OnPlayClicked();
             Assert.AreEqual(MenuFtueStep.OpenUpgrades, menu.FtueStep);
-            Assert.AreSame(tabs[MainMenuUI.TAB_UPGRADES].transform, menu.FtueSpotlight.Target);
-            Assert.IsTrue(glow.activeSelf);
+            Assert.AreSame(upgBtn.transform, menu.FtueSpotlight.Target);
             Assert.IsTrue(hintRoot.activeSelf);
-            Assert.IsTrue(badges[MainMenuUI.TAB_UPGRADES].IsVisible);
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT), hintTxt.text);
 
-            // Step 2: inside Upgrades the pointer moves to the buy button.
+            // Step 2: inside Upgrades overlay, pointer moves to buy button.
             menu.OnUpgradesClicked();
             Assert.AreEqual(MenuFtueStep.BuyUpgrade, menu.FtueStep);
 
-            // Purchase without shards -> straight to the Play tab.
+            // Purchase while on Upgrades overlay -> points to Back button (never a hidden Hub button).
             Assert.IsTrue(upgradeManager.TryBuyUpgrade(cheapestId));
             Assert.AreEqual(MenuFtueStep.OpenPlayTab, menu.FtueStep);
-            Assert.AreSame(tabs[MainMenuUI.TAB_PLAY].transform, menu.FtueSpotlight.Target);
-            Assert.IsFalse(badges[MainMenuUI.TAB_UPGRADES].IsVisible);
-            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_PLAY_TAB_HINT), hintTxt.text);
+            Assert.AreSame(upgBack.transform, menu.FtueSpotlight.Target);
 
-            // Owning Boss Shards inserts the Constellations step; opening the tab dismisses it for good.
+            // Return to Hub; owning Boss Shards inserts the Constellations step on Hub.
+            menu.OnPlayClicked();
             sm.AddBossShards(1, saveImmediately: false);
             Assert.AreEqual(MenuFtueStep.OpenConstellations, menu.FtueStep);
-            Assert.AreSame(tabs[MainMenuUI.TAB_CONSTELLATIONS].transform, menu.FtueSpotlight.Target);
+            Assert.AreSame(constBtn.transform, menu.FtueSpotlight.Target);
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONSTELLATIONS_HINT), hintTxt.text);
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("ConstellationTreeUI reference is missing"));
             menu.OnConstellationClicked();
             Assert.IsTrue(sm.Data.ftueConstellationsHintDismissed);
-            Assert.AreEqual(MenuFtueStep.OpenPlayTab, menu.FtueStep);
 
-            // Play tab -> pointer on START; starting the run completes the chain.
+            // Back on Hub -> pointer on PLAY; starting the run completes the chain.
             menu.OnPlayClicked();
             Assert.AreEqual(MenuFtueStep.PressStart, menu.FtueStep);
+            Assert.AreSame(playBtn.transform, menu.FtueSpotlight.Target);
             sm.MarkFtueMenuFlowCompleted(saveImmediately: false);
             menu.RefreshFtueGuide();
             Assert.AreEqual(MenuFtueStep.None, menu.FtueStep);

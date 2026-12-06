@@ -1,0 +1,257 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using VContainer;
+using VContainer.Unity;
+using ProjectB.Abilities;
+using ProjectB.Combat;
+using ProjectB.Data;
+using ProjectB.Enemies;
+using ProjectB.LevelUp;
+using ProjectB.Meta;
+using ProjectB.Player;
+
+namespace ProjectB.Core.Attract
+{
+    /// <summary>
+    /// Orchestrates an isolated background attract fight in the main menu (Sprint 21.4b):
+    /// mutes gameplay SFX, equips preset showcased abilities (excluding BlackHole),
+    /// supports live hero swapping, and performs a soft arena reset every ~90-120s.
+    /// </summary>
+    public sealed class AttractSessionController : IStartable, ITickable, IDisposable
+    {
+        private readonly RunLaunchContext launchContext;
+        private readonly AttractModeConfig config;
+        private readonly AttractPilot pilot;
+        private readonly HeroHealth heroHealth;
+        private readonly HeroMovement heroMovement;
+        private readonly HeroCombat heroCombat;
+        private readonly HeroUltimate heroUltimate;
+        private readonly HeroAbilities heroAbilities;
+        private readonly WaveManager waveManager;
+        private readonly XpManager xpManager;
+        private readonly CoinManager coinManager;
+        private readonly CameraController cameraController;
+        private readonly CardCatalog cardCatalog;
+        private readonly AudioManager audioManager;
+        private readonly SelectedHeroService selectedHeroService;
+
+        private readonly Action<HeroData> cachedSwitchHeroHandler;
+        private readonly Action cachedSoftResetAction;
+
+        private float cycleTimer;
+        private bool isResetting;
+        private bool started;
+        private bool disposed;
+
+        [Inject]
+        public AttractSessionController(
+            RunLaunchContext launchContext,
+            AttractPilot pilot,
+            HeroHealth heroHealth,
+            HeroMovement heroMovement,
+            HeroCombat heroCombat,
+            HeroUltimate heroUltimate,
+            HeroAbilities heroAbilities,
+            WaveManager waveManager,
+            XpManager xpManager,
+            CoinManager coinManager,
+            CameraController cameraController,
+            AttractModeConfig config = null,
+            CardCatalog cardCatalog = null,
+            AudioManager audioManager = null,
+            SelectedHeroService selectedHeroService = null)
+        {
+            this.launchContext = launchContext;
+            this.pilot = pilot;
+            this.heroHealth = heroHealth;
+            this.heroMovement = heroMovement;
+            this.heroCombat = heroCombat;
+            this.heroUltimate = heroUltimate;
+            this.heroAbilities = heroAbilities;
+            this.waveManager = waveManager;
+            this.xpManager = xpManager;
+            this.coinManager = coinManager;
+            this.cameraController = cameraController;
+            this.config = config != null ? config : AttractModeConfig.CreateRuntimeDefault();
+            this.cardCatalog = cardCatalog;
+            this.audioManager = audioManager;
+            this.selectedHeroService = selectedHeroService;
+
+            cachedSwitchHeroHandler = SwitchHero;
+            cachedSoftResetAction = PerformSoftReset;
+        }
+
+        public void Start()
+        {
+            if (started || launchContext == null || !launchContext.IsAttract) return;
+            started = true;
+            cycleTimer = 0f;
+
+            AudioCatalog audioCatalog = Resources.Load<AudioCatalog>(AudioManager.CATALOG_RESOURCE_PATH);
+            float sfxMult = audioCatalog != null ? audioCatalog.attractModeSfxMultiplier : 0f;
+            audioManager?.SetGameplaySfxMultiplier(sfxMult);
+
+            EquipPresetAbilities();
+            launchContext.BindAttractSession(cachedSwitchHeroHandler);
+            cameraController?.RefreshFromScreen(force: true);
+        }
+
+        public void Tick()
+        {
+            if (!started || disposed || isResetting || launchContext == null || !launchContext.IsAttract) return;
+            if (Time.deltaTime <= 0f) return;
+
+            cycleTimer += Time.deltaTime;
+            float interval = config != null ? Mathf.Max(15f, config.cycleDurationSeconds) : 105f;
+            if (cycleTimer >= interval)
+            {
+                isResetting = true;
+                cycleTimer = 0f;
+                launchContext.RequestAttractFade(cachedSoftResetAction);
+            }
+        }
+
+        public void SwitchHero(HeroData hero)
+        {
+            if (disposed || hero == null) return;
+            heroHealth?.SetAttractHero(hero);
+            heroMovement?.SetAttractHero(hero);
+            heroCombat?.SetAttractHero(hero);
+            heroUltimate?.SetAttractHero(hero);
+        }
+
+        public void PerformSoftReset()
+        {
+            if (disposed) return;
+
+            try
+            {
+                waveManager?.DespawnAllActiveEnemies();
+                xpManager?.ClearAllActive();
+                coinManager?.ClearAllActive();
+
+                if (heroHealth != null)
+                {
+                    Transform t = heroHealth.transform;
+                    t.position = Vector3.zero;
+                    if (t.TryGetComponent<Rigidbody>(out var rb) && !rb.isKinematic)
+                    {
+                        rb.linearVelocity = Vector3.zero;
+                        rb.angularVelocity = Vector3.zero;
+                    }
+                }
+
+                pilot?.ResetSteering();
+
+                if (heroAbilities != null)
+                {
+                    heroAbilities.ClearAllForAttract();
+                    EquipPresetAbilities();
+                }
+
+                HeroData currentHero = launchContext != null
+                    ? launchContext.ResolveHero(selectedHeroService)
+                    : selectedHeroService?.GetSelectedHero();
+                if (currentHero != null)
+                {
+                    heroUltimate?.SetAttractHero(currentHero);
+                }
+
+                cameraController?.RefreshFromScreen(force: true);
+            }
+            finally
+            {
+                cycleTimer = 0f;
+                isResetting = false;
+            }
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true;
+            launchContext?.UnbindAttractSession(cachedSwitchHeroHandler);
+            audioManager?.SetGameplaySfxMultiplier(1f);
+        }
+
+        private void EquipPresetAbilities()
+        {
+            if (heroAbilities == null) return;
+
+            CardCatalog catalog = cardCatalog != null
+                ? cardCatalog
+                : Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
+            if (catalog == null || catalog.cards == null || catalog.cards.Count == 0) return;
+
+            string[] ids = config != null && config.presetAbilityIds != null && config.presetAbilityIds.Length > 0
+                ? config.presetAbilityIds
+                : new[] { "orbital_small_sword", "Fireball", "ChainLightning", "Boomerang" };
+            int targetLevel = config != null ? Mathf.Clamp(config.presetAbilityLevel, 1, 20) : 7;
+
+            for (int i = 0; i < ids.Length; i++)
+            {
+                string id = ids[i];
+                if (string.IsNullOrEmpty(id) || string.Equals(id, "BlackHole", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                AbilityData abilityData = FindAbilityData(catalog.cards, id);
+                if (abilityData == null) continue;
+
+                if (heroAbilities.AddAbility(abilityData) && targetLevel > 1)
+                {
+                    LevelUpPresetAbility(catalog.cards, id, targetLevel);
+                }
+            }
+        }
+
+        private void LevelUpPresetAbility(List<CardData> cards, string abilityId, int targetLevel)
+        {
+            List<AbilityModifierCardData> matching = new List<AbilityModifierCardData>(8);
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (cards[i] is AbilityModifierCardData mod &&
+                    string.Equals(mod.targetAbilityId, abilityId, StringComparison.Ordinal))
+                {
+                    matching.Add(mod);
+                }
+            }
+
+            if (matching.Count == 0) return;
+
+            int steps = 0;
+            int safety = targetLevel * 2;
+            while (heroAbilities.GetAbilityLevel(abilityId) < targetLevel && steps < safety)
+            {
+                AbilityModifierCardData pick = matching[steps % matching.Count];
+                steps++;
+                if (!heroAbilities.UpgradeAbility(
+                        abilityId,
+                        pick.modifierType,
+                        pick.value,
+                        pick.hasSecondaryModifier,
+                        pick.secondaryModifierType,
+                        pick.secondaryValue))
+                {
+                    break;
+                }
+            }
+        }
+
+        private static AbilityData FindAbilityData(List<CardData> cards, string abilityId)
+        {
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (cards[i] is AbilityCardData card &&
+                    card.abilityData != null &&
+                    string.Equals(card.abilityData.id, abilityId, StringComparison.Ordinal))
+                {
+                    return card.abilityData;
+                }
+            }
+            return null;
+        }
+    }
+}

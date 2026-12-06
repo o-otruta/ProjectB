@@ -25,7 +25,9 @@ namespace ProjectB.Player
         private Rigidbody rb;
         private HeroRuntimeStats runtimeStats;
         private SelectedHeroService selectedHeroService;
+        private RunLaunchContext launchContext;
         private HeroData activeHeroData;
+        private GameObject spawnedVisualModel;
         private float baseSpeed = 5f;
         private float moveSpeed;
         private float slowFactor = 1f;
@@ -35,44 +37,42 @@ namespace ProjectB.Player
         public bool IsSlowed => slowTimer > 0f;
         public float EffectiveMoveSpeed => moveSpeed * CurrentSlowFactor;
 
-        [Inject]
         public void Construct(
             MoveInputService moveInput,
             HeroRuntimeStats runtimeStats,
             SelectedHeroService selectedHeroService = null,
-            VirtualJoystick joystick = null)
+            VirtualJoystick joystick = null,
+            RunLaunchContext launchContext = null)
         {
             this.moveInput = moveInput;
             this.runtimeStats = runtimeStats;
             this.selectedHeroService = selectedHeroService;
             this.joystick = joystick;
+            this.launchContext = launchContext;
+        }
+
+        [Inject]
+        private void InjectFromContainer(IObjectResolver resolver)
+        {
+            if (resolver == null) return;
+            resolver.TryResolve(out MoveInputService resolvedMove);
+            resolver.TryResolve(out HeroRuntimeStats resolvedStats);
+            resolver.TryResolve(out SelectedHeroService resolvedHeroSvc);
+            resolver.TryResolve(out VirtualJoystick resolvedJoystick);
+            resolver.TryResolve(out RunLaunchContext resolvedLaunch);
+            Construct(resolvedMove, resolvedStats, resolvedHeroSvc, resolvedJoystick, resolvedLaunch);
         }
 
         void Start()
         {
             hp = GetComponent<HeroHealth>();
             rb = GetComponent<Rigidbody>();
-            activeHeroData = selectedHeroService?.GetSelectedHero() ?? heroData;
+            activeHeroData = launchContext != null && launchContext.IsAttract
+                ? launchContext.ResolveHero(selectedHeroService) ?? heroData
+                : (selectedHeroService?.GetSelectedHero() ?? heroData);
             baseSpeed = activeHeroData != null ? activeHeroData.moveSpeed : 5f;
 
-            if (runtimeStats != null && activeHeroData != null && activeHeroData.visualModelPrefab != null && visualModel != null)
-            {
-                for (int i = 0; i < visualModel.childCount; i++)
-                {
-                    Transform child = visualModel.GetChild(i);
-                    if (child.name != "FirePoint")
-                    {
-                        child.gameObject.SetActive(false);
-                    }
-                }
-
-                GameObject modelInstance = Instantiate(activeHeroData.visualModelPrefab, visualModel);
-                modelInstance.transform.localPosition = Vector3.zero;
-                modelInstance.transform.localRotation = Quaternion.identity;
-                modelInstance.transform.localScale = Vector3.one;
-                meshAnimator = modelInstance.GetComponentInChildren<VoxelMeshAnimator>();
-                hp?.RefreshRenderers();
-            }
+            ApplyVisualModel(activeHeroData);
 
             if (meshAnimator == null)
             {
@@ -82,6 +82,51 @@ namespace ProjectB.Player
             if (runtimeStats != null)
             {
                 runtimeStats.OnStatsChanged += RefreshMoveSpeed;
+            }
+            RefreshMoveSpeed();
+        }
+
+        private void ApplyVisualModel(HeroData hero)
+        {
+            if (runtimeStats == null || hero == null || hero.visualModelPrefab == null || visualModel == null)
+            {
+                return;
+            }
+
+            if (spawnedVisualModel != null)
+            {
+                if (Application.isPlaying) Destroy(spawnedVisualModel);
+                else DestroyImmediate(spawnedVisualModel);
+                spawnedVisualModel = null;
+            }
+
+            for (int i = 0; i < visualModel.childCount; i++)
+            {
+                Transform child = visualModel.GetChild(i);
+                if (child.name != "FirePoint")
+                {
+                    child.gameObject.SetActive(false);
+                }
+            }
+
+            spawnedVisualModel = Instantiate(hero.visualModelPrefab, visualModel);
+            spawnedVisualModel.transform.localPosition = Vector3.zero;
+            spawnedVisualModel.transform.localRotation = Quaternion.identity;
+            spawnedVisualModel.transform.localScale = Vector3.one;
+            meshAnimator = spawnedVisualModel.GetComponentInChildren<VoxelMeshAnimator>();
+            hp?.RefreshRenderers();
+        }
+
+        /// <summary>Live hero swap while running an Attract battle in the main menu.</summary>
+        public void SetAttractHero(HeroData hero)
+        {
+            if (hero == null) return;
+            activeHeroData = hero;
+            baseSpeed = hero.moveSpeed;
+            ApplyVisualModel(hero);
+            if (meshAnimator == null)
+            {
+                meshAnimator = GetComponentInChildren<VoxelMeshAnimator>();
             }
             RefreshMoveSpeed();
         }

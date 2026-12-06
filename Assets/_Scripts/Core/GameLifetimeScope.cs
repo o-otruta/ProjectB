@@ -1,7 +1,9 @@
 using UnityEngine;
+using UnityEngine.EventSystems;
 using VContainer;
 using VContainer.Unity;
 using ProjectB.Core;
+using ProjectB.Core.Attract;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Player;
@@ -25,6 +27,16 @@ namespace ProjectB.Core
     {
         protected override void Configure(IContainerBuilder builder)
         {
+            bool isAttract = Parent != null
+                && Parent.Container != null
+                && Parent.Container.TryResolve<RunLaunchContext>(out var launchCtx)
+                && launchCtx.IsAttract;
+
+            if (isAttract)
+            {
+                DisableGameplayUiRootsForAttract();
+            }
+
             // Register ScriptableObject Configs (single source of truth via DI)
             RegisterResourceConfig<RunRulesConfig>(builder, RunRulesConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ComboConfig>(builder, ComboConfig.DEFAULT_RESOURCE_PATH);
@@ -44,6 +56,8 @@ namespace ProjectB.Core
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);
             RegisterResourceConfig<LightingConfig>(builder, LightingConfig.ResourcePath);
             RegisterResourceConfig<HeroDeathConfig>(builder, HeroDeathConfig.DEFAULT_RESOURCE_PATH);
+            AttractModeConfig attractModeConfig = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
+            builder.RegisterInstance(attractModeConfig != null ? attractModeConfig : AttractModeConfig.CreateRuntimeDefault());
 
             // Register Core Systems
             builder.Register<RunStatistics>(Lifetime.Scoped);
@@ -57,22 +71,31 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();
-            builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<ShockwaveService>(Lifetime.Scoped).AsSelf();
-            builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
-            builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
-            builder.RegisterEntryPoint<HeroDeathSequence>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LightingPresetService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LocalLightService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<AmbientParticlesService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<GroundMarkSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<DeathDebrisSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();
-            builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
-            builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
+
+            if (isAttract)
+            {
+                builder.RegisterEntryPoint<AttractPilot>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<AttractSessionController>(Lifetime.Scoped).AsSelf();
+            }
+            else
+            {
+                builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<HeroDeathSequence>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
+                builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-            builder.RegisterEntryPoint<RunTelemetry>().AsSelf();
+                builder.RegisterEntryPoint<RunTelemetry>().AsSelf();
 #endif
+            }
 
             // Register Managers & Environment
             builder.RegisterComponentInHierarchy<GameManager>();
@@ -87,32 +110,35 @@ namespace ProjectB.Core
             builder.RegisterComponentInHierarchy<VfxFeedbackManager>();
             builder.RegisterComponentInHierarchy<CameraController>();
             
-            // Register UI
-            builder.RegisterComponentInHierarchy<VirtualJoystick>();
-            builder.RegisterComponentInHierarchy<CardSelectionUI>();
-            builder.RegisterComponentInHierarchy<GameOverUI>();
-            builder.RegisterComponentInHierarchy<HpBarUI>();
-            builder.RegisterComponentInHierarchy<XpBarUI>();
-            builder.RegisterComponentInHierarchy<WaveHudUI>();
-            builder.RegisterComponentInHierarchy<WaveTrackUI>();
-            builder.RegisterComponentInHierarchy<WaveEventBannerUI>();
-            builder.RegisterComponentInHierarchy<CoinHudUI>();
-            builder.RegisterComponentInHierarchy<ComboHudUI>();
-            builder.RegisterComponentInHierarchy<AbilityHudUI>();
-            builder.RegisterComponentInHierarchy<HudTopStack>();
-            builder.RegisterComponentInHierarchy<BossHealthBarUI>();
-            builder.RegisterComponentInHierarchy<UltimateButtonUI>();
-            builder.RegisterComponentInHierarchy<SecretCompassIndicatorUI>();
-            builder.RegisterComponentInHierarchy<DamageVignetteUI>();
-            builder.RegisterComponentInHierarchy<WaveMutatorFogOverlayUI>();
-            builder.RegisterComponentInHierarchy<DebugCheatMenu>();
-            builder.RegisterComponentInHierarchy<AchievementPopupUI>();
-            builder.RegisterComponentInHierarchy<PauseMenuUI>();
-            // Sprint 13: modal HUD fade + shared settings popup (opened from Pause).
-            builder.RegisterComponentInHierarchy<HudVisibilityController>();
-            builder.RegisterComponentInHierarchy<KillCounterHudUI>();
-            builder.RegisterComponentInHierarchy<SettingsPopupUI>();
-            builder.RegisterComponentInHierarchy<GameplayFtueUI>();
+            if (!isAttract)
+            {
+                // Register UI
+                builder.RegisterComponentInHierarchy<VirtualJoystick>();
+                builder.RegisterComponentInHierarchy<CardSelectionUI>();
+                builder.RegisterComponentInHierarchy<GameOverUI>();
+                builder.RegisterComponentInHierarchy<HpBarUI>();
+                builder.RegisterComponentInHierarchy<XpBarUI>();
+                builder.RegisterComponentInHierarchy<WaveHudUI>();
+                builder.RegisterComponentInHierarchy<WaveTrackUI>();
+                builder.RegisterComponentInHierarchy<WaveEventBannerUI>();
+                builder.RegisterComponentInHierarchy<CoinHudUI>();
+                builder.RegisterComponentInHierarchy<ComboHudUI>();
+                builder.RegisterComponentInHierarchy<AbilityHudUI>();
+                builder.RegisterComponentInHierarchy<HudTopStack>();
+                builder.RegisterComponentInHierarchy<BossHealthBarUI>();
+                builder.RegisterComponentInHierarchy<UltimateButtonUI>();
+                builder.RegisterComponentInHierarchy<SecretCompassIndicatorUI>();
+                builder.RegisterComponentInHierarchy<DamageVignetteUI>();
+                builder.RegisterComponentInHierarchy<WaveMutatorFogOverlayUI>();
+                builder.RegisterComponentInHierarchy<DebugCheatMenu>();
+                builder.RegisterComponentInHierarchy<AchievementPopupUI>();
+                builder.RegisterComponentInHierarchy<PauseMenuUI>();
+                // Sprint 13: modal HUD fade + shared settings popup (opened from Pause).
+                builder.RegisterComponentInHierarchy<HudVisibilityController>();
+                builder.RegisterComponentInHierarchy<KillCounterHudUI>();
+                builder.RegisterComponentInHierarchy<SettingsPopupUI>();
+                builder.RegisterComponentInHierarchy<GameplayFtueUI>();
+            }
             
             // Register Player
             builder.RegisterComponentInHierarchy<HeroHealth>();
@@ -122,9 +148,37 @@ namespace ProjectB.Core
             builder.RegisterComponentInHierarchy<HeroAbilities>();
             builder.RegisterComponentInHierarchy<HeroCombat>();
             builder.RegisterComponentInHierarchy<HeroUltimate>();
+        }
 
-            // Explicitly inject into all scene components
-            // (Removed explicit RegisterBuildCallback to prevent double injection)
+        private void DisableGameplayUiRootsForAttract()
+        {
+            var scene = gameObject.scene;
+            if (!scene.IsValid()) return;
+
+            GameObject[] roots = scene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                GameObject root = roots[i];
+                if (root == null) continue;
+
+                Canvas[] canvases = root.GetComponentsInChildren<Canvas>(true);
+                for (int c = 0; c < canvases.Length; c++)
+                {
+                    if (canvases[c] != null)
+                    {
+                        canvases[c].gameObject.SetActive(false);
+                    }
+                }
+
+                EventSystem[] eventSystems = root.GetComponentsInChildren<EventSystem>(true);
+                for (int e = 0; e < eventSystems.Length; e++)
+                {
+                    if (eventSystems[e] != null)
+                    {
+                        eventSystems[e].gameObject.SetActive(false);
+                    }
+                }
+            }
         }
 
         private static void RegisterResourceConfig<T>(IContainerBuilder builder, string resourcePath) where T : ScriptableObject

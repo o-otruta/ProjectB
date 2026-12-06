@@ -72,69 +72,10 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static void BuildPodium(Scene scene)
         {
-            GameObject heroRoot = null;
+            // Replaced by Sprint 21.4 live Attract backdrop; remove any lingering HeroPodium if present.
             foreach (GameObject root in scene.GetRootGameObjects())
             {
-                if (root.GetComponent<MenuHeroRotator>() != null) heroRoot = root;
                 if (root.name == "HeroPodium") Object.DestroyImmediate(root);
-            }
-            if (heroRoot == null) return;
-
-            var rotator = heroRoot.GetComponent<MenuHeroRotator>();
-            rotator.motion = PreviewMotion.Sway;
-            EditorUtility.SetDirty(rotator);
-
-            Bounds bounds = new Bounds(heroRoot.transform.position, Vector3.zero);
-            foreach (Renderer r in heroRoot.GetComponentsInChildren<Renderer>(true)) bounds.Encapsulate(r.bounds);
-            Vector3 feet = new Vector3(heroRoot.transform.position.x, bounds.min.y, heroRoot.transform.position.z);
-
-            var podium = new GameObject("HeroPodium");
-            SceneManager.MoveGameObjectToScene(podium, scene);
-            podium.transform.SetPositionAndRotation(feet, Quaternion.Euler(0f, 45f, 0f));
-
-            Material grass = PodiumMaterial("Podium_Grass", UiTheme.Hex(0x5FBF3E));
-            Material grassLight = PodiumMaterial("Podium_GrassLight", UiTheme.Hex(0x7DD957));
-            Material dirt = PodiumMaterial("Podium_Dirt", UiTheme.Hex(0x9A6A3F));
-            Material stone = PodiumMaterial("Podium_Stone", UiTheme.Hex(0x5E5A7E));
-
-            Block(podium.transform, "Grass", grass, new Vector3(0f, -0.15f, 0f), new Vector3(3.4f, 0.3f, 3.4f));
-            Block(podium.transform, "Dirt", dirt, new Vector3(0f, -0.65f, 0f), new Vector3(3.2f, 0.7f, 3.2f));
-            Block(podium.transform, "Stone", stone, new Vector3(0f, -1.22f, 0f), new Vector3(2.5f, 0.44f, 2.5f));
-
-            // Checker tiles and a few raised voxels so the top reads as blocks, not a flat slab.
-            float tile = 3.4f / 4f;
-            for (int x = 0; x < 4; x++)
-            for (int z = 0; z < 4; z++)
-            {
-                if ((x + z) % 2 != 0) continue;
-                var pos = new Vector3((x - 1.5f) * tile, 0.006f, (z - 1.5f) * tile);
-                Block(podium.transform, $"Tile_{x}_{z}", grassLight, pos, new Vector3(tile, 0.012f, tile));
-            }
-            // Island yaw is 45°: local (-x,-z) = left corner, (+x,+z) = right corner, (-x,+z) = back, (+x,-z) = front.
-            Block(podium.transform, "Voxel_A", grass, new Vector3(-1.28f, 0.21f, 0.35f), new Vector3(0.42f, 0.42f, 0.42f));
-            Block(podium.transform, "Voxel_B", grassLight, new Vector3(-1.28f, 0.1f, -0.08f), new Vector3(0.42f, 0.2f, 0.42f));
-
-            Decor(podium.transform, "Assets/_Prefabs/Decorations/ForestMushroom.prefab", new Vector3(0.35f, 0f, 1.3f), 0.55f, 20f);
-            Decor(podium.transform, "Assets/_Prefabs/Decorations/WildFlower.prefab", new Vector3(1.2f, 0f, 1.1f), 0.8f, 0f);
-            Decor(podium.transform, "Assets/_Prefabs/Obstacles/BoulderSmall.prefab", new Vector3(-1.25f, 0f, -1.1f), 0.38f, 35f);
-
-            podium.transform.localScale = Vector3.one * PODIUM_SCALE;
-
-            // Soft dark oval shadow under the floating island podium.
-            var glowTex = AssetDatabase.LoadAssetAtPath<Texture2D>(UiKitGenerator.FRAMES_DIR + "/kit_glow.png");
-            if (glowTex != null)
-            {
-                var shadowGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
-                shadowGo.name = "PodiumShadow";
-                Object.DestroyImmediate(shadowGo.GetComponent<Collider>());
-                shadowGo.transform.SetParent(podium.transform, false);
-                shadowGo.transform.localPosition = new Vector3(0f, -1.46f, 0f);
-                shadowGo.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                shadowGo.transform.localScale = new Vector3(5.4f, 5.4f, 1f);
-                var sr = shadowGo.GetComponent<MeshRenderer>();
-                sr.sharedMaterial = SpriteUnlitMaterial("PodiumShadow", glowTex, new Color(0.035f, 0.039f, 0.133f, 0.78f));
-                sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                sr.receiveShadows = false;
             }
         }
 
@@ -230,17 +171,7 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static void ConfigureCamera(Scene scene)
         {
-            var framing = FindInScene<MenuPreviewFraming>(scene);
-            if (framing == null) return;
-            framing.transform.rotation = Quaternion.Euler(CAMERA_PITCH, 0f, 0f);
-            SetVector2(framing, "portraitViewportPoint", new Vector2(0.5f, 0.6f));
-            SetFloat(framing, "portraitDistance", 8.2f);
-            // Landscape: centre of the left half next to the side navigation, a bit higher so the island stays in view.
-            SetVector2(framing, "landscapeViewportPoint", new Vector2(0.33f, 0.56f));
-            SetFloat(framing, "landscapeDistance", 7.4f);
-            framing.Reframe();
-            EditorUtility.SetDirty(framing);
-            EditorUtility.SetDirty(framing.transform);
+            // Camera framing now belongs to Gameplay Attract CameraController (Sprint 21.4).
         }
 
         private static void SetVector2(Object target, string field, Vector2 value)
@@ -793,22 +724,6 @@ namespace ProjectB.EditorScripts.UiKit
 
             Transform topLine = bottomBar.Find("TopLine");
             if (topLine != null) GetOrAdd<ThemedGraphic>(topLine.gameObject).Configure(UiColor.Outline, 0.45f, UiSprite.Solid);
-
-            foreach (BottomTabUI tab in bottomBar.GetComponentsInChildren<BottomTabUI>(true))
-            {
-                tab.activeIconY = 34f;
-                if (tab.bgImage != null && Theme.buttonSprite != null)
-                {
-                    tab.bgImage.sprite = Theme.buttonSprite;
-                    tab.bgImage.type = Image.Type.Sliced;
-                }
-                if (tab.labelText != null)
-                {
-                    Rt(tab.labelText).anchoredPosition = new Vector2(0f, 28f);
-                }
-                tab.ApplyTheme(Theme);
-                EditorUtility.SetDirty(tab);
-            }
         }
 
         /// <summary>

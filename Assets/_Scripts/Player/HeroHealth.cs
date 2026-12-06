@@ -36,6 +36,7 @@ namespace ProjectB.Player
         private HeroRuntimeStats runtimeStats;
         private GameEventBus eventBus;
         private SelectedHeroService selectedHeroService;
+        private RunLaunchContext launchContext;
 
         public bool IsDead => isDead;
         public bool IsInvulnerable => isInvulnerable || isGodMode || reviveInvulnerabilityTimer > 0f || postHitInvulnerabilityTimer > 0f;
@@ -58,7 +59,10 @@ namespace ProjectB.Player
         public int CurrentHp => currentHp;
         public int MaxHp => currentMaxHp;
         public float Armor => runtimeStats != null ? runtimeStats.Armor : 0f;
-        public HeroData ActiveHeroData => selectedHeroService?.GetSelectedHero() ?? heroData;
+        public HeroData ActiveHeroData =>
+            launchContext != null && launchContext.IsAttract
+                ? launchContext.ResolveHero(selectedHeroService) ?? heroData
+                : (selectedHeroService?.GetSelectedHero() ?? heroData);
         public string LastDamageSourceId { get; private set; }
 
         [Inject]
@@ -66,12 +70,14 @@ namespace ProjectB.Player
             HeroRuntimeStats runtimeStats,
             GameEventBus eventBus,
             SelectedHeroService selectedHeroService = null,
-            RunRulesConfig runRulesConfig = null)
+            RunRulesConfig runRulesConfig = null,
+            RunLaunchContext launchContext = null)
         {
             this.runtimeStats = runtimeStats;
             this.eventBus = eventBus;
             this.selectedHeroService = selectedHeroService;
             if (runRulesConfig != null) this.runRulesConfig = runRulesConfig;
+            this.launchContext = launchContext;
         }
 
         private void Start()
@@ -81,9 +87,12 @@ namespace ProjectB.Player
             if (activeHero != null)
             {
                 baseMaxHp = activeHero.maxHp;
-                if (selectedHeroService == null || selectedHeroService.GetSelectedHero() == null)
+                if (launchContext == null || !launchContext.IsAttract)
                 {
-                    runtimeStats?.ApplyHeroPassive(activeHero, notify: false);
+                    if (selectedHeroService == null || selectedHeroService.GetSelectedHero() == null)
+                    {
+                        runtimeStats?.ApplyHeroPassive(activeHero, notify: false);
+                    }
                 }
             }
             else
@@ -91,9 +100,28 @@ namespace ProjectB.Player
                 Debug.LogWarning("HeroData is not assigned to HeroHealth!");
             }
 
+            if (launchContext != null && launchContext.IsAttract)
+            {
+                SetGodMode(true);
+            }
+
             currentMaxHp = runtimeStats != null ? runtimeStats.GetMaxHp(baseMaxHp) : baseMaxHp;
             currentHp = currentMaxHp;
             LastDamageSourceId = null;
+            RefreshRenderers();
+            OnHealthChanged?.Invoke(currentHp, currentMaxHp);
+        }
+
+        /// <summary>Live hero swap while running an Attract battle in the main menu.</summary>
+        public void SetAttractHero(HeroData hero)
+        {
+            if (hero == null) return;
+            heroData = hero;
+            runtimeStats?.ApplyHeroPassive(hero, notify: false);
+            currentMaxHp = runtimeStats != null ? runtimeStats.GetMaxHp(hero.maxHp) : hero.maxHp;
+            currentHp = currentMaxHp;
+            isDead = false;
+            SetGodMode(true);
             RefreshRenderers();
             OnHealthChanged?.Invoke(currentHp, currentMaxHp);
         }

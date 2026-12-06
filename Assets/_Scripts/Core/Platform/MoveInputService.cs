@@ -13,20 +13,37 @@ namespace ProjectB.Core
     {
         private readonly GameInputService gameInput;
         private readonly VirtualJoystick virtualJoystick;
+        private readonly RunLaunchContext launchContext;
         private readonly float deadzone;
         private Vector2? moveOverride;
 
         public bool HasOverride => moveOverride.HasValue;
 
-        [Inject]
         public MoveInputService(
             GameInputService gameInput = null,
             VirtualJoystick virtualJoystick = null,
-            InputConfig config = null)
+            InputConfig config = null,
+            RunLaunchContext launchContext = null)
         {
             this.gameInput = gameInput;
             this.virtualJoystick = virtualJoystick;
+            this.launchContext = launchContext;
             deadzone = config != null ? Mathf.Clamp(config.moveDeadzone, 0f, 0.5f) : 0.15f;
+        }
+
+        [Inject]
+        public MoveInputService(IObjectResolver resolver)
+            : this(
+                TryResolve<GameInputService>(resolver),
+                TryResolve<VirtualJoystick>(resolver),
+                TryResolve<InputConfig>(resolver),
+                TryResolve<RunLaunchContext>(resolver))
+        {
+        }
+
+        private static T TryResolve<T>(IObjectResolver resolver) where T : class
+        {
+            return resolver != null && resolver.TryResolve(out T value) ? value : null;
         }
 
         public void SetOverride(Vector2? overrideDirection)
@@ -41,6 +58,11 @@ namespace ProjectB.Core
                 if (moveOverride.HasValue)
                 {
                     return moveOverride.Value;
+                }
+
+                if (launchContext != null && launchContext.IsAttract)
+                {
+                    return Vector2.zero;
                 }
 
                 Vector2 actionRaw = gameInput != null ? gameInput.ReadMove() : Vector2.zero;

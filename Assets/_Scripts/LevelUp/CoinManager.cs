@@ -253,6 +253,29 @@ namespace ProjectB.LevelUp
             return magnetized;
         }
 
+        /// <summary>Returns all active coin pickups to the pool without awarding coins (used on Attract soft reset).</summary>
+        public void ClearAllActive()
+        {
+            if (activeCoins.Count == 0) return;
+
+            magnetizeBuffer.Clear();
+            for (int i = 0; i < activeCoins.Count; i++)
+            {
+                if (activeCoins[i] != null) magnetizeBuffer.Add(activeCoins[i]);
+            }
+
+            for (int i = 0; i < magnetizeBuffer.Count; i++)
+            {
+                var coin = magnetizeBuffer[i];
+                UntrackActive(coin);
+                if (coin != null && coinPool != null && coin.gameObject.activeInHierarchy)
+                {
+                    coinPool.Release(coin);
+                }
+            }
+            magnetizeBuffer.Clear();
+        }
+
         private void OnDestroy()
         {
             if (poolContainer != null)

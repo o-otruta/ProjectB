@@ -75,7 +75,10 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_ribbon_tail", width = 64, height = 64, border = Vector4.zero },
             new FrameSpec { name = "kit_menu_bg", width = 256, height = 256, border = Vector4.zero },
             new FrameSpec { name = "kit_pip", width = 48, height = 28, border = new Vector4(12, 13, 12, 11) },
-            new FrameSpec { name = "kit_pointer", width = 64, height = 52, border = Vector4.zero }
+            new FrameSpec { name = "kit_pointer", width = 64, height = 52, border = Vector4.zero },
+            new FrameSpec { name = "kit_grad_left", width = 128, height = 8, border = Vector4.zero },
+            new FrameSpec { name = "kit_grad_top", width = 8, height = 128, border = Vector4.zero },
+            new FrameSpec { name = "kit_grad_bottom", width = 8, height = 128, border = Vector4.zero }
         };
 
         /// <summary>Writes and imports one frame of <see cref="Frames"/> (the folder-packed atlas picks it up).</summary>
@@ -279,8 +282,50 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_menu_bg": FillMenuBg(buf, w, h); break;
                 case "kit_pip": FillSurfaceBlock(buf, w, h, 7f, outline: 3.2f, ledge: 3f, highlight: 4.0f, shadow: 2f, isButton: false, padX: 1.5f, padTop: 1f); break;
                 case "kit_pointer": FillPointer(buf, w, h, outline: 5.0f); break;
+                case "kit_grad_left": FillScrimGradientLeft(buf, w, h); break;
+                case "kit_grad_top": FillScrimGradientTop(buf, w, h); break;
+                case "kit_grad_bottom": FillScrimGradientBottom(buf, w, h); break;
             }
             return buf;
+        }
+
+        private static void FillScrimGradientLeft(Color32[] buf, int w, int h)
+        {
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float t = w > 1 ? x / (w - 1f) : 0f;
+                float a = t <= 0.60f
+                    ? Mathf.Lerp(0.94f, 0.78f, t / 0.60f)
+                    : Mathf.Lerp(0.78f, 0.00f, (t - 0.60f) / 0.40f);
+                buf[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
+            }
+        }
+
+        private static void FillScrimGradientTop(Color32[] buf, int w, int h)
+        {
+            for (int y = 0; y < h; y++)
+            {
+                float fromTop = h > 1 ? 1f - y / (h - 1f) : 0f;
+                float a = fromTop <= 0.55f
+                    ? Mathf.Lerp(0.90f, 0.72f, fromTop / 0.55f)
+                    : Mathf.Lerp(0.72f, 0.00f, (fromTop - 0.55f) / 0.45f);
+                Color32 c = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
+                for (int x = 0; x < w; x++) buf[y * w + x] = c;
+            }
+        }
+
+        private static void FillScrimGradientBottom(Color32[] buf, int w, int h)
+        {
+            for (int y = 0; y < h; y++)
+            {
+                float fromBottom = h > 1 ? y / (h - 1f) : 0f;
+                float a = fromBottom <= 0.60f
+                    ? Mathf.Lerp(0.94f, 0.78f, fromBottom / 0.60f)
+                    : Mathf.Lerp(0.78f, 0.00f, (fromBottom - 0.60f) / 0.40f);
+                Color32 c = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
+                for (int x = 0; x < w; x++) buf[y * w + x] = c;
+            }
         }
 
         // Speech-bubble tail pointing down: open top edge (it tucks under a pill's face), toy-surface face luminance

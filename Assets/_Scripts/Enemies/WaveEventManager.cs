@@ -230,7 +230,8 @@ namespace ProjectB.Enemies
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             GameEventBus eventBus = null,
             GameManager gameManager = null,
-            EnemyRuntimeModifiers enemyRuntimeModifiers = null)
+            EnemyRuntimeModifiers enemyRuntimeModifiers = null,
+            RunLaunchContext launchContext = null)
         {
             this.waveManager = waveManager;
             this.heroHealth = heroHealth;
@@ -239,6 +240,7 @@ namespace ProjectB.Enemies
             this.vacuumMagnetSpawner = vacuumMagnetSpawner;
             this.eventBus = eventBus;
             this.gameManager = gameManager;
+            this.launchContext = launchContext;
             this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? waveManager?.RuntimeModifiers;
             this.waveManager?.SetVacuumMagnetSpawner(vacuumMagnetSpawner);
 
@@ -324,11 +326,13 @@ namespace ProjectB.Enemies
 
         private void Subscribe()
         {
-            if (isSubscribed || eventBus == null) return;
+            if (isSubscribed || eventBus == null || (launchContext != null && launchContext.IsAttract)) return;
             eventBus.Subscribe<WaveCompletedEvent>(OnWaveCompleted);
             eventBus.Subscribe<GameOverEvent>(OnGameOver);
             isSubscribed = true;
         }
+
+        private RunLaunchContext launchContext;
 
         private void Unsubscribe()
         {

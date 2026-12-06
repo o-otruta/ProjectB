@@ -203,7 +203,6 @@ namespace ProjectB.UI
         public void Show()
         {
             if (panel != null) panel.SetActive(true);
-            if (mainMenu == null) SetMenuHeroPreviewVisible(false);
             EnsureBuilt();
             CloseDetail();
             RefreshAll();
@@ -216,9 +215,7 @@ namespace ProjectB.UI
 
         public void Hide()
         {
-            bool wasOpen = panel != null && panel.activeSelf;
             if (panel != null) panel.SetActive(false);
-            if (wasOpen && mainMenu == null) SetMenuHeroPreviewVisible(true);
         }
 
         public Selectable GetFirstSelectable()
@@ -228,22 +225,6 @@ namespace ProjectB.UI
                 return centerButton;
             }
             return UiFocusHelper.FindFirstInteractable(panel != null ? panel.transform : transform);
-        }
-
-        private GameObject menuHeroPreview;
-
-        /// <summary>The 3D menu hero would otherwise shine through the star map; hide it while the tree is open.</summary>
-        private void SetMenuHeroPreviewVisible(bool visible)
-        {
-            if (menuHeroPreview == null)
-            {
-                var rotator = FindAnyObjectByType<MenuHeroRotator>(FindObjectsInactive.Include);
-                if (rotator != null) menuHeroPreview = rotator.gameObject;
-            }
-            if (menuHeroPreview != null && menuHeroPreview.activeSelf != visible)
-            {
-                menuHeroPreview.SetActive(visible);
-            }
         }
 
         public void HandleBack()

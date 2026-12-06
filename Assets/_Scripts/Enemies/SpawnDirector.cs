@@ -6,6 +6,7 @@ using VContainer;
 using VContainer.Unity;
 using ProjectB.Core;
 using ProjectB.Core.Events;
+using ProjectB.Data;
 using ProjectB.Data.Enemies;
 
 namespace ProjectB.Enemies
@@ -23,6 +24,8 @@ namespace ProjectB.Enemies
         private readonly RunStatistics runStatistics;
         private readonly GameManager gameManager;
         private readonly GameEventBus eventBus;
+        private readonly RunLaunchContext launchContext;
+        private readonly AttractModeConfig attractConfig;
 
         private readonly Vector3[] formationPointsBuffer = new Vector3[300];
         private readonly List<EnemyWaveEntry> eligibleEntriesBuffer = new List<EnemyWaveEntry>(32);
@@ -62,13 +65,17 @@ namespace ProjectB.Enemies
             DensityCurveConfig densityConfig = null,
             RunStatistics runStatistics = null,
             GameManager gameManager = null,
-            GameEventBus eventBus = null)
+            GameEventBus eventBus = null,
+            RunLaunchContext launchContext = null,
+            AttractModeConfig attractConfig = null)
         {
             this.waveManager = waveManager;
             this.densityConfig = densityConfig;
             this.runStatistics = runStatistics;
             this.gameManager = gameManager;
             this.eventBus = eventBus;
+            this.launchContext = launchContext;
+            this.attractConfig = attractConfig;
 
             cachedOffscreenResolver = ResolveOffscreenDistance;
             cachedOnWaveCompleted = OnWaveCompleted;
@@ -166,8 +173,9 @@ namespace ProjectB.Enemies
                 spawnAccumulator = Mathf.Min(maxAcc, spawnAccumulator + rate * dt);
             }
 
-            bool isFtueWave = waveManager.Config != null && waveManager.Config.IsFtueProtectedWave(wave, waveManager.IsFtueRun);
-            if (!isFtueWave && !waveManager.IsCurrentWaveBoss)
+            bool isAttract = launchContext != null && launchContext.IsAttract;
+            bool isFtueWave = !isAttract && waveManager.Config != null && waveManager.Config.IsFtueProtectedWave(wave, waveManager.IsFtueRun);
+            if (!isAttract && !isFtueWave && !waveManager.IsCurrentWaveBoss)
             {
                 TickFormationScheduler(dt, wave, targetAlive);
             }
@@ -177,13 +185,19 @@ namespace ProjectB.Enemies
 
         public float EvaluateTargetAliveForState(float playTimeMinutes, int wave)
         {
+            int maxActive = waveManager != null ? waveManager.MaxActiveEnemies : 300;
+            if (launchContext != null && launchContext.IsAttract)
+            {
+                float plateau = attractConfig != null ? attractConfig.targetAlivePlateau : 85f;
+                return Mathf.Clamp(plateau, 10f, Mathf.Max(1, maxActive));
+            }
+
             WaveConfig cfg = waveManager != null ? waveManager.Config : null;
             bool isFtueWave = cfg != null && cfg.IsFtueProtectedWave(wave, waveManager.IsFtueRun);
             bool isBossWave = waveManager != null && waveManager.IsCurrentWaveBoss;
             float mutatorMult = waveManager != null && waveManager.RuntimeModifiers != null
                 ? waveManager.RuntimeModifiers.MutatorEnemyCountMultiplier
                 : 1f;
-            int maxActive = waveManager != null ? waveManager.MaxActiveEnemies : 300;
 
             if (densityConfig != null)
             {

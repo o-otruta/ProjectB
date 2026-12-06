@@ -451,7 +451,7 @@ namespace ProjectB.EditorScripts
             {
                 foreach (MonoBehaviour mb in root.GetComponentsInChildren<MonoBehaviour>(true))
                 {
-                    if (mb == null || mb is TMP_Text || mb is ThemedText || mb is ThemedButton || mb is BottomTabUI || mb is LocalizedText) continue;
+                    if (mb == null || mb is TMP_Text || mb is ThemedText || mb is ThemedButton || mb is LocalizedText) continue;
                     Type t = mb.GetType();
                     while (t != null && t != typeof(MonoBehaviour))
                     {
@@ -499,6 +499,7 @@ namespace ProjectB.EditorScripts
             if (tmp.GetComponentInParent<DebugCheatMenu>(true) != null) return true;
 
             if (path.Contains("/LanguageButtons/") || path.EndsWith("/LevelInverted")) return true;
+            if (path.Contains("/LogoBlock/")) return true;
             if (path.Contains("/SynergyChipTemplate/") || path.EndsWith("/Header/ShardsText")) return true;
             if (path.Contains("CardSelectionPanel/Content/CardsContainer/Card_") && path.EndsWith("/AdPlaceholder/Text")) return true;
 

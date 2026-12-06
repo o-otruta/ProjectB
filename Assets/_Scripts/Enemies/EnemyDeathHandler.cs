@@ -28,6 +28,7 @@ namespace ProjectB.Enemies
         private readonly RunRulesConfig _runRulesConfig;
         private readonly DensityCurveConfig _densityConfig;
         private readonly BossEncounterConfig _bossEncounterConfig;
+        private readonly bool _isAttract;
 
         [Inject]
         public EnemyDeathHandler(
@@ -42,11 +43,13 @@ namespace ProjectB.Enemies
             WaveEventManager waveEventManager = null,
             RunRulesConfig runRulesConfig = null,
             DensityCurveConfig densityConfig = null,
-            BossEncounterConfig bossEncounterConfig = null)
+            BossEncounterConfig bossEncounterConfig = null,
+            RunLaunchContext launchContext = null)
         {
             _runRulesConfig = runRulesConfig;
             _densityConfig = densityConfig;
             _bossEncounterConfig = bossEncounterConfig;
+            _isAttract = launchContext != null && launchContext.IsAttract;
             _xpManager = xpManager;
             _coinManager = coinManager;
             _runStatistics = runStatistics;
@@ -176,7 +179,7 @@ namespace ProjectB.Enemies
 
             _comboTracker?.RegisterKill();
 
-            if (_achievementManager != null)
+            if (!_isAttract && _achievementManager != null)
             {
                 _achievementManager.OnEnemyKilled();
                 if (evt.WasBoss && !string.IsNullOrEmpty(evt.BossId))

@@ -1,0 +1,119 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3a53fe929102733479eca8f680ace3f0, type: 3}
+  m_Name: AttractArenaConfig
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.ArenaConfig
+  ArenaSize: 140
+  Seed: 0
+  ObstaclePrefabs:
+  - {fileID: 866483678164217022, guid: b1488fb63c32ab848b1599ecb685a1f2, type: 3}
+  - {fileID: 549104703993092672, guid: a4fb8fea6cbe8eb46a04c2ecfa53f039, type: 3}
+  - {fileID: 7942041867721286460, guid: 67814634391abe6429ee3a650122aabe, type: 3}
+  - {fileID: 6282653562000698078, guid: c218c6cfcc1e16a41b3062091db1c3fd, type: 3}
+  - {fileID: 6121849812016224462, guid: 141d28fd49b32a241943cbb687f3485a, type: 3}
+  - {fileID: 1395455251146192658, guid: 7c396e56a5a450e44aebae2e4b382f35, type: 3}
+  - {fileID: 154233769247628660, guid: 7e2a07b52bc22b849aa1473f307c8c72, type: 3}
+  MinObstacles: 16
+  MaxObstacles: 20
+  SafeZoneRadius: 5
+  EnemyObstacleCellSize: 1
+  EnemyObstacleClearance: 0.35
+  EnemyBlobShadowMaterial: {fileID: 2100000, guid: 97017250ee8741b18c05a5423f701cd4, type: 2}
+  EnemyBlobRadiusMultiplier: 1.45
+  EnemyBlobGroundOffset: 0.025
+  GroundOcclusionResolution: 512
+  GroundOcclusionDarkest: 0.55
+  GroundOcclusionInner: 0.45
+  GroundOcclusionOuter: 1.35
+  ObstacleClearancePadding: 1
+  LightPrefabs:
+  - {fileID: 86231149562851434, guid: 8afc3f0d07eab6646aeae27129d241f5, type: 3}
+  - {fileID: 301356242581837428, guid: a0beabd009880a340b5bdb4aca8bb95b, type: 3}
+  LightPrefabWeights:
+  - 0.6
+  - 0.4
+  MinLights: 6
+  MaxLights: 9
+  LightMaxDistanceFromCenter: 60
+  LightMinSpacing: 26
+  DecorationPrefabs:
+  - {fileID: 919132149155446097, guid: 29ddab907df321b4497a4a376a0c6bd4, type: 3}
+  - {fileID: 919132149155446097, guid: 9ce5ee94ae7b66142bd5488b7cecc23e, type: 3}
+  - {fileID: 919132149155446097, guid: b1f036f0348c2d2499108c326541aff4, type: 3}
+  - {fileID: 919132149155446097, guid: a9d3d3037b7a1af438b19bf04d1c3250, type: 3}
+  - {fileID: 919132149155446097, guid: 894fa788f6de6dc4da7d4e28d5f53f3f, type: 3}
+  MinDecorations: 1800
+  MaxDecorations: 1800
+  GrassVariantWeights:
+  - 6.8
+  - 1.4
+  - 6.2
+  - 1.1
+  - 0.5
+  GrassPatchScale: 21.5
+  GrassPatchThreshold: 0.545
+  GrassPatchEdge: 0.065
+  GrassClumpMin: 3
+  GrassClumpMax: 5
+  GrassClumpRadius: 0.85
+  GrassPatchCenterScale: 1.28
+  LawnEdgeStart: 0.15
+  LawnEdgeEnd: 0.68
+  MossCushionChance: 0.16
+  SeamGrassPrefab: {fileID: 919132149155446097, guid: 83acad6f745a8c64cab3ac4d9678e75a, type: 3}
+  MinSeamGrass: 240
+  MaxSeamGrass: 240
+  SeamGrassMinScale: 0.85
+  SeamGrassMaxScale: 1.15
+  EdgeGrassPrefab: {fileID: 919132149155446097, guid: dba71362dc327c94791fbe33c52ca27c, type: 3}
+  MinEdgeGrass: 160
+  MaxEdgeGrass: 160
+  EdgeGrassMinScale: 0.78
+  EdgeGrassMaxScale: 1.08
+  PropDecorationPrefabs:
+  - {fileID: 7948656569620401389, guid: 40e2ff5c91028114cbf439a9cfda356d, type: 3}
+  - {fileID: 3595000718546885656, guid: 40a5a8c6d98b3b3418be1619f6e49f5a, type: 3}
+  - {fileID: 5169182000439435091, guid: 888a6e8fa46440a4abe823b46be07322, type: 3}
+  PropDecorationWeights:
+  - 0.35
+  - 0.5
+  - 0.15
+  MinPropDecorations: 140
+  MaxPropDecorations: 180
+  PropLawnBias: 0.82
+  DynamicRespawnWaveInterval: 0
+  DynamicRespawnMinBarrels: 0
+  DynamicRespawnMaxBarrels: 0
+  DynamicRespawnMinRadius: 22
+  DynamicRespawnMaxRadius: 45
+  ExplosiveBarrelPrefab: {fileID: 6883574862524412394, guid: aa811282d7af8d643b72496ec14a21b5, type: 3}
+  MinExplosiveBarrels: 0
+  MaxExplosiveBarrels: 0
+  BarrelMinDistanceFromCenter: 12
+  BarrelMaxDistanceFromCenter: 65
+  ChallengeShrinePrefab: {fileID: 0}
+  ShrineMinDistanceFromCenter: 18
+  ShrineMaxDistanceFromCenter: 48
+  WebGrassDensityMultiplier: 0.4
+  BorderSkirtWidth: 48
+  BorderRockPrefabs:
+  - {fileID: 4345711857564930160, guid: d7105f753e85cb547ab734073eff4e4e, type: 3}
+  - {fileID: 696824717336129043, guid: cce0335f14b2dbc4581eeef2db4b179b, type: 3}
+  BorderTreePrefabs:
+  - {fileID: 1219997083256680209, guid: 785874c69579ee44989d3c01d4ecf1fd, type: 3}
+  - {fileID: 8492293625350572105, guid: 0b0f120f90173ab43a8a32d893bcd66b, type: 3}
+  BorderMountainPrefabs:
+  - {fileID: 3321956911558106206, guid: 04e2d7335e2955a429540df487ba18af, type: 3}
+  - {fileID: 3095584560480207029, guid: a3f4f6391f9581b44ae4811169004f5b, type: 3}
+  BorderInnerSpacing: 4.2
+  BorderTreeSpacing: 5
+  BorderMountainSpacing: 11.5

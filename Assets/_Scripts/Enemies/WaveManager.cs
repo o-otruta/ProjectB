@@ -113,6 +113,9 @@ namespace ProjectB.Enemies
         private bool tookDamageInCurrentWave = false;
         private int consecutiveNoDamageWaves = 0;
         private Coroutine leashCoroutine;
+        private RunLaunchContext launchContext;
+        private AttractModeConfig attractConfig;
+        public bool IsAttractMode => launchContext != null && launchContext.IsAttract;
 
         public void SetDensityCurveConfig(DensityCurveConfig cfg)
         {
@@ -163,7 +166,9 @@ namespace ProjectB.Enemies
             DensityCurveConfig densityCurveConfig = null,
             GroundFxSystem groundFx = null,
             HitFeelConfig hitFeel = null,
-            HitFeelOptions hitFeelOptions = null)
+            HitFeelOptions hitFeelOptions = null,
+            RunLaunchContext launchContext = null,
+            AttractModeConfig attractConfig = null)
         {
             this.heroHealth = heroHealth;
             this.groundFx = groundFx;
@@ -186,7 +191,9 @@ namespace ProjectB.Enemies
             if (cameraController != null) this.cameraController = cameraController;
             if (cameraConfig != null) this.cameraConfig = cameraConfig;
             if (densityCurveConfig != null) this.densityConfig = densityCurveConfig;
-            isFtueRun = saveManager != null && saveManager.IsFirstRun;
+            this.launchContext = launchContext;
+            this.attractConfig = attractConfig;
+            isFtueRun = !IsAttractMode && saveManager != null && saveManager.IsFirstRun;
         }
 
         public void SetCameraController(CameraController controller, CameraConfig config = null)
@@ -227,7 +234,12 @@ namespace ProjectB.Enemies
                 return;
             }
 
-            if (saveManager != null)
+            if (IsAttractMode)
+            {
+                isFtueRun = false;
+                currentWave = attractConfig != null ? Mathf.Max(1, attractConfig.attractWave) : 8;
+            }
+            else if (saveManager != null)
             {
                 isFtueRun = saveManager.IsFirstRun;
             }
@@ -247,9 +259,11 @@ namespace ProjectB.Enemies
             leashCoroutine = StartCoroutine(LeashCheckCoroutine());
 
             wavePhaseStarted = false;
-            waveStartDelayRemaining = waveConfig.waveDelay > 10f
-                ? waveConfig.waveDelay
-                : (densityConfig != null ? Mathf.Max(0f, densityConfig.initialStartDelay) : Mathf.Max(0f, waveConfig.waveDelay));
+            waveStartDelayRemaining = IsAttractMode
+                ? 0.05f
+                : (waveConfig.waveDelay > 10f
+                    ? waveConfig.waveDelay
+                    : (densityConfig != null ? Mathf.Max(0f, densityConfig.initialStartDelay) : Mathf.Max(0f, waveConfig.waveDelay)));
         }
 
         internal HashSet<EnemyBase>.Enumerator GetActiveEnemyEnumerator() => activeEnemies.GetEnumerator();
@@ -577,6 +591,12 @@ namespace ProjectB.Enemies
                 return;
             }
 
+            if (IsAttractMode)
+            {
+                wavePhaseElapsed += dt;
+                return;
+            }
+
             if (miniBossSpawnedForCurrentWave == false
                 && IsMiniBossWaveForWave(currentWave)
                 && CanSpawnMoreEnemies)
@@ -605,6 +625,12 @@ namespace ProjectB.Enemies
             bossSpawnedForCurrentWave = false;
             miniBossSpawnedForCurrentWave = false;
             activeBossEnemy = null;
+
+            if (IsAttractMode)
+            {
+                currentWaveIsBoss = false;
+                return;
+            }
 
             int waveNumber = currentWave;
             bool isFtueWave = waveConfig.IsFtueProtectedWave(waveNumber, isFtueRun);
@@ -1523,7 +1549,7 @@ namespace ProjectB.Enemies
             if (!tookDamageInCurrentWave)
             {
                 consecutiveNoDamageWaves++;
-                achievementManager?.OnNoDamageWaves(consecutiveNoDamageWaves);
+                if (!IsAttractMode) achievementManager?.OnNoDamageWaves(consecutiveNoDamageWaves);
             }
             tookDamageInCurrentWave = false;
 
@@ -1531,7 +1557,7 @@ namespace ProjectB.Enemies
             DevLog.Log($"[WaveManager] Wave {completedWave} completed!");
             // ReachWave-ачивки (с ограничениями забега) обрабатывает AchievementRunTracker по WaveCompletedEvent;
             // без шины событий (изолированные тесты) — прямой вызов без контекста.
-            if (eventBus == null) achievementManager?.OnWaveReached(currentWave);
+            if (eventBus == null && !IsAttractMode) achievementManager?.OnWaveReached(currentWave);
             eventBus?.Publish(new WaveCompletedEvent(completedWave, currentWave));
             BeginCurrentWavePhase();
         }
