@@ -172,10 +172,11 @@ namespace ProjectB.EditorScripts.UiKit
         {
             var catalog = AssetDatabase.LoadAssetAtPath<AudioCatalog>(AUDIO_CATALOG_PATH);
             if (catalog == null) return;
-            catalog.uiConfirmClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ui_confirm.wav");
-            catalog.uiErrorClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ui_error.wav");
-            catalog.ultReadyClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ult_ready.wav");
-            catalog.heroDeathClip = AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_hero_death.wav");
+            catalog.SetEntryClips(SfxType.UiConfirm, AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ui_confirm.wav"));
+            catalog.SetEntryClips(SfxType.UiError, AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ui_error.wav"));
+            catalog.SetEntryClips(SfxType.UltReady, AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_ult_ready.wav"));
+            catalog.SetEntryClips(SfxType.HeroDeath, AssetDatabase.LoadAssetAtPath<AudioClip>(UiKitGenerator.AUDIO_DIR + "/sfx_hero_death.wav"));
+            catalog.RebuildLookup();
             EditorUtility.SetDirty(catalog);
         }
 

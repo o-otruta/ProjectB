@@ -47,8 +47,11 @@ namespace ProjectB.Meta
         public string lastDailyClaimDate;  // ISO 8601, "2026-08-15"
 
         // --- Настройки ---
-        public float musicVolume = 1f;
-        public float sfxVolume = 1f;
+        public const float DEFAULT_MUSIC_VOLUME = 0.85f;
+        public const float DEFAULT_SFX_VOLUME = 0.85f;
+
+        public float musicVolume = DEFAULT_MUSIC_VOLUME;
+        public float sfxVolume = DEFAULT_SFX_VOLUME;
         public string languageCode = "";
         // Sprint 19.3: режим цифр урона (0 = Full, 1 = Compact, 2 = Off), по умолчанию Compact
         public int damageNumberMode = 1;

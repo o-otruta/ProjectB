@@ -394,8 +394,8 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(catalog);
 
             var sfxValues = System.Enum.GetValues(typeof(SfxType));
-            // 20 gameplay SFX + 3 UI sounds (Sprint 13) + HeroDeath stinger (Sprint 20.10e).
-            Assert.AreEqual(24, sfxValues.Length);
+            // 20 gameplay SFX + 3 UI sounds (Sprint 13) + HeroDeath (Sprint 20.10e) + EnemyDeathHeavy (Sprint 21.2).
+            Assert.AreEqual(25, sfxValues.Length);
             foreach (SfxType sfx in sfxValues)
             {
                 Assert.IsNotNull(catalog.GetSfxClip(sfx), $"Missing SFX clip for {sfx}");

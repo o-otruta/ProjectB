@@ -246,3 +246,90 @@ CrazyGames отклонили игру дважды (02.12 и 06.12.2026) с ш�
 
 **Открыто / заметки:**
 - В EN-описаниях синергий (`bastion_syn_aegis_phalanx`, `fortune_syn_solar_eclipse` и др.) внутри скобок встречаются внутренние ID способностей (`orbital_small_sword + GuardianShield`) — это исходный текст таблицы локализации, исправляется в **21.3**.
+
+### Итоги 21.2 — Звук: перестать «бить по ушам»
+**Что сделано:**
+- **21.2a (микширование в коде, WebGL-безопасно, 0 B GC):**
+  - В [AudioCatalog.cs](../../Assets/_Scripts/Data/AudioCatalog.cs) введена модель записей `SfxEntry` (массив вариантов клипов, категория `SfxCategory`: `Ui / Hit / Death / Pickup / Big / Hero`, громкость, разброс высоты, `minInterval`, `maxVoices`, приоритет, флаги `useDensityAttenuation` и `usePitchLadder`), `SfxCategoryConfig`, параметры кроссфейда музыки, затухания за краем экрана и attract-режима (`attractModeSfxMultiplier = 0` — боевые звуки в меню отключены по решению автора), а также новый тип `SfxType.EnemyDeathHeavy`.
+  - В [AudioManager.cs](../../Assets/_Scripts/Core/AudioManager.cs) пул расширен до 24 `AudioSource` без `PlayOneShot` (`Stop` → `clip/pitch/volume` → `Play`) поверх параллельного struct-массива `VoiceSlot[]` (0 B GC); добавлены выбор варианта без повтора через Xorshift32 PRNG, приглушение при плотности за окно 250 мс (`max(densityMinGain, 1 / sqrt(recentCount + 1))`), лимиты голосов (по типу, категории и общие) с вытеснением по приоритету/громкости/возрасту, лесенка XP-подбора (+1 полутон за подбор до +12, сброс через 0,6 с), кроссфейд музыки между двумя источниками за `0,75` с, режим `LegacyFlatMode` для честного A/B в Audition и `GameplaySfxMultiplier` для меню.
+  - В [VfxFeedbackManager.cs](../../Assets/_Scripts/Visuals/VfxFeedbackManager.cs) добавлено затухание мировых SFX за пределами вьюпорта (`ComputeWorldSfxScale`), маршрутизация смертей `Heavy / Elite / MiniBoss` в `EnemyDeathHeavy`, снят дубль `EnemyDeath` при взрывах бочек и пересчитаны масштабы громкости в местах вызова. Порог по умолчанию в [SaveData.cs](../../Assets/_Scripts/Meta/SaveData.cs), [SettingsPopupUI.cs](../../Assets/_Scripts/UI/SettingsPopupUI.cs) и [PauseMenuUI.cs](../../Assets/_Scripts/UI/PauseMenuUI.cs) обновлён на `0,85 / 0,85`.
+- **21.2b (новые CC0-звуки, Audition и импорт):**
+  - Загружены официальные CC0 1.0 паки Kenney (`impact-sounds`, `interface-sounds`, `rpg-audio`, `digital-audio`); воспроизводимый скрипт сборки — [build_sfx.py](../../ArtSources/Audio/build_sfx.py), полная атрибуция — [CREDITS.md](../../Assets/_Audio/CREDITS.md).
+  - Собраны 46 активных клипов в `Assets/_Audio/SFX/` (**«Воксельный скол (Voxel Crack)»** + **«Хруст-лопание (Voxel Shatter-Pop)»**); временные папки `_pack_a/`, `_death_a/`, `_death_c/` удалены по завершении выбора (рецепты альтернатив сохранены в [build_sfx.py](../../ArtSources/Audio/build_sfx.py) под `--with-alt`), 24 исходных клипа оставлены в `Assets/_Audio/SFX/_legacy/` для A/B-сравнения.
+  - По обратной связи автора доработаны 4 ключевых группы звуков: `sfx_hero_hit_01..03` — плотный удар по натянутой ткани (`impactSoft_heavy` + `cloth1..3` + `dropLeather`, вырез −5,5 дБ на 480 Гц); `sfx_xp_pickup_01..04` — единый капельный тембр (`drop_001..004.ogg`); удары по мобам `sfx_hit_01..06` / `sfx_crit_hit_01..04` — выбранный автором **«Воксельный скол»** с пред-эквалайзерным уплотнением (`drive = 2,5 / 2,2`, `1–5 кГц = 45–71%`, атака `3,0–5,4 мс`, `rms30 −17,5…−18,2 dBFS` при пике `−12,1 dBFS`); смерти врагов `sfx_enemy_death_01..04` / `sfx_enemy_death_heavy_01..04` — выбранное автором **«Хруст-лопание»** без саб-бубнежа (`<150 Гц = 0,1%`), согласованное с воксельным сколом.
+  - Добавлен редакторский инструмент [AudioCatalogSetupTool.cs](../../Assets/_Scripts/Editor/Audio/AudioCatalogSetupTool.cs) (`ProjectB/Audio/Rebuild AudioCatalog & Import Settings`) и окно [SfxAuditionWindow.cs](../../Assets/_Scripts/Editor/Audio/SfxAuditionWindow.cs) (`ProjectB/Audio/SFX Audition`): A/B переключатель (`Старые (_legacy)` / `Новые — Воксельный скол + Хруст-лопание (SFX)`), одиночное прослушивание, связка `▶ 2 удара → смерть` и 3-секундная боевая очередь через реальный `AudioManager` со счётчиком активных голосов и `GC.Alloc`.
+  - Для WebGL настроен импорт (`DecompressOnLoad + Vorbis quality = 1,0`, `44100 Hz`, `forceToMono = false`, `m_Normalize = false`, `preloadAudioData = true`), что устранило `FMOD_ERR_FILE_COULDNOTSEEK` на коротких клипах: **73 / 73** WAV-клипа загружены (`AudioDataLoadState.Loaded`).
+- **21.2c и 21.2d (замер микса и музыка):**
+  - Добавлены [AudioMixCapture.cs](../../Assets/_Scripts/Core/Debug/AudioMixCapture.cs) (`#if UNITY_EDITOR || DEVELOPMENT_BUILD`, zero-alloc WAV-захват в `OnAudioFilterRead`) и [AudioMixBenchmarkRunner.cs](../../Assets/_Scripts/Editor/Audio/AudioMixBenchmarkRunner.cs); финальные уровни каталога откалиброваны под чистый true-peak запас: `sfxBaseVolume = 1,00`, `musicBaseVolume = 0,96`, `densityMinGain = 0,38`, `Big = 1,05`, `Death = 1,05`, `Hit = 1,15`, `attractModeSfxMultiplier = 0`.
+  - Существующие `Assets/_Audio/Music/music_*.wav` оставлены без изменений по решению автора (обновлены только их WebGL-настройки импорта на `DecompressOnLoad + preloadAudioData = true` без изменения аудиоданных); список 9 проверенных кандидатов сохранён ниже для будущего выбора.
+
+**Таблица пиков и длительностей всех SFX «до / после»:**
+
+| `SfxType` | Было (`_legacy`): файл, мс / пик | Стало (активный «Воксельный скол»): варианты, мс / пик | Примечание |
+|---|---|---|---|
+| `UiClick` | `sfx_ui_click`, 55 мс / −7,00 dBFS | 1 шт., 42,0 мс / −9,50 dBFS | Kenney `click_003` |
+| `UiConfirm` | `sfx_ui_confirm`, 160 мс / −6,29 dBFS | 1 шт., 160,0 мс / −8,50 dBFS | Прибран пик + фейд |
+| `UiError` | `sfx_ui_error`, 200 мс / −12,35 dBFS | 1 шт., 200,0 мс / −11,00 dBFS | Приведён к целевому уровню UI |
+| `Hit` | `sfx_hit`, 90 мс / −2,58 dBFS | 6 шт. (`01..06`), 55–74 мс / −12,10 dBFS | Пик атаки 3,0–5,4 мс, `rms30 −17,5…−18,2 dBFS` |
+| `CritHit` | `sfx_crit_hit`, 220 мс / −1,41 dBFS | 4 шт. (`01..04`), 80–98 мс / −9,80 dBFS | +2,3 дБ к `Hit`, `rms30 −14,8…−15,6 dBFS` |
+| `EnemyDeath` | `sfx_enemy_death`, 170 мс / −4,10 dBFS | 4 шт. (`01..04`), 135–178 мс / −11,00 dBFS | **Хруст-лопание**, `<150 Гц = 0,1%` |
+| `EnemyDeathHeavy` | *(не было — шёл `EnemyDeath`)* | 4 шт. (`01..04`), 185–222 мс / −10,20 dBFS | **Хруст-лопание (тяж.)**: Heavy / Elite / MiniBoss |
+| `XpPickup` | `sfx_xp_pickup`, 110 мс / −5,85 dBFS | 4 шт. (`01..04`), 78–92 мс / −12,50 dBFS | Единый капельный тембр `drop_001..004` + лесенка |
+| `CoinPickup` | `sfx_coin_pickup`, 160 мс / −6,41 dBFS | 3 шт. (`01..03`), 95–110 мс / −11,50 dBFS | Мягкие тики |
+| `HeroHit` | `sfx_hero_hit`, 180 мс / −3,04 dBFS | 3 шт. (`01..03`), 125–157 мс / −7,50 dBFS | Переделан в удар по натянутой ткани |
+| `HeroDeath` | `sfx_hero_death`, 1300 мс / −2,69 dBFS | 1 шт., 1267,7 мс / −6,50 dBFS | Пик ограничен до −6,5 dBFS |
+| `LevelUp` | `sfx_level_up`, 520 мс / −5,13 dBFS | 1 шт., 520,0 мс / −6,50 dBFS | Пик ≤ −6,5 dBFS |
+| `BossSpawn` | `sfx_boss_spawn`, 680 мс / −7,81 dBFS | 1 шт., 656,5 мс / −6,50 dBFS | Выровнен под `Big` |
+| `BossDeath` | `sfx_boss_death`, 1150 мс / −1,41 dBFS | 1 шт., 1150,0 мс / −6,50 dBFS | Прибрано клиппирующее пиковое значение |
+| `Explosion` | `sfx_explosion`, 480 мс / −1,41 dBFS | 1 шт., 479,9 мс / −3,50 dBFS | Цель ≤ −3 dBFS (в игре с масштабом ниже) |
+| `LightningZap` | `sfx_lightning_zap`, 250 мс / −2,00 dBFS | 1 шт., 218,0 мс / −8,00 dBFS | Arc Crackle (BMacZero CC0), мягче на 6 дБ |
+| `IceShatter` | `sfx_ice_shatter`, 420 мс / −3,02 dBFS | 1 шт., 379,0 мс / −8,00 dBFS | Crystal Shards (bart + rubberduck CC0) |
+| `PoisonSplash` | `sfx_poison_splash`, 340 мс / −6,43 dBFS | 1 шт., 340,0 мс / −8,00 dBFS | Выровнен на −8,0 dBFS |
+| `ComboMilestone` | `sfx_combo_milestone`, 320 мс / −7,37 dBFS | 1 шт., 320,0 мс / −7,50 dBFS | Обрезана тишина / фейды |
+| `SecretPickup` | `sfx_secret_pickup`, 450 мс / −7,69 dBFS | 1 шт., 423,7 мс / −7,50 dBFS | Обрезана тишина / фейды |
+| `SynergyFanfare` | `sfx_synergy_fanfare`, 780 мс / −4,41 dBFS | 1 шт., 780,0 мс / −6,50 dBFS | Пик ≤ −6,5 dBFS |
+| `UltReady` | `sfx_ult_ready`, 420 мс / −6,74 dBFS | 1 шт., 420,0 мс / −7,50 dBFS | Пик −7,5 dBFS |
+| `ShieldUlt` | `sfx_shield_ult`, 420 мс / −4,61 dBFS | 1 шт., 407,0 мс / −6,50 dBFS | Обрезана тишина, пик −6,5 dBFS |
+| `ShrineStart` | `sfx_shrine_start`, 680 мс / −2,56 dBFS | 1 шт., 680,0 мс / −6,50 dBFS | Смягчён на ~4 дБ |
+| `ArrowWhoosh` | `sfx_arrow_whoosh`, 185 мс / −2,85 dBFS | 1 шт., 102,0 мс / −10,00 dBFS | Full Whoosh (artisticdude CC0, −7,15 дБ) |
+
+**Замеры микса «до / после» (`ffmpeg -af ebur128=peak=true`):**
+
+| Сценарий | До (`Integrated / LRA / TruePeak`) | После («Воксельный скол»: `Integrated / LRA / TruePeak`) | Комментарий |
+|---|---|---|---|
+| `music_only` (24,00 с) | `−28,9 LUFS` / `0,6 LU` / `−16,0 dBTP` | **`−23,2 LUFS`** / `0,6 LU` / **`−10,2 dBTP`** | На **`5,4 LU`** тише микса Lv20 (цель 4–6 LU) |
+| `w10_basic` (60,03 с, Knight без доп. абилок) | `−26,2 LUFS` / `7,5 LU` / `−3,9 dBTP` | **`−21,0 LUFS`** / `4,2 LU` / **`−4,5 dBTP`** | Чистые одиночные удары и смерти без клиппинга |
+| `w10_lv20` (60,03 с, Lv 20 билд) | `−14,7 LUFS` / `3,4 LU` / `+0,1 dBTP` (клиппинг) | **`−17,8 LUFS`** / `2,8 LU` / **`−2,1 dBTP`** | Попадание в цель `−16…−18 LUFS` и `≤ −1 dBTP` |
+
+**Тесты и `GC.Alloc`:**
+- EditMode на чистой `Boot.unity` после всех правок звука: **`692 / 692`** зелёных (`0` провалов, `0` пропусков).
+- Новый набор [AudioMixerAndFeelTests.cs](../../Assets/_Tests/EditMode/AudioMixerAndFeelTests.cs) (`9 / 9`): заполнены все 25 записей каталога, мульти-варианты и `AudioDataLoadState.Loaded` на всех клипах каталога, `attractModeSfxMultiplier = 0`, лимиты голосов и вытеснение по приоритету, `1 / sqrt(N)` затухание и восстановление, не-повтор вариантов, XP-лесенка +1…+12 и сброс через 0,6 с, кроссфейд музыки, attract-множитель (вкл./выкл.), затухание за краем экрана и **`0 B` аллокаций (`GC.GetAllocatedBytesForCurrentThread`)** за 132 боевых вызова + `Tick`.
+
+**Релизная WebGL-сборка (`Builds/WebGL_Sprint21_2`, профиль `Web`, `Development = false`):**
+- Компиляция и сборка завершились с **`0` ошибок**.
+- Итоговый размер папки билда: **`17,68 MiB` (`18 534 784 B`, 5 файлов; `Build/` = `17,67 MiB` = `18 530 474 B`)** — запас `2,32 MiB` до лимита CrazyGames для мобильной главной (`≤ 20 МБ`):
+  - `WebGL_Sprint21_2.data.br` — `11,249 MiB` (`11 794 949 B`)
+  - `WebGL_Sprint21_2.wasm.br` — `6,335 MiB` (`6 642 544 B`)
+  - `WebGL_Sprint21_2.framework.js.br` — `0,063 MiB` (`65 760 B`)
+  - `WebGL_Sprint21_2.loader.js` — `0,026 MiB` (`27 221 B`)
+  - `index.html` — `4 310 B`
+- По `packedAssets`: все **46** активных SFX занимают **`291,9 KiB` (`298 867 B`, `0,285 MiB`)** до сжатия Brotli, 3 трека музыки — `279,2 KiB` (`285 873 B`); файлы из `_legacy/` в билд не включаются (`0`). Рост суммарного размера по сравнению с отметкой `15,91 МБ` из Спринта 14.5 обусловлен ассетами Спринтов 16–20 (`Assets/_VoxelModels` `22,41 MiB`, `Assets/_UI` `16,39 MiB`, URP `9,32 MiB` до сжатия), вклад аудиоулучшений 21.2 — `< 0,29 MiB` (в пределах бюджета `≤ +1 МБ`).
+
+**Кандидаты музыки (проверены на OpenGameArt + `ffprobe`; до выбора автора `music_*.wav` в проекте не менялись):**
+
+| Роль | Название | Автор | Лицензия | Длина | Ссылка | Настроение / заметки по петле |
+|---|---|---|---|---:|---|---|
+| Menu | *First Light Particles – CC0 Atmospheric Piano/Ambient Track* | Yoiyami | CC0 1.0 | `131,8 с` | https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track | Мягкое ночное пианино и эмбиент, звёздная гармония |
+| Menu | *Yoiyami Core Theme – Deep Blue Ambient Piano* | Yoiyami | CC0 1.0 | `235,0 с` | https://opengameart.org/content/yoiyami-core-theme-%E2%80%93-deep-blue-ambient-piano | Глубокий ночной пианинный эмбиент для неторопливого меню |
+| Menu | *Tragic ambient main menu* | HaelDB | CC0 1.0 | `100,0 с` | https://opengameart.org/content/tragic-ambient-main-menu | Сдержанный тёмный атмосферный фон главного меню |
+| Gameplay | *Determined Pursuit (epic orchestra loop)* | Emma_MA | CC0 1.0 | `111,0 с` | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop | Напористые струнные, рожки и ударные; явная бесшовная петля |
+| Gameplay | *JRPG Pack 3 Evil (Ancient Evil Awakens)* | SubspaceAudio | CC0 1.0 | `92,9 с` | https://opengameart.org/content/jrpg-pack-3-evil | Тёмная ритмичная тема сражения в фэнтези-стиле |
+| Gameplay | *Going Deep* | Section 31 (S31) | CC0 1.0 | `99,6 с` | https://opengameart.org/content/going-deep | Мрачный плотный грув, не перекрывает средне-высокие хрусты |
+| Boss | *Boss Battle #2 [Symphonic Metal]* | nene | CC0 1.0 | `251,8 с` | https://opengameart.org/content/boss-battle-2-symphonic-metal | Симфо-метал; в ZIP есть отдельные intro и loop *(по заметке автора, имена файлов intro/loop внутри архива перепутаны)* |
+| Boss | *JRPG Epic Rock Battle Theme #1* | HydroGene | CC0 1.0 | `115,3 с` | https://opengameart.org/content/jrpg-epic-rock-battle-theme-1 | Энергичный рок-трек для босса (есть бесшовная петля и полная версия) |
+| Boss | *Dark souls type boss theme (Arcanos)* | ProjectHelmet | CC-BY 4.0 | `248,2 с` | https://opengameart.org/content/dark-souls-type-boss-theme | Мрачная эпическая тема босса; требует атрибуции в `CREDITS.md` и в настройках |
+
+**Приёмка 21.2 (закрыто):**
+- Все звуки приняты автором: **«Воксельный скол»** (`Hit`/`CritHit`), **«Хруст-лопание»** (`EnemyDeath`/`EnemyDeathHeavy`), тканевый `HeroHit`, капельный `XpPickup`; микс откалиброван (`−17,8 LUFS` / `−2,1 dBTP`, музыка тише на `5,4 LU`), EditMode **`692 / 692`** (`0 B GC`).
+- Временные папки прослушивания (`_pack_a/`, `_pack_c/`, `_death_a/`, `_death_c/`) удалены; `Assets/_Audio/SFX/_legacy/` оставлена по просьбе автора для A/B-сравнения (в билд не попадает).
+- Боевые SFX в attract-фоне меню отключены (`attractModeSfxMultiplier = 0`); текущая музыка (`music_*.wav`) оставлена без замены по решению автора (таблица кандидатов сохранена выше для замены позже по желанию).

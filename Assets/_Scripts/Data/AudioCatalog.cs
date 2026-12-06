@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace ProjectB.Data
@@ -27,7 +28,18 @@ namespace ProjectB.Data
         UiConfirm = 20,
         UiError = 21,
         UltReady = 22,
-        HeroDeath = 23
+        HeroDeath = 23,
+        EnemyDeathHeavy = 24
+    }
+
+    public enum SfxCategory
+    {
+        Ui = 0,
+        Hit = 1,
+        Death = 2,
+        Pickup = 3,
+        Big = 4,
+        Hero = 5
     }
 
     public enum MusicType
@@ -38,38 +50,36 @@ namespace ProjectB.Data
         Boss = 3
     }
 
+    [Serializable]
+    public class SfxCategoryConfig
+    {
+        public SfxCategory category;
+        [Range(0f, 1.5f)] public float volume = 1f;
+        [Range(1, 24)] public int maxVoices = 4;
+    }
+
+    [Serializable]
+    public class SfxEntry
+    {
+        public SfxType type;
+        public AudioClip[] clips;
+        public SfxCategory category = SfxCategory.Hit;
+        [Range(0f, 1.5f)] public float volume = 1f;
+        [Range(0.5f, 2f)] public float pitchMin = 0.94f;
+        [Range(0.5f, 2f)] public float pitchMax = 1.06f;
+        [Min(0f)] public float minInterval = 0.045f;
+        [Range(1, 24)] public int maxVoices = 4;
+        [Range(0, 100)] public int priority = 50;
+        public bool useDensityAttenuation = true;
+        public bool usePitchLadder = false;
+    }
+
     [CreateAssetMenu(fileName = "AudioCatalog", menuName = "ProjectB/Data/Audio Catalog")]
     public class AudioCatalog : ScriptableObject
     {
-        [Header("Sound Effects")]
-        public AudioClip hitClip;
-        public AudioClip enemyDeathClip;
-        public AudioClip xpPickupClip;
-        public AudioClip coinPickupClip;
-        public AudioClip levelUpClip;
-        public AudioClip heroHitClip;
-        public AudioClip shieldUltClip;
-        public AudioClip bossSpawnClip;
-        public AudioClip secretPickupClip;
-        public AudioClip uiClickClip;
-        public AudioClip explosionClip;
-        public AudioClip lightningZapClip;
-        public AudioClip critHitClip;
-        public AudioClip synergyFanfareClip;
-        public AudioClip poisonSplashClip;
-        public AudioClip arrowWhooshClip;
-        public AudioClip iceShatterClip;
-        public AudioClip bossDeathClip;
-        public AudioClip shrineStartClip;
-        public AudioClip comboMilestoneClip;
-
-        [Header("UI (Sprint 13)")]
-        public AudioClip uiConfirmClip;
-        public AudioClip uiErrorClip;
-        public AudioClip ultReadyClip;
-
-        [Header("Hero (Sprint 20.10e)")]
-        public AudioClip heroDeathClip;
+        [Header("Sound Effects (Data-Driven)")]
+        public SfxCategoryConfig[] categories;
+        public SfxEntry[] sfxEntries;
 
         [Header("Music")]
         public AudioClip menuMusicClip;
@@ -77,39 +87,171 @@ namespace ProjectB.Data
         public AudioClip bossMusicClip;
 
         [Header("Base Mix Levels")]
-        [Range(0f, 1f)] public float musicBaseVolume = 0.45f;
-        [Range(0f, 1f)] public float sfxBaseVolume = 0.85f;
+        [Range(0f, 1.5f)] public float musicBaseVolume = 0.75f;
+        [Range(0f, 1.5f)] public float sfxBaseVolume = 0.75f;
+        [Range(0f, 3f)] public float musicCrossfadeDuration = 0.75f;
+        [Range(0f, 1f)] public float attractModeSfxMultiplier = 0f;
+
+        [Header("Code Mixer & Limits")]
+        [Range(8, 48)] public int voicePoolSize = 24;
+        [Range(0.05f, 1f)] public float densityWindowSeconds = 0.25f;
+        [Range(0.05f, 1f)] public float densityMinGain = 0.25f;
+
+        [Header("XP Pitch Ladder")]
+        [Range(0, 24)] public int pitchLadderMaxSemitones = 12;
+        [Range(0.1f, 2f)] public float pitchLadderResetSeconds = 0.6f;
+
+        [Header("Offscreen Viewport Attenuation")]
+        [Range(0f, 0.25f)] public float offscreenInnerPadding = 0.04f;
+        [Range(0.05f, 0.5f)] public float offscreenOuterPadding = 0.20f;
+        [Range(0f, 1f)] public float offscreenMinVolume = 0.20f;
+
+        [NonSerialized] private SfxEntry[] entryByType;
+        [NonSerialized] private SfxCategoryConfig[] categoryByIndex;
+        [NonSerialized] private bool lookupBuilt;
+
+        private static readonly int SfxTypeCount = Enum.GetValues(typeof(SfxType)).Length;
+        private static readonly int SfxCategoryCount = Enum.GetValues(typeof(SfxCategory)).Length;
+
+        private void OnEnable()
+        {
+            lookupBuilt = false;
+        }
+
+        private void OnValidate()
+        {
+            RebuildLookup();
+        }
+
+        public void RebuildLookup()
+        {
+            if (entryByType == null || entryByType.Length != SfxTypeCount)
+            {
+                entryByType = new SfxEntry[SfxTypeCount];
+            }
+            else
+            {
+                Array.Clear(entryByType, 0, entryByType.Length);
+            }
+
+            if (sfxEntries != null)
+            {
+                for (int i = 0; i < sfxEntries.Length; i++)
+                {
+                    SfxEntry entry = sfxEntries[i];
+                    if (entry == null) continue;
+                    int idx = (int)entry.type;
+                    if (idx >= 0 && idx < entryByType.Length && entryByType[idx] == null)
+                    {
+                        entryByType[idx] = entry;
+                    }
+                }
+            }
+
+            if (categoryByIndex == null || categoryByIndex.Length != SfxCategoryCount)
+            {
+                categoryByIndex = new SfxCategoryConfig[SfxCategoryCount];
+            }
+            else
+            {
+                Array.Clear(categoryByIndex, 0, categoryByIndex.Length);
+            }
+
+            if (categories != null)
+            {
+                for (int i = 0; i < categories.Length; i++)
+                {
+                    SfxCategoryConfig cfg = categories[i];
+                    if (cfg == null) continue;
+                    int idx = (int)cfg.category;
+                    if (idx >= 0 && idx < categoryByIndex.Length && categoryByIndex[idx] == null)
+                    {
+                        categoryByIndex[idx] = cfg;
+                    }
+                }
+            }
+
+            for (int i = 0; i < categoryByIndex.Length; i++)
+            {
+                if (categoryByIndex[i] == null)
+                {
+                    categoryByIndex[i] = GetDefaultCategoryConfig((SfxCategory)i);
+                }
+            }
+
+            lookupBuilt = true;
+        }
+
+        private void EnsureLookup()
+        {
+            if (!lookupBuilt)
+            {
+                RebuildLookup();
+            }
+        }
+
+        public SfxEntry GetEntry(SfxType type)
+        {
+            EnsureLookup();
+            int idx = (int)type;
+            if (idx < 0 || idx >= entryByType.Length) return null;
+            SfxEntry entry = entryByType[idx];
+            if (entry == null && type == SfxType.UiConfirm)
+            {
+                entry = entryByType[(int)SfxType.UiClick];
+            }
+            return entry;
+        }
+
+        public SfxCategoryConfig GetCategoryConfig(SfxCategory category)
+        {
+            EnsureLookup();
+            int idx = (int)category;
+            if (idx < 0 || idx >= categoryByIndex.Length)
+            {
+                return GetDefaultCategoryConfig(category);
+            }
+            return categoryByIndex[idx] ?? GetDefaultCategoryConfig(category);
+        }
 
         public AudioClip GetSfxClip(SfxType type)
         {
-            return type switch
+            SfxEntry entry = GetEntry(type);
+            if (entry == null || entry.clips == null) return null;
+            for (int i = 0; i < entry.clips.Length; i++)
             {
-                SfxType.Hit => hitClip,
-                SfxType.EnemyDeath => enemyDeathClip,
-                SfxType.XpPickup => xpPickupClip,
-                SfxType.CoinPickup => coinPickupClip,
-                SfxType.LevelUp => levelUpClip,
-                SfxType.HeroHit => heroHitClip,
-                SfxType.ShieldUlt => shieldUltClip,
-                SfxType.BossSpawn => bossSpawnClip,
-                SfxType.SecretPickup => secretPickupClip,
-                SfxType.UiClick => uiClickClip,
-                SfxType.Explosion => explosionClip,
-                SfxType.LightningZap => lightningZapClip,
-                SfxType.CritHit => critHitClip,
-                SfxType.SynergyFanfare => synergyFanfareClip,
-                SfxType.PoisonSplash => poisonSplashClip,
-                SfxType.ArrowWhoosh => arrowWhooshClip,
-                SfxType.IceShatter => iceShatterClip,
-                SfxType.BossDeath => bossDeathClip,
-                SfxType.ShrineStart => shrineStartClip,
-                SfxType.ComboMilestone => comboMilestoneClip,
-                SfxType.UiConfirm => uiConfirmClip != null ? uiConfirmClip : uiClickClip,
-                SfxType.UiError => uiErrorClip,
-                SfxType.UltReady => ultReadyClip,
-                SfxType.HeroDeath => heroDeathClip,
-                _ => null
+                if (entry.clips[i] != null) return entry.clips[i];
+            }
+            return null;
+        }
+
+        public void SetEntryClips(SfxType type, params AudioClip[] clips)
+        {
+            if (sfxEntries == null)
+            {
+                sfxEntries = Array.Empty<SfxEntry>();
+            }
+
+            for (int i = 0; i < sfxEntries.Length; i++)
+            {
+                if (sfxEntries[i] != null && sfxEntries[i].type == type)
+                {
+                    sfxEntries[i].clips = clips;
+                    RebuildLookup();
+                    return;
+                }
+            }
+
+            var expanded = new SfxEntry[sfxEntries.Length + 1];
+            Array.Copy(sfxEntries, expanded, sfxEntries.Length);
+            expanded[sfxEntries.Length] = new SfxEntry
+            {
+                type = type,
+                clips = clips,
+                category = GetDefaultCategoryForType(type)
             };
+            sfxEntries = expanded;
+            RebuildLookup();
         }
 
         public AudioClip GetMusicClip(MusicType type)
@@ -120,6 +262,33 @@ namespace ProjectB.Data
                 MusicType.Gameplay => gameplayMusicClip,
                 MusicType.Boss => bossMusicClip,
                 _ => null
+            };
+        }
+
+        public static SfxCategory GetDefaultCategoryForType(SfxType type)
+        {
+            return type switch
+            {
+                SfxType.Hit or SfxType.CritHit or SfxType.ArrowWhoosh => SfxCategory.Hit,
+                SfxType.EnemyDeath or SfxType.EnemyDeathHeavy => SfxCategory.Death,
+                SfxType.XpPickup or SfxType.CoinPickup or SfxType.SecretPickup => SfxCategory.Pickup,
+                SfxType.HeroHit or SfxType.HeroDeath or SfxType.ShieldUlt or SfxType.UltReady => SfxCategory.Hero,
+                SfxType.UiClick or SfxType.UiConfirm or SfxType.UiError => SfxCategory.Ui,
+                _ => SfxCategory.Big
+            };
+        }
+
+        public static SfxCategoryConfig GetDefaultCategoryConfig(SfxCategory category)
+        {
+            return category switch
+            {
+                SfxCategory.Ui => new SfxCategoryConfig { category = category, volume = 0.85f, maxVoices = 3 },
+                SfxCategory.Hit => new SfxCategoryConfig { category = category, volume = 0.80f, maxVoices = 4 },
+                SfxCategory.Death => new SfxCategoryConfig { category = category, volume = 0.85f, maxVoices = 4 },
+                SfxCategory.Pickup => new SfxCategoryConfig { category = category, volume = 0.78f, maxVoices = 4 },
+                SfxCategory.Big => new SfxCategoryConfig { category = category, volume = 0.92f, maxVoices = 5 },
+                SfxCategory.Hero => new SfxCategoryConfig { category = category, volume = 1.00f, maxVoices = 4 },
+                _ => new SfxCategoryConfig { category = category, volume = 1f, maxVoices = 4 }
             };
         }
     }

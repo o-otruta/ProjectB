@@ -5,6 +5,7 @@ using TMPro;
 using VContainer;
 using ProjectB.Core;
 using ProjectB.Data;
+using ProjectB.Meta;
 using ProjectB.Visuals;
 
 namespace ProjectB.UI
@@ -116,8 +117,8 @@ namespace ProjectB.UI
         {
             if (popupPanel != null) popupPanel.SetActive(true);
 
-            float musicVol = audioManager != null ? audioManager.MusicVolume : 1f;
-            float sfxVol = audioManager != null ? audioManager.SfxVolume : 1f;
+            float musicVol = audioManager != null ? audioManager.MusicVolume : SaveData.DEFAULT_MUSIC_VOLUME;
+            float sfxVol = audioManager != null ? audioManager.SfxVolume : SaveData.DEFAULT_SFX_VOLUME;
 
             if (musicSlider != null) musicSlider.SetValueWithoutNotify(musicVol);
             if (sfxSlider != null) sfxSlider.SetValueWithoutNotify(sfxVol);
@@ -245,13 +246,13 @@ namespace ProjectB.UI
         private void OnMusicSliderChanged(float value)
         {
             audioManager?.SetMusicVolume(value, saveImmediately: false);
-            UpdateLabels(value, sfxSlider != null ? sfxSlider.value : 1f);
+            UpdateLabels(value, sfxSlider != null ? sfxSlider.value : SaveData.DEFAULT_SFX_VOLUME);
         }
 
         private void OnSfxSliderChanged(float value)
         {
             audioManager?.SetSfxVolume(value, saveImmediately: false);
-            UpdateLabels(musicSlider != null ? musicSlider.value : 1f, value);
+            UpdateLabels(musicSlider != null ? musicSlider.value : SaveData.DEFAULT_MUSIC_VOLUME, value);
         }
 
         private void UpdateLabels(float music, float sfx)
