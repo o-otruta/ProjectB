@@ -127,7 +127,7 @@ CrazyGames отклонили игру дважды (02.12 и 06.12.2026) с ш�
 | `ui.hero.hp_caption` | UK совпадает с EN — проверить, нужен ли перевод |
 
 **Сделать:**
-1. **Глоссарий** `Docs/Localization/glossary.md`: канонические термины EN / UK / RU для всех имён — герои, способности, пассивки, синергии, враги, боссы, валюты (Coins, Boss Shards), понятия (Wave, Constellation, Star, Overdrive, Synergy, Ultimate, Elite, Mini-boss, Reroll, Magnet, Crit, Cooldown). Плюс правила стиля:
+1. **Глоссарий** `Docs/Localization/glossary.md`: канонические термины EN / UK / RU для всех имён — герои, способности, пассивки, синергии, враги, боссы, валюты (Coins, Boss Shards), понятия (Wave, Constellation, Star, Overdrive, Synergy, Ultimate, Elite, Mini-boss, Reroll, Magnet, Crit, Cooldown). Из 21.6 добавить: Key Star (Ключова зірка / Ключевая звезда), round star (кругла зірка / круглая звезда), Banish (Вигнання / Изгнание), Execute (Добивання / Добивание), ветки Attack / Defense / Loot / Abilities / Synergies; Boss Shards в 21.6 переведены как «Осколки босів / Осколки боссов». Плюс правила стиля:
    - описания ачивок — в одном наклонении (EN — повелительное; UK / RU — повелительное на «вы» или инфинитив: выбрать одно и выдержать во всех таблицах);
    - числа: UK / RU — десятичная запятая, пробел перед единицей («3,5 с», «8 м»), проценты без пробела («+20%»);
    - кавычки «» в UK / RU; апостроф в UK — один символ везде (проверить, что глиф есть в шрифтах: `UiSymbols SDF` и запасные);
