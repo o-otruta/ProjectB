@@ -624,6 +624,7 @@ namespace ProjectB.EditorScripts.UiKit
         private static CurrencyLabel CreateCurrencyItem(Transform parent, string name, Sprite iconSprite, UiColor colorToken)
         {
             var go = Go(name, parent, typeof(Image), typeof(CurrencyLabel), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            Rt(go).sizeDelta = new Vector2(180f, 46f);
             var img = go.GetComponent<Image>();
             img.color = new Color(1f, 1f, 1f, 0f);
             img.raycastTarget = false;
@@ -636,7 +637,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             var le = go.GetComponent<LayoutElement>();
             le.preferredWidth = 180f;
-            le.preferredHeight = 48f;
+            le.preferredHeight = 46f;
 
             var iconGo = Go("Icon", go.transform, typeof(Image));
             Rt(iconGo).sizeDelta = new Vector2(42f, 42f);
@@ -667,7 +668,7 @@ namespace ProjectB.EditorScripts.UiKit
             var cardGo = Go("HeroCard", parent, typeof(Image), typeof(Outline), typeof(HeroSelectionUI));
             Presets(Rt(cardGo),
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 336f), new Vector2(984f, 268f)),
-                P(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-44f, 36f), new Vector2(580f, 276f)));
+                P(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-44f, 36f), new Vector2(680f, 276f)));
 
             var cardImg = cardGo.GetComponent<Image>();
             cardImg.sprite = Theme.cardSprite ?? Theme.panelSprite;
@@ -734,8 +735,8 @@ namespace ProjectB.EditorScripts.UiKit
             var goalRt = Rt(goalGo);
             goalRt.anchorMin = new Vector2(0f, 0f);
             goalRt.anchorMax = new Vector2(1f, 0.40f);
-            goalRt.offsetMin = new Vector2(20f, 14f);
-            goalRt.offsetMax = new Vector2(-20f, 0f);
+            goalRt.offsetMin = new Vector2(18f, 14f);
+            goalRt.offsetMax = new Vector2(-18f, 0f);
             var goalImg = goalGo.GetComponent<Image>();
             goalImg.color = new Color(1f, 1f, 1f, 0f);
 
@@ -762,7 +763,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             var bestGo = Go("BestValue", labelsRow.transform, typeof(TextMeshProUGUI), typeof(LayoutElement));
             var bestLe = bestGo.GetComponent<LayoutElement>();
-            bestLe.minWidth = 140f;
+            bestLe.minWidth = 188f;
             bestLe.flexibleWidth = 0f;
             var bestTmp = bestGo.GetComponent<TextMeshProUGUI>();
             bestTmp.text = "Best: 0 / 5";
@@ -798,7 +799,7 @@ namespace ProjectB.EditorScripts.UiKit
             var rewardLe = rewardGo.GetComponent<LayoutElement>();
             rewardLe.minWidth = 80f;
             rewardLe.preferredHeight = 36f;
-            rewardLe.flexibleWidth = 1f;
+            rewardLe.flexibleWidth = 0f;
             var rewardTmp = rewardGo.GetComponent<TextMeshProUGUI>();
             rewardTmp.text = "W5 → Unlock";
             rewardTmp.alignment = TextAlignmentOptions.MidlineRight;
@@ -1348,7 +1349,12 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static Sprite LoadFrameSprite(string frameName)
         {
-            return AssetDatabase.LoadAssetAtPath<Sprite>($"{UiKitGenerator.FRAMES_DIR}/{frameName}.png");
+            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{UiKitGenerator.FRAMES_DIR}/{frameName}.png");
+            if (sprite == null)
+            {
+                sprite = UiKitGenerator.GenerateSingleFrame(frameName);
+            }
+            return sprite;
         }
 
         private static GameObject FindRoot(Scene scene, string name)

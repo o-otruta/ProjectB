@@ -333,3 +333,59 @@ CrazyGames отклонили игру дважды (02.12 и 06.12.2026) с ш�
 - Все звуки приняты автором: **«Воксельный скол»** (`Hit`/`CritHit`), **«Хруст-лопание»** (`EnemyDeath`/`EnemyDeathHeavy`), тканевый `HeroHit`, капельный `XpPickup`; микс откалиброван (`−17,8 LUFS` / `−2,1 dBTP`, музыка тише на `5,4 LU`), EditMode **`692 / 692`** (`0 B GC`).
 - Временные папки прослушивания (`_pack_a/`, `_pack_c/`, `_death_a/`, `_death_c/`) удалены; `Assets/_Audio/SFX/_legacy/` оставлена по просьбе автора для A/B-сравнения (в билд не попадает).
 - Боевые SFX в attract-фоне меню отключены (`attractModeSfxMultiplier = 0`); текущая музыка (`music_*.wav`) оставлена без замены по решению автора (таблица кандидатов сохранена выше для замены позже по желанию).
+
+---
+
+### Итоги 21.4 — Главное меню для ПК-портала
+**Что сделано:**
+- **21.4a (раскладка варианта A, навигация и читаемость на малых разрешениях):**
+  - [MainMenu.unity](../../Assets/_Scenes/MainMenu.unity), [Sprint21MenuHubTool.cs](../../Assets/_Scripts/Editor/UiKit/Sprint21MenuHubTool.cs) и [MainMenuUI.cs](../../Assets/_Scripts/UI/MainMenuUI.cs) переведены на портальный хаб поверх фона без старых `BottomTabUI` / `TabBarUI` / `MenuHeroRotator` / `MenuPreviewFraming`.
+  - **Ландшафт:** слева текстовый логотип `STARLIT HORDE`, крупная жёлтая `PLAY`, вторичные `Upgrades` (с зелёной пилюлей `can buy`) и `Constellation` (с числовым бейджем доступных звёзд), ниже ряд квадратных иконок `Abilities / Achievements / Daily / Settings` с hover-подсказками ([MenuHoverTooltip.cs](../../Assets/_Scripts/UI/MenuHoverTooltip.cs)). Справа вверху — `CurrencyPill` (`Coins` + `Boss Shards`), справа внизу — карточка героя (`HeroSelectionUI` + `PlayGoalCardUI`) со стрелками ‹ › и прогрессом следующей награды.
+  - **Портрет (общий):** сверху `CurrencyPill` и ряд иконок, ниже логотип, центр открыт под живой бой, снизу карточка героя, ряд `Upgrades / Constellation` и во всю ширину `PLAY`.
+  - **Страницы поверх затемнённого фона:** `Upgrades`, `Constellation`, `Abilities`, `Achievements` открываются оверлеем с кнопкой `Back` в левом верхнем углу; сетка `Upgrades` в ландшафте — 2 колонки (`1` в портрете, `3` на `21:9`), `Daily` и `Settings` — попапы без остановки `Time.timeScale` для фона. Добавлена поддержка клавиатуры/геймпада (`Enter / Space` — `PLAY`, `Esc` — назад/закрыть, `Tab` / `Shift+Tab` — цикл фокуса с рамкой `ThemedButton`, `← / → / A / D` — смена героя).
+  - **FTUE меню** ([MenuFtueFlow.cs](../../Assets/_Scripts/UI/MenuFtueFlow.cs), [FtueSpotlight.cs](../../Assets/_Scripts/UI/FtueSpotlight.cs)) перенацелен на новые кнопки хаба и оверлейную кнопку `Back`, не отображается поверх посторонних страниц.
+  - **Финальная полировка в `Sprint21MenuHubTool.cs` и `UiKitGenerator`:** сгенерированы спрайты градиентных подложек `Assets/_UI/Kit/Frames/kit_grad_{left,top,bottom}.png` (`Sprite`, `Clamp`, `Bilinear`, упакованы в `UiKit.spriteatlasv2`) для плавного затухания `ScrimLeft` / `ScrimTop` / `ScrimBottom`; в `CreateCurrencyItem` задан явный `sizeDelta = (180, 46)` (`CoinsPill`/`ShardsPill` больше не выходят за пределы `CurrencyPill` в портрете); ширина `HeroCard` в ландшафте увеличена `580 → 680`, `BestValue.minWidth` поднят `140 → 188`, `Reward.flexibleWidth = 0` в `RewardRow` — `Wave 14 / 20` и `Reward at wave 20: Mage` не усекаются, а иконка награды в портрете стоит вплотную к тексту награды.
+- **21.4b (живой бой на фоне — attract mode):**
+  - Введены [RunLaunchContext.cs](../../Assets/_Scripts/Core/RunLaunchContext.cs) (`RunLaunchMode.Normal / Attract`), [AttractModeConfig.cs](../../Assets/_Scripts/Data/AttractModeConfig.cs) (`Resources/AttractModeConfig.asset`), `AttractArenaConfig.asset`, релизный пилот [AttractPilot.cs](../../Assets/_Scripts/Core/Attract/AttractPilot.cs) на общем ядре [CombatSteeringCore.cs](../../Assets/_Scripts/Core/CombatSteeringCore.cs), [AttractSessionController.cs](../../Assets/_Scripts/Core/Attract/AttractSessionController.cs) и [MenuAttractHost.cs](../../Assets/_Scripts/UI/MenuAttractHost.cs).
+  - `Gameplay.unity` грузится аддитивно в режиме `Attract` без `MetaRunRewardsHandler`, `AchievementRunTracker`, `RunTelemetry`, чекпоинта `runInProgress`, HUD-канваса, ввода игрока, gameplay-FTUE и смерти героя; боевые SFX приглушены (`attractModeSfxMultiplier = 0`), активен один `AudioListener` и один `EventSystem`.
+  - Переключение героя на карточке сразу меняет героя в текущем attract-бою; в [SettingsPopupUI.cs](../../Assets/_Scripts/UI/SettingsPopupUI.cs) добавлена строка `Menu Background: Live / Static` ([MenuBackgroundSettings.cs](../../Assets/_Scripts/Meta/MenuBackgroundSettings.cs)), а на слабых устройствах (`Mobile Low` или средний кадр > порога) включается статичный пререндеренный фон `Assets/_UI/MenuStaticBackdrop.png`. Первый запуск игрока по-прежнему ведёт сразу в `Gameplay` через [BootRouter.cs](../../Assets/_Scripts/Core/BootRouter.cs).
+
+**Таблица минимальных размеров текста и кнопок (ландшафт `1920×1080`, DPR 1):**
+
+| Элемент (`HubRoot` и префабы) | Ед. канваса | При `800×450` (`×0,4167`) | При `907×510` (`×0,4722`) | Цель |
+|---|---:|---:|---:|---|
+| Основной текст хаба (`HeroCard/SummaryText`, мин.) | `34` | **`14,17 px`** | **`16,06 px`** | `≥ 14 px` |
+| Подписи / бейджи хаба (`CanBuyPill/Text`, `GoalCard`, бейджи) | `30` | **`12,50 px`** | **`14,17 px`** | `≥ 12 px` |
+| Кнопки хаба (`PrevHeroButton` / `NextHeroButton` `96×96`, иконки `98×98`) | `96` | **`40,00 px`** | **`45,33 px`** | `≥ 40 px` |
+| Префабы `UpgradeItem` / `AbilityCollectionItem` / `AchievementItem` (осн. / подпись) | `34 / 30` | **`14,17 / 12,50 px`** | **`16,06 / 14,17 px`** | `≥ 14 / ≥ 12 px` |
+
+**Тесты (на чистой `Boot.unity`, после всех правок):**
+- **EditMode:** **`694 / 694`** зелёных (`0` провалов, `0` пропусков), включая [AttractModeAndMenuHubTests.cs](../../Assets/_Tests/EditMode/AttractModeAndMenuHubTests.cs) (`4 / 4`: минимальные px при `800×450` и `907×510`, отсутствие перекрытий в Landscape/Portrait, изоляция FTUE-указателя, `RunLaunchContext` и `MenuBackgroundSettings`).
+- **PlayMode (`AttractModePlayModeTests`, `3 / 3`):**
+  1. `AttractMode_60sSimulatedFight_ZeroSaveOrMetaLeak_AndSingleAudioAndEventSystem` — 60 с симуляции боя: `SaveData` JSON побайтно идентичен, `runInProgress == false`, `MusicType.Menu`, `1` `AudioListener`, `1` `EventSystem`.
+  2. `AttractMode_LiveHeroSwitch_And_StaticLiveToggle_WorkCleanly` — живая смена героя в attract и переключение `Live ↔ Static` без дублей.
+  3. `AttractMode_ThreeCycleMenuGameplayMenu_NoDuplicateListenersOrRunawayObjects` — 3 полных цикла `PLAY → Gameplay → MainMenu`: число объектов **`1257 → 1269 → 1265`**, управляемая память **`807,25 → 808,41 MiB`**, без утечек слушателей.
+
+**Релизная WebGL-сборка (`Builds/WebGL_Sprint21_4`, профиль `Web`, `development-build: false`):**
+- Компиляция и сборка завершились с **`0` ошибок** (`327,2 с`).
+- Итоговый размер папки билда: **`17,80 MiB` (`18 666 953 B`, 5 файлов; `+0,12 MiB` относительно базы `17,68 MiB` из 21.2)** — запас **`2,20 MiB`** до лимита `≤ 20 MiB`:
+  - `WebGL_Sprint21_4.data.br` — `11,356 MiB` (`11 907 610 B`)
+  - `WebGL_Sprint21_4.wasm.br` — `6,353 MiB` (`6 662 052 B`)
+  - `WebGL_Sprint21_4.framework.js.br` — `0,063 MiB` (`65 760 B`)
+  - `WebGL_Sprint21_4.loader.js` — `0,026 MiB` (`27 221 B`)
+  - `index.html` — `4 310 B`
+
+**Проверка WebGL в браузере (`907×510`, DPR 1, локальный Brotli HTTP-сервер):**
+- **Ошибки:** `0` uncaught page errors / unhandled rejections; `0` консольных ошибок после перезагрузки во всех сценариях главного меню *(до перезагрузки на первом выходе из стартового забега Emscripten `FS.syncfs` выдал 2 служебных предупреждения `warning: N FS.syncfs operations in flight at once`)*.
+- **Время входа в меню** (перезагрузка при `totalRuns >= 1`, `BootRouter → MainMenu`): **`5629,2 мс`** до скрытия `#unity-loading-bar` (`8629,3 мс` с 3-секундным прогревом attract-толпы).
+- **Время кадра в меню с живым боем** (`180` `requestAnimationFrame` сэмплов, `907×510` DPR 1): **`min = 8,20 мс`**, **`p50 = 8,30 мс` (`120,48 FPS`)**, **`p95 = 8,40 мс` (`119,05 FPS`)**, `max = 8,50 мс` — с большим запасом в цели **`p95 ≤ 16,6 мс`**.
+- **Интерактив:** смена героя (`KNIGHT ↔ MAGE`), страница `Upgrades` (2 колонки + `Back`), `Settings` с переключением `Menu Background: Live → Static → Live` — без ошибок, анимация боя подтверждена.
+
+**Кадры и видео приёмки (`Screenshots/Sprint21/21_4/`, 18 шт., + видео):**
+- Editor Game View (Landscape): [hub_800x450.png](../../Screenshots/Sprint21/21_4/hub_800x450.png), [hub_907x510.png](../../Screenshots/Sprint21/21_4/hub_907x510.png), [hub_1280x720.png](../../Screenshots/Sprint21/21_4/hub_1280x720.png), [hub_1920x1080.png](../../Screenshots/Sprint21/21_4/hub_1920x1080.png), [hub_2560x1080.png](../../Screenshots/Sprint21/21_4/hub_2560x1080.png), [upgrades_907x510.png](../../Screenshots/Sprint21/21_4/upgrades_907x510.png), [constellation_907x510.png](../../Screenshots/Sprint21/21_4/constellation_907x510.png), [abilities_907x510.png](../../Screenshots/Sprint21/21_4/abilities_907x510.png), [achievements_907x510.png](../../Screenshots/Sprint21/21_4/achievements_907x510.png), [daily_907x510.png](../../Screenshots/Sprint21/21_4/daily_907x510.png), [settings_907x510.png](../../Screenshots/Sprint21/21_4/settings_907x510.png).
+- Editor Game View (Portrait): [hub_portrait_1080x1920.png](../../Screenshots/Sprint21/21_4/hub_portrait_1080x1920.png), [hub_portrait_1080x2340.png](../../Screenshots/Sprint21/21_4/hub_portrait_1080x2340.png), [upgrades_portrait_1080x1920.png](../../Screenshots/Sprint21/21_4/upgrades_portrait_1080x1920.png), [constellation_portrait_1080x1920.png](../../Screenshots/Sprint21/21_4/constellation_portrait_1080x1920.png).
+- WebGL в браузере (`907×510`, DPR 1): [webgl_hub_907x510.png](../../Screenshots/Sprint21/21_4/webgl_hub_907x510.png), [webgl_upgrades_907x510.png](../../Screenshots/Sprint21/21_4/webgl_upgrades_907x510.png), [webgl_settings_907x510.png](../../Screenshots/Sprint21/21_4/webgl_settings_907x510.png).
+- Видео-демо (локальный файл в `.gitignore`): `Recordings/Sprint21/21_4_menu_demo.mp4` (`1280×720`, `30 fps`, `539` кадров, **`17,97 с`**, `5,71 MiB` / `5 992 139 B` — живой бой в хабе, наведение на кнопки, смена героя `KNIGHT → MAGE`, `Upgrades`, `Constellation`, клик `PLAY` в забег).
+
+**Открыто / заметки (на 21.5):**
+- При активном FTUE-пузыре («Upgrade your hero!») и открытом окне `Settings` на `907×510` пузырь `FtueUpgradesHint` отрисовывается поверх `SettingsPopup`, а сегментированные пилюли в `SettingsPopup` (`EN/UA/RU`, `Full/Compact/Off`) выглядят чуть зажатыми по высоте после добавления строки `Menu Background` — стоит поправить в приёмке `21.5`.
