@@ -349,7 +349,7 @@ namespace ProjectB.EditorScripts.UiKit
             Button settingsBtn = BuildSquareIconButton(iconRowGo.transform, "SettingsButton", Theme.iconGear,
                 tintIcon: true, 44f, "ui.menu.settings", "Settings", out BadgeUI _unused2);
 
-            // 6. CurrencyPill (Top-Right Landscape pill / Top-Left Portrait frameless readout)
+            // 6. CurrencyPill (frameless readout: top-right in Landscape, top-left in Portrait)
             (CurrencyLabel coinsLbl, CurrencyLabel shardsLbl) = BuildCurrencyPill(hubGo.transform);
 
             // 7. Compact HeroCard (HeroSelectionUI + PlayGoalCardUI using UiSprite.Card + UiToySurface.mat)
@@ -648,15 +648,11 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static (CurrencyLabel coins, CurrencyLabel shards) BuildCurrencyPill(Transform parent)
         {
-            var pillGo = Go("CurrencyPill", parent, typeof(Image), typeof(AdaptiveLayoutGroup), typeof(ContentSizeFitter), typeof(HubButtonVisual));
+            // Frameless currency readout (see CreateCurrencyItem): no plate behind it in either orientation.
+            var pillGo = Go("CurrencyPill", parent, typeof(AdaptiveLayoutGroup), typeof(ContentSizeFitter));
             Presets(Rt(pillGo),
                 P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -24f), new Vector2(260f, 108f)),
                 P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-48f, -36f), new Vector2(340f, 76f)));
-
-            var img = pillGo.GetComponent<Image>();
-            img.sprite = Theme.pillSprite;
-            img.type = Image.Type.Sliced;
-            img.raycastTarget = false;
 
             var csf = pillGo.GetComponent<ContentSizeFitter>();
             csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -677,29 +673,47 @@ namespace ProjectB.EditorScripts.UiKit
             alg.SetSettings(LayoutMode.Landscape, new StackModeSettings
             {
                 axis = LayoutAxis.Horizontal,
-                spacing = 26f,
-                childAlignment = TextAnchor.MiddleCenter
+                spacing = CURRENCY_ITEM_SPACING,
+                childAlignment = TextAnchor.MiddleRight
             });
-
-            pillGo.GetComponent<HubButtonVisual>().EditorConfigure(
-                img,
-                HubButtonVisual.VisualMode.FramelessInPortrait,
-                UiColor.SurfaceSunken,
-                UiSprite.Pill,
-                targetAlpha: 0.94f);
 
             CurrencyLabel coins = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
             CurrencyLabel shards = CreateCurrencyItem(pillGo.transform, "ShardsPill", Theme.iconShard, CurrencyType.Shards);
             return (coins, shards);
         }
 
+        /// <summary>Gap between currency items (coins / shards) in every readout.</summary>
+        private const float CURRENCY_ITEM_SPACING = 26f;
+        /// <summary>Amount text size of every currency readout, canvas units.</summary>
+        private const float CURRENCY_AMOUNT_SIZE = 36f;
+
+        /// <summary>Horizontal frameless container for <see cref="CreateCurrencyItem"/>s (page headers).</summary>
+        private static GameObject CreateCurrencyReadout(Transform parent, string name)
+        {
+            var go = Go(name, parent, typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            var hl = go.GetComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(0, 0, 0, 0);
+            hl.spacing = CURRENCY_ITEM_SPACING;
+            hl.childAlignment = TextAnchor.MiddleRight;
+            hl.childControlWidth = true;
+            hl.childControlHeight = true;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
+
+            var csf = go.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+            return go;
+        }
+
+        /// <summary>
+        /// One currency item (icon + amount) of the shared frameless readout used on the hub, Upgrades and Constellation:
+        /// no pill or plate behind it — the amount uses the Number style (hard drop shadow) like the HUD counters.
+        /// </summary>
         private static CurrencyLabel CreateCurrencyItem(Transform parent, string name, Sprite iconSprite, CurrencyType currencyType)
         {
-            var go = Go(name, parent, typeof(Image), typeof(CurrencyLabel), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            var go = Go(name, parent, typeof(CurrencyLabel), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             Rt(go).sizeDelta = new Vector2(140f, 44f);
-            var img = go.GetComponent<Image>();
-            img.color = new Color(1f, 1f, 1f, 0f);
-            img.raycastTarget = false;
 
             var hl = go.GetComponent<HorizontalLayoutGroup>();
             hl.spacing = 10f;
@@ -736,8 +750,9 @@ namespace ProjectB.EditorScripts.UiKit
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.overflowMode = TextOverflowModes.Overflow;
             tmp.raycastTarget = false;
-            tmp.fontSize = 36f;
-            amtGo.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 36f / Theme.buttonSize, setSize: true, heavyFlat: true);
+            tmp.fontSize = CURRENCY_AMOUNT_SIZE;
+            // Number style: Russo One + hard drop shadow, readable over the live arena without a plate.
+            amtGo.GetComponent<ThemedText>().Configure(UiTextStyle.Number, CURRENCY_AMOUNT_SIZE / Theme.numberSize, setSize: true);
             amtGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextPrimary);
 
             var cl = go.GetComponent<CurrencyLabel>();
@@ -1057,30 +1072,14 @@ namespace ProjectB.EditorScripts.UiKit
                 shardsText.gameObject.SetActive(false);
             }
 
-            // Sleek top-right live currency readout inside Constellation header
-            var pillGo = Go("ConstellationCurrencyPill", header, typeof(Image), typeof(ThemedGraphic), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            // Top-right live currency readout inside Constellation header (shared frameless readout).
+            var pillGo = CreateCurrencyReadout(header, "ConstellationCurrencyPill");
             var pillRt = Rt(pillGo);
             pillRt.anchorMin = new Vector2(1f, 0.5f);
             pillRt.anchorMax = new Vector2(1f, 0.5f);
             pillRt.pivot = new Vector2(1f, 0.5f);
             pillRt.anchoredPosition = new Vector2(-28f, 0f);
             pillRt.sizeDelta = new Vector2(300f, 74f);
-
-            pillGo.GetComponent<Image>().raycastTarget = false;
-            pillGo.GetComponent<ThemedGraphic>().Configure(UiColor.SurfaceSunken, 0.94f, UiSprite.Pill);
-
-            var hl = pillGo.GetComponent<HorizontalLayoutGroup>();
-            hl.padding = new RectOffset(22, 24, 6, 14);
-            hl.spacing = 24f;
-            hl.childAlignment = TextAnchor.MiddleCenter;
-            hl.childControlWidth = true;
-            hl.childControlHeight = true;
-            hl.childForceExpandWidth = false;
-            hl.childForceExpandHeight = false;
-
-            var csf = pillGo.GetComponent<ContentSizeFitter>();
-            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
             CurrencyLabel cCoins = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
             CurrencyLabel cShards = CreateCurrencyItem(pillGo.transform, "ShardsPill", Theme.iconShard, CurrencyType.Shards);
@@ -1149,25 +1148,9 @@ namespace ProjectB.EditorScripts.UiKit
             }
 
             // Add live coin pill to top-right of Upgrades header.
-            var pillGo = Go("UpgradesCoinsPill", upgrades, typeof(Image), typeof(ThemedGraphic), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            var pillGo = CreateCurrencyReadout(upgrades, "UpgradesCoinsPill");
             var pPreset = P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -24f), new Vector2(200f, 80f));
             Presets(Rt(pillGo), pPreset, pPreset);
-
-            pillGo.GetComponent<Image>().raycastTarget = false;
-            pillGo.GetComponent<ThemedGraphic>().Configure(UiColor.SurfaceSunken, 0.94f, UiSprite.Pill);
-
-            var hl = pillGo.GetComponent<HorizontalLayoutGroup>();
-            hl.padding = new RectOffset(22, 24, 8, 16);
-            hl.spacing = 10f;
-            hl.childAlignment = TextAnchor.MiddleCenter;
-            hl.childControlWidth = true;
-            hl.childControlHeight = true;
-            hl.childForceExpandWidth = false;
-            hl.childForceExpandHeight = false;
-
-            var csf = pillGo.GetComponent<ContentSizeFitter>();
-            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
             CurrencyLabel coinsLabel = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
 

@@ -435,7 +435,7 @@ namespace ProjectB.Visuals
                     tmp.textWrappingMode = TextWrappingModes.NoWrap;
                     tmp.raycastTarget = false;
 
-                    // Sprint 13: shared "Number" preset (thick outline) from UiTheme — one material for every
+                    // Sprint 13: shared "Number" preset (hard drop shadow) from UiTheme — one material for every
                     // damage number instead of a per-text outline instance, so they batch.
                     ProjectB.UI.UiTheme theme = ProjectB.UI.UiTheme.Current;
                     if (theme.displayFont != null && theme.numberMaterial != null)

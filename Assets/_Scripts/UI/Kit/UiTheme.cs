@@ -40,7 +40,7 @@ namespace ProjectB.UI
     /// <summary>
     /// Typographic scale (sizes at the 1080×1920 reference resolution). Weights: Display / H1 / Number — Russo One with
     /// the Title / Number presets; H2 and Button — Rubik Bold; Body / Caption / Micro — Rubik Medium. Material weights
-    /// (dilate, outline, shadow) live in one place — <c>UiFontBuilder.TextWeightSpec</c>.
+    /// (dilate, shadow; no outlines) live in one place — <c>UiFontBuilder.TextWeightSpec</c>.
     /// </summary>
     public enum UiTextStyle
     {
@@ -100,6 +100,29 @@ namespace ProjectB.UI
     {
         public UiColor face;
         public UiColor label;
+    }
+
+    /// <summary>
+    /// Size token of a <see cref="ThemedButton"/>: height + label size from <see cref="UiTheme"/>. Buttons in one stack or
+    /// row share one token, so they never drift apart. <see cref="Custom"/> keeps the hand-set size (hub tiles, icons).
+    /// </summary>
+    public enum UiButtonSize
+    {
+        Custom = 0,
+        Small = 1,
+        Medium = 2,
+        Large = 3
+    }
+
+    [Serializable]
+    public struct ButtonSizeSpec
+    {
+        [Tooltip("Button height, canvas units (reference short side 1080).")]
+        public float height;
+        [Tooltip("Label font size, canvas units.")]
+        public float labelSize;
+        [Tooltip("Icon size next to the label, canvas units.")]
+        public float iconSize;
     }
 
     /// <summary>
@@ -170,6 +193,14 @@ namespace ProjectB.UI
         public Color pressedTint = new Color(0.82f, 0.82f, 0.86f, 1f);
         [Tooltip("Keyboard / gamepad focus ring (shown only for :focus-visible, never on mouse hover).")]
         public Color focusRing = new Color(1f, 1f, 1f, 0.7f);
+
+        [Header("Button sizes (UiButtonSize tokens)")]
+        [Tooltip("Segmented toggles, Back, compact dialog actions.")]
+        public ButtonSizeSpec buttonSmall = new ButtonSizeSpec { height = 96f, labelSize = 32f, iconSize = 40f };
+        [Tooltip("Dialog actions (confirm / cancel), secondary rows.")]
+        public ButtonSizeSpec buttonMedium = new ButtonSizeSpec { height = 112f, labelSize = 36f, iconSize = 46f };
+        [Tooltip("Main modal stacks (Pause: Resume / Settings / Quit).")]
+        public ButtonSizeSpec buttonLarge = new ButtonSizeSpec { height = 136f, labelSize = 40f, iconSize = 52f };
 
         [Header("Typography (reference 1080×1920)")]
         public TMP_FontAsset displayFont;
@@ -376,6 +407,18 @@ namespace ProjectB.UI
             }
         }
 
+        /// <summary>Height / label / icon size of a button size token (<see cref="UiButtonSize.Custom"/> → height 0).</summary>
+        public ButtonSizeSpec GetButtonSize(UiButtonSize size)
+        {
+            switch (size)
+            {
+                case UiButtonSize.Small: return buttonSmall;
+                case UiButtonSize.Medium: return buttonMedium;
+                case UiButtonSize.Large: return buttonLarge;
+                default: return default;
+            }
+        }
+
         /// <summary>
         /// Shared hover / press / disabled tints for every <see cref="UnityEngine.UI.Selectable"/> (ThemedButton and raw
         /// buttons alike). Selection never tints the face: keyboard focus is shown by the focus ring only.
@@ -423,7 +466,7 @@ namespace ProjectB.UI
             }
         }
 
-        /// <summary>Material preset: Title (outline + underlay), Number (thick outline), CardTitle (heavy bold + outline), Button (heavy flat), or Body (plain).</summary>
+        /// <summary>Material preset: Title / Number (hard drop shadow, no outline), CardTitle (soft shadow), Button (heavy flat), or Body (plain). Weights — <c>UiFontBuilder.TextWeightSpec</c>.</summary>
         public Material GetMaterial(UiTextStyle style)
         {
             switch (style)

@@ -51,23 +51,24 @@ namespace ProjectB.EditorScripts.UiKit
         /// Single source of truth for text WEIGHT across the whole UI (like <c>UiKitGenerator.ButtonKitSpec</c> for button
         /// shapes). Edit here and run <c>ProjectB/UI/Rebuild Text Materials</c> (no atlas rebake) — every text using a
         /// <see cref="ProjectB.UI.UiTextStyle"/> picks it up. Fonts per style are mapped in <c>UiTheme.GetFont</c>.
-        /// Rule of thumb: outlines only where text sits over the live arena (logo, titles, HUD numbers); text on panels
-        /// and buttons is flat.
+        /// Rule of thumb: no outlines anywhere — an SDF outline goes mushy at the 9–15 px sizes of a small Web iframe.
+        /// Text over the live arena (logo, titles, HUD numbers, currency) gets a hard drop shadow (zero softness) instead;
+        /// text on panels and buttons is flat.
         /// </summary>
         public static class TextWeightSpec
         {
-            /// <summary>Russo One — Display / H1: logo and screen titles, readable over the live arena.</summary>
+            /// <summary>Russo One — Display / H1: logo and screen titles, readable over the live arena via a hard drop shadow.</summary>
             public static readonly TextMaterialSpec Title = new TextMaterialSpec
             {
-                dilate = 0.04f, outline = 0.2f, shadow = true,
-                shadowOffsetY = -0.9f, shadowSoftness = 0.15f, shadowDilate = 0.2f, shadowAlpha = 0.85f
+                dilate = 0.02f, outline = 0f, shadow = true,
+                shadowOffsetY = -0.9f, shadowSoftness = 0f, shadowDilate = 0.1f, shadowAlpha = 0.9f
             };
 
             /// <summary>Russo One — Number: currency readouts and HUD counters (on buttons they render flat).</summary>
             public static readonly TextMaterialSpec Number = new TextMaterialSpec
             {
-                dilate = 0.02f, outline = 0.2f, shadow = true,
-                shadowOffsetY = -0.8f, shadowSoftness = 0.15f, shadowDilate = 0.2f, shadowAlpha = 0.8f
+                dilate = 0f, outline = 0f, shadow = true,
+                shadowOffsetY = -0.8f, shadowSoftness = 0f, shadowDilate = 0.1f, shadowAlpha = 0.9f
             };
 
             /// <summary>Rubik Bold — H2: card / row titles, thinned slightly towards SemiBold. No outline, only a soft shadow.</summary>

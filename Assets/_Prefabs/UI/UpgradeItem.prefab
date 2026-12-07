@@ -136,6 +136,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 0
+  size: 0
   faceImage: {fileID: 8760972182080279289}
   label: {fileID: 0}
   icon: {fileID: 0}

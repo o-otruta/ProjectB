@@ -1799,6 +1799,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 3
+  size: 0
   faceImage: {fileID: 76505076}
   label: {fileID: 246224059}
   icon: {fileID: 0}
@@ -2548,6 +2549,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 3
+  size: 0
   faceImage: {fileID: 96184243}
   label: {fileID: 673948661}
   icon: {fileID: 0}
@@ -4897,6 +4899,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 0
+  size: 0
   faceImage: {fileID: 214851057}
   label: {fileID: 800334175}
   icon: {fileID: 0}
@@ -5363,7 +5366,7 @@ MonoBehaviour:
   m_MinWidth: -1
   m_MinHeight: -1
   m_PreferredWidth: -1
-  m_PreferredHeight: 152
+  m_PreferredHeight: 136
   m_FlexibleWidth: -1
   m_FlexibleHeight: -1
   m_LayoutPriority: 1
@@ -5380,6 +5383,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 0
+  size: 3
   faceImage: {fileID: 229101834}
   label: {fileID: 429711361}
   icon: {fileID: 1792429263}
@@ -5414,7 +5418,7 @@ MonoBehaviour:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 0.94, g: 0.95, b: 1, a: 1}
     m_PressedColor: {r: 0.82, g: 0.82, b: 0.86, a: 1}
-    m_SelectedColor: {r: 1, g: 0.9490196, b: 0.79901963, a: 1}
+    m_SelectedColor: {r: 1, g: 1, b: 1, a: 1}
     m_DisabledColor: {r: 0.55, g: 0.55, b: 0.62, a: 0.85}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.06
@@ -7145,7 +7149,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedText
   style: 6
   applySize: 1
-  sizeScale: 0.9
+  sizeScale: 1
   useHeavyFlat: 0
 --- !u!114 &327130208
 MonoBehaviour:
@@ -7169,8 +7173,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: QUIT TO MENU
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 622c72345b40b35498079399153ed250, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 953e76034f8fdc94881ccf7f8c5d73bf, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 05dcb47d8bba881488623200e4abd2e5, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 09d00c6902200c846a21370ded173adb, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -7194,12 +7198,12 @@ MonoBehaviour:
   m_faceColor:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontSize: 36
-  m_fontSizeBase: 36
+  m_fontSize: 40
+  m_fontSizeBase: 40
   m_fontWeight: 400
-  m_enableAutoSizing: 1
+  m_enableAutoSizing: 0
   m_fontSizeMin: 18
-  m_fontSizeMax: 36
+  m_fontSizeMax: 40
   m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
@@ -9128,7 +9132,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.16862746, g: 0.08627451, b: 0.015686275, a: 1}
+  m_fontColor: {r: 0.12156863, g: 0.08627451, b: 0.023529412, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -9999,6 +10003,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 4
+  size: 0
   faceImage: {fileID: 472444890}
   label: {fileID: 0}
   icon: {fileID: 1585974114}
@@ -14642,8 +14647,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: SETTINGS
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 622c72345b40b35498079399153ed250, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 953e76034f8fdc94881ccf7f8c5d73bf, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 05dcb47d8bba881488623200e4abd2e5, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 09d00c6902200c846a21370ded173adb, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -18207,6 +18212,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 0
+  size: 0
   faceImage: {fileID: 793614298}
   label: {fileID: 1552336286}
   icon: {fileID: 0}
@@ -25481,6 +25487,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1034618565}
   label: {fileID: 553280037}
   icon: {fileID: 0}
@@ -27483,6 +27490,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 2
+  size: 0
   faceImage: {fileID: 1126559240}
   label: {fileID: 540684470}
   icon: {fileID: 0}
@@ -28984,6 +28992,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1187799924}
   label: {fileID: 593353414}
   icon: {fileID: 0}
@@ -33812,6 +33821,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1409482905}
   label: {fileID: 1857004761}
   icon: {fileID: 0}
@@ -35135,6 +35145,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1492265238}
   label: {fileID: 373572968}
   icon: {fileID: 2123687920}
@@ -36063,6 +36074,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1541317247}
   label: {fileID: 0}
   icon: {fileID: 1384903396}
@@ -37968,6 +37980,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1609941824}
   label: {fileID: 1398673653}
   icon: {fileID: 0}
@@ -38694,6 +38707,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1640997258}
   label: {fileID: 559795914}
   icon: {fileID: 0}
@@ -38934,6 +38948,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 3
   faceImage: {fileID: 1656864956}
   label: {fileID: 655070631}
   icon: {fileID: 1358199227}
@@ -38968,7 +38983,7 @@ MonoBehaviour:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 0.94, g: 0.95, b: 1, a: 1}
     m_PressedColor: {r: 0.82, g: 0.82, b: 0.86, a: 1}
-    m_SelectedColor: {r: 1, g: 0.9490196, b: 0.79901963, a: 1}
+    m_SelectedColor: {r: 1, g: 1, b: 1, a: 1}
     m_DisabledColor: {r: 0.55, g: 0.55, b: 0.62, a: 0.85}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.06
@@ -39273,6 +39288,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 0
+  size: 0
   faceImage: {fileID: 1660565073}
   label: {fileID: 176730210}
   icon: {fileID: 0}
@@ -40632,6 +40648,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 0
+  size: 0
   faceImage: {fileID: 1700000034}
   label: {fileID: 1700000040}
   icon: {fileID: 0}
@@ -40946,6 +40963,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1700000046}
   label: {fileID: 1700000052}
   icon: {fileID: 0}
@@ -41260,6 +41278,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1700000058}
   label: {fileID: 1700000064}
   icon: {fileID: 0}
@@ -42238,6 +42257,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 2
+  size: 3
   faceImage: {fileID: 1751560100}
   label: {fileID: 327130208}
   icon: {fileID: 0}
@@ -42272,7 +42292,7 @@ MonoBehaviour:
     m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
     m_HighlightedColor: {r: 0.94, g: 0.95, b: 1, a: 1}
     m_PressedColor: {r: 0.82, g: 0.82, b: 0.86, a: 1}
-    m_SelectedColor: {r: 1, g: 0.9490196, b: 0.79901963, a: 1}
+    m_SelectedColor: {r: 1, g: 1, b: 1, a: 1}
     m_DisabledColor: {r: 0.55, g: 0.55, b: 0.62, a: 0.85}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.06
@@ -42305,7 +42325,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 2100000, guid: 078979a12c6786d43bcbffb1a3925c61, type: 2}
-  m_Color: {r: 1, g: 0.3019608, b: 0.41568628, a: 1}
+  m_Color: {r: 0.9098039, g: 0.27058825, b: 0.3882353, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -43353,7 +43373,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.16862746, g: 0.08627451, b: 0.015686275, a: 1}
+  m_Color: {r: 0.12156863, g: 0.08627451, b: 0.023529412, a: 1}
   m_RaycastTarget: 0
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -43772,6 +43792,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 1
+  size: 0
   faceImage: {fileID: 1804709486}
   label: {fileID: 1965599352}
   icon: {fileID: 0}
@@ -46491,7 +46512,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
   m_IgnoreLayout: 0
-  m_MinWidth: -1
+  m_MinWidth: 480
   m_MinHeight: -1
   m_PreferredWidth: -1
   m_PreferredHeight: -1
@@ -49831,6 +49852,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ThemedButton
   style: 0
+  size: 0
   faceImage: {fileID: 2132390284}
   label: {fileID: 827085198}
   icon: {fileID: 453180066}

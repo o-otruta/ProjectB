@@ -28,6 +28,8 @@ namespace ProjectB.UI
         ISelectHandler, IDeselectHandler, ISubmitHandler
     {
         [SerializeField] private ButtonStyle style = ButtonStyle.Primary;
+        [Tooltip("Height / label / icon size from UiTheme. Custom keeps the hand-set size.")]
+        [SerializeField] private UiButtonSize size = UiButtonSize.Custom;
         [SerializeField] private Image faceImage;
         [SerializeField] private TMP_Text label;
         [SerializeField] private Image icon;
@@ -55,6 +57,7 @@ namespace ProjectB.UI
         private InputModeService focusVisibleSource;
 
         public ButtonStyle Style => style;
+        public UiButtonSize Size => size;
         public Button Button => button != null ? button : (button = GetComponent<Button>());
         public TMP_Text Label => label;
         public Image Face => faceImage;
@@ -179,12 +182,71 @@ namespace ProjectB.UI
             ApplyTheme(UiTheme.Current);
         }
 
+        public void SetSize(UiButtonSize newSize)
+        {
+            size = newSize;
+            ApplyTheme(UiTheme.Current);
+        }
+
+        /// <summary>
+        /// Applies the <see cref="UiButtonSize"/> token: height (through the LayoutElement when the button sits in a
+        /// layout group, else the RectTransform), label size (auto-sized labels get it as their maximum) and icon size.
+        /// </summary>
+        private void ApplySize(UiTheme theme)
+        {
+            if (size == UiButtonSize.Custom) return;
+            ButtonSizeSpec spec = theme.GetButtonSize(size);
+            if (spec.height <= 0f) return;
+
+            if (TryGetComponent(out LayoutElement le))
+            {
+                if (!Mathf.Approximately(le.preferredHeight, spec.height)) le.preferredHeight = spec.height;
+                if (le.minHeight > 0f && !Mathf.Approximately(le.minHeight, spec.height)) le.minHeight = spec.height;
+            }
+            else if (rectTransform != null || (rectTransform = transform as RectTransform) != null)
+            {
+                bool stretchedY = !Mathf.Approximately(rectTransform.anchorMin.y, rectTransform.anchorMax.y);
+                if (!stretchedY && !Mathf.Approximately(rectTransform.sizeDelta.y, spec.height))
+                {
+                    rectTransform.sizeDelta = new Vector2(rectTransform.sizeDelta.x, spec.height);
+                }
+            }
+
+            if (label != null && spec.labelSize > 0f)
+            {
+                if (label.TryGetComponent(out ThemedText themedLabel))
+                {
+                    themedLabel.SetFontSize(spec.labelSize);
+                }
+                else if (label.enableAutoSizing)
+                {
+                    label.fontSizeMax = spec.labelSize;
+                }
+                else
+                {
+                    label.fontSize = spec.labelSize;
+                }
+            }
+
+            if (icon != null && spec.iconSize > 0f)
+            {
+                if (icon.TryGetComponent(out LayoutElement iconLe))
+                {
+                    iconLe.preferredWidth = spec.iconSize;
+                    iconLe.preferredHeight = spec.iconSize;
+                }
+                ((RectTransform)icon.transform).sizeDelta = new Vector2(spec.iconSize, spec.iconSize);
+            }
+        }
+
         /// <summary>Re-tints face / label / icon from the theme (editor applier and runtime).</summary>
         public void ApplyTheme(UiTheme theme)
         {
             if (theme == null) return;
             if (button == null) button = GetComponent<Button>();
             if (faceImage == null && button != null) faceImage = button.targetGraphic as Image;
+
+            ApplySize(theme);
 
             ButtonStyleColors colors = theme.GetButtonStyle(style);
             if (faceImage != null)

@@ -19,6 +19,7 @@ namespace ProjectB.EditorScripts
     {
         public const string MAIN_MENU_SCENE = "Assets/_Scenes/MainMenu.unity";
         public const string GAMEPLAY_SCENE = "Assets/_Scenes/Gameplay.unity";
+        public const float PAUSE_ACTIONS_MIN_WIDTH = 480f;
         public const string CAMERA_CONFIG_PATH = "Assets/Resources/CameraConfig.asset";
 
         public static void ApplyAll()
@@ -438,6 +439,8 @@ namespace ProjectB.EditorScripts
 
             Transform left = EnsureVerticalColumn(body, "LeftColumn", 20f, 1.15f);
             Transform right = EnsureVerticalColumn(body, "RightColumn", 18f, 0.85f);
+            // The action column must fit the longest localized label (UK «НАЛАШТУВАННЯ» + icon at the Large token).
+            right.GetComponent<LayoutElement>().minWidth = PAUSE_ACTIONS_MIN_WIDTH;
 
             ReparentIfDirectChild(window, left, "Summary", "BuildHeader", "BuildGrid", "SynergySection");
             ReparentIfDirectChild(window, right, "ResumeButton", "SettingsButton", "QuitToMenuButton");

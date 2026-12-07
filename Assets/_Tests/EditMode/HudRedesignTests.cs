@@ -270,7 +270,7 @@ namespace ProjectB.Tests.EditMode
                     Assert.LessOrEqual(le.flexibleWidth, 0f, $"{valuePath} should stay snug beside its icon");
                 }
 
-                // Wave track caption uses outlined H2 style so it stays crisp over grass.
+                // Wave track caption uses the shadowed H2 style so it stays crisp over grass.
                 var captionTt = hud.Find("WaveHud/WaveTrack/Caption").GetComponent<ThemedText>();
                 Assert.IsNotNull(captionTt);
                 Assert.AreEqual(UiTextStyle.H2, captionTt.Style);

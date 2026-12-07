@@ -161,9 +161,19 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(theme.titleMaterial);
             Assert.IsNotNull(theme.numberMaterial);
             Assert.IsNotNull(theme.bodyMaterial);
-            Assert.IsTrue(theme.titleMaterial.IsKeywordEnabled(ShaderUtilities.Keyword_Outline), "Title preset has an outline");
-            Assert.IsTrue(theme.numberMaterial.IsKeywordEnabled(ShaderUtilities.Keyword_Outline), "Number preset has a thick outline");
-            Assert.IsFalse(theme.bodyMaterial.IsKeywordEnabled(ShaderUtilities.Keyword_Outline), "Body preset has no effects");
+            // No SDF outlines anywhere (they go mushy at small iframe sizes); arena text reads through a hard drop shadow.
+            foreach (Material preset in new[] { theme.titleMaterial, theme.numberMaterial, theme.bodyMaterial, theme.cardTitleMaterial, theme.heavyFlatMaterial })
+            {
+                if (preset == null) continue;
+                Assert.IsFalse(preset.IsKeywordEnabled(ShaderUtilities.Keyword_Outline), $"{preset.name} has no outline");
+                Assert.AreEqual(0f, preset.GetFloat(ShaderUtilities.ID_OutlineWidth), 1e-4f, $"{preset.name} outline width is zero");
+            }
+            foreach (Material arena in new[] { theme.titleMaterial, theme.numberMaterial })
+            {
+                Assert.IsTrue(arena.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay), $"{arena.name} keeps a drop shadow");
+                Assert.AreEqual(0f, arena.GetFloat(ShaderUtilities.ID_UnderlaySoftness), 1e-4f, $"{arena.name} shadow is hard-edged");
+            }
+            Assert.IsFalse(theme.bodyMaterial.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay), "Body preset has no effects");
         }
 
         [Test]

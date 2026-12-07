@@ -9,8 +9,9 @@ namespace ProjectB.UI
 {
     /// <summary>
     /// Theme-driven responsive visual state adapter for hub elements that change shell visibility between
-    /// Portrait and Landscape (<c>UpgradesButton</c>/<c>ConstellationButton</c> ghosting at rest in Landscape,
-    /// and <c>CurrencyPill</c> becoming frameless in Portrait). Zero literal colors — everything reads from <see cref="UiTheme"/>.
+    /// Portrait and Landscape (<c>UpgradesButton</c>/<c>ConstellationButton</c> ghosting at rest in Landscape).
+    /// The currency readout is frameless in both orientations and no longer uses this component.
+    /// Zero literal colors — everything reads from <see cref="UiTheme"/>.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class HubButtonVisual : MonoBehaviour,

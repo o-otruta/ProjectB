@@ -44,7 +44,8 @@ namespace ProjectB.UI
             ApplyTheme(theme);
         }
 
-        private static bool IsOutlinedStyle(UiTextStyle textStyle)
+        /// <summary>Styles whose preset carries a drop shadow for text over the live arena (Title / Number).</summary>
+        private static bool IsShadowedStyle(UiTextStyle textStyle)
         {
             return textStyle == UiTextStyle.Number || textStyle == UiTextStyle.Display || textStyle == UiTextStyle.H1;
         }
@@ -56,10 +57,10 @@ namespace ProjectB.UI
             if (text == null) return;
 
             TMP_FontAsset font = theme.GetFont(style);
-            // Text on a button face is flat (no outline / drop): the button label itself, and outlined presets
+            // Text on a button face is flat (no drop shadow): the button label itself, and shadowed presets
             // (Number / Display / H1) placed on a button, e.g. the coin cost on a Buy button.
             bool skipOutline = GetComponentInParent<ThemedButton>(true) is ThemedButton parentBtn
-                && (parentBtn.Label == text || IsOutlinedStyle(style));
+                && (parentBtn.Label == text || IsShadowedStyle(style));
             bool flatHeavy = useHeavyFlat || skipOutline;
             if (flatHeavy && theme.bodyBoldFont != null)
             {
