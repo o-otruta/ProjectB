@@ -58,11 +58,12 @@ namespace ProjectB.UI
                         if (image.type != targetType) image.type = targetType;
                     }
                 }
-                if (UiTheme.UsesSurfaceMaterial(sprite) && alpha >= 0.85f && theme.surfaceMaterial != null)
+                Material surfaceMat = theme.GetSurfaceMaterial(sprite);
+                if (surfaceMat != null && alpha >= 0.85f)
                 {
-                    if (image.material != theme.surfaceMaterial) image.material = theme.surfaceMaterial;
+                    if (image.material != surfaceMat) image.material = surfaceMat;
                 }
-                else if (image.material == theme.surfaceMaterial)
+                else if (image.material == theme.surfaceMaterial || (theme.buttonMaterial != null && image.material == theme.buttonMaterial))
                 {
                     image.material = null;
                 }

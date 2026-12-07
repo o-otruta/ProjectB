@@ -37,9 +37,6 @@ namespace ProjectB.UI
         [SerializeField] private Image focusRingImage;
         [SerializeField] private bool showFocusRing = true;
 
-        private static readonly Color FocusRingColor = new Color(1f, 213f / 255f, 74f / 255f, 1f);
-        private static readonly Color HoverRingColor = new Color(1f, 213f / 255f, 74f / 255f, 0.72f);
-
         private Button button;
         private RectTransform rectTransform;
         private InputModeService inputModeService;
@@ -158,31 +155,35 @@ namespace ProjectB.UI
                     if (faceSprite != null)
                     {
                         faceImage.sprite = faceSprite;
-                        faceImage.type = style == ButtonStyle.Icon ? Image.Type.Simple : Image.Type.Sliced;
+                        faceImage.type = faceSprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
                     }
                 }
-                if (theme.surfaceMaterial != null && theme.UsesSurfaceMaterial(faceImage.sprite))
+                Material surfaceMat = theme.GetSurfaceMaterial(faceImage.sprite);
+                if (surfaceMat != null)
                 {
-                    faceImage.material = theme.surfaceMaterial;
+                    faceImage.material = surfaceMat;
                 }
             }
 
             Color labelColor = theme.GetColor(colors.label);
             if (label != null)
             {
-                label.color = labelColor;
-                if (style == ButtonStyle.Primary && label.font != null)
-                {
-                    TMP_FontAsset boldFont = theme.bodyBoldFont != null ? theme.bodyBoldFont : label.font;
-                    label.font = boldFont;
-                    label.fontSharedMaterial = (theme.heavyFlatMaterial != null && theme.bodyBoldFont != null)
-                        ? theme.heavyFlatMaterial
-                        : boldFont.material;
-                }
-                else if (label.TryGetComponent(out ThemedText themedLabel))
+                if (label.TryGetComponent(out ThemedText themedLabel))
                 {
                     themedLabel.ApplyTheme(theme);
                 }
+                if (theme.bodyBoldFont != null && label.font != theme.bodyBoldFont)
+                {
+                    label.font = theme.bodyBoldFont;
+                }
+                Material flatMat = (theme.heavyFlatMaterial != null && theme.bodyBoldFont != null)
+                    ? theme.heavyFlatMaterial
+                    : (label.font != null ? label.font.material : null);
+                if (flatMat != null && label.fontSharedMaterial != flatMat)
+                {
+                    label.fontSharedMaterial = flatMat;
+                }
+                label.color = labelColor;
             }
             if (icon != null && tintIcon) icon.color = labelColor;
 
@@ -192,7 +193,7 @@ namespace ProjectB.UI
                 ColorBlock block = button.colors;
                 block.normalColor = Color.white;
                 block.highlightedColor = theme.hoverTint;
-                block.selectedColor = Color.Lerp(Color.white, theme.gold, 0.25f);
+                block.selectedColor = Color.Lerp(Color.white, theme.gold, 0.22f);
                 block.pressedColor = theme.pressedTint;
                 block.disabledColor = theme.disabledTint;
                 block.colorMultiplier = 1f;
@@ -295,7 +296,10 @@ namespace ProjectB.UI
             }
 
             if (!EnsureFocusRingVisual()) return;
-            focusRingImage.color = selected ? FocusRingColor : HoverRingColor;
+            UiTheme theme = UiTheme.Current;
+            Color ringColor = theme != null ? theme.gold : Color.white;
+            ringColor.a = selected ? 1f : 0.72f;
+            focusRingImage.color = ringColor;
             if (!focusRingImage.gameObject.activeSelf)
             {
                 focusRingImage.gameObject.SetActive(true);
@@ -323,10 +327,10 @@ namespace ProjectB.UI
             focusRingImage.raycastTarget = false;
 
             UiTheme theme = UiTheme.Current;
+            bool isCircle = style == ButtonStyle.Icon && !keepCustomSprite
+                && (faceImage == null || faceImage.sprite == null || (theme != null && faceImage.sprite == theme.circleSprite));
             Sprite ringSprite = theme != null
-                ? (style == ButtonStyle.Icon && keepCustomSprite == false && theme.outlineSprite != null
-                    ? theme.outlineSprite
-                    : theme.outlineSprite ?? theme.ringThinSprite)
+                ? (isCircle ? (theme.ringThinSprite ?? theme.outlineSprite) : (theme.outlineSprite ?? theme.ringThinSprite))
                 : null;
             if (ringSprite != null)
             {
@@ -403,9 +407,17 @@ namespace ProjectB.UI
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(ButtonStyle newStyle, Image face, TMP_Text text, Image iconImage, ButtonSound buttonSound = ButtonSound.Click, bool customSprite = false)
+        public void EditorSetup(
+            ButtonStyle newStyle, Image face, TMP_Text text, Image iconImage,
+            ButtonSound buttonSound = ButtonSound.Click, bool customSprite = false,
+            Image focusRing = null, bool shouldTintIcon = true,
+            float customHoverScale = -1f, bool enableFocusRing = true)
         {
             keepCustomSprite = customSprite;
+            tintIcon = shouldTintIcon;
+            showFocusRing = enableFocusRing;
+            if (focusRing != null) focusRingImage = focusRing;
+            if (customHoverScale > 0f) hoverScale = customHoverScale;
             style = newStyle;
             faceImage = face;
             label = text;

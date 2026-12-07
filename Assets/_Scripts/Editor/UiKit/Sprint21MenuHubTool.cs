@@ -1,11 +1,9 @@
 using System;
-using System.Collections.Generic;
 using TMPro;
 using UnityEditor;
 using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using ProjectB.Core;
@@ -17,10 +15,9 @@ using static ProjectB.EditorScripts.UiKit.UiBuilder;
 namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
-    /// Sprint 21.4 — Rebuilds <c>MainMenu.unity</c> into Variant A (Landscape PC portal hub) +
-    /// shared Portrait dock layout over the live/static attract arena, adds overlay Back headers,
-    /// Settings "Menu Background: Live / Static" row, and raises item prefab typography & buttons
-    /// to meet the 800x450 DPR 1 minimum pixel contract (14 / 12 / 40 px).
+    /// Sprint 21.5 — Rebuilds <c>MainMenu.unity</c> into Variant A (Landscape PC portal hub) +
+    /// Portrait dock layout over the live/static attract arena using the unified <see cref="UiTheme"/>
+    /// single source of truth (zero literal colors, zero parallel sprites, coherent PLAY-style buttons).
     /// </summary>
     public static class Sprint21MenuHubTool
     {
@@ -29,17 +26,6 @@ namespace ProjectB.EditorScripts.UiKit
         public const string UPGRADE_ITEM_PREFAB = "Assets/_Prefabs/UI/UpgradeItem.prefab";
         public const string ABILITY_ITEM_PREFAB = "Assets/_Prefabs/UI/AbilityCollectionItem.prefab";
         public const string ACHIEVEMENT_ITEM_PREFAB = "Assets/_Prefabs/UI/AchievementItem.prefab";
-
-        private static readonly Color LogoGoldColor = new Color(1f, 229f / 255f, 138f / 255f, 1f);
-        private static readonly Color PlayLabelColor = new Color(27f / 255f, 20f / 255f, 6f / 255f, 1f);
-        private static readonly Color CardBgColor = new Color(12f / 255f, 16f / 255f, 34f / 255f, 0.88f);
-        private static readonly Color CardBorderColor = new Color(44f / 255f, 53f / 255f, 102f / 255f, 1f);
-        private static readonly Color IconBtnBgColor = new Color(34f / 255f, 42f / 255f, 82f / 255f, 0.94f);
-        private static readonly Color NavBtnBgColor = new Color(42f / 255f, 51f / 255f, 102f / 255f, 0.94f);
-        private static readonly Color ScrimColor = new Color(8f / 255f, 10f / 255f, 22f / 255f, 1f);
-        private static readonly Color OverlayDimColor = new Color(8f / 255f, 11f / 255f, 22f / 255f, 0.86f);
-        private static readonly Color GreenPillColor = new Color(47f / 255f, 143f / 255f, 78f / 255f, 1f);
-        private static readonly Color GreenPillTextColor = new Color(126f / 255f, 224f / 255f, 143f / 255f, 1f);
 
         [MenuItem("ProjectB/UI/Rebuild Main Menu Hub (Sprint 21.4)")]
         public static void RebuildAll()
@@ -81,10 +67,8 @@ namespace ProjectB.EditorScripts.UiKit
                 return;
             }
 
-            // Capture existing catalog / goal references before replacing old PlayScreenPanel & TopBar.
+            // Capture AbilityCatalog reference before replacing old PlayScreenPanel & TopBar.
             var oldGoal = FindComponentInScene<PlayGoalCardUI>(scene);
-            var oldPlayPanel = safe.Find("PlayScreenPanel");
-            var oldHeroSel = oldPlayPanel != null ? oldPlayPanel.GetComponent<HeroSelectionUI>() : FindComponentInScene<HeroSelectionUI>(scene);
 
             // Rebuild full-bleed backdrop + scrims outside SafeAreaRoot (always index 0..4 behind SafeAreaRoot).
             var backdropBundle = BuildBackdropAndScrims(canvasGo.transform, safe);
@@ -109,7 +93,7 @@ namespace ProjectB.EditorScripts.UiKit
             overlayDimGo.SetActive(false);
 
             // Single-instance responsive Portal Hub inside SafeAreaRoot.
-            HubRefs hub = BuildHubRoot(safe, goalCatalogRef, oldHeroSel != null ? oldHeroSel : null);
+            HubRefs hub = BuildHubRoot(safe, goalCatalogRef);
 
             // Restyle overlays (Upgrades, Constellation, Abilities, Achievements) with Back button + non-clipping 2-col grids.
             Button upgradesBack = RestyleOverlayWithHeader(safe.Find("UpgradesPanel"), "UpgradesBackButton", "ui.menu.back", "Back");
@@ -123,8 +107,9 @@ namespace ProjectB.EditorScripts.UiKit
             Button achievementsBack = RestyleOverlayWithHeader(safe.Find("AchievementsPanel"), "AchievementsBackButton", "ui.menu.back", "Back");
             RestyleAchievementsGrid(safe.Find("AchievementsPanel"));
 
-            // Add Live / Static toggle to SettingsPopupUI.
+            // Add Live / Static toggle & un-squish SettingsPopupUI + restore theme surface on DailyBonusPopup window.
             AddSettingsBackgroundRow(safe.Find("SettingsPopup"));
+            RestorePopupWindowSurface(safe.Find("DailyBonusPopup/PopupPanel/Window"));
 
             // Enforce sibling layering order inside SafeAreaRoot:
             // OverlayDimBackdrop -> Overlays -> HubRoot -> Popups -> AchievementPopup -> FtueUpgradesHint
@@ -169,7 +154,6 @@ namespace ProjectB.EditorScripts.UiKit
 
                 if (root.name == "Main Camera")
                 {
-                    // Reset camera defaults cleanly when used as static fallback.
                     root.SetActive(true);
                 }
             }
@@ -207,59 +191,59 @@ namespace ProjectB.EditorScripts.UiKit
             staticGo.transform.SetAsFirstSibling();
 
             // 2. Smooth 0.45s fade veil above backdrop/3D fight, behind HUD scrims & UI.
-            var veilGo = Go("AttractFadeVeil", canvasTransform, typeof(Image), typeof(CanvasGroup));
+            var veilGo = Go("AttractFadeVeil", canvasTransform, typeof(Image), typeof(CanvasGroup), typeof(ThemedGraphic));
             Stretch(Rt(veilGo));
             var veilImg = veilGo.GetComponent<Image>();
-            veilImg.color = new Color(7f / 255f, 10f / 255f, 20f / 255f, 1f);
             veilImg.raycastTarget = false;
+            veilGo.GetComponent<ThemedGraphic>().Configure(UiColor.Background, 1f, UiSprite.None);
             var veilGroup = veilGo.GetComponent<CanvasGroup>();
             veilGroup.alpha = 0f;
             veilGroup.interactable = false;
             veilGroup.blocksRaycasts = false;
             veilGo.transform.SetSiblingIndex(1);
 
-            // 3. Landscape left gradient scrim (~44% width so 30% nav column sits over rich dark backdrop).
-            Sprite gradLeft = LoadFrameSprite("kit_grad_left");
-            var scrimLeftGo = Go("ScrimLeft", canvasTransform, typeof(Image), typeof(LayoutModeVisibility));
+            // 3. Landscape left gradient scrim (~52% width with silky smoothstep dissolve).
+            Sprite gradLeft = UiKitGenerator.LoadFrame("kit_grad_left");
+            var scrimLeftGo = Go("ScrimLeft", canvasTransform, typeof(Image), typeof(ThemedGraphic), typeof(LayoutModeVisibility));
             var leftRt = Rt(scrimLeftGo);
             leftRt.anchorMin = new Vector2(0f, 0f);
-            leftRt.anchorMax = new Vector2(0.44f, 1f);
+            leftRt.anchorMax = new Vector2(0.52f, 1f);
             leftRt.offsetMin = Vector2.zero;
             leftRt.offsetMax = Vector2.zero;
             var leftImg = scrimLeftGo.GetComponent<Image>();
             leftImg.sprite = gradLeft;
-            leftImg.color = ScrimColor;
             leftImg.raycastTarget = false;
+            scrimLeftGo.GetComponent<ThemedGraphic>().Configure(UiColor.Background, 1f, UiSprite.None);
             scrimLeftGo.GetComponent<LayoutModeVisibility>().Configure(portrait: false, landscape: true);
             scrimLeftGo.transform.SetSiblingIndex(2);
 
             // 4. Portrait top gradient scrim.
-            Sprite gradTop = LoadFrameSprite("kit_grad_top");
-            var scrimTopGo = Go("ScrimTop", canvasTransform, typeof(Image), typeof(LayoutModeVisibility));
+            Sprite gradTop = UiKitGenerator.LoadFrame("kit_grad_top");
+            var scrimTopGo = Go("ScrimTop", canvasTransform, typeof(Image), typeof(ThemedGraphic), typeof(LayoutModeVisibility));
             var topRt = Rt(scrimTopGo);
-            topRt.anchorMin = new Vector2(0f, 0.72f);
+            topRt.anchorMin = new Vector2(0f, 0.70f);
             topRt.anchorMax = new Vector2(1f, 1f);
             topRt.offsetMin = Vector2.zero;
             topRt.offsetMax = Vector2.zero;
             var topImg = scrimTopGo.GetComponent<Image>();
             topImg.sprite = gradTop;
-            topImg.color = ScrimColor;
             topImg.raycastTarget = false;
+            scrimTopGo.GetComponent<ThemedGraphic>().Configure(UiColor.Background, 1f, UiSprite.None);
             scrimTopGo.GetComponent<LayoutModeVisibility>().Configure(portrait: true, landscape: false);
             scrimTopGo.transform.SetSiblingIndex(3);
 
             // 5. Portrait bottom gradient scrim.
-            Sprite gradBottom = LoadFrameSprite("kit_grad_bottom");
-            var scrimBottomGo = Go("ScrimBottom", canvasTransform, typeof(Image), typeof(LayoutModeVisibility));
+            Sprite gradBottom = UiKitGenerator.LoadFrame("kit_grad_bottom");
+            var scrimBottomGo = Go("ScrimBottom", canvasTransform, typeof(Image), typeof(ThemedGraphic), typeof(LayoutModeVisibility));
             var botRt = Rt(scrimBottomGo);
             botRt.anchorMin = new Vector2(0f, 0f);
-            botRt.anchorMax = new Vector2(1f, 0.44f);
+            botRt.anchorMax = new Vector2(1f, 0.46f);
             botRt.offsetMin = Vector2.zero;
             botRt.offsetMax = Vector2.zero;
             var botImg = scrimBottomGo.GetComponent<Image>();
             botImg.sprite = gradBottom;
-            botImg.color = ScrimColor;
             botImg.raycastTarget = false;
+            scrimBottomGo.GetComponent<ThemedGraphic>().Configure(UiColor.Background, 1f, UiSprite.None);
             scrimBottomGo.GetComponent<LayoutModeVisibility>().Configure(portrait: true, landscape: false);
             scrimBottomGo.transform.SetSiblingIndex(4);
 
@@ -270,12 +254,10 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static GameObject BuildOverlayDimBackdrop(Transform safe)
         {
-            var go = Go("OverlayDimBackdrop", safe, typeof(Image));
+            var go = Go("OverlayDimBackdrop", safe, typeof(Image), typeof(ThemedGraphic));
             Stretch(Rt(go));
-            var img = go.GetComponent<Image>();
-            img.sprite = Theme.solidSprite;
-            img.color = OverlayDimColor;
-            img.raycastTarget = true;
+            go.GetComponent<Image>().raycastTarget = true;
+            go.GetComponent<ThemedGraphic>().Configure(UiColor.Overlay, 1f, UiSprite.Solid);
             return go;
         }
 
@@ -297,7 +279,7 @@ namespace ProjectB.EditorScripts.UiKit
             public CurrencyLabel shardsLabel;
         }
 
-        private static HubRefs BuildHubRoot(Transform safe, UnityEngine.Object abilityCatalogObj, HeroSelectionUI _)
+        private static HubRefs BuildHubRoot(Transform safe, UnityEngine.Object abilityCatalogObj)
         {
             var hubGo = Go("HubRoot", safe);
             Stretch(Rt(hubGo));
@@ -305,74 +287,66 @@ namespace ProjectB.EditorScripts.UiKit
             // 1. LogoBlock (STARLIT / HORDE)
             var logoGo = Go("LogoBlock", hubGo.transform);
             Presets(Rt(logoGo),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -168f), new Vector2(860f, 150f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -34f), new Vector2(504f, 178f)));
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(860f, 166f)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -42f), new Vector2(460f, 166f)));
             var logoVl = logoGo.AddComponent<VerticalLayoutGroup>();
-            logoVl.spacing = -8f;
+            logoVl.spacing = -6f;
             logoVl.childAlignment = TextAnchor.MiddleCenter;
             logoVl.childControlWidth = true;
             logoVl.childControlHeight = false;
 
-            CreateLogoLine(logoGo.transform, "TitleTop", "STARLIT", 68f);
-            CreateLogoLine(logoGo.transform, "TitleBottom", "HORDE", 88f);
+            CreateLogoLine(logoGo.transform, "TitleTop", "STARLIT", 74f);
+            CreateLogoLine(logoGo.transform, "TitleBottom", "HORDE", 78f);
 
-            // 2. Primary Gold PLAY Button
-            ThemedButton playThemed = Btn(hubGo.transform, "PlayButton", "PLAY", ButtonStyle.Primary, null, 0f, UiTextStyle.Display, 0.56f, ButtonSound.Confirm);
-            GetOrAdd<LocalizedText>(playThemed.Label.gameObject).SetKey("ui.menu.play", applyImmediately: false);
-            playThemed.GetComponent<Button>().onClick.RemoveAllListeners();
-            ClearPersistentListeners(playThemed.GetComponent<Button>());
-            if (playThemed.Label != null)
-            {
-                playThemed.Label.color = PlayLabelColor;
-                ConfigureFixedText(playThemed.Label, Theme.displayFont, Theme.heavyFlatMaterial, 54f, PlayLabelColor);
-            }
-            Presets(Rt(playThemed),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 34f), new Vector2(984f, 144f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -242f), new Vector2(504f, 128f)));
+            // 2. Primary Gold PLAY Button (unified kit_button + UiButtonSurface.mat)
+            Button playBtn = BuildPlayButton(hubGo.transform);
+            Presets(Rt(playBtn),
+                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(984f, 138f)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -242f), new Vector2(452f, 124f)));
 
-            // 3. Upgrades Button + green "can buy" pill
+            // 3. Upgrades Button + green "can buy" pill (ghost in Landscape, solid Secondary kit_button in Portrait)
             (Button upgBtn, GameObject canBuyPill) = BuildSecondaryNavButton(
                 hubGo.transform, "UpgradesButton", Theme.tabUpgrades, "ui.menu.upgrades", "Upgrades", withCanBuyPill: true);
             Presets(Rt(upgBtn),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-251f, 198f), new Vector2(482f, 114f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -396f), new Vector2(504f, 108f)));
+                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-251f, 194f), new Vector2(482f, 114f)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -400f), new Vector2(516f, 98f)));
 
-            // 4. Constellation Button + numeric shard badge
+            // 4. Constellation Button + coral-red numeric shard badge
             (Button constBtn, BadgeUI constBadge) = BuildConstellationNavButton(hubGo.transform);
             Presets(Rt(constBtn),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(251f, 198f), new Vector2(482f, 114f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(48f, -522f), new Vector2(504f, 108f)));
+                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(251f, 194f), new Vector2(482f, 114f)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -508f), new Vector2(516f, 98f)));
 
-            // 5. Four Small Icon Buttons (Abilities, Achievements, DailyBonus, Settings)
+            // 5. Four Square Icon Buttons (Abilities, Achievements, DailyBonus, Settings)
             var iconRowGo = Go("IconRow", hubGo.transform, typeof(HorizontalLayoutGroup));
             var iconHl = iconRowGo.GetComponent<HorizontalLayoutGroup>();
-            iconHl.spacing = 14f;
+            iconHl.spacing = 16f;
             iconHl.childAlignment = TextAnchor.MiddleLeft;
             iconHl.childControlWidth = false;
             iconHl.childControlHeight = false;
             Presets(Rt(iconRowGo),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -32f), new Vector2(434f, 100f)),
-                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(48f, 44f), new Vector2(434f, 100f)));
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -28f), new Vector2(440f, 98f)),
+                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(56f, 44f), new Vector2(440f, 98f)));
 
             Button abilitiesBtn = BuildSquareIconButton(iconRowGo.transform, "AbilitiesButton", Theme.tabAbilities,
-                new Color(201f / 255f, 182f / 255f, 1f, 1f), "ui.menu.abilities", "Abilities", out BadgeUI _unused1);
+                tintIcon: false, 52f, "ui.menu.abilities", "Abilities", out BadgeUI _unused1);
             Button achievementsBtn = BuildSquareIconButton(iconRowGo.transform, "AchievementsButton", Theme.tabAchievements,
-                UiTheme.Hex(0xFFD54A), "ui.menu.achievements", "Achievements", out BadgeUI achBadge, withBadge: true);
+                tintIcon: false, 52f, "ui.menu.achievements", "Achievements", out BadgeUI achBadge, withBadge: true);
             Button dailyBtn = BuildSquareIconButton(iconRowGo.transform, "DailyBonusButton", Theme.tabBonus,
-                new Color(1f, 159f / 255f, 122f / 255f, 1f), "ui.menu.daily_bonus", "Daily Bonus", out BadgeUI dailyBadge, withBadge: true);
+                tintIcon: false, 52f, "ui.menu.daily_bonus", "Daily Bonus", out BadgeUI dailyBadge, withBadge: true);
             Button settingsBtn = BuildSquareIconButton(iconRowGo.transform, "SettingsButton", Theme.iconGear,
-                new Color(199f / 255f, 204f / 255f, 230f / 255f, 1f), "ui.menu.settings", "Settings", out BadgeUI _unused2);
+                tintIcon: true, 44f, "ui.menu.settings", "Settings", out BadgeUI _unused2);
 
-            // 6. CurrencyPill (Top-Right Landscape horizontal / Top-Left Portrait vertical)
+            // 6. CurrencyPill (Top-Right Landscape pill / Top-Left Portrait frameless readout)
             (CurrencyLabel coinsLbl, CurrencyLabel shardsLbl) = BuildCurrencyPill(hubGo.transform);
 
-            // 7. Compact HeroCard (HeroSelectionUI + PlayGoalCardUI)
+            // 7. Compact HeroCard (HeroSelectionUI + PlayGoalCardUI using UiSprite.Card + UiToySurface.mat)
             BuildCompactHeroCard(hubGo.transform, abilityCatalogObj);
 
             return new HubRefs
             {
                 hubRoot = hubGo,
-                playButton = playThemed.GetComponent<Button>(),
+                playButton = playBtn,
                 upgradesButton = upgBtn,
                 constellationButton = constBtn,
                 abilitiesButton = abilitiesBtn,
@@ -390,34 +364,82 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static void CreateLogoLine(Transform parent, string name, string text, float fontSize)
         {
-            var go = Go(name, parent, typeof(TextMeshProUGUI), typeof(LayoutElement));
+            var go = Go(name, parent, typeof(TextMeshProUGUI), typeof(LayoutElement), typeof(ThemedText), typeof(ThemedGraphic), typeof(ResponsiveTextAlignment));
             var tmp = go.GetComponent<TextMeshProUGUI>();
             tmp.text = text;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.raycastTarget = false;
-            ConfigureFixedText(tmp, Theme.displayFont, Theme.titleMaterial ?? Theme.displayFont.material, fontSize, LogoGoldColor);
+            tmp.fontSize = fontSize;
+            go.GetComponent<ThemedText>().Configure(UiTextStyle.Display, fontSize / Theme.displaySize, setSize: true);
+            go.GetComponent<ThemedGraphic>().Configure(UiColor.Gold);
             var le = go.GetComponent<LayoutElement>();
             le.preferredHeight = fontSize + 4f;
+            go.GetComponent<ResponsiveTextAlignment>().EditorConfigure(TextAlignmentOptions.Center, TextAlignmentOptions.MidlineLeft);
+        }
+
+        private static Button BuildPlayButton(Transform parent)
+        {
+            var go = Go("PlayButton", parent, typeof(Image), typeof(Button), typeof(ThemedButton));
+            var img = go.GetComponent<Image>();
+            img.raycastTarget = true;
+
+            var contentGo = Go("Content", go.transform, typeof(HorizontalLayoutGroup));
+            Stretch(Rt(contentGo), 16f, 20f, 16f, 2f);
+            var hl = contentGo.GetComponent<HorizontalLayoutGroup>();
+            hl.spacing = 18f;
+            hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = true;
+            hl.childControlHeight = true;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
+
+            var arrowGo = Go("PlayIcon", contentGo.transform, typeof(Image), typeof(LayoutElement));
+            var arrowImg = arrowGo.GetComponent<Image>();
+            arrowImg.sprite = Theme.iconPlay;
+            arrowImg.preserveAspect = true;
+            arrowImg.raycastTarget = false;
+            var arrowLe = arrowGo.GetComponent<LayoutElement>();
+            arrowLe.minWidth = 38f;
+            arrowLe.preferredWidth = 38f;
+            arrowLe.preferredHeight = 38f;
+            arrowLe.flexibleWidth = 0f;
+            arrowLe.flexibleHeight = 0f;
+
+            var textGo = Go("Text", contentGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(LocalizedText), typeof(LayoutElement));
+            var tmp = textGo.GetComponent<TextMeshProUGUI>();
+            tmp.text = "PLAY";
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Overflow;
+            tmp.raycastTarget = false;
+            tmp.fontSize = 52f;
+            textGo.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 52f / Theme.buttonSize, setSize: true, heavyFlat: true);
+            textGo.GetComponent<LocalizedText>().SetKey("ui.menu.play", applyImmediately: false);
+            var txtLe = textGo.GetComponent<LayoutElement>();
+            txtLe.preferredHeight = 64f;
+            txtLe.flexibleWidth = 0f;
+
+            var tb = go.GetComponent<ThemedButton>();
+            tb.EditorSetup(ButtonStyle.Primary, img, tmp, arrowImg, ButtonSound.Confirm,
+                customSprite: false, shouldTintIcon: true, customHoverScale: 1.025f);
+
+            var btn = go.GetComponent<Button>();
+            btn.onClick.RemoveAllListeners();
+            ClearPersistentListeners(btn);
+            return btn;
         }
 
         private static (Button btn, GameObject pill) BuildSecondaryNavButton(
             Transform parent, string name, Sprite iconSprite, string locKey, string fallback, bool withCanBuyPill)
         {
-            var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(Outline), typeof(HorizontalLayoutGroup));
+            var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(HorizontalLayoutGroup), typeof(HubButtonVisual));
             var img = go.GetComponent<Image>();
-            img.sprite = Theme.buttonSprite ?? Theme.panelSprite;
-            img.type = Image.Type.Sliced;
-            img.color = NavBtnBgColor;
-
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = CardBorderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
 
             var hl = go.GetComponent<HorizontalLayoutGroup>();
-            hl.padding = new RectOffset(20, 18, 10, 10);
-            hl.spacing = 12f;
-            hl.childAlignment = TextAnchor.MiddleLeft;
+            hl.padding = new RectOffset(18, 18, 8, 20);
+            hl.spacing = 14f;
+            hl.childAlignment = TextAnchor.MiddleCenter;
             hl.childControlWidth = true;
             hl.childControlHeight = true;
             hl.childForceExpandWidth = false;
@@ -426,6 +448,7 @@ namespace ProjectB.EditorScripts.UiKit
             var iconGo = Go("Icon", go.transform, typeof(Image), typeof(LayoutElement));
             var iconImg = iconGo.GetComponent<Image>();
             iconImg.sprite = iconSprite;
+            iconImg.color = Color.white;
             iconImg.preserveAspect = true;
             iconImg.raycastTarget = false;
             var iconLe = iconGo.GetComponent<LayoutElement>();
@@ -435,60 +458,93 @@ namespace ProjectB.EditorScripts.UiKit
             iconLe.flexibleWidth = 0f;
             iconLe.flexibleHeight = 0f;
 
-            var labelGo = Go("Label", go.transform, typeof(TextMeshProUGUI), typeof(LocalizedText), typeof(LayoutElement));
+            var labelGo = Go("Label", go.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(LocalizedText), typeof(LayoutElement));
             var tmp = labelGo.GetComponent<TextMeshProUGUI>();
             tmp.text = fallback;
             tmp.alignment = TextAlignmentOptions.MidlineLeft;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.overflowMode = TextOverflowModes.Ellipsis;
             tmp.raycastTarget = false;
-            ConfigureFixedText(tmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 36f, Theme.textPrimary);
+            tmp.fontSize = 36f;
+            labelGo.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 36f / Theme.buttonSize, setSize: true, heavyFlat: true);
             labelGo.GetComponent<LocalizedText>().SetKey(locKey, applyImmediately: false);
             var labelLe = labelGo.GetComponent<LayoutElement>();
-            labelLe.minWidth = 175f;
-            labelLe.flexibleWidth = 1f;
+            labelLe.minWidth = 140f;
+            labelLe.flexibleWidth = 0f;
             labelLe.preferredHeight = 48f;
             labelLe.flexibleHeight = 0f;
 
             GameObject pillGo = null;
             if (withCanBuyPill)
             {
-                pillGo = Go("CanBuyPill", go.transform, typeof(Image), typeof(LayoutElement), typeof(HorizontalLayoutGroup));
-                Rt(pillGo).sizeDelta = new Vector2(146f, 44f);
-                var pImg = pillGo.GetComponent<Image>();
-                pImg.sprite = Theme.pillSprite ?? Theme.solidSprite;
-                pImg.type = pImg.sprite != null && pImg.sprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
-                pImg.color = GreenPillColor;
-                pImg.raycastTarget = false;
+                pillGo = Go("CanBuyPill", go.transform, typeof(Image), typeof(ThemedGraphic), typeof(LayoutElement), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter), typeof(HubBadgeLayout));
+                Rt(pillGo).sizeDelta = new Vector2(140f, 44f);
+                pillGo.GetComponent<Image>().raycastTarget = false;
+                pillGo.GetComponent<ThemedGraphic>().Configure(UiColor.Success, 1f, UiSprite.Pill);
+
                 var pHl = pillGo.GetComponent<HorizontalLayoutGroup>();
-                pHl.padding = new RectOffset(12, 12, 2, 2);
+                pHl.padding = new RectOffset(16, 16, 3, 9);
                 pHl.childAlignment = TextAnchor.MiddleCenter;
                 pHl.childControlWidth = true;
                 pHl.childControlHeight = true;
                 pHl.childForceExpandWidth = false;
                 pHl.childForceExpandHeight = false;
+
+                var pCqf = pillGo.GetComponent<ContentSizeFitter>();
+                pCqf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+                pCqf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
                 var pLe = pillGo.GetComponent<LayoutElement>();
-                pLe.preferredWidth = 146f;
+                pLe.minHeight = 44f;
                 pLe.preferredHeight = 44f;
-                pLe.minWidth = 132f;
                 pLe.flexibleWidth = 0f;
                 pLe.flexibleHeight = 0f;
 
-                var pTxtGo = Go("Text", pillGo.transform, typeof(TextMeshProUGUI), typeof(LocalizedText));
+                var pTxtGo = Go("Text", pillGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LocalizedText));
                 var pTmp = pTxtGo.GetComponent<TextMeshProUGUI>();
                 pTmp.text = "can buy";
                 pTmp.alignment = TextAlignmentOptions.Center;
                 pTmp.textWrappingMode = TextWrappingModes.NoWrap;
                 pTmp.raycastTarget = false;
-                ConfigureFixedText(pTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 30f, GreenPillTextColor);
+                pTmp.fontSize = 30f;
+                pTxtGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 30f / Theme.captionSize, setSize: true, heavyFlat: true);
+                pTxtGo.GetComponent<ThemedGraphic>().Configure(UiColor.White);
                 pTxtGo.GetComponent<LocalizedText>().SetKey("ui.menu.can_buy", applyImmediately: false);
+
+                pillGo.GetComponent<HubBadgeLayout>().EditorConfigure(
+                    pLe,
+                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-10f, 2f), new Vector2(0f, 42f)));
             }
 
             var tb = go.GetComponent<ThemedButton>();
-            tb.EditorSetup(ButtonStyle.Secondary, img, tmp, iconImg, ButtonSound.Click, customSprite: true);
-            go.GetComponent<Button>().onClick.RemoveAllListeners();
-            ClearPersistentListeners(go.GetComponent<Button>());
-            return (go.GetComponent<Button>(), pillGo);
+            tb.EditorSetup(ButtonStyle.Secondary, img, tmp, iconImg, ButtonSound.Click,
+                customSprite: false, shouldTintIcon: false, customHoverScale: 1.02f, enableFocusRing: true);
+
+            go.GetComponent<HubButtonVisual>().EditorConfigure(
+                img,
+                HubButtonVisual.VisualMode.GhostInLandscape,
+                UiColor.SurfaceRaised,
+                UiSprite.Button,
+                targetAlpha: 0.94f,
+                hlg: hl,
+                portraitLayoutSettings: new HubButtonVisual.LayoutSettings
+                {
+                    padding = new Vector4(18f, 18f, 8f, 20f),
+                    spacing = 14f,
+                    alignment = TextAnchor.MiddleCenter
+                },
+                landscapeLayoutSettings: new HubButtonVisual.LayoutSettings
+                {
+                    padding = new Vector4(12f, 16f, 8f, 8f),
+                    spacing = 16f,
+                    alignment = TextAnchor.MiddleLeft
+                },
+                adaptLayout: true);
+
+            var btn = go.GetComponent<Button>();
+            btn.onClick.RemoveAllListeners();
+            ClearPersistentListeners(btn);
+            return (btn, pillGo);
         }
 
         private static (Button btn, BadgeUI badge) BuildConstellationNavButton(Transform parent)
@@ -496,60 +552,58 @@ namespace ProjectB.EditorScripts.UiKit
             (Button btn, _) = BuildSecondaryNavButton(
                 parent, "ConstellationButton", Theme.tabConstellations, "ui.menu.constellation", "Constellation", withCanBuyPill: false);
 
-            var badgeGo = Go("ConstellationBadge", btn.transform, typeof(Image), typeof(BadgeUI), typeof(LayoutElement));
-            Rt(badgeGo).sizeDelta = new Vector2(52f, 52f);
+            var badgeGo = Go("ConstellationBadge", btn.transform, typeof(Image), typeof(BadgeUI), typeof(LayoutElement), typeof(HubBadgeLayout));
+            Rt(badgeGo).sizeDelta = new Vector2(46f, 46f);
             var bImg = badgeGo.GetComponent<Image>();
-            bImg.sprite = Theme.circleSprite;
-            bImg.color = Theme.gold;
             bImg.raycastTarget = false;
             var bLe = badgeGo.GetComponent<LayoutElement>();
-            bLe.minWidth = 52f;
-            bLe.preferredWidth = 52f;
-            bLe.preferredHeight = 52f;
+            bLe.minWidth = 46f;
+            bLe.preferredWidth = 46f;
+            bLe.preferredHeight = 46f;
             bLe.flexibleWidth = 0f;
             bLe.flexibleHeight = 0f;
 
-            var countGo = Go("Count", badgeGo.transform, typeof(TextMeshProUGUI));
-            Stretch(Rt(countGo));
+            var countGo = Go("Count", badgeGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText));
+            Stretch(Rt(countGo), 0f, 5f, 0f, 0f);
             var countTmp = countGo.GetComponent<TextMeshProUGUI>();
             countTmp.text = "1";
             countTmp.alignment = TextAlignmentOptions.Center;
             countTmp.raycastTarget = false;
-            ConfigureFixedText(countTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 30f, PlayLabelColor);
+            countTmp.fontSize = 30f;
+            countGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 30f / Theme.captionSize, setSize: true, heavyFlat: true);
 
             var badge = badgeGo.GetComponent<BadgeUI>();
-            badge.EditorSetup(bImg, countTmp);
+            badge.EditorSetup(bImg, countTmp, UiColor.Danger, exclamationInDot: true);
+            badgeGo.GetComponent<HubBadgeLayout>().EditorConfigure(
+                bLe,
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-8f, -4f), new Vector2(46f, 46f)));
             badgeGo.SetActive(false);
 
             return (btn, badge);
         }
 
         private static Button BuildSquareIconButton(
-            Transform parent, string name, Sprite iconSprite, Color iconTint, string locKey, string fallback,
+            Transform parent, string name, Sprite iconSprite, bool tintIcon, float iconSize, string locKey, string fallback,
             out BadgeUI badge, bool withBadge = false)
         {
-            var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(Outline), typeof(MenuHoverTooltip));
+            var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(MenuHoverTooltip));
             Rt(go).sizeDelta = new Vector2(98f, 98f); // >= 40 px even at 800x450
 
             var img = go.GetComponent<Image>();
-            img.sprite = Theme.squircleSprite ?? Theme.buttonSprite;
+            img.sprite = Theme.squircleSprite;
             img.type = Image.Type.Sliced;
-            img.color = IconBtnBgColor;
-
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = CardBorderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
 
             var iconGo = Go("Icon", go.transform, typeof(Image));
-            Place(Rt(iconGo), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(54f, 54f));
+            Place(Rt(iconGo), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 7f), new Vector2(iconSize, iconSize));
             var iconImg = iconGo.GetComponent<Image>();
             iconImg.sprite = iconSprite;
-            iconImg.color = iconTint;
+            iconImg.color = Color.white;
             iconImg.preserveAspect = true;
             iconImg.raycastTarget = false;
 
             var tb = go.GetComponent<ThemedButton>();
-            tb.EditorSetup(ButtonStyle.Icon, img, null, iconImg, ButtonSound.Click, customSprite: true);
+            tb.EditorSetup(ButtonStyle.Icon, img, null, iconImg, ButtonSound.Click,
+                customSprite: true, shouldTintIcon: tintIcon, customHoverScale: 1.04f, enableFocusRing: true);
 
             go.GetComponent<MenuHoverTooltip>().Configure(locKey, fallback, new Vector2(0f, 14f));
 
@@ -557,22 +611,22 @@ namespace ProjectB.EditorScripts.UiKit
             if (withBadge)
             {
                 var badgeGo = Go("Badge", go.transform, typeof(Image), typeof(BadgeUI));
-                Place(Rt(badgeGo), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-10f, -10f), new Vector2(42f, 42f));
+                Place(Rt(badgeGo), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-4f, -4f), new Vector2(26f, 26f));
                 var bImg = badgeGo.GetComponent<Image>();
-                bImg.sprite = Theme.circleSprite;
-                bImg.color = Theme.danger;
                 bImg.raycastTarget = false;
 
-                var cGo = Go("Count", badgeGo.transform, typeof(TextMeshProUGUI));
+                var cGo = Go("Count", badgeGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText));
                 Stretch(Rt(cGo));
                 var cTmp = cGo.GetComponent<TextMeshProUGUI>();
                 cTmp.text = "!";
                 cTmp.alignment = TextAlignmentOptions.Center;
                 cTmp.raycastTarget = false;
-                ConfigureFixedText(cTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 30f, Color.white);
+                cTmp.fontSize = 30f;
+                cGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 30f / Theme.captionSize, setSize: true, heavyFlat: true);
+                cGo.SetActive(false);
 
                 badge = badgeGo.GetComponent<BadgeUI>();
-                badge.EditorSetup(bImg, cTmp);
+                badge.EditorSetup(bImg, cTmp, UiColor.Danger, exclamationInDot: false);
                 badgeGo.SetActive(false);
             }
 
@@ -582,25 +636,24 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static (CurrencyLabel coins, CurrencyLabel shards) BuildCurrencyPill(Transform parent)
         {
-            var pillGo = Go("CurrencyPill", parent, typeof(Image), typeof(Outline), typeof(AdaptiveLayoutGroup));
+            var pillGo = Go("CurrencyPill", parent, typeof(Image), typeof(AdaptiveLayoutGroup), typeof(ContentSizeFitter), typeof(HubButtonVisual));
             Presets(Rt(pillGo),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -24f), new Vector2(320f, 124f)),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-44f, -34f), new Vector2(440f, 88f)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(36f, -24f), new Vector2(260f, 108f)),
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-48f, -36f), new Vector2(340f, 76f)));
 
             var img = pillGo.GetComponent<Image>();
-            img.sprite = Theme.pillSprite ?? Theme.panelSprite;
+            img.sprite = Theme.pillSprite;
             img.type = Image.Type.Sliced;
-            img.color = CardBgColor;
             img.raycastTarget = false;
 
-            var outline = pillGo.GetComponent<Outline>();
-            outline.effectColor = CardBorderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
+            var csf = pillGo.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
 
             var alg = pillGo.GetComponent<AdaptiveLayoutGroup>();
-            alg.padding = new RectOffset(22, 22, 10, 10);
-            alg.childControlWidth = false;
-            alg.childControlHeight = false;
+            alg.padding = new RectOffset(24, 28, 8, 16);
+            alg.childControlWidth = true;
+            alg.childControlHeight = true;
             alg.childForceExpandWidth = false;
             alg.childForceExpandHeight = false;
             alg.SetSettings(LayoutMode.Portrait, new StackModeSettings
@@ -612,19 +665,26 @@ namespace ProjectB.EditorScripts.UiKit
             alg.SetSettings(LayoutMode.Landscape, new StackModeSettings
             {
                 axis = LayoutAxis.Horizontal,
-                spacing = 24f,
+                spacing = 26f,
                 childAlignment = TextAnchor.MiddleCenter
             });
 
-            CurrencyLabel coins = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, UiColor.Gold);
-            CurrencyLabel shards = CreateCurrencyItem(pillGo.transform, "ShardsPill", Theme.iconShard, UiColor.Shard);
+            pillGo.GetComponent<HubButtonVisual>().EditorConfigure(
+                img,
+                HubButtonVisual.VisualMode.FramelessInPortrait,
+                UiColor.SurfaceSunken,
+                UiSprite.Pill,
+                targetAlpha: 0.94f);
+
+            CurrencyLabel coins = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
+            CurrencyLabel shards = CreateCurrencyItem(pillGo.transform, "ShardsPill", Theme.iconShard, CurrencyType.Shards);
             return (coins, shards);
         }
 
-        private static CurrencyLabel CreateCurrencyItem(Transform parent, string name, Sprite iconSprite, UiColor colorToken)
+        private static CurrencyLabel CreateCurrencyItem(Transform parent, string name, Sprite iconSprite, CurrencyType currencyType)
         {
             var go = Go(name, parent, typeof(Image), typeof(CurrencyLabel), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            Rt(go).sizeDelta = new Vector2(180f, 46f);
+            Rt(go).sizeDelta = new Vector2(140f, 44f);
             var img = go.GetComponent<Image>();
             img.color = new Color(1f, 1f, 1f, 0f);
             img.raycastTarget = false;
@@ -632,31 +692,46 @@ namespace ProjectB.EditorScripts.UiKit
             var hl = go.GetComponent<HorizontalLayoutGroup>();
             hl.spacing = 10f;
             hl.childAlignment = TextAnchor.MiddleLeft;
-            hl.childControlWidth = false;
+            hl.childControlWidth = true;
             hl.childControlHeight = false;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
 
             var le = go.GetComponent<LayoutElement>();
-            le.preferredWidth = 180f;
-            le.preferredHeight = 46f;
+            le.preferredHeight = 44f;
+            le.flexibleWidth = 0f;
 
-            var iconGo = Go("Icon", go.transform, typeof(Image));
-            Rt(iconGo).sizeDelta = new Vector2(42f, 42f);
+            var iconGo = Go("Icon", go.transform, typeof(Image), typeof(LayoutElement));
+            Rt(iconGo).sizeDelta = new Vector2(38f, 38f);
+            var iconLe = iconGo.GetComponent<LayoutElement>();
+            iconLe.minWidth = 38f;
+            iconLe.preferredWidth = 38f;
+            iconLe.preferredHeight = 38f;
+            iconLe.flexibleWidth = 0f;
             var iconImg = iconGo.GetComponent<Image>();
             iconImg.sprite = iconSprite;
             iconImg.preserveAspect = true;
             iconImg.raycastTarget = false;
 
-            var amtGo = Go("Amount", go.transform, typeof(TextMeshProUGUI));
-            Rt(amtGo).sizeDelta = new Vector2(124f, 46f);
+            var amtGo = Go("Amount", go.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
+            Rt(amtGo).sizeDelta = new Vector2(84f, 44f);
+            var amtLe = amtGo.GetComponent<LayoutElement>();
+            amtLe.preferredHeight = 44f;
+            amtLe.flexibleWidth = 0f;
             var tmp = amtGo.GetComponent<TextMeshProUGUI>();
             tmp.text = "0";
             tmp.alignment = TextAlignmentOptions.MidlineLeft;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Overflow;
             tmp.raycastTarget = false;
-            ConfigureFixedText(tmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 36f, Theme.GetColor(colorToken));
+            tmp.fontSize = 36f;
+            amtGo.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 36f / Theme.buttonSize, setSize: true, heavyFlat: true);
+            amtGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextPrimary);
 
             var cl = go.GetComponent<CurrencyLabel>();
-            CurrencyType currencyType = colorToken == UiColor.Gold ? CurrencyType.Coins : CurrencyType.Shards;
+            var soCl = new SerializedObject(cl);
+            soCl.FindProperty("useWhiteText").boolValue = true;
+            soCl.ApplyModifiedPropertiesWithoutUndo();
             cl.EditorSetup(currencyType, tmp, iconImg);
             EditorUtility.SetDirty(cl);
 
@@ -665,30 +740,23 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static void BuildCompactHeroCard(Transform parent, UnityEngine.Object abilityCatalogObj)
         {
-            var cardGo = Go("HeroCard", parent, typeof(Image), typeof(Outline), typeof(HeroSelectionUI));
+            var cardGo = Go("HeroCard", parent, typeof(Image), typeof(ThemedGraphic), typeof(HeroSelectionUI));
             Presets(Rt(cardGo),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 336f), new Vector2(984f, 268f)),
-                P(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-44f, 36f), new Vector2(680f, 276f)));
+                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 332f), new Vector2(984f, 248f)),
+                P(new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-48f, 44f), new Vector2(650f, 256f)));
 
-            var cardImg = cardGo.GetComponent<Image>();
-            cardImg.sprite = Theme.cardSprite ?? Theme.panelSprite;
-            cardImg.type = Image.Type.Sliced;
-            cardImg.color = CardBgColor;
+            cardGo.GetComponent<ThemedGraphic>().Configure(UiColor.Surface, 0.96f, UiSprite.Card);
 
-            var outline = cardGo.GetComponent<Outline>();
-            outline.effectColor = CardBorderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
-
-            // Top row: ‹ HERO NAME › (arrows 96x96 >= 40 px min side @ 800x450)
+            // Top row: < [KNIGHT / Tank · Wind Cleave] >
             var topRow = Go("HeaderRow", cardGo.transform, typeof(HorizontalLayoutGroup));
             var topRt = Rt(topRow);
             topRt.anchorMin = new Vector2(0f, 1f);
             topRt.anchorMax = new Vector2(1f, 1f);
             topRt.pivot = new Vector2(0.5f, 1f);
-            topRt.anchoredPosition = new Vector2(0f, -12f);
-            topRt.sizeDelta = new Vector2(-28f, 96f);
+            topRt.anchoredPosition = new Vector2(0f, -14f);
+            topRt.sizeDelta = new Vector2(-40f, 108f);
             var topHl = topRow.GetComponent<HorizontalLayoutGroup>();
-            topHl.spacing = 12f;
+            topHl.spacing = 16f;
             topHl.childAlignment = TextAnchor.MiddleCenter;
             topHl.childControlWidth = true;
             topHl.childControlHeight = true;
@@ -697,51 +765,62 @@ namespace ProjectB.EditorScripts.UiKit
 
             Button prevBtn = CreateArrowButton(topRow.transform, "PrevHeroButton", Theme.iconChevronLeft, "‹");
 
-            var nameGo = Go("HeroNameText", topRow.transform, typeof(TextMeshProUGUI), typeof(LayoutElement));
-            Rt(nameGo).sizeDelta = new Vector2(320f, 68f);
+            var titleStackGo = Go("TitleStack", topRow.transform, typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            var stackLe = titleStackGo.GetComponent<LayoutElement>();
+            stackLe.minWidth = 200f;
+            stackLe.flexibleWidth = 1f;
+            stackLe.preferredHeight = 106f;
+            var stackVl = titleStackGo.GetComponent<VerticalLayoutGroup>();
+            stackVl.spacing = 0f;
+            stackVl.childAlignment = TextAnchor.MiddleCenter;
+            stackVl.childControlWidth = true;
+            stackVl.childControlHeight = true;
+            stackVl.childForceExpandWidth = true;
+            stackVl.childForceExpandHeight = false;
+
+            var nameGo = Go("HeroNameText", titleStackGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
             var nameTmp = nameGo.GetComponent<TextMeshProUGUI>();
             nameTmp.text = "KNIGHT";
             nameTmp.alignment = TextAlignmentOptions.Center;
             nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
             nameTmp.overflowMode = TextOverflowModes.Ellipsis;
             nameTmp.raycastTarget = false;
-            ConfigureFixedText(nameTmp, Theme.displayFont, Theme.titleMaterial ?? Theme.displayFont.material, 42f, Theme.textPrimary);
+            nameTmp.fontSize = 42f;
+            nameGo.GetComponent<ThemedText>().Configure(UiTextStyle.H2, 42f / Theme.h2Size, setSize: true, heavyFlat: true);
+            nameGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextPrimary);
             var nameLe = nameGo.GetComponent<LayoutElement>();
-            nameLe.minWidth = 180f;
-            nameLe.preferredWidth = 320f;
-            nameLe.preferredHeight = 68f;
-            nameLe.flexibleWidth = 1f;
+            nameLe.preferredHeight = 58f;
             nameLe.flexibleHeight = 0f;
 
-            Button nextBtn = CreateArrowButton(topRow.transform, "NextHeroButton", Theme.iconChevronRight, "›");
-
-            // Middle summary line (>= 34 pt primary)
-            var summaryGo = Go("SummaryText", cardGo.transform, typeof(TextMeshProUGUI));
-            var sumRt = Rt(summaryGo);
-            sumRt.anchorMin = new Vector2(0f, 0.43f);
-            sumRt.anchorMax = new Vector2(1f, 0.59f);
-            sumRt.offsetMin = new Vector2(20f, 0f);
-            sumRt.offsetMax = new Vector2(-20f, 0f);
+            var summaryGo = Go("SummaryText", titleStackGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
             var sumTmp = summaryGo.GetComponent<TextMeshProUGUI>();
-            sumTmp.text = "Melee Brawler · Broadsword";
+            sumTmp.text = "Tank · Wind Cleave";
             sumTmp.alignment = TextAlignmentOptions.Center;
             sumTmp.textWrappingMode = TextWrappingModes.NoWrap;
             sumTmp.overflowMode = TextOverflowModes.Ellipsis;
             sumTmp.raycastTarget = false;
-            ConfigureFixedText(sumTmp, Theme.bodyFont, null, 34f, Theme.textSecondary);
+            sumTmp.fontSize = 34f;
+            summaryGo.GetComponent<ThemedText>().Configure(UiTextStyle.Body, 34f / Theme.bodySize, setSize: true);
+            summaryGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextSecondary);
+            var sumLe = summaryGo.GetComponent<LayoutElement>();
+            sumLe.preferredHeight = 46f;
+            sumLe.flexibleHeight = 0f;
 
-            // Bottom GoalCard row inside HeroCard
+            Button nextBtn = CreateArrowButton(topRow.transform, "NextHeroButton", Theme.iconChevronRight, "›");
+
+            // Bottom GoalCard row inside HeroCard (y=36 clears kit_card 33px bottom ledge cleanly)
             var goalGo = Go("GoalCard", cardGo.transform, typeof(Image), typeof(Button), typeof(PlayGoalCardUI));
             var goalRt = Rt(goalGo);
             goalRt.anchorMin = new Vector2(0f, 0f);
-            goalRt.anchorMax = new Vector2(1f, 0.40f);
-            goalRt.offsetMin = new Vector2(18f, 14f);
-            goalRt.offsetMax = new Vector2(-18f, 0f);
+            goalRt.anchorMax = new Vector2(1f, 0f);
+            goalRt.pivot = new Vector2(0.5f, 0f);
+            goalRt.anchoredPosition = new Vector2(0f, 36f);
+            goalRt.sizeDelta = new Vector2(-44f, 72f);
             var goalImg = goalGo.GetComponent<Image>();
             goalImg.color = new Color(1f, 1f, 1f, 0f);
 
             var goalVl = goalGo.AddComponent<VerticalLayoutGroup>();
-            goalVl.spacing = 8f;
+            goalVl.spacing = 12f;
             goalVl.childControlWidth = true;
             goalVl.childControlHeight = true;
             goalVl.childForceExpandWidth = true;
@@ -761,24 +840,25 @@ namespace ProjectB.EditorScripts.UiKit
             lHl.childForceExpandWidth = false;
             lHl.childForceExpandHeight = false;
 
-            var bestGo = Go("BestValue", labelsRow.transform, typeof(TextMeshProUGUI), typeof(LayoutElement));
+            var bestGo = Go("BestValue", labelsRow.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
             var bestLe = bestGo.GetComponent<LayoutElement>();
-            bestLe.minWidth = 188f;
             bestLe.flexibleWidth = 0f;
             var bestTmp = bestGo.GetComponent<TextMeshProUGUI>();
-            bestTmp.text = "Best: 0 / 5";
+            bestTmp.text = "Best wave";
             bestTmp.alignment = TextAlignmentOptions.MidlineLeft;
             bestTmp.textWrappingMode = TextWrappingModes.NoWrap;
-            bestTmp.overflowMode = TextOverflowModes.Ellipsis;
+            bestTmp.overflowMode = TextOverflowModes.Overflow;
             bestTmp.raycastTarget = false;
-            ConfigureFixedText(bestTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 30f, Theme.textSecondary);
+            bestTmp.fontSize = 30f;
+            bestGo.GetComponent<ThemedText>().Configure(UiTextStyle.Body, 30f / Theme.bodySize, setSize: true);
+            bestGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextSecondary);
 
             var rewardRow = Go("RewardRow", labelsRow.transform, typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             var rewardRowLe = rewardRow.GetComponent<LayoutElement>();
             rewardRowLe.flexibleWidth = 1f;
             rewardRowLe.preferredHeight = 38f;
             var rHl = rewardRow.GetComponent<HorizontalLayoutGroup>();
-            rHl.spacing = 6f;
+            rHl.spacing = 8f;
             rHl.childAlignment = TextAnchor.MiddleRight;
             rHl.childControlWidth = true;
             rHl.childControlHeight = true;
@@ -787,51 +867,49 @@ namespace ProjectB.EditorScripts.UiKit
 
             var rIconGo = Go("Icon", rewardRow.transform, typeof(Image), typeof(LayoutElement));
             var rIconLe = rIconGo.GetComponent<LayoutElement>();
-            rIconLe.minWidth = 30f;
-            rIconLe.preferredWidth = 30f;
-            rIconLe.preferredHeight = 30f;
+            rIconLe.minWidth = 28f;
+            rIconLe.preferredWidth = 28f;
+            rIconLe.preferredHeight = 28f;
             rIconLe.flexibleWidth = 0f;
             var rIcon = rIconGo.GetComponent<Image>();
             rIcon.preserveAspect = true;
             rIcon.raycastTarget = false;
 
-            var rewardGo = Go("Reward", rewardRow.transform, typeof(TextMeshProUGUI), typeof(LayoutElement));
+            var rewardGo = Go("Reward", rewardRow.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
             var rewardLe = rewardGo.GetComponent<LayoutElement>();
-            rewardLe.minWidth = 80f;
             rewardLe.preferredHeight = 36f;
             rewardLe.flexibleWidth = 0f;
             var rewardTmp = rewardGo.GetComponent<TextMeshProUGUI>();
-            rewardTmp.text = "W5 → Unlock";
+            rewardTmp.text = "0 / 5 · next: +200";
             rewardTmp.alignment = TextAlignmentOptions.MidlineRight;
             rewardTmp.textWrappingMode = TextWrappingModes.NoWrap;
             rewardTmp.overflowMode = TextOverflowModes.Ellipsis;
             rewardTmp.raycastTarget = false;
-            ConfigureFixedText(rewardTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 30f, Theme.gold);
+            rewardTmp.fontSize = 30f;
+            rewardGo.GetComponent<ThemedText>().Configure(UiTextStyle.Body, 30f / Theme.bodySize, setSize: true, heavyFlat: true);
+            rewardGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextSecondary);
 
-            var barBg = Go("Bar", goalGo.transform, typeof(Image), typeof(LayoutElement));
+            var barBg = Go("Bar", goalGo.transform, typeof(Image), typeof(ThemedGraphic), typeof(Mask), typeof(LayoutElement));
             var barLe = barBg.GetComponent<LayoutElement>();
-            barLe.minHeight = 16f;
-            barLe.preferredHeight = 16f;
+            barLe.minHeight = 14f;
+            barLe.preferredHeight = 14f;
             barLe.flexibleHeight = 0f;
-            var barBgImg = barBg.GetComponent<Image>();
-            barBgImg.sprite = Theme.barFrameSprite ?? Theme.solidSprite;
-            barBgImg.type = barBgImg.sprite != null && barBgImg.sprite.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
-            barBgImg.color = new Color(22f / 255f, 27f / 255f, 52f / 255f, 1f);
-            barBgImg.raycastTarget = false;
+            barBg.GetComponent<Image>().raycastTarget = false;
+            barBg.GetComponent<ThemedGraphic>().Configure(UiColor.SurfaceSunken, 1f, UiSprite.Solid);
+            barBg.GetComponent<Mask>().showMaskGraphic = true;
 
-            var fillGo = Go("Fill", barBg.transform, typeof(Image));
-            Stretch(Rt(fillGo), 2f, 2f, 2f, 2f);
+            var fillGo = Go("Fill", barBg.transform, typeof(Image), typeof(ThemedGraphic));
+            Stretch(Rt(fillGo));
             var fillImg = fillGo.GetComponent<Image>();
-            fillImg.sprite = Theme.barFillSprite ?? Theme.solidSprite;
             fillImg.type = Image.Type.Filled;
             fillImg.fillMethod = Image.FillMethod.Horizontal;
             fillImg.fillOrigin = 0;
             fillImg.fillAmount = 0.5f;
-            fillImg.color = Theme.gold;
             fillImg.raycastTarget = false;
+            fillGo.GetComponent<ThemedGraphic>().Configure(UiColor.Success, 1f, UiSprite.Solid);
 
             var goalUi = goalGo.GetComponent<PlayGoalCardUI>();
-            goalUi.EditorSetup(bestTmp, fillImg, rewardTmp, rIcon, goalGo.GetComponent<Button>(), abilityCatalogObj as ProjectB.Abilities.AbilityCatalog);
+            goalUi.EditorSetup(bestTmp, fillImg, rewardTmp, rIcon, goalGo.GetComponent<Button>(), abilityCatalogObj as ProjectB.Abilities.AbilityCatalog, compactFormat: true);
             EditorUtility.SetDirty(goalUi);
 
             var heroUi = cardGo.GetComponent<HeroSelectionUI>();
@@ -851,32 +929,32 @@ namespace ProjectB.EditorScripts.UiKit
             le.flexibleHeight = 0f;
 
             var img = go.GetComponent<Image>();
-            img.sprite = Theme.buttonSprite ?? Theme.circleSprite;
+            img.sprite = Theme.squircleSprite;
             img.type = Image.Type.Sliced;
-            img.color = IconBtnBgColor;
 
             Image iconImg = null;
             if (iconSprite != null)
             {
                 var iGo = Go("Icon", go.transform, typeof(Image));
-                Place(Rt(iGo), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44f, 44f));
+                Place(Rt(iGo), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 7f), new Vector2(38f, 38f));
                 iconImg = iGo.GetComponent<Image>();
                 iconImg.sprite = iconSprite;
-                iconImg.color = Theme.textPrimary;
                 iconImg.preserveAspect = true;
                 iconImg.raycastTarget = false;
             }
             else
             {
-                var tGo = Go("Text", go.transform, typeof(TextMeshProUGUI));
-                Stretch(Rt(tGo));
+                var tGo = Go("Text", go.transform, typeof(TextMeshProUGUI), typeof(ThemedText));
+                Stretch(Rt(tGo), 0f, 16f, 0f, 0f);
                 var tmp = tGo.GetComponent<TextMeshProUGUI>();
                 tmp.text = fallbackGlyph;
                 tmp.alignment = TextAlignmentOptions.Center;
-                ConfigureFixedText(tmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 44f, Theme.textPrimary);
+                tmp.fontSize = 44f;
+                tGo.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 44f / Theme.buttonSize, setSize: true, heavyFlat: true);
             }
 
-            go.GetComponent<ThemedButton>().EditorSetup(ButtonStyle.Icon, img, null, iconImg, ButtonSound.Click, customSprite: true);
+            go.GetComponent<ThemedButton>().EditorSetup(ButtonStyle.Icon, img, null, iconImg, ButtonSound.Click,
+                customSprite: true, shouldTintIcon: true, customHoverScale: 1.04f, enableFocusRing: true);
             return go.GetComponent<Button>();
         }
 
@@ -884,12 +962,7 @@ namespace ProjectB.EditorScripts.UiKit
         {
             if (panel == null) return null;
 
-            // Dimmed glass background over the live battle.
-            if (panel.TryGetComponent<ThemedGraphic>(out var tg)) UnityEngine.Object.DestroyImmediate(tg);
-            if (panel.TryGetComponent<Image>(out var panelImg))
-            {
-                panelImg.color = new Color(8f / 255f, 11f / 255f, 22f / 255f, 0.72f);
-            }
+            GetOrAdd<ThemedGraphic>(panel.gameObject).Configure(UiColor.Background, 0.72f, UiSprite.Solid);
 
             // Full-screen inside SafeAreaRoot in both orientations.
             var full = P(Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
@@ -910,7 +983,8 @@ namespace ProjectB.EditorScripts.UiKit
                 if (title.TryGetComponent<TMP_Text>(out var titleTmp))
                 {
                     titleTmp.alignment = TextAlignmentOptions.MidlineLeft;
-                    ConfigureFixedText(titleTmp, Theme.displayFont, Theme.titleMaterial ?? Theme.displayFont.material, 46f, Theme.textPrimary);
+                    GetOrAdd<ThemedText>(title.gameObject).Configure(UiTextStyle.H1, 46f / Theme.h1Size, setSize: true);
+                    GetOrAdd<ThemedGraphic>(title.gameObject).Configure(UiColor.TextPrimary);
                 }
             }
 
@@ -927,6 +1001,8 @@ namespace ProjectB.EditorScripts.UiKit
             if (header == null) return null;
 
             DestroyImmediateIfFound(header, "ConstellationBackButton");
+            DestroyImmediateIfFound(header, "ConstellationCurrencyPill");
+
             Button backBtn = CreateBackButton(header, "ConstellationBackButton", "ui.menu.back", "Back");
             var backRt = Rt(backBtn);
             backRt.anchorMin = new Vector2(0f, 0.5f);
@@ -938,50 +1014,110 @@ namespace ProjectB.EditorScripts.UiKit
             Transform title = header.Find("Title");
             if (title != null && title.TryGetComponent<TMP_Text>(out var tTmp))
             {
-                Rt(title).anchoredPosition = new Vector2(264f, Rt(title).anchoredPosition.y);
-                ConfigureFixedText(tTmp, Theme.displayFont, Theme.titleMaterial ?? Theme.displayFont.material, 42f, Theme.textPrimary);
+                var tRt = Rt(title);
+                tRt.anchorMin = new Vector2(0f, 1f);
+                tRt.anchorMax = new Vector2(1f, 1f);
+                tRt.pivot = new Vector2(0f, 1f);
+                tRt.anchoredPosition = new Vector2(264f, -14f);
+                tRt.sizeDelta = new Vector2(-620f, 52f);
+                tTmp.alignment = TextAlignmentOptions.MidlineLeft;
+                GetOrAdd<ThemedText>(title.gameObject).Configure(UiTextStyle.H1, 42f / Theme.h1Size, setSize: true);
+                GetOrAdd<ThemedGraphic>(title.gameObject).Configure(UiColor.TextPrimary);
             }
+
+            Transform progress = header.Find("ProgressText");
+            if (progress != null && progress.TryGetComponent<TMP_Text>(out var pTmp))
+            {
+                var pRt = Rt(progress);
+                pRt.anchorMin = new Vector2(0f, 1f);
+                pRt.anchorMax = new Vector2(1f, 1f);
+                pRt.pivot = new Vector2(0f, 1f);
+                pRt.anchoredPosition = new Vector2(264f, -70f);
+                pRt.sizeDelta = new Vector2(-620f, 36f);
+                pTmp.alignment = TextAlignmentOptions.MidlineLeft;
+                GetOrAdd<ThemedText>(progress.gameObject).Configure(UiTextStyle.Body, 26f / Theme.bodySize, setSize: true);
+                GetOrAdd<ThemedGraphic>(progress.gameObject).Configure(UiColor.TextSecondary);
+            }
+
+            Transform shardsText = header.Find("ShardsText");
+            if (shardsText != null)
+            {
+                shardsText.gameObject.SetActive(false);
+            }
+
+            // Sleek top-right live currency readout inside Constellation header
+            var pillGo = Go("ConstellationCurrencyPill", header, typeof(Image), typeof(ThemedGraphic), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            var pillRt = Rt(pillGo);
+            pillRt.anchorMin = new Vector2(1f, 0.5f);
+            pillRt.anchorMax = new Vector2(1f, 0.5f);
+            pillRt.pivot = new Vector2(1f, 0.5f);
+            pillRt.anchoredPosition = new Vector2(-28f, 0f);
+            pillRt.sizeDelta = new Vector2(300f, 74f);
+
+            pillGo.GetComponent<Image>().raycastTarget = false;
+            pillGo.GetComponent<ThemedGraphic>().Configure(UiColor.SurfaceSunken, 0.94f, UiSprite.Pill);
+
+            var hl = pillGo.GetComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(22, 24, 6, 14);
+            hl.spacing = 24f;
+            hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = true;
+            hl.childControlHeight = true;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
+
+            var csf = pillGo.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            CurrencyLabel cCoins = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
+            CurrencyLabel cShards = CreateCurrencyItem(pillGo.transform, "ShardsPill", Theme.iconShard, CurrencyType.Shards);
+
+            var constUi = panel.GetComponentInParent<ConstellationTreeUI>(true);
+            if (constUi != null)
+            {
+                var soConst = new SerializedObject(constUi);
+                soConst.FindProperty("headerCoinsLabel").objectReferenceValue = cCoins;
+                soConst.FindProperty("headerShardsLabel").objectReferenceValue = cShards;
+                soConst.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(constUi);
+            }
+
             return backBtn;
         }
 
         private static Button CreateBackButton(Transform parent, string name, string locKey, string fallback)
         {
-            var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(Outline), typeof(HorizontalLayoutGroup));
+            var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(HorizontalLayoutGroup));
             var img = go.GetComponent<Image>();
-            img.sprite = Theme.buttonSprite ?? Theme.pillSprite;
-            img.type = Image.Type.Sliced;
-            img.color = NavBtnBgColor;
-
-            var outline = go.GetComponent<Outline>();
-            outline.effectColor = CardBorderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
 
             var hl = go.GetComponent<HorizontalLayoutGroup>();
-            hl.padding = new RectOffset(18, 18, 8, 8);
+            hl.padding = new RectOffset(18, 18, 4, 20);
             hl.spacing = 10f;
             hl.childAlignment = TextAnchor.MiddleCenter;
             hl.childControlWidth = false;
             hl.childControlHeight = false;
 
             var iGo = Go("Icon", go.transform, typeof(Image));
-            Rt(iGo).sizeDelta = new Vector2(38f, 38f);
+            Rt(iGo).sizeDelta = new Vector2(36f, 36f);
             var iImg = iGo.GetComponent<Image>();
             iImg.sprite = Theme.iconChevronLeft;
-            iImg.color = Theme.textPrimary;
             iImg.preserveAspect = true;
             iImg.raycastTarget = false;
 
-            var lGo = Go("Label", go.transform, typeof(TextMeshProUGUI), typeof(LocalizedText));
+            var lGo = Go("Label", go.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(LocalizedText));
             Rt(lGo).sizeDelta = new Vector2(126f, 52f);
             var lTmp = lGo.GetComponent<TextMeshProUGUI>();
             lTmp.text = fallback;
             lTmp.alignment = TextAlignmentOptions.Center;
             lTmp.textWrappingMode = TextWrappingModes.NoWrap;
             lTmp.raycastTarget = false;
-            ConfigureFixedText(lTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 36f, Theme.textPrimary);
+            lTmp.fontSize = 36f;
+            lGo.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 36f / Theme.buttonSize, setSize: true, heavyFlat: true);
             lGo.GetComponent<LocalizedText>().SetKey(locKey, applyImmediately: false);
 
-            go.GetComponent<ThemedButton>().EditorSetup(ButtonStyle.Secondary, img, lTmp, iImg, ButtonSound.Click, customSprite: true);
+            go.GetComponent<ThemedButton>().EditorSetup(ButtonStyle.Secondary, img, lTmp, iImg, ButtonSound.Click,
+                customSprite: false, shouldTintIcon: true, customHoverScale: 1.03f, enableFocusRing: true);
             ClearPersistentListeners(go.GetComponent<Button>());
             return go.GetComponent<Button>();
         }
@@ -989,6 +1125,49 @@ namespace ProjectB.EditorScripts.UiKit
         private static void RestyleUpgradesGrid(Transform upgrades)
         {
             if (upgrades == null) return;
+
+            DestroyImmediateIfFound(upgrades, "UpgradesCoinsPill");
+
+            // Keep Title clear of top-right Coin pill in both Portrait and Landscape.
+            Transform title = upgrades.Find("Title");
+            if (title != null)
+            {
+                var pTitle = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(276f, -24f), new Vector2(-560f, 88f));
+                Presets(Rt(title), pTitle, pTitle);
+            }
+
+            // Add live coin pill to top-right of Upgrades header.
+            var pillGo = Go("UpgradesCoinsPill", upgrades, typeof(Image), typeof(ThemedGraphic), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter));
+            var pPreset = P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -24f), new Vector2(200f, 80f));
+            Presets(Rt(pillGo), pPreset, pPreset);
+
+            pillGo.GetComponent<Image>().raycastTarget = false;
+            pillGo.GetComponent<ThemedGraphic>().Configure(UiColor.SurfaceSunken, 0.94f, UiSprite.Pill);
+
+            var hl = pillGo.GetComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(22, 24, 8, 16);
+            hl.spacing = 10f;
+            hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = true;
+            hl.childControlHeight = true;
+            hl.childForceExpandWidth = false;
+            hl.childForceExpandHeight = false;
+
+            var csf = pillGo.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            CurrencyLabel coinsLabel = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
+
+            var metaUi = upgrades.GetComponent<MetaUpgradeUI>();
+            if (metaUi != null)
+            {
+                var soMeta = new SerializedObject(metaUi);
+                soMeta.FindProperty("coinsLabel").objectReferenceValue = coinsLabel;
+                soMeta.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(metaUi);
+            }
+
             Transform sv = upgrades.Find("ScrollView");
             if (sv != null)
             {
@@ -1051,7 +1230,11 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 var p = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -124f), new Vector2(-72f, 52f));
                 Presets(Rt(summary), p, p);
-                if (summary.TryGetComponent<TMP_Text>(out var sTmp)) ConfigureFixedText(sTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 34f, Theme.textSecondary);
+                if (summary.TryGetComponent<TMP_Text>(out _))
+                {
+                    GetOrAdd<ThemedText>(summary.gameObject).Configure(UiTextStyle.Caption, 34f / Theme.captionSize, setSize: true, heavyFlat: true);
+                    GetOrAdd<ThemedGraphic>(summary.gameObject).Configure(UiColor.TextSecondary);
+                }
             }
             Transform sv = achievements.Find("ScrollView");
             if (sv != null)
@@ -1070,6 +1253,17 @@ namespace ProjectB.EditorScripts.UiKit
             }
         }
 
+        private static void RestorePopupWindowSurface(Transform window)
+        {
+            if (window == null) return;
+            DestroyImmediateIfFound(window, "Border");
+            if (window.TryGetComponent<Image>(out var img))
+            {
+                img.raycastTarget = true;
+            }
+            GetOrAdd<ThemedGraphic>(window.gameObject).Configure(UiColor.Surface, 1f, UiSprite.Panel);
+        }
+
         private static void AddSettingsBackgroundRow(Transform settingsPopupT)
         {
             if (settingsPopupT == null) return;
@@ -1080,64 +1274,157 @@ namespace ProjectB.EditorScripts.UiKit
             Transform rows = window != null ? window.Find("Rows") : null;
             if (rows == null) return;
 
-            // Ensure CloseButton meets >= 96 min size in landscape too.
+            RestorePopupWindowSurface(window);
+
+            var winPresetPortrait = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 1180f));
+            var winPresetLandscape = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 1030f));
+            Presets(Rt(window), winPresetPortrait, winPresetLandscape);
+
+            var rowsRt = Rt(rows);
+            rowsRt.anchorMin = Vector2.zero;
+            rowsRt.anchorMax = Vector2.one;
+            rowsRt.offsetMin = new Vector2(48f, 144f);
+            rowsRt.offsetMax = new Vector2(-48f, -112f);
+            if (rows.TryGetComponent<VerticalLayoutGroup>(out var rowsVl))
+            {
+                rowsVl.spacing = 12f;
+                rowsVl.childControlHeight = true;
+                rowsVl.childForceExpandHeight = false;
+            }
+
+            // Standard Icon CloseButton matching DailyBonusPopup and Gameplay SettingsPopup (>= 96 min size).
             Transform closeBtn = window.Find("CloseButton");
             if (closeBtn != null)
             {
                 Vector2 sd = Rt(closeBtn).sizeDelta;
                 Rt(closeBtn).sizeDelta = new Vector2(Mathf.Max(96f, sd.x), Mathf.Max(96f, sd.y));
+                DestroyImmediateIfFound(closeBtn, "Border");
+                Transform closeIcon = closeBtn.Find("Icon");
+                if (closeIcon != null)
+                {
+                    Rt(closeIcon).anchoredPosition = new Vector2(0f, 4f);
+                }
+                if (closeBtn.TryGetComponent<ThemedButton>(out var cTb))
+                {
+                    cTb.EditorSetup(ButtonStyle.Icon, closeBtn.GetComponent<Image>(), null, closeIcon?.GetComponent<Image>(),
+                        ButtonSound.Click, customSprite: false, shouldTintIcon: true, customHoverScale: 1.04f, enableFocusRing: true);
+                }
             }
+
+            // Standard Primary Gold DoneButton.
             Transform doneBtn = window.Find("DoneButton");
             if (doneBtn != null)
             {
-                Vector2 sd = Rt(doneBtn).sizeDelta;
-                Rt(doneBtn).sizeDelta = new Vector2(Mathf.Max(220f, sd.x), Mathf.Max(96f, sd.y));
+                var dRt = Rt(doneBtn);
+                dRt.anchoredPosition = new Vector2(0f, 34f);
+                dRt.sizeDelta = new Vector2(280f, 96f);
+                Transform dTxtT = doneBtn.Find("Text");
+                TMP_Text dTmp = dTxtT?.GetComponent<TMP_Text>();
+                if (dTmp != null)
+                {
+                    Stretch(Rt(dTmp), 16f, 20f, 16f, 2f);
+                    dTmp.fontSize = 38f;
+                    GetOrAdd<ThemedText>(dTxtT.gameObject).Configure(UiTextStyle.Button, 38f / Theme.buttonSize, setSize: true, heavyFlat: true);
+                }
+                if (doneBtn.TryGetComponent<ThemedButton>(out var dTb))
+                {
+                    dTb.EditorSetup(ButtonStyle.Primary, doneBtn.GetComponent<Image>(), dTmp, null,
+                        ButtonSound.Click, customSprite: false, shouldTintIcon: false, customHoverScale: 1.025f);
+                }
+            }
+
+            // Normalize existing slider & segmented button rows so every row matches cleanly.
+            foreach (string sliderRowName in new[] { "MusicVolumeRow", "SfxVolumeRow" })
+            {
+                Transform r = rows.Find(sliderRowName);
+                if (r == null) continue;
+                GetOrAdd<LayoutElement>(r.gameObject).preferredHeight = 102f;
+                Transform h = r.Find("Header");
+                if (h != null) GetOrAdd<LayoutElement>(h.gameObject).preferredHeight = 40f;
+                Transform sl = r.Find("Slider");
+                if (sl != null) GetOrAdd<LayoutElement>(sl.gameObject).preferredHeight = 54f;
+            }
+
+            var segRows = new (string rowName, string groupName)[]
+            {
+                ("LanguageRow", "LanguageButtons"),
+                ("DamageNumbersRow", "DamageNumberButtons"),
+                ("ScreenShakeRow", "DamageNumberButtons")
+            };
+            foreach (var (rowName, groupName) in segRows)
+            {
+                Transform r = rows.Find(rowName);
+                if (r == null) continue;
+                GetOrAdd<LayoutElement>(r.gameObject).preferredHeight = 104f;
+                Transform h = r.Find("Header");
+                if (h != null) GetOrAdd<LayoutElement>(h.gameObject).preferredHeight = 40f;
+                Transform grp = r.Find(groupName);
+                if (grp != null)
+                {
+                    GetOrAdd<LayoutElement>(grp.gameObject).preferredHeight = 56f;
+                    if (grp.TryGetComponent<HorizontalLayoutGroup>(out var gHl))
+                    {
+                        gHl.spacing = 12f;
+                        gHl.childControlWidth = true;
+                        gHl.childControlHeight = true;
+                        gHl.childForceExpandWidth = true;
+                        gHl.childForceExpandHeight = true;
+                    }
+                    for (int i = 0; i < grp.childCount; i++)
+                    {
+                        Transform b = grp.GetChild(i);
+                        ConfigureSegmentedPillButton(b);
+                    }
+                }
             }
 
             DestroyImmediateIfFound(rows, "MenuBackgroundRow");
 
             var rowGo = Go("MenuBackgroundRow", rows, typeof(VerticalLayoutGroup), typeof(LayoutElement));
             var vl = rowGo.GetComponent<VerticalLayoutGroup>();
-            vl.spacing = 10f;
+            vl.spacing = 8f;
             vl.childControlWidth = true;
-            vl.childControlHeight = false;
-            rowGo.GetComponent<LayoutElement>().preferredHeight = 152f;
+            vl.childControlHeight = true;
+            vl.childForceExpandWidth = true;
+            vl.childForceExpandHeight = false;
+            rowGo.GetComponent<LayoutElement>().preferredHeight = 104f;
 
             var headerGo = Go("Header", rowGo.transform, typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            headerGo.GetComponent<LayoutElement>().preferredHeight = 44f;
+            headerGo.GetComponent<LayoutElement>().preferredHeight = 40f;
             var hHl = headerGo.GetComponent<HorizontalLayoutGroup>();
             hHl.childControlWidth = true;
             hHl.childControlHeight = true;
 
-            var labelGo = Go("Label", headerGo.transform, typeof(TextMeshProUGUI), typeof(LocalizedText), typeof(LayoutElement));
+            var labelGo = Go("Label", headerGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LocalizedText), typeof(LayoutElement));
             labelGo.GetComponent<LayoutElement>().flexibleWidth = 1f;
             var labelTmp = labelGo.GetComponent<TextMeshProUGUI>();
             labelTmp.text = "Menu Background";
             labelTmp.alignment = TextAlignmentOptions.MidlineLeft;
-            ConfigureFixedText(labelTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 34f, Theme.textPrimary);
+            labelTmp.fontSize = 32f;
+            labelGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 32f / Theme.captionSize, setSize: true, heavyFlat: true);
+            labelGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextPrimary);
             labelGo.GetComponent<LocalizedText>().SetKey("ui.settings.menu_background", applyImmediately: false);
 
-            var valGo = Go("Value", headerGo.transform, typeof(TextMeshProUGUI), typeof(LayoutElement));
+            var valGo = Go("Value", headerGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
             valGo.GetComponent<LayoutElement>().preferredWidth = 220f;
             var valTmp = valGo.GetComponent<TextMeshProUGUI>();
             valTmp.text = "Live";
             valTmp.alignment = TextAlignmentOptions.MidlineRight;
-            ConfigureFixedText(valTmp, Theme.bodyBoldFont ?? Theme.bodyFont, null, 34f, Theme.gold);
+            valTmp.fontSize = 32f;
+            valGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 32f / Theme.captionSize, setSize: true, heavyFlat: true);
+            valGo.GetComponent<ThemedGraphic>().Configure(UiColor.Gold);
 
             var btnsRow = Go("Buttons", rowGo.transform, typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            btnsRow.GetComponent<LayoutElement>().preferredHeight = 96f;
+            btnsRow.GetComponent<LayoutElement>().preferredHeight = 56f;
             var bHl = btnsRow.GetComponent<HorizontalLayoutGroup>();
-            bHl.spacing = 16f;
+            bHl.spacing = 12f;
             bHl.childControlWidth = true;
             bHl.childControlHeight = true;
             bHl.childForceExpandWidth = true;
+            bHl.childForceExpandHeight = true;
 
-            ThemedButton liveBtn = Btn(btnsRow.transform, "LiveButton", "Live", ButtonStyle.Primary, null, 0f, UiTextStyle.Button, 0.85f, ButtonSound.Click);
-            GetOrAdd<LocalizedText>(liveBtn.Label.gameObject).SetKey("ui.settings.menu_background_live", applyImmediately: false);
-            ThemedButton staticBtn = Btn(btnsRow.transform, "StaticButton", "Static", ButtonStyle.Secondary, null, 0f, UiTextStyle.Button, 0.85f, ButtonSound.Click);
-            GetOrAdd<LocalizedText>(staticBtn.Label.gameObject).SetKey("ui.settings.menu_background_static", applyImmediately: false);
-            if (liveBtn.Label != null) ConfigureFixedText(liveBtn.Label, Theme.bodyBoldFont ?? Theme.bodyFont, null, 34f, Theme.textDark);
-            if (staticBtn.Label != null) ConfigureFixedText(staticBtn.Label, Theme.bodyBoldFont ?? Theme.bodyFont, null, 34f, Theme.textPrimary);
+            ThemedButton liveBtn = BuildSegmentedPillToggle(btnsRow.transform, "LiveButton", "Live", "ui.settings.menu_background_live", ButtonStyle.Accent);
+            ThemedButton staticBtn = BuildSegmentedPillToggle(btnsRow.transform, "StaticButton", "Static", "ui.settings.menu_background_static", ButtonStyle.Secondary);
 
             var so = new SerializedObject(settingsUi);
             so.FindProperty("menuBackgroundRow").objectReferenceValue = rowGo;
@@ -1146,6 +1433,49 @@ namespace ProjectB.EditorScripts.UiKit
             so.FindProperty("menuBackgroundStaticButton").objectReferenceValue = staticBtn;
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(settingsUi);
+        }
+
+        private static ThemedButton BuildSegmentedPillToggle(Transform parent, string name, string fallback, string locKey, ButtonStyle style)
+        {
+            ThemedButton tb = Btn(parent, name, fallback, style, null, 0f, UiTextStyle.Button, 0.75f, ButtonSound.Click);
+            if (tb.Label != null)
+            {
+                GetOrAdd<LocalizedText>(tb.Label.gameObject).SetKey(locKey, applyImmediately: false);
+            }
+            ConfigureSegmentedPillButton(tb.transform);
+            tb.SetStyle(style);
+            return tb;
+        }
+
+        private static void ConfigureSegmentedPillButton(Transform btnT)
+        {
+            if (btnT == null) return;
+            if (btnT.TryGetComponent<LayoutElement>(out var bLe))
+            {
+                bLe.minHeight = -1f;
+                bLe.preferredHeight = 56f;
+                bLe.flexibleHeight = 0f;
+            }
+            if (btnT.TryGetComponent<Image>(out var bImg) && Theme.pillSprite != null)
+            {
+                bImg.sprite = Theme.pillSprite;
+                bImg.type = Image.Type.Sliced;
+                Material mat = Theme.GetSurfaceMaterial(UiSprite.Pill);
+                if (mat != null) bImg.material = mat;
+            }
+            Transform txt = btnT.Find("Text");
+            TMP_Text bTmp = null;
+            if (txt != null && txt.TryGetComponent(out bTmp))
+            {
+                Stretch(Rt(txt), 10f, 14f, 10f, 2f);
+                bTmp.enableAutoSizing = true;
+                bTmp.fontSizeMin = 22f;
+                bTmp.fontSizeMax = 30f;
+            }
+            if (btnT.TryGetComponent<ThemedButton>(out var tb))
+            {
+                tb.EditorSetup(tb.Style, bImg, bTmp, null, ButtonSound.Click, customSprite: true);
+            }
         }
 
         private static void OrderSafeAreaChildren(Transform safe, Transform overlayDim, Transform hubRoot)
@@ -1330,31 +1660,6 @@ namespace ProjectB.EditorScripts.UiKit
                     }
                 }
             }
-        }
-
-        private static void ConfigureFixedText(TMP_Text tmp, TMP_FontAsset font, Material mat, float size, Color color)
-        {
-            if (tmp == null) return;
-            tmp.enableAutoSizing = false;
-            tmp.fontSize = size;
-            tmp.color = color;
-            if (font != null) tmp.font = font;
-            if (mat != null) tmp.fontSharedMaterial = mat;
-            else if (font != null) tmp.fontSharedMaterial = font.material;
-            if (tmp.TryGetComponent<ThemedText>(out var tt))
-            {
-                tt.SetFontSize(size);
-            }
-        }
-
-        private static Sprite LoadFrameSprite(string frameName)
-        {
-            Sprite sprite = AssetDatabase.LoadAssetAtPath<Sprite>($"{UiKitGenerator.FRAMES_DIR}/{frameName}.png");
-            if (sprite == null)
-            {
-                sprite = UiKitGenerator.GenerateSingleFrame(frameName);
-            }
-            return sprite;
         }
 
         private static GameObject FindRoot(Scene scene, string name)

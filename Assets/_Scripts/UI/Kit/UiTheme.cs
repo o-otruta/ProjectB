@@ -57,7 +57,8 @@ namespace ProjectB.UI
         Danger = 2,
         Ad = 3,
         Icon = 4,
-        Success = 5
+        Success = 5,
+        Accent = 6
     }
 
     /// <summary>Which 9-slice / icon sprite of the kit a component wants.</summary>
@@ -109,26 +110,26 @@ namespace ProjectB.UI
 
         [Header("Palette — night surfaces")]
         public Color background = Hex(0x13122E);
-        public Color surface = Hex(0x302F6A);
-        public Color surfaceRaised = Hex(0x3E3D82);
-        public Color surfaceSunken = Hex(0x1A1940);
+        public Color surface = Hex(0x2B2A60);
+        public Color surfaceRaised = Hex(0x3A397A);
+        public Color surfaceSunken = Hex(0x161538);
         public Color outline = Hex(0x52509A);
-        public Color overlay = new Color(0.03f, 0.03f, 0.08f, 0.78f);
+        public Color overlay = new Color(0.03f, 0.03f, 0.08f, 0.80f);
 
         [Header("Palette — text")]
         public Color textPrimary = Hex(0xF4F1FF);
         public Color textSecondary = Hex(0xA9A6D6);
         public Color textDisabled = Hex(0x625F8E);
-        public Color textDark = Hex(0x331D00);
+        public Color textDark = Hex(0x1F1606);
 
         [Header("Palette — accents")]
         public Color accent = Hex(0x7C5CFF);
-        public Color success = Hex(0x45D483);
-        public Color danger = Hex(0xFF4D6A);
+        public Color success = Hex(0x2EB86B);
+        public Color danger = Hex(0xE84563);
         public Color warning = Hex(0xFFA23A);
         public Color gold = Hex(0xFFCB32);
         public Color shard = Hex(0x3FE0D0);
-        public Color ad = Hex(0x32A8FF);
+        public Color ad = Hex(0x2B9EF5);
         public Color white = Color.white;
 
         [Header("Rarity (cards, HUD slots, collection, constellation)")]
@@ -157,6 +158,8 @@ namespace ProjectB.UI
         public ButtonStyleColors iconButton = new ButtonStyleColors { face = UiColor.SurfaceRaised, label = UiColor.TextPrimary };
         [Tooltip("Success = an affordable coin purchase (upgrade buy, coin unlock). Unaffordable buys switch to Secondary.")]
         public ButtonStyleColors successButton = new ButtonStyleColors { face = UiColor.Success, label = UiColor.White };
+        [Tooltip("Accent = active segmented toggle selection (language, damage numbers, shake, menu bg).")]
+        public ButtonStyleColors accentButton = new ButtonStyleColors { face = UiColor.Accent, label = UiColor.White };
         [Range(0.8f, 1f)] public float pressScale = 0.94f;
         public Color disabledTint = new Color(0.55f, 0.55f, 0.62f, 0.85f);
         public Color hoverTint = new Color(0.94f, 0.95f, 1f, 1f);
@@ -219,6 +222,7 @@ namespace ProjectB.UI
         [Tooltip("Speech-bubble tail (points down) for onboarding hint bubbles.")]
         public Sprite pointerSprite;
         public Material surfaceMaterial;
+        public Material buttonMaterial;
 
         [Header("Icons")]
         public Sprite iconCoin;
@@ -361,6 +365,7 @@ namespace ProjectB.UI
                 case ButtonStyle.Ad: return adButton;
                 case ButtonStyle.Icon: return iconButton;
                 case ButtonStyle.Success: return successButton;
+                case ButtonStyle.Accent: return accentButton;
                 default: return primaryButton;
             }
         }
@@ -387,8 +392,8 @@ namespace ProjectB.UI
                 case UiTextStyle.Display:
                 case UiTextStyle.H1:
                 case UiTextStyle.Number:
-                case UiTextStyle.Button:
                     return displayFont != null ? displayFont : bodyFont;
+                case UiTextStyle.Button:
                 case UiTextStyle.H2:
                     return bodyBoldFont != null ? bodyBoldFont : displayFont;
                 case UiTextStyle.Caption:
@@ -399,17 +404,18 @@ namespace ProjectB.UI
             }
         }
 
-        /// <summary>Material preset: Title (outline + underlay), Number (thick outline), CardTitle (heavy bold + outline), or Body (plain).</summary>
+        /// <summary>Material preset: Title (outline + underlay), Number (thick outline), CardTitle (heavy bold + outline), Button (heavy flat), or Body (plain).</summary>
         public Material GetMaterial(UiTextStyle style)
         {
             switch (style)
             {
                 case UiTextStyle.Display:
                 case UiTextStyle.H1:
-                case UiTextStyle.Button:
                     return titleMaterial;
                 case UiTextStyle.Number:
                     return numberMaterial;
+                case UiTextStyle.Button:
+                    return heavyFlatMaterial != null && bodyBoldFont != null ? heavyFlatMaterial : bodyMaterial;
                 case UiTextStyle.H2:
                     return cardTitleMaterial != null ? cardTitleMaterial : titleMaterial;
                 default:
@@ -447,6 +453,45 @@ namespace ProjectB.UI
                 case UiSprite.Pip: return pipSprite;
                 default: return null;
             }
+        }
+
+        public static bool IsButtonSurface(UiSprite sprite)
+        {
+            switch (sprite)
+            {
+                case UiSprite.Button:
+                case UiSprite.ButtonPressed:
+                case UiSprite.Pill:
+                case UiSprite.Circle:
+                case UiSprite.Knob:
+                case UiSprite.Squircle:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public bool IsButtonSurface(Sprite sprite)
+        {
+            if (sprite == null) return false;
+            return sprite == buttonSprite
+                || sprite == buttonPressedSprite
+                || sprite == pillSprite
+                || sprite == circleSprite
+                || sprite == knobSprite
+                || sprite == squircleSprite;
+        }
+
+        public Material GetSurfaceMaterial(UiSprite sprite)
+        {
+            if (IsButtonSurface(sprite)) return buttonMaterial != null ? buttonMaterial : surfaceMaterial;
+            return UsesSurfaceMaterial(sprite) ? surfaceMaterial : null;
+        }
+
+        public Material GetSurfaceMaterial(Sprite sprite)
+        {
+            if (IsButtonSurface(sprite)) return buttonMaterial != null ? buttonMaterial : surfaceMaterial;
+            return UsesSurfaceMaterial(sprite) ? surfaceMaterial : null;
         }
 
         public static bool UsesSurfaceMaterial(UiSprite sprite)

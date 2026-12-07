@@ -80,6 +80,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.pipSprite = UiKitGenerator.LoadFrame("kit_pip");
             theme.pointerSprite = UiKitGenerator.LoadFrame("kit_pointer");
             theme.surfaceMaterial = UiKitGenerator.EnsureSurfaceMaterial();
+            theme.buttonMaterial = UiKitGenerator.EnsureButtonMaterial();
 
             // Sync v4 palette tokens onto the serialized asset.
             theme.background = UiTheme.Hex(0x13122E);
@@ -87,7 +88,11 @@ namespace ProjectB.EditorScripts.UiKit
             theme.surfaceRaised = UiTheme.Hex(0x3A397A);
             theme.surfaceSunken = UiTheme.Hex(0x161538);
             theme.outline = UiTheme.Hex(0x52509A);
-            theme.textDark = UiTheme.Hex(0x2B1604);
+            theme.overlay = new Color(0.03f, 0.03f, 0.08f, 0.80f);
+            theme.textDark = UiTheme.Hex(0x1F1606);
+            theme.accent = UiTheme.Hex(0x7C5CFF);
+            theme.success = UiTheme.Hex(0x2EB86B);
+            theme.danger = UiTheme.Hex(0xE84563);
             theme.gold = UiTheme.Hex(0xFFCB32);
             theme.rarityCommon = UiTheme.Hex(0xC6CFDE);
             theme.rarityRare = UiTheme.Hex(0x4BA8FF);
@@ -95,8 +100,9 @@ namespace ProjectB.EditorScripts.UiKit
             theme.overdriveTier1 = UiTheme.Hex(0xFFCB32);
             theme.hpFill = UiTheme.Hex(0xFF4F78);
             theme.xpFill = UiTheme.Hex(0x6EE042);
-            theme.ad = UiTheme.Hex(0x32A8FF);
+            theme.ad = UiTheme.Hex(0x2B9EF5);
             theme.primaryButton = new ButtonStyleColors { face = UiColor.Gold, label = UiColor.TextDark };
+            theme.accentButton = new ButtonStyleColors { face = UiColor.Accent, label = UiColor.White };
 
             theme.iconCoin = UiKitGenerator.LoadIcon("coin");
             theme.iconShard = UiKitGenerator.LoadIcon("shard");
@@ -247,16 +253,22 @@ namespace ProjectB.EditorScripts.UiKit
                     EditorUtility.SetDirty(image);
                 }
 
-                if (theme.surfaceMaterial != null && theme.UsesSurfaceMaterial(image.sprite))
+                // Abilities filter chips deliberately stay flat without ToySurface per MainMenuNavigationTests.
+                bool isAbilitiesFilterChip = image.transform.parent != null
+                    && image.transform.parent.name == "Filter"
+                    && image.name.StartsWith("Filter");
+
+                Material desiredSurfaceMat = !isAbilitiesFilterChip ? theme.GetSurfaceMaterial(image.sprite) : null;
+                if (desiredSurfaceMat != null)
                 {
-                    Material desired = image.color.a >= 0.85f ? theme.surfaceMaterial : null;
+                    Material desired = image.color.a >= 0.85f ? desiredSurfaceMat : null;
                     if (image.material != desired)
                     {
                         image.material = desired;
                         EditorUtility.SetDirty(image);
                     }
                 }
-                else if (theme.surfaceMaterial != null && image.material == theme.surfaceMaterial)
+                else if (image.material == theme.surfaceMaterial || (theme.buttonMaterial != null && image.material == theme.buttonMaterial))
                 {
                     image.material = null;
                     EditorUtility.SetDirty(image);

@@ -61,6 +61,8 @@ namespace ProjectB.UI
         [Header("Header")]
         [SerializeField] private TextMeshProUGUI shardsText;
         [SerializeField] private TextMeshProUGUI progressText;
+        [SerializeField] private CurrencyLabel headerCoinsLabel;
+        [SerializeField] private CurrencyLabel headerShardsLabel;
 
         [Header("Detail Sheet")]
         [SerializeField] private GameObject detailSheet;
@@ -459,6 +461,14 @@ namespace ProjectB.UI
             {
                 int total = Mathf.Max(0, talentTree.Nodes.Count - 1);
                 progressText.text = Loc.Format("ui.constellation.stars_lit", talentTree.UnlockedCount, total);
+            }
+            if (headerCoinsLabel != null && saveManager?.Data != null)
+            {
+                headerCoinsLabel.SetValue(saveManager.Data.coins, animate: isActiveAndEnabled);
+            }
+            if (headerShardsLabel != null && talentTree != null)
+            {
+                headerShardsLabel.SetValue(talentTree.BossShards, animate: isActiveAndEnabled);
             }
         }
 

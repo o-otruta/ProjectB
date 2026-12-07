@@ -18,3 +18,21 @@
 * **Unity CLI:** В проекте доступен инструмент `unity command` (CLI). Если стандартных MCP инструментов не хватает, используй `run_command` с вызовом `unity command <tool_name>`, чтобы выполнить тяжелые операции (например, `build`, `bake_navmesh`, и т.д.).
 * **EditMode-тесты без диалогов:** перед `unity command "test run"` убедись через `eval`, что нет сцен с `isDirty == true` (после правок/скриншотов сохрани сцену в Portrait default и открой чистую `Boot.unity`, не используй `AdaptiveLayoutPreviewMenu.Preview*()` для скриншотов; несохранённые правки пользователя не сбрасывай — предупреди). В фоне держи включённым MCP `set_auto_tick`.
 * **Плейсхолдеры:** Использование заглушек (кубов, сфер, капсул) — это нормальная практика для поддержания скорости разработки. Сначала функционал — затем воксельные модели.
+
+## 4. Единая UI-система (Single Source of Truth)
+* **Единый источник стиля (`UiTheme`):** Не использовать литералы `new Color(...)` в UI-скриптах/билдерах и не создавать параллельные спрайты или материалы для отдельных экранов. Все элементы привязываются к `Assets/Resources/UiTheme.asset` через `ThemedButton`, `ThemedGraphic`, `ThemedText`, `BadgeUI` и `CurrencyLabel`.
+* **Глобальная настройка ВСЕХ кнопок сразу:**
+  - Форма (скругление, толщина нижней 3D-губы, отступ, размер тени) задаётся в одном месте — `UiKitGenerator.ButtonKitSpec` (`Assets/_Scripts/Editor/UiKit/UiKitGenerator.cs`) для `kit_button`, `kit_button_pressed`, `kit_pill`, `kit_squircle`, `kit_circle`, `kit_knob`.
+  - Шейдинг, прозрачность тени и глубина губы правятся без перегенерации текстур на `Assets/_UI/Kit/UiButtonSurface.mat` (шейдер `ProjectB/UI/ToySurface`; контейнеры `kit_panel`/`kit_card`/`kit_row` используют `UiToySurface.mat`).
+  - Типографика и цвета кнопок задаются централизованно в `UiTheme` и `ThemedButton` (жирный плоский текст без толстой чёрной обводки на кнопках).
+* **Иерархия акцентов (`ButtonStyle`):**
+  - `Primary` (золото + тёмный текст) — **строго одна главная кнопка действия на экран** (`PLAY`, `RESUME`, `RESTART`, `CLAIM`, `DONE`).
+  - `Accent` (фиолетовый) — активная опция переключателя или фильтра (`Settings`, вкладки).
+  - `Secondary` / `Icon` (тёмный индиго) — все нейтральные/навигационные кнопки (`Back`, `Settings`, `Menu`, стрелки, плитки иконок, недоступные покупки).
+  - `Success` (изумрудный) — доступная покупка за монеты (`Buy`).
+  - `Ad` (голубой) — кнопки за просмотр рекламы (`CLAIM x2`, `REVIVE`).
+  - `Danger` (коралловый) — деструктивные действия и счётчики уведомлений (`QUIT TO MENU`).
+* **Порядок обновления после правок UI-кита:**
+  1. При изменении геометрии спрайтов в `ButtonKitSpec` -> `UiKitGenerator.GenerateFramesOnly()`.
+  2. Для применения темы ко всем сценам (`MainMenu`, `Gameplay`) и префабам (`Assets/_Prefabs/UI/`) -> `UiThemeApplier.ApplyThemeMenu()` (должен оставаться идемпотентным).
+  3. При изменении раскладки хаба `MainMenu` -> `Sprint21MenuHubTool.RebuildAll()`, затем повторно `UiThemeApplier.ApplyThemeMenu()`. После сборки всегда открывать чистую `Assets/_Scenes/Boot.unity`.

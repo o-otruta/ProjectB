@@ -139,7 +139,9 @@ MonoBehaviour:
   titleText: {fileID: 5431741176396903158}
   subtitleText: {fileID: 3926675115846461524}
   displayDuration: 3
+  queuedDisplayDuration: 1.85
   delayBetweenPopups: 0.25
+  compactInLandscape: 0
 --- !u!1 &4746463591750913026
 GameObject:
   m_ObjectHideFlags: 0

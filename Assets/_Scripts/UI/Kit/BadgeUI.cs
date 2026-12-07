@@ -14,6 +14,7 @@ namespace ProjectB.UI
         [SerializeField] private Image background;
         [SerializeField] private TMP_Text countText;
         [SerializeField] private UiColor color = UiColor.Danger;
+        [SerializeField] private bool showExclamationInDot = true;
         [SerializeField] private bool pulse = true;
         [SerializeField, Min(0f)] private float pulseAmplitude = 0.08f;
         [SerializeField, Min(0.1f)] private float pulseSpeed = 4f;
@@ -38,6 +39,8 @@ namespace ProjectB.UI
             {
                 background.color = theme.GetColor(color);
                 if (theme.circleSprite != null) background.sprite = theme.circleSprite;
+                Material mat = theme.GetSurfaceMaterial(UiSprite.Circle);
+                if (mat != null) background.material = mat;
             }
             if (countText != null) countText.color = theme.white;
         }
@@ -64,15 +67,16 @@ namespace ProjectB.UI
             countText.SetCharArray(buffer, 0, len);
         }
 
-        /// <summary>Dot badge with an exclamation mark ("!"), e.g. "reward available".</summary>
+        /// <summary>Dot badge with an optional exclamation mark ("!"), e.g. "reward available".</summary>
         public void SetDot(bool visible)
         {
             count = visible ? 1 : 0;
             if (gameObject.activeSelf != visible) gameObject.SetActive(visible);
             if (countText != null)
             {
-                countText.gameObject.SetActive(visible);
-                if (visible) countText.text = "!";
+                bool showText = visible && showExclamationInDot;
+                countText.gameObject.SetActive(showText);
+                if (showText) countText.text = "!";
             }
         }
 
@@ -84,11 +88,12 @@ namespace ProjectB.UI
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(Image bg, TMP_Text text, UiColor badgeColor = UiColor.Danger)
+        public void EditorSetup(Image bg, TMP_Text text, UiColor badgeColor = UiColor.Danger, bool exclamationInDot = true)
         {
             background = bg;
             countText = text;
             color = badgeColor;
+            showExclamationInDot = exclamationInDot;
             ApplyTheme(UiTheme.Current);
         }
 #endif

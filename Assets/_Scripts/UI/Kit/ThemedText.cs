@@ -51,9 +51,7 @@ namespace ProjectB.UI
             if (text == null) return;
 
             TMP_FontAsset font = theme.GetFont(style);
-            bool skipOutline = (style == UiTextStyle.Button || style == UiTextStyle.Display)
-                && GetComponentInParent<ThemedButton>(true) is ThemedButton parentBtn
-                && parentBtn.Style == ButtonStyle.Primary
+            bool skipOutline = GetComponentInParent<ThemedButton>(true) is ThemedButton parentBtn
                 && parentBtn.Label == text;
             bool flatHeavy = useHeavyFlat || skipOutline;
             if (flatHeavy && theme.bodyBoldFont != null)

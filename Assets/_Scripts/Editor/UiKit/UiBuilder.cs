@@ -94,9 +94,10 @@ namespace ProjectB.EditorScripts.UiKit
             Color c = Theme.GetColor(color);
             c.a *= alpha;
             img.color = c;
-            if (UiTheme.UsesSurfaceMaterial(sprite) && alpha >= 0.85f && Theme.surfaceMaterial != null)
+            Material surfaceMat = Theme.GetSurfaceMaterial(sprite);
+            if (surfaceMat != null && alpha >= 0.85f)
             {
-                img.material = Theme.surfaceMaterial;
+                img.material = surfaceMat;
             }
             if (themed) go.AddComponent<ThemedGraphic>().Configure(color, alpha, sprite);
             return img;

@@ -193,9 +193,9 @@ namespace ProjectB.UI
         {
             DamageNumberMode current = ActiveDamageNumberSettings.Mode;
             if (damageNumbersValueText != null) damageNumbersValueText.text = GetDamageNumberModeLabel(current);
-            if (damageNumbersFullButton != null) damageNumbersFullButton.SetStyle(current == DamageNumberMode.Full ? ButtonStyle.Primary : ButtonStyle.Secondary);
-            if (damageNumbersCompactButton != null) damageNumbersCompactButton.SetStyle(current == DamageNumberMode.Compact ? ButtonStyle.Primary : ButtonStyle.Secondary);
-            if (damageNumbersOffButton != null) damageNumbersOffButton.SetStyle(current == DamageNumberMode.Off ? ButtonStyle.Primary : ButtonStyle.Secondary);
+            if (damageNumbersFullButton != null) damageNumbersFullButton.SetStyle(current == DamageNumberMode.Full ? ButtonStyle.Accent : ButtonStyle.Secondary);
+            if (damageNumbersCompactButton != null) damageNumbersCompactButton.SetStyle(current == DamageNumberMode.Compact ? ButtonStyle.Accent : ButtonStyle.Secondary);
+            if (damageNumbersOffButton != null) damageNumbersOffButton.SetStyle(current == DamageNumberMode.Off ? ButtonStyle.Accent : ButtonStyle.Secondary);
         }
 
         private void SelectShakeFull() => SelectShakeMode(ScreenShakeMode.Full);
@@ -221,9 +221,9 @@ namespace ProjectB.UI
                     _ => Loc.Get("ui.settings.screen_shake_full", "Full")
                 };
             }
-            if (screenShakeFullButton != null) screenShakeFullButton.SetStyle(mode == ScreenShakeMode.Full ? ButtonStyle.Primary : ButtonStyle.Secondary);
-            if (screenShakeReducedButton != null) screenShakeReducedButton.SetStyle(mode == ScreenShakeMode.Reduced ? ButtonStyle.Primary : ButtonStyle.Secondary);
-            if (screenShakeOffButton != null) screenShakeOffButton.SetStyle(mode == ScreenShakeMode.Off ? ButtonStyle.Primary : ButtonStyle.Secondary);
+            if (screenShakeFullButton != null) screenShakeFullButton.SetStyle(mode == ScreenShakeMode.Full ? ButtonStyle.Accent : ButtonStyle.Secondary);
+            if (screenShakeReducedButton != null) screenShakeReducedButton.SetStyle(mode == ScreenShakeMode.Reduced ? ButtonStyle.Accent : ButtonStyle.Secondary);
+            if (screenShakeOffButton != null) screenShakeOffButton.SetStyle(mode == ScreenShakeMode.Off ? ButtonStyle.Accent : ButtonStyle.Secondary);
         }
 
         public void RefreshLanguageButtons()
@@ -234,9 +234,9 @@ namespace ProjectB.UI
                 languageValueText.text = LocalizationService.GetNativeLanguageName(current);
             }
 
-            if (englishButton != null) englishButton.SetStyle(current == SystemLanguage.English ? ButtonStyle.Primary : ButtonStyle.Secondary);
-            if (ukrainianButton != null) ukrainianButton.SetStyle(current == SystemLanguage.Ukrainian ? ButtonStyle.Primary : ButtonStyle.Secondary);
-            if (russianButton != null) russianButton.SetStyle(current == SystemLanguage.Russian ? ButtonStyle.Primary : ButtonStyle.Secondary);
+            if (englishButton != null) englishButton.SetStyle(current == SystemLanguage.English ? ButtonStyle.Accent : ButtonStyle.Secondary);
+            if (ukrainianButton != null) ukrainianButton.SetStyle(current == SystemLanguage.Ukrainian ? ButtonStyle.Accent : ButtonStyle.Secondary);
+            if (russianButton != null) russianButton.SetStyle(current == SystemLanguage.Russian ? ButtonStyle.Accent : ButtonStyle.Secondary);
         }
 
         private void SubscribeLanguage()
@@ -274,8 +274,8 @@ namespace ProjectB.UI
                     ? Loc.Get("ui.settings.menu_background_static", "Static")
                     : Loc.Get("ui.settings.menu_background_live", "Live");
             }
-            if (menuBackgroundLiveButton != null) menuBackgroundLiveButton.SetStyle(mode == MenuBackgroundMode.Live ? ButtonStyle.Primary : ButtonStyle.Secondary);
-            if (menuBackgroundStaticButton != null) menuBackgroundStaticButton.SetStyle(mode == MenuBackgroundMode.Static ? ButtonStyle.Primary : ButtonStyle.Secondary);
+            if (menuBackgroundLiveButton != null) menuBackgroundLiveButton.SetStyle(mode == MenuBackgroundMode.Live ? ButtonStyle.Accent : ButtonStyle.Secondary);
+            if (menuBackgroundStaticButton != null) menuBackgroundStaticButton.SetStyle(mode == MenuBackgroundMode.Static ? ButtonStyle.Accent : ButtonStyle.Secondary);
         }
 
         private void UnsubscribeLanguage()

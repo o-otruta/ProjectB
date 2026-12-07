@@ -176,9 +176,15 @@ namespace ProjectB.UI
 
             WireButtons();
 
-            cachedSettingsClosedHandler ??= FocusCurrentTab;
+            cachedSettingsClosedHandler ??= HandlePopupClosed;
             if (settingsPopupUI != null) settingsPopupUI.OnClosed += cachedSettingsClosedHandler;
             if (dailyBonusScreenUI != null) dailyBonusScreenUI.OnClosed += cachedSettingsClosedHandler;
+        }
+
+        private void HandlePopupClosed()
+        {
+            RefreshFtueGuide();
+            FocusCurrentTab();
         }
 
         private void Start()
@@ -432,10 +438,15 @@ namespace ProjectB.UI
         /// <summary>Re-evaluates onboarding step and moves highlight + bubble onto a visible target.</summary>
         public void RefreshFtueGuide()
         {
+            ftueSpotlight ??= new FtueSpotlight(ftueUpgradesGlow, ftueUpgradesHintRoot, ftueUpgradesHintText);
+            if (IsPopupOpen())
+            {
+                ftueSpotlight.Hide();
+                return;
+            }
+
             bool canAfford = metaUpgradeManager != null && metaUpgradeManager.CanAffordAnyUpgrade();
             ftueStep = MenuFtueFlow.Evaluate(saveManager, selectedTab, canAfford);
-
-            ftueSpotlight ??= new FtueSpotlight(ftueUpgradesGlow, ftueUpgradesHintRoot, ftueUpgradesHintText);
 
             switch (ftueStep)
             {
@@ -612,6 +623,7 @@ namespace ProjectB.UI
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
             if (dailyBonusScreenUI != null) dailyBonusScreenUI.Show();
             else Debug.LogWarning("[MainMenuUI] DailyBonusScreenUI reference is missing!");
+            RefreshFtueGuide();
         }
 
         public void OnSettingsClicked()
@@ -619,6 +631,7 @@ namespace ProjectB.UI
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
             if (settingsPopupUI != null) settingsPopupUI.Show();
             else Debug.LogWarning("[MainMenuUI] SettingsPopupUI reference is missing!");
+            RefreshFtueGuide();
         }
 
         private void SelectTab(int index)
@@ -663,6 +676,11 @@ namespace ProjectB.UI
             switch (selectedTab)
             {
                 case TAB_PLAY:
+                    if (inputModeService == null || inputModeService.Mode != InputMode.Gamepad)
+                    {
+                        UiFocusHelper.ClearSelection();
+                        return;
+                    }
                     ResolveHeroSelection();
                     target = playButton != null && playButton.gameObject.activeInHierarchy && playButton.interactable
                         ? playButton

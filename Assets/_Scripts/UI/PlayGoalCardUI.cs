@@ -25,6 +25,7 @@ namespace ProjectB.UI
         [Tooltip("Whole card: opens the Achievements tab focused on the goal achievement.")]
         [SerializeField] private Button cardButton;
         [SerializeField] private AbilityCatalog abilityCatalog;
+        [SerializeField] private bool compactGoalFormat;
 
         private SaveManager saveManager;
         private AchievementManager achievementManager;
@@ -108,6 +109,14 @@ namespace ProjectB.UI
 
             if (goal == null)
             {
+                if (compactGoalFormat)
+                {
+                    if (bestValueText != null) bestValueText.text = Loc.Get("ui.play.best_wave_label", "Best wave");
+                    if (progressFill != null) progressFill.fillAmount = best > 0 ? 1f : 0f;
+                    if (rewardText != null) rewardText.text = $"<color=#F5F7FF>{Loc.Format("ui.play.best_wave", best)}</color>";
+                    if (rewardIcon != null) rewardIcon.enabled = false;
+                    return;
+                }
                 if (bestValueText != null) bestValueText.text = Loc.Format("ui.play.best_wave", best);
                 if (progressFill != null) progressFill.fillAmount = best > 0 ? 1f : 0f;
                 if (rewardText != null) rewardText.text = Loc.Get("ui.play.goals_done", "All wave rewards collected");
@@ -116,6 +125,25 @@ namespace ProjectB.UI
             }
 
             int target = Mathf.Max(1, goal.targetValue);
+            if (compactGoalFormat)
+            {
+                if (bestValueText != null) bestValueText.text = Loc.Get("ui.play.best_wave_label", "Best wave");
+                if (progressFill != null) progressFill.fillAmount = Mathf.Clamp01((float)best / target);
+                if (rewardText != null)
+                {
+                    string ratio = $"<color=#F5F7FF>{best} / {target}</color>";
+                    string rewardColored = $"<color=#{ColorUtility.ToHtmlStringRGB(UiTheme.Current.gold)}>{RewardDisplayFormatter.FormatRewardShort(goal, abilityCatalog)}</color>";
+                    rewardText.text = Loc.Format("ui.play.next_goal_compact", ratio, rewardColored);
+                }
+                if (rewardIcon != null)
+                {
+                    Sprite icon = RewardDisplayFormatter.ResolveRewardIcon(goal, abilityCatalog);
+                    rewardIcon.sprite = icon;
+                    rewardIcon.enabled = icon != null;
+                }
+                return;
+            }
+
             if (bestValueText != null)
             {
                 bestValueText.text = Core.LocalizationService.Current.ActiveEntries.ContainsKey("ui.play.wave_progress_dim")
@@ -159,13 +187,14 @@ namespace ProjectB.UI
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(TMP_Text best, Image fill, TMP_Text reward, Image icon, Button button, AbilityCatalog catalog = null)
+        public void EditorSetup(TMP_Text best, Image fill, TMP_Text reward, Image icon, Button button, AbilityCatalog catalog = null, bool compactFormat = false)
         {
             bestValueText = best;
             progressFill = fill;
             rewardText = reward;
             rewardIcon = icon;
             cardButton = button;
+            compactGoalFormat = compactFormat;
             if (catalog != null) abilityCatalog = catalog;
         }
 #endif

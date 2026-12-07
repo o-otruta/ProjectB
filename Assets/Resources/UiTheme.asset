@@ -17,18 +17,18 @@ MonoBehaviour:
   surfaceRaised: {r: 0.22745098, g: 0.22352941, b: 0.47843137, a: 1}
   surfaceSunken: {r: 0.08627451, g: 0.08235294, b: 0.21960784, a: 1}
   outline: {r: 0.32156864, g: 0.3137255, b: 0.6039216, a: 1}
-  overlay: {r: 0.03, g: 0.03, b: 0.08, a: 0.78}
+  overlay: {r: 0.03, g: 0.03, b: 0.08, a: 0.8}
   textPrimary: {r: 0.95686275, g: 0.94509804, b: 1, a: 1}
   textSecondary: {r: 0.6627451, g: 0.6509804, b: 0.8392157, a: 1}
   textDisabled: {r: 0.38431373, g: 0.37254903, b: 0.5568628, a: 1}
-  textDark: {r: 0.16862746, g: 0.08627451, b: 0.015686275, a: 1}
+  textDark: {r: 0.12156863, g: 0.08627451, b: 0.023529412, a: 1}
   accent: {r: 0.4862745, g: 0.36078432, b: 1, a: 1}
-  success: {r: 0.27058825, g: 0.83137256, b: 0.5137255, a: 1}
-  danger: {r: 1, g: 0.3019608, b: 0.41568628, a: 1}
+  success: {r: 0.18039216, g: 0.72156864, b: 0.41960785, a: 1}
+  danger: {r: 0.9098039, g: 0.27058825, b: 0.3882353, a: 1}
   warning: {r: 1, g: 0.63529414, b: 0.22745098, a: 1}
   gold: {r: 1, g: 0.79607844, b: 0.19607843, a: 1}
   shard: {r: 0.24705882, g: 0.8784314, b: 0.8156863, a: 1}
-  ad: {r: 0.19607843, g: 0.65882355, b: 1, a: 1}
+  ad: {r: 0.16862746, g: 0.61960787, b: 0.9607843, a: 1}
   white: {r: 1, g: 1, b: 1, a: 1}
   rarityCommon: {r: 0.7764706, g: 0.8117647, b: 0.87058824, a: 1}
   rarityRare: {r: 0.29411766, g: 0.65882355, b: 1, a: 1}
@@ -59,6 +59,9 @@ MonoBehaviour:
     label: 4
   successButton:
     face: 8
+    label: 25
+  accentButton:
+    face: 7
     label: 25
   pressScale: 0.94
   disabledTint: {r: 0.55, g: 0.55, b: 0.62, a: 0.85}
@@ -113,6 +116,7 @@ MonoBehaviour:
   pipSprite: {fileID: 21300000, guid: b51653855076f5444b07e295641cb4e2, type: 3}
   pointerSprite: {fileID: 21300000, guid: c3868ebfea06b9a4694226f315020c6e, type: 3}
   surfaceMaterial: {fileID: 2100000, guid: e9b1f5b31ab0e994a8dab66ac2ac4197, type: 2}
+  buttonMaterial: {fileID: 2100000, guid: 078979a12c6786d43bcbffb1a3925c61, type: 2}
   iconCoin: {fileID: 21300000, guid: e3fa1a4e170f02049a98ffc822aff0de, type: 3}
   iconShard: {fileID: 21300000, guid: 46a4d2f13c7caac449242f4e5b24f938, type: 3}
   iconAd: {fileID: 21300000, guid: 1fe7f9043bce78b478e605437e367464, type: 3}

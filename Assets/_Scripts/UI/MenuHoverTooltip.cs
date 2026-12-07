@@ -15,10 +15,6 @@ namespace ProjectB.UI
     public sealed class MenuHoverTooltip : MonoBehaviour,
         IPointerEnterHandler, IPointerExitHandler, ISelectHandler, IDeselectHandler
     {
-        private static readonly Color BackgroundColor = new Color(11f / 255f, 15f / 255f, 26f / 255f, 0.94f);
-        private static readonly Color BorderColor = new Color(58f / 255f, 70f / 255f, 133f / 255f, 1f);
-        private static readonly Color TextColor = new Color(238f / 255f, 241f / 255f, 255f / 255f, 1f);
-
         private static RectTransform sharedRoot;
         private static RectTransform sharedCanvasRect;
         private static TMP_Text sharedLabel;
@@ -75,8 +71,8 @@ namespace ProjectB.UI
             sharedLabel.text = text;
             sharedLabel.ForceMeshUpdate();
 
-            float prefW = Mathf.Clamp(sharedLabel.preferredWidth + 32f, 140f, 420f);
-            float prefH = Mathf.Max(54f, sharedLabel.preferredHeight + 20f);
+            float prefW = Mathf.Clamp(sharedLabel.preferredWidth + 36f, 140f, 420f);
+            float prefH = Mathf.Max(52f, sharedLabel.preferredHeight + 18f);
             sharedRoot.sizeDelta = new Vector2(prefW, prefH);
             sharedRoot.gameObject.SetActive(true);
             sharedRoot.SetAsLastSibling();
@@ -113,37 +109,38 @@ namespace ProjectB.UI
 
             sharedCanvasRect = canvasRt;
 
-            var rootGo = new GameObject("MenuHoverTooltip", typeof(RectTransform), typeof(Image), typeof(Outline));
+            var rootGo = new GameObject("MenuHoverTooltip", typeof(RectTransform), typeof(Image));
             rootGo.transform.SetParent(canvasRt, false);
             sharedRoot = (RectTransform)rootGo.transform;
             sharedRoot.anchorMin = new Vector2(0.5f, 0.5f);
             sharedRoot.anchorMax = new Vector2(0.5f, 0.5f);
             sharedRoot.pivot = new Vector2(0.5f, 0f);
 
-            var bg = rootGo.GetComponent<Image>();
-            bg.color = BackgroundColor;
-            bg.raycastTarget = false;
             UiTheme theme = UiTheme.Current;
-            if (theme != null && theme.pillSprite != null)
+            var bg = rootGo.GetComponent<Image>();
+            bg.color = theme != null ? UiTheme.WithAlpha(theme.surfaceSunken, 0.96f) : Color.black;
+            bg.raycastTarget = false;
+            Sprite chosenFill = theme != null ? (theme.pillSprite ?? theme.solidSprite) : null;
+            if (chosenFill != null)
             {
-                bg.sprite = theme.pillSprite;
-                bg.type = Image.Type.Sliced;
+                bg.sprite = chosenFill;
+                bg.type = chosenFill.border.sqrMagnitude > 0f ? Image.Type.Sliced : Image.Type.Simple;
             }
-
-            var outline = rootGo.GetComponent<Outline>();
-            outline.effectColor = BorderColor;
-            outline.effectDistance = new Vector2(2f, -2f);
+            if (theme != null)
+            {
+                bg.material = theme.GetSurfaceMaterial(UiSprite.Pill);
+            }
 
             var labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
             labelGo.transform.SetParent(sharedRoot, false);
             var labelRt = (RectTransform)labelGo.transform;
             labelRt.anchorMin = Vector2.zero;
             labelRt.anchorMax = Vector2.one;
-            labelRt.offsetMin = new Vector2(14f, 6f);
-            labelRt.offsetMax = new Vector2(-14f, -6f);
+            labelRt.offsetMin = new Vector2(18f, 12f);
+            labelRt.offsetMax = new Vector2(-18f, -6f);
 
             sharedLabel = labelGo.GetComponent<TextMeshProUGUI>();
-            sharedLabel.color = TextColor;
+            sharedLabel.color = theme != null ? theme.textPrimary : Color.white;
             sharedLabel.fontSize = 30f; // >= 12.5 px at 800x450
             sharedLabel.alignment = TextAlignmentOptions.Center;
             sharedLabel.textWrappingMode = TextWrappingModes.NoWrap;
@@ -151,6 +148,7 @@ namespace ProjectB.UI
             if (theme != null && theme.bodyBoldFont != null)
             {
                 sharedLabel.font = theme.bodyBoldFont;
+                if (theme.heavyFlatMaterial != null) sharedLabel.fontSharedMaterial = theme.heavyFlatMaterial;
             }
 
             sharedRoot.gameObject.SetActive(false);

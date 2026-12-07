@@ -19,6 +19,7 @@ namespace ProjectB.UI
         [SerializeField] private GameObject panel;
         [SerializeField] private Transform itemsContainer;
         [SerializeField] private UpgradeItemUI itemPrefab;
+        [SerializeField] private CurrencyLabel coinsLabel;
 
         private MetaUpgradeManager upgradeManager;
         private SaveManager saveManager;
@@ -96,17 +97,31 @@ namespace ProjectB.UI
         private void HandleUpgradePurchased(string upgradeId)
         {
             RefreshAllItems();
+            RefreshCoinsLabel(animate: true);
         }
 
         private void HandleDataChanged()
         {
-            if (panel != null && panel.activeInHierarchy) RefreshAllItems();
+            if (panel != null && panel.activeInHierarchy)
+            {
+                RefreshAllItems();
+                RefreshCoinsLabel(animate: true);
+            }
         }
 
         public void Show()
         {
             if (panel != null) panel.SetActive(true);
             RefreshAllItems();
+            RefreshCoinsLabel(animate: false);
+        }
+
+        private void RefreshCoinsLabel(bool animate)
+        {
+            if (coinsLabel != null && saveManager != null && saveManager.Data != null)
+            {
+                coinsLabel.SetValue(saveManager.Data.coins, animate);
+            }
         }
 
         public void Hide()

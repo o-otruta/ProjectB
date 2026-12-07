@@ -26,7 +26,37 @@ namespace ProjectB.EditorScripts.UiKit
         public const string SPRITE_SHEET_PATH = KIT_DIR + "/UiIconSheet.png";
         public const string SPRITE_ASSET_PATH = KIT_DIR + "/UiIconSheet.asset";
         public const string SURFACE_MATERIAL_PATH = KIT_DIR + "/UiToySurface.mat";
+        public const string BUTTON_MATERIAL_PATH = KIT_DIR + "/UiButtonSurface.mat";
         public const string AUDIO_DIR = "Assets/_Audio/SFX";
+
+        /// <summary>
+        /// Single geometric specification for ALL buttons in the game (rectangle CTAs, square squircles, pills,
+        /// circular icon buttons, and slider knobs). Adjust here and run <c>GenerateFramesOnly</c> to update every
+        /// button shape globally while keeping color styling in <see cref="ProjectB.UI.UiTheme"/>.
+        /// </summary>
+        public static class ButtonKitSpec
+        {
+            public const float CornerRadius = 18f;
+            public const float PillCornerRadius = 16f;
+            public const float Outline = 0f;
+            public const float Ledge = 8f;
+            public const float PillLedge = 6f;
+            public const float PressedLedge = 3f;
+            public const float KnobLedge = 5f;
+            public const float ShadowHeight = 10f;
+            public const float PillShadowHeight = 7f;
+            public const float PressedShadowHeight = 4f;
+            public const float CircleShadowHeight = 9f;
+            public const float KnobShadowHeight = 6f;
+            public const float ShadowOffsetY = 5f;
+            public const float PillShadowOffsetY = 3.5f;
+            public const float ShadowBlur = 4f;
+            public const float ShadowAlpha = 0.38f;
+            public const float HighlightHeight = 3.0f;
+            public const float HighlightStrength = 0.45f;
+            public const float PadX = 3f;
+            public const float PadTop = 2f;
+        }
 
         private const int ICON_SCALE = 8;
         private static readonly string[] InlineSpriteIcons =
@@ -54,9 +84,9 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_panel", width = 112, height = 128, border = new Vector4(36, 63, 36, 34) },
             new FrameSpec { name = "kit_card", width = 96, height = 108, border = new Vector4(30, 53, 30, 28) },
             new FrameSpec { name = "kit_row", width = 84, height = 96, border = new Vector4(26, 44, 26, 24) },
-            new FrameSpec { name = "kit_button", width = 96, height = 112, border = new Vector4(30, 58, 30, 28) },
-            new FrameSpec { name = "kit_button_pressed", width = 96, height = 96, border = new Vector4(30, 39, 30, 28) },
-            new FrameSpec { name = "kit_pill", width = 96, height = 68, border = new Vector4(26, 37, 26, 24) },
+            new FrameSpec { name = "kit_button", width = 96, height = 112, border = new Vector4(24, 40, 24, 24) },
+            new FrameSpec { name = "kit_button_pressed", width = 96, height = 96, border = new Vector4(24, 30, 24, 24) },
+            new FrameSpec { name = "kit_pill", width = 84, height = 64, border = new Vector4(22, 30, 22, 20) },
             new FrameSpec { name = "kit_circle", width = 128, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_slot_frame", width = 80, height = 80, border = new Vector4(26, 26, 26, 26) },
             new FrameSpec { name = "kit_bar_frame", width = 64, height = 40, border = new Vector4(20, 20, 20, 20) },
@@ -68,7 +98,7 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_ring_thin", width = 128, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_vignette", width = 128, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_starfield", width = 256, height = 256, border = Vector4.zero },
-            new FrameSpec { name = "kit_squircle", width = 80, height = 92, border = new Vector4(24, 42, 24, 22) },
+            new FrameSpec { name = "kit_squircle", width = 88, height = 96, border = new Vector4(24, 40, 24, 24) },
             new FrameSpec { name = "kit_slot_dashed", width = 80, height = 80, border = new Vector4(26, 26, 26, 26) },
             new FrameSpec { name = "kit_card_header", width = 96, height = 64, border = new Vector4(30, 8, 30, 28) },
             new FrameSpec { name = "kit_shine", width = 128, height = 128, border = Vector4.zero },
@@ -118,6 +148,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             BuildSpriteAtlas();
             EnsureSurfaceMaterial();
+            EnsureButtonMaterial();
             AssetDatabase.SaveAssets();
             Debug.Log($"[UiKitGenerator] Regenerated {Frames.Length} frames and atlas (icons/audio untouched).");
         }
@@ -216,6 +247,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             BuildSpriteAtlas();
             EnsureSurfaceMaterial();
+            EnsureButtonMaterial();
             BuildInlineSpriteAsset(iconPixels, iconSizes);
             GenerateUiSounds();
 
@@ -249,6 +281,35 @@ namespace ProjectB.EditorScripts.UiKit
             return mat;
         }
 
+        public static Material EnsureButtonMaterial()
+        {
+            Shader shader = Shader.Find("ProjectB/UI/ToySurface");
+            if (shader == null)
+            {
+                Debug.LogWarning("[UiKitGenerator] ProjectB/UI/ToySurface shader not found.");
+                return null;
+            }
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(BUTTON_MATERIAL_PATH);
+            bool isNew = mat == null;
+            if (isNew)
+            {
+                mat = new Material(shader) { name = "UiButtonSurface" };
+                AssetDatabase.CreateAsset(mat, BUTTON_MATERIAL_PATH);
+            }
+            else if (mat.shader != shader)
+            {
+                mat.shader = shader;
+            }
+
+            mat.SetColor("_ShadowColor", new Color(0.020f, 0.022f, 0.075f, 1f));
+            mat.SetFloat("_ShadowOpacity", 1.0f);
+            mat.SetFloat("_LedgeDepth", 1.08f);
+            mat.SetFloat("_FaceGradient", 1.15f);
+            mat.SetFloat("_HighlightStrength", 0.85f);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
         // ------------------------------------------------------------------ frames
 
         private static Color32[] DrawFrame(FrameSpec spec)
@@ -257,30 +318,42 @@ namespace ProjectB.EditorScripts.UiKit
             var buf = new Color32[w * h];
             switch (spec.name)
             {
-                case "kit_panel": FillSurfaceBlock(buf, w, h, 32f, outline: 6.5f, ledge: 14f, highlight: 7.5f, shadow: 15f, isButton: false); break;
-                case "kit_card": FillSurfaceBlock(buf, w, h, 26f, outline: 6.0f, ledge: 12f, highlight: 6.5f, shadow: 13f, isButton: false); break;
-                case "kit_row": FillSurfaceBlock(buf, w, h, 22f, outline: 5.5f, ledge: 10f, highlight: 6.0f, shadow: 10f, isButton: false); break;
-                case "kit_button": FillSurfaceBlock(buf, w, h, 26f, outline: 6.0f, ledge: 16f, highlight: 10.5f, shadow: 14f, isButton: true); break;
-                case "kit_button_pressed": FillSurfaceBlock(buf, w, h, 26f, outline: 6.0f, ledge: 6f, highlight: 8.0f, shadow: 5f, isButton: true); break;
-                case "kit_pill": FillSurfaceBlock(buf, w, h, 22f, outline: 5.0f, ledge: 6f, highlight: 5.5f, shadow: 7f, isButton: true); break;
-                case "kit_circle": FillCircleBlock(buf, w, h, outline: 6.0f, ledge: 10f, highlight: 8f, shade: 10f); break;
+                case "kit_panel": FillSurfaceBlock(buf, w, h, 32f, outline: 6.5f, ledge: 14f, highlight: 7.5f, shadow: 15f); break;
+                case "kit_card": FillSurfaceBlock(buf, w, h, 26f, outline: 6.0f, ledge: 12f, highlight: 6.5f, shadow: 13f); break;
+                case "kit_row": FillSurfaceBlock(buf, w, h, 22f, outline: 5.5f, ledge: 10f, highlight: 6.0f, shadow: 10f); break;
+                case "kit_button":
+                    FillButtonBlock(buf, w, h, ButtonKitSpec.CornerRadius, ButtonKitSpec.Ledge, ButtonKitSpec.ShadowHeight, ButtonKitSpec.ShadowOffsetY);
+                    break;
+                case "kit_button_pressed":
+                    FillButtonBlock(buf, w, h, ButtonKitSpec.CornerRadius, ButtonKitSpec.PressedLedge, ButtonKitSpec.PressedShadowHeight, ButtonKitSpec.PillShadowOffsetY);
+                    break;
+                case "kit_pill":
+                    FillButtonBlock(buf, w, h, ButtonKitSpec.PillCornerRadius, ButtonKitSpec.PillLedge, ButtonKitSpec.PillShadowHeight, ButtonKitSpec.PillShadowOffsetY);
+                    break;
+                case "kit_circle":
+                    FillButtonCircle(buf, w, h, ButtonKitSpec.Ledge, ButtonKitSpec.CircleShadowHeight, ButtonKitSpec.ShadowOffsetY);
+                    break;
                 case "kit_slot_frame": FillRing(buf, w, h, 20f, 5.5f); break;
                 case "kit_bar_frame": FillBarFrame(buf, w, h); break;
                 case "kit_bar_fill": FillBarFill(buf, w, h); break;
                 case "kit_solid": Fill(buf, new Color32(255, 255, 255, 255)); break;
                 case "kit_glow": FillGlow(buf, w, h, 0.5f); break;
                 case "kit_outline": FillRing(buf, w, h, 26f, 6.5f); break;
-                case "kit_knob": FillCircleBlock(buf, w, h, outline: 5.0f, ledge: 7f, highlight: 6f, shade: 7f); break;
+                case "kit_knob":
+                    FillButtonCircle(buf, w, h, ButtonKitSpec.KnobLedge, ButtonKitSpec.KnobShadowHeight, ButtonKitSpec.PillShadowOffsetY);
+                    break;
                 case "kit_ring_thin": FillCircleRing(buf, w, h, 12f); break;
                 case "kit_vignette": FillVignette(buf, w, h); break;
                 case "kit_starfield": FillStarfield(buf, w, h); break;
-                case "kit_squircle": FillSurfaceBlock(buf, w, h, 20f, outline: 5.5f, ledge: 10f, highlight: 6.0f, shadow: 10f, isButton: true); break;
+                case "kit_squircle":
+                    FillButtonBlock(buf, w, h, ButtonKitSpec.CornerRadius, ButtonKitSpec.Ledge, ButtonKitSpec.ShadowHeight, ButtonKitSpec.ShadowOffsetY);
+                    break;
                 case "kit_slot_dashed": FillDashedSlot(buf, w, h, 20f, 4.0f); break;
                 case "kit_card_header": FillCardHeader(buf, w, h, 26f, outline: 6.0f); break;
                 case "kit_shine": FillShine(buf, w, h); break;
                 case "kit_ribbon_tail": FillRibbonTail(buf, w, h); break;
                 case "kit_menu_bg": FillMenuBg(buf, w, h); break;
-                case "kit_pip": FillSurfaceBlock(buf, w, h, 7f, outline: 3.2f, ledge: 3f, highlight: 4.0f, shadow: 2f, isButton: false, padX: 1.5f, padTop: 1f); break;
+                case "kit_pip": FillSurfaceBlock(buf, w, h, 7f, outline: 3.2f, ledge: 3f, highlight: 4.0f, shadow: 2f, padX: 1.5f, padTop: 1f); break;
                 case "kit_pointer": FillPointer(buf, w, h, outline: 5.0f); break;
                 case "kit_grad_left": FillScrimGradientLeft(buf, w, h); break;
                 case "kit_grad_top": FillScrimGradientTop(buf, w, h); break;
@@ -295,9 +368,9 @@ namespace ProjectB.EditorScripts.UiKit
             for (int x = 0; x < w; x++)
             {
                 float t = w > 1 ? x / (w - 1f) : 0f;
-                float a = t <= 0.60f
-                    ? Mathf.Lerp(0.94f, 0.78f, t / 0.60f)
-                    : Mathf.Lerp(0.78f, 0.00f, (t - 0.60f) / 0.40f);
+                float a = t <= 0.35f
+                    ? 0.92f
+                    : Mathf.Lerp(0.92f, 0.00f, Mathf.SmoothStep(0f, 1f, (t - 0.35f) / 0.65f));
                 buf[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
             }
         }
@@ -307,9 +380,9 @@ namespace ProjectB.EditorScripts.UiKit
             for (int y = 0; y < h; y++)
             {
                 float fromTop = h > 1 ? 1f - y / (h - 1f) : 0f;
-                float a = fromTop <= 0.55f
-                    ? Mathf.Lerp(0.90f, 0.72f, fromTop / 0.55f)
-                    : Mathf.Lerp(0.72f, 0.00f, (fromTop - 0.55f) / 0.45f);
+                float a = fromTop <= 0.25f
+                    ? 0.88f
+                    : Mathf.Lerp(0.88f, 0.00f, Mathf.SmoothStep(0f, 1f, (fromTop - 0.25f) / 0.75f));
                 Color32 c = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
                 for (int x = 0; x < w; x++) buf[y * w + x] = c;
             }
@@ -320,11 +393,147 @@ namespace ProjectB.EditorScripts.UiKit
             for (int y = 0; y < h; y++)
             {
                 float fromBottom = h > 1 ? y / (h - 1f) : 0f;
-                float a = fromBottom <= 0.60f
-                    ? Mathf.Lerp(0.94f, 0.78f, fromBottom / 0.60f)
-                    : Mathf.Lerp(0.78f, 0.00f, (fromBottom - 0.60f) / 0.40f);
+                float a = fromBottom <= 0.40f
+                    ? 0.94f
+                    : Mathf.Lerp(0.94f, 0.00f, Mathf.SmoothStep(0f, 1f, (fromBottom - 0.40f) / 0.60f));
                 Color32 c = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
                 for (int x = 0; x < w; x++) buf[y * w + x] = c;
+            }
+        }
+
+        /// <summary>
+        /// Clean modern PLAY-style toy button 9-slice encoded for <c>ProjectB/UI/ToySurface</c> using
+        /// <see cref="ButtonKitSpec"/>: soft drop shadow (0.00), optional outline (0.05), rich 3D bottom lip (0.38),
+        /// smooth face gradient (0.72..0.78), and subtle top specular bevel (0.78..1.00).
+        /// </summary>
+        private static void FillButtonBlock(Color32[] buf, int w, int h, float r, float ledge, float shadowHeight, float shadowOffsetY)
+        {
+            float padX = ButtonKitSpec.PadX;
+            float padTop = ButtonKitSpec.PadTop;
+            float outline = ButtonKitSpec.Outline;
+            float bodyBottom = shadowHeight + 2f;
+            float bodyW = w - padX * 2f;
+            float bodyH = h - padTop - bodyBottom;
+            r = Mathf.Min(r, Mathf.Min(bodyW, bodyH) * 0.5f);
+
+            const float outlineLum = 0.05f;
+            const float ledgeLum = 0.38f;
+            const float botGradLum = 0.72f;
+            const float topGradLum = 0.78f;
+
+            float faceBottom = bodyBottom + outline + ledge;
+            float faceTop = h - padTop - outline;
+            float faceW = Mathf.Max(1f, bodyW - outline * 2f);
+            float faceH = Mathf.Max(1f, faceTop - faceBottom);
+            float faceR = Mathf.Max(1f, r - outline);
+            float hiHeight = ButtonKitSpec.HighlightHeight;
+            float hiPeakLum = Mathf.Lerp(topGradLum, 1.00f, ButtonKitSpec.HighlightStrength);
+            float blur = Mathf.Max(1f, ButtonKitSpec.ShadowBlur);
+
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f;
+                float py = y + 0.5f;
+
+                float dOuter = RoundedRectSdf(px - padX, py - bodyBottom, bodyW, bodyH, r);
+                float bodyAlpha = Mathf.Clamp01(0.5f - dOuter);
+
+                float dShadow = RoundedRectSdf(px - padX, py - (bodyBottom - shadowOffsetY), bodyW, bodyH, r);
+                float sT = Mathf.Clamp01(1f - dShadow / blur);
+                float edgeFadeY = Mathf.Clamp01(py / 2f);
+                float edgeFadeX = Mathf.Clamp01(Mathf.Min(px, w - px) / 2f);
+                float shadowAlpha = sT * sT * ButtonKitSpec.ShadowAlpha * edgeFadeY * edgeFadeX;
+
+                if (bodyAlpha <= 0f)
+                {
+                    buf[y * w + x] = shadowAlpha > 0.005f ? Lum(0.00f, shadowAlpha) : default;
+                    continue;
+                }
+
+                float innerAlpha = 1f;
+                if (outline > 0.01f)
+                {
+                    float dInner = RoundedRectSdf(px - padX - outline, py - (bodyBottom + outline), faceW, bodyH - outline * 2f, faceR);
+                    innerAlpha = Mathf.Clamp01(0.5f - dInner);
+                }
+
+                float dFace = RoundedRectSdf(px - padX - outline, py - faceBottom, faceW, faceH, faceR);
+                float faceAlpha = Mathf.Clamp01(0.5f - dFace);
+
+                float tY = Mathf.Clamp01((py - faceBottom) / faceH);
+                float faceLum = Mathf.Lerp(botGradLum, topGradLum, tY);
+
+                float topDist = faceTop - py;
+                if (topDist < hiHeight)
+                {
+                    float rim = 1f - Mathf.Clamp01(topDist / hiHeight);
+                    faceLum = Mathf.Lerp(faceLum, hiPeakLum, rim);
+                }
+
+                float interiorLum = Mathf.Lerp(ledgeLum, faceLum, faceAlpha);
+                float l = outline > 0.01f ? Mathf.Lerp(outlineLum, interiorLum, innerAlpha) : interiorLum;
+
+                float outAlpha = Mathf.Max(bodyAlpha, shadowAlpha);
+                float outLum = Mathf.Lerp(0.00f, l, bodyAlpha / Mathf.Max(0.001f, outAlpha));
+                buf[y * w + x] = Lum(outLum, outAlpha);
+            }
+        }
+
+        private static void FillButtonCircle(Color32[] buf, int w, int h, float ledge, float shadowHeight, float shadowOffsetY)
+        {
+            float cx = w * 0.5f;
+            float r = Mathf.Min(w, h) * 0.5f - shadowHeight * 0.5f - ButtonKitSpec.PadX;
+            float cy = h - ButtonKitSpec.PadTop - r;
+            float outline = ButtonKitSpec.Outline;
+            float innerR = Mathf.Max(1f, r - outline);
+            float faceR = Mathf.Max(1f, innerR - ledge * 0.45f);
+            float faceCy = cy + ledge * 0.45f;
+            float hiHeight = ButtonKitSpec.HighlightHeight;
+            float hiPeakLum = Mathf.Lerp(0.78f, 1.00f, ButtonKitSpec.HighlightStrength);
+            float blur = Mathf.Max(1f, ButtonKitSpec.ShadowBlur);
+
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f;
+                float py = y + 0.5f;
+                float dx = px - cx;
+                float dy = py - cy;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float bodyAlpha = Mathf.Clamp01(0.5f - (dist - r));
+
+                float sdy = py - (cy - shadowOffsetY);
+                float dShadow = Mathf.Sqrt(dx * dx + sdy * sdy) - r;
+                float sT = Mathf.Clamp01(1f - dShadow / blur);
+                float edgeFadeY = Mathf.Clamp01(py / 2f);
+                float edgeFadeX = Mathf.Clamp01(Mathf.Min(px, w - px) / 2f);
+                float shadowAlpha = sT * sT * ButtonKitSpec.ShadowAlpha * edgeFadeY * edgeFadeX;
+
+                if (bodyAlpha <= 0f)
+                {
+                    buf[y * w + x] = shadowAlpha > 0.005f ? Lum(0.00f, shadowAlpha) : default;
+                    continue;
+                }
+
+                float innerAlpha = outline > 0.01f ? Mathf.Clamp01(0.5f - (dist - innerR)) : 1f;
+                float fdy = py - faceCy;
+                float dFace = Mathf.Sqrt(dx * dx + fdy * fdy) - faceR;
+                float faceAlpha = Mathf.Clamp01(0.5f - dFace);
+
+                float tY = Mathf.Clamp01((py - (faceCy - faceR)) / Mathf.Max(1f, faceR * 2f));
+                float faceLum = Mathf.Lerp(0.72f, 0.78f, tY);
+                float topDist = faceCy + faceR - py;
+                if (topDist < hiHeight)
+                {
+                    faceLum = Mathf.Lerp(faceLum, hiPeakLum, 1f - Mathf.Clamp01(topDist / hiHeight));
+                }
+
+                float interiorLum = Mathf.Lerp(0.38f, faceLum, faceAlpha);
+                float l = outline > 0.01f ? Mathf.Lerp(0.05f, interiorLum, innerAlpha) : interiorLum;
+                float outAlpha = Mathf.Max(bodyAlpha, shadowAlpha);
+                float outLum = Mathf.Lerp(0.00f, l, bodyAlpha / Mathf.Max(0.001f, outAlpha));
+                buf[y * w + x] = Lum(outLum, outAlpha);
             }
         }
 
@@ -374,9 +583,9 @@ namespace ProjectB.EditorScripts.UiKit
             for (int i = 0; i < buf.Length; i++) buf[i] = c;
         }
 
-        // Glossy toy-vector 9-slice block (UI Kit v4, decoded by ProjectB/UI/ToySurface):
+        // Glossy toy-vector 9-slice block for containers (UI Kit v4, decoded by ProjectB/UI/ToySurface):
         // Perceptual luminance anchors: 0.00 shadow, 0.05 outline, 0.38 3D bottom ledge, 0.72..0.77 face, 0.78..1.00 top bevel.
-        private static void FillSurfaceBlock(Color32[] buf, int w, int h, float r, float outline, float ledge, float highlight, float shadow, bool isButton, float padX = 4f, float padTop = 2f)
+        private static void FillSurfaceBlock(Color32[] buf, int w, int h, float r, float outline, float ledge, float highlight, float shadow, float padX = 4f, float padTop = 2f)
         {
             float bodyBottom = shadow + 2f;
             float bodyH = h - padTop - bodyBottom;
@@ -407,7 +616,7 @@ namespace ProjectB.EditorScripts.UiKit
                 float sT = Mathf.Clamp01(1f - (dShadow + blur * 0.1f) / blur);
                 float edgeFadeY = Mathf.Clamp01(py / 2.0f);
                 float edgeFadeX = Mathf.Clamp01(Mathf.Min(px, w - px) / 2.0f);
-                float shadowAlpha = sT * sT * (isButton ? 0.86f : 0.80f) * edgeFadeY * edgeFadeX;
+                float shadowAlpha = sT * sT * 0.80f * edgeFadeY * edgeFadeX;
 
                 if (bodyAlpha <= 0f)
                 {
@@ -433,12 +642,12 @@ namespace ProjectB.EditorScripts.UiKit
                 {
                     rim = Mathf.Max(rim, 1f - Mathf.Clamp01(topDist / highlight));
                 }
-                float sideRange = isButton ? highlight * 0.55f : 3.5f;
-                float minTy = isButton ? 0.45f : 0.25f;
+                const float sideRange = 3.5f;
+                const float minTy = 0.25f;
                 if (-dFace < sideRange && tY > minTy)
                 {
                     float sideRim = Mathf.Clamp01((sideRange + dFace) / sideRange) * Mathf.Clamp01((tY - minTy) / (1f - minTy));
-                    rim = Mathf.Max(rim, sideRim * (isButton ? 0.85f : 0.72f));
+                    rim = Mathf.Max(rim, sideRim * 0.72f);
                 }
                 faceLum = Mathf.Lerp(faceLum, 1.00f, rim);
 
@@ -447,56 +656,6 @@ namespace ProjectB.EditorScripts.UiKit
                 float l = Mathf.Lerp(outlineLum, interiorLum, innerAlpha);
 
                 // Blend outer body edge smoothly over drop shadow if present.
-                float outAlpha = Mathf.Max(bodyAlpha, shadowAlpha);
-                float outLum = Mathf.Lerp(0.00f, l, bodyAlpha / Mathf.Max(0.001f, outAlpha));
-                buf[y * w + x] = Lum(outLum, outAlpha);
-            }
-        }
-
-        /// <summary>Round "voxel block" (icon buttons, knobs): bold contour, tinted bottom crescent ledge, bold shadow, bright top rim.</summary>
-        private static void FillCircleBlock(Color32[] buf, int w, int h, float outline, float ledge, float highlight, float shade)
-        {
-            float cx = w * 0.5f, cy = h * 0.5f + shade * 0.35f, r = w * 0.5f - shade * 0.55f - 2f;
-            float innerR = r - outline;
-            float fcy = cy + ledge * 0.45f;
-            float fr = innerR - ledge * 0.45f;
-            float blur = Mathf.Max(2.0f, shade * 0.35f);
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                float px = x + 0.5f, py = y + 0.5f;
-                float dx = px - cx, dy = py - cy;
-                float dist = Mathf.Sqrt(dx * dx + dy * dy);
-                float dOuter = dist - r;
-                float bodyAlpha = Mathf.Clamp01(0.5f - dOuter);
-
-                float sdy = py - (cy - shade * 0.75f);
-                float dShadow = Mathf.Sqrt(dx * dx + sdy * sdy) - r;
-                float sT = Mathf.Clamp01(1f - (dShadow + blur * 0.1f) / blur);
-                float edgeFadeY = Mathf.Clamp01(py / 2.0f);
-                float shadowAlpha = sT * sT * 0.80f * edgeFadeY;
-
-                if (bodyAlpha <= 0f)
-                {
-                    buf[y * w + x] = shadowAlpha > 0.005f ? Lum(0.00f, shadowAlpha) : default;
-                    continue;
-                }
-
-                float innerAlpha = Mathf.Clamp01(0.5f - (dist - innerR));
-                float fdy = py - fcy;
-                float dFace = Mathf.Sqrt(dx * dx + fdy * fdy) - fr;
-                float faceAlpha = Mathf.Clamp01(0.5f - dFace);
-
-                float tY = Mathf.Clamp01((py - (fcy - fr)) / Mathf.Max(1f, fr * 2f));
-                float faceLum = Mathf.Lerp(0.72f, 0.77f, tY);
-                float topDist = fcy + fr - py;
-                if (topDist < highlight)
-                {
-                    faceLum = Mathf.Lerp(faceLum, 1.00f, 1f - Mathf.Clamp01(topDist / highlight));
-                }
-
-                float interiorLum = Mathf.Lerp(0.38f, faceLum, faceAlpha);
-                float l = Mathf.Lerp(0.05f, interiorLum, innerAlpha);
                 float outAlpha = Mathf.Max(bodyAlpha, shadowAlpha);
                 float outLum = Mathf.Lerp(0.00f, l, bodyAlpha / Mathf.Max(0.001f, outAlpha));
                 buf[y * w + x] = Lum(outLum, outAlpha);

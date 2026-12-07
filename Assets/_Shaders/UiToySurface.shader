@@ -16,6 +16,13 @@ Shader "ProjectB/UI/ToySurface"
         _ClipRect ("Clip Rect", Vector) = (-32767, -32767, 32767, 32767)
 
         [Toggle(UNITY_UI_ALPHACLIP)] _UseUIAlphaClip ("Use Alpha Clip", Float) = 0
+
+        [Header(Surface Tuning)]
+        _ShadowColor ("Shadow Color", Color) = (0.020, 0.022, 0.075, 1)
+        _ShadowOpacity ("Shadow Opacity", Range(0, 2)) = 1.0
+        _LedgeDepth ("Ledge Depth", Range(0.5, 1.5)) = 1.0
+        _FaceGradient ("Face Gradient", Range(0, 2)) = 1.0
+        _HighlightStrength ("Highlight Strength", Range(0, 1.5)) = 1.0
     }
 
     SubShader
@@ -85,6 +92,11 @@ Shader "ProjectB/UI/ToySurface"
             float _UIMaskSoftnessX;
             float _UIMaskSoftnessY;
             int _UIVertexColorAlwaysGammaSpace;
+            fixed4 _ShadowColor;
+            half _ShadowOpacity;
+            half _LedgeDepth;
+            half _FaceGradient;
+            half _HighlightStrength;
 
             v2f vert(appdata_t v)
             {
@@ -119,11 +131,12 @@ Shader "ProjectB/UI/ToySurface"
                 half3 C = IsGammaSpace() ? IN.color.rgb : LinearToGammaSpace(IN.color.rgb);
                 half lumC = dot(C, half3(0.299, 0.587, 0.114));
 
-                half3 cShadow = half3(0.020, 0.022, 0.075);
+                half3 cShadow = IsGammaSpace() ? _ShadowColor.rgb : LinearToGammaSpace(_ShadowColor.rgb);
                 half3 cOutline = lerp(half3(0.030, 0.030, 0.090), C * 0.08, 0.15);
-                half3 cLedge = lerp(C * 0.56, pow(max(C, 0.001), half3(1.65, 1.75, 1.75)) * 0.86, smoothstep(0.15, 0.65, lumC));
-                half3 cFaceBot = C * 0.94;
-                half3 cFaceTop = saturate(C * 1.03);
+                half3 baseLedge = lerp(C * 0.56, pow(max(C, 0.001), half3(1.65, 1.75, 1.75)) * 0.86, smoothstep(0.15, 0.65, lumC));
+                half3 cLedge = saturate(baseLedge / max(0.5, _LedgeDepth));
+                half3 cFaceBot = C * saturate(1.0 - 0.06 * _FaceGradient);
+                half3 cFaceTop = saturate(C * (1.0 + 0.03 * _FaceGradient));
                 half3 cHiDark = saturate(C * 1.34 + half3(0.11, 0.11, 0.16));
                 half3 cHiBright = lerp(C, half3(1.0, 0.98, 0.92), 0.54);
                 half3 cHi = lerp(cHiDark, cHiBright, smoothstep(0.22, 0.62, lumC));
@@ -147,9 +160,10 @@ Shader "ProjectB/UI/ToySurface"
                 }
                 else
                 {
-                    outRgb = lerp(cFaceTop, cHi, saturate((L - 0.78) / 0.22));
+                    outRgb = lerp(cFaceTop, cHi, saturate(((L - 0.78) / 0.22) * _HighlightStrength));
                 }
 
+                alpha *= lerp(saturate(_ShadowOpacity), 1.0, smoothstep(0.005, 0.04, L));
                 half3 finalRgb = IsGammaSpace() ? outRgb : GammaToLinearSpace(outRgb);
                 half4 color = half4(finalRgb, alpha);
 
