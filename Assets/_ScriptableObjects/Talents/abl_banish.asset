@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9721436d72457cc48957bb9a38d55c52, type: 3}
+  m_Name: abl_banish
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.TalentNodeData
+  id: abl_banish
+  displayName: Banish
+  description: 
+  nameKey: talent.abl_banish.name
+  descriptionKey: talent.abl_banish.desc
+  descriptionArgKeys: []
+  valueKey: 
+  icon: {fileID: 21300000, guid: e494418c47768c74bb66fcfd37f548dc, type: 3}
+  nodeType: 3
+  branch: 4
+  position: {x: 330, y: 891}
+  prerequisiteIds:
+  - abl_active_2
+  - abl_passive_2
+  maxLevel: 1
+  coinBaseCost: 0
+  coinCostMultiplier: 1
+  shardCost: 10
+  effects:
+  - type: 28
+    value: 3
+  synergyId: 

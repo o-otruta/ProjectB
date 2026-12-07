@@ -27,17 +27,26 @@ namespace ProjectB.Core.BalanceBot
         [Min(1)] public int initialTotalRuns = 10;
 
         [Header("Custom Overrides (used when tier == Custom)")]
-        [Range(0f, 1f)] public float customMetaUpgradeFraction = 0.5f;
+        [Tooltip("Fraction of levels bought on every round Constellation star.")]
+        [UnityEngine.Serialization.FormerlySerializedAs("customMetaUpgradeFraction")]
+        [Range(0f, 1f)] public float customLeveledFraction = 0.5f;
         [Range(0, 3)] public int customBonusActiveSlots;
         [Range(0, 3)] public int customBonusPassiveSlots;
+        [Tooltip("Key / synergy stars bought (level 1).")]
         public List<string> customUnlockedTalentIds = new List<string>();
         public List<string> customUnlockedAbilityIds = new List<string>();
+
+        /// <summary>Mid profile (Sprint 21.6): first slot pair, Max level 5 and the first four synergies.</summary>
+        public static readonly string[] MidKeyStarIds =
+        {
+            "abl_active_1", "abl_passive_1", "abl_cap_5",
+            "syn_blade_storm", "syn_aegis_phalanx", "syn_steam_blast", "syn_thunder_storm"
+        };
 
         public string ResolvedProfileId => !string.IsNullOrEmpty(profileId) ? profileId : tier.ToString();
 
         public SaveData BuildSaveData(
             string selectedHeroId,
-            MetaUpgradeData[] metaUpgrades = null,
             TalentTreeData talentTree = null,
             IReadOnlyList<AbilityData> allAbilities = null,
             HeroCatalog heroCatalog = null)
@@ -49,7 +58,6 @@ namespace ProjectB.Core.BalanceBot
                 ftueStarterCoinsGranted = true,
                 ftueMenuFlowCompleted = true,
                 ftueShardHintShown = true,
-                ftueConstellationsHintDismissed = true,
                 coins = 0,
                 bossShards = 0,
                 musicVolume = 0f,
@@ -62,10 +70,6 @@ namespace ProjectB.Core.BalanceBot
                 data.unlockedHeroIds.Add(data.selectedHeroId);
             }
 
-            if (metaUpgrades == null || metaUpgrades.Length == 0)
-            {
-                metaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
-            }
             if (talentTree == null)
             {
                 talentTree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
@@ -82,12 +86,12 @@ namespace ProjectB.Core.BalanceBot
             switch (tier)
             {
                 case BalanceBotMetaTier.Fresh:
-                    // Zero meta upgrades, zero talents, zero extra slots, only default-unlocked abilities
+                    // Empty star map, zero extra slots, only default-unlocked abilities
                     break;
 
                 case BalanceBotMetaTier.Mid:
-                    ApplyMetaFraction(data, metaUpgrades, 0.5f);
-                    ApplyMidConstellation(data, talentTree);
+                    ApplyLeveledFraction(data, talentTree, 0.5f);
+                    ApplyKeyStars(data, talentTree, MidKeyStarIds);
                     ApplyAbilityUnlocks(data, allAbilities, 0.5f);
                     data.bonusActiveSlots = 1;
                     data.bonusPassiveSlots = 1;
@@ -95,8 +99,8 @@ namespace ProjectB.Core.BalanceBot
                     break;
 
                 case BalanceBotMetaTier.Full:
-                    ApplyMetaFraction(data, metaUpgrades, 1f);
-                    ApplyAllConstellation(data, talentTree);
+                    ApplyLeveledFraction(data, talentTree, 1f);
+                    ApplyAllKeyStars(data, talentTree);
                     ApplyAbilityUnlocks(data, allAbilities, 1f);
                     data.bonusActiveSlots = 3;
                     data.bonusPassiveSlots = 3;
@@ -104,19 +108,12 @@ namespace ProjectB.Core.BalanceBot
                     break;
 
                 case BalanceBotMetaTier.Custom:
-                    ApplyMetaFraction(data, metaUpgrades, customMetaUpgradeFraction);
+                    ApplyLeveledFraction(data, talentTree, customLeveledFraction);
                     data.bonusActiveSlots = Mathf.Clamp(customBonusActiveSlots, 0, 3);
                     data.bonusPassiveSlots = Mathf.Clamp(customBonusPassiveSlots, 0, 3);
                     if (customUnlockedTalentIds != null)
                     {
-                        for (int i = 0; i < customUnlockedTalentIds.Count; i++)
-                        {
-                            string tid = customUnlockedTalentIds[i];
-                            if (!string.IsNullOrEmpty(tid) && !data.unlockedTalentIds.Contains(tid))
-                            {
-                                data.unlockedTalentIds.Add(tid);
-                            }
-                        }
+                        ApplyKeyStars(data, talentTree, customUnlockedTalentIds);
                     }
                     if (customUnlockedAbilityIds != null)
                     {
@@ -136,104 +133,37 @@ namespace ProjectB.Core.BalanceBot
             return data;
         }
 
-        private static void ApplyMetaFraction(SaveData data, MetaUpgradeData[] metaUpgrades, float fraction)
+        /// <summary>Buys round(maxLevel × fraction) levels (at least 1 when fraction &gt; 0) on every round star.</summary>
+        private static void ApplyLeveledFraction(SaveData data, TalentTreeData talentTree, float fraction)
         {
-            if (metaUpgrades == null || fraction <= 0f) return;
+            if (talentTree == null || talentTree.nodes == null || fraction <= 0f) return;
             float clamped = Mathf.Clamp01(fraction);
-            for (int i = 0; i < metaUpgrades.Length; i++)
-            {
-                MetaUpgradeData upg = metaUpgrades[i];
-                if (upg == null || string.IsNullOrEmpty(upg.id) || upg.maxLevel <= 0) continue;
-                int level = Mathf.Clamp(Mathf.RoundToInt(upg.maxLevel * clamped), 0, upg.maxLevel);
-                if (level > 0)
-                {
-                    data.metaUpgradeLevels[upg.id] = level;
-                }
-            }
-        }
-
-        private static void ApplyMidConstellation(SaveData data, TalentTreeData talentTree)
-        {
-            if (talentTree == null || talentTree.nodes == null) return;
-
-            var byId = new Dictionary<string, TalentNodeData>(StringComparer.Ordinal);
-            var nonOrigin = new List<TalentNodeData>();
             for (int i = 0; i < talentTree.nodes.Count; i++)
             {
-                TalentNodeData n = talentTree.nodes[i];
-                if (n == null || string.IsNullOrEmpty(n.id)) continue;
-                byId[n.id] = n;
-                if (n.nodeType != TalentNodeType.Origin)
-                {
-                    nonOrigin.Add(n);
-                }
-            }
-
-            // Deterministic unlock of ~50% nodes prioritizing lower shard cost & non-keystones (inner/mid rings)
-            nonOrigin.Sort((a, b) =>
-            {
-                int keyCmp = (a.nodeType == TalentNodeType.Keystone ? 1 : 0).CompareTo(b.nodeType == TalentNodeType.Keystone ? 1 : 0);
-                if (keyCmp != 0) return keyCmp;
-                int costCmp = a.shardCost.CompareTo(b.shardCost);
-                if (costCmp != 0) return costCmp;
-                return string.CompareOrdinal(a.id, b.id);
-            });
-
-            int targetCount = nonOrigin.Count / 2;
-            var unlocked = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var kv in byId)
-            {
-                if (kv.Value.nodeType == TalentNodeType.Origin) unlocked.Add(kv.Key);
-            }
-
-            bool progress = true;
-            while (unlocked.Count - 1 < targetCount && progress)
-            {
-                progress = false;
-                for (int i = 0; i < nonOrigin.Count && unlocked.Count - 1 < targetCount; i++)
-                {
-                    TalentNodeData node = nonOrigin[i];
-                    if (unlocked.Contains(node.id)) continue;
-
-                    bool connected = node.prerequisiteIds == null || node.prerequisiteIds.Count == 0;
-                    if (!connected)
-                    {
-                        for (int p = 0; p < node.prerequisiteIds.Count; p++)
-                        {
-                            if (unlocked.Contains(node.prerequisiteIds[p]))
-                            {
-                                connected = true;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (connected && node.minUnlockedStars > 0 && unlocked.Count - 1 < node.minUnlockedStars)
-                    {
-                        connected = false;
-                    }
-
-                    if (connected)
-                    {
-                        unlocked.Add(node.id);
-                        data.unlockedTalentIds.Add(node.id);
-                        progress = true;
-                    }
-                }
+                TalentNodeData node = talentTree.nodes[i];
+                if (node == null || !node.IsLeveled || string.IsNullOrEmpty(node.id)) continue;
+                int level = Mathf.Clamp(Mathf.RoundToInt(node.MaxLevel * clamped), 1, node.MaxLevel);
+                data.talentLevels[node.id] = level;
             }
         }
 
-        private static void ApplyAllConstellation(SaveData data, TalentTreeData talentTree)
+        private static void ApplyKeyStars(SaveData data, TalentTreeData talentTree, IReadOnlyList<string> ids)
+        {
+            if (talentTree == null || ids == null) return;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                TalentNodeData node = talentTree.GetById(ids[i]);
+                if (node != null && node.IsKeyShaped) data.talentLevels[node.id] = 1;
+            }
+        }
+
+        private static void ApplyAllKeyStars(SaveData data, TalentTreeData talentTree)
         {
             if (talentTree == null || talentTree.nodes == null) return;
             for (int i = 0; i < talentTree.nodes.Count; i++)
             {
                 TalentNodeData node = talentTree.nodes[i];
-                if (node == null || node.nodeType == TalentNodeType.Origin || string.IsNullOrEmpty(node.id)) continue;
-                if (!data.unlockedTalentIds.Contains(node.id))
-                {
-                    data.unlockedTalentIds.Add(node.id);
-                }
+                if (node != null && node.IsKeyShaped && !string.IsNullOrEmpty(node.id)) data.talentLevels[node.id] = 1;
             }
         }
 

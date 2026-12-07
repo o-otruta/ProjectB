@@ -176,6 +176,13 @@ namespace ProjectB.UI
         public Color overdriveTier2 = Hex(0x5CF4FF);
         public Color overdriveTier3 = Hex(0xFF6AE6);
 
+        [Header("Constellation branches (Sprint 21.6)")]
+        public Color branchAttack = Hex(0xFF8A4C);
+        public Color branchDefense = Hex(0x4FD1C5);
+        public Color branchLoot = Hex(0xF5C542);
+        public Color branchAbilities = Hex(0xA78BFA);
+        public Color branchSynergies = Hex(0xF472B6);
+
         [Header("Buttons")]
         [Tooltip("Primary = the one main action of a screen (START, CLAIM, RESUME): warm gold face, dark label.")]
         public ButtonStyleColors primaryButton = new ButtonStyleColors { face = UiColor.Gold, label = UiColor.TextDark };
@@ -287,6 +294,8 @@ namespace ProjectB.UI
         public Sprite iconMusic;
         public Sprite iconSound;
         public Sprite iconGlobe;
+        [Tooltip("Banish (Sprint 21.6d): LevelUp \"remove card\" button.")]
+        public Sprite iconBan;
 
         [Header("Main menu tab icons")]
         public Sprite tabUpgrades;
@@ -433,6 +442,20 @@ namespace ProjectB.UI
             block.colorMultiplier = 1f;
             block.fadeDuration = durationFast * 0.5f;
             return block;
+        }
+
+        /// <summary>Constellation branch colour (star rings, lit lines, branch labels). Core / Origin is white.</summary>
+        public Color GetBranchColor(ProjectB.Data.TalentBranch branch)
+        {
+            switch (branch)
+            {
+                case ProjectB.Data.TalentBranch.Attack: return branchAttack;
+                case ProjectB.Data.TalentBranch.Defense: return branchDefense;
+                case ProjectB.Data.TalentBranch.Loot: return branchLoot;
+                case ProjectB.Data.TalentBranch.Abilities: return branchAbilities;
+                case ProjectB.Data.TalentBranch.Synergies: return branchSynergies;
+                default: return white;
+            }
         }
 
         public float GetFontSize(UiTextStyle style)

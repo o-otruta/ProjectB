@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: talents_15
   title: Stargazer
-  description: Unlock 15 Constellation stars
+  description: Buy 15 stars in the Constellation
   category: 6
   sortOrder: 1
   nameKey: ach.talents_15.title

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: meta_levels_25
   title: Upgrader
-  description: Buy 25 upgrade levels in total
+  description: Buy 25 levels of round stars
   category: 6
   sortOrder: 3
   nameKey: ach.meta_levels_25.title

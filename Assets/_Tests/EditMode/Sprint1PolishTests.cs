@@ -345,10 +345,10 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(ach.icon, $"AchievementData missing icon: {ach.name}");
             }
 
-            foreach (string guid in AssetDatabase.FindAssets("t:MetaUpgradeData", new[] { "Assets/Resources/MetaUpgrades" }))
+            foreach (string guid in AssetDatabase.FindAssets("t:TalentNodeData", new[] { "Assets/_ScriptableObjects/Talents" }))
             {
-                var meta = AssetDatabase.LoadAssetAtPath<MetaUpgradeData>(AssetDatabase.GUIDToAssetPath(guid));
-                Assert.IsNotNull(meta.icon, $"MetaUpgradeData missing icon: {meta.name}");
+                var star = AssetDatabase.LoadAssetAtPath<TalentNodeData>(AssetDatabase.GUIDToAssetPath(guid));
+                Assert.IsNotNull(star.icon, $"Constellation star missing icon: {star.name}");
             }
 
             var daily = AssetDatabase.LoadAssetAtPath<DailyBonusRewardData>("Assets/Resources/DailyBonusRewardData.asset");

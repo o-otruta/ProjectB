@@ -99,7 +99,7 @@ namespace ProjectB.Tests.EditMode
 
             using var save = new SaveManager(new InMemorySaveStorage());
             var ach = new AchievementManager(save);
-            using var slots = new AbilitySlotService(save, new MetaUpgradeManager(save));
+            using var slots = new AbilitySlotService(save);
             ui.Construct(save, ach, slots, null);
 
             // First Show: builds ONLY Active items lazily.

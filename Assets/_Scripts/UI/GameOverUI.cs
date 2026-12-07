@@ -109,7 +109,7 @@ namespace ProjectB.UI
         private InputModeService inputModeService;
         private HeroHealth heroHealth;
         private WaveManager waveManager;
-        private MetaUpgradeManager metaUpgradeManager;
+        private TalentTreeManager talentTree;
         private DeathTipCatalog deathTipCatalog;
         private GameOverDebrief debrief;
         private Action<InputMode> cachedInputModeHandler;
@@ -154,7 +154,7 @@ namespace ProjectB.UI
             InputModeService inputModeService = null,
             HeroHealth heroHealth = null,
             WaveManager waveManager = null,
-            MetaUpgradeManager metaUpgradeManager = null,
+            TalentTreeManager talentTree = null,
             DeathTipCatalog deathTipCatalog = null)
         {
             UnsubscribeInputMode();
@@ -172,7 +172,7 @@ namespace ProjectB.UI
             this.inputModeService = inputModeService;
             this.heroHealth = heroHealth;
             this.waveManager = waveManager;
-            this.metaUpgradeManager = metaUpgradeManager;
+            this.talentTree = talentTree;
             this.deathTipCatalog = deathTipCatalog;
 
             if (this.gameManager != null)
@@ -977,7 +977,7 @@ namespace ProjectB.UI
 
         private void RefreshUpgradeGoal()
         {
-            debrief?.SetGoal(isFirstRunGameOver ? null : metaUpgradeManager, saveManager?.Data?.coins ?? 0);
+            debrief?.SetGoal(isFirstRunGameOver ? null : talentTree, saveManager?.Data?.coins ?? 0);
         }
 
         private void PopulateRunAchievements()

@@ -8,20 +8,16 @@ namespace ProjectB.Player
 {
     /// <summary>
     /// Единая модель рантайм-статов героя на время забега.
-    /// Инициализируется от MetaUpgradeManager и пассивки выбранного героя, затем накапливает модификаторы карточек.
+    /// Инициализируется от звёзд Созвездия (Sprint 21.6: апгрейды за монеты переехали в Созвездие) и пассивки выбранного героя,
+    /// затем накапливает модификаторы карточек. Фон меню (attract) меты не читает.
     /// </summary>
     public class HeroRuntimeStats
     {
         public const float MAX_COOLDOWN_REDUCTION = 0.5f;
         public const float BASE_CRIT_MULTIPLIER = 1.1f;
 
-        public float MetaHpMultiplier { get; }
-        public float MetaSpeedMultiplier { get; }
-        public float MetaMagnetMultiplier { get; }
-        public float MetaWeaponDamageMultiplier { get; }
-        public float MetaAbilityDamageMultiplier { get; }
-        public float MetaXpMultiplier { get; }
-        public int StartingBonusLevels { get; }
+        /// <summary>Hero starts the run this many levels higher (Constellation "Starting Level").</summary>
+        public int StartingBonusLevels { get; private set; }
 
         public float HeroPassiveHpMultiplier { get; private set; } = 1f;
         public float HeroPassiveDamageMultiplier { get; private set; } = 1f;
@@ -29,12 +25,13 @@ namespace ProjectB.Player
         public float HeroPassiveXpMultiplier { get; private set; } = 1f;
         public float HeroPassiveMagnetMultiplier { get; private set; } = 1f;
 
-        // --- Constellation Tree (Sprint 11) ---
+        // --- Constellation (Sprint 11, merged with Upgrades in 21.6) ---
         public float TalentArmor { get; private set; }
         public float TalentCooldownReduction { get; private set; }
         public float TalentAreaPercent { get; private set; }
         public float TalentHpMultiplier { get; private set; } = 1f;
         public float TalentSpeedMultiplier { get; private set; } = 1f;
+        public float TalentMagnetMultiplier { get; private set; } = 1f;
         public float TalentXpMultiplier { get; private set; } = 1f;
         public float TalentDamageMultiplier { get; private set; } = 1f;
         public float HealingMultiplier { get; private set; } = 1f;
@@ -45,12 +42,18 @@ namespace ProjectB.Player
         public bool HasSecretAndShrineTalent { get; private set; }
         public int BarrelRespawnBonus { get; private set; }
         public int FreeRerollBonus { get; private set; }
-        /// <summary>Ability level cap from the Constellation Path of Mastery (0 = none, base cap from <c>RunRulesConfig</c>).</summary>
+        /// <summary>Ability level cap from "Max level" stars (0 = none, base cap from <c>RunRulesConfig</c>).</summary>
         public int TalentAbilityLevelCap { get; private set; }
         public bool HasSecondWind { get; private set; }
         public int CrystalCoinBonus { get; private set; }
+        /// <summary>HP restored per second by the Regeneration star (before <see cref="HealingMultiplier"/>).</summary>
+        public float TalentRegenPerSecond { get; private set; }
+        /// <summary>Non-boss enemies at or below this % of max HP die on any hit (0 = off).</summary>
+        public float ExecuteThresholdPercent { get; private set; }
+        public int MiniBossBonusShards { get; private set; }
+        public int BanishCharges { get; private set; }
 
-        public float XpMultiplier => MetaXpMultiplier * HeroPassiveXpMultiplier * TalentXpMultiplier;
+        public float XpMultiplier => HeroPassiveXpMultiplier * TalentXpMultiplier;
 
         public float GlobalDamageMultiplier { get; private set; } = 1f;
 
@@ -59,13 +62,14 @@ namespace ProjectB.Player
         private float runAreaPercent;
         private float appliedTalentCrit;
         private float appliedTalentCoin;
+        private float appliedTalentCritDamage;
 
-        /// <summary>Total flat armor: run cards/passives + hero passive + Constellation nodes.</summary>
+        /// <summary>Total flat armor: run cards/passives + hero passive + Constellation stars.</summary>
         public float Armor => Mathf.Max(0f, runArmor + TalentArmor);
 
         /// <summary>
         /// Global radius/area multiplier for AoE abilities, weapon splash and ultimates
-        /// (Area Tome passive, Constellation nodes). 1.0 = no bonus.
+        /// (Area Tome passive, Constellation stars). 1.0 = no bonus.
         /// </summary>
         public float GlobalAreaMultiplier => Mathf.Max(0.25f, 1f + (runAreaPercent + TalentAreaPercent) / 100f);
         public float MoveSpeedFlatBonus { get; private set; } = 0f;
@@ -78,92 +82,72 @@ namespace ProjectB.Player
         public float CritMultiplier { get; private set; } = BASE_CRIT_MULTIPLIER;
         public float CoinMultiplier { get; private set; } = 1.0f;
 
-        /// <summary>
-        /// Итоговый множитель урона базового оружия: мета-множитель * пассивка героя * забеговый GlobalDamage.
-        /// </summary>
-        public float WeaponDamageMultiplier => MetaWeaponDamageMultiplier * HeroPassiveDamageMultiplier * TalentDamageMultiplier * GlobalDamageMultiplier;
+        /// <summary>Итоговый множитель урона базового оружия: пассивка героя * Созвездие * забеговый GlobalDamage.</summary>
+        public float WeaponDamageMultiplier => HeroPassiveDamageMultiplier * TalentDamageMultiplier * GlobalDamageMultiplier;
 
-        /// <summary>
-        /// Итоговый множитель урона всех активных способностей: мета-множитель * пассивка героя * забеговый GlobalDamage.
-        /// </summary>
-        public float AbilityDamageMultiplier => MetaAbilityDamageMultiplier * HeroPassiveDamageMultiplier * TalentDamageMultiplier * GlobalDamageMultiplier;
+        /// <summary>Итоговый множитель урона способностей: пассивка героя * Созвездие * забеговый GlobalDamage.</summary>
+        public float AbilityDamageMultiplier => HeroPassiveDamageMultiplier * TalentDamageMultiplier * GlobalDamageMultiplier;
 
         public event Action OnStatsChanged;
 
         public HeroRuntimeStats(
-            MetaUpgradeManager metaUpgradeManager = null,
             SelectedHeroService selectedHeroService = null,
             TalentTreeManager talentTree = null,
             RunLaunchContext launchContext = null)
         {
             bool isAttract = launchContext != null && launchContext.IsAttract;
-            if (metaUpgradeManager != null && !isAttract)
-            {
-                MetaHpMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.HeroHP) / 100f;
-                MetaSpeedMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.HeroSpeed) / 100f;
-                MetaMagnetMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.MagnetRadius) / 100f;
-                MetaWeaponDamageMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.HeroDamage) / 100f;
-                MetaAbilityDamageMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.AbilityDamage) / 100f;
-                MetaXpMultiplier = 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.XPBonus) / 100f;
-                StartingBonusLevels = Mathf.Max(0, Mathf.RoundToInt(metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.StartLevel)));
-                CritMultiplier = Mathf.Max(1.0f, BASE_CRIT_MULTIPLIER + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.CritMultiplier));
-            }
-            else
-            {
-                MetaHpMultiplier = 1f;
-                MetaSpeedMultiplier = 1f;
-                MetaMagnetMultiplier = 1f;
-                MetaWeaponDamageMultiplier = 1f;
-                MetaAbilityDamageMultiplier = 1f;
-                MetaXpMultiplier = 1f;
-                StartingBonusLevels = 0;
-                CritMultiplier = BASE_CRIT_MULTIPLIER;
-            }
-
             if (isAttract)
             {
                 ApplyHeroPassive(launchContext.ResolveHero(selectedHeroService), notify: false);
+                return;
             }
-            else
-            {
-                if (selectedHeroService != null)
-                {
-                    ApplyHeroPassive(selectedHeroService.GetSelectedHero(), notify: false);
-                }
 
-                if (talentTree != null)
-                {
-                    ApplyTalentBonuses(talentTree, notify: false);
-                }
+            if (selectedHeroService != null)
+            {
+                ApplyHeroPassive(selectedHeroService.GetSelectedHero(), notify: false);
+            }
+
+            if (talentTree != null)
+            {
+                ApplyTalentBonuses(talentTree, notify: false);
             }
         }
 
         /// <summary>
-        /// Applies permanent Constellation Tree node effects for the run.
-        /// Idempotent: calling again replaces previously applied talent values instead of stacking them.
+        /// Applies permanent Constellation star effects for the run.
+        /// Idempotent: calling again replaces previously applied values instead of stacking them
+        /// (crit chance, crit damage and coins share fields with run cards, so only the delta is applied).
         /// </summary>
         public void ApplyTalentBonuses(TalentTreeManager talentTree, bool notify = true)
         {
             float crit = talentTree != null ? talentTree.GetTotalEffect(TalentEffectType.CritChancePercent) / 100f : 0f;
             float coin = talentTree != null ? talentTree.GetTotalEffect(TalentEffectType.CoinGainPercent) / 100f : 0f;
+            float critDamage = talentTree != null ? talentTree.GetTotalEffect(TalentEffectType.CritDamagePercent) / 100f : 0f;
 
             CritChance = Mathf.Clamp01(CritChance - appliedTalentCrit + crit);
             CoinMultiplier = Mathf.Max(1f, CoinMultiplier - appliedTalentCoin + coin);
+            CritMultiplier = Mathf.Max(1f, CritMultiplier - appliedTalentCritDamage + critDamage);
             appliedTalentCrit = crit;
             appliedTalentCoin = coin;
+            appliedTalentCritDamage = critDamage;
 
             if (talentTree == null)
             {
                 TalentArmor = 0f;
                 TalentCooldownReduction = 0f;
                 TalentAreaPercent = 0f;
-                TalentHpMultiplier = TalentSpeedMultiplier = TalentXpMultiplier = TalentDamageMultiplier = 1f;
+                TalentHpMultiplier = TalentSpeedMultiplier = TalentMagnetMultiplier = TalentXpMultiplier = TalentDamageMultiplier = 1f;
                 HealingMultiplier = BossDamageMultiplier = UltimateCooldownMultiplier = SecretRewardMultiplier = 1f;
                 HasSecretAndShrineTalent = false;
                 BonusIFrameSeconds = 0f;
                 BarrelRespawnBonus = FreeRerollBonus = CrystalCoinBonus = 0;
                 TalentAbilityLevelCap = 0;
                 HasSecondWind = false;
+                StartingBonusLevels = 0;
+                TalentRegenPerSecond = 0f;
+                ExecuteThresholdPercent = 0f;
+                MiniBossBonusShards = 0;
+                BanishCharges = 0;
             }
             else
             {
@@ -172,6 +156,7 @@ namespace ProjectB.Player
                 TalentAreaPercent = talentTree.GetTotalEffect(TalentEffectType.GlobalAreaPercent);
                 TalentHpMultiplier = 1f + talentTree.GetTotalEffect(TalentEffectType.MaxHpPercent) / 100f;
                 TalentSpeedMultiplier = 1f + talentTree.GetTotalEffect(TalentEffectType.MoveSpeedPercent) / 100f;
+                TalentMagnetMultiplier = 1f + talentTree.GetTotalEffect(TalentEffectType.MagnetPercent) / 100f;
                 TalentXpMultiplier = 1f + talentTree.GetTotalEffect(TalentEffectType.XpGainPercent) / 100f;
                 TalentDamageMultiplier = 1f + talentTree.GetTotalEffect(TalentEffectType.GlobalDamagePercent) / 100f;
                 HealingMultiplier = 1f + talentTree.GetTotalEffect(TalentEffectType.HealingPercent) / 100f;
@@ -185,6 +170,11 @@ namespace ProjectB.Player
                 CrystalCoinBonus = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.CrystalCoinBonus)));
                 HasSecondWind = talentTree.GetTotalEffect(TalentEffectType.SecondWind) > 0f;
                 TalentAbilityLevelCap = talentTree.GetAbilityLevelCapBonus();
+                StartingBonusLevels = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.StartLevel)));
+                TalentRegenPerSecond = Mathf.Max(0f, talentTree.GetTotalEffect(TalentEffectType.RegenPerSecond));
+                ExecuteThresholdPercent = Mathf.Clamp(talentTree.GetTotalEffect(TalentEffectType.ExecuteThresholdPercent), 0f, 50f);
+                MiniBossBonusShards = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.MiniBossBonusShards)));
+                BanishCharges = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.BanishCharges)));
             }
 
             if (notify)
@@ -345,17 +335,17 @@ namespace ProjectB.Player
 
         public int GetMaxHp(int baseMaxHp)
         {
-            return Mathf.Max(1, Mathf.RoundToInt(baseMaxHp * HeroPassiveHpMultiplier * MetaHpMultiplier * TalentHpMultiplier) + MaxHpFlatBonus);
+            return Mathf.Max(1, Mathf.RoundToInt(baseMaxHp * HeroPassiveHpMultiplier * TalentHpMultiplier) + MaxHpFlatBonus);
         }
 
         public float GetMoveSpeed(float baseSpeed)
         {
-            return Mathf.Max(0.1f, baseSpeed * HeroPassiveSpeedMultiplier * MetaSpeedMultiplier * TalentSpeedMultiplier + MoveSpeedFlatBonus);
+            return Mathf.Max(0.1f, baseSpeed * HeroPassiveSpeedMultiplier * TalentSpeedMultiplier + MoveSpeedFlatBonus);
         }
 
         public float GetMagnetRadius(float baseRadius)
         {
-            return Mathf.Max(0f, baseRadius * HeroPassiveMagnetMultiplier * MetaMagnetMultiplier + MagnetRadiusFlatBonus);
+            return Mathf.Max(0f, baseRadius * HeroPassiveMagnetMultiplier * TalentMagnetMultiplier + MagnetRadiusFlatBonus);
         }
 
         /// <summary>

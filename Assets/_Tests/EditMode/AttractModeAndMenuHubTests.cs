@@ -103,17 +103,17 @@ namespace ProjectB.Tests.EditMode
             save.AddCoins(500, saveImmediately: false);
             save.AddBossShards(1, saveImmediately: false);
 
-            // While upgrades are buyable and player is inside Abilities overlay -> return to hub first.
-            Assert.AreEqual(MenuFtueStep.OpenPlayTab, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_ABILITIES, canAffordAnyUpgrade: true));
-            Assert.AreEqual(MenuFtueStep.BuyUpgrade, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_UPGRADES, canAffordAnyUpgrade: true));
-            Assert.AreEqual(MenuFtueStep.OpenUpgrades, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_PLAY, canAffordAnyUpgrade: true));
+            // While a star is buyable and the player is inside the Abilities overlay -> return to hub first.
+            Assert.AreEqual(MenuFtueStep.OpenPlayTab, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_ABILITIES, canAffordStar: true));
+            Assert.AreEqual(MenuFtueStep.BuyStar, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_CONSTELLATIONS, canAffordStar: true));
+            Assert.AreEqual(MenuFtueStep.OpenConstellation, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_PLAY, canAffordStar: true));
 
-            // After flow completed, Constellation reminder shows ONLY on Hub, never over overlays.
+            // After the flow is completed there are no reminders anywhere.
             save.MarkFtueMenuFlowCompleted(saveImmediately: false);
-            Assert.AreEqual(MenuFtueStep.OpenConstellations, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_PLAY, false));
+            Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_PLAY, false));
             Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_ABILITIES, false));
             Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_ACHIEVEMENTS, false));
-            Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_UPGRADES, false));
+            Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(save, MainMenuUI.TAB_CONSTELLATIONS, false));
         }
 
         private static float ComputeScaleFactor(LayoutMode mode, float w, float h, LayoutConfig cfg)
@@ -193,7 +193,7 @@ namespace ProjectB.Tests.EditMode
                 }
 
                 // Verify top-level Hub widgets do not overlap each other in Landscape and Portrait.
-                string[] hubBlocks = { "LogoBlock", "PlayButton", "UpgradesButton", "ConstellationButton", "IconRow", "CurrencyPill", "HeroCard" };
+                string[] hubBlocks = { "LogoBlock", "PlayButton", "ConstellationButton", "IconRow", "CurrencyPill", "HeroCard" };
                 foreach (LayoutMode mode in new[] { LayoutMode.Landscape, LayoutMode.Portrait })
                 {
                     foreach (GameObject root in scene.GetRootGameObjects())
@@ -222,15 +222,9 @@ namespace ProjectB.Tests.EditMode
                     }
                 }
 
-                // Verify Upgrades 2-column grid in Landscape & item prefabs meet pixel floor.
-                var upgGrid = safe.Find("UpgradesPanel/ScrollView/Viewport/Content").GetComponent<AdaptiveGridLayout>();
-                Assert.AreEqual(1, upgGrid.GetSettings(LayoutMode.Portrait).columns);
-                Assert.AreEqual(2, upgGrid.GetSettings(LayoutMode.Landscape).columns);
-                Assert.IsTrue(upgGrid.FitCellWidthToContainer);
-
+                // Item prefabs meet the pixel floor.
                 foreach (string prefabPath in new[]
                 {
-                    "Assets/_Prefabs/UI/UpgradeItem.prefab",
                     "Assets/_Prefabs/UI/AbilityCollectionItem.prefab",
                     "Assets/_Prefabs/UI/AchievementItem.prefab"
                 })

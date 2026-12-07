@@ -12,36 +12,36 @@ namespace ProjectB.EditorScripts.UiKit
     public static class UiKitIcons
     {
         // Palette (voxel-toy, matches UiTheme accents).
-        private static readonly Color32 W = new Color32(255, 255, 255, 255);
-        private static readonly Color32 Wd = new Color32(214, 216, 232, 255);
-        private static readonly Color32 Y = new Color32(255, 201, 60, 255);
-        private static readonly Color32 YL = new Color32(255, 240, 160, 255);
-        private static readonly Color32 YD = new Color32(206, 128, 30, 255);
-        private static readonly Color32 R = new Color32(240, 70, 92, 255);
-        private static readonly Color32 RL = new Color32(255, 156, 170, 255);
-        private static readonly Color32 RD = new Color32(156, 30, 56, 255);
-        private static readonly Color32 B = new Color32(61, 155, 255, 255);
-        private static readonly Color32 BL = new Color32(168, 214, 255, 255);
-        private static readonly Color32 C = new Color32(63, 224, 208, 255);
-        private static readonly Color32 CL = new Color32(196, 255, 246, 255);
-        private static readonly Color32 CD = new Color32(22, 138, 150, 255);
-        private static readonly Color32 V = new Color32(150, 80, 240, 255);
-        private static readonly Color32 VL = new Color32(214, 170, 255, 255);
-        private static readonly Color32 VD = new Color32(86, 38, 160, 255);
-        private static readonly Color32 N = new Color32(69, 212, 131, 255);
-        private static readonly Color32 NL = new Color32(176, 255, 204, 255);
-        private static readonly Color32 ND = new Color32(26, 128, 72, 255);
-        private static readonly Color32 T = new Color32(150, 92, 48, 255);
-        private static readonly Color32 TD = new Color32(96, 56, 26, 255);
-        private static readonly Color32 BootLight = new Color32(255, 192, 112, 255);
-        private static readonly Color32 Boot = new Color32(224, 134, 58, 255);
-        private static readonly Color32 BootDark = new Color32(158, 84, 32, 255);
-        private static readonly Color32 BootSole = new Color32(116, 70, 48, 255);
-        private static readonly Color32 S = new Color32(210, 218, 234, 255);
-        private static readonly Color32 SD = new Color32(120, 132, 158, 255);
-        private static readonly Color32 O = new Color32(255, 140, 46, 255);
-        private static readonly Color32 K = PixelCanvas.OutlineColor;
-        private static readonly Color32 X = PixelCanvas.Clear;
+        internal static readonly Color32 W = new Color32(255, 255, 255, 255);
+        internal static readonly Color32 Wd = new Color32(214, 216, 232, 255);
+        internal static readonly Color32 Y = new Color32(255, 201, 60, 255);
+        internal static readonly Color32 YL = new Color32(255, 240, 160, 255);
+        internal static readonly Color32 YD = new Color32(206, 128, 30, 255);
+        internal static readonly Color32 R = new Color32(240, 70, 92, 255);
+        internal static readonly Color32 RL = new Color32(255, 156, 170, 255);
+        internal static readonly Color32 RD = new Color32(156, 30, 56, 255);
+        internal static readonly Color32 B = new Color32(61, 155, 255, 255);
+        internal static readonly Color32 BL = new Color32(168, 214, 255, 255);
+        internal static readonly Color32 C = new Color32(63, 224, 208, 255);
+        internal static readonly Color32 CL = new Color32(196, 255, 246, 255);
+        internal static readonly Color32 CD = new Color32(22, 138, 150, 255);
+        internal static readonly Color32 V = new Color32(150, 80, 240, 255);
+        internal static readonly Color32 VL = new Color32(214, 170, 255, 255);
+        internal static readonly Color32 VD = new Color32(86, 38, 160, 255);
+        internal static readonly Color32 N = new Color32(69, 212, 131, 255);
+        internal static readonly Color32 NL = new Color32(176, 255, 204, 255);
+        internal static readonly Color32 ND = new Color32(26, 128, 72, 255);
+        internal static readonly Color32 T = new Color32(150, 92, 48, 255);
+        internal static readonly Color32 TD = new Color32(96, 56, 26, 255);
+        internal static readonly Color32 BootLight = new Color32(255, 192, 112, 255);
+        internal static readonly Color32 Boot = new Color32(224, 134, 58, 255);
+        internal static readonly Color32 BootDark = new Color32(158, 84, 32, 255);
+        internal static readonly Color32 BootSole = new Color32(116, 70, 48, 255);
+        internal static readonly Color32 S = new Color32(210, 218, 234, 255);
+        internal static readonly Color32 SD = new Color32(120, 132, 158, 255);
+        internal static readonly Color32 O = new Color32(255, 140, 46, 255);
+        internal static readonly Color32 K = PixelCanvas.OutlineColor;
+        internal static readonly Color32 X = PixelCanvas.Clear;
 
         public struct IconDef
         {
@@ -302,6 +302,16 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Rect(10, 5, 13, 7, YD);
                 p.Rect(5, 12, 6, 19, RL);
             });
+        }
+
+        /// <summary>Icon definition by name (null when missing). Lets other pixel icon sets reuse the kit drawings.</summary>
+        public static IconDef? Find(string name)
+        {
+            foreach (IconDef def in All())
+            {
+                if (def.name == name) return def;
+            }
+            return null;
         }
 
         private static IconDef Def(string name, bool mono, Action<PixelCanvas> draw)

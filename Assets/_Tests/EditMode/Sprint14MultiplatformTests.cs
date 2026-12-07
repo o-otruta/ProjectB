@@ -1427,7 +1427,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(LayoutAxis.Vertical, currencyAdaptive.GetSettings(LayoutMode.Portrait).axis);
                 Assert.AreEqual(LayoutAxis.Horizontal, currencyAdaptive.GetSettings(LayoutMode.Landscape).axis);
 
-                foreach (string hubChild in new[] { "LogoBlock", "PlayButton", "UpgradesButton", "ConstellationButton", "IconRow", "CurrencyPill", "HeroCard" })
+                foreach (string hubChild in new[] { "LogoBlock", "PlayButton", "ConstellationButton", "IconRow", "CurrencyPill", "HeroCard" })
                 {
                     Transform child = hub.Find(hubChild);
                     Assert.IsNotNull(child, $"HubRoot/{hubChild} missing");
@@ -1443,7 +1443,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.LessOrEqual(playLand.anchorMax.x, 0.5f, "PLAY docks on left in Landscape");
                 Assert.GreaterOrEqual(heroLand.anchorMin.x, 0.5f, "HeroCard docks bottom-right in Landscape");
 
-                foreach (string panelName in new[] { "UpgradesPanel", "AbilitiesPanel", "AchievementsPanel" })
+                foreach (string panelName in new[] { "AbilitiesPanel", "AchievementsPanel" })
                 {
                     Transform panel = safe.Find(panelName);
                     Assert.IsNotNull(panel, panelName);

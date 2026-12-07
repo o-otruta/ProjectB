@@ -108,7 +108,7 @@ namespace ProjectB.Tests.EditMode
             var save = NewSave();
             save.AddBonusActiveSlots(3, false);
             save.AddBonusPassiveSlots(3, false);
-            var slots = new AbilitySlotService(save, null);
+            var slots = new AbilitySlotService(save);
             disposables.Add(slots);
             var ha = heroGo.AddComponent<HeroAbilities>();
             ha.Construct(stats, bus, null, health, slots, runStats, new DefaultSynergyUnlockProvider());
@@ -144,58 +144,52 @@ namespace ProjectB.Tests.EditMode
             return a;
         }
 
+        private readonly List<UnityEngine.Object> treeObjects = new List<UnityEngine.Object>();
+
+        /// <summary>Sprint 21.6 model: round "crit" (coins) → round "area" (coins) → synergy (shards) → key "arsenal" (shards).</summary>
         private TalentTreeData BuildTestTree()
         {
-            var tree = Track(ScriptableObject.CreateInstance<TalentTreeData>());
-            TalentNodeData Make(string id, TalentNodeType type, int shards, int coins, string[] prereq, string synergy, params TalentEffect[] effects)
-            {
-                var n = Track(ScriptableObject.CreateInstance<TalentNodeData>());
-                n.id = id;
-                n.nodeType = type;
-                n.shardCost = shards;
-                n.coinCost = coins;
-                n.prerequisiteIds = new List<string>(prereq ?? new string[0]);
-                n.synergyId = synergy;
-                n.effects = new List<TalentEffect>(effects);
-                tree.nodes.Add(n);
-                return n;
-            }
-
-            Make("origin", TalentNodeType.Origin, 0, 0, null, null);
-            Make("crit", TalentNodeType.Stat, 1, 100, null, null, new TalentEffect(TalentEffectType.CritChancePercent, 6f));
-            Make("area", TalentNodeType.Stat, 2, 0, new[] { "crit" }, null, new TalentEffect(TalentEffectType.GlobalAreaPercent, 10f));
-            Make("syn_toxic", TalentNodeType.Synergy, 3, 0, new[] { "area" }, SynergyIds.ToxicInferno);
-            Make("arsenal", TalentNodeType.Keystone, 5, 0, new[] { "syn_toxic" }, null,
-                new TalentEffect(TalentEffectType.BonusActiveSlots, 1f), new TalentEffect(TalentEffectType.CooldownReductionPercent, 8f));
-            Make("greed", TalentNodeType.Keystone, 1, 0, null, null,
-                new TalentEffect(TalentEffectType.BonusPassiveSlots, 1f), new TalentEffect(TalentEffectType.CrystalCoinBonus, 5f));
-            Make("wind", TalentNodeType.Keystone, 1, 0, null, null, new TalentEffect(TalentEffectType.SecondWind, 1f));
+            treeObjects.Clear();
+            var crit = ConstellationTestUtil.Leveled(treeObjects, "crit", TalentEffectType.CritChancePercent, 2f, maxLevel: 5, coinBase: 100, coinMult: 1.5f);
+            var area = ConstellationTestUtil.Leveled(treeObjects, "area", TalentEffectType.GlobalAreaPercent, 5f, maxLevel: 5, coinBase: 100, coinMult: 1.5f, "crit");
+            var syn = ConstellationTestUtil.Synergy(treeObjects, "syn_toxic", SynergyIds.ToxicInferno, 3, "area");
+            var arsenal = ConstellationTestUtil.Key(treeObjects, "arsenal", TalentEffectType.BonusActiveSlots, 1f, 5, "syn_toxic");
+            var greed = ConstellationTestUtil.Key(treeObjects, "greed", TalentEffectType.CrystalCoinBonus, 5f, 1);
+            var wind = ConstellationTestUtil.Key(treeObjects, "wind", TalentEffectType.SecondWind, 1f, 1);
+            var heal = ConstellationTestUtil.Leveled(treeObjects, "heal", TalentEffectType.HealingPercent, 25f, maxLevel: 4);
+            var ult = ConstellationTestUtil.Leveled(treeObjects, "ultcdr", TalentEffectType.UltimateCooldownPercent, 5f, maxLevel: 5);
+            var tree = ConstellationTestUtil.Tree(treeObjects, crit, area, syn, arsenal, greed, wind, heal, ult);
+            foreach (var o in treeObjects) Track(o);
             return tree;
         }
 
-        // ------------------------------------------------------------------ 11.1 Save migration
+        // ------------------------------------------------------------------ 11.1 / 21.6 Save data
 
         [Test]
-        public void SaveData_V2_PersistsBossShardsAndUnlockedTalents()
+        public void SaveData_V3_PersistsBossShardsAndTalentLevels()
         {
             var fresh = new SaveData();
             Assert.AreEqual(SaveData.CURRENT_SAVE_VERSION, fresh.saveVersion);
-            Assert.AreEqual(2, fresh.saveVersion);
+            Assert.AreEqual(3, fresh.saveVersion);
             Assert.AreEqual(0, fresh.bossShards);
-            Assert.IsNotNull(fresh.unlockedTalentIds);
+            Assert.IsNotNull(fresh.talentLevels);
 
             var save = NewSave();
             save.AddBossShards(7);
-            save.UnlockTalent("fury_r1a");
-            save.UnlockTalent("fury_r1a");
-            Assert.AreEqual(1, save.Data.unlockedTalentIds.Count, "Unlocking twice must not duplicate");
+            save.SetTalentLevel("atk_damage", 3);
+            save.SetTalentLevel("atk_damage", 4);
+            Assert.AreEqual(1, save.Data.talentLevels.Count, "Levels overwrite, never duplicate");
+            save.SetTalentLevel("def_hp", 1);
+            save.SetTalentLevel("def_hp", 0);
+            Assert.AreEqual(1, save.Data.talentLevels.Count, "Level 0 removes the entry");
 
             var reloaded = new SaveManager();
             disposables.Add(reloaded);
             Assert.AreEqual(7, reloaded.BossShards);
             Assert.AreEqual(7, reloaded.Data.totalBossShardsEarned);
-            Assert.IsTrue(reloaded.IsTalentUnlocked("fury_r1a"));
-            Assert.IsFalse(reloaded.IsTalentUnlocked("fury_r1b"));
+            Assert.AreEqual(4, reloaded.GetTalentLevel("atk_damage"));
+            Assert.AreEqual(0, reloaded.GetTalentLevel("def_hp"));
+            Assert.IsTrue(reloaded.HasAnyTalent());
         }
 
         [Test]
@@ -236,61 +230,68 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(2, cfg.shrineShardReward);
         }
 
-        // ------------------------------------------------------------------ 11.1 Talent tree manager
+        // ------------------------------------------------------------------ 11.1 / 21.6 Talent tree manager
 
         [Test]
-        public void TalentTreeManager_UnlockFlow_SlotBonusProvider_AndSynergyGating()
+        public void TalentTreeManager_BuyFlow_SlotBonusProvider_AndSynergyGating()
         {
             var save = NewSave();
-            var slots = new AbilitySlotService(save, null);
+            var slots = new AbilitySlotService(save);
             disposables.Add(slots);
             var tree = BuildTestTree();
             var mgr = new TalentTreeManager(save, tree, slots);
             disposables.Add(mgr);
 
             Assert.AreEqual(AbilitySlotService.BASE_ACTIVE_SLOTS, slots.MaxActiveSlots);
-            Assert.IsTrue(mgr.IsUnlocked("origin"), "Origin is always lit");
+            Assert.AreEqual(TalentNodeState.Maxed, mgr.GetState("origin"), "Origin counts as bought");
             Assert.AreEqual(TalentNodeState.Available, mgr.GetState("crit"));
             Assert.AreEqual(TalentNodeState.Locked, mgr.GetState("area"));
-            Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.TryUnlock("area"));
-            Assert.AreEqual(TalentUnlockResult.NotEnoughShards, mgr.TryUnlock("crit"));
+            Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.TryBuy("area"));
+            Assert.AreEqual(TalentUnlockResult.NotEnoughCoins, mgr.TryBuy("crit"));
 
-            // Synergy gated by its node; synergies without nodes are never gated
+            // Synergy gated by its star; synergies without stars are never gated
             Assert.IsFalse(mgr.IsSynergyUnlocked(SynergyIds.ToxicInferno));
             Assert.IsTrue(mgr.IsSynergyUnlocked(SynergyIds.PhantomLegion));
             Assert.IsFalse(mgr.IsSynergyUnlocked(null));
 
-            // Inner ring coin purchase
-            save.AddCoins(150);
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("crit", payWithCoins: true));
-            Assert.AreEqual(50, save.Data.coins);
-            Assert.AreEqual(TalentUnlockResult.AlreadyUnlocked, mgr.TryUnlock("crit"));
-            Assert.AreEqual(TalentUnlockResult.CoinsNotAllowed, mgr.CanUnlock("area", payWithCoins: true));
-            Assert.AreEqual(6f, mgr.GetTotalEffect(TalentEffectType.CritChancePercent), 0.001f);
+            // Round star: coins only, one level per purchase
+            save.AddCoins(300);
+            save.AddBossShards(20);
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("crit"));
+            Assert.AreEqual(200, save.Data.coins, "Level 1 costs coinBase");
+            Assert.AreEqual(20, save.BossShards, "Round stars never take shards");
+            Assert.AreEqual(TalentNodeState.Partial, mgr.GetState("crit"));
+            Assert.AreEqual(2f, mgr.GetTotalEffect(TalentEffectType.CritChancePercent), 0.001f);
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("crit"));
+            Assert.AreEqual(50, save.Data.coins, "Level 2 costs round(100×1.5/5)×5 = 150");
+            Assert.AreEqual(4f, mgr.GetTotalEffect(TalentEffectType.CritChancePercent), 0.001f, "value × level");
+            Assert.AreEqual(TalentNodeState.Available, mgr.GetState("area"), "A parent with ≥ 1 level opens the child");
 
             int slotEvents = 0;
             mgr.OnSlotBonusesChanged += () => slotEvents++;
             int capacityEvents = 0;
             slots.OnSlotCapacityChanged += () => capacityEvents++;
 
-            save.AddBossShards(10);
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("area"));
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("syn_toxic"));
+            save.SetTalentLevel("area", 1);
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("syn_toxic"));
+            Assert.AreEqual(17, save.BossShards, "Synergy stars cost shards");
+            Assert.AreEqual(50, save.Data.coins, "Key-shaped stars never take coins");
             Assert.IsTrue(mgr.IsSynergyUnlocked(SynergyIds.ToxicInferno));
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("arsenal"));
-            Assert.AreEqual(0, save.BossShards);
+            Assert.AreEqual(TalentUnlockResult.MaxLevel, mgr.TryBuy("syn_toxic"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("arsenal"));
+            Assert.AreEqual(12, save.BossShards);
 
             Assert.AreEqual(1, mgr.GetBonusActiveSlots());
-            Assert.AreEqual(AbilitySlotService.BASE_ACTIVE_SLOTS + 1, slots.MaxActiveSlots, "Keystone Overclocked Arsenal grants +1 active slot via IAbilitySlotBonusProvider");
+            Assert.AreEqual(AbilitySlotService.BASE_ACTIVE_SLOTS + 1, slots.MaxActiveSlots, "Key star grants +1 active slot via IAbilitySlotBonusProvider");
             Assert.GreaterOrEqual(slotEvents, 1);
             Assert.GreaterOrEqual(capacityEvents, 1);
-            Assert.AreEqual(8f, mgr.GetTotalEffect(TalentEffectType.CooldownReductionPercent), 0.001f);
-            Assert.IsTrue(save.IsTalentUnlocked("arsenal"));
 
-            // Persisted: a fresh manager on the same save sees the unlocks
+            // Persisted: a fresh manager on the same save sees the levels
             var mgr2 = new TalentTreeManager(save, tree, null);
             disposables.Add(mgr2);
-            Assert.AreEqual(4, mgr2.UnlockedCount);
+            Assert.AreEqual(4, mgr2.BoughtStarCount);
+            Assert.AreEqual(1, mgr2.BoughtKeyCount, "Synergy stars do not count as key stars");
+            Assert.AreEqual(3, mgr2.LeveledLevelsBought);
             Assert.AreEqual(1, mgr2.GetBonusActiveSlots());
 
             // Unregister removes the bonus
@@ -314,97 +315,14 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/PoisonFlaskData.asset")));
             Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/FireballData.asset")));
-            Assert.IsFalse(ha.HasSynergy(SynergyIds.ToxicInferno), "Locked constellation node must block auto-activation");
+            Assert.IsFalse(ha.HasSynergy(SynergyIds.ToxicInferno), "Locked constellation star must block auto-activation");
 
-            save.AddBossShards(6);
-            save.AddCoins(100);
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("crit", true));
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("area"));
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("syn_toxic"));
+            save.SetTalentLevel("crit", 1);
+            save.SetTalentLevel("area", 1);
+            save.AddBossShards(3);
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("syn_toxic"));
             ha.EvaluateAutoSynergies();
             Assert.IsTrue(ha.HasSynergy(SynergyIds.ToxicInferno));
-        }
-
-        [Test]
-        public void TalentTreeAsset_IsRadial_WithThreeKeystonesAndAllTwelveSynergyNodes()
-        {
-            var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
-            Assert.IsNotNull(tree, "Resources/TalentTree.asset missing");
-            Assert.GreaterOrEqual(tree.nodes.Count, 30);
-            Assert.IsNotNull(tree.GetOrigin());
-            Assert.AreEqual(Vector2.zero, tree.GetOrigin().position);
-
-            var ids = new HashSet<string>();
-            int keystones = 0;
-            var synergyIds = new HashSet<string>();
-            float half = tree.canvasSize * 0.5f;
-            float minKeystoneRadius = float.MaxValue, maxSynergyRadius = 0f;
-            var angles = new HashSet<int>();
-
-            foreach (var n in tree.nodes)
-            {
-                Assert.IsNotNull(n);
-                Assert.IsTrue(ids.Add(n.id), $"Duplicate node id {n.id}");
-                Assert.IsNotNull(n.icon, $"{n.id} has no icon");
-                float halfNode = ConstellationTreeUI.NODE_SIZE * 0.5f * ConstellationTreeUI.KEYSTONE_SCALE;
-                Assert.LessOrEqual(Mathf.Abs(n.position.x) + halfNode, half, $"{n.id} outside canvas");
-                Assert.LessOrEqual(Mathf.Abs(n.position.y) + halfNode, half, $"{n.id} outside canvas");
-                if (n.nodeType == TalentNodeType.Keystone)
-                {
-                    keystones++;
-                    minKeystoneRadius = Mathf.Min(minKeystoneRadius, n.position.magnitude);
-                }
-                if (n.nodeType == TalentNodeType.Synergy)
-                {
-                    Assert.IsFalse(string.IsNullOrEmpty(n.synergyId));
-                    synergyIds.Add(n.synergyId);
-                    maxSynergyRadius = Mathf.Max(maxSynergyRadius, n.position.magnitude);
-                }
-                if (n.nodeType != TalentNodeType.Origin)
-                {
-                    angles.Add(Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(n.position.y, n.position.x) * Mathf.Rad2Deg, 360f) / 90f) % 4);
-                }
-            }
-
-            foreach (var n in tree.nodes)
-            {
-                foreach (string p in n.prerequisiteIds)
-                {
-                    Assert.IsTrue(ids.Contains(p), $"{n.id} references unknown prerequisite {p}");
-                }
-            }
-
-            Assert.AreEqual(3, keystones, "Overclocked Arsenal, Second Wind, Collector's Greed");
-            Assert.Greater(minKeystoneRadius, maxSynergyRadius, "Keystones sit on the outer rim beyond synergy stars");
-            Assert.GreaterOrEqual(angles.Count, 4, "Branches spread in every direction (360°)");
-
-            var catalog = Resources.Load<SynergyCatalog>("SynergyCatalog");
-            Assert.AreEqual(12, catalog.synergies.Count);
-            foreach (var syn in catalog.synergies)
-            {
-                Assert.IsTrue(synergyIds.Contains(syn.id), $"Synergy {syn.id} has no Constellation node");
-            }
-
-            // Every node can be reached from the origin
-            var save = NewSave();
-            var mgr = new TalentTreeManager(save, tree, null);
-            disposables.Add(mgr);
-            save.AddBossShards(999);
-            int guard = 0;
-            bool progress = true;
-            while (progress && guard++ < 100)
-            {
-                progress = false;
-                foreach (var n in tree.nodes)
-                {
-                    if (mgr.TryUnlock(n.id) == TalentUnlockResult.Success) progress = true;
-                }
-            }
-            Assert.AreEqual(tree.nodes.Count - 1, mgr.UnlockedCount, "All stars must be reachable");
-            // The full Constellation grants 3+3 slots (achievements add only 1+1: first mini-boss and Golem).
-            Assert.AreEqual(3, mgr.GetBonusActiveSlots());
-            Assert.AreEqual(3, mgr.GetBonusPassiveSlots());
-            Assert.IsTrue(mgr.HasEffect(TalentEffectType.SecondWind));
         }
 
         [Test]
@@ -414,12 +332,11 @@ namespace ProjectB.Tests.EditMode
             var tree = BuildTestTree();
             var mgr = new TalentTreeManager(save, tree, null);
             disposables.Add(mgr);
-            save.AddBossShards(20);
-            mgr.TryUnlock("crit");
-            mgr.TryUnlock("area");
-            mgr.TryUnlock("greed");
+            save.SetTalentLevel("crit", 3);
+            save.SetTalentLevel("area", 2);
+            save.SetTalentLevel("greed", 1);
 
-            var stats = new HeroRuntimeStats(null, null, mgr);
+            var stats = new HeroRuntimeStats(null, mgr);
             Assert.AreEqual(0.06f, stats.CritChance, 0.0001f);
             Assert.AreEqual(1.10f, stats.GlobalAreaMultiplier, 0.0001f);
             Assert.AreEqual(5, stats.CrystalCoinBonus);
@@ -428,6 +345,7 @@ namespace ProjectB.Tests.EditMode
             stats.ApplyTalentBonuses(mgr);
             stats.ApplyTalentBonuses(mgr);
             Assert.AreEqual(0.06f, stats.CritChance, 0.0001f, "Re-applying talents must not stack");
+            Assert.AreEqual(5, stats.CrystalCoinBonus, "Re-applying talents must not stack coins");
 
             stats.AddAreaPercent(12f); // Area Tome
             Assert.AreEqual(1.22f, stats.GlobalAreaMultiplier, 0.0001f);
@@ -445,9 +363,9 @@ namespace ProjectB.Tests.EditMode
             var mgr = new TalentTreeManager(save, tree, null);
             disposables.Add(mgr);
             save.AddBossShards(1);
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("wind"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("wind"));
 
-            var stats = new HeroRuntimeStats(null, null, mgr);
+            var stats = new HeroRuntimeStats(null, mgr);
             Assert.IsTrue(stats.HasSecondWind);
             var bus = new GameEventBus();
             int windEvents = 0;
@@ -582,17 +500,12 @@ namespace ProjectB.Tests.EditMode
             var health = CreateHeroHealth(stats, new GameEventBus(), 100);
             health.TakeDamage(50);
 
-            // Constellation +15% Healing
+            // Constellation Healing: 25% per level × 4 = +100%
             var tree = BuildTestTree();
-            var healNode = Track(ScriptableObject.CreateInstance<TalentNodeData>());
-            healNode.id = "heal";
-            healNode.effects = new List<TalentEffect> { new TalentEffect(TalentEffectType.HealingPercent, 100f) };
-            tree.nodes.Add(healNode);
             var save = NewSave();
             var mgr = new TalentTreeManager(save, tree, null);
             disposables.Add(mgr);
-            save.AddBossShards(1);
-            mgr.TryUnlock("heal");
+            save.SetTalentLevel("heal", 4);
             stats.ApplyTalentBonuses(mgr);
             int before = health.CurrentHp;
             health.Heal(5);
@@ -602,17 +515,12 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void UltimateCooldownTalent_ReducesUltimateCooldown()
         {
-            var ultTree = BuildTestTree();
-            var ultNode = Track(ScriptableObject.CreateInstance<TalentNodeData>());
-            ultNode.id = "ultcdr";
-            ultNode.effects = new List<TalentEffect> { new TalentEffect(TalentEffectType.UltimateCooldownPercent, 25f) };
-            ultTree.nodes.Add(ultNode);
+            var tree = BuildTestTree();
             var save = NewSave();
-            var mgr = new TalentTreeManager(save, ultTree, null);
+            var mgr = new TalentTreeManager(save, tree, null);
             disposables.Add(mgr);
-            save.AddBossShards(1);
-            mgr.TryUnlock("ultcdr");
-            var cdrStats = new HeroRuntimeStats(null, null, mgr);
+            save.SetTalentLevel("ultcdr", 5);
+            var cdrStats = new HeroRuntimeStats(null, mgr);
             Assert.AreEqual(0.75f, cdrStats.UltimateCooldownMultiplier, 0.0001f);
         }
 

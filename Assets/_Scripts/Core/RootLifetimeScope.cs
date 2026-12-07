@@ -22,12 +22,11 @@ namespace ProjectB.Core
         protected override void Configure(IContainerBuilder builder)
         {
             builder.Register<SaveManager>(Lifetime.Singleton);
-            builder.Register<MetaUpgradeManager>(Lifetime.Singleton);
             builder.Register<AbilitySlotService>(Lifetime.Singleton);
             builder.Register<AchievementManager>(Lifetime.Singleton);
             builder.Register<DailyBonusManager>(Lifetime.Singleton);
             builder.Register<SelectedHeroService>(Lifetime.Singleton);
-            // Sprint 11: Constellation Tree gates reactive synergies and grants bonus ability slots.
+            // Sprint 11 / 21.6: Constellation (with the former coin Upgrades) gates reactive synergies and grants bonus ability slots.
             builder.Register<TalentTreeManager>(Lifetime.Singleton)
                 .AsSelf()
                 .As<ISynergyUnlockProvider>()

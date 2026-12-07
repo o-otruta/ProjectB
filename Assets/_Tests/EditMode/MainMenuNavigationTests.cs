@@ -66,26 +66,12 @@ namespace ProjectB.Tests.EditMode
 
         private TalentTreeData BuildTestTree()
         {
-            var tree = Track(ScriptableObject.CreateInstance<TalentTreeData>());
-            TalentNodeData Make(string id, TalentNodeType type, int shards, int coins, int minStars, string[] prereq, string synergy = null)
-            {
-                var n = Track(ScriptableObject.CreateInstance<TalentNodeData>());
-                n.id = id;
-                n.displayName = id;
-                n.nodeType = type;
-                n.shardCost = shards;
-                n.coinCost = coins;
-                n.minUnlockedStars = minStars;
-                n.prerequisiteIds = new List<string>(prereq ?? Array.Empty<string>());
-                n.synergyId = synergy;
-                tree.nodes.Add(n);
-                return n;
-            }
-
-            Make("origin", TalentNodeType.Origin, 0, 0, 0, null);
-            Make("root_a", TalentNodeType.Stat, 1, 150, 0, null);
-            Make("syn_a", TalentNodeType.Synergy, 2, 0, 0, new[] { "root_a" }, SynergyIds.ToxicInferno);
-            Make("gated_end", TalentNodeType.Mastery, 1, 0, 5, new[] { "root_a" });
+            var objs = new List<UnityEngine.Object>();
+            var rootA = ConstellationTestUtil.Leveled(objs, "root_a", TalentEffectType.GlobalDamagePercent, 5f, maxLevel: 3, coinBase: 150, coinMult: 2f);
+            var synA = ConstellationTestUtil.Synergy(objs, "syn_a", SynergyIds.ToxicInferno, 2, "root_a");
+            var keyB = ConstellationTestUtil.Key(objs, "key_b", TalentEffectType.BonusActiveSlots, 1f, 5, "root_a");
+            var tree = ConstellationTestUtil.Tree(objs, rootA, synA, keyB);
+            foreach (var o in objs) Track(o);
             return tree;
         }
 
@@ -102,7 +88,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void TalentTreeManager_GetAffordableWithShardsCount_CountsOnlyConnectedShardAffordableStars()
+        public void TalentTreeManager_GetAffordableCount_CountsOpenStarsPayableWithTheirOwnCurrency()
         {
             var save = new SaveManager(new InMemorySaveStorage());
             disposables.Add(save);
@@ -110,17 +96,18 @@ namespace ProjectB.Tests.EditMode
             var mgr = new TalentTreeManager(save, tree, null);
             disposables.Add(mgr);
 
-            save.AddCoins(500, saveImmediately: false);
-            Assert.AreEqual(0, mgr.GetAffordableWithShardsCount(), "Coins alone must not trigger shard badge");
+            Assert.AreEqual(0, mgr.GetAffordableCount());
+            save.AddBossShards(10, saveImmediately: false);
+            Assert.AreEqual(0, mgr.GetAffordableCount(), "Shards alone cannot buy the only open (round) star");
 
-            save.AddBossShards(1, saveImmediately: false);
-            Assert.AreEqual(1, mgr.GetAffordableWithShardsCount(), "Only root_a is connected and affordable");
+            save.AddCoins(150, saveImmediately: false);
+            Assert.AreEqual(1, mgr.GetAffordableCount(), "Only root_a is open and payable");
 
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("root_a", payWithCoins: false));
-            Assert.AreEqual(0, mgr.GetAffordableWithShardsCount(), "Zero shards left after unlocking root_a");
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("root_a"));
+            Assert.AreEqual(2, mgr.GetAffordableCount(), "syn_a and key_b open; root_a level 2 (300) not payable");
 
-            save.AddBossShards(2, saveImmediately: false);
-            Assert.AreEqual(1, mgr.GetAffordableWithShardsCount(), "syn_a is affordable; gated_end needs 5 stars");
+            save.AddCoins(300, saveImmediately: false);
+            Assert.AreEqual(3, mgr.GetAffordableCount());
         }
 
         [Test]
@@ -143,15 +130,15 @@ namespace ProjectB.Tests.EditMode
 
             menu.Construct(save, bonus, talentTreeManager: talentMgr);
 
-            Assert.IsFalse(constBadge.IsVisible, "No shards -> no Constellations badge");
+            Assert.IsFalse(constBadge.IsVisible, "Nothing affordable -> no Constellation badge");
             Assert.IsTrue(dailyBadge.IsVisible, "Daily reward available -> DailyBonus badge visible");
 
-            save.AddBossShards(1, saveImmediately: false);
+            save.AddCoins(150, saveImmediately: false);
             Assert.IsTrue(constBadge.IsVisible);
             Assert.AreEqual(1, constBadge.Count);
 
-            Assert.AreEqual(TalentUnlockResult.Success, talentMgr.TryUnlock("root_a", payWithCoins: false));
-            Assert.IsFalse(constBadge.IsVisible);
+            Assert.AreEqual(TalentUnlockResult.Success, talentMgr.TryBuy("root_a"));
+            Assert.IsFalse(constBadge.IsVisible, "Coins spent, the next stars need shards");
 
             Assert.IsTrue(bonus.ClaimReward(watchAdForDouble: false));
             Assert.IsFalse(dailyBadge.IsVisible, "Claiming daily bonus hides DailyBonus dot badge");
@@ -308,7 +295,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(hub, "SafeAreaRoot/HubRoot must exist");
                 Assert.IsNotNull(hub.Find("LogoBlock"));
                 Assert.IsNotNull(hub.Find("PlayButton")?.GetComponent<Button>());
-                Assert.IsNotNull(hub.Find("UpgradesButton")?.GetComponent<Button>());
+                Assert.IsNull(hub.Find("UpgradesButton"), "Sprint 21.6: coin Upgrades merged into the Constellation map");
 
                 Transform constBtn = hub.Find("ConstellationButton");
                 Assert.IsNotNull(constBtn?.GetComponent<Button>());
@@ -339,7 +326,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(GetPrivate(dailyUi, "backgroundButton"));
 
                 // 4. Obsolete navigation removed
-                Assert.IsNull(safe.Find("UpgradesPanel/ConstellationBanner"), "ConstellationBanner removed from UpgradesPanel");
+                Assert.IsNull(safe.Find("UpgradesPanel"), "UpgradesPanel removed (Sprint 21.6)");
                 Assert.IsNull(safe.Find("ConstellationScreen/ConstellationPanel/Header/BackButton"), "BackButton removed from ConstellationPanel");
             }
             finally

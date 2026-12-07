@@ -35,7 +35,6 @@ namespace ProjectB.EditorScripts
         private static readonly Dictionary<string, string> StaticUiKeyOverrides = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             // MainMenu
-            ["Canvas/SafeAreaRoot/UpgradesPanel/Title"] = "ui.upgrades.title",
             ["Canvas/SafeAreaRoot/ConstellationScreen/ConstellationPanel/Header/Title"] = "ui.constellation.title",
             ["Canvas/SafeAreaRoot/ConstellationScreen/ConstellationPanel/CenterButton/Text"] = "ui.constellation.core_upper",
             ["Canvas/SafeAreaRoot/AbilitiesPanel/Title"] = "ui.abilities.title",
@@ -270,17 +269,7 @@ namespace ProjectB.EditorScripts
                 EditorUtility.SetDirty(card);
             }
 
-            foreach (string guid in AssetDatabase.FindAssets("t:TalentNodeData"))
-            {
-                var node = AssetDatabase.LoadAssetAtPath<TalentNodeData>(AssetDatabase.GUIDToAssetPath(guid));
-                if (node == null) continue;
-                string seg = SanitizeKeySegment(!string.IsNullOrEmpty(node.id) ? node.id : node.name);
-                node.nameKey = $"talent.{seg}.name";
-                node.descriptionKey = $"talent.{seg}.desc";
-                enMap[node.nameKey] = node.displayName ?? string.Empty;
-                enMap[node.descriptionKey] = node.description ?? string.Empty;
-                EditorUtility.SetDirty(node);
-            }
+            // Constellation star keys are owned by ConstellationTreeBuilder (Sprint 21.6).
 
             foreach (string guid in AssetDatabase.FindAssets("t:AchievementData"))
             {
@@ -326,18 +315,6 @@ namespace ProjectB.EditorScripts
                 enMap[syn.nameKey] = syn.synergyName ?? string.Empty;
                 enMap[syn.descriptionKey] = syn.description ?? string.Empty;
                 EditorUtility.SetDirty(syn);
-            }
-
-            foreach (string guid in AssetDatabase.FindAssets("t:MetaUpgradeData"))
-            {
-                var up = AssetDatabase.LoadAssetAtPath<MetaUpgradeData>(AssetDatabase.GUIDToAssetPath(guid));
-                if (up == null) continue;
-                string seg = SanitizeKeySegment(!string.IsNullOrEmpty(up.id) ? up.id : up.name);
-                up.nameKey = $"upgrade.{seg}.name";
-                up.descriptionKey = $"upgrade.{seg}.desc";
-                enMap[up.nameKey] = up.displayName ?? string.Empty;
-                enMap[up.descriptionKey] = up.description ?? string.Empty;
-                EditorUtility.SetDirty(up);
             }
 
             foreach (string guid in AssetDatabase.FindAssets("t:BossData"))

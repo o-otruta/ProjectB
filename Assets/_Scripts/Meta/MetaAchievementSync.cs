@@ -6,7 +6,7 @@ using ProjectB.Data;
 namespace ProjectB.Meta
 {
     /// <summary>
-    /// Feeds meta achievements (runs played, Constellation nodes and Keystones, meta-upgrade levels,
+    /// Feeds meta achievements (runs played, Constellation stars and key stars, round-star levels,
     /// daily bonus claims, unlocked abilities) from <see cref="SaveData"/>. Runs on startup and whenever
     /// a meta system reports a change; all conditions are "raise to value", so repeated syncs are idempotent.
     /// </summary>
@@ -15,7 +15,6 @@ namespace ProjectB.Meta
         private readonly AchievementManager achievementManager;
         private readonly SaveManager saveManager;
         private readonly TalentTreeManager talentTreeManager;
-        private readonly MetaUpgradeManager metaUpgradeManager;
         private readonly DailyBonusManager dailyBonusManager;
 
         private bool started;
@@ -26,13 +25,11 @@ namespace ProjectB.Meta
             AchievementManager achievementManager,
             SaveManager saveManager,
             TalentTreeManager talentTreeManager = null,
-            MetaUpgradeManager metaUpgradeManager = null,
             DailyBonusManager dailyBonusManager = null)
         {
             this.achievementManager = achievementManager;
             this.saveManager = saveManager;
             this.talentTreeManager = talentTreeManager;
-            this.metaUpgradeManager = metaUpgradeManager;
             this.dailyBonusManager = dailyBonusManager;
         }
 
@@ -42,8 +39,7 @@ namespace ProjectB.Meta
             started = true;
 
             if (saveManager != null) saveManager.OnDataChanged += Sync;
-            if (talentTreeManager != null) talentTreeManager.OnTalentUnlocked += HandleTalentUnlocked;
-            if (metaUpgradeManager != null) metaUpgradeManager.OnUpgradePurchased += HandleUpgradePurchased;
+            if (talentTreeManager != null) talentTreeManager.OnTalentLevelChanged += HandleTalentLevelChanged;
             if (dailyBonusManager != null) dailyBonusManager.OnBonusStateChanged += Sync;
 
             Sync();
@@ -55,13 +51,11 @@ namespace ProjectB.Meta
             started = false;
 
             if (saveManager != null) saveManager.OnDataChanged -= Sync;
-            if (talentTreeManager != null) talentTreeManager.OnTalentUnlocked -= HandleTalentUnlocked;
-            if (metaUpgradeManager != null) metaUpgradeManager.OnUpgradePurchased -= HandleUpgradePurchased;
+            if (talentTreeManager != null) talentTreeManager.OnTalentLevelChanged -= HandleTalentLevelChanged;
             if (dailyBonusManager != null) dailyBonusManager.OnBonusStateChanged -= Sync;
         }
 
-        private void HandleTalentUnlocked(TalentNodeData _) => Sync();
-        private void HandleUpgradePurchased(string _) => Sync();
+        private void HandleTalentLevelChanged(TalentNodeData _, int __) => Sync();
 
         /// <summary>Re-evaluates every meta condition from the current save.</summary>
         public void Sync()
@@ -73,9 +67,9 @@ namespace ProjectB.Meta
                 SaveData data = saveManager.Data;
 
                 achievementManager.SetProgressByType(AchievementConditionType.TotalRuns, data.totalRuns);
-                achievementManager.SetProgressByType(AchievementConditionType.TalentsUnlocked, CountTalents(data, keystonesOnly: false));
-                achievementManager.SetProgressByType(AchievementConditionType.KeystonesUnlocked, CountTalents(data, keystonesOnly: true));
-                achievementManager.SetProgressByType(AchievementConditionType.MetaUpgradeLevels, SumMetaLevels(data));
+                achievementManager.SetProgressByType(AchievementConditionType.TalentsUnlocked, talentTreeManager != null ? talentTreeManager.BoughtStarCount : 0);
+                achievementManager.SetProgressByType(AchievementConditionType.KeyNodesUnlocked, talentTreeManager != null ? talentTreeManager.BoughtKeyCount : 0);
+                achievementManager.SetProgressByType(AchievementConditionType.MetaUpgradeLevels, talentTreeManager != null ? talentTreeManager.LeveledLevelsBought : 0);
                 achievementManager.SetProgressByType(AchievementConditionType.DailyBonusClaims, CountDailyClaims(data));
                 achievementManager.SetProgressByType(AchievementConditionType.AbilitiesUnlocked, data.unlockedAbilityIds != null ? data.unlockedAbilityIds.Count : 0);
             }
@@ -83,34 +77,6 @@ namespace ProjectB.Meta
             {
                 syncing = false;
             }
-        }
-
-        private int CountTalents(SaveData data, bool keystonesOnly)
-        {
-            if (data.unlockedTalentIds == null) return 0;
-            int count = 0;
-            for (int i = 0; i < data.unlockedTalentIds.Count; i++)
-            {
-                string id = data.unlockedTalentIds[i];
-                if (string.IsNullOrEmpty(id)) continue;
-
-                TalentNodeData node = talentTreeManager != null ? talentTreeManager.GetNode(id) : null;
-                if (node != null && node.nodeType == TalentNodeType.Origin) continue;
-                if (keystonesOnly && (node == null || node.nodeType != TalentNodeType.Keystone)) continue;
-                count++;
-            }
-            return count;
-        }
-
-        private static int SumMetaLevels(SaveData data)
-        {
-            if (data.metaUpgradeLevels == null) return 0;
-            int sum = 0;
-            foreach (var pair in data.metaUpgradeLevels)
-            {
-                if (pair.Value > 0) sum += pair.Value;
-            }
-            return sum;
         }
 
         private int CountDailyClaims(SaveData data)

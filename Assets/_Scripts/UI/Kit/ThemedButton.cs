@@ -182,6 +182,13 @@ namespace ProjectB.UI
             ApplyTheme(UiTheme.Current);
         }
 
+        /// <summary>Runtime icon binding (buttons built in code); the icon is tinted with the label colour.</summary>
+        public void SetIcon(Image iconImage)
+        {
+            icon = iconImage;
+            ApplyTheme(UiTheme.Current);
+        }
+
         public void SetSize(UiButtonSize newSize)
         {
             size = newSize;

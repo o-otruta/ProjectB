@@ -34,7 +34,6 @@ namespace ProjectB.Core.BalanceBot
         private BalanceBotConfig config;
         private BalanceBotSaveIsolationScope saveIsolation;
         private SaveManager saveManager;
-        private MetaUpgradeData[] cachedMetaUpgrades;
         private TalentTreeData cachedTalentTree;
         private HeroCatalog cachedHeroCatalog;
 
@@ -269,7 +268,6 @@ namespace ProjectB.Core.BalanceBot
             {
                 audioManager.SetRequiresUserGestureForTesting(true);
             }
-            cachedMetaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
             cachedTalentTree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
             cachedHeroCatalog = Resources.Load<HeroCatalog>(SelectedHeroService.CATALOG_RESOURCE_PATH);
 
@@ -318,7 +316,6 @@ namespace ProjectB.Core.BalanceBot
         {
             SaveData profileData = job.MetaProfile.BuildSaveData(
                 job.HeroId,
-                cachedMetaUpgrades,
                 cachedTalentTree,
                 null,
                 cachedHeroCatalog);

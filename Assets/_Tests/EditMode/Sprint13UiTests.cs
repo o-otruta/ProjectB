@@ -321,7 +321,7 @@ namespace ProjectB.Tests.EditMode
                 Transform safe = menu.transform.Find("SafeAreaRoot");
                 Transform hub = safe.Find("HubRoot");
                 Assert.IsNotNull(hub, "MainMenu needs SafeAreaRoot/HubRoot");
-                Assert.AreSame(theme.tabUpgrades, hub.Find("UpgradesButton/Icon").GetComponent<Image>().sprite);
+                Assert.IsNull(hub.Find("UpgradesButton"), "Sprint 21.6: one meta button");
                 Assert.AreSame(theme.tabConstellations, hub.Find("ConstellationButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabAbilities, hub.Find("IconRow/AbilitiesButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabAchievements, hub.Find("IconRow/AchievementsButton/Icon").GetComponent<Image>().sprite);
@@ -346,9 +346,9 @@ namespace ProjectB.Tests.EditMode
             SetPrivate(menu, "hubRoot", hubGo);
             SetPrivate(menu, "overlayDimBackdrop", backdropGo);
 
-            menu.OnUpgradesClicked();
-            Assert.IsFalse(hubGo.activeSelf, "Upgrades hides HubRoot");
-            Assert.IsTrue(backdropGo.activeSelf, "Upgrades shows dimmed overlay backdrop");
+            menu.OnAbilitiesClicked();
+            Assert.IsFalse(hubGo.activeSelf, "Abilities hides HubRoot");
+            Assert.IsTrue(backdropGo.activeSelf, "Abilities shows dimmed overlay backdrop");
 
             menu.OnPlayClicked();
             Assert.IsTrue(hubGo.activeSelf, "Returning to hub shows HubRoot");
@@ -385,14 +385,15 @@ namespace ProjectB.Tests.EditMode
 
                 RectPreset logo = Land("LogoBlock");
                 RectPreset play = Land("PlayButton");
-                RectPreset upg = Land("UpgradesButton");
+                RectPreset upg = Land("ConstellationButton");
                 RectPreset icons = Land("IconRow");
                 RectPreset currency = Land("CurrencyPill");
                 RectPreset hero = Land("HeroCard");
                 Assert.IsTrue(logo.captured && play.captured && upg.captured && icons.captured && currency.captured && hero.captured);
 
                 Assert.LessOrEqual(play.anchorMax.x, 0.5f, "PLAY in left column");
-                Assert.LessOrEqual(upg.anchorMax.x, 0.5f, "Upgrades in left column");
+                Assert.LessOrEqual(upg.anchorMax.x, 0.5f, "Constellation in left column");
+                Assert.AreEqual(play.sizeDelta.x, upg.sizeDelta.x, 0.01f, "Constellation as wide as PLAY");
                 Assert.LessOrEqual(icons.anchorMax.x, 0.5f, "IconRow in bottom-left");
                 Assert.GreaterOrEqual(currency.anchorMin.x, 0.5f, "CurrencyPill in top-right");
                 Assert.GreaterOrEqual(hero.anchorMin.x, 0.5f, "HeroCard in bottom-right");
@@ -798,9 +799,6 @@ namespace ProjectB.Tests.EditMode
             len = UiFormat.WriteClock(buffer, 0, 221);
             Assert.AreEqual("03:41", new string(buffer, 0, len));
 
-            Assert.AreEqual("+24% → +32%", UpgradeItemUI.FormatDelta(MetaUpgradeEffectType.HeroDamage, 24f, 32f, false));
-            Assert.AreEqual("+0.3×", UpgradeItemUI.FormatDelta(MetaUpgradeEffectType.CritMultiplier, 0.3f, 0.4f, true));
-            Assert.AreEqual("+1 Lv → +2 Lv", UpgradeItemUI.FormatDelta(MetaUpgradeEffectType.StartLevel, 1f, 2f, false));
 
             Assert.AreEqual("Cycle 2 · ×1.2", DailyBonusScreenUI.FormatCycle(1, 1.2f, 5));
             Assert.AreEqual("Cycle 1 · ×1", DailyBonusScreenUI.FormatCycle(0, 1.2f, 5));

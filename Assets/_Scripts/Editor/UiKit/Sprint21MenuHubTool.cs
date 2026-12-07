@@ -23,7 +23,6 @@ namespace ProjectB.EditorScripts.UiKit
     {
         public const string MAIN_MENU_SCENE = "Assets/_Scenes/MainMenu.unity";
         public const string BOOT_SCENE = "Assets/_Scenes/Boot.unity";
-        public const string UPGRADE_ITEM_PREFAB = "Assets/_Prefabs/UI/UpgradeItem.prefab";
         public const string ABILITY_ITEM_PREFAB = "Assets/_Prefabs/UI/AbilityCollectionItem.prefab";
         public const string ACHIEVEMENT_ITEM_PREFAB = "Assets/_Prefabs/UI/AchievementItem.prefab";
 
@@ -95,11 +94,13 @@ namespace ProjectB.EditorScripts.UiKit
             // Single-instance responsive Portal Hub inside SafeAreaRoot.
             HubRefs hub = BuildHubRoot(safe, goalCatalogRef);
 
-            // Restyle overlays (Upgrades, Constellation, Abilities, Achievements) with Back button + non-clipping 2-col grids.
-            Button upgradesBack = RestyleOverlayWithHeader(safe.Find("UpgradesPanel"), "UpgradesBackButton", "ui.menu.back", "Back");
-            RestyleUpgradesGrid(safe.Find("UpgradesPanel"));
+            // Sprint 21.6: coin Upgrades live inside the Constellation map now — the old overlay is gone.
+            DestroyImmediateIfFound(safe, "UpgradesPanel");
 
+            // Restyle overlays (Constellation, Abilities, Achievements) with Back button + non-clipping 2-col grids.
             Button constBack = RestyleConstellationHeader(safe.Find("ConstellationScreen/ConstellationPanel"));
+            RestyleConstellationDetailSheet(safe.Find("ConstellationScreen/ConstellationPanel"));
+            BuildConstellationBonusesSheet(safe.Find("ConstellationScreen/ConstellationPanel"));
 
             Button abilitiesBack = RestyleOverlayWithHeader(safe.Find("AbilitiesPanel"), "AbilitiesBackButton", "ui.menu.back", "Back");
             RestyleAbilitiesGrid(safe.Find("AbilitiesPanel"));
@@ -129,7 +130,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             // Wire MainMenuUI references cleanly (MainMenuUI.Awake binds clicks dynamically -> clear persistent click events).
             WireMainMenuUI(scene, canvasGo.GetComponent<MainMenuUI>(), safe, hub, overlayDimGo, attractHost,
-                upgradesBack, constBack, abilitiesBack, achievementsBack);
+                constBack, abilitiesBack, achievementsBack);
 
             // Default saved scene layout to Portrait (per AGENTS.md).
             ApplyLayoutConsumersInScene(scene, LayoutMode.Portrait);
@@ -166,8 +167,8 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary>
-        /// Landscape left column of the hub: logo, PLAY, Upgrades, Constellation and the icon row share one left edge
-        /// and the three main buttons share one width.
+        /// Landscape left column of the hub: logo, PLAY, Constellation and the icon row share one left edge
+        /// and the main buttons share one width.
         /// </summary>
         private const float LANDSCAPE_COLUMN_X = 56f;
         private const float LANDSCAPE_COLUMN_WIDTH = 480f;
@@ -277,13 +278,11 @@ namespace ProjectB.EditorScripts.UiKit
         {
             public GameObject hubRoot;
             public Button playButton;
-            public Button upgradesButton;
             public Button constellationButton;
             public Button abilitiesButton;
             public Button achievementsButton;
             public Button dailyBonusButton;
             public Button settingsButton;
-            public GameObject upgradesCanBuyPill;
             public BadgeUI constellationShardBadge;
             public BadgeUI achievementsDotBadge;
             public BadgeUI dailyBonusBadge;
@@ -316,18 +315,12 @@ namespace ProjectB.EditorScripts.UiKit
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(984f, 138f)),
                 P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -242f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_PLAY_HEIGHT)));
 
-            // 3. Upgrades Button + green "can buy" pill (solid Secondary kit_button in both orientations)
-            (Button upgBtn, GameObject canBuyPill) = BuildSecondaryNavButton(
-                hubGo.transform, "UpgradesButton", Theme.tabUpgrades, "ui.menu.upgrades", "Upgrades", withCanBuyPill: true);
-            Presets(Rt(upgBtn),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-251f, 194f), new Vector2(482f, 114f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -396f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
-
-            // 4. Constellation Button + coral-red numeric shard badge
+            // 3. Constellation Button (Sprint 21.6: the single meta button — coin Upgrades merged into the map) +
+            //    numeric badge = stars that can be bought right now. Same column and width as PLAY.
             (Button constBtn, BadgeUI constBadge) = BuildConstellationNavButton(hubGo.transform);
             Presets(Rt(constBtn),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(251f, 194f), new Vector2(482f, 114f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -510f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
+                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 194f), new Vector2(984f, 114f)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -396f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
 
             // 5. Four Square Icon Buttons (Abilities, Achievements, DailyBonus, Settings)
             var iconRowGo = Go("IconRow", hubGo.transform, typeof(HorizontalLayoutGroup));
@@ -359,13 +352,11 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 hubRoot = hubGo,
                 playButton = playBtn,
-                upgradesButton = upgBtn,
                 constellationButton = constBtn,
                 abilitiesButton = abilitiesBtn,
                 achievementsButton = achievementsBtn,
                 dailyBonusButton = dailyBtn,
                 settingsButton = settingsBtn,
-                upgradesCanBuyPill = canBuyPill,
                 constellationShardBadge = constBadge,
                 achievementsDotBadge = achBadge,
                 dailyBonusBadge = dailyBadge,
@@ -442,8 +433,8 @@ namespace ProjectB.EditorScripts.UiKit
             return btn;
         }
 
-        private static (Button btn, GameObject pill) BuildSecondaryNavButton(
-            Transform parent, string name, Sprite iconSprite, string locKey, string fallback, bool withCanBuyPill)
+        private static Button BuildSecondaryNavButton(
+            Transform parent, string name, Sprite iconSprite, string locKey, string fallback)
         {
             var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(HorizontalLayoutGroup), typeof(HubButtonVisual));
             var img = go.GetComponent<Image>();
@@ -486,48 +477,6 @@ namespace ProjectB.EditorScripts.UiKit
             labelLe.preferredHeight = 48f;
             labelLe.flexibleHeight = 0f;
 
-            GameObject pillGo = null;
-            if (withCanBuyPill)
-            {
-                pillGo = Go("CanBuyPill", go.transform, typeof(Image), typeof(ThemedGraphic), typeof(LayoutElement), typeof(HorizontalLayoutGroup), typeof(ContentSizeFitter), typeof(HubBadgeLayout));
-                Rt(pillGo).sizeDelta = new Vector2(140f, 44f);
-                pillGo.GetComponent<Image>().raycastTarget = false;
-                pillGo.GetComponent<ThemedGraphic>().Configure(UiColor.Success, 1f, UiSprite.Pill);
-
-                var pHl = pillGo.GetComponent<HorizontalLayoutGroup>();
-                pHl.padding = new RectOffset(16, 16, 3, 9);
-                pHl.childAlignment = TextAnchor.MiddleCenter;
-                pHl.childControlWidth = true;
-                pHl.childControlHeight = true;
-                pHl.childForceExpandWidth = false;
-                pHl.childForceExpandHeight = false;
-
-                var pCqf = pillGo.GetComponent<ContentSizeFitter>();
-                pCqf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-                pCqf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
-
-                var pLe = pillGo.GetComponent<LayoutElement>();
-                pLe.minHeight = 44f;
-                pLe.preferredHeight = 44f;
-                pLe.flexibleWidth = 0f;
-                pLe.flexibleHeight = 0f;
-
-                var pTxtGo = Go("Text", pillGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LocalizedText));
-                var pTmp = pTxtGo.GetComponent<TextMeshProUGUI>();
-                pTmp.text = "can buy";
-                pTmp.alignment = TextAlignmentOptions.Center;
-                pTmp.textWrappingMode = TextWrappingModes.NoWrap;
-                pTmp.raycastTarget = false;
-                pTmp.fontSize = 30f;
-                pTxtGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 30f / Theme.captionSize, setSize: true, heavyFlat: true);
-                pTxtGo.GetComponent<ThemedGraphic>().Configure(UiColor.White);
-                pTxtGo.GetComponent<LocalizedText>().SetKey("ui.menu.can_buy", applyImmediately: false);
-
-                pillGo.GetComponent<HubBadgeLayout>().EditorConfigure(
-                    pLe,
-                    P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-10f, 2f), new Vector2(0f, 42f)));
-            }
-
             var tb = go.GetComponent<ThemedButton>();
             tb.EditorSetup(ButtonStyle.Secondary, img, tmp, iconImg, ButtonSound.Click,
                 customSprite: false, shouldTintIcon: false, customHoverScale: 1.02f, enableFocusRing: true);
@@ -556,13 +505,13 @@ namespace ProjectB.EditorScripts.UiKit
             var btn = go.GetComponent<Button>();
             btn.onClick.RemoveAllListeners();
             ClearPersistentListeners(btn);
-            return (btn, pillGo);
+            return btn;
         }
 
         private static (Button btn, BadgeUI badge) BuildConstellationNavButton(Transform parent)
         {
-            (Button btn, _) = BuildSecondaryNavButton(
-                parent, "ConstellationButton", Theme.tabConstellations, "ui.menu.constellation", "Constellation", withCanBuyPill: false);
+            Button btn = BuildSecondaryNavButton(
+                parent, "ConstellationButton", Theme.tabConstellations, "ui.menu.constellation", "Constellation");
 
             var badgeGo = Go("ConstellationBadge", btn.transform, typeof(Image), typeof(BadgeUI), typeof(LayoutElement), typeof(HubBadgeLayout));
             Rt(badgeGo).sizeDelta = new Vector2(46f, 46f);
@@ -1041,12 +990,9 @@ namespace ProjectB.EditorScripts.UiKit
             Transform title = header.Find("Title");
             if (title != null && title.TryGetComponent<TMP_Text>(out var tTmp))
             {
-                var tRt = Rt(title);
-                tRt.anchorMin = new Vector2(0f, 1f);
-                tRt.anchorMax = new Vector2(1f, 1f);
-                tRt.pivot = new Vector2(0f, 1f);
-                tRt.anchoredPosition = new Vector2(264f, -14f);
-                tRt.sizeDelta = new Vector2(-620f, 52f);
+                Presets(Rt(title),
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(264f, -14f), new Vector2(-620f, 52f)),
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(264f, -14f), new Vector2(-880f, 52f)));
                 tTmp.alignment = TextAlignmentOptions.MidlineLeft;
                 GetOrAdd<ThemedText>(title.gameObject).Configure(UiTextStyle.H1, 42f / Theme.h1Size, setSize: true);
                 GetOrAdd<ThemedGraphic>(title.gameObject).Configure(UiColor.TextPrimary);
@@ -1055,12 +1001,9 @@ namespace ProjectB.EditorScripts.UiKit
             Transform progress = header.Find("ProgressText");
             if (progress != null && progress.TryGetComponent<TMP_Text>(out var pTmp))
             {
-                var pRt = Rt(progress);
-                pRt.anchorMin = new Vector2(0f, 1f);
-                pRt.anchorMax = new Vector2(1f, 1f);
-                pRt.pivot = new Vector2(0f, 1f);
-                pRt.anchoredPosition = new Vector2(264f, -70f);
-                pRt.sizeDelta = new Vector2(-620f, 36f);
+                Presets(Rt(progress),
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(264f, -70f), new Vector2(-620f, 36f)),
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(264f, -70f), new Vector2(-880f, 36f)));
                 pTmp.alignment = TextAlignmentOptions.MidlineLeft;
                 GetOrAdd<ThemedText>(progress.gameObject).Configure(UiTextStyle.Body, 26f / Theme.bodySize, setSize: true);
                 GetOrAdd<ThemedGraphic>(progress.gameObject).Configure(UiColor.TextSecondary);
@@ -1084,17 +1027,306 @@ namespace ProjectB.EditorScripts.UiKit
             CurrencyLabel cCoins = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
             CurrencyLabel cShards = CreateCurrencyItem(pillGo.transform, "ShardsPill", Theme.iconShard, CurrencyType.Shards);
 
+            // Sprint 21.6: "Bonuses" (Secondary, list icon + label). Landscape — in the header left of the currency;
+            // Portrait — bottom-left of the map, mirroring the zoom column on the right.
+            DestroyImmediateIfFound(panel, "BonusesButton");
+            Button bonusesBtn = CreateIconLabelButton(panel, "BonusesButton", LoadConstellationIcon("list"),
+                "ui.constellation.bonuses", "Bonuses", ButtonStyle.Secondary);
+            Presets(Rt(bonusesBtn),
+                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(28f, 42f), new Vector2(260f, 108f)),
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-344f, -12f), new Vector2(240f, 96f)));
+
             var constUi = panel.GetComponentInParent<ConstellationTreeUI>(true);
             if (constUi != null)
             {
                 var soConst = new SerializedObject(constUi);
                 soConst.FindProperty("headerCoinsLabel").objectReferenceValue = cCoins;
                 soConst.FindProperty("headerShardsLabel").objectReferenceValue = cShards;
+                soConst.FindProperty("bonusesButton").objectReferenceValue = bonusesBtn;
                 soConst.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(constUi);
             }
 
             return backBtn;
+        }
+
+        private static Sprite LoadConstellationIcon(string name)
+        {
+            return ProjectB.Editor.ConstellationTreeBuilder.LoadIcon(name);
+        }
+
+        /// <summary>Icon + label button (same anatomy as Back), any style.</summary>
+        private static Button CreateIconLabelButton(Transform parent, string name, Sprite iconSprite, string locKey, string fallback, ButtonStyle style)
+        {
+            var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(HorizontalLayoutGroup));
+            var img = go.GetComponent<Image>();
+
+            var hl = go.GetComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(18, 18, 4, 20);
+            hl.spacing = 10f;
+            hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = false;
+            hl.childControlHeight = false;
+
+            var iGo = Go("Icon", go.transform, typeof(Image));
+            Rt(iGo).sizeDelta = new Vector2(40f, 40f);
+            var iImg = iGo.GetComponent<Image>();
+            iImg.sprite = iconSprite;
+            iImg.preserveAspect = true;
+            iImg.raycastTarget = false;
+
+            var lGo = Go("Label", go.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(LocalizedText));
+            Rt(lGo).sizeDelta = new Vector2(150f, 52f);
+            var lTmp = lGo.GetComponent<TextMeshProUGUI>();
+            lTmp.text = fallback;
+            lTmp.alignment = TextAlignmentOptions.Center;
+            lTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            lTmp.overflowMode = TextOverflowModes.Ellipsis;
+            lTmp.raycastTarget = false;
+            lTmp.fontSize = 34f;
+            lGo.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 34f / Theme.buttonSize, setSize: true, heavyFlat: true);
+            lGo.GetComponent<LocalizedText>().SetKey(locKey, applyImmediately: false);
+
+            go.GetComponent<ThemedButton>().EditorSetup(style, img, lTmp, iImg, ButtonSound.Click,
+                customSprite: false, shouldTintIcon: true, customHoverScale: 1.03f, enableFocusRing: true);
+            ClearPersistentListeners(go.GetComponent<Button>());
+            return go.GetComponent<Button>();
+        }
+
+        /// <summary>
+        /// Sprint 21.6 detail sheet: star-shaped icon frame + line glyph, a single buy button (the coin alternative is gone),
+        /// rich text with inline coin / shard sprites, wrapping "need a parent" line.
+        /// </summary>
+        private static void RestyleConstellationDetailSheet(Transform panel)
+        {
+            Transform detail = panel != null ? panel.Find("DetailSheet") : null;
+            if (detail == null) return;
+            var constUi = panel.GetComponentInParent<ConstellationTreeUI>(true);
+
+            Transform icon = detail.Find("Icon");
+            Image glyph = null;
+            if (icon != null)
+            {
+                var frame = icon.GetComponent<Image>();
+                frame.sprite = Theme.circleSprite;
+                frame.material = Theme.GetSurfaceMaterial(UiSprite.Circle);
+                frame.preserveAspect = false;
+                frame.raycastTarget = false;
+                DestroyImmediateIfFound(icon, "Glyph");
+                var gGo = Go("Glyph", icon, typeof(Image));
+                var gRt = Rt(gGo);
+                gRt.anchorMin = new Vector2(0.22f, 0.24f);
+                gRt.anchorMax = new Vector2(0.78f, 0.80f);
+                gRt.offsetMin = Vector2.zero;
+                gRt.offsetMax = Vector2.zero;
+                glyph = gGo.GetComponent<Image>();
+                glyph.preserveAspect = true;
+                glyph.raycastTarget = false;
+            }
+
+            foreach (string n in new[] { "Type", "Status" })
+            {
+                Transform t = detail.Find(n);
+                if (t != null && t.TryGetComponent<TMP_Text>(out var tmp))
+                {
+                    tmp.richText = true;
+                    tmp.textWrappingMode = n == "Status" ? TextWrappingModes.Normal : TextWrappingModes.NoWrap;
+                    tmp.overflowMode = n == "Status" ? TextOverflowModes.Overflow : TextOverflowModes.Ellipsis;
+                    if (Theme.iconSpriteAsset != null) tmp.spriteAsset = Theme.iconSpriteAsset;
+                }
+            }
+            // Branch · level line at Body size (Caption read ~11 px in the 907×510 iframe). Auto-size lets the longest
+            // UK / RU key-star lines shrink to fit. Status moves 8 units lower; in Landscape the description scroll follows,
+            // in the short Portrait sheet the Status row is 4 units shorter so the description keeps its height.
+            // Absolute preset values keep reruns idempotent.
+            Transform typeLine = detail.Find("Type");
+            if (typeLine != null && typeLine.TryGetComponent<TMP_Text>(out var typeTmp))
+            {
+                typeTmp.enableAutoSizing = true;
+                if (typeLine.TryGetComponent<ThemedText>(out var typeThemed)) typeThemed.Configure(UiTextStyle.Body);
+                EditorUtility.SetDirty(typeTmp);
+            }
+            SetDetailRowPreset(typeLine, LayoutMode.Portrait, new Vector2(164f, -78f), new Vector2(760f, 44f));
+            SetDetailRowPreset(typeLine, LayoutMode.Landscape, new Vector2(24f, -138f), new Vector2(-48f, 44f));
+            Transform statusLine = detail.Find("Status");
+            SetDetailRowPreset(statusLine, LayoutMode.Portrait, new Vector2(164f, -124f), new Vector2(760f, 30f));
+            SetDetailRowPreset(statusLine, LayoutMode.Landscape, new Vector2(24f, -184f), new Vector2(-48f, 34f));
+            Transform descScroll = detail.Find("DescriptionScroll");
+            SetDetailRowPreset(descScroll, LayoutMode.Portrait, new Vector2(0f, -16f), new Vector2(-48f, -292f));
+            SetDetailRowPreset(descScroll, LayoutMode.Landscape, new Vector2(0f, -49f), new Vector2(-48f, -362f));
+
+            Transform desc = detail.Find("DescriptionScroll/Viewport/Content/Description");
+            if (desc != null && desc.TryGetComponent<TMP_Text>(out var dTmp))
+            {
+                dTmp.richText = true;
+                if (Theme.iconSpriteAsset != null) dTmp.spriteAsset = Theme.iconSpriteAsset;
+            }
+
+            Transform actions = detail.Find("ActionButtons");
+            DestroyImmediateIfFound(actions, "UnlockCoinsButton");
+            Transform buy = actions != null ? actions.Find("UnlockButton") : null;
+            if (buy != null)
+            {
+                if (buy.TryGetComponent<LayoutElement>(out var le)) le.flexibleWidth = 1f;
+                Transform text = buy.Find("Text");
+                if (text != null && text.TryGetComponent<TMP_Text>(out var bTmp))
+                {
+                    bTmp.richText = true;
+                    if (Theme.iconSpriteAsset != null) bTmp.spriteAsset = Theme.iconSpriteAsset;
+                }
+                if (buy.TryGetComponent<ThemedButton>(out var tb))
+                {
+                    var soTb = new SerializedObject(tb);
+                    soTb.FindProperty("style").intValue = (int)ButtonStyle.Success;
+                    soTb.ApplyModifiedPropertiesWithoutUndo();
+                    tb.ApplyTheme(Theme);
+                }
+            }
+
+            if (constUi != null)
+            {
+                var so = new SerializedObject(constUi);
+                so.FindProperty("detailGlyph").objectReferenceValue = glyph;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(constUi);
+            }
+        }
+
+        /// <summary>Moves / resizes one layout preset of a detail-sheet row, keeping its anchors and pivot.</summary>
+        private static void SetDetailRowPreset(Transform row, LayoutMode mode, Vector2 anchoredPosition, Vector2 sizeDelta)
+        {
+            if (row == null || !row.TryGetComponent<ResponsiveRect>(out var rr) || !rr.HasPreset(mode)) return;
+            RectPreset preset = rr.GetPreset(mode);
+            preset.anchoredPosition = anchoredPosition;
+            preset.sizeDelta = sizeDelta;
+            rr.SetPreset(mode, preset);
+            // The scene is saved in Portrait, so the Portrait preset is also the live rect.
+            if (mode == LayoutMode.Portrait) rr.ApplyLayoutMode(LayoutMode.Portrait);
+            EditorUtility.SetDirty(rr);
+        }
+
+        /// <summary>
+        /// Sprint 21.6 "Active in every run" sheet: full-panel invisible blocker (tap outside closes) + panel —
+        /// right drawer in Landscape, bottom sheet in Portrait. Rows are created at runtime by <see cref="ConstellationTreeUI"/>.
+        /// </summary>
+        private static void BuildConstellationBonusesSheet(Transform panel)
+        {
+            if (panel == null) return;
+            DestroyImmediateIfFound(panel, "BonusesSheet");
+
+            var sheetGo = Go("BonusesSheet", panel);
+            Stretch(Rt(sheetGo));
+
+            var blockerGo = Go("Blocker", sheetGo.transform, typeof(InvisibleRaycastTarget), typeof(Button));
+            Stretch(Rt(blockerGo));
+            var blocker = blockerGo.GetComponent<Button>();
+            blocker.transition = Selectable.Transition.None;
+            var blockerNav = blocker.navigation;
+            blockerNav.mode = Navigation.Mode.None;
+            blocker.navigation = blockerNav;
+            ClearPersistentListeners(blocker);
+
+            var boxGo = Go("Panel", sheetGo.transform, typeof(Image), typeof(ThemedGraphic));
+            boxGo.GetComponent<ThemedGraphic>().Configure(UiColor.Surface, 1f, UiSprite.Panel);
+            boxGo.GetComponent<Image>().type = Image.Type.Sliced;
+            Presets(Rt(boxGo),
+                P(new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(-24f, 980f)),
+                P(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-16f, -60f), new Vector2(660f, -152f)));
+
+            var titleGo = Go("Title", boxGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LocalizedText));
+            var titleRt = Rt(titleGo);
+            titleRt.anchorMin = new Vector2(0f, 1f);
+            titleRt.anchorMax = new Vector2(1f, 1f);
+            titleRt.pivot = new Vector2(0f, 1f);
+            titleRt.anchoredPosition = new Vector2(32f, -30f);
+            titleRt.sizeDelta = new Vector2(-150f, 56f);
+            var titleTmp = titleGo.GetComponent<TextMeshProUGUI>();
+            titleTmp.text = "ACTIVE IN EVERY RUN";
+            titleTmp.alignment = TextAlignmentOptions.MidlineLeft;
+            titleTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            titleTmp.overflowMode = TextOverflowModes.Ellipsis;
+            titleTmp.raycastTarget = false;
+            titleGo.GetComponent<ThemedText>().Configure(UiTextStyle.H2, 36f / Theme.h2Size, setSize: true);
+            titleGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextPrimary);
+            titleGo.GetComponent<LocalizedText>().SetKey("ui.constellation.bonuses_title", applyImmediately: false);
+
+            var closeGo = Go("CloseButton", boxGo.transform, typeof(Image), typeof(Button), typeof(ThemedButton));
+            var closeRt = Rt(closeGo);
+            closeRt.anchorMin = new Vector2(1f, 1f);
+            closeRt.anchorMax = new Vector2(1f, 1f);
+            closeRt.pivot = new Vector2(1f, 1f);
+            closeRt.anchoredPosition = new Vector2(-18f, -18f);
+            closeRt.sizeDelta = new Vector2(84f, 84f);
+            var closeIconGo = Go("Icon", closeGo.transform, typeof(Image));
+            Rt(closeIconGo).sizeDelta = new Vector2(40f, 40f);
+            Rt(closeIconGo).anchoredPosition = new Vector2(0f, 3f);
+            var closeIcon = closeIconGo.GetComponent<Image>();
+            closeIcon.sprite = Theme.iconClose;
+            closeIcon.preserveAspect = true;
+            closeIcon.raycastTarget = false;
+            closeGo.GetComponent<ThemedButton>().EditorSetup(ButtonStyle.Icon, closeGo.GetComponent<Image>(), null, closeIcon,
+                ButtonSound.Click, customSprite: false, shouldTintIcon: true, customHoverScale: 1.05f, enableFocusRing: true);
+            var closeBtn = closeGo.GetComponent<Button>();
+            ClearPersistentListeners(closeBtn);
+
+            var scrollGo = Go("Scroll", boxGo.transform, typeof(RectMask2D), typeof(ScrollRect), typeof(InvisibleRaycastTarget));
+            var scrollRt = Rt(scrollGo);
+            scrollRt.anchorMin = Vector2.zero;
+            scrollRt.anchorMax = Vector2.one;
+            scrollRt.offsetMin = new Vector2(24f, 24f);
+            scrollRt.offsetMax = new Vector2(-24f, -118f);
+            var contentGo = Go("Content", scrollGo.transform, typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            var contentRt = Rt(contentGo);
+            contentRt.anchorMin = new Vector2(0f, 1f);
+            contentRt.anchorMax = new Vector2(1f, 1f);
+            contentRt.pivot = new Vector2(0.5f, 1f);
+            contentRt.anchoredPosition = Vector2.zero;
+            contentRt.sizeDelta = Vector2.zero;
+            var vl = contentGo.GetComponent<VerticalLayoutGroup>();
+            vl.spacing = 6f;
+            vl.padding = new RectOffset(8, 8, 0, 8);
+            vl.childControlWidth = true;
+            vl.childControlHeight = true;
+            vl.childForceExpandWidth = true;
+            vl.childForceExpandHeight = false;
+            contentGo.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var scroll = scrollGo.GetComponent<ScrollRect>();
+            scroll.content = contentRt;
+            scroll.viewport = scrollRt;
+            scroll.horizontal = false;
+            scroll.vertical = true;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+
+            var emptyGo = Go("EmptyText", boxGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic));
+            var emptyRt = Rt(emptyGo);
+            emptyRt.anchorMin = new Vector2(0f, 1f);
+            emptyRt.anchorMax = new Vector2(1f, 1f);
+            emptyRt.pivot = new Vector2(0.5f, 1f);
+            emptyRt.anchoredPosition = new Vector2(0f, -130f);
+            emptyRt.sizeDelta = new Vector2(-64f, 120f);
+            var emptyTmp = emptyGo.GetComponent<TextMeshProUGUI>();
+            emptyTmp.text = "Buy stars to get bonuses in every run.";
+            emptyTmp.alignment = TextAlignmentOptions.Top;
+            emptyTmp.textWrappingMode = TextWrappingModes.Normal;
+            emptyTmp.raycastTarget = false;
+            emptyGo.GetComponent<ThemedText>().Configure(UiTextStyle.Body, 30f / Theme.bodySize, setSize: true);
+            emptyGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextSecondary);
+
+            sheetGo.SetActive(false);
+
+            var constUi = panel.GetComponentInParent<ConstellationTreeUI>(true);
+            if (constUi != null)
+            {
+                var so = new SerializedObject(constUi);
+                so.FindProperty("bonusesSheet").objectReferenceValue = sheetGo;
+                so.FindProperty("bonusesBlocker").objectReferenceValue = blocker;
+                so.FindProperty("bonusesCloseButton").objectReferenceValue = closeBtn;
+                so.FindProperty("bonusesContent").objectReferenceValue = contentRt;
+                so.FindProperty("bonusesEmptyText").objectReferenceValue = emptyTmp;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                EditorUtility.SetDirty(constUi);
+            }
         }
 
         private static Button CreateBackButton(Transform parent, string name, string locKey, string fallback)
@@ -1131,58 +1363,6 @@ namespace ProjectB.EditorScripts.UiKit
                 customSprite: false, shouldTintIcon: true, customHoverScale: 1.03f, enableFocusRing: true);
             ClearPersistentListeners(go.GetComponent<Button>());
             return go.GetComponent<Button>();
-        }
-
-        private static void RestyleUpgradesGrid(Transform upgrades)
-        {
-            if (upgrades == null) return;
-
-            DestroyImmediateIfFound(upgrades, "UpgradesCoinsPill");
-
-            // Keep Title clear of top-right Coin pill in both Portrait and Landscape.
-            Transform title = upgrades.Find("Title");
-            if (title != null)
-            {
-                var pTitle = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(276f, -24f), new Vector2(-560f, 88f));
-                Presets(Rt(title), pTitle, pTitle);
-            }
-
-            // Add live coin pill to top-right of Upgrades header.
-            var pillGo = CreateCurrencyReadout(upgrades, "UpgradesCoinsPill");
-            var pPreset = P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -24f), new Vector2(200f, 80f));
-            Presets(Rt(pillGo), pPreset, pPreset);
-
-            CurrencyLabel coinsLabel = CreateCurrencyItem(pillGo.transform, "CoinsPill", Theme.iconCoin, CurrencyType.Coins);
-
-            var metaUi = upgrades.GetComponent<MetaUpgradeUI>();
-            if (metaUi != null)
-            {
-                var soMeta = new SerializedObject(metaUi);
-                soMeta.FindProperty("coinsLabel").objectReferenceValue = coinsLabel;
-                soMeta.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(metaUi);
-            }
-
-            Transform sv = upgrades.Find("ScrollView");
-            if (sv != null)
-            {
-                var p = P(new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -64f), new Vector2(-48f, -156f));
-                Presets(Rt(sv), p, p);
-            }
-
-            Transform content = upgrades.Find("ScrollView/Viewport/Content");
-            if (content != null && content.TryGetComponent<AdaptiveGridLayout>(out var agl))
-            {
-                agl.SetSettings(LayoutMode.Portrait, new GridModeSettings { columns = 1, cellSize = new Vector2(980f, 212f), spacing = new Vector2(20f, 18f) });
-                agl.SetSettings(LayoutMode.Landscape, new GridModeSettings { columns = 2, cellSize = new Vector2(820f, 212f), spacing = new Vector2(24f, 18f) });
-                agl.UltraWideColumns = 3;
-                agl.FitCellWidthToContainer = true;
-                if (content.TryGetComponent<GridLayoutGroup>(out var g))
-                {
-                    g.padding = new RectOffset(28, 28, 12, 24);
-                }
-                EditorUtility.SetDirty(agl);
-            }
         }
 
         private static void RestyleAbilitiesGrid(Transform abilities)
@@ -1488,7 +1668,6 @@ namespace ProjectB.EditorScripts.UiKit
             var order = new[]
             {
                 overlayDim,
-                safe.Find("UpgradesPanel"),
                 safe.Find("ConstellationScreen"),
                 safe.Find("AbilitiesPanel"),
                 safe.Find("AchievementsPanel"),
@@ -1541,7 +1720,6 @@ namespace ProjectB.EditorScripts.UiKit
             HubRefs hub,
             GameObject overlayDimGo,
             MenuAttractHost attractHost,
-            Button upgradesBack,
             Button constBack,
             Button abilitiesBack,
             Button achievementsBack)
@@ -1555,7 +1733,6 @@ namespace ProjectB.EditorScripts.UiKit
             so.FindProperty("attractHost").objectReferenceValue = attractHost;
 
             so.FindProperty("playButton").objectReferenceValue = hub.playButton;
-            so.FindProperty("upgradesButton").objectReferenceValue = hub.upgradesButton;
             so.FindProperty("constellationButton").objectReferenceValue = hub.constellationButton;
             so.FindProperty("abilitiesButton").objectReferenceValue = hub.abilitiesButton;
             so.FindProperty("achievementsButton").objectReferenceValue = hub.achievementsButton;
@@ -1564,17 +1741,14 @@ namespace ProjectB.EditorScripts.UiKit
 
             so.FindProperty("coinsLabel").objectReferenceValue = hub.coinsLabel;
             so.FindProperty("shardsLabel").objectReferenceValue = hub.shardsLabel;
-            so.FindProperty("upgradesCanBuyPill").objectReferenceValue = hub.upgradesCanBuyPill;
             so.FindProperty("constellationShardBadge").objectReferenceValue = hub.constellationShardBadge;
             so.FindProperty("achievementsDotBadge").objectReferenceValue = hub.achievementsDotBadge;
             so.FindProperty("dailyBonusBadge").objectReferenceValue = hub.dailyBonusBadge;
 
-            so.FindProperty("upgradesBackButton").objectReferenceValue = upgradesBack;
             so.FindProperty("constellationBackButton").objectReferenceValue = constBack;
             so.FindProperty("abilitiesBackButton").objectReferenceValue = abilitiesBack;
             so.FindProperty("achievementsBackButton").objectReferenceValue = achievementsBack;
 
-            so.FindProperty("metaUpgradeUI").objectReferenceValue = FindComponentInScene<MetaUpgradeUI>(scene);
             so.FindProperty("constellationTreeUI").objectReferenceValue = FindComponentInScene<ConstellationTreeUI>(scene);
             so.FindProperty("abilitiesScreenUI").objectReferenceValue = FindComponentInScene<AbilitiesScreenUI>(scene);
             so.FindProperty("achievementScreenUI").objectReferenceValue = FindComponentInScene<AchievementScreenUI>(scene);
@@ -1599,9 +1773,8 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static void UpdateItemPrefabs()
         {
-            UpdatePrefabTypographyAndButtons(UPGRADE_ITEM_PREFAB, isUpgrade: true);
-            UpdatePrefabTypographyAndButtons(ABILITY_ITEM_PREFAB, isUpgrade: false);
-            UpdatePrefabTypographyAndButtons(ACHIEVEMENT_ITEM_PREFAB, isUpgrade: false);
+            UpdatePrefabTypographyAndButtons(ABILITY_ITEM_PREFAB);
+            UpdatePrefabTypographyAndButtons(ACHIEVEMENT_ITEM_PREFAB);
         }
 
         /// <summary>Minimum fixed row height for a single-line text, as a multiple of its font size.</summary>
@@ -1610,7 +1783,7 @@ namespace ProjectB.EditorScripts.UiKit
         /// <summary>Synergy chip text on ability cards (pair icons + arrow + synergy name).</summary>
         private const float CHIP_TEXT_SIZE = 30f;
 
-        private static void UpdatePrefabTypographyAndButtons(string prefabPath, bool isUpgrade)
+        private static void UpdatePrefabTypographyAndButtons(string prefabPath)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
             if (root == null) return;
@@ -1640,17 +1813,6 @@ namespace ProjectB.EditorScripts.UiKit
                         float minRow = Mathf.Ceil(tmp.fontSize * TEXT_ROW_HEIGHT_FACTOR);
                         if (rowLe.preferredHeight > 0f && rowLe.preferredHeight < minRow) rowLe.preferredHeight = minRow;
                         if (rowLe.minHeight > 0f && rowLe.minHeight < minRow) rowLe.minHeight = minRow;
-                    }
-                }
-
-                if (isUpgrade)
-                {
-                    Transform buy = root.transform.Find("BuyButton");
-                    if (buy != null)
-                    {
-                        var rt = (RectTransform)buy;
-                        Vector2 sd = rt.sizeDelta;
-                        rt.sizeDelta = new Vector2(Mathf.Max(140f, sd.x), Mathf.Max(100f, sd.y));
                     }
                 }
 

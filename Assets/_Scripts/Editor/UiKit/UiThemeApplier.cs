@@ -129,6 +129,8 @@ namespace ProjectB.EditorScripts.UiKit
             theme.iconMusic = UiKitGenerator.LoadIcon("music");
             theme.iconSound = UiKitGenerator.LoadIcon("sound");
             theme.iconGlobe = UiKitGenerator.LoadIcon("globe");
+            // Sprint 21.6d: Constellation line icon (Assets/_UI/Icons/Constellation/ban.png).
+            theme.iconBan = ProjectB.Editor.ConstellationTreeBuilder.LoadIcon("ban");
 
             theme.tabUpgrades = UiKitGenerator.LoadIcon("tab_upgrades");
             theme.tabConstellations = UiKitGenerator.LoadIcon("tab_constellations");

@@ -239,23 +239,6 @@ namespace ProjectB.Meta
             CommitChange(saveImmediately);
         }
 
-        public void MarkFtueConstellationsHintDismissed(bool saveImmediately = true)
-        {
-            if (Data == null || Data.ftueConstellationsHintDismissed) return;
-            Data.ftueConstellationsHintDismissed = true;
-            CommitChange(saveImmediately);
-        }
-
-        public bool HasAnyMetaUpgrade()
-        {
-            if (Data?.metaUpgradeLevels == null) return false;
-            foreach (var kvp in Data.metaUpgradeLevels)
-            {
-                if (kvp.Value > 0) return true;
-            }
-            return false;
-        }
-
         // --- Boss Shards & Constellation ---
 
         public int BossShards => Data != null ? Mathf.Max(0, Data.bossShards) : 0;
@@ -277,21 +260,39 @@ namespace ProjectB.Meta
             return true;
         }
 
-        public bool IsTalentUnlocked(string talentId)
+        public int GetTalentLevel(string talentId)
         {
-            if (string.IsNullOrEmpty(talentId) || Data?.unlockedTalentIds == null) return false;
-            return Data.unlockedTalentIds.Contains(talentId);
+            if (string.IsNullOrEmpty(talentId) || Data?.talentLevels == null) return 0;
+            return Data.talentLevels.TryGetValue(talentId, out int level) ? Mathf.Max(0, level) : 0;
         }
 
-        public void UnlockTalent(string talentId, bool saveImmediately = true)
+        public void SetTalentLevel(string talentId, int level, bool saveImmediately = true)
         {
             if (string.IsNullOrEmpty(talentId) || Data == null) return;
-            if (Data.unlockedTalentIds == null) Data.unlockedTalentIds = new List<string>();
-            if (!Data.unlockedTalentIds.Contains(talentId))
+            if (Data.talentLevels == null) Data.talentLevels = new SerializableDictionary<string, int>();
+            level = Mathf.Max(0, level);
+            if (level == 0) Data.talentLevels.Remove(talentId);
+            else Data.talentLevels[talentId] = level;
+            CommitChange(saveImmediately);
+        }
+
+        /// <summary>True when any Constellation star has at least one bought level.</summary>
+        public bool HasAnyTalent()
+        {
+            if (Data?.talentLevels == null) return false;
+            foreach (var kvp in Data.talentLevels)
             {
-                Data.unlockedTalentIds.Add(talentId);
-                CommitChange(saveImmediately);
+                if (kvp.Value > 0) return true;
             }
+            return false;
+        }
+
+        public void ClearTalentLevels(bool saveImmediately = true)
+        {
+            if (Data == null) return;
+            if (Data.talentLevels == null) Data.talentLevels = new SerializableDictionary<string, int>();
+            Data.talentLevels.Clear();
+            CommitChange(saveImmediately);
         }
 
         // --- Удобные методы ---
@@ -396,21 +397,6 @@ namespace ProjectB.Meta
             }
 
             return changed;
-        }
-
-        public void SetMetaUpgradeLevel(string id, int level, bool saveImmediately = true)
-        {
-            Data.metaUpgradeLevels[id] = level;
-            CommitChange(saveImmediately);
-        }
-        
-        public int GetMetaUpgradeLevel(string id)
-        {
-            if (Data.metaUpgradeLevels.TryGetValue(id, out int level))
-            {
-                return level;
-            }
-            return 0;
         }
 
         public void UpdateAchievementProgress(string id, int value, bool saveImmediately = false)

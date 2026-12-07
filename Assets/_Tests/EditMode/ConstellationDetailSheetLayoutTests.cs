@@ -176,6 +176,99 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void DetailTypeLine_IsBodySize_LongestLineFitsAtCaptionOrLarger_AndStatusStartsBelowIt()
+        {
+            Scene loaded = SceneManager.GetSceneByPath(MainMenuScene);
+            bool openedHere = !loaded.isLoaded;
+            Scene scene = openedHere ? EditorSceneManager.OpenScene(MainMenuScene, OpenSceneMode.Additive) : loaded;
+            var loc = LocalizationService.Current;
+            SystemLanguage origLang = loc.CurrentLanguage;
+            GameObject measureGo = null;
+            try
+            {
+                ConstellationTreeUI ui = FindConstellationUi(scene);
+                Assert.IsNotNull(ui, "ConstellationTreeUI missing in MainMenu");
+                var sheet = GetField<GameObject>(ui, "detailSheet");
+                var type = GetField<TextMeshProUGUI>(ui, "detailType");
+                var status = GetField<TextMeshProUGUI>(ui, "detailStatus");
+                Assert.IsNotNull(sheet);
+                Assert.IsNotNull(type);
+                Assert.IsNotNull(status);
+
+                UiTheme theme = UiTheme.Current;
+                var themed = type.GetComponent<ThemedText>();
+                Assert.IsNotNull(themed);
+                themed.ApplyTheme(theme);
+                Assert.AreEqual(UiTextStyle.Body, themed.Style, "Branch · level line reads at Body size");
+                Assert.IsTrue(type.enableAutoSizing, "Long UK / RU lines shrink to fit instead of being cut");
+                Assert.AreEqual(theme.bodySize, type.fontSizeMax, 0.01f);
+
+                var config = Resources.Load<LayoutConfig>(LayoutConfig.RESOURCE_PATH);
+                Assert.IsNotNull(config);
+                float scale907 = ComputeCanvasScale(config, LayoutMode.Landscape, 907f, 510f);
+                Assert.GreaterOrEqual(type.fontSizeMax * scale907, 14f, "907x510 screen px must be >= 14");
+
+                // Every star's type line in every language fits the narrower (Landscape) row at Caption size or larger.
+                var sheetRr = sheet.GetComponent<ResponsiveRect>();
+                var typeRr = type.GetComponent<ResponsiveRect>();
+                var statusRr = status.GetComponent<ResponsiveRect>();
+                Assert.IsNotNull(sheetRr);
+                Assert.IsNotNull(typeRr);
+                Assert.IsNotNull(statusRr);
+                Vector2 sheetSpan = HorizontalSpan(sheetRr.Landscape, config.GetReferenceResolution(LayoutMode.Landscape).x);
+                Vector2 rowSpan = HorizontalSpan(typeRr.Landscape, sheetSpan.y - sheetSpan.x);
+                float rowWidth = rowSpan.y - rowSpan.x;
+
+                measureGo = UnityEditor.EditorUtility.CreateGameObjectWithHideFlags("TypeLineMeasure", HideFlags.HideAndDontSave,
+                    typeof(RectTransform), typeof(TextMeshProUGUI));
+                var measure = measureGo.GetComponent<TextMeshProUGUI>();
+                measure.font = type.font;
+                measure.fontSharedMaterial = type.fontSharedMaterial;
+                measure.characterSpacing = type.characterSpacing;
+                measure.richText = true;
+                measure.textWrappingMode = TextWrappingModes.NoWrap;
+                measure.fontSize = theme.captionSize;
+
+                MethodInfo buildTypeLine = typeof(ConstellationTreeUI).GetMethod("BuildTypeLine", BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.IsNotNull(buildTypeLine);
+                TalentTreeData tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
+                Assert.IsNotNull(tree);
+                foreach (SystemLanguage lang in new[] { SystemLanguage.English, SystemLanguage.Ukrainian, SystemLanguage.Russian })
+                {
+                    loc.SetLanguage(lang, persist: false);
+                    float widest = 0f;
+                    string widestLine = null;
+                    foreach (TalentNodeData node in tree.nodes)
+                    {
+                        if (node == null || node.IsOrigin) continue;
+                        string line = (string)buildTypeLine.Invoke(ui, new object[] { node, node.MaxLevel, Color.white });
+                        float width = measure.GetPreferredValues(line).x;
+                        if (width > widest) { widest = width; widestLine = line; }
+                    }
+                    Assert.LessOrEqual(widest, rowWidth, $"{lang}: \"{widestLine}\" is {widest:F0} wide at Caption size, row is {rowWidth:F0}");
+                }
+
+                foreach (LayoutMode mode in new[] { LayoutMode.Portrait, LayoutMode.Landscape })
+                {
+                    float canvasH = config.GetReferenceResolution(mode).y;
+                    float panelH = mode == LayoutMode.Portrait ? canvasH - 350f : canvasH - 120f;
+                    Vector2 sheetV = VerticalSpan(sheetRr.GetPreset(mode), panelH);
+                    float sheetH = sheetV.y - sheetV.x;
+                    Vector2 typeV = VerticalSpan(typeRr.GetPreset(mode), sheetH);
+                    Vector2 statusV = VerticalSpan(statusRr.GetPreset(mode), sheetH);
+                    Assert.GreaterOrEqual(typeV.y - typeV.x, theme.bodySize * 1.2f, $"{mode}: type row too short for Body text");
+                    Assert.GreaterOrEqual(typeV.x, statusV.y - 0.5f, $"{mode}: Status top {statusV.y} overlaps type line bottom {typeV.x}");
+                }
+            }
+            finally
+            {
+                loc.SetLanguage(origLang, persist: false);
+                if (measureGo != null) Object.DestroyImmediate(measureGo);
+                if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
+        [Test]
         public void DetailDescription_IsWrappedInVerticalScrollRect_WithMaskAndAutoHideScrollbar()
         {
             Scene loaded = SceneManager.GetSceneByPath(MainMenuScene);
@@ -264,10 +357,10 @@ namespace ProjectB.Tests.EditMode
         {
             TalentTreeData tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
             Assert.IsNotNull(tree);
-            TalentNodeData shortNode = tree.GetById("fury_r1a");
-            TalentNodeData longEnNode = tree.GetById("bastion_syn_aegis_phalanx");
-            TalentNodeData longUkNode = tree.GetById("fortune_syn_overcharged_grid");
-            TalentNodeData longRuNode = tree.GetById("fortune_syn_solar_eclipse");
+            TalentNodeData shortNode = tree.GetById("abl_active_1");
+            TalentNodeData longEnNode = tree.GetById("atk_execute");
+            TalentNodeData longUkNode = tree.GetById("abl_cap_50");
+            TalentNodeData longRuNode = tree.GetById("def_second_wind");
             Assert.IsNotNull(shortNode);
             Assert.IsNotNull(longEnNode);
             Assert.IsNotNull(longUkNode);
@@ -340,7 +433,17 @@ namespace ProjectB.Tests.EditMode
                 srRt.sizeDelta = new Vector2(-48f, 240f);
 
                 save = new SaveManager(new InMemorySaveStorage());
+                // Fog of war: open each star under test (one level in its parents) so the sheet shows its real text.
+                foreach (TalentNodeData target in new[] { shortNode, longEnNode, longUkNode, longRuNode })
+                {
+                    foreach (string parentId in target.prerequisiteIds)
+                    {
+                        TalentNodeData parent = tree.GetById(parentId);
+                        if (parent != null && !parent.IsOrigin) save.SetTalentLevel(parentId, 1, saveImmediately: false);
+                    }
+                }
                 mgr = new TalentTreeManager(save, tree, null);
+                Assert.AreEqual(TalentNodeVisibility.Revealed, mgr.GetVisibility(longEnNode));
                 ui.Construct(mgr, save);
                 ui.EnsureBuilt();
 

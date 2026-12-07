@@ -44,6 +44,7 @@ namespace ProjectB.UI
 
         private bool isAnimating;
         private Vector2 animFromPos, animToPos;
+        private Vector2 panBoundsSize;
         private float animFromZoom, animToZoom;
         private float animTime, animDuration;
 
@@ -54,6 +55,7 @@ namespace ProjectB.UI
         public Vector2 Position => content != null ? content.anchoredPosition : Vector2.zero;
         public float MinZoom => minZoom;
         public float MaxZoom => maxZoom;
+        public float DefaultZoom => defaultZoom;
         public bool IsAnimating => isAnimating;
         public bool IsInteracting => isDragging || isPinching;
 
@@ -67,6 +69,18 @@ namespace ProjectB.UI
         }
 
         public void SetPointerBlocker(RectTransform blocker) => pointerBlocker = blocker;
+
+        /// <summary>
+        /// Size (content units, centred on the content pivot) the pan is clamped to instead of the whole content rect —
+        /// the revealed part of the fog-of-war map. Zero or negative restores the content rect.
+        /// </summary>
+        public void SetPanBounds(Vector2 size)
+        {
+            panBoundsSize = size;
+            if (content != null && !isAnimating && !isDragging) SetView(Position, Zoom);
+        }
+
+        public Vector2 PanBoundsSize => ContentSize;
 
         /// <summary>Returns true when <paramref name="screenPos"/> lies inside the active pointer-blocker panel (e.g. DetailSheet).</summary>
         public bool IsScreenPointBlocked(Vector2 screenPos)
@@ -128,7 +142,9 @@ namespace ProjectB.UI
         // ---------------- Runtime ----------------
 
         private Vector2 ViewportSize => viewport != null ? viewport.rect.size : new Vector2(1000f, 1600f);
-        private Vector2 ContentSize => content != null ? content.rect.size : Vector2.one * 2200f;
+        private Vector2 ContentSize => panBoundsSize.x > 0f && panBoundsSize.y > 0f
+            ? panBoundsSize
+            : content != null ? content.rect.size : Vector2.one * 2200f;
         private Vector2 CurrentMaxOffset => ComputeMaxOffset(ContentSize, Zoom, ViewportSize, edgeMargin);
 
         public void SetView(Vector2 position, float zoom)
@@ -139,6 +155,22 @@ namespace ProjectB.UI
             content.anchoredPosition = ClampOffset(position, ComputeMaxOffset(ContentSize, zoom, ViewportSize, edgeMargin));
             velocity = Vector2.zero;
             OnViewChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Sets the zoom limits (Sprint 21.6: the minimum shows the whole map, the default is centred on Origin).
+        /// The current zoom is clamped into the new range.
+        /// </summary>
+        public void SetZoomRange(float min, float max, float defaultValue)
+        {
+            minZoom = Mathf.Max(0.05f, Mathf.Min(min, max));
+            maxZoom = Mathf.Max(minZoom, max);
+            defaultZoom = Mathf.Clamp(defaultValue, minZoom, maxZoom);
+            if (content != null && !isAnimating)
+            {
+                float z = Zoom;
+                if (z < minZoom || z > maxZoom) SetView(Position, z);
+            }
         }
 
         public void ResetView()

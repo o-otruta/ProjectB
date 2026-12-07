@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9721436d72457cc48957bb9a38d55c52, type: 3}
+  m_Name: loot_magnet
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.TalentNodeData
+  id: loot_magnet
+  displayName: Magnet
+  description: 
+  nameKey: talent.loot_magnet.name
+  descriptionKey: talent.loot_magnet.desc
+  descriptionArgKeys: []
+  valueKey: 
+  icon: {fileID: 21300000, guid: d2df0857baef2a748abb9b547f7e6601, type: 3}
+  nodeType: 1
+  branch: 3
+  position: {x: 209, y: -44}
+  prerequisiteIds:
+  - origin
+  maxLevel: 8
+  coinBaseCost: 80
+  coinCostMultiplier: 1.24
+  shardCost: 0
+  effects:
+  - type: 23
+    value: 10
+  synergyId: 

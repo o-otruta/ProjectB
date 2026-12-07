@@ -13,8 +13,8 @@ using ProjectB.Player;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Ability level cap: base Lv 3 from <see cref="RunRulesConfig"/>, raised by the Constellation Path of Mastery
-    /// (Lv 5 / 20 / 50, highest unlocked star wins) and the <see cref="TalentNodeData.minUnlockedStars"/> gate.
+    /// Ability level cap: base Lv 3 from <see cref="RunRulesConfig"/>, raised by the Constellation Abilities branch
+    /// key stars (Lv 5 / 20 / 50, highest bought star wins).
     /// </summary>
     public class AbilityLevelCapTests
     {
@@ -63,25 +63,12 @@ namespace ProjectB.Tests.EditMode
 
         private TalentTreeData BuildMasteryTree()
         {
-            var tree = Track(ScriptableObject.CreateInstance<TalentTreeData>());
-            TalentNodeData Make(string id, TalentNodeType type, int shards, int minStars, string[] prereq, params TalentEffect[] effects)
-            {
-                var n = Track(ScriptableObject.CreateInstance<TalentNodeData>());
-                n.id = id;
-                n.nodeType = type;
-                n.shardCost = shards;
-                n.minUnlockedStars = minStars;
-                n.prerequisiteIds = new List<string>(prereq ?? new string[0]);
-                n.effects = new List<TalentEffect>(effects);
-                tree.nodes.Add(n);
-                return n;
-            }
-
-            Make("origin", TalentNodeType.Origin, 0, 0, null);
-            Make("lv10", TalentNodeType.Mastery, 1, 0, null, new TalentEffect(TalentEffectType.AbilityMaxLevel, 10));
-            Make("lv20", TalentNodeType.Mastery, 1, 0, new[] { "lv10" }, new TalentEffect(TalentEffectType.AbilityMaxLevel, 20));
-            Make("crit", TalentNodeType.Stat, 1, 0, null, new TalentEffect(TalentEffectType.CritChancePercent, 5));
-            Make("lv50", TalentNodeType.Mastery, 1, 3, new[] { "lv20" }, new TalentEffect(TalentEffectType.AbilityMaxLevel, 50));
+            var objs = new List<UnityEngine.Object>();
+            var lv10 = ConstellationTestUtil.Key(objs, "lv10", TalentEffectType.AbilityMaxLevel, 10f, 1);
+            var lv20 = ConstellationTestUtil.Key(objs, "lv20", TalentEffectType.AbilityMaxLevel, 20f, 1, "lv10");
+            var lv50 = ConstellationTestUtil.Key(objs, "lv50", TalentEffectType.AbilityMaxLevel, 50f, 1, "lv20");
+            var tree = ConstellationTestUtil.Tree(objs, lv10, lv20, lv50);
+            foreach (var o in objs) Track(o);
             return tree;
         }
 
@@ -138,23 +125,23 @@ namespace ProjectB.Tests.EditMode
             disposables.Add(mgr);
             save.AddBossShards(10);
 
-            var stats = new HeroRuntimeStats(null, null, mgr);
+            var stats = new HeroRuntimeStats(null, mgr);
             Assert.AreEqual(0, stats.TalentAbilityLevelCap);
             var ha = CreateHeroAbilities(stats);
             Assert.AreEqual(3, ha.MaxAbilityLevel);
 
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("lv10"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv10"));
             stats.ApplyTalentBonuses(mgr);
             Assert.AreEqual(10, ha.MaxAbilityLevel);
 
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("lv20"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv20"));
             stats.ApplyTalentBonuses(mgr);
             Assert.AreEqual(20, ha.MaxAbilityLevel, "Lv 10 + Lv 20 stars give a Lv 20 cap, not Lv 30");
             Assert.AreEqual(30f, mgr.GetTotalEffect(TalentEffectType.AbilityMaxLevel), 0.001f, "Raw sum stays available, cap uses the max");
         }
 
         [Test]
-        public void MinUnlockedStars_GatesEndGameStar_UntilEnoughStarsAreLit()
+        public void MasteryChain_OpensStarByStar_EndGameNeedsItsParent()
         {
             var save = NewSave();
             var tree = BuildMasteryTree();
@@ -162,15 +149,12 @@ namespace ProjectB.Tests.EditMode
             disposables.Add(mgr);
             save.AddBossShards(10);
 
-            mgr.TryUnlock("lv10");
-            mgr.TryUnlock("lv20");
-            Assert.IsTrue(mgr.IsConnected(tree.GetById("lv50")));
-            Assert.AreEqual(TalentUnlockResult.NotEnoughStars, mgr.CanUnlock("lv50"));
+            Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.CanBuy("lv50"));
             Assert.AreEqual(TalentNodeState.Locked, mgr.GetState("lv50"));
-
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("crit"));
+            mgr.TryBuy("lv10");
+            mgr.TryBuy("lv20");
             Assert.AreEqual(TalentNodeState.Available, mgr.GetState("lv50"));
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryUnlock("lv50"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv50"));
             Assert.AreEqual(50, mgr.GetAbilityLevelCapBonus());
         }
 
@@ -325,33 +309,31 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void TalentTreeAsset_HasPathOfMastery_5_20_50()
+        public void TalentTreeAsset_HasMaxLevelStars_5_20_50_InTheAbilitiesBranch()
         {
             var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
             Assert.IsNotNull(tree);
 
-            TalentNodeData lv10 = tree.GetById("mastery_lv10");
-            TalentNodeData lv20 = tree.GetById("mastery_lv20");
-            TalentNodeData lv50 = tree.GetById("mastery_lv50");
-            Assert.IsNotNull(lv10);
+            TalentNodeData lv5 = tree.GetById("abl_cap_5");
+            TalentNodeData lv20 = tree.GetById("abl_cap_20");
+            TalentNodeData lv50 = tree.GetById("abl_cap_50");
+            Assert.IsNotNull(lv5);
             Assert.IsNotNull(lv20);
             Assert.IsNotNull(lv50);
 
-            Assert.AreEqual(5f, lv10.GetEffectValue(TalentEffectType.AbilityMaxLevel), "First mastery star raises the cap to Lv 5");
+            Assert.AreEqual(5f, lv5.GetEffectValue(TalentEffectType.AbilityMaxLevel));
             Assert.AreEqual(20f, lv20.GetEffectValue(TalentEffectType.AbilityMaxLevel));
             Assert.AreEqual(50f, lv50.GetEffectValue(TalentEffectType.AbilityMaxLevel));
-
-            // Lv 5 is a cheap root star (also for coins), Lv 20 sits mid-tree, Lv 50 is the end-game star.
-            Assert.AreEqual(0, lv10.prerequisiteIds.Count);
-            Assert.Greater(lv10.coinCost, 0);
-            Assert.LessOrEqual(lv10.shardCost, 4);
-            Assert.Greater(lv20.shardCost, lv10.shardCost);
+            foreach (TalentNodeData n in new[] { lv5, lv20, lv50 })
+            {
+                Assert.AreEqual(TalentNodeType.Key, n.nodeType, $"{n.id}: key star (shards)");
+                Assert.AreEqual(TalentBranch.Abilities, n.branch);
+            }
+            Assert.Greater(lv20.shardCost, lv5.shardCost);
             Assert.Greater(lv50.shardCost, lv20.shardCost);
-            Assert.Greater(lv50.minUnlockedStars, (tree.nodes.Count - 1) / 2, "Mythic Ascension needs most of the tree");
-            Assert.Less(lv50.minUnlockedStars, tree.nodes.Count - 1, "…but never the whole tree");
             foreach (TalentNodeData n in tree.nodes)
             {
-                Assert.LessOrEqual(n.shardCost, lv50.shardCost, $"{n.id}: Mythic Ascension is the priciest star");
+                Assert.LessOrEqual(n.shardCost, lv50.shardCost, $"{n.id}: Max Level 50 is the priciest star");
             }
         }
     }

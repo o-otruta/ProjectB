@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9721436d72457cc48957bb9a38d55c52, type: 3}
+  m_Name: loot_reroll
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.TalentNodeData
+  id: loot_reroll
+  displayName: Reroll
+  description: 
+  nameKey: talent.loot_reroll.name
+  descriptionKey: talent.loot_reroll.desc
+  descriptionArgKeys: []
+  valueKey: 
+  icon: {fileID: 21300000, guid: 9b53627e8463f34478a9cb52eaf06db2, type: 3}
+  nodeType: 1
+  branch: 3
+  position: {x: 605, y: -11}
+  prerequisiteIds:
+  - loot_xp
+  - loot_coins
+  maxLevel: 3
+  coinBaseCost: 300
+  coinCostMultiplier: 2
+  shardCost: 0
+  effects:
+  - type: 10
+    value: 1
+  synergyId: 

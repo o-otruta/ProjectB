@@ -188,18 +188,6 @@ namespace ProjectB.EditorScripts
                 EditorUtility.SetDirty(ach);
             }
 
-            // 5. Meta Upgrades
-            foreach (string guid in AssetDatabase.FindAssets("t:MetaUpgradeData", new[] { "Assets/Resources/MetaUpgrades" }))
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                var meta = AssetDatabase.LoadAssetAtPath<MetaUpgradeData>(path);
-                if (meta == null) continue;
-
-                string key = ResolveMetaUpgradeTemplateKey(meta.effectType);
-                meta.icon = GetOrCreateSprite($"meta_{meta.id}", framed: true, spriteCache, key, Gold);
-                EditorUtility.SetDirty(meta);
-            }
-
             // 6. Daily Bonus Rewards
             var dailyBonus = AssetDatabase.LoadAssetAtPath<DailyBonusRewardData>("Assets/Resources/DailyBonusRewardData.asset");
             if (dailyBonus != null && dailyBonus.rewards != null)
@@ -236,31 +224,7 @@ namespace ProjectB.EditorScripts
                 EditorUtility.SetDirty(dailyBonus);
             }
 
-            // 7. Constellation Talent Nodes (Sprint 11)
-            foreach (string guid in AssetDatabase.FindAssets("t:TalentNodeData", new[] { "Assets/_ScriptableObjects/Talents" }))
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                var node = AssetDatabase.LoadAssetAtPath<TalentNodeData>(path);
-                if (node == null) continue;
-
-                string key = ResolveTalentTemplateKey(node);
-                Color32 frameCol = node.nodeType switch
-                {
-                    TalentNodeType.Synergy => Cyan,
-                    TalentNodeType.Keystone => FireOrange,
-                    TalentNodeType.Origin => Purple,
-                    TalentNodeType.Mastery => FireOrange,
-                    _ => node.constellation switch
-                    {
-                        TalentConstellation.Fury => Crimson,
-                        TalentConstellation.Bastion => IceBlue,
-                        TalentConstellation.Fortune => Gold,
-                        _ => Purple
-                    }
-                };
-                node.icon = GetOrCreateSprite($"talent_{node.id}", framed: true, spriteCache, key, frameCol);
-                EditorUtility.SetDirty(node);
-            }
+            // 7. Constellation stars use line icons from ConstellationTreeBuilder (Sprint 21.6).
 
             // 8. Enemies (Sprint 16.2)
             foreach (string guid in AssetDatabase.FindAssets("t:EnemyData", new[] { "Assets/_ScriptableObjects/Enemies" }))
@@ -572,48 +536,6 @@ namespace ProjectB.EditorScripts
             };
         }
 
-        private static string ResolveTalentTemplateKey(TalentNodeData node)
-        {
-            if (node.nodeType == TalentNodeType.Origin) return "boss_shard";
-            if (node.nodeType == TalentNodeType.Synergy) return ResolveSynergyTemplateKey(node.synergyId);
-            if (node.nodeType == TalentNodeType.Mastery)
-            {
-                // Path of Mastery: Lv 5 cap → Lv 20 Awakened → Lv 50 Mythic.
-                float cap = node.GetEffectValue(TalentEffectType.AbilityMaxLevel);
-                return cap >= 30f ? "skyfall_spire" : (cap >= 20f ? "synergy_blades" : "sword");
-            }
-            if (node.nodeType == TalentNodeType.Keystone)
-            {
-                if (node.GetEffectValue(TalentEffectType.SecondWind) > 0f) return "ult_shield";
-                if (node.GetEffectValue(TalentEffectType.BonusPassiveSlots) > 0f) return "golden_idol";
-                return "slot_active";
-            }
-
-            TalentEffectType primary = node.effects != null && node.effects.Count > 0 ? node.effects[0].type : TalentEffectType.None;
-            return primary switch
-            {
-                TalentEffectType.CritChancePercent => "critical_lens",
-                TalentEffectType.GlobalDamagePercent => "battle_fury",
-                TalentEffectType.GlobalAreaPercent => "area_tome",
-                TalentEffectType.BossDamagePercent => "boss_golem",
-                TalentEffectType.CooldownReductionPercent => "chrono_tome",
-                TalentEffectType.ArmorFlat => "iron_skin",
-                TalentEffectType.HealingPercent => "vitality_regen",
-                TalentEffectType.IFrameSeconds => "guardian_shield",
-                TalentEffectType.UltimateCooldownPercent => "ult_meteor",
-                TalentEffectType.CoinGainPercent => "coin_stack",
-                TalentEffectType.FreeRerolls => "tome_arsenal",
-                TalentEffectType.BarrelRespawnBonus => "ult_meteor",
-                TalentEffectType.SecretAndShrineRewardPercent => "secret_chest",
-                TalentEffectType.MaxHpPercent => "titan_heart",
-                TalentEffectType.MoveSpeedPercent => "swift_boots",
-                TalentEffectType.XpGainPercent => "secret_crystal",
-                TalentEffectType.BonusActiveSlots => "slot_active",
-                TalentEffectType.BonusPassiveSlots => "slot_passive",
-                _ => "boss_shard"
-            };
-        }
-
         private static string ResolveStatTemplateKey(StatType statType)
         {
             return statType switch
@@ -729,28 +651,12 @@ namespace ProjectB.EditorScripts
                 case AchievementConditionType.HeroesReachedWave: return "hero_knight";
                 case AchievementConditionType.TotalRuns: return "swift_boots";
                 case AchievementConditionType.TalentsUnlocked:
-                case AchievementConditionType.KeystonesUnlocked: return "fallback_star";
+                case AchievementConditionType.KeyNodesUnlocked: return "fallback_star";
                 case AchievementConditionType.MetaUpgradeLevels: return "coin_stack";
                 case AchievementConditionType.DailyBonusClaims: return "coin_single";
                 case AchievementConditionType.AbilitiesUnlocked: return "tome_arsenal";
                 default: return "fallback_star";
             }
-        }
-
-        private static string ResolveMetaUpgradeTemplateKey(MetaUpgradeEffectType type)
-        {
-            return type switch
-            {
-                MetaUpgradeEffectType.HeroHP => "vitality_regen",
-                MetaUpgradeEffectType.HeroDamage => "sword",
-                MetaUpgradeEffectType.HeroSpeed => "swift_boots",
-                MetaUpgradeEffectType.MagnetRadius => "magnet",
-                MetaUpgradeEffectType.StartLevel => "wave_banner",
-                MetaUpgradeEffectType.XPBonus => "secret_crystal",
-                MetaUpgradeEffectType.AbilityDamage => "fireball",
-                MetaUpgradeEffectType.CritMultiplier => "critical_lens",
-                _ => "fallback_star"
-            };
         }
 
         private static void EnsureFolder(string assetPath)

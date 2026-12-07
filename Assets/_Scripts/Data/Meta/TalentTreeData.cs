@@ -3,6 +3,19 @@ using UnityEngine;
 
 namespace ProjectB.Data
 {
+    [System.Serializable]
+    public struct TalentBranchLabel
+    {
+        public TalentBranch branch;
+        public Vector2 position;
+
+        public TalentBranchLabel(TalentBranch branch, Vector2 position)
+        {
+            this.branch = branch;
+            this.position = position;
+        }
+    }
+
     /// <summary>
     /// Radial Constellation Talent Tree catalog (loaded from Resources/TalentTree).
     /// </summary>
@@ -15,6 +28,12 @@ namespace ProjectB.Data
         public float canvasSize = 2200f;
 
         public List<TalentNodeData> nodes = new List<TalentNodeData>();
+
+        [Tooltip("Branch title positions in canvas units (Sprint 21.6). Labels live inside the map content and scale with it.")]
+        public List<TalentBranchLabel> branchLabels = new List<TalentBranchLabel>();
+
+        [Tooltip("Star icons are full-colour pixel art: draw them untinted (white) instead of in the branch colour.")]
+        public bool coloredIcons;
 
         public TalentNodeData GetById(string id)
         {

@@ -272,7 +272,6 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void BalanceBotMetaProfile_BuildsFreshMidFullCorrectly_WithFtueDisabled()
         {
-            var metaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
             var talentTree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
             var heroCatalog = Resources.Load<HeroCatalog>(SelectedHeroService.CATALOG_RESOURCE_PATH);
 
@@ -287,26 +286,26 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(midProfile);
             Assert.IsNotNull(fullProfile);
 
-            SaveData fresh = freshProfile.BuildSaveData("ranger", metaUpgrades, talentTree, null, heroCatalog);
+            SaveData fresh = freshProfile.BuildSaveData("ranger", talentTree, null, heroCatalog);
             Assert.Greater(fresh.totalRuns, 0);
-            Assert.AreEqual(0, fresh.metaUpgradeLevels.Count);
-            Assert.AreEqual(0, fresh.unlockedTalentIds.Count);
+            Assert.AreEqual(0, fresh.talentLevels.Count);
             Assert.IsTrue(fresh.unlockedHeroIds.Contains("ranger"));
 
-            SaveData mid = midProfile.BuildSaveData("knight", metaUpgrades, talentTree, null, heroCatalog);
+            SaveData mid = midProfile.BuildSaveData("knight", talentTree, null, heroCatalog);
             Assert.Greater(mid.totalRuns, 0);
-            Assert.Greater(mid.metaUpgradeLevels.Count, 0);
-            Assert.Greater(mid.unlockedTalentIds.Count, 0);
-            Assert.Less(mid.unlockedTalentIds.Count, talentTree.nodes.Count - 1);
+            Assert.Greater(mid.talentLevels.Count, 0);
+            Assert.Less(mid.talentLevels.Count, talentTree.nodes.Count - 1, "Mid buys part of the map");
+            Assert.AreEqual(1, mid.talentLevels["abl_cap_5"], "Mid owns the Lv 5 cap star");
 
-            SaveData full = fullProfile.BuildSaveData("necromancer", metaUpgrades, talentTree, null, heroCatalog);
+            SaveData full = fullProfile.BuildSaveData("necromancer", talentTree, null, heroCatalog);
             Assert.Greater(full.totalRuns, 0);
-            Assert.AreEqual(metaUpgrades.Length, full.metaUpgradeLevels.Count);
+            Assert.AreEqual(talentTree.nodes.Count - 1, full.talentLevels.Count, "Full owns every star except Origin");
             Assert.AreEqual(3, full.bonusActiveSlots);
             Assert.AreEqual(3, full.bonusPassiveSlots);
-            foreach (var upg in metaUpgrades)
+            foreach (var node in talentTree.nodes)
             {
-                Assert.AreEqual(upg.maxLevel, full.metaUpgradeLevels[upg.id]);
+                if (node.IsOrigin) continue;
+                Assert.AreEqual(node.MaxLevel, full.talentLevels[node.id], node.id);
             }
         }
 

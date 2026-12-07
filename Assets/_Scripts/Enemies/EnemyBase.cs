@@ -1163,9 +1163,11 @@ namespace ProjectB.Enemies
             float impactScale = hasSourcePosition ? knockbackScale ?? (isAoE ? 0f : 1f) : 0f;
             EnemyTier impactTier = impactScale > 0f ? KnockbackTier : default;
             int hpDamage = AbsorbIncomingDamage(finalAmount, isCrit, wasBlocked);
+            int executedHp = 0;
             if (hpDamage > 0)
             {
                 currentHp = Mathf.Max(0, currentHp - hpDamage);
+                executedHp = TryExecute();
             }
 
             bool isBossTarget = isMiniBoss || IsBoss;
@@ -1199,7 +1201,22 @@ namespace ProjectB.Enemies
                 ApplyVisualState(1f);
             }
 
-            return finalAmount;
+            // Executed HP is credited to the hit so Damage Breakdown attributes it to the same source.
+            return finalAmount + executedHp;
+        }
+
+        /// <summary>
+        /// Constellation "Execute" (Sprint 21.6d): finishes off a surviving non-boss, non-mini-boss enemy whose HP
+        /// dropped to <c>maxHp × ExecuteThreshold</c> or lower. Elites can be executed. Returns the HP removed.
+        /// </summary>
+        private int TryExecute()
+        {
+            if (currentHp <= 0 || isMiniBoss || IsBoss || runtimeModifiers == null) return 0;
+            float threshold = runtimeModifiers.ExecuteThreshold;
+            if (threshold <= 0f || currentHp > maxHp * threshold) return 0;
+            int executed = currentHp;
+            currentHp = 0;
+            return executed;
         }
 
         protected virtual void Die()

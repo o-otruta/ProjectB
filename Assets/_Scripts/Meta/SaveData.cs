@@ -8,10 +8,6 @@ namespace ProjectB.Meta
         // --- Валюта ---
         public int coins;
 
-        // --- Мета-апгрейды (индекс → уровень прокачки) ---
-        // Ключ: string ID апгрейда (из MetaUpgradeData.id), Значение: текущий уровень
-        public SerializableDictionary<string, int> metaUpgradeLevels = new SerializableDictionary<string, int>();
-
         // --- Ачивки ---
         // Ключ: string ID ачивки, Значение: текущий прогресс (int)
         public SerializableDictionary<string, int> achievementProgress = new SerializableDictionary<string, int>();
@@ -71,21 +67,19 @@ namespace ProjectB.Meta
         public int bossShards;
         // Суммарно заработано осколков за всё время (статистика)
         public int totalBossShardsEarned;
-        // ID открытых узлов Дерева Созвездий
-        public List<string> unlockedTalentIds = new List<string>();
+        // Sprint 21.6: уровни звёзд Созвездия (ID звезды → купленный уровень; ключевые звёзды — 0 или 1)
+        public SerializableDictionary<string, int> talentLevels = new SerializableDictionary<string, int>();
 
         // --- Онбординг / FTUE ---
-        // Недостающие до самого дешёвого апгрейда монеты выданы после первого забега
+        // Недостающие до самой дешёвой круглой звезды монеты выданы после первого забега
         public bool ftueStarterCoinsGranted;
-        // Цепочка меню после первого забега пройдена: Прокачка → (Созвездия) → вкладка «Играть» → «В бой»
+        // Цепочка меню после первого забега пройдена: Созвездие → покупка звезды → вкладка «Играть»
         public bool ftueMenuFlowCompleted;
         // Подсказка «Осколок босса → Созвездия» уже показана в забеге
         public bool ftueShardHintShown;
-        // Игрок открыл вкладку Созвездий, имея Осколки (указатель на вкладку больше не нужен)
-        public bool ftueConstellationsHintDismissed;
 
         // --- Версионирование ---
-        public const int CURRENT_SAVE_VERSION = 2;
+        public const int CURRENT_SAVE_VERSION = 3;
         public int saveVersion = CURRENT_SAVE_VERSION;
     }
 }

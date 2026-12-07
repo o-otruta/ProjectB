@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9721436d72457cc48957bb9a38d55c52, type: 3}
+  m_Name: atk_boss
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.TalentNodeData
+  id: atk_boss
+  displayName: Boss Damage
+  description: 
+  nameKey: talent.atk_boss.name
+  descriptionKey: talent.atk_boss.desc
+  descriptionArgKeys: []
+  valueKey: 
+  icon: {fileID: 21300000, guid: 37f07ffa4cd77184db82ae3f147de81e, type: 3}
+  nodeType: 1
+  branch: 1
+  position: {x: -583, y: 264}
+  prerequisiteIds:
+  - atk_crit_chance
+  - atk_crit_damage
+  maxLevel: 5
+  coinBaseCost: 250
+  coinCostMultiplier: 1.3
+  shardCost: 0
+  effects:
+  - type: 3
+    value: 6
+  synergyId: 

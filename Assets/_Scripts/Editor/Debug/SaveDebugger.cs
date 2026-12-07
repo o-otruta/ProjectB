@@ -66,6 +66,44 @@ namespace ProjectB.Editor
             PlayerPrefs.Save();
             Debug.Log($"<color=yellow><b>Added 25 Boss Shards! Total: {data.bossShards}</b></color>");
         }
+
+        [MenuItem("ProjectB/Save Data/Add 5000 Coins")]
+        public static void Add5000Coins()
+        {
+            if (!TryLoadOutsidePlayMode(out SaveData data)) return;
+            data.coins += 5000;
+            Store(data);
+            Debug.Log($"<color=yellow><b>Added 5000 coins! Total: {data.coins}</b></color>");
+        }
+
+        /// <summary>Sprint 21.6: clears every bought Constellation star (no refund).</summary>
+        [MenuItem("ProjectB/Save Data/Reset Constellation")]
+        public static void ResetConstellation()
+        {
+            if (!TryLoadOutsidePlayMode(out SaveData data)) return;
+            data.talentLevels?.Clear();
+            Store(data);
+            Debug.Log("<color=yellow><b>Constellation reset (no refund).</b></color>");
+        }
+
+        private static bool TryLoadOutsidePlayMode(out SaveData data)
+        {
+            data = null;
+            if (Application.isPlaying)
+            {
+                Debug.LogWarning("[SaveDebugger] Use runtime SaveManager in Play Mode to avoid desync!");
+                return false;
+            }
+            string json = PlayerPrefs.GetString(SaveManager.SAVE_KEY, string.Empty);
+            data = string.IsNullOrEmpty(json) ? new SaveData() : JsonUtility.FromJson<SaveData>(json) ?? new SaveData();
+            return true;
+        }
+
+        private static void Store(SaveData data)
+        {
+            PlayerPrefs.SetString(SaveManager.SAVE_KEY, JsonUtility.ToJson(data));
+            PlayerPrefs.Save();
+        }
     }
 }
 #endif

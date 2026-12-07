@@ -64,7 +64,7 @@ namespace ProjectB.Data
         // --- Meta (synced from SaveData by MetaAchievementSync) ---
         TotalRuns = 26,
         TalentsUnlocked = 27,
-        KeystonesUnlocked = 28,
+        KeyNodesUnlocked = 28,
         MetaUpgradeLevels = 29,
         DailyBonusClaims = 30,
         AbilitiesUnlocked = 31

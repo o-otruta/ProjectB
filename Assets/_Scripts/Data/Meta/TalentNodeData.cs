@@ -4,28 +4,34 @@ using UnityEngine;
 
 namespace ProjectB.Data
 {
+    /// <summary>
+    /// Star kind on the Constellation map (Sprint 21.6).
+    /// <see cref="Leveled"/> — round star with levels bought with coins;
+    /// <see cref="Key"/> / <see cref="Synergy"/> — rounded-square star bought once with Boss Shards.
+    /// </summary>
     public enum TalentNodeType
     {
         Origin = 0,
-        Stat = 1,
+        Leveled = 1,
         Synergy = 2,
-        Keystone = 3,
-        Mastery = 4
+        Key = 3
     }
 
-    public enum TalentConstellation
+    /// <summary>Branch the star belongs to (colour and label on the map).</summary>
+    public enum TalentBranch
     {
         Core = 0,
-        Fury = 1,       // Offense
-        Bastion = 2,    // Defense
-        Fortune = 3,    // Fortune & Arcane
-        Mastery = 4     // Ability level cap path (Overdrive / Awakened / Mythic)
+        Attack = 1,
+        Defense = 2,
+        Loot = 3,
+        Abilities = 4,
+        Synergies = 5
     }
 
     /// <summary>
-    /// Effects granted permanently by an unlocked Constellation node. Values are additive across nodes,
-    /// except <see cref="AbilityMaxLevel"/>, where the highest unlocked value wins.
-    /// Percent effects use whole numbers (10 = +10%).
+    /// Effects granted permanently by Constellation stars. Values are per level and additive across stars
+    /// (total = value × level), except <see cref="AbilityMaxLevel"/>, where the highest bought value wins.
+    /// Percent effects use whole numbers (10 = +10%). Never reuse numbers: append new values at the end.
     /// </summary>
     public enum TalentEffectType
     {
@@ -50,8 +56,21 @@ namespace ProjectB.Data
         MoveSpeedPercent = 18,
         XpGainPercent = 19,
         GlobalDamagePercent = 20,
-        /// <summary>Raises the per-run ability level cap to this value (max across unlocked nodes, not summed).</summary>
-        AbilityMaxLevel = 21
+        /// <summary>Raises the per-run ability level cap to this value (max across bought stars, not summed).</summary>
+        AbilityMaxLevel = 21,
+        /// <summary>+N% to the critical hit multiplier (10 = +0.1×).</summary>
+        CritDamagePercent = 22,
+        MagnetPercent = 23,
+        /// <summary>Hero starts the run this many levels higher.</summary>
+        StartLevel = 24,
+        /// <summary>HP restored per second (fractional, accumulated).</summary>
+        RegenPerSecond = 25,
+        /// <summary>Non-boss enemies at or below this % of max HP die on any hit.</summary>
+        ExecuteThresholdPercent = 26,
+        /// <summary>Extra Boss Shards per mini-boss kill.</summary>
+        MiniBossBonusShards = 27,
+        /// <summary>Cards that can be banished from the level-up pool per run.</summary>
+        BanishCharges = 28
     }
 
     [Serializable]
@@ -67,6 +86,13 @@ namespace ProjectB.Data
         }
     }
 
+    public enum TalentCurrency
+    {
+        None = 0,
+        Coins = 1,
+        Shards = 2
+    }
+
     [CreateAssetMenu(fileName = "TalentNode", menuName = "ProjectB/Meta/Talent Node")]
     public class TalentNodeData : ScriptableObject
     {
@@ -77,36 +103,61 @@ namespace ProjectB.Data
         [Header("Localization")]
         public string nameKey;
         public string descriptionKey;
+        [Tooltip("Localization keys substituted into the description format as {0}, {1}… (synergy stars: the two ability names).")]
+        public List<string> descriptionArgKeys = new List<string>();
+        [Tooltip("Optional key of the per-level value format, e.g. \"+{0}% to all damage\". Empty = talent.<id>.value.")]
+        public string valueKey;
         public Sprite icon;
-        public TalentNodeType nodeType = TalentNodeType.Stat;
-        public TalentConstellation constellation = TalentConstellation.Core;
+        public TalentNodeType nodeType = TalentNodeType.Leveled;
+        public TalentBranch branch = TalentBranch.Core;
 
-        [Header("Layout (canvas units, Origin at 0,0)")]
+        [Header("Layout (canvas units, Origin at 0,0, Y up)")]
         public Vector2 position;
 
         [Header("Graph")]
-        [Tooltip("Node becomes available when ANY of these nodes is unlocked. Empty = root-adjacent (always available).")]
+        [Tooltip("Star opens when ANY of these stars has at least one level. Origin counts as bought.")]
         public List<string> prerequisiteIds = new List<string>();
 
-        [Tooltip("Extra gate: this many other stars (Origin excluded) must already be unlocked. 0 = no gate. " +
-                 "Used by end-game stars such as Mythic Ascension (Lv 50 cap).")]
-        [Min(0)] public int minUnlockedStars;
+        [Header("Levels & Cost")]
+        [Tooltip("Leveled: ≥ 2. Key / Synergy: 1.")]
+        [Min(1)] public int maxLevel = 1;
+        [Tooltip("Leveled only: coins for level 1. Price = round(base × mult^level / 5) × 5.")]
+        [Min(0)] public int coinBaseCost;
+        [Tooltip("Leveled only: price multiplier per bought level.")]
+        [Min(1f)] public float coinCostMultiplier = 1.3f;
+        [Tooltip("Key / Synergy only: Boss Shards for the single purchase.")]
+        [Min(0)] public int shardCost;
 
-        [Header("Cost")]
-        [Min(0)] public int shardCost = 1;
-        [Tooltip("Optional alternative coin price (inner ring only). 0 = shards only.")]
-        [Min(0)] public int coinCost;
-
-        [Header("Effects")]
+        [Header("Effects (per level)")]
         public List<TalentEffect> effects = new List<TalentEffect>();
 
-        [Tooltip("Reactive synergy unlocked by this node (SynergyData.id). Only for Synergy nodes.")]
+        [Tooltip("Reactive synergy unlocked by this star (SynergyData.id). Only for Synergy stars.")]
         public string synergyId;
 
-        public bool IsKeystone => nodeType == TalentNodeType.Keystone;
-        public bool IsOrigin => nodeType == TalentNodeType.Origin;
-        public bool IsMastery => nodeType == TalentNodeType.Mastery;
+        public string ValueKey => string.IsNullOrEmpty(valueKey) ? $"talent.{id}.value" : valueKey;
 
+        public bool IsOrigin => nodeType == TalentNodeType.Origin;
+        public bool IsLeveled => nodeType == TalentNodeType.Leveled;
+        /// <summary>Rounded-square star bought once with Boss Shards (Key or Synergy).</summary>
+        public bool IsKeyShaped => nodeType == TalentNodeType.Key || nodeType == TalentNodeType.Synergy;
+        public TalentCurrency Currency => IsLeveled ? TalentCurrency.Coins : (IsKeyShaped ? TalentCurrency.Shards : TalentCurrency.None);
+        public int MaxLevel => IsOrigin ? 0 : (IsLeveled ? Mathf.Max(1, maxLevel) : 1);
+
+        /// <summary>Price of the next level when <paramref name="currentLevel"/> levels are bought (-1 when maxed / Origin).</summary>
+        public int GetCostForLevel(int currentLevel)
+        {
+            if (IsOrigin || currentLevel < 0 || currentLevel >= MaxLevel) return -1;
+            if (IsKeyShaped) return Mathf.Max(0, shardCost);
+            return CoinCost(coinBaseCost, coinCostMultiplier, currentLevel);
+        }
+
+        public static int CoinCost(int baseCost, float multiplier, int level)
+        {
+            double raw = baseCost * Math.Pow(multiplier, Math.Max(0, level));
+            return (int)Math.Round(raw / 5.0, MidpointRounding.AwayFromZero) * 5;
+        }
+
+        /// <summary>Effect value of a single level.</summary>
         public float GetEffectValue(TalentEffectType type)
         {
             if (effects == null) return 0f;
@@ -117,5 +168,35 @@ namespace ProjectB.Data
             }
             return sum;
         }
+
+        /// <summary>Returns an empty string when the data is consistent, otherwise the first problem found.</summary>
+        public string Validate()
+        {
+            if (string.IsNullOrEmpty(id)) return "missing id";
+            switch (nodeType)
+            {
+                case TalentNodeType.Leveled:
+                    if (maxLevel < 2) return $"{id}: leveled star needs maxLevel >= 2";
+                    if (coinBaseCost <= 0) return $"{id}: leveled star needs a coin price";
+                    if (shardCost != 0) return $"{id}: leveled star must not cost shards";
+                    break;
+                case TalentNodeType.Key:
+                case TalentNodeType.Synergy:
+                    if (maxLevel != 1) return $"{id}: key star needs maxLevel = 1";
+                    if (shardCost <= 0) return $"{id}: key star needs a shard price";
+                    if (coinBaseCost != 0) return $"{id}: key star must not cost coins";
+                    if (nodeType == TalentNodeType.Synergy && string.IsNullOrEmpty(synergyId)) return $"{id}: synergy star needs synergyId";
+                    break;
+            }
+            return string.Empty;
+        }
+
+#if UNITY_EDITOR
+        private void OnValidate()
+        {
+            string problem = Validate();
+            if (!string.IsNullOrEmpty(problem)) Debug.LogWarning($"[TalentNodeData] {problem}", this);
+        }
+#endif
     }
 }

@@ -130,7 +130,7 @@ namespace ProjectB.Tests.EditMode
             var save = new SaveManager();
             save.AddBonusActiveSlots(3, false);
             save.AddBonusPassiveSlots(3, false);
-            var slotService = new AbilitySlotService(save, null);
+            var slotService = new AbilitySlotService(save);
             disposables.Add(slotService);
             disposables.Add(save);
 

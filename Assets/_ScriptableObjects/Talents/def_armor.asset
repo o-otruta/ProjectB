@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9721436d72457cc48957bb9a38d55c52, type: 3}
+  m_Name: def_armor
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.TalentNodeData
+  id: def_armor
+  displayName: Armor
+  description: 
+  nameKey: talent.def_armor.name
+  descriptionKey: talent.def_armor.desc
+  descriptionArgKeys: []
+  valueKey: 
+  icon: {fileID: 21300000, guid: b466a66fd8bcf844d82bc568c3ae56cf, type: 3}
+  nodeType: 1
+  branch: 2
+  position: {x: -352, y: -209}
+  prerequisiteIds:
+  - def_hp
+  maxLevel: 5
+  coinBaseCost: 150
+  coinCostMultiplier: 1.3
+  shardCost: 0
+  effects:
+  - type: 5
+    value: 3
+  synergyId: 

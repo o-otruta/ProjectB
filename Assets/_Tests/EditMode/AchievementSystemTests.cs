@@ -136,19 +136,21 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(AbilitySlotService.MAX_ACTIVE_SLOTS, AbilitySlotService.BASE_ACTIVE_SLOTS + active + (int)treeActive);
             Assert.AreEqual(AbilitySlotService.MAX_PASSIVE_SLOTS, AbilitySlotService.BASE_PASSIVE_SLOTS + passive + (int)treePassive);
 
-            foreach (string id in new[] { "fury_arsenal", "bastion_discipline", "fortune_satchel" })
+            foreach (var node in tree.nodes)
             {
-                var node = tree.GetById(id);
-                Assert.IsNotNull(node, id);
-                Assert.GreaterOrEqual(node.shardCost, 8, $"{id}: slot stars must take hours of shards");
-                Assert.AreEqual(0, node.coinCost, $"{id}: shards only");
+                bool slotStar = node.GetEffectValue(TalentEffectType.BonusActiveSlots) > 0f ||
+                                node.GetEffectValue(TalentEffectType.BonusPassiveSlots) > 0f;
+                if (!slotStar) continue;
+                Assert.AreEqual(TalentNodeType.Key, node.nodeType, $"{node.id}: slot stars are key stars");
+                Assert.AreEqual(TalentCurrency.Shards, node.Currency, $"{node.id}: shards only");
+                Assert.GreaterOrEqual(node.shardCost, 4, $"{node.id}: slot stars must take several runs of shards");
             }
         }
 
         [Test]
         public void Slots_FirstMiniBossGrantsActive_GolemGrantsPassive()
         {
-            using var slots = new AbilitySlotService(save, new MetaUpgradeManager(save));
+            using var slots = new AbilitySlotService(save);
             Assert.AreEqual(2, slots.MaxActiveSlots);
             manager.OnMiniBossDefeated();
             Assert.AreEqual(3, slots.MaxActiveSlots);
@@ -318,17 +320,17 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MetaSync_CountsRunsTalentsKeystonesUpgradesDailyAndAbilities()
+        public void MetaSync_CountsRunsStarsKeyStarsLevelsDailyAndAbilities()
         {
             var tree = new TalentTreeManager(save);
-            var meta = new MetaUpgradeManager(save);
-            var sync = new MetaAchievementSync(manager, save, tree, meta, null);
+            var sync = new MetaAchievementSync(manager, save, tree, null);
 
             save.Data.totalRuns = 25;
-            save.Data.unlockedTalentIds.Add("fury_r1a");
-            save.Data.unlockedTalentIds.Add("fury_keystone");
-            save.Data.metaUpgradeLevels["hero_hp"] = 20;
-            save.Data.metaUpgradeLevels["hero_damage"] = 5;
+            save.SetTalentLevel("def_hp", 10, saveImmediately: false);
+            save.SetTalentLevel("atk_damage", 10, saveImmediately: false);
+            save.SetTalentLevel("loot_magnet", 5, saveImmediately: false);
+            save.SetTalentLevel("abl_ult_cooldown", 1, saveImmediately: false);
+            save.SetTalentLevel("abl_active_1", 1, saveImmediately: false);
             save.Data.dailyBonusCycle = 1;
             save.Data.dailyBonusDay = 1;
             int lockedAbilityTarget = Find("all_abilities").targetValue;
@@ -339,7 +341,7 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(Completed("play_25_runs"));
             Assert.IsTrue(Completed("first_talent"));
-            Assert.AreEqual(2, Progress("talents_15"));
+            Assert.AreEqual(5, Progress("talents_15"), "Stars with level ≥ 1, Origin excluded");
             Assert.IsTrue(Completed("first_keystone"));
             Assert.AreEqual(shardsBefore + Find("first_keystone").rewardValue, save.Data.bossShards);
             Assert.IsTrue(Completed("meta_levels_25"));

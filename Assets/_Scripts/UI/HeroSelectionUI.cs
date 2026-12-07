@@ -76,7 +76,7 @@ namespace ProjectB.UI
 
         private SelectedHeroService selectedHeroService;
         private AchievementManager achievementManager;
-        private MetaUpgradeManager metaUpgradeManager;
+        private TalentTreeManager talentTree;
 
         private int currentIndex;
         private GameObject spawnedPreviewModel;
@@ -109,11 +109,11 @@ namespace ProjectB.UI
         public void Construct(
             SelectedHeroService selectedHeroService,
             AchievementManager achievementManager = null,
-            MetaUpgradeManager metaUpgradeManager = null)
+            TalentTreeManager talentTree = null)
         {
             this.selectedHeroService = selectedHeroService;
             this.achievementManager = achievementManager;
-            this.metaUpgradeManager = metaUpgradeManager;
+            this.talentTree = talentTree;
         }
 
         private void Awake()
@@ -492,8 +492,8 @@ namespace ProjectB.UI
             float passiveHpMult = hero.passiveType == HeroPassiveType.MaxHpPercent
                 ? 1f + hero.passiveValue / 100f
                 : 1f;
-            float metaHpMult = metaUpgradeManager != null
-                ? 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.HeroHP) / 100f
+            float metaHpMult = talentTree != null
+                ? 1f + talentTree.GetTotalEffect(TalentEffectType.MaxHpPercent) / 100f
                 : 1f;
             return Mathf.RoundToInt(hero.maxHp * passiveHpMult * metaHpMult);
         }
@@ -503,8 +503,8 @@ namespace ProjectB.UI
             float passiveSpeedMult = hero.passiveType == HeroPassiveType.MoveSpeedPercent
                 ? 1f + hero.passiveValue / 100f
                 : 1f;
-            float metaSpeedMult = metaUpgradeManager != null
-                ? 1f + metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.HeroSpeed) / 100f
+            float metaSpeedMult = talentTree != null
+                ? 1f + talentTree.GetTotalEffect(TalentEffectType.MoveSpeedPercent) / 100f
                 : 1f;
             return hero.moveSpeed * passiveSpeedMult * metaSpeedMult;
         }

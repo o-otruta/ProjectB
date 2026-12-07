@@ -72,7 +72,7 @@ namespace ProjectB.Tests.PlayMode
             using var saveManager = new SaveManager();
             saveManager.AddBonusActiveSlots(AbilitySlotService.MAX_ACTIVE_SLOTS - AbilitySlotService.BASE_ACTIVE_SLOTS, saveImmediately: false);
             saveManager.AddBonusPassiveSlots(AbilitySlotService.MAX_PASSIVE_SLOTS - AbilitySlotService.BASE_PASSIVE_SLOTS, saveImmediately: false);
-            using var slotService = new AbilitySlotService(saveManager, null);
+            using var slotService = new AbilitySlotService(saveManager);
             var bus = new GameEventBus();
             var runStats = new RunStatistics();
             var stats = new HeroRuntimeStats();

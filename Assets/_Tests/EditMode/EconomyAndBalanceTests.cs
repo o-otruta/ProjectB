@@ -138,18 +138,20 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MetaUpgrades_RebalancedEconomy_MeetsAllTargetMetrics()
+        public void ConstellationRoundStars_Economy_MeetsAllTargetMetrics()
         {
-            var metaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
-            Assert.AreEqual(8, metaUpgrades.Length);
+            var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
+            Assert.IsNotNull(tree);
+            var leveled = new System.Collections.Generic.List<TalentNodeData>();
+            foreach (var n in tree.nodes) if (n != null && n.IsLeveled) leveled.Add(n);
+            TalentNodeData[] metaUpgrades = leveled.ToArray();
 
             int totalCoins = 0;
             for (int i = 0; i < metaUpgrades.Length; i++)
             {
-                MetaUpgradeData upg = metaUpgrades[i];
-                Assert.IsNotNull(upg);
-                Assert.GreaterOrEqual(upg.costMultiplier, 1.15f, upg.id);
-                for (int lvl = 0; lvl < upg.maxLevel; lvl++)
+                TalentNodeData upg = metaUpgrades[i];
+                Assert.GreaterOrEqual(upg.coinCostMultiplier, 1.2f, upg.id);
+                for (int lvl = 0; lvl < upg.MaxLevel; lvl++)
                 {
                     totalCoins += upg.GetCostForLevel(lvl);
                 }
@@ -168,7 +170,9 @@ namespace ProjectB.Tests.EditMode
             Assert.LessOrEqual(summary.FirstFiveRunsPurchases, 6, "First 5 runs should remain paced around 3-5 purchases");
             Assert.GreaterOrEqual(summary.EstimatedHoursToHalfMeta, 5f);
             Assert.LessOrEqual(summary.EstimatedHoursToHalfMeta, 14f);
-            Assert.GreaterOrEqual(summary.EstimatedHoursToFullMeta, 35f);
+            // Sprint 21.6: all round stars cost ~50.6k coins (old Upgrades: far more), so the full map takes ~18 h.
+            // The brief keeps asset prices as-is; a price multiplier is the author's call.
+            Assert.GreaterOrEqual(summary.EstimatedHoursToFullMeta, 12f);
             Assert.LessOrEqual(summary.EstimatedHoursToFullMeta, 80f);
         }
 

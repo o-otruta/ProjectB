@@ -25,7 +25,16 @@ namespace ProjectB.Core
         public static string Name(CardData data) => data != null ? Resolve(data.nameKey, data.cardName) : string.Empty;
         public static string Desc(CardData data) => data != null ? Resolve(data.descriptionKey, data.description) : string.Empty;
         public static string Name(TalentNodeData data) => data != null ? Resolve(data.nameKey, data.displayName) : string.Empty;
-        public static string Desc(TalentNodeData data) => data != null ? Resolve(data.descriptionKey, data.description) : string.Empty;
+        public static string Desc(TalentNodeData data)
+        {
+            if (data == null) return string.Empty;
+            string text = Resolve(data.descriptionKey, data.description);
+            if (data.descriptionArgKeys == null || data.descriptionArgKeys.Count == 0) return text;
+            object[] args = new object[data.descriptionArgKeys.Count];
+            for (int i = 0; i < args.Length; i++) args[i] = Resolve(data.descriptionArgKeys[i], data.descriptionArgKeys[i]);
+            try { return string.Format(text, args); }
+            catch (System.FormatException) { return text; }
+        }
         public static string Title(AchievementData data) => data != null ? Resolve(data.nameKey, data.title) : string.Empty;
         public static string Desc(AchievementData data) => data != null ? Resolve(data.descriptionKey, data.description) : string.Empty;
         public static string Name(HeroData data) => data != null ? Resolve(data.nameKey, data.heroName) : string.Empty;
@@ -36,8 +45,6 @@ namespace ProjectB.Core
         public static string UltimateDesc(HeroData data) => data != null ? Resolve(data.ultimateDescriptionKey, data.ultimateDescription) : string.Empty;
         public static string Name(SynergyData data) => data != null ? Resolve(data.nameKey, data.synergyName) : string.Empty;
         public static string Desc(SynergyData data) => data != null ? Resolve(data.descriptionKey, data.description) : string.Empty;
-        public static string Name(MetaUpgradeData data) => data != null ? Resolve(data.nameKey, data.displayName) : string.Empty;
-        public static string Desc(MetaUpgradeData data) => data != null ? Resolve(data.descriptionKey, data.description) : string.Empty;
         public static string Name(BossData data) => data != null ? Resolve(data.nameKey, data.bossDisplayName) : string.Empty;
     }
 }

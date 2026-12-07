@@ -318,18 +318,17 @@ namespace ProjectB.EditorScripts
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Coin economy vs. the Constellation (Sprint 21.6): every level of every round star is a coin purchase,
+        /// key stars cost Boss Shards.
+        /// </summary>
         public static EconomySimulationSummary SimulateEconomy(
             WaveConfig config,
-            MetaUpgradeData[] metaUpgrades = null,
             TalentNodeData[] talents = null,
             DailyBonusRewardData dailyBonus = null,
             ComboConfig comboConfig = null)
         {
             if (config == null) config = LoadDefaultWaveConfig();
-            if (metaUpgrades == null || metaUpgrades.Length == 0)
-            {
-                metaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
-            }
             if (talents == null || talents.Length == 0)
             {
                 var tree = Resources.Load<TalentTreeData>("TalentTree");
@@ -347,20 +346,26 @@ namespace ProjectB.EditorScripts
             var allBuyCosts = new List<int>(128);
             int totalMetaCoins = 0;
             int totalMetaLevels = 0;
+            int totalShards = 0;
+            int innerCoins = 0;
 
-            if (metaUpgrades != null)
+            for (int i = 0; i < talents.Length; i++)
             {
-                for (int i = 0; i < metaUpgrades.Length; i++)
+                TalentNodeData node = talents[i];
+                if (node == null || node.IsOrigin) continue;
+                if (node.IsLeveled)
                 {
-                    MetaUpgradeData upg = metaUpgrades[i];
-                    if (upg == null || upg.maxLevel <= 0) continue;
-                    for (int lvl = 0; lvl < upg.maxLevel; lvl++)
+                    for (int lvl = 0; lvl < node.MaxLevel; lvl++)
                     {
-                        int cost = Mathf.Max(0, upg.GetCostForLevel(lvl));
+                        int cost = Mathf.Max(0, node.GetCostForLevel(lvl));
                         allBuyCosts.Add(cost);
                         totalMetaCoins += cost;
                         totalMetaLevels++;
                     }
+                }
+                else if (node.shardCost > 0)
+                {
+                    totalShards += node.shardCost;
                 }
             }
 
@@ -370,19 +375,6 @@ namespace ProjectB.EditorScripts
             for (int i = 0; i < halfLevels && i < allBuyCosts.Count; i++)
             {
                 halfCost += allBuyCosts[i];
-            }
-
-            int innerCoins = 0;
-            int totalShards = 0;
-            if (talents != null)
-            {
-                for (int i = 0; i < talents.Length; i++)
-                {
-                    TalentNodeData node = talents[i];
-                    if (node == null || node.IsOrigin) continue;
-                    if (node.coinCost > 0) innerCoins += node.coinCost;
-                    if (node.shardCost > 0) totalShards += node.shardCost;
-                }
             }
 
             GetDefaultXpCurveParameters(out int baseXp, out float xpExp);
@@ -573,22 +565,22 @@ namespace ProjectB.EditorScripts
         {
             if (config == null) return "WaveConfig is not assigned.";
 
-            var metaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
-            Array.Sort(metaUpgrades, (a, b) => string.CompareOrdinal(a != null ? a.id : "", b != null ? b.id : ""));
-            EconomySimulationSummary summary = SimulateEconomy(config, metaUpgrades);
+            var tree = Resources.Load<TalentTreeData>("TalentTree");
+            TalentNodeData[] talents = tree != null && tree.nodes != null ? tree.nodes.ToArray() : Array.Empty<TalentNodeData>();
+            EconomySimulationSummary summary = SimulateEconomy(config, talents);
 
             var sb = new StringBuilder(2048);
             sb.AppendLine("=== Economy & Meta Progression Simulation ===");
-            sb.AppendLine("Meta Upgrades:");
-            for (int i = 0; i < metaUpgrades.Length; i++)
+            sb.AppendLine("Round Constellation stars (coins):");
+            for (int i = 0; i < talents.Length; i++)
             {
-                MetaUpgradeData upg = metaUpgrades[i];
-                if (upg == null) continue;
+                TalentNodeData node = talents[i];
+                if (node == null || !node.IsLeveled) continue;
                 int sum = 0;
-                for (int lvl = 0; lvl < upg.maxLevel; lvl++) sum += upg.GetCostForLevel(lvl);
-                int first = upg.GetCostForLevel(0);
-                int last = upg.GetCostForLevel(Mathf.Max(0, upg.maxLevel - 1));
-                sb.AppendLine($"  - {upg.displayName,-16} ({upg.maxLevel,2} lvls): base={upg.baseCost,4} x{upg.costMultiplier:F2} | L0={first,4} .. Lmax={last,5} | Total={sum,6}");
+                for (int lvl = 0; lvl < node.MaxLevel; lvl++) sum += node.GetCostForLevel(lvl);
+                int first = node.GetCostForLevel(0);
+                int last = node.GetCostForLevel(Mathf.Max(0, node.MaxLevel - 1));
+                sb.AppendLine($"  - {node.id,-20} ({node.MaxLevel,2} lvls): base={node.coinBaseCost,4} x{node.coinCostMultiplier:F2} | L0={first,4} .. Lmax={last,5} | Total={sum,6}");
             }
 
             sb.AppendLine();

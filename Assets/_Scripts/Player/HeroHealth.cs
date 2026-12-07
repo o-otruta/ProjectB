@@ -31,6 +31,7 @@ namespace ProjectB.Player
         private float reviveInvulnerabilityTimer;
         private float postHitInvulnerabilityTimer;
         private float hitFlashTimer;
+        private float talentRegenAccumulator;
         private Renderer[] heroRenderers;
         private MaterialPropertyBlock hitFlashPropBlock;
         private HeroRuntimeStats runtimeStats;
@@ -202,7 +203,32 @@ namespace ProjectB.Player
             if (Time.deltaTime > 0f)
             {
                 TickInvulnerability(Time.deltaTime);
+                TickTalentRegen(Time.deltaTime);
             }
+        }
+
+        /// <summary>
+        /// Constellation "Regeneration" (Sprint 21.6d): <see cref="HeroRuntimeStats.TalentRegenPerSecond"/> × healing
+        /// multiplier, accumulated as fractional HP and applied in whole points. Stacks with Vitality Regen.
+        /// Idle while dead, at full HP, paused or in LevelUp (<paramref name="deltaTime"/> = 0).
+        /// </summary>
+        public void TickTalentRegen(float deltaTime)
+        {
+            float regen = runtimeStats != null ? runtimeStats.TalentRegenPerSecond : 0f;
+            if (regen <= 0f || deltaTime <= 0f || isDead) return;
+            if (currentHp >= currentMaxHp)
+            {
+                talentRegenAccumulator = 0f;
+                return;
+            }
+
+            talentRegenAccumulator += regen * runtimeStats.HealingMultiplier * deltaTime;
+            if (talentRegenAccumulator < 1f) return;
+
+            int healAmount = Mathf.FloorToInt(talentRegenAccumulator);
+            talentRegenAccumulator -= healAmount;
+            currentHp = Mathf.Min(currentHp + healAmount, currentMaxHp);
+            OnHealthChanged?.Invoke(currentHp, currentMaxHp);
         }
 
         public void TickInvulnerability(float deltaTime)

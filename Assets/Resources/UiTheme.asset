@@ -42,6 +42,11 @@ MonoBehaviour:
   overdriveTier1: {r: 1, g: 0.79607844, b: 0.19607843, a: 1}
   overdriveTier2: {r: 0.36078432, g: 0.95686275, b: 1, a: 1}
   overdriveTier3: {r: 1, g: 0.41568628, b: 0.9019608, a: 1}
+  branchAttack: {r: 1, g: 0.5411765, b: 0.29803923, a: 1}
+  branchDefense: {r: 0.30980393, g: 0.81960785, b: 0.77254903, a: 1}
+  branchLoot: {r: 0.9607843, g: 0.77254903, b: 0.25882354, a: 1}
+  branchAbilities: {r: 0.654902, g: 0.54509807, b: 0.98039216, a: 1}
+  branchSynergies: {r: 0.95686275, g: 0.44705883, b: 0.7137255, a: 1}
   primaryButton:
     face: 11
     label: 26
@@ -155,6 +160,7 @@ MonoBehaviour:
   iconMusic: {fileID: 21300000, guid: d61f8db6bd5022a4b9393406cf438310, type: 3}
   iconSound: {fileID: 21300000, guid: 3060d09181831404da05bb601f75048c, type: 3}
   iconGlobe: {fileID: 21300000, guid: e7cf5aa1b97c6ae44a70bc17fdd43ec7, type: 3}
+  iconBan: {fileID: 21300000, guid: e494418c47768c74bb66fcfd37f548dc, type: 3}
   tabUpgrades: {fileID: 21300000, guid: 8b095efb74f8d8c45bc5042f7b23a7e2, type: 3}
   tabConstellations: {fileID: 21300000, guid: 1b465fb1c469b154c849448a1585bf07, type: 3}
   tabAbilities: {fileID: 21300000, guid: b3fafe48dd0f37a43a7e719219e49851, type: 3}

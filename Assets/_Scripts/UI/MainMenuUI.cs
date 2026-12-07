@@ -20,7 +20,7 @@ namespace ProjectB.UI
     /// </summary>
     public class MainMenuUI : MonoBehaviour
     {
-        public const int TAB_UPGRADES = 0;
+        // Sprint 21.6: Upgrades merged into the Constellation — one meta screen.
         public const int TAB_CONSTELLATIONS = 1;
         public const int TAB_PLAY = 2;
         public const int TAB_ABILITIES = 3;
@@ -34,7 +34,6 @@ namespace ProjectB.UI
 
         [Header("Hub Navigation Buttons")]
         [SerializeField] private Button playButton;
-        [SerializeField] private Button upgradesButton;
         [SerializeField] private Button constellationButton;
         [SerializeField] private Button abilitiesButton;
         [SerializeField] private Button achievementsButton;
@@ -45,7 +44,6 @@ namespace ProjectB.UI
         [SerializeField] private TextMeshProUGUI coinsText;
         [SerializeField] private CurrencyLabel coinsLabel;
         [SerializeField] private CurrencyLabel shardsLabel;
-        [SerializeField] private GameObject upgradesCanBuyPill;
         [SerializeField] private BadgeUI constellationShardBadge;
         [SerializeField] private BadgeUI achievementsDotBadge;
         [SerializeField] private GameObject achievementsBadge;
@@ -53,7 +51,6 @@ namespace ProjectB.UI
         [SerializeField] private GameObject bonusBadge;
 
         [Header("Overlay Screens & Popups")]
-        [SerializeField] private MetaUpgradeUI metaUpgradeUI;
         [SerializeField] private ConstellationTreeUI constellationTreeUI;
         [SerializeField] private AbilitiesScreenUI abilitiesScreenUI;
         [SerializeField] private AchievementScreenUI achievementScreenUI;
@@ -61,7 +58,6 @@ namespace ProjectB.UI
         [SerializeField] private SettingsPopupUI settingsPopupUI;
 
         [Header("Overlay Back Buttons")]
-        [SerializeField] private Button upgradesBackButton;
         [SerializeField] private Button constellationBackButton;
         [SerializeField] private Button abilitiesBackButton;
         [SerializeField] private Button achievementsBackButton;
@@ -75,7 +71,6 @@ namespace ProjectB.UI
         private DailyBonusManager bonusManager;
         private AchievementManager achievementManager;
         private AudioManager audioManager;
-        private MetaUpgradeManager metaUpgradeManager;
         private LocalizationService localization;
         private GameInputService gameInput;
         private InputModeService inputModeService;
@@ -93,7 +88,6 @@ namespace ProjectB.UI
         public MenuFtueStep FtueStep => ftueStep;
         public FtueSpotlight FtueSpotlight => ftueSpotlight;
         public Button PlayButton => playButton;
-        public Button UpgradesButton => upgradesButton;
         public Button ConstellationButton => constellationButton;
         public Button AbilitiesButton => abilitiesButton;
         public Button AchievementsButton => achievementsButton;
@@ -107,7 +101,6 @@ namespace ProjectB.UI
             DailyBonusManager bonusManager,
             AchievementManager achievementManager = null,
             AudioManager audioManager = null,
-            MetaUpgradeManager metaUpgradeManager = null,
             LocalizationService localization = null,
             GameInputService gameInput = null,
             InputModeService inputModeService = null,
@@ -123,7 +116,6 @@ namespace ProjectB.UI
             this.bonusManager = bonusManager;
             this.achievementManager = achievementManager;
             this.audioManager = audioManager;
-            this.metaUpgradeManager = metaUpgradeManager;
             this.localization = localization;
             this.gameInput = gameInput;
             this.inputModeService = inputModeService;
@@ -146,12 +138,6 @@ namespace ProjectB.UI
             {
                 this.achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
                 this.achievementManager.OnAchievementUnlocked += HandleAchievementUnlocked;
-            }
-
-            if (this.metaUpgradeManager != null)
-            {
-                this.metaUpgradeManager.OnUpgradePurchased -= HandleMetaUpgradePurchased;
-                this.metaUpgradeManager.OnUpgradePurchased += HandleMetaUpgradePurchased;
             }
 
             if (this.talentTreeManager != null)
@@ -194,7 +180,7 @@ namespace ProjectB.UI
 
             if (BeginFtueMenuFlow())
             {
-                OpenUpgradesTab(playSound: false);
+                OpenConstellationTab(playSound: false);
                 return;
             }
 
@@ -232,7 +218,6 @@ namespace ProjectB.UI
             if (saveManager != null) saveManager.OnDataChanged -= UpdateCoinsDisplay;
             if (bonusManager != null) bonusManager.OnBonusStateChanged -= UpdateBadges;
             if (achievementManager != null) achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
-            if (metaUpgradeManager != null) metaUpgradeManager.OnUpgradePurchased -= HandleMetaUpgradePurchased;
             if (talentTreeManager != null) talentTreeManager.OnTreeChanged -= UpdateBadges;
             if (localization != null) localization.LanguageChanged -= RefreshFtueGuide;
         }
@@ -240,13 +225,11 @@ namespace ProjectB.UI
         private void WireButtons()
         {
             if (playButton != null) playButton.onClick.AddListener(StartGame);
-            if (upgradesButton != null) upgradesButton.onClick.AddListener(OnUpgradesClicked);
             if (constellationButton != null) constellationButton.onClick.AddListener(OnConstellationClicked);
             if (abilitiesButton != null) abilitiesButton.onClick.AddListener(OnAbilitiesClicked);
             if (achievementsButton != null) achievementsButton.onClick.AddListener(OnAchievementsClicked);
             if (dailyBonusButton != null) dailyBonusButton.onClick.AddListener(OnBonusClicked);
             if (settingsButton != null) settingsButton.onClick.AddListener(OnSettingsClicked);
-            if (upgradesBackButton != null) upgradesBackButton.onClick.AddListener(OnPlayClicked);
             if (constellationBackButton != null) constellationBackButton.onClick.AddListener(OnPlayClicked);
             if (abilitiesBackButton != null) abilitiesBackButton.onClick.AddListener(OnPlayClicked);
             if (achievementsBackButton != null) achievementsBackButton.onClick.AddListener(OnPlayClicked);
@@ -255,13 +238,11 @@ namespace ProjectB.UI
         private void UnwireButtons()
         {
             if (playButton != null) playButton.onClick.RemoveListener(StartGame);
-            if (upgradesButton != null) upgradesButton.onClick.RemoveListener(OnUpgradesClicked);
             if (constellationButton != null) constellationButton.onClick.RemoveListener(OnConstellationClicked);
             if (abilitiesButton != null) abilitiesButton.onClick.RemoveListener(OnAbilitiesClicked);
             if (achievementsButton != null) achievementsButton.onClick.RemoveListener(OnAchievementsClicked);
             if (dailyBonusButton != null) dailyBonusButton.onClick.RemoveListener(OnBonusClicked);
             if (settingsButton != null) settingsButton.onClick.RemoveListener(OnSettingsClicked);
-            if (upgradesBackButton != null) upgradesBackButton.onClick.RemoveListener(OnPlayClicked);
             if (constellationBackButton != null) constellationBackButton.onClick.RemoveListener(OnPlayClicked);
             if (abilitiesBackButton != null) abilitiesBackButton.onClick.RemoveListener(OnPlayClicked);
             if (achievementsBackButton != null) achievementsBackButton.onClick.RemoveListener(OnPlayClicked);
@@ -328,7 +309,6 @@ namespace ProjectB.UI
             }
 
             Add(playButton);
-            Add(upgradesButton);
             Add(constellationButton);
             Add(abilitiesButton);
             Add(achievementsButton);
@@ -357,18 +337,24 @@ namespace ProjectB.UI
             EventSystem.current?.SetSelectedGameObject(tabOrderBuffer[nextIdx].gameObject);
         }
 
+        /// <summary>
+        /// After the first run: tops coins up to the cheapest round star once and returns true when the
+        /// onboarding chain (Constellation → buy a star → Play) should start.
+        /// </summary>
         public bool BeginFtueMenuFlow()
         {
-            if (!MenuFtueFlow.IsFlowPending(saveManager) || saveManager.HasAnyMetaUpgrade()) return false;
+            if (!MenuFtueFlow.IsFlowPending(saveManager) || saveManager.HasAnyTalent()) return false;
 
-            if (metaUpgradeManager != null)
+            if (talentTreeManager != null)
             {
-                int cheapest = metaUpgradeManager.GetCheapestAvailableUpgradeCost();
+                talentTreeManager.GetCheapestLeveled(out int cheapest);
                 if (cheapest > 0) saveManager.GrantFtueStarterCoins(cheapest, saveImmediately: true);
             }
 
-            return MenuFtueFlow.ShouldBuyUpgrade(saveManager, metaUpgradeManager != null && metaUpgradeManager.CanAffordAnyUpgrade());
+            return MenuFtueFlow.ShouldBuyStar(saveManager, CanAffordFtueStar());
         }
+
+        private bool CanAffordFtueStar() => talentTreeManager != null && talentTreeManager.GetCheapestAffordableLeveled() != null;
 
         public void HandleCancelInput()
         {
@@ -404,7 +390,6 @@ namespace ProjectB.UI
         }
 
         private void HandleAchievementUnlocked(AchievementData _) => UpdateBadges();
-        private void HandleMetaUpgradePurchased(string _) => UpdateBadges();
 
         private void UpdateCoinsDisplay()
         {
@@ -421,13 +406,11 @@ namespace ProjectB.UI
         private void UpdateBadges()
         {
             int newAchievements = achievementManager != null ? achievementManager.unlockedThisRun.Count : 0;
-            int affordableStars = talentTreeManager != null ? talentTreeManager.GetAffordableWithShardsCount() : 0;
+            int affordableStars = talentTreeManager != null ? talentTreeManager.GetAffordableCount() : 0;
             bool bonusAvailable = bonusManager != null && bonusManager.IsRewardAvailable();
-            bool canBuyUpgrade = metaUpgradeManager != null && metaUpgradeManager.CanAffordAnyUpgrade();
 
             RefreshFtueGuide();
 
-            if (upgradesCanBuyPill != null) upgradesCanBuyPill.SetActive(canBuyUpgrade);
             if (constellationShardBadge != null) constellationShardBadge.SetCount(affordableStars);
             if (achievementsDotBadge != null) achievementsDotBadge.SetDot(newAchievements > 0);
             if (achievementsBadge != null) achievementsBadge.SetActive(newAchievements > 0);
@@ -445,23 +428,18 @@ namespace ProjectB.UI
                 return;
             }
 
-            bool canAfford = metaUpgradeManager != null && metaUpgradeManager.CanAffordAnyUpgrade();
-            ftueStep = MenuFtueFlow.Evaluate(saveManager, selectedTab, canAfford);
+            ftueStep = MenuFtueFlow.Evaluate(saveManager, selectedTab, CanAffordFtueStar());
 
             switch (ftueStep)
             {
-                case MenuFtueStep.OpenUpgrades:
-                    ShowFtueOnTarget(upgradesButton != null ? upgradesButton.transform as RectTransform : null,
+                case MenuFtueStep.OpenConstellation:
+                    ShowFtueOnTarget(constellationButton != null ? constellationButton.transform as RectTransform : null,
                         FtueText(LocalizationService.KEY_FTUE_UPGRADES_HINT, "Upgrade your hero!"));
                     break;
-                case MenuFtueStep.BuyUpgrade:
-                    Button buy = metaUpgradeUI != null ? metaUpgradeUI.GetCheapestAffordableBuyButton() : null;
-                    ShowFtueOnTarget(buy != null ? buy.transform as RectTransform : null,
-                        FtueText(LocalizationService.KEY_FTUE_UPGRADE_BUY_HINT, "Buy your first upgrade"));
-                    break;
-                case MenuFtueStep.OpenConstellations:
-                    ShowFtueOnTarget(constellationButton != null ? constellationButton.transform as RectTransform : null,
-                        FtueText(LocalizationService.KEY_FTUE_CONSTELLATIONS_HINT, "Spend Boss Shards on Constellation stars"));
+                case MenuFtueStep.BuyStar:
+                    Button buy = constellationTreeUI != null ? constellationTreeUI.BuyButton : null;
+                    ShowFtueOnTarget(buy != null && constellationTreeUI.IsDetailOpen ? buy.transform as RectTransform : null,
+                        FtueText(LocalizationService.KEY_FTUE_UPGRADE_BUY_HINT, "Buy your first star"));
                     break;
                 case MenuFtueStep.OpenPlayTab:
                     Button back = GetActiveOverlayBackButton();
@@ -493,7 +471,6 @@ namespace ProjectB.UI
         {
             return selectedTab switch
             {
-                TAB_UPGRADES => upgradesBackButton,
                 TAB_CONSTELLATIONS => constellationBackButton,
                 TAB_ABILITIES => abilitiesBackButton,
                 TAB_ACHIEVEMENTS => achievementsBackButton,
@@ -510,7 +487,6 @@ namespace ProjectB.UI
         {
             if (achievementScreenUI != null) achievementScreenUI.Hide();
             if (abilitiesScreenUI != null) abilitiesScreenUI.Hide();
-            if (metaUpgradeUI != null) metaUpgradeUI.Hide();
             if (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen) dailyBonusScreenUI.Hide();
             if (settingsPopupUI != null && settingsPopupUI.IsOpen) settingsPopupUI.Hide();
             if (constellationTreeUI != null) constellationTreeUI.Hide();
@@ -541,28 +517,11 @@ namespace ProjectB.UI
             FocusCurrentTab();
         }
 
-        public void OnUpgradesClicked() => OpenUpgradesTab(playSound: true);
-
-        private void OpenUpgradesTab(bool playSound)
-        {
-            if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            CloseAllPanels(showOverlayBackdrop: true);
-            SelectTab(TAB_UPGRADES);
-            if (metaUpgradeUI != null) metaUpgradeUI.Show();
-            else Debug.LogWarning("[MainMenuUI] MetaUpgradeUI reference is missing!");
-            RefreshFtueGuide();
-            FocusCurrentTab();
-        }
-
         public void OnConstellationClicked() => OpenConstellationTab(playSound: true);
 
         private void OpenConstellationTab(bool playSound)
         {
             if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            if (MenuFtueFlow.IsConstellationsHintPending(saveManager))
-            {
-                saveManager.MarkFtueConstellationsHintDismissed(saveImmediately: true);
-            }
             CloseAllPanels(showOverlayBackdrop: false);
             if (hubRoot != null) hubRoot.SetActive(false);
             if (playScreenPanel != null) playScreenPanel.SetActive(false);
@@ -571,6 +530,12 @@ namespace ProjectB.UI
             {
                 constellationTreeUI.SetMainMenu(this);
                 constellationTreeUI.Show();
+                // FTUE: open the detail panel on the cheapest round star so the pointer can land on "Buy".
+                if (MenuFtueFlow.ShouldBuyStar(saveManager, CanAffordFtueStar()))
+                {
+                    TalentNodeData first = talentTreeManager.GetCheapestAffordableLeveled();
+                    if (first != null) constellationTreeUI.FocusNode(first.id, playSound: false);
+                }
             }
             else Debug.LogWarning("[MainMenuUI] ConstellationTreeUI reference is missing!");
             RefreshFtueGuide();
@@ -685,9 +650,6 @@ namespace ProjectB.UI
                     target = playButton != null && playButton.gameObject.activeInHierarchy && playButton.interactable
                         ? playButton
                         : (heroSelectionUI != null ? heroSelectionUI.GetFirstSelectable() : null);
-                    break;
-                case TAB_UPGRADES:
-                    target = metaUpgradeUI != null ? metaUpgradeUI.GetFirstSelectable() : upgradesBackButton;
                     break;
                 case TAB_CONSTELLATIONS:
                     target = constellationTreeUI != null ? constellationTreeUI.GetFirstSelectable() : constellationBackButton;

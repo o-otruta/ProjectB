@@ -13,7 +13,7 @@ namespace ProjectB.Core
     /// <summary>
     /// Sprint 11 run-scoped bridge between combat events and meta-progression:
     /// awards Boss Shards (mini-boss / boss / shrine), applies Constellation run effects
-    /// (Boss Damage, Keystone "Collector's Greed") and feeds the new shrine/combo achievements.
+    /// (Boss Damage, Execute, mini-boss bonus shards, "Collector's Greed") and feeds the new shrine/combo achievements.
     /// </summary>
     public sealed class MetaRunRewardsHandler : IStartable, IDisposable
     {
@@ -64,6 +64,7 @@ namespace ProjectB.Core
             if (enemyRuntimeModifiers != null)
             {
                 enemyRuntimeModifiers.BossDamageTakenMultiplier = runtimeStats != null ? Mathf.Max(0.1f, runtimeStats.BossDamageMultiplier) : 1f;
+                enemyRuntimeModifiers.ExecuteThreshold = runtimeStats != null ? runtimeStats.ExecuteThresholdPercent / 100f : 0f;
             }
 
             if (eventBus == null) return;
@@ -78,6 +79,7 @@ namespace ProjectB.Core
             if (enemyRuntimeModifiers != null)
             {
                 enemyRuntimeModifiers.BossDamageTakenMultiplier = 1f;
+                enemyRuntimeModifiers.ExecuteThreshold = 0f;
             }
             if (!started || eventBus == null) return;
             eventBus.Unsubscribe<EnemyDiedEvent>(OnEnemyDied);
@@ -104,7 +106,8 @@ namespace ProjectB.Core
                 {
                     shardMult = Mathf.Max(shardMult, enemyRuntimeModifiers.MutatorMiniBossShardMultiplier);
                 }
-                GrantShards(MiniBossShards * shardMult, evt.Position);
+                int bonus = runtimeStats != null ? runtimeStats.MiniBossBonusShards : 0;
+                GrantShards((MiniBossShards + bonus) * shardMult, evt.Position);
             }
         }
 

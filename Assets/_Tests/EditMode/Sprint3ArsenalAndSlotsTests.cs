@@ -107,13 +107,19 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(isCritUpgraded);
             Assert.AreEqual(135, critDmgUpgraded);
 
-            // Permanent MetaUpgrade CritMultiplier (+0.08x/lvl) stacks onto BASE_CRIT_MULTIPLIER
+            // Constellation Crit Damage (+10% per level) stacks onto BASE_CRIT_MULTIPLIER
             using (var metaSave = new SaveManager())
             {
-                metaSave.SetMetaUpgradeLevel("crit_multiplier", 3, saveImmediately: false);
-                var metaMgr = new MetaUpgradeManager(metaSave);
-                var metaStats = new HeroRuntimeStats(metaMgr);
-                Assert.AreEqual(1.34f, metaStats.CritMultiplier, 0.001f);
+                var objs = new List<UnityEngine.Object>();
+                var critStar = ConstellationTestUtil.Leveled(objs, "crit_dmg", TalentEffectType.CritDamagePercent, 10f, maxLevel: 8);
+                var tree = ConstellationTestUtil.Tree(objs, critStar);
+                foreach (var o in objs) Track(o);
+                metaSave.SetTalentLevel("crit_dmg", 3, saveImmediately: false);
+                using var talents = new TalentTreeManager(metaSave, tree);
+                var metaStats = new HeroRuntimeStats(null, talents);
+                Assert.AreEqual(1.40f, metaStats.CritMultiplier, 0.001f);
+                metaStats.ApplyTalentBonuses(talents);
+                Assert.AreEqual(1.40f, metaStats.CritMultiplier, 0.001f, "Re-applying must not stack crit damage");
             }
 
             // Coin multiplier scales HeroEconomy.AddCoin
@@ -165,8 +171,7 @@ namespace ProjectB.Tests.EditMode
             var saveManager = new SaveManager();
             try
             {
-                var metaManager = new MetaUpgradeManager(saveManager);
-                using var slotService = new AbilitySlotService(saveManager, metaManager);
+                using var slotService = new AbilitySlotService(saveManager);
                 var achManager = new AchievementManager(saveManager);
                 var stats = new HeroRuntimeStats();
                 var bus = new GameEventBus();
@@ -289,7 +294,7 @@ namespace ProjectB.Tests.EditMode
                 var reloadedSave = new SaveManager();
                 try
                 {
-                    using var reloadedSlots = new AbilitySlotService(reloadedSave, new MetaUpgradeManager(reloadedSave));
+                    using var reloadedSlots = new AbilitySlotService(reloadedSave);
                     Assert.AreEqual(3, reloadedSlots.MaxActiveSlots);
                     Assert.AreEqual(3, reloadedSlots.MaxPassiveSlots);
                 }
@@ -483,7 +488,7 @@ namespace ProjectB.Tests.EditMode
 
             // Base is 2 passive slots; the test equips 3 passives -> grant +1 via a skill-tree provider on clean in-memory save
             using var passiveSave = new SaveManager(new InMemorySaveStorage());
-            using var passiveSlots = new AbilitySlotService(passiveSave, null);
+            using var passiveSlots = new AbilitySlotService(passiveSave);
             passiveSlots.RegisterBonusProvider(new FakeSkillTreeSlotProvider { BonusPassive = 1 });
             var heroAbilities = heroGo.AddComponent<HeroAbilities>();
             heroAbilities.Construct(stats, bus, null, health, passiveSlots);
@@ -554,7 +559,7 @@ namespace ProjectB.Tests.EditMode
             using var saveManager = new SaveManager();
             saveManager.AddBonusActiveSlots(3, false);
             saveManager.AddBonusPassiveSlots(3, false);
-            using var slotService = new AbilitySlotService(saveManager, null);
+            using var slotService = new AbilitySlotService(saveManager);
 
             var heroGo = Track(new GameObject("SynergyHero"));
             var heroAbilities = heroGo.AddComponent<HeroAbilities>();
@@ -691,11 +696,11 @@ namespace ProjectB.Tests.EditMode
                 if (openedHere) EditorSceneManager.CloseScene(scene, true);
             }
 
-            // Verify CritMultiplier meta upgrade & modifier card exist with generated icons
-            var critMeta = AssetDatabase.LoadAssetAtPath<MetaUpgradeData>("Assets/Resources/MetaUpgrades/crit_multiplier.asset");
-            Assert.IsNotNull(critMeta, "Missing crit_multiplier MetaUpgradeData");
-            Assert.AreEqual(MetaUpgradeEffectType.CritMultiplier, critMeta.effectType);
-            Assert.IsNotNull(critMeta.icon, "crit_multiplier missing generated icon");
+            // Crit damage lives in the Constellation Attack branch (Sprint 21.6); the modifier card has a generated icon.
+            var critStarAsset = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH)?.GetById("atk_crit_damage");
+            Assert.IsNotNull(critStarAsset, "Missing atk_crit_damage star");
+            Assert.Greater(critStarAsset.GetEffectValue(TalentEffectType.CritDamagePercent), 0f);
+            Assert.IsNotNull(critStarAsset.icon, "atk_crit_damage missing icon");
 
             var critLensCard = AssetDatabase.LoadAssetAtPath<AbilityCardData>("Assets/_ScriptableObjects/Cards/CriticalLensCard.asset");
             var critMultMod = AssetDatabase.LoadAssetAtPath<AbilityModifierCardData>("Assets/_ScriptableObjects/Cards/CriticalLensMod_Multiplier.asset");
@@ -710,7 +715,7 @@ namespace ProjectB.Tests.EditMode
         public void DebugCheatMenu_GrantOrUpgradeAbility_EquipsLockedAbilitiesRespectsSlotsAndLevelsUp()
         {
             using var saveManager = new SaveManager();
-            using var slotService = new AbilitySlotService(saveManager, null);
+            using var slotService = new AbilitySlotService(saveManager);
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
 
@@ -787,7 +792,7 @@ namespace ProjectB.Tests.EditMode
             }
 
             using var saveManager = new SaveManager();
-            using var slotService = new AbilitySlotService(saveManager, null);
+            using var slotService = new AbilitySlotService(saveManager);
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
 
@@ -857,7 +862,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(catalog, "Resources/CardCatalog.asset must exist");
 
             using var saveManager = new SaveManager();
-            using var slotService = new AbilitySlotService(saveManager, null);
+            using var slotService = new AbilitySlotService(saveManager);
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
 

@@ -21,6 +21,8 @@ namespace ProjectB.LevelUp
         public List<SynergyData> synergies = new List<SynergyData>(); // Синергии способностей
         private List<CardData> dynamicPool = new List<CardData>(); // Пул добавленных модификаторов
         private readonly Dictionary<CardData, int> modifierPickCounts = new Dictionary<CardData, int>();
+        private readonly HashSet<CardData> banishedCards = new HashSet<CardData>();
+        private int banishChargesRemaining;
 
         private CardCatalog cardCatalog;
         private RunRulesConfig runRulesConfig;
@@ -41,6 +43,9 @@ namespace ProjectB.LevelUp
         private int freeRerollsRemaining = 0;
 
         public int FreeRerollsRemaining => freeRerollsRemaining;
+        /// <summary>Constellation "Banish" charges left this run (Sprint 21.6d).</summary>
+        public int BanishChargesRemaining => banishChargesRemaining;
+        public bool IsBanished(CardData card) => card != null && banishedCards.Contains(card);
         public bool AutoPickAvailable => saveManager != null && saveManager.AutoPickCardsAvailable;
 
         public IReadOnlyList<CardData> ResolvedCardPool
@@ -185,6 +190,8 @@ namespace ProjectB.LevelUp
         {
             dynamicPool.Clear();
             modifierPickCounts.Clear();
+            banishedCards.Clear();
+            banishChargesRemaining = IsAttractMode || runtimeStats == null ? 0 : Mathf.Max(0, runtimeStats.BanishCharges);
             int baseFreeRerolls = runRulesConfig != null ? runRulesConfig.freeRerollsPerRun : RunRulesConfig.DEFAULT_FREE_REROLLS_PER_RUN;
             freeRerollsRemaining = Mathf.Max(0, baseFreeRerolls) + (runtimeStats != null ? runtimeStats.FreeRerollBonus : 0);
 
@@ -397,7 +404,7 @@ namespace ProjectB.LevelUp
 
         private bool IsCardEligible(CardData card, bool canAddActive, bool canAddPassive)
         {
-            if (card == null) return false;
+            if (card == null || banishedCards.Contains(card)) return false;
             switch (card)
             {
                 case AbilityCardData abilityCard:
@@ -476,6 +483,43 @@ namespace ProjectB.LevelUp
             }
 
             return selectedCards;
+        }
+
+        /// <summary>
+        /// Constellation "Banish" (Sprint 21.6d): removes <paramref name="card"/> from the pool for the rest of the run
+        /// and spends a charge. <paramref name="replacement"/> is a weighted-random eligible card that is not already in
+        /// <paramref name="currentOffer"/>. Refused (no charge spent) when there are no charges or no replacement.
+        /// Auto-pick and BalanceBot never call this.
+        /// </summary>
+        public bool TryBanish(CardData card, IReadOnlyList<CardData> currentOffer, out CardData replacement)
+        {
+            replacement = null;
+            if (card == null || banishChargesRemaining <= 0 || banishedCards.Contains(card)) return false;
+
+            List<CardData> candidates = BuildValidPool();
+            for (int i = candidates.Count - 1; i >= 0; i--)
+            {
+                CardData candidate = candidates[i];
+                if (candidate == card || ContainsCard(currentOffer, candidate)) candidates.RemoveAt(i);
+            }
+            if (candidates.Count == 0) return false;
+
+            replacement = GetWeightedRandomCard(candidates);
+            if (replacement == null) return false;
+
+            banishedCards.Add(card);
+            banishChargesRemaining--;
+            return true;
+        }
+
+        private static bool ContainsCard(IReadOnlyList<CardData> cards, CardData card)
+        {
+            if (cards == null) return false;
+            for (int i = 0; i < cards.Count; i++)
+            {
+                if (cards[i] == card) return true;
+            }
+            return false;
         }
 
         private List<CardData> HandleRerollRequested(List<CardData> currentOffered, bool usedFreeReroll)

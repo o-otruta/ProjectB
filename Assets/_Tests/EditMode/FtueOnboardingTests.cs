@@ -25,7 +25,7 @@ namespace ProjectB.Tests.EditMode
     /// <summary>
     /// Sprint 12.2: First-Time User Experience (FTUE) — LocalizationService minimal EN fallbacks,
     /// lighter first-run waves 1–2 (no elites/events), GameplayFtueUI (move, first LevelUp, first ready ultimate),
-    /// MainMenuUI Upgrades tab hint using dynamic MetaUpgradeData costs, and scene wiring hygiene.
+    /// MainMenuUI Constellation hint using the cheapest round star (Sprint 21.6), and scene wiring hygiene.
     /// </summary>
     public class FtueOnboardingTests
     {
@@ -445,25 +445,20 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MainMenuUI_FtueMenuFlow_GrantsStarterCoins_ThenPointsUpgrades_Constellations_Play_AndStart()
+        public void MainMenuUI_FtueMenuFlow_GrantsStarterCoins_ThenPointsConstellation_BuyStar_Play_AndStart()
         {
             SaveManager sm = CreateSaveManager();
-            var upgradeManager = new MetaUpgradeManager(sm);
+            var objs = new List<UnityEngine.Object>();
+            var cheap = ConstellationTestUtil.Leveled(objs, "cheap", TalentEffectType.MaxHpPercent, 8f, maxLevel: 10, coinBase: 80);
+            var pricey = ConstellationTestUtil.Leveled(objs, "pricey", TalentEffectType.GlobalDamagePercent, 5f, maxLevel: 10, coinBase: 100);
+            var tree = ConstellationTestUtil.Tree(objs, cheap, pricey);
+            foreach (var o in objs) Track(o);
+            var talents = new TalentTreeManager(sm, tree);
             var bonusManager = new DailyBonusManager(sm);
             var loc = new LocalizationService();
 
-            int cheapestCost = upgradeManager.GetCheapestAvailableUpgradeCost();
-            Assert.Greater(cheapestCost, 0, "MetaUpgrades in Resources must have positive upgrade costs");
-            string cheapestId = null;
-            foreach (MetaUpgradeData data in upgradeManager.GetAllUpgrades())
-            {
-                if (data != null && upgradeManager.GetUpgradeCost(data.id) == cheapestCost)
-                {
-                    cheapestId = data.id;
-                    break;
-                }
-            }
-            Assert.IsNotNull(cheapestId);
+            talents.GetCheapestLeveled(out int cheapestCost);
+            Assert.AreEqual(80, cheapestCost);
 
             var menuGo = Track(new GameObject("Menu", typeof(RectTransform), typeof(MainMenuUI)));
             var glow = new GameObject("FtueGlow", typeof(RectTransform));
@@ -472,12 +467,6 @@ namespace ProjectB.Tests.EditMode
             hintRoot.transform.SetParent(menuGo.transform, false);
             var hintTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             hintTxt.transform.SetParent(hintRoot.transform, false);
-
-            var upgBtnGo = Track(new GameObject("UpgradesBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
-            upgBtnGo.transform.SetParent(menuGo.transform, false);
-            var canBuyPill = new GameObject("CanBuyPill", typeof(RectTransform));
-            canBuyPill.transform.SetParent(upgBtnGo.transform, false);
-            var upgBtn = upgBtnGo.GetComponent<Button>();
 
             var constBtnGo = Track(new GameObject("ConstellationBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
             constBtnGo.transform.SetParent(menuGo.transform, false);
@@ -494,21 +483,19 @@ namespace ProjectB.Tests.EditMode
             playBtnGo.transform.SetParent(menuGo.transform, false);
             var playBtn = playBtnGo.GetComponent<Button>();
 
-            var upgBackGo = Track(new GameObject("UpgradesBackBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
-            upgBackGo.transform.SetParent(menuGo.transform, false);
-            var upgBack = upgBackGo.GetComponent<Button>();
+            var constBackGo = Track(new GameObject("ConstellationBackBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
+            constBackGo.transform.SetParent(menuGo.transform, false);
+            var constBack = constBackGo.GetComponent<Button>();
 
             var menu = menuGo.GetComponent<MainMenuUI>();
-            SetPrivate(menu, "upgradesButton", upgBtn);
-            SetPrivate(menu, "upgradesCanBuyPill", canBuyPill);
             SetPrivate(menu, "constellationButton", constBtn);
             SetPrivate(menu, "constellationShardBadge", constBadge);
             SetPrivate(menu, "playButton", playBtn);
-            SetPrivate(menu, "upgradesBackButton", upgBack);
+            SetPrivate(menu, "constellationBackButton", constBack);
             SetPrivate(menu, "ftueUpgradesGlow", glow);
             SetPrivate(menu, "ftueUpgradesHintRoot", hintRoot);
             SetPrivate(menu, "ftueUpgradesHintText", hintTxt);
-            menu.Construct(sm, bonusManager, null, null, upgradeManager, loc);
+            menu.Construct(sm, bonusManager, null, null, loc, talentTreeManager: talents);
 
             // Before the first run: no onboarding, no free coins.
             Assert.IsFalse(menu.BeginFtueMenuFlow());
@@ -518,7 +505,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(glow.activeSelf);
             Assert.IsFalse(hintRoot.activeSelf);
 
-            // First death with too few coins -> topped up exactly to the cheapest upgrade, only once.
+            // First death with too few coins -> topped up exactly to the cheapest round star, only once.
             sm.RecordRunResult(new RunResult { waveReached = 3, coinsEarned = 10 });
             Assert.IsTrue(menu.BeginFtueMenuFlow());
             Assert.AreEqual(cheapestCost, sm.Data.coins);
@@ -526,34 +513,27 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(menu.BeginFtueMenuFlow());
             Assert.AreEqual(cheapestCost, sm.Data.coins, "Starter coins are granted only once");
 
-            // Step 1: pointer on Upgrades Hub button.
+            // Step 1: pointer on the single Constellation hub button; its badge counts affordable stars.
             menu.OnPlayClicked();
-            Assert.AreEqual(MenuFtueStep.OpenUpgrades, menu.FtueStep);
-            Assert.AreSame(upgBtn.transform, menu.FtueSpotlight.Target);
+            Assert.AreEqual(MenuFtueStep.OpenConstellation, menu.FtueStep);
+            Assert.AreSame(constBtn.transform, menu.FtueSpotlight.Target);
             Assert.IsTrue(hintRoot.activeSelf);
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT), hintTxt.text);
+            Assert.AreEqual(1, talents.GetAffordableCount());
 
-            // Step 2: inside Upgrades overlay, pointer moves to buy button.
-            menu.OnUpgradesClicked();
-            Assert.AreEqual(MenuFtueStep.BuyUpgrade, menu.FtueStep);
-
-            // Purchase while on Upgrades overlay -> points to Back button (never a hidden Hub button).
-            Assert.IsTrue(upgradeManager.TryBuyUpgrade(cheapestId));
-            Assert.AreEqual(MenuFtueStep.OpenPlayTab, menu.FtueStep);
-            Assert.AreSame(upgBack.transform, menu.FtueSpotlight.Target);
-
-            // Return to Hub; owning Boss Shards inserts the Constellations step on Hub.
-            menu.OnPlayClicked();
-            sm.AddBossShards(1, saveImmediately: false);
-            Assert.AreEqual(MenuFtueStep.OpenConstellations, menu.FtueStep);
-            Assert.AreSame(constBtn.transform, menu.FtueSpotlight.Target);
-            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONSTELLATIONS_HINT), hintTxt.text);
+            // Step 2: inside the map the step is "buy the cheapest star".
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("ConstellationTreeUI reference is missing"));
             menu.OnConstellationClicked();
-            Assert.IsTrue(sm.Data.ftueConstellationsHintDismissed);
+            Assert.AreEqual(MenuFtueStep.BuyStar, menu.FtueStep);
 
-            // Back on Hub -> pointer on PLAY; starting the run completes the chain.
+            // Purchase while on the map -> points to Back (never a hidden hub button).
+            Assert.AreEqual(TalentUnlockResult.Success, talents.TryBuy("cheap"));
+            Assert.AreEqual(MenuFtueStep.OpenPlayTab, menu.FtueStep);
+            Assert.AreSame(constBack.transform, menu.FtueSpotlight.Target);
+
+            // Back on Hub -> pointer on PLAY; starting the run completes the chain. Shards add no extra step.
             menu.OnPlayClicked();
+            sm.AddBossShards(1, saveImmediately: false);
             Assert.AreEqual(MenuFtueStep.PressStart, menu.FtueStep);
             Assert.AreSame(playBtn.transform, menu.FtueSpotlight.Target);
             sm.MarkFtueMenuFlowCompleted(saveImmediately: false);
@@ -561,30 +541,34 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(MenuFtueStep.None, menu.FtueStep);
             Assert.IsFalse(glow.activeSelf);
             Assert.IsFalse(hintRoot.activeSelf);
+            talents.Dispose();
         }
 
         [Test]
-        public void MenuFtueFlow_FirstShardLater_PointsConstellationsOnce_AndSkipsBuyStepWhenUpgradesOwned()
+        public void MenuFtueFlow_ShardsAloneAddNoStep_AndBuyStepIsSkippedWhenAStarIsOwned()
         {
             SaveManager sm = CreateSaveManager();
             sm.RecordRunResult(new RunResult { waveReached = 3 });
             sm.Data.ftueMenuFlowCompleted = true;
 
-            Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(sm, MainMenuUI.TAB_PLAY, canAffordAnyUpgrade: true));
-
+            Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(sm, MainMenuUI.TAB_PLAY, canAffordStar: true));
             sm.AddBossShards(1, saveImmediately: false);
-            Assert.AreEqual(MenuFtueStep.OpenConstellations, MenuFtueFlow.Evaluate(sm, MainMenuUI.TAB_PLAY, true));
-            Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(sm, MainMenuUI.TAB_CONSTELLATIONS, true));
-            sm.MarkFtueConstellationsHintDismissed(saveImmediately: false);
             Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(sm, MainMenuUI.TAB_PLAY, true));
 
-            // A pending chain with an upgrade already bought skips the buy step.
+            // A pending chain with a star already bought skips the buy step.
             SaveManager sm2 = CreateSaveManager();
             sm2.ReplaceDataInMemory(new SaveData { totalRuns = 1 }, saveToActiveStorage: false);
-            sm2.SetMetaUpgradeLevel("hero_hp", 1, saveImmediately: false);
-            Assert.AreEqual(MenuFtueStep.OpenPlayTab, MenuFtueFlow.Evaluate(sm2, MainMenuUI.TAB_UPGRADES, true));
+            sm2.SetTalentLevel("def_hp", 1, saveImmediately: false);
+            Assert.AreEqual(MenuFtueStep.OpenPlayTab, MenuFtueFlow.Evaluate(sm2, MainMenuUI.TAB_CONSTELLATIONS, true));
             Assert.AreEqual(MenuFtueStep.PressStart, MenuFtueFlow.Evaluate(sm2, MainMenuUI.TAB_PLAY, true));
             Assert.AreEqual(0, sm2.GrantFtueStarterCoins(0, saveImmediately: false));
+
+            // Without a bought star: hub -> Constellation, map -> Buy.
+            SaveManager sm3 = CreateSaveManager();
+            sm3.ReplaceDataInMemory(new SaveData { totalRuns = 1 }, saveToActiveStorage: false);
+            Assert.AreEqual(MenuFtueStep.OpenConstellation, MenuFtueFlow.Evaluate(sm3, MainMenuUI.TAB_PLAY, true));
+            Assert.AreEqual(MenuFtueStep.BuyStar, MenuFtueFlow.Evaluate(sm3, MainMenuUI.TAB_CONSTELLATIONS, true));
+            Assert.AreEqual(MenuFtueStep.PressStart, MenuFtueFlow.Evaluate(sm3, MainMenuUI.TAB_PLAY, false), "Cannot afford -> straight to START");
         }
 
         [Test]

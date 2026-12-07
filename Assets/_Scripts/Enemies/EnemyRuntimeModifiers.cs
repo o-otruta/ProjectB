@@ -16,6 +16,7 @@ namespace ProjectB.Enemies
         private float mutatorXpMultiplier = 1f;
         private float mutatorCoinMultiplier = 1f;
         private int mutatorMiniBossShardMultiplier = 1;
+        private float executeThreshold;
 
         public float EventSpeedMultiplier
         {
@@ -27,6 +28,16 @@ namespace ProjectB.Enemies
         {
             get => bossDamageTakenMultiplier;
             set => bossDamageTakenMultiplier = Mathf.Max(0.1f, value);
+        }
+
+        /// <summary>
+        /// Constellation "Execute" (Sprint 21.6d): fraction of max HP (0..0.5) at or below which a surviving
+        /// non-boss, non-mini-boss enemy is finished off by the hit. 0 disables it.
+        /// </summary>
+        public float ExecuteThreshold
+        {
+            get => executeThreshold;
+            set => executeThreshold = Mathf.Clamp(value, 0f, 0.5f);
         }
 
         public float MutatorEnemyHpMultiplier
@@ -79,6 +90,7 @@ namespace ProjectB.Enemies
         {
             eventSpeedMultiplier = 1f;
             bossDamageTakenMultiplier = 1f;
+            executeThreshold = 0f;
             ResetMutatorModifiers();
         }
     }

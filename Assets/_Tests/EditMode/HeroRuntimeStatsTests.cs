@@ -34,30 +34,29 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void GlobalDamage_StacksMultiplicativelyWithMetaUpgrades()
+        public void GlobalDamage_StacksMultiplicativelyWithConstellationDamage()
         {
             var saveManager = new SaveManager();
+            TalentTreeManager talents = null;
             try
             {
-                // hero_damage: +7%/lvl -> lvl 10 = +70% (1.7x)
-                // ability_damage: +7%/lvl -> lvl 5 = +35% (1.35x)
-                saveManager.SetMetaUpgradeLevel("hero_damage", 10, saveImmediately: false);
-                saveManager.SetMetaUpgradeLevel("ability_damage", 5, saveImmediately: false);
+                // atk_damage: +5%/lvl -> lvl 10 = +50% (1.5x) for weapon and abilities alike
+                saveManager.SetTalentLevel("atk_damage", 10, saveImmediately: false);
+                talents = new TalentTreeManager(saveManager);
+                var stats = new HeroRuntimeStats(null, talents);
 
-                var meta = new MetaUpgradeManager(saveManager);
-                var stats = new HeroRuntimeStats(meta);
-
-                Assert.AreEqual(1.7f, stats.WeaponDamageMultiplier, 0.001f);
-                Assert.AreEqual(1.35f, stats.AbilityDamageMultiplier, 0.001f);
+                Assert.AreEqual(1.5f, stats.WeaponDamageMultiplier, 0.001f);
+                Assert.AreEqual(1.5f, stats.AbilityDamageMultiplier, 0.001f);
 
                 stats.AddGlobalDamagePercent(10f);
 
-                // 1.7 * 1.1 = 1.87, 1.35 * 1.1 = 1.485
-                Assert.AreEqual(1.87f, stats.WeaponDamageMultiplier, 0.001f);
-                Assert.AreEqual(1.485f, stats.AbilityDamageMultiplier, 0.001f);
+                // 1.5 * 1.1 = 1.65
+                Assert.AreEqual(1.65f, stats.WeaponDamageMultiplier, 0.001f);
+                Assert.AreEqual(1.65f, stats.AbilityDamageMultiplier, 0.001f);
             }
             finally
             {
+                talents?.Dispose();
                 saveManager.Dispose();
             }
         }
@@ -99,7 +98,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void KnightPassive_StacksMultiplicativelyWithMetaHpUpgrade()
+        public void KnightPassive_StacksMultiplicativelyWithConstellationHp()
         {
             var saveManager = new SaveManager();
             var knight = ScriptableObject.CreateInstance<HeroData>();
@@ -108,12 +107,13 @@ namespace ProjectB.Tests.EditMode
             knight.passiveType = HeroPassiveType.MaxHpPercent;
             knight.passiveValue = 100f; // +100% Max HP
 
+            TalentTreeManager talents = null;
             try
             {
-                // hero_hp: +8%/lvl -> lvl 5 = +40% (1.4x)
-                saveManager.SetMetaUpgradeLevel("hero_hp", 5, saveImmediately: false);
-                var meta = new MetaUpgradeManager(saveManager);
-                var stats = new HeroRuntimeStats(meta);
+                // def_hp: +8%/lvl -> lvl 5 = +40% (1.4x)
+                saveManager.SetTalentLevel("def_hp", 5, saveImmediately: false);
+                talents = new TalentTreeManager(saveManager);
+                var stats = new HeroRuntimeStats(null, talents);
                 stats.ApplyHeroPassive(knight, notify: false);
 
                 // 100 * 2.0 (Knight passive) * 1.4 (Meta HP) = 280
@@ -125,6 +125,7 @@ namespace ProjectB.Tests.EditMode
             finally
             {
                 Object.DestroyImmediate(knight);
+                talents?.Dispose();
                 saveManager.Dispose();
             }
         }

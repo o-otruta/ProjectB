@@ -181,7 +181,8 @@ namespace ProjectB.Tests.EditMode
             {
                 var node = AssetDatabase.LoadAssetAtPath<TalentNodeData>(AssetDatabase.GUIDToAssetPath(guid));
                 AssertKeyPresent(node.nameKey, $"TalentNodeData:{node.name}");
-                AssertKeyPresent(node.descriptionKey, $"TalentNodeData:{node.name}");
+                // Start has no description key: the screen shows ui.constellation.origin_desc for it.
+                if (!node.IsOrigin) AssertKeyPresent(node.descriptionKey, $"TalentNodeData:{node.name}");
             }
 
             foreach (string guid in AssetDatabase.FindAssets("t:AchievementData"))
@@ -210,12 +211,6 @@ namespace ProjectB.Tests.EditMode
                 AssertKeyPresent(syn.descriptionKey, $"SynergyData:{syn.name}");
             }
 
-            foreach (string guid in AssetDatabase.FindAssets("t:MetaUpgradeData"))
-            {
-                var upg = AssetDatabase.LoadAssetAtPath<MetaUpgradeData>(AssetDatabase.GUIDToAssetPath(guid));
-                AssertKeyPresent(upg.nameKey, $"MetaUpgradeData:{upg.name}");
-                AssertKeyPresent(upg.descriptionKey, $"MetaUpgradeData:{upg.name}");
-            }
 
             foreach (string guid in AssetDatabase.FindAssets("t:BossData"))
             {

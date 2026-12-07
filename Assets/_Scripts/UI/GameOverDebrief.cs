@@ -85,10 +85,11 @@ namespace ProjectB.UI
             SetText(nearMiss, firstRun ? null : GameOverUI.GetNearMissText(Loc.Name(boss), remaining, wave, record));
         }
 
-        public void SetGoal(MetaUpgradeManager upgrades, int coins)
+        /// <summary>Goal line: the cheapest open round star of the Constellation (Sprint 21.6).</summary>
+        public void SetGoal(TalentTreeManager talentTree, int coins)
         {
             int cost = -1;
-            MetaUpgradeData upgrade = upgrades?.GetCheapestAvailableUpgrade(out cost);
+            TalentNodeData upgrade = talentTree?.GetCheapestLeveled(out cost);
             bool showProgress = upgrade != null && coins < cost;
             SetText(goal, upgrade == null ? null : showProgress
                 ? Loc.Format("ui.gameover.goal_coins", cost - coins, Loc.Name(upgrade))

@@ -13,18 +13,20 @@ MonoBehaviour:
   m_Name: origin
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.TalentNodeData
   id: origin
-  displayName: Constellation Core
-  description: The heart of your star map. Every constellation grows outward from
-    here. Defeat mini-bosses (+1), bosses (+5) and clear Shrines (+2) to earn Boss
-    Shards.
+  displayName: Start
+  description: 
   nameKey: talent.origin.name
-  descriptionKey: talent.origin.desc
-  icon: {fileID: 21300000, guid: 6cff62eccbc483a4e9853daa6276fca6, type: 3}
+  descriptionKey: 
+  descriptionArgKeys: []
+  valueKey: 
+  icon: {fileID: 21300000, guid: f61cceda9029395419de42ef321718f5, type: 3}
   nodeType: 0
-  constellation: 0
+  branch: 0
   position: {x: 0, y: 0}
   prerequisiteIds: []
+  maxLevel: 1
+  coinBaseCost: 0
+  coinCostMultiplier: 1
   shardCost: 0
-  coinCost: 0
   effects: []
   synergyId: 

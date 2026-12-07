@@ -64,6 +64,12 @@ namespace ProjectB.LevelUp
 
         private int freeRerollsAvailable;
         private bool hasRerolledThisLevelUp;
+
+        // Sprint 21.6d: Constellation "Banish" — built once at runtime, one small Danger button per card + counter.
+        private const float BANISH_BUTTON_SIZE = 72f;
+        private const float BANISH_ICON_SIZE = 40f;
+        private ThemedButton[] banishButtons;
+        private TMP_Text banishCounterText;
         private bool isAnimatingCards;
         private float animationElapsed;
         private float inputUnlockTime;
@@ -83,6 +89,12 @@ namespace ProjectB.LevelUp
             return cardSlots != null && index >= 0 && index < cardSlots.Length ? cardSlots[index] : null;
         }
         public int FreeRerollsAvailable => freeRerollsAvailable;
+        public int BanishChargesAvailable => pickLimitSource != null ? pickLimitSource.BanishChargesRemaining : 0;
+        public bool IsBanishVisible => banishCounterText != null && banishCounterText.gameObject.activeSelf;
+        public string BanishCounterLabel => banishCounterText != null ? banishCounterText.text : string.Empty;
+        public Button GetBanishButton(int index) =>
+            banishButtons != null && index >= 0 && index < banishButtons.Length && banishButtons[index] != null
+                ? banishButtons[index].Button : null;
         public bool HasRerolledCurrentOffer => hasRerolledThisLevelUp;
         public bool CanFreeReroll =>
             IsActive
@@ -260,6 +272,7 @@ namespace ProjectB.LevelUp
 
             if (selectionPanel != null)
                 selectionPanel.SetActive(true);
+            RefreshBanish();
 
             if (panelGroup != null)
             {
@@ -779,6 +792,7 @@ namespace ProjectB.LevelUp
             {
                 currentCards = rerolled;
                 RefreshSlots();
+                RefreshBanish();
                 StartBounceAnimation();
                 ArmInputLock();
                 PublishOfferShown(isReroll: true);
@@ -821,6 +835,7 @@ namespace ProjectB.LevelUp
             currentCards = null;
             freeRerollsAvailable = 0;
             hasRerolledThisLevelUp = false;
+            RefreshBanish();
 
             OnCardChosen?.Invoke();
 
@@ -835,6 +850,132 @@ namespace ProjectB.LevelUp
 
             Hide();
             callback.Invoke(card);
+        }
+
+        /// <summary>Banish the card in <paramref name="slotIndex"/>: it leaves the run pool and a fresh card takes its slot.</summary>
+        public bool TryBanishSlot(int slotIndex)
+        {
+            if (IsAbilityCardOpen || IsInputLocked || !IsActive || onCardSelectedCallback == null || pickLimitSource == null) return false;
+            if (currentCards == null || slotIndex < 0 || slotIndex >= currentCards.Count) return false;
+            if (adManager != null && adManager.IsShowingAd) return false;
+
+            if (!pickLimitSource.TryBanish(currentCards[slotIndex], currentCards, out CardData replacement)) return false;
+
+            audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
+            currentCards[slotIndex] = replacement;
+            RefreshSlots();
+            RefreshBanish();
+            PublishOfferShown(isReroll: true);
+
+            CardUI slot = GetCardSlot(slotIndex);
+            if (slot != null && Application.isPlaying)
+            {
+                UiTween.Scale(slot.transform, Vector3.one * 0.85f, Vector3.one, UiTheme.Current.durationNormal, 0f, UiEase.OutBack);
+            }
+            // Keep keyboard / gamepad focus on the same card when the banish button disappears.
+            if (BanishChargesAvailable <= 0 && slot != null && slot.CardButton != null)
+            {
+                UiFocusHelper.SetFirstSelected(slot.CardButton, inputModeService);
+            }
+            return true;
+        }
+
+        private void EnsureBanishUi()
+        {
+            if (banishButtons != null || cardSlots == null) return;
+            UiTheme theme = UiTheme.Current;
+            banishButtons = new ThemedButton[cardSlots.Length];
+            for (int i = 0; i < cardSlots.Length; i++)
+            {
+                CardUI slot = cardSlots[i];
+                if (slot == null) continue;
+                banishButtons[i] = CreateBanishButton(slot.transform, i, theme);
+            }
+
+            Transform counterParent = cardSlots.Length > 0 && cardSlots[0] != null ? cardSlots[0].transform.parent : null;
+            if (counterParent == null) return;
+            var counterGo = new GameObject("BanishCounter", typeof(RectTransform));
+            counterGo.layer = counterParent.gameObject.layer;
+            var rt = (RectTransform)counterGo.transform;
+            rt.SetParent(counterParent, false);
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 6f);
+            rt.sizeDelta = new Vector2(0f, 44f);
+            if (counterGo.AddComponent<LayoutElement>() is LayoutElement le) le.ignoreLayout = true;
+            var text = counterGo.AddComponent<TextMeshProUGUI>();
+            text.alignment = TextAlignmentOptions.Center;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.raycastTarget = false;
+            text.richText = true;
+            text.spriteAsset = theme != null ? theme.iconSpriteAsset : null;
+            counterGo.AddComponent<ThemedText>().Configure(UiTextStyle.Caption);
+            banishCounterText = text;
+            counterGo.SetActive(false);
+        }
+
+        private ThemedButton CreateBanishButton(Transform parent, int slotIndex, UiTheme theme)
+        {
+            var go = new GameObject("BanishButton", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            go.layer = parent.gameObject.layer;
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(-14f, -14f);
+            rt.sizeDelta = new Vector2(BANISH_BUTTON_SIZE, BANISH_BUTTON_SIZE);
+            go.GetComponent<LayoutElement>().ignoreLayout = true;
+            var face = go.GetComponent<Image>();
+            var button = go.GetComponent<Button>();
+            button.targetGraphic = face;
+            button.onClick.AddListener(() => TryBanishSlot(slotIndex));
+
+            var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconGo.layer = go.layer;
+            var iconRt = (RectTransform)iconGo.transform;
+            iconRt.SetParent(rt, false);
+            iconRt.anchorMin = iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRt.anchoredPosition = new Vector2(0f, 3f);
+            iconRt.sizeDelta = new Vector2(BANISH_ICON_SIZE, BANISH_ICON_SIZE);
+            var icon = iconGo.GetComponent<Image>();
+            icon.sprite = theme != null ? theme.iconBan : null;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+
+            var themed = go.AddComponent<ThemedButton>();
+            themed.SetStyle(ButtonStyle.Danger);
+            themed.SetIcon(icon);
+            themed.BindInputMode(inputModeService);
+            go.SetActive(false);
+            return themed;
+        }
+
+        private void RefreshBanish()
+        {
+            int charges = BanishChargesAvailable;
+            bool show = charges > 0 && IsActive && onCardSelectedCallback != null && currentCards != null;
+            if (!show && banishButtons == null) return;
+            EnsureBanishUi();
+            if (banishButtons == null) return;
+
+            int count = currentCards != null ? currentCards.Count : 0;
+            for (int i = 0; i < banishButtons.Length; i++)
+            {
+                ThemedButton b = banishButtons[i];
+                if (b == null) continue;
+                bool slotVisible = show && i < count && cardSlots[i] != null && cardSlots[i].gameObject.activeSelf;
+                if (b.gameObject.activeSelf != slotVisible) b.gameObject.SetActive(slotVisible);
+                if (slotVisible) b.transform.SetAsLastSibling();
+            }
+
+            if (banishCounterText == null) return;
+            banishCounterText.gameObject.SetActive(show);
+            if (show)
+            {
+                banishCounterText.color = UiTheme.Current.textSecondary;
+                banishCounterText.text = Loc.Format("ui.levelup.banish_counter", charges);
+            }
         }
 
         /// <summary>Chosen card "punches", the others fade (Sprint 13.4).</summary>

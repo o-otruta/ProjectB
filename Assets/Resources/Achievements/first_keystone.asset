@@ -13,8 +13,8 @@ MonoBehaviour:
   m_Name: first_keystone
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: first_keystone
-  title: Keystone
-  description: Unlock a Keystone star
+  title: First Key Star
+  description: Buy a key star with Boss Shards
   category: 6
   sortOrder: 2
   nameKey: ach.first_keystone.title

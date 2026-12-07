@@ -219,11 +219,10 @@ namespace ProjectB.EditorScripts
                 if (useFullProfile)
                 {
                     var fullProfile = AssetDatabase.LoadAssetAtPath<BalanceBotMetaProfile>(BalanceBotEditorStartup.FULL_PROFILE_PATH);
-                    var metaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
                     var talentTree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
                     var heroCatalog = Resources.Load<HeroCatalog>(SelectedHeroService.CATALOG_RESOURCE_PATH);
                     profileData = fullProfile != null
-                        ? fullProfile.BuildSaveData("knight", metaUpgrades, talentTree, null, heroCatalog)
+                        ? fullProfile.BuildSaveData("knight", talentTree, null, heroCatalog)
                         : new SaveData();
                     profileData.bonusActiveSlots = Mathf.Max(profileData.bonusActiveSlots, 1);
                     profileData.bonusPassiveSlots = Mathf.Max(profileData.bonusPassiveSlots, 1);

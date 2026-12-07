@@ -92,7 +92,7 @@ namespace ProjectB.Tests.EditMode
 
             using var save = new SaveManager();
             using var treeWithoutBonus = new TalentTreeManager(save);
-            var statsWithoutBonus = new HeroRuntimeStats(null, null, treeWithoutBonus);
+            var statsWithoutBonus = new HeroRuntimeStats(null, treeWithoutBonus);
             Assert.IsFalse(statsWithoutBonus.HasSecretAndShrineTalent);
 
             var spawnerGo1 = Track(new GameObject("SecretSpawner_Base"));
@@ -109,10 +109,10 @@ namespace ProjectB.Tests.EditMode
             float spawnedDist = new Vector2(spawner1.ActiveItem.transform.position.x, spawner1.ActiveItem.transform.position.z).magnitude;
             Assert.GreaterOrEqual(spawnedDist, 27.9f, "Secret item must spawn far from center");
 
-            // Unlock fortune_r4b -> +20% spawn chance bonus (total 30%)
-            save.UnlockTalent("fortune_r4b", saveImmediately: false);
+            // Constellation "Secrets & Shrines" star -> +20% spawn chance bonus (total 30%)
+            save.SetTalentLevel("loot_secrets", 1, saveImmediately: false);
             using var treeWithBonus = new TalentTreeManager(save);
-            var statsWithBonus = new HeroRuntimeStats(null, null, treeWithBonus);
+            var statsWithBonus = new HeroRuntimeStats(null, treeWithBonus);
             Assert.IsTrue(statsWithBonus.HasSecretAndShrineTalent);
 
             var spawnerGo2 = Track(new GameObject("SecretSpawner_Bonus"));
@@ -122,7 +122,7 @@ namespace ProjectB.Tests.EditMode
             spawner2.Construct(null, heroHealth, null, null, null, null, new GameEventBus(), statsWithBonus);
 
             Assert.AreEqual(0.30f, spawner2.EffectiveSpawnChance, 0.0001f);
-            Assert.IsTrue(spawner2.TrySpawnSecretForRun(overrideRoll: 0.25f), "Roll 0.25 must succeed when fortune_r4b boosts chance to 30%");
+            Assert.IsTrue(spawner2.TrySpawnSecretForRun(overrideRoll: 0.25f), "Roll 0.25 must succeed when the Secrets star boosts chance to 30%");
             Assert.IsNotNull(spawner2.ActiveItem);
 
             var spawnerGo3 = Track(new GameObject("SecretSpawner_BonusMiss"));

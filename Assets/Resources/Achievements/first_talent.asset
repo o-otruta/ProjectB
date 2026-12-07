@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: first_talent
   title: To the Stars
-  description: Unlock your first Constellation star
+  description: Buy your first star in the Constellation
   category: 6
   sortOrder: 0
   nameKey: ach.first_talent.title

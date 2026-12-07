@@ -279,19 +279,21 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsFalse(miniBossData is ExploderEnemyData);
             }
 
-            // Verify all 8 MetaUpgrades have monotonically increasing exponential costs and positive maxLevel
-            var metaUpgrades = Resources.LoadAll<MetaUpgradeData>("MetaUpgrades");
-            Assert.AreEqual(8, metaUpgrades.Length);
+            // Round Constellation stars (coin upgrades, Sprint 21.6) have increasing exponential costs.
+            var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
+            Assert.IsNotNull(tree);
             int totalMaxUpgradeCoins = 0;
-            foreach (var upg in metaUpgrades)
+            int leveledCount = 0;
+            foreach (var upg in tree.nodes)
             {
-                Assert.IsNotNull(upg);
-                Assert.Greater(upg.maxLevel, 0, upg.id);
-                Assert.Greater(upg.baseCost, 0, upg.id);
-                Assert.GreaterOrEqual(upg.costMultiplier, 1.15f, upg.id);
+                if (upg == null || !upg.IsLeveled) continue;
+                leveledCount++;
+                Assert.Greater(upg.MaxLevel, 0, upg.id);
+                Assert.Greater(upg.coinBaseCost, 0, upg.id);
+                Assert.GreaterOrEqual(upg.coinCostMultiplier, 1.2f, upg.id);
 
                 int prevCost = 0;
-                for (int lvl = 0; lvl < upg.maxLevel; lvl++)
+                for (int lvl = 0; lvl < upg.MaxLevel; lvl++)
                 {
                     int cost = upg.GetCostForLevel(lvl);
                     Assert.GreaterOrEqual(cost, prevCost, $"{upg.id} cost must increase with level");
@@ -299,6 +301,7 @@ namespace ProjectB.Tests.EditMode
                     totalMaxUpgradeCoins += cost;
                 }
             }
+            Assert.GreaterOrEqual(leveledCount, 20);
             // Full meta progression requires substantial long-term coin investment (> 50,000 coins)
             Assert.Greater(totalMaxUpgradeCoins, 50000);
         }
@@ -399,13 +402,12 @@ namespace ProjectB.Tests.EditMode
             using var saveManager = new SaveManager();
             saveManager.AddBonusActiveSlots(AbilitySlotService.MAX_ACTIVE_SLOTS - AbilitySlotService.BASE_ACTIVE_SLOTS, saveImmediately: false);
             saveManager.AddBonusPassiveSlots(AbilitySlotService.MAX_PASSIVE_SLOTS - AbilitySlotService.BASE_PASSIVE_SLOTS, saveImmediately: false);
-            var metaMgr = new MetaUpgradeManager(saveManager);
-            using var slotService = new AbilitySlotService(saveManager, metaMgr);
+            using var slotService = new AbilitySlotService(saveManager);
             var achMgr = new AchievementManager(saveManager);
             var runStats = new RunStatistics();
             using var bus = new GameEventBus();
 
-            var stats = new HeroRuntimeStats(metaMgr);
+            var stats = new HeroRuntimeStats();
             var heroGo = Track(new GameObject("Wave40Hero"));
             heroGo.transform.position = Vector3.zero;
             var heroHealth = heroGo.AddComponent<HeroHealth>();

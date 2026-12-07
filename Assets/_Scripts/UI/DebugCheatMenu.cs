@@ -570,6 +570,21 @@ namespace ProjectB.UI
                 saveManager?.AddBonusPassiveSlots(1, false);
             });
 
+            // Sprint 21.6: meta testing for the Constellation (written to the save, used from the next menu visit).
+            var metaRow = CreateRow(menuPanel.transform, 72f, 14f);
+            AddFlexButton(metaRow.transform, "+5000 Meta Coins", new Color(0.75f, 0.6f, 0.14f, 1f), () =>
+            {
+                saveManager?.AddCoins(5000, saveImmediately: true);
+            });
+            AddFlexButton(metaRow.transform, "+25 Shards", new Color(0.3f, 0.66f, 0.62f, 1f), () =>
+            {
+                saveManager?.AddBossShards(25, saveImmediately: true);
+            });
+            AddFlexButton(metaRow.transform, "Reset Constellation", new Color(0.55f, 0.12f, 0.12f, 1f), () =>
+            {
+                saveManager?.ClearTalentLevels(saveImmediately: true);
+            });
+
             var abilityRow = CreateRow(menuPanel.transform, 72f, 14f);
             AddFlexButton(abilityRow.transform, "Grant Abilities...", new Color(0.76f, 0.42f, 0.14f, 1f), OpenAbilityPicker);
             AddFlexButton(abilityRow.transform, "Spawn Mobs...", new Color(0.62f, 0.2f, 0.32f, 1f), OpenEnemyPicker);

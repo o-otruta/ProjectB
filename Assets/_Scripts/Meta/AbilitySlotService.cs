@@ -19,7 +19,7 @@ namespace ProjectB.Meta
 
     /// <summary>
     /// Resolves effective active and passive ability slot capacities (base 2+2, max 6+6)
-    /// from achievements (SaveManager), meta upgrades, and future skill-tree providers.
+    /// from achievements (SaveManager) and bonus providers (the Constellation star map).
     /// </summary>
     public class AbilitySlotService : IDisposable
     {
@@ -29,36 +29,29 @@ namespace ProjectB.Meta
         public const int MAX_PASSIVE_SLOTS = 6;
 
         private readonly SaveManager saveManager;
-        private readonly MetaUpgradeManager metaUpgradeManager;
         private readonly List<IAbilitySlotBonusProvider> bonusProviders = new List<IAbilitySlotBonusProvider>();
         private bool disposed;
 
         public event Action OnSlotCapacityChanged;
 
         [Inject]
-        public AbilitySlotService(SaveManager saveManager = null, MetaUpgradeManager metaUpgradeManager = null)
+        public AbilitySlotService(SaveManager saveManager = null)
         {
             this.saveManager = saveManager;
-            this.metaUpgradeManager = metaUpgradeManager;
 
             if (this.saveManager != null)
             {
                 this.saveManager.OnDataChanged += HandleSaveDataChanged;
             }
-
-            if (this.metaUpgradeManager != null)
-            {
-                this.metaUpgradeManager.OnUpgradePurchased += HandleMetaUpgradePurchased;
-            }
         }
 
         public int MaxActiveSlots => Mathf.Clamp(
-            BASE_ACTIVE_SLOTS + GetAchievementBonusActiveSlots() + GetMetaBonusActiveSlots() + GetProviderBonusActiveSlots(),
+            BASE_ACTIVE_SLOTS + GetAchievementBonusActiveSlots() + GetProviderBonusActiveSlots(),
             BASE_ACTIVE_SLOTS,
             MAX_ACTIVE_SLOTS);
 
         public int MaxPassiveSlots => Mathf.Clamp(
-            BASE_PASSIVE_SLOTS + GetAchievementBonusPassiveSlots() + GetMetaBonusPassiveSlots() + GetProviderBonusPassiveSlots(),
+            BASE_PASSIVE_SLOTS + GetAchievementBonusPassiveSlots() + GetProviderBonusPassiveSlots(),
             BASE_PASSIVE_SLOTS,
             MAX_PASSIVE_SLOTS);
 
@@ -70,20 +63,6 @@ namespace ProjectB.Meta
         public int GetAchievementBonusPassiveSlots()
         {
             return saveManager != null ? saveManager.GetBonusPassiveSlots() : 0;
-        }
-
-        public int GetMetaBonusActiveSlots()
-        {
-            return metaUpgradeManager != null
-                ? Mathf.Max(0, Mathf.RoundToInt(metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.BonusActiveSlots)))
-                : 0;
-        }
-
-        public int GetMetaBonusPassiveSlots()
-        {
-            return metaUpgradeManager != null
-                ? Mathf.Max(0, Mathf.RoundToInt(metaUpgradeManager.GetTotalBonus(MetaUpgradeEffectType.BonusPassiveSlots)))
-                : 0;
         }
 
         public int GetProviderBonusActiveSlots()
@@ -135,11 +114,6 @@ namespace ProjectB.Meta
             OnSlotCapacityChanged?.Invoke();
         }
 
-        private void HandleMetaUpgradePurchased(string _)
-        {
-            OnSlotCapacityChanged?.Invoke();
-        }
-
         private void HandleExternalBonusChanged()
         {
             OnSlotCapacityChanged?.Invoke();
@@ -153,11 +127,6 @@ namespace ProjectB.Meta
             if (saveManager != null)
             {
                 saveManager.OnDataChanged -= HandleSaveDataChanged;
-            }
-
-            if (metaUpgradeManager != null)
-            {
-                metaUpgradeManager.OnUpgradePurchased -= HandleMetaUpgradePurchased;
             }
 
             for (int i = 0; i < bonusProviders.Count; i++)
