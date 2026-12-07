@@ -32,8 +32,17 @@ namespace ProjectB.Core
 
         public InputMode Mode { get; private set; }
 
+        /// <summary>
+        /// Web-style <c>:focus-visible</c>: true after a keyboard key or gamepad button press, false after mouse or touch
+        /// activity. UI focus rings show only while this is true, so mouse hover and clicks never draw a focus outline.
+        /// </summary>
+        public bool FocusVisible { get; private set; }
+
         /// <summary>Raised when <see cref="Mode"/> changes. Handlers must be cached delegates (Zero-GC).</summary>
         public event Action<InputMode> InputModeChanged;
+
+        /// <summary>Raised when <see cref="FocusVisible"/> changes. Handlers must be cached delegates (Zero-GC).</summary>
+        public event Action<bool> FocusVisibleChanged;
 
         [Inject]
         public InputModeService()
@@ -44,6 +53,7 @@ namespace ProjectB.Core
         public InputModeService(InputMode initialMode, bool listenToInputSystem)
         {
             Mode = initialMode;
+            FocusVisible = initialMode == InputMode.Gamepad;
             onEventHandler = HandleInputEvent;
             if (listenToInputSystem)
             {
@@ -82,6 +92,15 @@ namespace ProjectB.Core
             return true;
         }
 
+        /// <summary>Sets <see cref="FocusVisible"/>; returns true if it changed. Public for tests.</summary>
+        public bool SetFocusVisible(bool visible)
+        {
+            if (FocusVisible == visible) return false;
+            FocusVisible = visible;
+            FocusVisibleChanged?.Invoke(visible);
+            return true;
+        }
+
         private void HandleInputEvent(InputEventPtr eventPtr, InputDevice device)
         {
             if (device == null) return;
@@ -93,30 +112,34 @@ namespace ProjectB.Core
             if (device is Touchscreen || device is Pen)
             {
                 RegisterActivity(InputMode.Touch, now);
+                SetFocusVisible(false);
                 return;
             }
 
             if (device is Mouse)
             {
                 if (Mode != InputMode.KeyboardMouse) RegisterActivity(InputMode.KeyboardMouse, now);
+                if (Mode == InputMode.KeyboardMouse) SetFocusVisible(false);
                 return;
             }
 
             if (device is Keyboard)
             {
-                if (Mode != InputMode.KeyboardMouse && eventPtr.HasButtonPress())
+                if ((Mode != InputMode.KeyboardMouse || !FocusVisible) && eventPtr.HasButtonPress())
                 {
                     RegisterActivity(InputMode.KeyboardMouse, now);
+                    SetFocusVisible(true);
                 }
                 return;
             }
 
             if (device is Gamepad || device is Joystick)
             {
-                if (Mode != InputMode.Gamepad &&
+                if ((Mode != InputMode.Gamepad || !FocusVisible) &&
                     eventPtr.GetFirstButtonPressOrNull(GAMEPAD_ACTUATION_THRESHOLD, buttonControlsOnly: false) != null)
                 {
                     RegisterActivity(InputMode.Gamepad, now);
+                    SetFocusVisible(true);
                 }
             }
         }

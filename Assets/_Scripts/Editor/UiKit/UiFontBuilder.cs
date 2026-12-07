@@ -33,11 +33,59 @@ namespace ProjectB.EditorScripts.UiKit
         public static readonly string[] ThemeFontAssets = { DISPLAY_ASSET, BODY_ASSET, BODY_BOLD_ASSET };
 
         private static readonly Color OutlineColor = new Color32(12, 10, 28, 255);
-        public const float TITLE_OUTLINE = 0.30f;
-        public const float TITLE_DILATE = 0.14f;
-        public const float NUMBER_OUTLINE = 0.32f;
-        public const float NUMBER_DILATE = 0.14f;
-        public const float UNDERLAY_OFFSET_Y = -1.0f;
+        private static readonly Color ShadowColor = new Color(0.03f, 0.02f, 0.09f, 1f);
+
+        /// <summary>One TMP material preset: face weight (dilate), dark outline and drop shadow (underlay).</summary>
+        public struct TextMaterialSpec
+        {
+            public float dilate;
+            public float outline;
+            public bool shadow;
+            public float shadowOffsetY;
+            public float shadowSoftness;
+            public float shadowDilate;
+            public float shadowAlpha;
+        }
+
+        /// <summary>
+        /// Single source of truth for text WEIGHT across the whole UI (like <c>UiKitGenerator.ButtonKitSpec</c> for button
+        /// shapes). Edit here and run <c>ProjectB/UI/Rebuild Text Materials</c> (no atlas rebake) — every text using a
+        /// <see cref="ProjectB.UI.UiTextStyle"/> picks it up. Fonts per style are mapped in <c>UiTheme.GetFont</c>.
+        /// Rule of thumb: outlines only where text sits over the live arena (logo, titles, HUD numbers); text on panels
+        /// and buttons is flat.
+        /// </summary>
+        public static class TextWeightSpec
+        {
+            /// <summary>Russo One — Display / H1: logo and screen titles, readable over the live arena.</summary>
+            public static readonly TextMaterialSpec Title = new TextMaterialSpec
+            {
+                dilate = 0.04f, outline = 0.2f, shadow = true,
+                shadowOffsetY = -0.9f, shadowSoftness = 0.15f, shadowDilate = 0.2f, shadowAlpha = 0.85f
+            };
+
+            /// <summary>Russo One — Number: currency readouts and HUD counters (on buttons they render flat).</summary>
+            public static readonly TextMaterialSpec Number = new TextMaterialSpec
+            {
+                dilate = 0.02f, outline = 0.2f, shadow = true,
+                shadowOffsetY = -0.8f, shadowSoftness = 0.15f, shadowDilate = 0.2f, shadowAlpha = 0.8f
+            };
+
+            /// <summary>Rubik Bold — H2: card / row titles, thinned slightly towards SemiBold. No outline, only a soft shadow.</summary>
+            public static readonly TextMaterialSpec CardTitle = new TextMaterialSpec
+            {
+                dilate = -0.05f, outline = 0f, shadow = true,
+                shadowOffsetY = -0.7f, shadowSoftness = 0.35f, shadowDilate = 0.1f, shadowAlpha = 0.55f
+            };
+
+            /// <summary>Rubik Bold — button labels and badges: flat, the font's own Bold weight.</summary>
+            public static readonly TextMaterialSpec ButtonFlat = new TextMaterialSpec { dilate = 0f };
+
+            /// <summary>
+            /// Rubik Medium — Body / Caption / Micro: plain, thinned towards Regular weight (negative dilate) so long
+            /// descriptions read light; still legible at 15 px in the 907×510 iframe.
+            /// </summary>
+            public static readonly TextMaterialSpec Body = new TextMaterialSpec { dilate = -0.1f };
+        }
 
         public static uint[] BuildCharacterSet()
         {
@@ -79,21 +127,7 @@ namespace ProjectB.EditorScripts.UiKit
             TMP_FontAsset body = BuildFont(BODY_TTF, BODY_ASSET, 48, 7, 1024, BuildCharacterSet(), fallbacks);
             TMP_FontAsset bodyBold = BuildFont(BODY_BOLD_TTF, BODY_BOLD_ASSET, 72, 12, 2048, BuildCharacterSet(), fallbacks);
 
-            if (display != null)
-            {
-                // Thick dark outline + hard drop (UI redesign, variant A) so titles read on any background.
-                BuildMaterial(display, TITLE_MATERIAL, outline: TITLE_OUTLINE, underlay: true, dilate: TITLE_DILATE);
-                BuildMaterial(display, NUMBER_MATERIAL, outline: NUMBER_OUTLINE, underlay: true, dilate: NUMBER_DILATE);
-            }
-            if (body != null)
-            {
-                BuildMaterial(body, BODY_MATERIAL, outline: 0f, underlay: false, dilate: 0f);
-            }
-            if (bodyBold != null)
-            {
-                BuildMaterial(bodyBold, CARD_TITLE_MATERIAL, outline: 0.22f, underlay: true, dilate: 0.22f);
-                BuildMaterial(bodyBold, HEAVY_FLAT_MATERIAL, outline: 0f, underlay: false, dilate: 0.20f);
-            }
+            BuildTextMaterials(display, body, bodyBold);
 
             if (bodyBold != null && body != null)
             {
@@ -103,6 +137,35 @@ namespace ProjectB.EditorScripts.UiKit
             }
 
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Re-applies <see cref="TextWeightSpec"/> to the five TMP material presets without rebaking atlases.</summary>
+        [MenuItem("ProjectB/UI/Rebuild Text Materials")]
+        public static void RebuildTextMaterials()
+        {
+            BuildTextMaterials(
+                AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(DISPLAY_ASSET),
+                AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BODY_ASSET),
+                AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(BODY_BOLD_ASSET));
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void BuildTextMaterials(TMP_FontAsset display, TMP_FontAsset body, TMP_FontAsset bodyBold)
+        {
+            if (display != null)
+            {
+                BuildMaterial(display, TITLE_MATERIAL, TextWeightSpec.Title);
+                BuildMaterial(display, NUMBER_MATERIAL, TextWeightSpec.Number);
+            }
+            if (body != null)
+            {
+                BuildMaterial(body, BODY_MATERIAL, TextWeightSpec.Body);
+            }
+            if (bodyBold != null)
+            {
+                BuildMaterial(bodyBold, CARD_TITLE_MATERIAL, TextWeightSpec.CardTitle);
+                BuildMaterial(bodyBold, HEAVY_FLAT_MATERIAL, TextWeightSpec.ButtonFlat);
+            }
         }
 
         /// <summary>
@@ -239,8 +302,10 @@ namespace ProjectB.EditorScripts.UiKit
             return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(assetPath);
         }
 
-        private static void BuildMaterial(TMP_FontAsset font, string path, float outline, bool underlay, float dilate)
+        private static void BuildMaterial(TMP_FontAsset font, string path, TextMaterialSpec spec)
         {
+            float outline = spec.outline;
+            float dilate = spec.dilate;
             var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
             bool isNew = mat == null;
             if (isNew) mat = new Material(font.material);
@@ -262,14 +327,16 @@ namespace ProjectB.EditorScripts.UiKit
                 mat.SetFloat(ShaderUtilities.ID_OutlineWidth, 0f);
             }
 
-            if (underlay)
+            if (spec.shadow)
             {
+                Color shadow = ShadowColor;
+                shadow.a = spec.shadowAlpha;
                 mat.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                mat.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0.03f, 0.02f, 0.09f, 1f));
+                mat.SetColor(ShaderUtilities.ID_UnderlayColor, shadow);
                 mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0f);
-                mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, UNDERLAY_OFFSET_Y);
-                mat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0f);
-                mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, Mathf.Max(outline, dilate + outline * 0.6f));
+                mat.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, spec.shadowOffsetY);
+                mat.SetFloat(ShaderUtilities.ID_UnderlaySoftness, spec.shadowSoftness);
+                mat.SetFloat(ShaderUtilities.ID_UnderlayDilate, spec.shadowDilate);
             }
             else
             {

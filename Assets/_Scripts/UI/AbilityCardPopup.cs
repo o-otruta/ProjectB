@@ -199,9 +199,7 @@ namespace ProjectB.UI
             close = dismiss.gameObject.AddComponent<Button>();
             close.targetGraphic = face;
             close.navigation = new Navigation { mode = Navigation.Mode.None };
-            var colors = close.colors;
-            colors.selectedColor = colors.highlightedColor = theme.gold;
-            close.colors = colors;
+            close.colors = theme.GetInteractionColors(close.colors);
             close.onClick.AddListener(Hide);
             RectTransform cross = NewRect("Cross", dismiss);
             cross.sizeDelta = new Vector2(24, 24);

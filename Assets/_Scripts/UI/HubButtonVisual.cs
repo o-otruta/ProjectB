@@ -19,7 +19,9 @@ namespace ProjectB.UI
         public enum VisualMode
         {
             GhostInLandscape = 0,
-            FramelessInPortrait = 1
+            FramelessInPortrait = 1,
+            /// <summary>Always a solid face (same as Portrait); only the adaptive layout changes per orientation.</summary>
+            Solid = 2
         }
 
         [Serializable]
@@ -179,6 +181,12 @@ namespace ProjectB.UI
         {
             UiTheme theme = UiTheme.Current;
             Color baseColor = theme != null ? theme.GetColor(faceColor) : Color.white;
+
+            if (mode == VisualMode.Solid)
+            {
+                baseColor.a = 1f;
+                return baseColor;
+            }
 
             if (mode == VisualMode.FramelessInPortrait)
             {

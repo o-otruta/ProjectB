@@ -58,6 +58,77 @@ namespace ProjectB.EditorScripts.UiKit
             public const float PadTop = 2f;
         }
 
+        /// <summary>Shape of one container surface sprite (encoded for <c>ProjectB/UI/ToySurface</c>).</summary>
+        public struct SurfaceShape
+        {
+            public float radius;
+            /// <summary>Dark outline width (0 = none).</summary>
+            public float outline;
+            /// <summary>Height of the darker 3D bottom lip (0 = flat).</summary>
+            public float ledge;
+            /// <summary>Height of the light band along the top inner edge.</summary>
+            public float highlight;
+            /// <summary>0..1 — how far the top band brightens towards the shader highlight colour.</summary>
+            public float highlightStrength;
+            /// <summary>Texels reserved below the body for the drop shadow.</summary>
+            public float shadowSpace;
+            public float shadowOffsetY;
+            public float shadowBlur;
+            public float shadowAlpha;
+            public float padX;
+            public float padTop;
+        }
+
+        /// <summary>
+        /// Single geometric specification for ALL containers (<c>kit_panel</c> screens / popups, <c>kit_card</c> cards and
+        /// icon frames, <c>kit_row</c> list rows, <c>kit_card_header</c>, <c>kit_pip</c>) — the counterpart of
+        /// <see cref="ButtonKitSpec"/>. Containers are deliberately calmer than buttons: no dark outline, no 3D lip and only
+        /// a soft ambient shadow, so the raised buttons read as the interactive layer. Edit here and run
+        /// <c>GenerateFramesOnly</c>; colours come from <see cref="ProjectB.UI.UiTheme"/>, shading from <c>UiToySurface.mat</c>.
+        /// </summary>
+        public static class SurfaceKitSpec
+        {
+            public static readonly SurfaceShape Panel = new SurfaceShape
+            {
+                radius = 30f, outline = 0f, ledge = 0f, highlight = 3f, highlightStrength = 0.3f,
+                shadowSpace = 12f, shadowOffsetY = 4f, shadowBlur = 9f, shadowAlpha = 0.24f, padX = 4f, padTop = 2f
+            };
+
+            public static readonly SurfaceShape Card = new SurfaceShape
+            {
+                radius = 24f, outline = 0f, ledge = 0f, highlight = 2.5f, highlightStrength = 0.3f,
+                shadowSpace = 10f, shadowOffsetY = 3f, shadowBlur = 7f, shadowAlpha = 0.22f, padX = 4f, padTop = 2f
+            };
+
+            public static readonly SurfaceShape Row = new SurfaceShape
+            {
+                radius = 20f, outline = 0f, ledge = 0f, highlight = 2f, highlightStrength = 0.25f,
+                shadowSpace = 8f, shadowOffsetY = 2.5f, shadowBlur = 6f, shadowAlpha = 0.2f, padX = 4f, padTop = 2f
+            };
+
+            public static readonly SurfaceShape Pip = new SurfaceShape
+            {
+                radius = 7f, outline = 0f, ledge = 0f, highlight = 0f, highlightStrength = 0f,
+                shadowSpace = 0f, shadowOffsetY = 0f, shadowBlur = 1f, shadowAlpha = 0f, padX = 1.5f, padTop = 1f
+            };
+
+            /// <summary>Header band on top of a card (top corners = <see cref="Card"/> radius); outline 0 also drops the bottom separator line.</summary>
+            public const float CardHeaderOutline = 0f;
+        }
+
+        /// <summary>
+        /// Shape of the full-bleed menu scrims (<c>kit_grad_left</c> / <c>_top</c> / <c>_bottom</c>): darkest at the screen
+        /// edge, then a smoothstep ease (zero slope at both ends) to fully transparent, so there is never a visible border.
+        /// FadeStart = share of the scrim that keeps <see cref="MaxAlpha"/> under the menu content before the ease begins.
+        /// </summary>
+        public static class ScrimSpec
+        {
+            public const float MaxAlpha = 0.88f;
+            public const float LeftFadeStart = 0.15f;
+            public const float TopFadeStart = 0.25f;
+            public const float BottomFadeStart = 0.40f;
+        }
+
         private const int ICON_SCALE = 8;
         private static readonly string[] InlineSpriteIcons =
         {
@@ -318,9 +389,9 @@ namespace ProjectB.EditorScripts.UiKit
             var buf = new Color32[w * h];
             switch (spec.name)
             {
-                case "kit_panel": FillSurfaceBlock(buf, w, h, 32f, outline: 6.5f, ledge: 14f, highlight: 7.5f, shadow: 15f); break;
-                case "kit_card": FillSurfaceBlock(buf, w, h, 26f, outline: 6.0f, ledge: 12f, highlight: 6.5f, shadow: 13f); break;
-                case "kit_row": FillSurfaceBlock(buf, w, h, 22f, outline: 5.5f, ledge: 10f, highlight: 6.0f, shadow: 10f); break;
+                case "kit_panel": FillSurfaceBlock(buf, w, h, SurfaceKitSpec.Panel); break;
+                case "kit_card": FillSurfaceBlock(buf, w, h, SurfaceKitSpec.Card); break;
+                case "kit_row": FillSurfaceBlock(buf, w, h, SurfaceKitSpec.Row); break;
                 case "kit_button":
                     FillButtonBlock(buf, w, h, ButtonKitSpec.CornerRadius, ButtonKitSpec.Ledge, ButtonKitSpec.ShadowHeight, ButtonKitSpec.ShadowOffsetY);
                     break;
@@ -349,11 +420,11 @@ namespace ProjectB.EditorScripts.UiKit
                     FillButtonBlock(buf, w, h, ButtonKitSpec.CornerRadius, ButtonKitSpec.Ledge, ButtonKitSpec.ShadowHeight, ButtonKitSpec.ShadowOffsetY);
                     break;
                 case "kit_slot_dashed": FillDashedSlot(buf, w, h, 20f, 4.0f); break;
-                case "kit_card_header": FillCardHeader(buf, w, h, 26f, outline: 6.0f); break;
+                case "kit_card_header": FillCardHeader(buf, w, h, SurfaceKitSpec.Card.radius, SurfaceKitSpec.CardHeaderOutline); break;
                 case "kit_shine": FillShine(buf, w, h); break;
                 case "kit_ribbon_tail": FillRibbonTail(buf, w, h); break;
                 case "kit_menu_bg": FillMenuBg(buf, w, h); break;
-                case "kit_pip": FillSurfaceBlock(buf, w, h, 7f, outline: 3.2f, ledge: 3f, highlight: 4.0f, shadow: 2f, padX: 1.5f, padTop: 1f); break;
+                case "kit_pip": FillSurfaceBlock(buf, w, h, SurfaceKitSpec.Pip); break;
                 case "kit_pointer": FillPointer(buf, w, h, outline: 5.0f); break;
                 case "kit_grad_left": FillScrimGradientLeft(buf, w, h); break;
                 case "kit_grad_top": FillScrimGradientTop(buf, w, h); break;
@@ -362,15 +433,20 @@ namespace ProjectB.EditorScripts.UiKit
             return buf;
         }
 
+        /// <summary><see cref="ScrimSpec"/> alpha at <paramref name="t"/> (0 = screen edge, 1 = far end of the scrim).</summary>
+        private static float ScrimAlpha(float t, float fadeStart)
+        {
+            float u = Mathf.Clamp01((t - fadeStart) / Mathf.Max(0.01f, 1f - fadeStart));
+            return ScrimSpec.MaxAlpha * (1f - u * u * (3f - 2f * u));
+        }
+
         private static void FillScrimGradientLeft(Color32[] buf, int w, int h)
         {
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 float t = w > 1 ? x / (w - 1f) : 0f;
-                float a = t <= 0.35f
-                    ? 0.92f
-                    : Mathf.Lerp(0.92f, 0.00f, Mathf.SmoothStep(0f, 1f, (t - 0.35f) / 0.65f));
+                float a = ScrimAlpha(t, ScrimSpec.LeftFadeStart);
                 buf[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
             }
         }
@@ -380,9 +456,7 @@ namespace ProjectB.EditorScripts.UiKit
             for (int y = 0; y < h; y++)
             {
                 float fromTop = h > 1 ? 1f - y / (h - 1f) : 0f;
-                float a = fromTop <= 0.25f
-                    ? 0.88f
-                    : Mathf.Lerp(0.88f, 0.00f, Mathf.SmoothStep(0f, 1f, (fromTop - 0.25f) / 0.75f));
+                float a = ScrimAlpha(fromTop, ScrimSpec.TopFadeStart);
                 Color32 c = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
                 for (int x = 0; x < w; x++) buf[y * w + x] = c;
             }
@@ -393,9 +467,7 @@ namespace ProjectB.EditorScripts.UiKit
             for (int y = 0; y < h; y++)
             {
                 float fromBottom = h > 1 ? y / (h - 1f) : 0f;
-                float a = fromBottom <= 0.40f
-                    ? 0.94f
-                    : Mathf.Lerp(0.94f, 0.00f, Mathf.SmoothStep(0f, 1f, (fromBottom - 0.40f) / 0.60f));
+                float a = ScrimAlpha(fromBottom, ScrimSpec.BottomFadeStart);
                 Color32 c = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
                 for (int x = 0; x < w; x++) buf[y * w + x] = c;
             }
@@ -585,12 +657,17 @@ namespace ProjectB.EditorScripts.UiKit
 
         // Glossy toy-vector 9-slice block for containers (UI Kit v4, decoded by ProjectB/UI/ToySurface):
         // Perceptual luminance anchors: 0.00 shadow, 0.05 outline, 0.38 3D bottom ledge, 0.72..0.77 face, 0.78..1.00 top bevel.
-        private static void FillSurfaceBlock(Color32[] buf, int w, int h, float r, float outline, float ledge, float highlight, float shadow, float padX = 4f, float padTop = 2f)
+        /// <summary>Container surface from a <see cref="SurfaceShape"/> (see <see cref="SurfaceKitSpec"/>).</summary>
+        private static void FillSurfaceBlock(Color32[] buf, int w, int h, SurfaceShape spec)
         {
-            float bodyBottom = shadow + 2f;
+            float padX = spec.padX;
+            float padTop = spec.padTop;
+            float outline = spec.outline;
+            float ledge = spec.ledge;
+            float bodyBottom = spec.shadowSpace + (spec.shadowSpace > 0f ? 2f : padTop);
             float bodyH = h - padTop - bodyBottom;
             float bodyW = w - padX * 2f;
-            r = Mathf.Min(r, Mathf.Min(bodyW, bodyH) * 0.5f);
+            float r = Mathf.Min(spec.radius, Mathf.Min(bodyW, bodyH) * 0.5f);
 
             const float outlineLum = 0.05f;
             const float ledgeLum = 0.38f;
@@ -601,7 +678,9 @@ namespace ProjectB.EditorScripts.UiKit
             float faceTop = h - padTop - outline;
             float faceH = Mathf.Max(1f, faceTop - faceBottom);
             float faceR = Mathf.Max(1f, r - outline);
-            float blur = Mathf.Max(2.0f, shadow * 0.32f);
+            float blur = Mathf.Max(1f, spec.shadowBlur);
+            // Inset the shadow sideways so it lives below the body and never clips at the texture's side edges.
+            float shadowInset = Mathf.Min(blur * 0.6f, bodyW * 0.25f);
 
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -611,51 +690,45 @@ namespace ProjectB.EditorScripts.UiKit
                 float dOuter = RoundedRectSdf(px - padX, py - bodyBottom, bodyW, bodyH, r);
                 float bodyAlpha = Mathf.Clamp01(0.5f - dOuter);
 
-                // Expressive hard-edged drop shadow shifted downward below the block.
-                float dShadow = RoundedRectSdf(px - padX, py - (bodyBottom - shadow * 0.78f), bodyW, bodyH, r);
-                float sT = Mathf.Clamp01(1f - (dShadow + blur * 0.1f) / blur);
-                float edgeFadeY = Mathf.Clamp01(py / 2.0f);
-                float edgeFadeX = Mathf.Clamp01(Mathf.Min(px, w - px) / 2.0f);
-                float shadowAlpha = sT * sT * 0.80f * edgeFadeY * edgeFadeX;
+                float shadowAlpha = 0f;
+                if (spec.shadowAlpha > 0f)
+                {
+                    float dShadow = RoundedRectSdf(px - padX - shadowInset, py - (bodyBottom - spec.shadowOffsetY),
+                        bodyW - shadowInset * 2f, bodyH, r);
+                    float sT = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dShadow + blur * 0.35f) / blur));
+                    float edgeFadeY = Mathf.Clamp01(py / 2.0f);
+                    shadowAlpha = sT * spec.shadowAlpha * edgeFadeY;
+                }
 
                 if (bodyAlpha <= 0f)
                 {
-                    buf[y * w + x] = shadowAlpha > 0.005f ? Lum(0.00f, shadowAlpha) : default;
+                    buf[y * w + x] = shadowAlpha > 0.004f ? Lum(0.00f, shadowAlpha) : default;
                     continue;
                 }
 
-                // Tinted 3D interior (above bottom outline, inside side/top outline).
                 float dInner = RoundedRectSdf(px - padX - outline, py - (bodyBottom + outline), bodyW - outline * 2f, bodyH - outline * 2f, faceR);
-                float innerAlpha = Mathf.Clamp01(0.5f - dInner);
+                float innerAlpha = outline > 0f ? Mathf.Clamp01(0.5f - dInner) : 1f;
 
-                // Raised top face (above the 3D bottom ledge).
                 float dFace = RoundedRectSdf(px - padX - outline, py - faceBottom, bodyW - outline * 2f, faceH, faceR);
-                float faceAlpha = Mathf.Clamp01(0.5f - dFace);
+                float faceAlpha = ledge > 0f ? Mathf.Clamp01(0.5f - dFace) : 1f;
 
                 float tY = Mathf.Clamp01((py - faceBottom) / faceH);
                 float faceLum = Mathf.Lerp(botGradLum, topGradLum, tY);
 
-                // Luminous top & upper-corner inner bevel highlight.
-                float topDist = faceTop - py;
-                float rim = 0f;
-                if (topDist < highlight)
+                // Thin, soft light along the top inner edge (no side bevel — keeps containers calm).
+                if (spec.highlight > 0f && spec.highlightStrength > 0f)
                 {
-                    rim = Mathf.Max(rim, 1f - Mathf.Clamp01(topDist / highlight));
+                    float topDist = faceTop - py;
+                    if (topDist < spec.highlight)
+                    {
+                        float rim = (1f - Mathf.Clamp01(topDist / spec.highlight)) * spec.highlightStrength;
+                        faceLum = Mathf.Lerp(faceLum, 1.00f, rim);
+                    }
                 }
-                const float sideRange = 3.5f;
-                const float minTy = 0.25f;
-                if (-dFace < sideRange && tY > minTy)
-                {
-                    float sideRim = Mathf.Clamp01((sideRange + dFace) / sideRange) * Mathf.Clamp01((tY - minTy) / (1f - minTy));
-                    rim = Mathf.Max(rim, sideRim * 0.72f);
-                }
-                faceLum = Mathf.Lerp(faceLum, 1.00f, rim);
 
-                // Compose: outline -> tinted 3D ledge -> raised face.
                 float interiorLum = Mathf.Lerp(ledgeLum, faceLum, faceAlpha);
                 float l = Mathf.Lerp(outlineLum, interiorLum, innerAlpha);
 
-                // Blend outer body edge smoothly over drop shadow if present.
                 float outAlpha = Mathf.Max(bodyAlpha, shadowAlpha);
                 float outLum = Mathf.Lerp(0.00f, l, bodyAlpha / Mathf.Max(0.001f, outAlpha));
                 buf[y * w + x] = Lum(outLum, outAlpha);
@@ -715,14 +788,15 @@ namespace ProjectB.EditorScripts.UiKit
                 float alpha = Mathf.Clamp01(0.5f - d);
                 if (alpha <= 0f) { buf[y * w + x] = default; continue; }
 
-                bool bottomLine = py < 5.5f;
+                bool bottomLine = outline > 0f && py < 5.5f;
                 float dInnerTop = RoundedRectSdf(px - padX - outline, testY - padTop, bw - outline * 2f, h - padTop - outline, Mathf.Max(1f, r - outline));
                 float innerAlpha = bottomLine ? 0f : Mathf.Clamp01(0.5f - dInnerTop);
 
                 float tY = Mathf.Clamp01(py / (h - padTop - outline));
                 float faceLum = Mathf.Lerp(0.72f, 0.78f, tY);
                 float topDist = (h - padTop - outline) - py;
-                if (topDist < 6.5f) faceLum = Mathf.Lerp(faceLum, 1.00f, 1f - Mathf.Clamp01(topDist / 6.5f));
+                float hi = Mathf.Max(0.5f, SurfaceKitSpec.Card.highlight);
+                if (topDist < hi) faceLum = Mathf.Lerp(faceLum, 1.00f, (1f - Mathf.Clamp01(topDist / hi)) * SurfaceKitSpec.Card.highlightStrength);
 
                 float l = Mathf.Lerp(0.05f, faceLum, innerAlpha);
                 buf[y * w + x] = Lum(l, alpha);

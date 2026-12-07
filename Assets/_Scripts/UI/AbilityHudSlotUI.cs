@@ -43,10 +43,7 @@ namespace ProjectB.UI
             {
                 inspectButton = gameObject.AddComponent<Button>();
                 inspectButton.targetGraphic = borderImage;
-                var colors = inspectButton.colors;
-                colors.highlightedColor = UiTheme.Current.gold;
-                colors.selectedColor = UiTheme.Current.gold;
-                inspectButton.colors = colors;
+                inspectButton.colors = UiTheme.Current.GetInteractionColors(inspectButton.colors);
                 inspectButton.onClick.AddListener(Inspect);
             }
             RefreshInspectState();

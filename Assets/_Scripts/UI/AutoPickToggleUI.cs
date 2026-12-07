@@ -24,17 +24,20 @@ namespace ProjectB.UI
             if (face.sprite != null) face.type = Image.Type.Sliced;
             Button = Rect.gameObject.AddComponent<Button>();
             Button.targetGraphic = face;
-            var colors = Button.colors;
-            colors.highlightedColor = colors.selectedColor = theme.gold;
-            colors.pressedColor = theme.pressedTint;
-            Button.colors = colors;
+            Button.colors = theme.GetInteractionColors(Button.colors);
             Button.onClick.AddListener(() => onClick());
 
             var textObject = new GameObject("Label", typeof(RectTransform));
             textObject.transform.SetParent(Rect, false);
             textObject.layer = Rect.gameObject.layer;
             label = textObject.AddComponent<TextMeshProUGUI>();
-            label.font = theme.GetFont(UiTextStyle.Caption);
+            // Button label: same font / flat material as every ThemedButton label.
+            label.font = theme.GetFont(UiTextStyle.Button);
+            Material labelMaterial = theme.GetMaterial(UiTextStyle.Button);
+            if (labelMaterial != null && label.font != null && labelMaterial.mainTexture == label.font.atlasTexture)
+            {
+                label.fontSharedMaterial = labelMaterial;
+            }
             label.fontSize = 27;
             label.enableAutoSizing = true;
             label.fontSizeMin = 21;

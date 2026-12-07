@@ -18,6 +18,8 @@ namespace ProjectB.UI
     /// Toy-like themed button (Sprint 13.1): face tinted by <see cref="ButtonStyle"/> from <see cref="UiTheme"/>,
     /// press-scale 0.94, hover/select scale (Sprint 14.3), click / confirm SFX, disabled state (dimmed face + label)
     /// and an error buzz + shake when a disabled button is tapped (e.g. not enough coins). Works on top of a regular <see cref="Button"/>.
+    /// Focus ring follows web <c>:focus-visible</c>: it is drawn only for keyboard / gamepad focus
+    /// (<see cref="InputModeService.FocusVisible"/>), never on mouse hover or after a click; colour — <see cref="UiTheme.focusRing"/>.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Button))]
@@ -49,6 +51,8 @@ namespace ProjectB.UI
         private bool clickSubscribed;
         private bool validClickPending;
         private int validClickFrame = -1;
+        private System.Action<bool> focusVisibleHandler;
+        private InputModeService focusVisibleSource;
 
         public ButtonStyle Style => style;
         public Button Button => button != null ? button : (button = GetComponent<Button>());
@@ -80,6 +84,7 @@ namespace ProjectB.UI
             {
                 if (inputModeService == null) RootServices.TryResolve(out inputModeService);
                 if (inputConfig == null) RootServices.TryResolve(out inputConfig);
+                SubscribeFocusVisible();
             }
             lastInteractable = Button.interactable;
             ApplyInteractableVisuals(lastInteractable);
@@ -87,6 +92,7 @@ namespace ProjectB.UI
 
         private void OnDisable()
         {
+            UnsubscribeFocusVisible();
             pressed = false;
             hovered = false;
             selected = false;
@@ -97,6 +103,41 @@ namespace ProjectB.UI
         private void OnDestroy()
         {
             UnsubscribeClick();
+        }
+
+        private bool FocusVisible => inputModeService != null && inputModeService.FocusVisible;
+
+        /// <summary>Explicit input-mode source (tests / buttons created outside the DI graph).</summary>
+        public void BindInputMode(InputModeService service)
+        {
+            UnsubscribeFocusVisible();
+            inputModeService = service;
+            if (isActiveAndEnabled) SubscribeFocusVisible();
+            UpdateFocusRingVisual();
+            if (!pressed) ApplyHoverOrRestScale();
+        }
+
+        private void SubscribeFocusVisible()
+        {
+            if (inputModeService == null || focusVisibleSource == inputModeService) return;
+            UnsubscribeFocusVisible();
+            if (focusVisibleHandler == null) focusVisibleHandler = HandleFocusVisibleChanged;
+            inputModeService.FocusVisibleChanged += focusVisibleHandler;
+            focusVisibleSource = inputModeService;
+        }
+
+        private void UnsubscribeFocusVisible()
+        {
+            if (focusVisibleSource == null) return;
+            focusVisibleSource.FocusVisibleChanged -= focusVisibleHandler;
+            focusVisibleSource = null;
+        }
+
+        private void HandleFocusVisibleChanged(bool visible)
+        {
+            if (!selected) return;
+            UpdateFocusRingVisual();
+            if (!pressed) ApplyHoverOrRestScale();
         }
 
         private void SubscribeClick()
@@ -190,15 +231,7 @@ namespace ProjectB.UI
             if (button != null)
             {
                 button.transition = Selectable.Transition.ColorTint;
-                ColorBlock block = button.colors;
-                block.normalColor = Color.white;
-                block.highlightedColor = theme.hoverTint;
-                block.selectedColor = Color.Lerp(Color.white, theme.gold, 0.22f);
-                block.pressedColor = theme.pressedTint;
-                block.disabledColor = theme.disabledTint;
-                block.colorMultiplier = 1f;
-                block.fadeDuration = theme.durationFast * 0.5f;
-                button.colors = block;
+                button.colors = theme.GetInteractionColors(button.colors);
                 if (faceImage != null) button.targetGraphic = faceImage;
             }
 
@@ -285,7 +318,7 @@ namespace ProjectB.UI
 
         private void UpdateFocusRingVisual()
         {
-            bool visible = showFocusRing && Button != null && Button.interactable && (selected || hovered);
+            bool visible = showFocusRing && Button != null && Button.interactable && selected && FocusVisible;
             if (!visible)
             {
                 if (focusRingImage != null && focusRingImage.gameObject.activeSelf)
@@ -297,9 +330,7 @@ namespace ProjectB.UI
 
             if (!EnsureFocusRingVisual()) return;
             UiTheme theme = UiTheme.Current;
-            Color ringColor = theme != null ? theme.gold : Color.white;
-            ringColor.a = selected ? 1f : 0.72f;
-            focusRingImage.color = ringColor;
+            focusRingImage.color = theme != null ? theme.focusRing : Color.white;
             if (!focusRingImage.gameObject.activeSelf)
             {
                 focusRingImage.gameObject.SetActive(true);
@@ -342,9 +373,12 @@ namespace ProjectB.UI
             return true;
         }
 
+        /// <summary>Hover lift: mouse hover, or keyboard / gamepad focus (a clicked button does not stay lifted).</summary>
+        private bool IsLifted => hovered || (selected && FocusVisible);
+
         private void ApplyHoverOrRestScale()
         {
-            Vector3 target = (hovered || selected) ? restScale * EffectiveHoverScale : restScale;
+            Vector3 target = IsLifted ? restScale * EffectiveHoverScale : restScale;
             if (Application.isPlaying)
             {
                 UiTween.Kill(transform, complete: false);
@@ -360,7 +394,7 @@ namespace ProjectB.UI
         {
             if (!pressed) return;
             pressed = false;
-            Vector3 target = (hovered || selected) ? restScale * EffectiveHoverScale : restScale;
+            Vector3 target = IsLifted ? restScale * EffectiveHoverScale : restScale;
             if (Application.isPlaying)
             {
                 UiTween.Scale(transform, transform.localScale, target, UiTheme.Current.durationNormal, 0f, UiEase.OutBack);

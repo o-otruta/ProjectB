@@ -5,7 +5,7 @@ namespace ProjectB.UI
 {
     /// <summary>
     /// Binds a TMP text to a <see cref="UiTextStyle"/> of <see cref="UiTheme"/>: font, material preset
-    /// (Title / Number / Body) and size. Auto-sized texts keep their auto-size and get the style size as the maximum.
+    /// (Title / Number / CardTitle / Body; weights in <c>UiFontBuilder.TextWeightSpec</c>) and size. Auto-sized texts keep their auto-size and get the style size as the maximum.
     /// Applied on Awake and by the editor <c>Apply Theme</c> tool.
     /// </summary>
     [DisallowMultipleComponent]
@@ -44,6 +44,11 @@ namespace ProjectB.UI
             ApplyTheme(theme);
         }
 
+        private static bool IsOutlinedStyle(UiTextStyle textStyle)
+        {
+            return textStyle == UiTextStyle.Number || textStyle == UiTextStyle.Display || textStyle == UiTextStyle.H1;
+        }
+
         public void ApplyTheme(UiTheme theme)
         {
             if (theme == null) return;
@@ -51,8 +56,10 @@ namespace ProjectB.UI
             if (text == null) return;
 
             TMP_FontAsset font = theme.GetFont(style);
+            // Text on a button face is flat (no outline / drop): the button label itself, and outlined presets
+            // (Number / Display / H1) placed on a button, e.g. the coin cost on a Buy button.
             bool skipOutline = GetComponentInParent<ThemedButton>(true) is ThemedButton parentBtn
-                && parentBtn.Label == text;
+                && (parentBtn.Label == text || IsOutlinedStyle(style));
             bool flatHeavy = useHeavyFlat || skipOutline;
             if (flatHeavy && theme.bodyBoldFont != null)
             {

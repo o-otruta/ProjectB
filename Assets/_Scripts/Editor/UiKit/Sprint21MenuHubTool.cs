@@ -165,6 +165,18 @@ namespace ProjectB.EditorScripts.UiKit
             public CanvasGroup fadeVeil;
         }
 
+        /// <summary>
+        /// Landscape left column of the hub: logo, PLAY, Upgrades, Constellation and the icon row share one left edge
+        /// and the three main buttons share one width.
+        /// </summary>
+        private const float LANDSCAPE_COLUMN_X = 56f;
+        private const float LANDSCAPE_COLUMN_WIDTH = 480f;
+        private const float LANDSCAPE_PLAY_HEIGHT = 124f;
+        private const float LANDSCAPE_NAV_HEIGHT = 98f;
+
+        /// <summary>Share of the screen width covered by the landscape left scrim (gradient shape — <c>UiKitGenerator.ScrimSpec</c>).</summary>
+        private const float LANDSCAPE_SCRIM_WIDTH = 0.62f;
+
         private static BackdropBundle BuildBackdropAndScrims(Transform canvasTransform, Transform safeAreaRoot)
         {
             DestroyImmediateIfFound(canvasTransform, "StaticBackdrop");
@@ -202,12 +214,12 @@ namespace ProjectB.EditorScripts.UiKit
             veilGroup.blocksRaycasts = false;
             veilGo.transform.SetSiblingIndex(1);
 
-            // 3. Landscape left gradient scrim (~52% width with silky smoothstep dissolve).
+            // 3. Landscape left gradient scrim: soft borderless fade under the whole menu column.
             Sprite gradLeft = UiKitGenerator.LoadFrame("kit_grad_left");
             var scrimLeftGo = Go("ScrimLeft", canvasTransform, typeof(Image), typeof(ThemedGraphic), typeof(LayoutModeVisibility));
             var leftRt = Rt(scrimLeftGo);
             leftRt.anchorMin = new Vector2(0f, 0f);
-            leftRt.anchorMax = new Vector2(0.52f, 1f);
+            leftRt.anchorMax = new Vector2(LANDSCAPE_SCRIM_WIDTH, 1f);
             leftRt.offsetMin = Vector2.zero;
             leftRt.offsetMax = Vector2.zero;
             var leftImg = scrimLeftGo.GetComponent<Image>();
@@ -288,7 +300,7 @@ namespace ProjectB.EditorScripts.UiKit
             var logoGo = Go("LogoBlock", hubGo.transform);
             Presets(Rt(logoGo),
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(860f, 166f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -42f), new Vector2(460f, 166f)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -42f), new Vector2(460f, 166f)));
             var logoVl = logoGo.AddComponent<VerticalLayoutGroup>();
             logoVl.spacing = -6f;
             logoVl.childAlignment = TextAnchor.MiddleCenter;
@@ -302,20 +314,20 @@ namespace ProjectB.EditorScripts.UiKit
             Button playBtn = BuildPlayButton(hubGo.transform);
             Presets(Rt(playBtn),
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(984f, 138f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(56f, -242f), new Vector2(452f, 124f)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -242f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_PLAY_HEIGHT)));
 
-            // 3. Upgrades Button + green "can buy" pill (ghost in Landscape, solid Secondary kit_button in Portrait)
+            // 3. Upgrades Button + green "can buy" pill (solid Secondary kit_button in both orientations)
             (Button upgBtn, GameObject canBuyPill) = BuildSecondaryNavButton(
                 hubGo.transform, "UpgradesButton", Theme.tabUpgrades, "ui.menu.upgrades", "Upgrades", withCanBuyPill: true);
             Presets(Rt(upgBtn),
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-251f, 194f), new Vector2(482f, 114f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -400f), new Vector2(516f, 98f)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -396f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
 
             // 4. Constellation Button + coral-red numeric shard badge
             (Button constBtn, BadgeUI constBadge) = BuildConstellationNavButton(hubGo.transform);
             Presets(Rt(constBtn),
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(251f, 194f), new Vector2(482f, 114f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(44f, -508f), new Vector2(516f, 98f)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -510f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
 
             // 5. Four Square Icon Buttons (Abilities, Achievements, DailyBonus, Settings)
             var iconRowGo = Go("IconRow", hubGo.transform, typeof(HorizontalLayoutGroup));
@@ -326,7 +338,7 @@ namespace ProjectB.EditorScripts.UiKit
             iconHl.childControlHeight = false;
             Presets(Rt(iconRowGo),
                 P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -28f), new Vector2(440f, 98f)),
-                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(56f, 44f), new Vector2(440f, 98f)));
+                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(LANDSCAPE_COLUMN_X, 44f), new Vector2(440f, 98f)));
 
             Button abilitiesBtn = BuildSquareIconButton(iconRowGo.transform, "AbilitiesButton", Theme.tabAbilities,
                 tintIcon: false, 52f, "ui.menu.abilities", "Abilities", out BadgeUI _unused1);
@@ -522,7 +534,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             go.GetComponent<HubButtonVisual>().EditorConfigure(
                 img,
-                HubButtonVisual.VisualMode.GhostInLandscape,
+                HubButtonVisual.VisualMode.Solid,
                 UiColor.SurfaceRaised,
                 UiSprite.Button,
                 targetAlpha: 0.94f,
@@ -535,7 +547,7 @@ namespace ProjectB.EditorScripts.UiKit
                 },
                 landscapeLayoutSettings: new HubButtonVisual.LayoutSettings
                 {
-                    padding = new Vector4(12f, 16f, 8f, 8f),
+                    padding = new Vector4(22f, 18f, 8f, 20f),
                     spacing = 16f,
                     alignment = TextAnchor.MiddleLeft
                 },
@@ -1401,7 +1413,8 @@ namespace ProjectB.EditorScripts.UiKit
             labelTmp.text = "Menu Background";
             labelTmp.alignment = TextAlignmentOptions.MidlineLeft;
             labelTmp.fontSize = 32f;
-            labelGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 32f / Theme.captionSize, setSize: true, heavyFlat: true);
+            // Same typography as the other settings rows (Music, Language…): Body label, gold Number value.
+            labelGo.GetComponent<ThemedText>().Configure(UiTextStyle.Body, 32f / Theme.bodySize, setSize: true);
             labelGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextPrimary);
             labelGo.GetComponent<LocalizedText>().SetKey("ui.settings.menu_background", applyImmediately: false);
 
@@ -1411,7 +1424,7 @@ namespace ProjectB.EditorScripts.UiKit
             valTmp.text = "Live";
             valTmp.alignment = TextAlignmentOptions.MidlineRight;
             valTmp.fontSize = 32f;
-            valGo.GetComponent<ThemedText>().Configure(UiTextStyle.Caption, 32f / Theme.captionSize, setSize: true, heavyFlat: true);
+            valGo.GetComponent<ThemedText>().Configure(UiTextStyle.Number, 32f / Theme.numberSize, setSize: true);
             valGo.GetComponent<ThemedGraphic>().Configure(UiColor.Gold);
 
             var btnsRow = Go("Buttons", rowGo.transform, typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -1608,6 +1621,12 @@ namespace ProjectB.EditorScripts.UiKit
             UpdatePrefabTypographyAndButtons(ACHIEVEMENT_ITEM_PREFAB, isUpgrade: false);
         }
 
+        /// <summary>Minimum fixed row height for a single-line text, as a multiple of its font size.</summary>
+        private const float TEXT_ROW_HEIGHT_FACTOR = 1.25f;
+
+        /// <summary>Synergy chip text on ability cards (pair icons + arrow + synergy name).</summary>
+        private const float CHIP_TEXT_SIZE = 30f;
+
         private static void UpdatePrefabTypographyAndButtons(string prefabPath, bool isUpgrade)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
@@ -1618,13 +1637,26 @@ namespace ProjectB.EditorScripts.UiKit
                 {
                     if (tmp == null) continue;
                     string n = tmp.name;
-                    float targetSize = n == "Name" || n == "Title" || n == "Cost"
-                        ? 36f
-                        : (n == "Description" || n == "Delta" ? 34f : 30f);
-                    if (tmp.fontSize < targetSize)
+                    // Synergy chips (ability card) are secondary info: keep them at caption size, below the description.
+                    bool inChip = tmp.transform.parent != null && tmp.transform.parent.name.StartsWith("ChipTemplate");
+                    float targetSize = inChip
+                        ? CHIP_TEXT_SIZE
+                        : (n == "Name" || n == "Title" || n == "Cost"
+                            ? 36f
+                            : (n == "Description" || n == "Delta" ? 34f : 30f));
+                    if (tmp.fontSize < targetSize || (inChip && !Mathf.Approximately(tmp.fontSize, targetSize)))
                     {
                         if (tmp.TryGetComponent<ThemedText>(out var tt)) tt.SetFontSize(targetSize);
                         else tmp.fontSize = targetSize;
+                    }
+
+                    // A single-line text with Ellipsis / Truncate overflow hides the WHOLE line when its fixed row is
+                    // shorter than the font's line height (Rubik ≈ 1.19 × size), so keep the row tall enough.
+                    if (tmp.TryGetComponent<LayoutElement>(out var rowLe) && tmp.textWrappingMode == TextWrappingModes.NoWrap)
+                    {
+                        float minRow = Mathf.Ceil(tmp.fontSize * TEXT_ROW_HEIGHT_FACTOR);
+                        if (rowLe.preferredHeight > 0f && rowLe.preferredHeight < minRow) rowLe.preferredHeight = minRow;
+                        if (rowLe.minHeight > 0f && rowLe.minHeight < minRow) rowLe.minHeight = minRow;
                     }
                 }
 

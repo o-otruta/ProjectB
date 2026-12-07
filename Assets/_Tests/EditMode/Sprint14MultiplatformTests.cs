@@ -803,13 +803,56 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(themed.IsHovered);
             Assert.AreEqual(1f, go.transform.localScale.x, 1e-4f);
 
+            // Mouse-style selection (after a click) neither lifts the button nor shows a focus ring.
+            var inputMode = new InputModeService(InputMode.KeyboardMouse, listenToInputSystem: false);
+            themed.BindInputMode(inputMode);
             themed.OnSelect(null);
             Assert.IsTrue(themed.IsSelected);
+            Assert.AreEqual(1f, go.transform.localScale.x, 1e-4f);
+            Assert.IsFalse(themed.IsFocusRingVisible);
+
+            // Keyboard / gamepad navigation (:focus-visible) lifts the selected button.
+            inputMode.SetFocusVisible(true);
             Assert.Greater(go.transform.localScale.x, 1.01f);
 
+            // Mouse activity hides keyboard focus styling again.
+            inputMode.SetFocusVisible(false);
+            Assert.AreEqual(1f, go.transform.localScale.x, 1e-4f);
+
+            inputMode.SetFocusVisible(true);
             btn.interactable = false;
             themed.OnDeselect(null);
             Assert.AreEqual(1f, go.transform.localScale.x, 1e-4f);
+        }
+
+        [Test]
+        public void ThemedButton_MouseHover_NeverShowsFocusRing_AndSelectionDoesNotTintFace()
+        {
+            var go = Track(new GameObject("Btn", typeof(RectTransform), typeof(Image), typeof(Button), typeof(ThemedButton)));
+            var btn = go.GetComponent<Button>();
+            var themed = go.GetComponent<ThemedButton>();
+            themed.ApplyTheme(UiTheme.Current);
+            themed.BindInputMode(new InputModeService(InputMode.KeyboardMouse, listenToInputSystem: false));
+
+            themed.OnPointerEnter(null);
+            Assert.IsTrue(themed.IsHovered);
+            Assert.IsFalse(themed.IsFocusRingVisible);
+            Assert.AreEqual(Color.white, btn.colors.selectedColor);
+            themed.OnPointerExit(null);
+        }
+
+        [Test]
+        public void InputModeService_FocusVisible_FollowsKeyboardVersusPointer()
+        {
+            var service = new InputModeService(InputMode.KeyboardMouse, listenToInputSystem: false);
+            Assert.IsFalse(service.FocusVisible);
+            int changes = 0;
+            service.FocusVisibleChanged += _ => changes++;
+            Assert.IsTrue(service.SetFocusVisible(true));
+            Assert.IsFalse(service.SetFocusVisible(true));
+            Assert.IsTrue(service.SetFocusVisible(false));
+            Assert.AreEqual(2, changes);
+            Assert.IsTrue(new InputModeService(InputMode.Gamepad, listenToInputSystem: false).FocusVisible);
         }
 
         [Test]
@@ -1582,16 +1625,23 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void LayoutModeVisibility_AndAdaptiveGridLayout_FitContainer_UpdateCleanlyInLandscape()
         {
-            var visGo = Track(new GameObject("ScrimVis", typeof(RectTransform), typeof(LayoutModeVisibility)));
+            var visGo = Track(new GameObject("ScrimVis", typeof(RectTransform), typeof(Image), typeof(LayoutModeVisibility)));
             var vis = visGo.GetComponent<LayoutModeVisibility>();
+            var visImage = visGo.GetComponent<Image>();
             vis.Configure(portrait: false, landscape: true);
-            Assert.IsFalse(visGo.activeSelf);
-
-            vis.ApplyLayoutMode(LayoutMode.Landscape);
+            vis.ApplyLayoutMode(LayoutMode.Portrait);
+            Assert.IsFalse(vis.IsShown);
+            Assert.IsFalse(visImage.enabled);
+            // Stays active so it keeps receiving layout-mode changes (a scrim saved hidden in Portrait must reappear).
             Assert.IsTrue(visGo.activeSelf);
 
+            vis.ApplyLayoutMode(LayoutMode.Landscape);
+            Assert.IsTrue(vis.IsShown);
+            Assert.IsTrue(visImage.enabled);
+
             vis.ApplyLayoutMode(LayoutMode.Portrait);
-            Assert.IsFalse(visGo.activeSelf);
+            Assert.IsFalse(visImage.enabled);
+            Assert.IsTrue(visGo.activeSelf);
 
             var gridGo = Track(new GameObject("FitGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(AdaptiveGridLayout)));
             ((RectTransform)gridGo.transform).sizeDelta = new Vector2(1600f, 900f);

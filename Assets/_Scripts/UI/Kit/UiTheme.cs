@@ -37,7 +37,11 @@ namespace ProjectB.UI
         TextDark = 26
     }
 
-    /// <summary>Typographic scale (sizes at the 1080×1920 reference resolution).</summary>
+    /// <summary>
+    /// Typographic scale (sizes at the 1080×1920 reference resolution). Weights: Display / H1 / Number — Russo One with
+    /// the Title / Number presets; H2 and Button — Rubik Bold; Body / Caption / Micro — Rubik Medium. Material weights
+    /// (dilate, outline, shadow) live in one place — <c>UiFontBuilder.TextWeightSpec</c>.
+    /// </summary>
     public enum UiTextStyle
     {
         Display = 0,
@@ -164,6 +168,8 @@ namespace ProjectB.UI
         public Color disabledTint = new Color(0.55f, 0.55f, 0.62f, 0.85f);
         public Color hoverTint = new Color(0.94f, 0.95f, 1f, 1f);
         public Color pressedTint = new Color(0.82f, 0.82f, 0.86f, 1f);
+        [Tooltip("Keyboard / gamepad focus ring (shown only for :focus-visible, never on mouse hover).")]
+        public Color focusRing = new Color(1f, 1f, 1f, 0.7f);
 
         [Header("Typography (reference 1080×1920)")]
         public TMP_FontAsset displayFont;
@@ -370,6 +376,22 @@ namespace ProjectB.UI
             }
         }
 
+        /// <summary>
+        /// Shared hover / press / disabled tints for every <see cref="UnityEngine.UI.Selectable"/> (ThemedButton and raw
+        /// buttons alike). Selection never tints the face: keyboard focus is shown by the focus ring only.
+        /// </summary>
+        public UnityEngine.UI.ColorBlock GetInteractionColors(UnityEngine.UI.ColorBlock block)
+        {
+            block.normalColor = Color.white;
+            block.highlightedColor = hoverTint;
+            block.selectedColor = Color.white;
+            block.pressedColor = pressedTint;
+            block.disabledColor = disabledTint;
+            block.colorMultiplier = 1f;
+            block.fadeDuration = durationFast * 0.5f;
+            return block;
+        }
+
         public float GetFontSize(UiTextStyle style)
         {
             switch (style)
@@ -396,9 +418,6 @@ namespace ProjectB.UI
                 case UiTextStyle.Button:
                 case UiTextStyle.H2:
                     return bodyBoldFont != null ? bodyBoldFont : displayFont;
-                case UiTextStyle.Caption:
-                case UiTextStyle.Micro:
-                    return bodyBoldFont != null ? bodyBoldFont : bodyFont;
                 default:
                     return bodyFont;
             }
