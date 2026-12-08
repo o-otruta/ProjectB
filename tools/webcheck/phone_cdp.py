@@ -1,0 +1,198 @@
+"""Drive a Unity WebGL build in Chrome on an Android phone over CDP: open it, take screenshots, tap, hold the
+joystick, measure Unity frames and read console warnings and errors.
+
+Setup (adb is in the Unity Android SDK: <Unity>/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools):
+    adb forward tcp:9333 localabstract:chrome_devtools_remote     # Chrome DevTools of the phone on 127.0.0.1:9333
+    adb reverse tcp:8125 tcp:8125                                 # the phone reaches the PC server as localhost:8125
+    python tools/webcheck/serve_br.py Builds/<folder> 8125         # keep running
+Chrome must be open on the phone (any tab). Clean up afterwards: adb reverse --remove tcp:8125, adb forward --remove tcp:9333.
+
+Usage:
+    python tools/webcheck/phone_cdp.py load <url> <out dir>        open the build with the frame and console hooks,
+                                                                     wait for the loader, screenshot, device info
+    python tools/webcheck/phone_cdp.py shot <out dir> <name> [n] [gap s]
+    python tools/webcheck/phone_cdp.py tap <x> <y>                  CSS px of the page
+    python tools/webcheck/phone_cdp.py drag <x0> <y0> <dx> <dy> <seconds> <out dir> <tag>
+                                                                     hold a touch drag (the joystick), screenshots while held
+    python tools/webcheck/phone_cdp.py frames <seconds>             Unity frames over the next N seconds
+    python tools/webcheck/phone_cdp.py log                          console warnings and errors since load
+    python tools/webcheck/phone_cdp.py info                         viewport, canvas, DPR, GPU
+
+- A new address (another port) has its own storage, so the build opens the first run at once (FTUE).
+- Frames are counted like check_webgl.py: a requestAnimationFrame / setTimeout callback that issues WebGL draws
+  is one Unity frame; main_thread_ms is its cost on the CPU. The hooks only count, they do not change rendering.
+- Screenshots are in device pixels (CSS px x devicePixelRatio), clipped to the visible part of the canvas.
+"""
+import asyncio
+import base64
+import json
+import os
+import sys
+import time
+
+from playwright.async_api import async_playwright
+
+CDP_URL = 'http://127.0.0.1:9333'
+
+HOOK_JS = r"""
+(() => {
+  const P = WebGL2RenderingContext.prototype;
+  let drew = false;
+  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements']) {
+    const orig = P[name];
+    if (orig) P[name] = function(...a) { drew = true; return orig.apply(this, a); };
+  }
+  const frames = []; window.__unityFrames = frames;
+  const wrap = (fn, via) => function(...a) {
+    drew = false; const t = performance.now();
+    try { return fn.apply(this, a); }
+    finally { if (drew) { frames.push(t, performance.now() - t, via); if (frames.length > 60000) frames.splice(0, 30000); } }
+  };
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (fn) => raf(wrap(fn, 0));
+  const st = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ms, ...rest) => st(typeof fn === 'function' ? wrap(fn, 1) : fn, ms, ...rest);
+  const log = []; window.__log = log; const t0 = performance.now();
+  const stamp = () => +((performance.now() - t0) / 1000).toFixed(2);
+  for (const k of ['error', 'warn']) {
+    const o = console[k].bind(console);
+    console[k] = (...a) => { try { log.push({ t: stamp(), k, m: a.map(String).join(' ').slice(0, 400) }); } catch (e) {} return o(...a); };
+  }
+  window.addEventListener('error', e => log.push({ t: stamp(), k: 'pageerror', m: String(e.message).slice(0, 400) }));
+})();
+"""
+
+FRAMES_JS = """(seconds) => new Promise(resolve => {
+  const f = window.__unityFrames, since = performance.now();
+  if (!f) { resolve('no hook: open the build with the load command first'); return; }
+  setTimeout(() => {
+    const starts = [], main = [], gaps = [];
+    for (let i = 0; i + 2 < f.length; i += 3) if (f[i] >= since) { starts.push(f[i]); main.push(f[i + 1]); }
+    for (let i = 1; i < starts.length; i++) gaps.push(starts[i] - starts[i - 1]);
+    const stats = (a) => { if (!a.length) return null; a = a.slice().sort((x, y) => x - y);
+      const q = (p) => +a[Math.min(a.length - 1, Math.floor(a.length * p))].toFixed(2);
+      return { n: a.length, p50: q(0.5), p95: q(0.95), p99: q(0.99), max: +a[a.length - 1].toFixed(2) }; };
+    resolve({ seconds, fps: +(starts.length / seconds).toFixed(1), interval_ms: stats(gaps), main_thread_ms: stats(main) });
+  }, seconds * 1000);
+})"""
+
+INFO_JS = """() => { const c = document.querySelector('canvas'); const r = c.getBoundingClientRect();
+  const g = document.createElement('canvas').getContext('webgl2'); const e = g && g.getExtension('WEBGL_debug_renderer_info');
+  return { url: location.href, inner: [innerWidth, innerHeight], dpr: devicePixelRatio, canvas_css: [r.x, r.y, r.width, r.height],
+           canvas_px: [c.width, c.height], gpu: e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : null, ua: navigator.userAgent }; }"""
+
+LOADER_HIDDEN_JS = """() => { const b = document.querySelector('#unity-loading-bar');
+  return !!document.querySelector('canvas') && (!b || b.style.display === 'none'); }"""
+
+VISIBLE_CANVAS_JS = """() => { const r = document.querySelector('canvas').getBoundingClientRect();
+  return { x: Math.max(0, r.x), y: Math.max(0, r.y), w: Math.min(r.width, innerWidth), h: Math.min(r.height, innerHeight) }; }"""
+
+
+async def pick_page(browser, url_part=None):
+    pages = [pg for ctx in browser.contexts for pg in ctx.pages]
+    if not pages:
+        sys.exit('no open tab in Chrome on the phone')
+    for pg in pages:
+        if url_part and url_part in pg.url:
+            return pg
+    for pg in pages:
+        if pg.url.startswith('http'):
+            return pg
+    return pages[0]
+
+
+async def screenshot(cdp, page, path):
+    r = await page.evaluate(VISIBLE_CANVAS_JS)
+    shot = await cdp.send('Page.captureScreenshot', {
+        'format': 'png', 'clip': {'x': r['x'], 'y': r['y'], 'width': r['w'], 'height': r['h'], 'scale': 1}})
+    with open(path, 'wb') as f:
+        f.write(base64.b64decode(shot['data']))
+
+
+async def touch(cdp, kind, points):
+    await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': 1} for x, y in points]})
+
+
+async def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    cmd, args = sys.argv[1], sys.argv[2:]
+    async with async_playwright() as p:
+        browser = await p.chromium.connect_over_cdp(CDP_URL)
+        page = await pick_page(browser, args[0] if cmd == 'load' else None)
+        cdp = await page.context.new_cdp_session(page)
+
+        if cmd == 'load':
+            url, out = args[0], args[1]
+            os.makedirs(out, exist_ok=True)
+            await cdp.send('Page.enable')
+            script = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {'source': HOOK_JS})
+            start = time.time()
+            await cdp.send('Page.navigate', {'url': url})
+            await asyncio.sleep(2)
+            await cdp.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': script['identifier']})
+            loaded = None
+            while time.time() - start < 120:
+                try:
+                    if await page.evaluate(LOADER_HIDDEN_JS):
+                        loaded = round(time.time() - start, 1)
+                        break
+                except Exception:
+                    pass  # the page is still navigating
+                await asyncio.sleep(0.25)
+            print('loader hidden after', loaded, 's from navigation')
+            await asyncio.sleep(3)
+            await screenshot(cdp, page, os.path.join(out, '00_loaded.png'))
+            print(json.dumps(await page.evaluate(INFO_JS)))
+            print('log:', json.dumps(await page.evaluate('() => window.__log || null'), ensure_ascii=False))
+
+        elif cmd == 'shot':
+            out, name = args[0], args[1]
+            count = int(args[2]) if len(args) > 2 else 1
+            gap = float(args[3]) if len(args) > 3 else 0.4
+            os.makedirs(out, exist_ok=True)
+            for i in range(count):
+                await screenshot(cdp, page, os.path.join(out, f'{name}_{i:02d}.png' if count > 1 else f'{name}.png'))
+                await asyncio.sleep(gap)
+            print('shots', count)
+
+        elif cmd == 'tap':
+            x, y = float(args[0]), float(args[1])
+            await touch(cdp, 'touchStart', [(x, y)])
+            await asyncio.sleep(0.08)
+            await touch(cdp, 'touchEnd', [])
+            print('tapped', x, y)
+
+        elif cmd == 'drag':
+            x0, y0, dx, dy, seconds = (float(v) for v in args[:5])
+            out, tag = args[5], args[6]
+            os.makedirs(out, exist_ok=True)
+            await touch(cdp, 'touchStart', [(x0, y0)])
+            for k in range(1, 9):
+                await touch(cdp, 'touchMove', [(x0 + dx * k / 8, y0 + dy * k / 8)])
+                await asyncio.sleep(0.02)
+            start, i = time.time(), 0
+            while time.time() - start < seconds:
+                # A tiny jitter keeps the touch alive; a screenshot every third step.
+                await touch(cdp, 'touchMove', [(x0 + dx + (i % 2) * 0.5, y0 + dy)])
+                if i % 3 == 0:
+                    await screenshot(cdp, page, os.path.join(out, f'{tag}_{i // 3:02d}.png'))
+                i += 1
+                await asyncio.sleep(0.3)
+            await touch(cdp, 'touchEnd', [])
+            print('drag held', round(time.time() - start, 1), 's')
+
+        elif cmd == 'frames':
+            print(json.dumps(await page.evaluate(FRAMES_JS, float(args[0]))))
+
+        elif cmd == 'log':
+            print(json.dumps(await page.evaluate('() => window.__log || null'), ensure_ascii=False))
+
+        elif cmd == 'info':
+            print(json.dumps(await page.evaluate(INFO_JS)))
+
+        else:
+            sys.exit(__doc__)
+
+
+asyncio.run(main())

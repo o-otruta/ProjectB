@@ -9,6 +9,7 @@
 | `shader_timing.py` | Время компиляции и линковки программ шейдеров до скрытия загрузчика, по программам |
 | `export_build_report.cs` | Выгружает список ассетов последней сборки из `Library/LastBuild.buildreport` в `buildreport_packed.json` рядом со сборкой |
 | `build_size.js` | Распаковывает `*.data.br` и архив `data.unity3d` внутри него, оценивает вклад каждого ассета в размер |
+| `phone_cdp.py` | Управляет сборкой в Chrome на телефоне по CDP: открыть, скриншот, тап, удержание джойстика, кадры Unity, предупреждения и ошибки консоли |
 
 ## Что нужно
 - Python с Playwright — venv VSEKit: `~/Documents/VSEKit/.venv/Scripts/python.exe`. Для `serve_br.py` подойдёт любой Python 3.
@@ -71,4 +72,27 @@ node tools/webcheck/build_size.js Builds/WebGL_X/Build/WebGL_X.data.br --packed 
 - `--whole`: Brotli 11 по всему контейнеру, с LZ4 внутри и без него. Около 3 минут.
 
 ## Телефон
-Скрипты работают только на ПК. Замер на телефоне — через Development Build, Build and Run и `chrome://inspect`. План — в [бэклоге после 21.7](../../Docs/Handoff/21_backlog.md#3-производительность-на-телефоне).
+Остальные скрипты работают только на ПК. План замера на телефоне — в [бэклоге после 21.7](../../Docs/Handoff/21_backlog.md#3-производительность-на-телефоне).
+
+`phone_cdp.py` подключается к Chrome телефона по USB, через DevTools. Проверено 08.12.2026 на Galaxy S10 с релизной сборкой.
+
+```bash
+ADB="/c/Program Files/Unity/Hub/Editor/6000.5.5f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe"
+"$ADB" forward tcp:9333 localabstract:chrome_devtools_remote   # DevTools телефона на 127.0.0.1:9333
+"$ADB" reverse tcp:8125 tcp:8125                               # телефон видит сервер ПК как localhost:8125
+$PY tools/webcheck/serve_br.py Builds/WebGL_X 8125              # держать запущенным в фоне
+
+$PY tools/webcheck/phone_cdp.py load http://localhost:8125/ Builds/webcheck/X_phone   # открыть, дождаться загрузчика
+$PY tools/webcheck/phone_cdp.py frames 6                        # кадры Unity за 6 с
+$PY tools/webcheck/phone_cdp.py drag 420 240 70 0 9 Builds/webcheck/X_phone move     # держать джойстик 9 с, снимать кадры
+$PY tools/webcheck/phone_cdp.py tap 223 215                     # тап в CSS px страницы
+$PY tools/webcheck/phone_cdp.py log                             # предупреждения и ошибки консоли
+
+"$ADB" reverse --remove tcp:8125; "$ADB" forward --remove tcp:9333   # после работы
+```
+
+- На телефоне должен быть открыт Chrome, подойдёт любая вкладка.
+- У нового адреса (другого порта) своё хранилище, поэтому сборка сразу открывает первый забег (FTUE).
+- Координаты тапов — в CSS px страницы. `info` показывает размер окна и DPR, скриншоты — в пикселях экрана.
+- Кадры считаются как в `check_webgl.py`. На S10 главный поток занимает в несколько раз больше, чем на ПК: в начале забега 11,5–12 мс на кадр против 2,8–3,3.
+- В мобильном Chrome канвас выше видимой области (`100vh` без панели адреса), низ кадра обрезан. Подробнее — в бэклоге, раздел 3.
