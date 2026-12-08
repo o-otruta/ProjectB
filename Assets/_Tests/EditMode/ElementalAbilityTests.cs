@@ -337,6 +337,31 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void RainCloud_TranslucentBody_DrawsOnlyItsOuterShell_AfterTheOtherEffects()
+        {
+            // 21.7g: without a depth pass, every lump of the translucent voxel cloud showed through the ones in front:
+            // stacked translucent cubes that read as a glitch from the top-down camera.
+            var prefab = LoadAsset<GameObject>("Assets/_Prefabs/Abilities/RainCloud.prefab");
+            Transform visuals = prefab.transform.Find("Visuals");
+            Assert.IsNotNull(visuals, "Visuals");
+            Material body = visuals.GetComponent<MeshRenderer>().sharedMaterials[0];
+            Assert.AreEqual(1f, body.GetFloat("_Surface"), "The body stays translucent: the hero shows through it");
+
+            Transform depth = visuals.Find("Depth");
+            Assert.IsNotNull(depth, "A depth-only copy of the body under Visuals (it bobs and turns with it)");
+            Assert.AreSame(visuals.GetComponent<MeshFilter>().sharedMesh, depth.GetComponent<MeshFilter>().sharedMesh);
+            var depthRenderer = depth.GetComponent<MeshRenderer>();
+            Assert.AreEqual(1, depthRenderer.sharedMaterials.Length, "Only the body submesh, not the glow");
+            Material depthOnly = depthRenderer.sharedMaterial;
+            Assert.AreEqual("ProjectB/DepthPrepass", depthOnly.shader.name);
+            Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, depthRenderer.shadowCastingMode);
+
+            Assert.Less(depthOnly.renderQueue, body.renderQueue, "Depth first, then the body");
+            Assert.Greater(depthOnly.renderQueue, (int)UnityEngine.Rendering.RenderQueue.Transparent,
+                "After rain, steam and sparks, so they show through the cloud");
+        }
+
+        [Test]
         public void RainTick_AllocatesNothing()
         {
             ElementalSystem system = NewSystem();

@@ -1,7 +1,6 @@
 using System;
 using ProjectB.Enemies;
 using ProjectB.Player;
-using ProjectB.Visuals;
 using Unity.Profiling;
 using UnityEngine;
 
@@ -75,8 +74,7 @@ namespace ProjectB.Elements
             public float ElectrifiedRemaining;
             public float Age;
             public int Key;
-            public int GroundFx;
-            public float EmitTimer;
+            public int Visual;
             public float HeroSlow;
             public float HeroSlowRefresh;
             public string SourceId;
@@ -85,7 +83,7 @@ namespace ProjectB.Elements
         private readonly ElementalSystem host;
         private readonly CloudSystem clouds;
         private readonly ReactionConfig rc;
-        private readonly GroundFxSystem groundFx;
+        private readonly SurfaceVisuals visuals;
         private readonly Surface[] surfaces;
         private readonly SurfaceGrid grid = new SurfaceGrid();
         private readonly ReactionQueue queue = new ReactionQueue(QueueCapacity);
@@ -104,12 +102,12 @@ namespace ProjectB.Elements
         public int QueuedSteps => queue.Count;
         public int ExplosionsTotal { get; private set; }
 
-        internal SurfaceSystem(ElementalSystem host, CloudSystem clouds, ReactionConfig config, GroundFxSystem groundFx)
+        internal SurfaceSystem(ElementalSystem host, CloudSystem clouds, ReactionConfig config, SurfaceVisuals visuals)
         {
             this.host = host;
             this.clouds = clouds;
             rc = config != null ? config : ReactionConfig.Default;
-            this.groundFx = groundFx;
+            this.visuals = visuals;
             surfaces = new Surface[Mathf.Clamp(rc.maxSurfaces, 1, SurfaceGrid.MaxSlots)];
             explosionTimes = new float[Mathf.Max(1, rc.explosionsPerSecond)];
         }
@@ -155,7 +153,6 @@ namespace ProjectB.Elements
                 s.ElectrifiedRemaining = type == SurfaceType.ElectrifiedWater ? rc.electrifyDuration : 0f;
                 s.Age = 0f;
                 s.Key = NextKey();
-                s.EmitTimer = 0f;
                 s.HeroSlow = heroSlow;
                 s.HeroSlowRefresh = heroSlowRefresh;
                 s.SourceId = sourceId;
@@ -402,17 +399,6 @@ namespace ProjectB.Elements
                     s.ElectrifiedRemaining -= deltaTime;
                     // The current runs out: plain water again.
                     if (s.ElectrifiedRemaining <= 0f) Retype(slot, SurfaceType.Water, s.Owner, s.Potency, -1f);
-                }
-
-                float emitInterval = EmitInterval(s.Type);
-                if (emitInterval > 0f)
-                {
-                    s.EmitTimer -= deltaTime;
-                    if (s.EmitTimer <= 0f)
-                    {
-                        s.EmitTimer = emitInterval;
-                        groundFx?.EmitBubble(s.GroundFx);
-                    }
                 }
             }
 
@@ -833,7 +819,6 @@ namespace ProjectB.Elements
                 s.HeroSlowRefresh = 0f;
             }
             s.Key = NextKey();
-            s.EmitTimer = 0f;
             RestyleVisual(slot);
         }
 
@@ -842,7 +827,7 @@ namespace ProjectB.Elements
             ref Surface s = ref surfaces[slot];
             if (!s.Active) return;
             grid.Remove(slot, s.Center, s.Radius);
-            if (groundFx != null && s.GroundFx != 0) groundFx.Release(ref s.GroundFx);
+            if (visuals != null && s.Visual != 0) visuals.Release(ref s.Visual);
             s = default;
             ActiveCount--;
         }
@@ -907,72 +892,33 @@ namespace ProjectB.Elements
             if (damaged) heroDamageTimer = rc.heroDamageInterval;
         }
 
-        // ── Look ──────────────────────────────────────────────────────────────────────────────
-
-        private static float EmitInterval(SurfaceType type) => type switch
-        {
-            SurfaceType.Poison => 0.4f,
-            SurfaceType.Fire => 0.22f,
-            SurfaceType.ElectrifiedWater => 0.3f,
-            SurfaceType.Tar => 0.9f,
-            _ => 0f
-        };
-
-        public static GroundFxPalette PaletteFor(SurfaceType type, ElementOwner owner)
-        {
-            // Red is kept for danger: every enemy surface wears it.
-            if (owner == ElementOwner.Enemy) return type == SurfaceType.Ice ? GroundFxPalette.FrostDanger : GroundFxPalette.Danger;
-            return type switch
-            {
-                SurfaceType.Fire => GroundFxPalette.FireSurface,
-                SurfaceType.Water => GroundFxPalette.Water,
-                SurfaceType.Ice => GroundFxPalette.IceSurface,
-                SurfaceType.ElectrifiedWater => GroundFxPalette.ElectrifiedWater,
-                SurfaceType.Poison => GroundFxPalette.Poison,
-                SurfaceType.Tar => GroundFxPalette.Tar,
-                _ => GroundFxPalette.Arcane
-            };
-        }
-
-        public static GroundFxMotion MotionFor(SurfaceType type, ElementOwner owner)
-        {
-            if (type == SurfaceType.ElectrifiedWater) return GroundFxMotion.Electric;
-            // Enemy ice keeps the look of the Frost Wisp zone it replaced.
-            return owner == ElementOwner.Enemy && type == SurfaceType.Ice ? GroundFxMotion.Puddle : GroundFxMotion.SoftPuddle;
-        }
+        // ── Look (SurfaceVisuals, 21.7g) ──────────────────────────────────────────────────────
 
         private void SpawnVisual(int slot)
         {
-            if (groundFx == null) return;
+            if (visuals == null) return;
             ref Surface s = ref surfaces[slot];
-            s.GroundFx = groundFx.Spawn(new GroundFxRequest(null, new Vector3(s.Center.x, 0f, s.Center.y), s.Radius,
-                PaletteFor(s.Type, s.Owner), MotionFor(s.Type, s.Owner), s.Remaining));
+            s.Visual = visuals.Spawn(s.Type, s.Owner, s.Center, s.Radius);
         }
 
         private void RestyleVisual(int slot)
         {
-            if (groundFx == null) return;
+            if (visuals == null) return;
             ref Surface s = ref surfaces[slot];
-            if (s.GroundFx == 0)
-            {
-                SpawnVisual(slot);
-                return;
-            }
-            groundFx.SetStyle(s.GroundFx, PaletteFor(s.Type, s.Owner), MotionFor(s.Type, s.Owner));
-            groundFx.SetRemaining(s.GroundFx, s.Remaining);
+            if (s.Visual != 0) s.Visual = visuals.Restyle(s.Visual, s.Type, s.Owner);
+            if (s.Visual == 0) SpawnVisual(slot);
         }
 
         private void ResizeVisual(int slot)
         {
-            if (groundFx == null) return;
+            if (visuals == null) return;
             ref Surface s = ref surfaces[slot];
-            if (s.GroundFx == 0)
+            if (s.Visual == 0)
             {
                 SpawnVisual(slot);
                 return;
             }
-            groundFx.Update(s.GroundFx, new Vector3(s.Center.x, 0f, s.Center.y), s.Radius);
-            groundFx.SetRemaining(s.GroundFx, s.Remaining);
+            visuals.Resize(s.Visual, s.Center, s.Radius);
         }
 
         internal static Vector2 ToXZ(Vector3 v) => new Vector2(v.x, v.z);

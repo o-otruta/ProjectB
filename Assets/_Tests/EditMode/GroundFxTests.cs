@@ -178,7 +178,6 @@ namespace ProjectB.Tests.EditMode
         }
 
         [TestCase("BlackHoleData", GroundFxShape.Disk)]
-        [TestCase("PoisonFlaskData", GroundFxShape.Disk)]
         [TestCase("SeismicHammerData", GroundFxShape.Ring)]
         [TestCase("SkyfallSpireData", GroundFxShape.Disk)]
         [TestCase("GlacialShatterData", GroundFxShape.Ring)]
@@ -187,23 +186,20 @@ namespace ProjectB.Tests.EditMode
             var data = AssetDatabase.LoadAssetAtPath<AbilityData>($"Assets/_ScriptableObjects/Abilities/{asset}.asset");
             var ability = (ActiveAbility)data.CreateAbility(owner.transform);
             ability.SetGroundFx(fx);
-            // The poison puddle is a surface of the run's element system (21.7c).
+            // The ice of the freeze wave is a surface of the run's element system (21.7d).
             using var elemental = new ElementalSystem(groundFx: fx);
             ability.SetElementalSystem(elemental);
             ability.Initialize(data);
-            int surfaceKey = 0;
             try
             {
                 switch (ability)
                 {
-                    case PoisonFlaskAbility poison: surfaceKey = poison.SpawnPuddleAt(Vector3.zero); break;
                     case SeismicHammerAbility seismic: seismic.TriggerSlam(); break;
                     case SkyfallSpireAbility skyfall: Assert.IsTrue(skyfall.StartStrike(Vector3.zero)); break;
                     case GlacialShatterAbility glacial:
                         glacial.TriggerFreezeWave();
-                        // The wave leaves ice (21.7d): the puddle has a quad of its own, the wave is the ring.
+                        // The wave leaves ice; puddles are drawn by SurfaceVisuals (21.7g), so the ring is the only quad.
                         Assert.AreEqual(1, elemental.Surfaces.CountOf(SurfaceType.Ice));
-                        Assert.AreEqual(2, fx.ActiveCount);
                         elemental.Surfaces.Clear();
                         break;
                 }
@@ -211,14 +207,31 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(1, fx.ActiveCount);
                 AssertShape(shape);
                 Assert.IsNull(ability.GetComponentInChildren<Collider>(), "Ground effects have no gameplay colliders");
-                if (ability is PoisonFlaskAbility)
-                {
-                    Assert.AreNotEqual(0, surfaceKey, "The flask leaves a poison surface");
-                    fx.Tick(0.2f);
-                    var renderer = ActiveQuads()[0];
-                    renderer.GetPropertyBlock(properties);
-                    AssertColor(config.poison.Fill, properties.GetColor("_FillColor"));
-                }
+            }
+            finally
+            {
+                elemental.Surfaces.Clear();
+            }
+        }
+
+        [Test]
+        public void PoisonFlaskLeavesAPoisonPuddleDrawnBySurfaceVisuals()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<AbilityData>("Assets/_ScriptableObjects/Abilities/PoisonFlaskData.asset");
+            var poison = (PoisonFlaskAbility)data.CreateAbility(owner.transform);
+            poison.SetGroundFx(fx);
+            var look = Resources.Load<SurfaceVisualConfig>(SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
+            using var elemental = new ElementalSystem(groundFx: fx, surfaceVisualConfig: look);
+            poison.SetElementalSystem(elemental);
+            poison.Initialize(data);
+            try
+            {
+                Assert.AreNotEqual(0, poison.SpawnPuddleAt(Vector3.zero), "The flask leaves a poison surface");
+                Assert.AreEqual(1, elemental.Surfaces.CountOf(SurfaceType.Poison));
+                Assert.AreEqual(1, elemental.SurfaceVisuals.CountAlive(SurfaceType.Poison, ElementOwner.Hero),
+                    "One puddle quad of the hero's poison");
+                Assert.AreEqual(0, fx.ActiveCount, "Puddles are no GroundFX quads since 21.7g");
+                Assert.IsNull(poison.GetComponentInChildren<Collider>(), "Ground effects have no gameplay colliders");
             }
             finally
             {

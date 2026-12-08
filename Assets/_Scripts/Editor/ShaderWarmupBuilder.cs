@@ -4,6 +4,7 @@ using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
+using ProjectB.Elements;
 using ProjectB.Visuals;
 
 namespace ProjectB.EditorScripts
@@ -27,7 +28,9 @@ namespace ProjectB.EditorScripts
             "ProjectB/GroundFX",
             "ProjectB/GroundMark",
             "ProjectB/DamageNumberSDF",
-            "Hidden/ProjectB/ExplosionShockwave"
+            "Hidden/ProjectB/ExplosionShockwave",
+            "ProjectB/ElementSurface",
+            "ProjectB/ElementGlowParticle"
         };
 
         private static readonly string[][] StandardUrpKeywordSets =
@@ -70,6 +73,35 @@ namespace ProjectB.EditorScripts
             new[] { "FOG_LINEAR", "INSTANCING_ON" }
         };
 
+        // 21.7g: one variant family per surface kind (shader_feature_local). Surface materials are not instanced
+        // (SurfaceVisuals sets each puddle through a property block), so no INSTANCING_ON variants.
+        private static readonly string[] ElementSurfaceKinds =
+            { "_KIND_FIRE", "_KIND_POISON", "_KIND_WATER", "_KIND_ELECTRIC", "_KIND_TAR", "_KIND_ICE" };
+
+        private static readonly string[][] ElementSurfaceKeywordSets = BuildElementSurfaceKeywordSets();
+
+        // Billboard particles draw plain; mesh particles (embers) use procedural instancing.
+        private static readonly string[][] ElementGlowKeywordSets =
+        {
+            Array.Empty<string>(),
+            new[] { "FOG_LINEAR" },
+            new[] { "PROCEDURAL_INSTANCING_ON" },
+            new[] { "FOG_LINEAR", "PROCEDURAL_INSTANCING_ON" },
+            new[] { "INSTANCING_ON", "PROCEDURAL_INSTANCING_ON" },
+            new[] { "FOG_LINEAR", "INSTANCING_ON", "PROCEDURAL_INSTANCING_ON" }
+        };
+
+        private static string[][] BuildElementSurfaceKeywordSets()
+        {
+            var sets = new List<string[]>();
+            foreach (string kind in ElementSurfaceKinds)
+            {
+                sets.Add(new[] { kind });
+                sets.Add(new[] { kind, "FOG_LINEAR" });
+            }
+            return sets.ToArray();
+        }
+
         [MenuItem("ProjectB/Rendering/Rebuild Shader Warmup Collection")]
         public static void RebuildMenu()
         {
@@ -108,6 +140,8 @@ namespace ProjectB.EditorScripts
                 {
                     "ProjectB/IceAuraGround" or "ProjectB/GroundFX" or "ProjectB/GroundMark" => CustomGroundKeywordSets,
                     "ProjectB/DamageNumberSDF" or "Hidden/ProjectB/ExplosionShockwave" => NoKeywords,
+                    "ProjectB/ElementSurface" => ElementSurfaceKeywordSets,
+                    "ProjectB/ElementGlowParticle" => ElementGlowKeywordSets,
                     _ => StandardUrpKeywordSets
                 };
 
@@ -261,6 +295,39 @@ namespace ProjectB.EditorScripts
 
             ProjectB.UI.UiTheme theme = ProjectB.UI.UiTheme.Current;
             if (theme != null && theme.numberMaterial != null) result.Add(theme.numberMaterial);
+
+            // 21.7g: element surfaces (one material per kind) and their particles; embers are instanced mesh particles.
+            var surfaces = Resources.Load<SurfaceVisualConfig>(SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
+            if (surfaces != null)
+            {
+                Material[] surfaceMaterials =
+                {
+                    surfaces.fireMaterial, surfaces.poisonMaterial, surfaces.waterMaterial,
+                    surfaces.electrifiedWaterMaterial, surfaces.tarMaterial, surfaces.iceMaterial,
+                    surfaces.flameMaterial, surfaces.glowDotMaterial
+                };
+                foreach (Material m in surfaceMaterials)
+                    if (m != null && m.shader != null) result.Add(m);
+                if (surfaces.glowCubeMaterial != null)
+                {
+                    result.Add(surfaces.glowCubeMaterial);
+                    AddInstanced(instanced, surfaces.glowCubeMaterial);
+                }
+                if (surfaces.dropMaterial != null)
+                {
+                    result.Add(surfaces.dropMaterial);
+                    AddInstanced(instanced, surfaces.dropMaterial);
+                }
+            }
+
+            // Steam clouds: soft puff billboards, glowing sparks and lightning flashes (21.7g).
+            var reactions = Resources.Load<ReactionConfig>(ReactionConfig.DEFAULT_RESOURCE_PATH);
+            if (reactions != null)
+            {
+                Material[] cloudMaterials = { reactions.cloudParticleMaterial, reactions.cloudSparkMaterial, reactions.cloudBoltMaterial };
+                foreach (Material m in cloudMaterials)
+                    if (m != null && m.shader != null) result.Add(m);
+            }
 
             return result;
         }

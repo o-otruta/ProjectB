@@ -134,19 +134,33 @@ namespace ProjectB.Elements
         [Tooltip("Guardian Shield knockback bends towards a hero puddle this close to the enemy")]
         [Min(0f)] public float knockIntoPuddleRadius = 4f;
 
-        [Header("Cloud look")]
-        [Tooltip("Transparent particle material of steam puffs (vertex colour, alpha blended)")]
+        [Header("Cloud look (21.7g: soft puffs and lightning instead of voxel cubes)")]
+        [Tooltip("Steam puffs: alpha-blended billboards of a soft round puff texture (vertex colour)")]
         public Material cloudParticleMaterial;
+        [Tooltip("Sparks crackling in electrified steam: additive glow dots stretched along their flight")]
+        public Material cloudSparkMaterial;
+        [Tooltip("Lightning flashing inside electrified steam: additive sheet of forked bolts, one frame per flash")]
+        public Material cloudBoltMaterial;
+        [Min(1)] public int cloudBoltSheetFrames = 4;
         [Min(16)] public int cloudParticleCapacity = 360;
         [Tooltip("Puffs per second per square metre of cloud")]
-        [Min(0f)] public float cloudPuffsPerSquareMetre = 0.9f;
+        [Min(0f)] public float cloudPuffsPerSquareMetre = 0.3f;
         [Tooltip("Puffs emitted per frame at most, over all clouds")]
         [Min(1)] public int cloudPuffsPerFrame = 10;
-        public Vector2 cloudPuffSize = new(0.35f, 0.6f);
-        public Vector2 cloudPuffLifetime = new(1.1f, 1.7f);
-        public Color steamPuffColor = new(0.86f, 0.9f, 0.95f, 0.34f);
-        public Color electrifiedPuffColor = new(0.74f, 0.7f, 1f, 0.42f);
+        [Tooltip("Puff size, metres: soft wisps that swell as they rise")]
+        public Vector2 cloudPuffSize = new(1.5f, 2.5f);
+        public Vector2 cloudPuffLifetime = new(1.4f, 2.2f);
+        [Tooltip("Spin of a puff, degrees per second either way")]
+        [Min(0f)] public float cloudPuffSpin = 20f;
+        public Color steamPuffColor = new(0.86f, 0.9f, 0.95f, 0.32f);
+        public Color electrifiedPuffColor = new(0.72f, 0.74f, 1f, 0.34f);
         public Color cloudSparkColor = new(0.85f, 0.9f, 1f, 1f);
+        [Tooltip("Seconds between lightning flashes in an electrified cloud of about 15 m² (bigger clouds flash more often)")]
+        public Vector2 cloudBoltInterval = new(0.1f, 0.28f);
+        [Tooltip("Size of a lightning flash, metres")]
+        public Vector2 cloudBoltSize = new(1.1f, 1.9f);
+        public Vector2 cloudBoltLifetime = new(0.07f, 0.13f);
+        public Color cloudBoltColor = new(0.85f, 0.92f, 1f, 1f);
 
         [Header("Labels in the world (21.7e)")]
         [Tooltip("Reaction labels on screen at once; a new one over the limit is skipped")]

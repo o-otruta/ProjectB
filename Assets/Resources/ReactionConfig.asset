@@ -58,14 +58,22 @@ MonoBehaviour:
   totemPuddleSearchRadius: 5
   knockIntoPuddleRadius: 4
   cloudParticleMaterial: {fileID: 2100000, guid: 3ddbc0748b518ed4496927300d9a6bb1, type: 2}
+  cloudSparkMaterial: {fileID: 2100000, guid: 2dbc68e6aacb69146a289492b429fdac, type: 2}
+  cloudBoltMaterial: {fileID: 2100000, guid: 823c07259c2fd1b45af5896da319eb2e, type: 2}
+  cloudBoltSheetFrames: 4
   cloudParticleCapacity: 360
-  cloudPuffsPerSquareMetre: 0.9
+  cloudPuffsPerSquareMetre: 0.3
   cloudPuffsPerFrame: 10
-  cloudPuffSize: {x: 0.35, y: 0.6}
-  cloudPuffLifetime: {x: 1.1, y: 1.7}
-  steamPuffColor: {r: 0.86, g: 0.9, b: 0.95, a: 0.34}
-  electrifiedPuffColor: {r: 0.74, g: 0.7, b: 1, a: 0.42}
+  cloudPuffSize: {x: 1.5, y: 2.5}
+  cloudPuffLifetime: {x: 1.4, y: 2.2}
+  cloudPuffSpin: 20
+  steamPuffColor: {r: 0.86, g: 0.9, b: 0.95, a: 0.32}
+  electrifiedPuffColor: {r: 0.72, g: 0.74, b: 1, a: 0.34}
   cloudSparkColor: {r: 0.85, g: 0.9, b: 1, a: 1}
+  cloudBoltInterval: {x: 0.1, y: 0.28}
+  cloudBoltSize: {x: 1.1, y: 1.9}
+  cloudBoltLifetime: {x: 0.07, y: 0.13}
+  cloudBoltColor: {r: 0.85, g: 0.92, b: 1, a: 1}
   labelMaxOnScreen: 4
   labelRepeatInterval: 1.2
   labelRepeatRadius: 8

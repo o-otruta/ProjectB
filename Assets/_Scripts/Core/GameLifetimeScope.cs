@@ -59,6 +59,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<HeroDeathConfig>(builder, HeroDeathConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ElementConfig>(builder, ElementConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ReactionConfig>(builder, ReactionConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<SurfaceVisualConfig>(builder, SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
             AttractModeConfig attractModeConfig = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
             builder.RegisterInstance(attractModeConfig != null ? attractModeConfig : AttractModeConfig.CreateRuntimeDefault());
 
@@ -71,6 +72,8 @@ namespace ProjectB.Core
             builder.Register<EnemyRuntimeModifiers>(Lifetime.Scoped);
             builder.Register<EnemyProjectilePool>(Lifetime.Scoped);
             builder.Register<MoveInputService>(Lifetime.Scoped);
+            // Lights of burning ground and live current, written by the surfaces, read by LocalLightService (21.7g).
+            builder.Register<EffectLightBuffer>(Lifetime.Scoped);
             // Surfaces and clouds tick with the run (21.7c).
             builder.RegisterEntryPoint<ElementalSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<EnemyDeathHandler>();

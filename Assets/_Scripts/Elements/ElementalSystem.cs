@@ -86,7 +86,9 @@ namespace ProjectB.Elements
             RunStatistics runStatistics = null,
             HeroRuntimeStats heroStats = null,
             GroundFxSystem groundFx = null,
-            HeroHealth heroHealth = null)
+            HeroHealth heroHealth = null,
+            SurfaceVisualConfig surfaceVisualConfig = null,
+            EffectLightBuffer effectLights = null)
         {
             ElementConfig = elementConfig != null ? elementConfig : ElementConfig.Default;
             ReactionConfig = reactionConfig != null ? reactionConfig : ReactionConfig.Default;
@@ -94,9 +96,18 @@ namespace ProjectB.Elements
             this.runStatistics = runStatistics;
             this.heroStats = heroStats;
             this.heroHealth = heroHealth;
+            // Puddles draw themselves only when the run gives a look (tests without one stay headless).
+            if (surfaceVisualConfig != null)
+            {
+                SurfaceVisuals = new SurfaceVisuals(surfaceVisualConfig, effectLights);
+                SurfaceVisuals.SetFocus(heroHealth != null ? heroHealth.transform : null);
+            }
             Clouds = new CloudSystem(this, ReactionConfig, groundFx);
-            Surfaces = new SurfaceSystem(this, Clouds, ReactionConfig, groundFx);
+            Surfaces = new SurfaceSystem(this, Clouds, ReactionConfig, SurfaceVisuals);
         }
+
+        /// <summary>How the surfaces look (21.7g); null without a <see cref="SurfaceVisualConfig"/>.</summary>
+        public SurfaceVisuals SurfaceVisuals { get; }
 
         /// <summary>The hero, for enemy surfaces and enemy explosions; null in tests without one.</summary>
         internal HeroHealth Hero => heroHealth;
@@ -114,6 +125,7 @@ namespace ProjectB.Elements
             environmentFrame++;
             Surfaces.Tick(deltaTime);
             Clouds.Tick(deltaTime);
+            SurfaceVisuals?.Tick(deltaTime);
         }
 
         internal int EnemyMask
@@ -406,6 +418,7 @@ namespace ProjectB.Elements
         {
             Surfaces.Dispose();
             Clouds.Dispose();
+            SurfaceVisuals?.Dispose();
             particles?.Dispose();
             particles = null;
             particlesCreated = false;

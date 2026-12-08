@@ -175,19 +175,21 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FrostWispIce_IsEnemySurfaceOnGroundFx_AndTicksZeroGc()
+        public void FrostWispIce_IsEnemySurfaceDrawnBySurfaceVisuals_AndTicksZeroGc()
         {
             using var groundFx = new GroundFxSystem(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH));
-            using var elemental = new ElementalSystem(groundFx: groundFx);
+            var look = Resources.Load<SurfaceVisualConfig>(SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
+            using var elemental = new ElementalSystem(groundFx: groundFx, surfaceVisualConfig: look);
             var wispData = AssetDatabase.LoadAssetAtPath<FrostWispEnemyData>("Assets/_ScriptableObjects/Enemies/FrostWispData.asset");
             Assert.IsNotNull(wispData);
 
-            // Sprint 21.7c: the wisp's death zone is enemy ice — a surface on one GroundFX quad, no renderer of its own.
+            // Sprint 21.7c/g: the wisp's death zone is enemy ice — a surface with one puddle quad, no renderer of its own.
             int key = elemental.Surfaces.Create(SurfaceType.Ice, Vector3.zero, wispData.frostZoneRadius,
                 wispData.frostZoneDuration, ElementOwner.Enemy, 0f, null, wispData.heroSlowFactor,
                 wispData.slowRefreshDuration);
             Assert.AreNotEqual(0, key);
-            Assert.AreEqual(1, groundFx.ActiveCount);
+            Assert.AreEqual(0, groundFx.ActiveCount, "Puddles are no GroundFX quads since 21.7g");
+            Assert.AreEqual(1, elemental.SurfaceVisuals.CountAlive(SurfaceType.Ice, ElementOwner.Enemy));
             Assert.AreEqual(1, elemental.Surfaces.CountOf(SurfaceType.Ice, ElementOwner.Enemy));
 
             // Warmup + Zero-GC check

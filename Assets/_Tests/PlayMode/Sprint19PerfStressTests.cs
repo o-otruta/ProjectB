@@ -404,11 +404,14 @@ namespace ProjectB.Tests.PlayMode
             return allocations;
         }
 
-        /// <summary>Per-frame time of the element markers; Explosion and Shatter can run inside Surfaces, so they are reported apart.</summary>
+        /// <summary>
+        /// Per-frame time of the element markers; Explosion and Shatter can run inside Surfaces, so they are reported
+        /// apart. SurfaceVisuals is the look of the puddles (21.7g): quads, particles and lights.
+        /// </summary>
         private sealed class ElementMarkers : IDisposable
         {
-            private static readonly string[] Names = { "Elements.Surfaces", "Elements.Clouds", "Elements.Poll", "Elements.Particles", "Elements.Explosion", "Elements.Shatter" };
-            private const int TopLevelCount = 4;
+            private static readonly string[] Names = { "Elements.Surfaces", "Elements.Clouds", "Elements.Poll", "Elements.Particles", "Elements.SurfaceVisuals", "Elements.Explosion", "Elements.Shatter" };
+            private const int TopLevelCount = 5;
             private readonly ProfilerRecorder[] recorders = new ProfilerRecorder[Names.Length];
             private readonly double[][] times;
             private readonly double[] totals;
@@ -436,7 +439,7 @@ namespace ProjectB.Tests.PlayMode
                 totals[frame] = total;
             }
 
-            /// <summary>Mean per-frame time of the four top-level markers (ms).</summary>
+            /// <summary>Mean per-frame time of the top-level markers (ms).</summary>
             public double MeanTotal => Mean(totals);
 
             public string Report()

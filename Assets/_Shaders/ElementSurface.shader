@@ -1,0 +1,571 @@
+Shader "ProjectB/ElementSurface"
+{
+    // Sprint 21.7g: puddles of the element system (SurfaceVisuals). One quad per surface; neighbours of the same kind
+    // melt into one shape (smooth union) and every pixel is drawn by exactly one quad (the disc it is deepest in).
+    // All patterns come from a smooth tileable noise texture in world space, so there are no square cells and the
+    // look carries across quads. Fire is scorched ground with flame bands licking up the screen and a burning edge
+    // (the flames themselves are particles); poison is glowing toxic goo with domed bubbles; water is dark and glossy
+    // with caustics; live current adds crackling arcs; tar is glossy black; ice is cracked and glinting. Liquids catch
+    // a stylised moon glint from a fixed direction, so they read as wet under any lighting preset.
+    // Enemy surfaces shift towards crimson and get a pulsing red outline (red = danger, CONTEXT §7).
+    Properties
+    {
+        [NoScaleOffset] _NoiseTex ("Noise (RG: fbm, B: cell point distance, A: cell border distance)", 2D) = "gray" {}
+        [HDR] _Deep ("Deep", Color) = (0.004, 0.02, 0.09, 0.88)
+        [HDR] _Mid ("Mid", Color) = (0.012, 0.055, 0.19, 0.78)
+        [HDR] _Bright ("Bright", Color) = (0.25, 0.5, 0.9, 1)
+        [HDR] _Accent ("Accent", Color) = (0.7, 0.85, 1, 1)
+        [HDR] _Rim ("Rim", Color) = (0.35, 0.55, 0.85, 0.8)
+        [HDR] _Danger ("Danger outline (A: crimson shift of enemy surfaces)", Color) = (1, 0.07, 0.04, 0.2)
+        _Pattern ("Scale (1/m), Flow speed, Edge wobble (m), Rim width (m)", Vector) = (0.4, 1, 0.28, 0.12)
+        _Features ("Feature cell (m), Feature rate (1/s), Feature density, Feature size", Vector) = (0.7, 0.5, 0.45, 0)
+        _Shading ("Merge radius (m), Depth range (m), Light response, Flash boost", Vector) = (0.7, 1.2, 0.6, 1)
+        _Gloss ("Glint strength, Glint power, Normal strength, Halo alpha", Vector) = (1, 64, 2.5, 0.22)
+        _Arcs ("Current: bolt cell (m), Zigzag (m), Share of cells with a bolt, Re-rolls per second", Vector) = (0.95, 0.09, 0.32, 9)
+        [KeywordEnum(Fire, Poison, Water, Electric, Tar, Ice)] _Kind ("Kind", Float) = 2
+        [HideInInspector] _Circle ("Centre XZ, Radius, Alpha", Vector) = (0, 0, 1, 1)
+        [HideInInspector] _Info ("Seed, Danger, Flash, Merge radius", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _N0 ("Neighbour 0: XZ, Radius, Wins ties", Vector) = (0, 0, -10000, 0)
+        [HideInInspector] _N1 ("Neighbour 1", Vector) = (0, 0, -10000, 0)
+        [HideInInspector] _N2 ("Neighbour 2", Vector) = (0, 0, -10000, 0)
+        [HideInInspector] _N3 ("Neighbour 3", Vector) = (0, 0, -10000, 0)
+    }
+
+    SubShader
+    {
+        // Above ground marks (-30), below blob shadows and GroundFX telegraphs (-20).
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Transparent" "Queue" = "Transparent-25" "IgnoreProjector" = "True" }
+        Blend One OneMinusSrcAlpha
+        ZWrite Off
+        Cull Back
+
+        Pass
+        {
+            Name "UniversalForward"
+            Tags { "LightMode" = "UniversalForward" }
+
+            HLSLPROGRAM
+            #pragma target 3.0
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_fog
+            #pragma multi_compile_instancing
+            #pragma shader_feature_local _KIND_FIRE _KIND_POISON _KIND_WATER _KIND_ELECTRIC _KIND_TAR _KIND_ICE
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "ProjectBLocalLights.hlsl"
+
+            TEXTURE2D(_NoiseTex);
+            SAMPLER(sampler_NoiseTex);
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Deep;
+                float4 _Mid;
+                float4 _Bright;
+                float4 _Accent;
+                float4 _Rim;
+                float4 _Danger;
+                float4 _Pattern;
+                float4 _Features;
+                float4 _Shading;
+                float4 _Gloss;
+                float4 _Arcs;
+            #if !defined(UNITY_INSTANCING_ENABLED)
+                float4 _Circle;
+                float4 _Info;
+                float4 _N0;
+                float4 _N1;
+                float4 _N2;
+                float4 _N3;
+            #endif
+            CBUFFER_END
+
+            #if defined(UNITY_INSTANCING_ENABLED)
+                UNITY_INSTANCING_BUFFER_START(Props)
+                    UNITY_DEFINE_INSTANCED_PROP(float4, _Circle)
+                    UNITY_DEFINE_INSTANCED_PROP(float4, _Info)
+                    UNITY_DEFINE_INSTANCED_PROP(float4, _N0)
+                    UNITY_DEFINE_INSTANCED_PROP(float4, _N1)
+                    UNITY_DEFINE_INSTANCED_PROP(float4, _N2)
+                    UNITY_DEFINE_INSTANCED_PROP(float4, _N3)
+                UNITY_INSTANCING_BUFFER_END(Props)
+                #define PROP(name) UNITY_ACCESS_INSTANCED_PROP(Props, name)
+            #else
+                #define PROP(name) name
+            #endif
+
+            #define NOISE(uv) SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (uv))
+            // Channel A (distance to a cell border) changes by this much per unit of noise uv: 8 cells per tile, the
+            // largest border distance is 0.576 cells. Line widths come from it and the pixel footprint, not from
+            // fwidth, which breaks down on the crease along a border (comb-like fringes).
+            #define BORDER_GRAD 13.9
+
+            struct Attributes
+            {
+                float3 positionOS : POSITION;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 positionWS : TEXCOORD0;
+                half fog : TEXCOORD1;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                VertexPositionInputs pos = GetVertexPositionInputs(input.positionOS);
+                output.positionCS = pos.positionCS;
+                output.positionWS = pos.positionWS;
+                output.fog = ComputeFogFactor(pos.positionCS.z);
+                return output;
+            }
+
+            // Polynomial smooth minimum: neighbouring discs melt into one shape within k metres.
+            float SMin(float a, float b, float k)
+            {
+                float h = max(k - abs(a - b), 0.0) / k;
+                return min(a, b) - h * h * k * 0.25;
+            }
+
+            // Four hashes of a world cell (Dave Hoskins, no sine). Used only for timing and placing round features,
+            // never as a colour per cell, so cells never show.
+            float4 Hash4(float2 cell)
+            {
+                float4 p4 = frac(cell.xyxy * float4(0.1031, 0.1030, 0.0973, 0.1099));
+                p4 += dot(p4, p4.wzxy + 33.33);
+                return frac((p4.xxyz + p4.yzzw) * p4.zywx);
+            }
+
+            float Hash1(float n)
+            {
+                return frac(sin(n * 12.9898) * 43758.5453);
+            }
+
+            // Normal of a gently rolling liquid: finite differences of the smooth noise read from a coarse mip, so
+            // only the broad swells tilt it (texture space uv; strength ~2-3 gives swells of up to ~30 degrees).
+            float3 LiquidNormal(float2 uv, float strength, out float height)
+            {
+                const float lod = 2.0;
+                const float e = 2.0 / 64.0;
+                height = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, uv, lod).r;
+                float hx = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, uv + float2(e, 0.0), lod).r;
+                float hz = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, uv + float2(0.0, e), lod).r;
+                return normalize(float3((height - hx) * strength, 1.0, (height - hz) * strength));
+            }
+
+            // Stylised moon glint from a fixed direction, independent of the lighting preset. The half vector sits
+            // about 26 degrees off the vertical for the top-down camera, so flat liquid stays dark and only the
+            // swells facing the moon light up.
+            float Glint(float3 normal, float3 viewDir, float power)
+            {
+                const float3 lightDir = float3(0.55, 0.35, 0.75);
+                float3 h = normalize(normalize(lightDir) + viewDir);
+                return pow(saturate(dot(normal, h)), power);
+            }
+
+            // Domed bubbles in jittered world cells: each swells, then pops into a fading ring. A bubble never
+            // reaches the edge of its cell and anti-aliasing uses the continuous coordinate, so cells never show.
+            void Bubbles(float2 p, float cellSize, float rate, float density, float maxRadius, float t,
+                out float dome, out float outline, out float popRing, out float glint)
+            {
+                float2 cp = p / cellSize;
+                float2 cell = floor(cp);
+                float2 f = cp - cell;
+                float4 h = Hash4(cell + 17.0);
+                float present = step(h.z, density);
+                float margin = min(0.49, maxRadius * 1.6 + 0.05);
+                float2 centre = margin + frac(h.ww * float2(7.13, 3.71) + h.zx) * (1.0 - 2.0 * margin);
+                float life = frac(t * rate * (0.65 + 0.7 * h.x) + h.y);
+                float grow = maxRadius * smoothstep(0.0, 0.82, life);
+                float pop = smoothstep(0.84, 1.0, life);
+                float pixel = length(fwidth(cp)) * 0.75 + 1e-4;
+                float dist = length(f - centre);
+                float alive = (1.0 - pop) * present * step(0.02, grow);
+                dome = (1.0 - smoothstep(grow - pixel, grow + pixel, dist)) * alive;
+                outline = (1.0 - smoothstep(pixel * 0.5, pixel * 1.8 + 0.012, abs(dist - grow))) * alive;
+                float ringRadius = grow + pop * maxRadius * 0.6;
+                popRing = (1.0 - smoothstep(pixel, pixel * 2.5 + 0.02, abs(dist - ringRadius))) * present
+                    * saturate(pop * (1.0 - pop) * 4.0);
+                float2 spot = centre + float2(-0.38, 0.38) * grow;
+                float spotRadius = grow * 0.26;
+                glint = (1.0 - smoothstep(spotRadius - pixel, spotRadius + pixel, length(f - spot))) * alive;
+            }
+
+            // Expanding rings from random points (drops on water), kept inside their cell.
+            float Ripples(float2 p, float cellSize, float rate, float density, float t)
+            {
+                float2 cp = p / cellSize;
+                float2 cell = floor(cp);
+                float2 f = cp - cell;
+                float4 h = Hash4(cell + 3.1);
+                float present = step(h.z, density);
+                float2 centre = 0.3 + 0.4 * frac(h.ww * float2(5.31, 2.17) + h.zx);
+                float life = frac(t * rate * (0.7 + 0.6 * h.x) + h.y);
+                float radius = life * 0.3;
+                float pixel = length(fwidth(cp)) * 0.75 + 1e-4;
+                float ring = 1.0 - smoothstep(pixel, pixel * 2.0 + 0.02, abs(length(f - centre) - radius));
+                return ring * (1.0 - life) * present;
+            }
+
+            // Tiny star glints that twinkle one at a time.
+            float Sparkles(float2 p, float cellSize, float rate, float density, float t)
+            {
+                float2 cp = p / cellSize;
+                float2 cell = floor(cp);
+                float2 f = cp - cell;
+                float4 h = Hash4(cell + 41.7);
+                float present = step(h.z, density);
+                float2 centre = 0.25 + 0.5 * frac(h.ww * float2(3.17, 6.29) + h.yx);
+                float phase = frac(t * rate * (0.6 + 0.8 * h.x) + h.y);
+                float twinkle = pow(saturate(sin(phase * 3.14159265)), 12.0);
+                float pixel = length(fwidth(cp)) * 0.75 + 1e-4;
+                float2 d = abs(f - centre);
+                // A small four-pointed star: a dot plus two thin bars.
+                float star = max(1.0 - smoothstep(pixel, pixel * 2.5, length(d)),
+                    (1.0 - smoothstep(pixel * 0.6, pixel * 1.4, min(d.x, d.y))) * (1.0 - smoothstep(0.0, 0.07, max(d.x, d.y))));
+                return star * twinkle * present;
+            }
+
+            // Offset of a zigzag bolt at s (0..len) from its straight line: random vertices every seg (plus a finer
+            // octave), pinned at both ends; slope is d(offset)/ds of the main octave, for an even line width.
+            float BoltOffset(float s, float len, float amp, float seg, float seed, out float slope)
+            {
+                float env = sin(3.14159265 * s / len);
+                float u = s / seg;
+                float i = floor(u);
+                float h0 = Hash1(i + seed) - 0.5;
+                float h1 = Hash1(i + 1.0 + seed) - 0.5;
+                float u2 = u * 2.6 + 0.37;
+                float i2 = floor(u2);
+                float g0 = Hash1(i2 + seed * 1.37 + 57.0) - 0.5;
+                float g1 = Hash1(i2 + 1.0 + seed * 1.37 + 57.0) - 0.5;
+                slope = ((h1 - h0) + (g1 - g0) * 0.9) * amp * env / seg;
+                return (lerp(h0, h1, u - i) + lerp(g0, g1, u2 - i2) * 0.35) * amp * env;
+            }
+
+            // Distance from p to a zigzag bolt that starts at a and runs len along dir; along: position on it (0..1).
+            float BoltDistance(float2 p, float2 a, float2 dir, float len, float amp, float seg, float seed, out float along)
+            {
+                float2 rel = p - a;
+                float s = dot(rel, dir);
+                float side = rel.y * dir.x - rel.x * dir.y;
+                float sc = clamp(s, 0.0, len);
+                float slope;
+                float offset = BoltOffset(sc, len, amp, seg, seed, slope);
+                along = sc / len;
+                return length(float2(abs(side - offset) * rsqrt(1.0 + slope * slope), s - sc));
+            }
+
+            // The bolt of one grid cell (all in cell units): present in a share of the cells, re-rolled at its own pace,
+            // a random spot, direction and length, sometimes a fork from its middle. Keeps the nearest distance and
+            // the brightest tapered core.
+            void CellBolt(float2 cell, float2 c, float t, float4 arcs, float cellM, float pxCells,
+                inout float nearest, inout float core, inout float glow)
+            {
+                float4 pace = Hash4(cell + 91.7);
+                float roll = floor(t * arcs.w * (0.75 + 0.5 * pace.y) + pace.x);
+                float4 h = Hash4(cell + roll * float2(17.31, 29.73));
+                if (h.z >= arcs.z) return;
+                float angle = h.w * 6.2831853;
+                float2 dir = float2(cos(angle), sin(angle));
+                float len = 0.6 + 0.4 * frac(h.x * 7.31 + h.y * 3.17);
+                float2 a = cell + 0.3 + 0.4 * h.xy - dir * len * 0.5;
+                float amp = arcs.y / cellM;
+                float seg = 0.14 / cellM;
+                float seed = dot(h.xy, float2(91.3, 47.9)) + roll * 3.7;
+                float bright = 0.65 + 0.35 * frac(h.x * 13.7 + h.y * 7.3 + roll * 0.618);
+                float along;
+                float d = BoltDistance(c, a, dir, len, amp, seg, seed, along);
+                float taper = sqrt(saturate(sin(3.14159265 * along)));
+                float dpx = d / pxCells;
+                nearest = min(nearest, d * cellM / bright);
+                core = max(core, saturate(1.9 * taper * bright - dpx + 0.5));
+                glow = max(glow, exp2(-dpx * 0.32) * bright * taper);
+
+                float4 f = Hash4(cell + roll * float2(5.13, 11.71) + 3.3);
+                if (f.x < 0.65)
+                {
+                    float sb = (0.3 + 0.4 * f.y) * len;
+                    float slopeB;
+                    float2 normal = float2(-dir.y, dir.x);
+                    float2 start = a + dir * sb + normal * BoltOffset(sb, len, amp, seg, seed, slopeB);
+                    float turn = (f.z < 0.5 ? -1.0 : 1.0) * (0.45 + 0.5 * f.w);
+                    float cs = cos(turn), sn = sin(turn);
+                    float2 forkDir = float2(dir.x * cs - dir.y * sn, dir.x * sn + dir.y * cs);
+                    float forkLen = (0.28 + 0.22 * f.y) * len;
+                    float forkAlong;
+                    float df = BoltDistance(c, start, forkDir, forkLen, amp * 0.7, seg * 0.8, seed + 13.1, forkAlong);
+                    // A fork is thick at its root and thins out to its tip.
+                    float forkTaper = saturate(1.0 - forkAlong) * 0.8;
+                    float dfpx = df / pxCells;
+                    nearest = min(nearest, df * cellM / (bright * 0.8));
+                    core = max(core, saturate(1.5 * forkTaper * bright - dfpx + 0.5) * step(0.05, forkTaper));
+                    glow = max(glow, exp2(-dfpx * 0.38) * bright * forkTaper);
+                }
+            }
+
+            #define MERGE(name) \
+            { \
+                float4 nb = PROP(name); \
+                float dn = length(p - nb.xy) - nb.z; \
+                lose = max(lose, step(dn - dOwn, nb.w > 0.5 ? 1e-5 : -1e-5)); \
+                d = SMin(d, dn, k); \
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+
+                float2 p = input.positionWS.xz;
+                float4 circle = PROP(_Circle);
+                float4 info = PROP(_Info);
+                // Merge radius from SurfaceVisuals (the one its neighbour lists use); the material's for previews.
+                float k = max(0.05, info.w > 0.0 ? info.w : _Shading.x);
+
+                // Union of this disc and its neighbours; a pixel belongs to the disc it is deepest in.
+                float dOwn = length(p - circle.xy) - circle.z;
+                float d = dOwn;
+                float lose = 0.0;
+                MERGE(_N0)
+                MERGE(_N1)
+                MERGE(_N2)
+                MERGE(_N3)
+                clip(0.5 - lose);
+
+                float t = _Time.y;
+                float flash = info.z;
+                float danger = info.y;
+
+                // Organic edge from smooth noise in world space, drifting slowly (fire flickers faster).
+            #if defined(_KIND_FIRE)
+                float2 wobbleUv = p * 0.31 + float2(0.37, -t * 0.22);
+            #else
+                float2 wobbleUv = p * 0.23 + float2(0.37, 0.11) + t * float2(0.010, 0.007);
+            #endif
+                float wobble = NOISE(wobbleUv).r;
+                float e = d + (wobble - 0.5) * _Pattern.z;
+                float pixel = max(fwidth(e), 1e-4);
+                float inside = saturate(0.5 - e / pixel);
+                // Wet halo: liquids darken the ground just past their edge, so they sit on it.
+                float haloWidth = 0.16;
+                float halo = _Gloss.w * (1.0 - smoothstep(0.0, haloWidth, e)) * (1.0 - inside);
+                // Enemy surfaces: a pulsing red outline straddling the edge.
+                float band = 1.0 - smoothstep(0.035, 0.035 + pixel * 1.5, abs(e - 0.01));
+                float outline = band * danger * (0.75 + 0.25 * sin(t * 8.8));
+                clip(inside + halo + outline - 0.001);
+
+                float depth = saturate(-e / max(0.05, _Shading.y));
+                float rim = 1.0 - smoothstep(0.0, max(0.02, _Pattern.w), -e);
+                float2 q = p * _Pattern.x;
+                float speed = _Pattern.y;
+                float3 viewDir = normalize(_WorldSpaceCameraPos.xyz - input.positionWS);
+                // Metres per pixel (the longer axis of the footprint).
+                float pxM = max(length(ddx(p)), length(ddy(p)));
+
+                float3 color = _Mid.rgb;
+                float alpha = _Mid.a;
+                float3 emission = 0.0;
+
+            #if defined(_KIND_FIRE)
+                // Scorched ground under flame bands that lick up the screen (+Z) through a slowly warping field,
+                // hotter towards the middle, a burning edge, embers twinkling in the char between the flames.
+                // The field is stretched along Z, so the bright bands are tongues that lick up the screen.
+                float2 fq = float2(q.x, q.y * 0.55);
+                float2 warp = NOISE(fq * 0.55 + float2(0.0, -t * 0.06 * speed)).rg - 0.5;
+                float n1 = NOISE(fq * 1.2 + warp * 0.8 + float2(0.0, -t * 0.32 * speed)).r;
+                float n2 = NOISE(fq * 2.8 + warp * 1.4 + float2(0.53, -t * 0.8 * speed)).g;
+                float heat = n1 * 0.68 + n2 * 0.32 + (depth - 0.45) * 0.14;
+                float front = exp2(-abs(e + 0.13) * 13.0) * smoothstep(0.0, 0.05, -e);
+                heat = max(heat, front * (0.64 + 0.2 * n2));
+                heat = saturate(heat + flash * 0.15);
+                float smolder = smoothstep(0.42, 0.56, heat);
+                float b1 = smoothstep(0.56, 0.61, heat);
+                float b2 = smoothstep(0.66, 0.71, heat);
+                float b3 = smoothstep(0.76, 0.80, heat);
+                float b4 = smoothstep(0.86, 0.90, heat);
+                color = _Deep.rgb;
+                alpha = _Deep.a * smoothstep(0.0, 0.35, -e);
+                float3 glow = _Mid.rgb * (b1 + smolder * 0.22 * (1.0 - b1));
+                glow = lerp(glow, _Bright.rgb, b2);
+                glow = lerp(glow, _Accent.rgb, b3);
+                glow = lerp(glow, _Rim.rgb, b4);
+                float2 cq = q * _Features.x + float2(0.0, -t * 0.15 * speed);
+                float cells = NOISE(cq).b;
+                float twinkle = NOISE(cq * 0.43 + float2(t * 0.8, -t * 0.5)).g;
+                float ember = (1.0 - smoothstep(_Features.w, _Features.w + 0.06, cells)) * smoothstep(0.5, 0.78, twinkle)
+                    * (1.0 - b1);
+                emission = glow + _Accent.rgb * ember * _Features.z;
+                alpha = max(alpha, saturate(b1 + ember) * 0.92);
+
+            #elif defined(_KIND_POISON)
+                // Toxic goo: a slow swirl with luminous streaks, a wet glint, domed bubbles that pop, a bright meniscus.
+                float2 warp = NOISE(q * 0.5 + t * float2(0.020, 0.013) * speed).rg - 0.5;
+                float swirl = NOISE(q * 1.1 + warp * 1.3 + float2(t * 0.03, -t * 0.02) * speed).r;
+                color = lerp(_Deep.rgb, _Mid.rgb, smoothstep(0.1, 0.9, swirl));
+                color = lerp(color, _Deep.rgb, smoothstep(0.4, 1.0, depth) * 0.25);
+                alpha = lerp(_Mid.a, _Deep.a, depth);
+                float inner = smoothstep(0.05, 0.3, depth);
+                // A faint glow of its own plus luminous streaks: toxic, readable at night.
+                emission = _Accent.rgb * (0.05 + smoothstep(0.78, 0.94, swirl) * 0.3) * inner;
+                float height;
+                float3 normal = LiquidNormal(q * 0.9 + warp * 0.6 + float2(-t * 0.03, t * 0.02) * speed, _Gloss.z, height);
+                emission += _Bright.rgb * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+                float dome, bubbleEdge, popRing, glint;
+                Bubbles(p, _Features.x, _Features.y, _Features.z, _Features.w, t, dome, bubbleEdge, popRing, glint);
+                float deep = smoothstep(0.12, 0.4, depth);
+                color = lerp(color, _Mid.rgb * 1.8, dome * 0.65 * deep);
+                color = lerp(color, _Deep.rgb * 0.5, bubbleEdge * 0.7 * deep);
+                emission += _Accent.rgb * (popRing * 0.6 + glint * 1.1) * deep;
+                emission += _Rim.rgb * rim * _Rim.a * (1.0 + flash);
+                alpha = max(alpha, rim * 0.92);
+
+            #elif defined(_KIND_WATER) || defined(_KIND_ELECTRIC)
+                // Water: dark and deeper in the middle, patches of caustics, a moving glint, drop ripples, a foam edge.
+                // The caustic web is bent by a coarse mip (never folds) and brightest where its lines meet, with an
+                // uneven brightness along it, so it reads as light on water rather than a net of cells.
+                float2 causticBend = (SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex,
+                    q * 0.6 + t * float2(0.012, -0.009) * speed, 3.0).rg - 0.5) * 0.06;
+                float4 cn1 = NOISE(q + causticBend + t * float2(0.022, 0.016) * speed);
+                float4 cn2 = NOISE(q * 1.43 + causticBend * 1.3 + float2(0.41, 0.17) - t * float2(0.018, 0.027) * speed);
+                float w1 = BORDER_GRAD * _Pattern.x * pxM;
+                float w2 = BORDER_GRAD * _Pattern.x * 1.43 * pxM;
+                float junction1 = lerp(0.45, 1.25, smoothstep(0.45, 0.9, cn1.b));
+                float junction2 = lerp(0.45, 1.25, smoothstep(0.45, 0.9, cn2.b));
+                float caustic = (1.0 - smoothstep(w1 * 0.5, w1 * 2.0 + 0.025, cn1.a)) * 0.65 * junction1
+                    + (1.0 - smoothstep(w2 * 0.5, w2 * 2.0 + 0.02, cn2.a)) * 0.3 * junction2;
+                caustic *= smoothstep(0.42, 0.78, NOISE(q * 0.45 + t * float2(-0.010, 0.012) * speed).g)
+                    * lerp(0.35, 1.0, NOISE(q * 1.7 + 0.29).r);
+            #if defined(_KIND_ELECTRIC)
+                // Under live current the bolts carry the look; a busy web of caustics would compete with them.
+                caustic *= 0.35;
+            #endif
+                color = lerp(_Mid.rgb, _Deep.rgb, depth);
+                alpha = lerp(_Mid.a, _Deep.a, depth);
+                float inner = smoothstep(0.08, 0.35, depth);
+                color += _Bright.rgb * caustic * 0.26 * inner;
+                float height;
+                float3 normal = LiquidNormal(q * 0.8 + t * float2(0.025, -0.02) * speed, _Gloss.z, height);
+            #if defined(_KIND_ELECTRIC)
+                // Accent is the colour of the arcs; the moon glint stays a soft blue.
+                float3 glintColor = _Bright.rgb * 0.6;
+            #else
+                float3 glintColor = _Accent.rgb;
+            #endif
+                emission = glintColor * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+                float ripple = Ripples(p, _Features.x, _Features.y, _Features.z, t);
+                emission += _Bright.rgb * ripple * 0.35 * inner;
+                emission += _Rim.rgb * rim * _Rim.a;
+                alpha = max(alpha, rim * 0.85);
+            #if defined(_KIND_ELECTRIC)
+                // Current: short jagged bolts crackle across the water. Each cell of a world grid (_Arcs.x metres)
+                // holds at most one bolt at a time: a zigzag polyline pinned at both ends, sometimes with a fork,
+                // re-rolled at its own pace about _Arcs.w times a second, so bolts flick on and off all over the puddle.
+                // The distance to a bolt is analytic, so the lines stay crisp at any zoom; a soft glow and a lit patch
+                // of water surround each bolt, the caustics and the rim strobe with the current and everything flares
+                // when it arrives.
+                float cellM = max(0.3, _Arcs.x);
+                float2 c = p / cellM + info.x * float2(0.37, 0.61);
+                float2 corner = floor(c - 0.5);
+                float pxCells = pxM / cellM;
+                float nearest = 1e3;
+                float core = 0.0;
+                float boltGlow = 0.0;
+                // One copy of the bolt code in a loop over the 2x2 cells, not four inlined copies: unrolled, this
+                // variant was 69 KB of GLSL and the browser spent ~0.4 s compiling it on the loading screen.
+                [loop]
+                for (int k = 0; k < 4; k++)
+                    CellBolt(corner + float2(k & 1, k >> 1), c, t, _Arcs, cellM, pxCells, nearest, core, boltGlow);
+                float aura = exp2(-nearest / 0.06);
+                float strobe = 0.6 + 0.4 * Hash1(floor(t * 13.0) + info.x * 7.0);
+                float charged = smoothstep(0.03, 0.2, depth);
+                float boost = (1.0 + flash * _Shading.w) * charged;
+                color += _Bright.rgb * 0.03 * strobe * charged;
+                emission += _Accent.rgb * core * boost;
+                emission += _Bright.rgb * (boltGlow * 0.8 + aura * 0.35) * boost;
+                emission += _Rim.rgb * rim * (0.25 + 0.55 * strobe) * (1.0 + flash * _Shading.w);
+                alpha = max(alpha, saturate(core + boltGlow * 0.5) * 0.85 * charged);
+            #endif
+
+            #elif defined(_KIND_TAR)
+                // Tar: glossy black with amber glints, faint brown body, lazy bubbles and a sticky brown lip.
+                float2 warp = NOISE(q * 0.5 + t * float2(0.008, 0.005) * speed).rg - 0.5;
+                color = _Deep.rgb;
+                alpha = _Deep.a;
+                float height;
+                float3 normal = LiquidNormal(q * 0.75 + warp * 0.8 + float2(t * 0.010, -t * 0.007) * speed, _Gloss.z, height);
+                float inner = smoothstep(0.05, 0.3, depth);
+                color += _Mid.rgb * smoothstep(0.55, 0.9, height) * 0.3;
+                emission = _Bright.rgb * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+                float dome, bubbleEdge, popRing, glint;
+                Bubbles(p, _Features.x, _Features.y, _Features.z, _Features.w, t, dome, bubbleEdge, popRing, glint);
+                float deep = smoothstep(0.15, 0.45, depth);
+                color = lerp(color, _Mid.rgb * 0.7, popRing * 0.6 * deep);
+                emission += _Bright.rgb * glint * 0.7 * deep;
+                color = lerp(color, _Rim.rgb, rim * 0.85);
+                alpha = max(alpha, rim * _Rim.a);
+
+            #elif defined(_KIND_ICE)
+                // Ice: a translucent sheet with a few long cracks (coarse cell borders, gently bent so they are not
+                // straight polygons) in patches, finer branches only next to them, frost, a frosted rim, glints and
+                // sparkles. The bend comes from a coarse mip, so it never folds the lines.
+                float2 iceBend = (SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, q * 0.7 + 2.9, 3.0).rg - 0.5) * 0.06;
+                float cr1 = NOISE(q * 0.75 + iceBend + float2(0.13, 0.71)).a;
+                float cr2 = NOISE(q * 2.1 + iceBend * 2.0 + float2(0.57, 0.29)).a;
+                float pw1 = BORDER_GRAD * _Pattern.x * 0.75 * pxM;
+                float pw2 = BORDER_GRAD * _Pattern.x * 2.1 * pxM;
+                float crackMask = smoothstep(0.42, 0.68, NOISE(q * 0.5 + 3.7).g);
+                float mainCrack = (1.0 - smoothstep(pw1 * 0.8, pw1 * 2.0 + 0.008, cr1)) * crackMask;
+                float nearCrack = 1.0 - smoothstep(0.05, 0.3, cr1);
+                float branchCrack = (1.0 - smoothstep(pw2 * 0.5, pw2 * 1.4, cr2)) * crackMask * nearCrack * 0.6;
+                float crack = saturate(mainCrack + branchCrack);
+                float frost = NOISE(q * 3.0).r;
+                color = lerp(_Mid.rgb, _Deep.rgb, depth * 0.7) * (0.9 + 0.2 * frost);
+                alpha = lerp(_Mid.a, _Deep.a, depth);
+                color = lerp(color, _Bright.rgb, crack * 0.85);
+                float frostEdge = rim * (0.55 + 0.45 * frost);
+                color = lerp(color, _Rim.rgb, frostEdge);
+                alpha = max(alpha, frostEdge * _Rim.a);
+                float inner = smoothstep(0.05, 0.3, depth);
+                float height;
+                float3 normal = LiquidNormal(q * 0.7 + 1.3, _Gloss.z, height);
+                emission = _Accent.rgb * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+                emission += _Accent.rgb * Sparkles(p, _Features.x, _Features.y, _Features.z, t) * inner;
+                emission += _Rim.rgb * flash * rim;
+            #endif
+
+                // Enemy surfaces lean towards crimson, so enemy fire burns red against the hero's orange.
+                float3 crimson = lerp(float3(1.0, 1.0, 1.0), float3(1.15, 0.42, 0.5), danger * _Danger.a);
+                color *= crimson;
+                emission *= crimson;
+
+                // Nearby light pools (hero light, lanterns, burning ground) brighten the liquid, not its glow.
+                half3 local = PBLocalLights(float3(p.x, 0.05, p.y), half3(0.0h, 1.0h, 0.0h));
+                float3 litColor = color * (1.0 + (float3)local * _Shading.z);
+                alpha = saturate(alpha);
+                float3 premul = (litColor * alpha + emission) * inside;
+                alpha *= inside;
+                // The halo only darkens what is under it.
+                alpha += halo * (1.0 - alpha);
+                float pulse = outline;
+                premul = lerp(premul, _Danger.rgb * (0.8 + 0.4 * pulse), pulse);
+                alpha = lerp(alpha, 1.0, pulse);
+
+                float shown = circle.w;
+                premul *= shown;
+                alpha *= shown;
+                premul = MixFogColor(premul, unity_FogColor.rgb * alpha, input.fog);
+                return half4(premul, alpha);
+            }
+            ENDHLSL
+        }
+    }
+    Fallback Off
+}

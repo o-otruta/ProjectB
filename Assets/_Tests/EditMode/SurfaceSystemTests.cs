@@ -484,41 +484,87 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- visuals and budget
 
         [Test]
-        public void Surfaces_UseOneGroundFxQuadEach_AndRestyleWhenTheyTransform()
+        public void Surfaces_DrawOnePuddleEach_AndRestyleWhenTheyTransform()
         {
-            var fxConfig = Track(Object.Instantiate(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH)));
-            var fx = new GroundFxSystem(fxConfig);
+            var visuals = Resources.Load<SurfaceVisualConfig>(SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(visuals, "Resources/SurfaceVisualConfig");
+            var fx = new GroundFxSystem(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH));
             disposables.Add(fx);
-            ElementalSystem system = NewSystem(fx: fx);
-            var properties = new MaterialPropertyBlock();
+            ElementalSystem system = NewSystem(fx: fx, visuals: visuals);
+            SurfaceVisuals look = system.SurfaceVisuals;
+            Assert.IsNotNull(look, "A run with a look draws its puddles");
 
             system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
-            Assert.AreEqual(1, fx.ActiveCount);
+            Assert.AreEqual(1, look.AliveCount);
+            Assert.AreEqual(1, look.CountAlive(SurfaceType.Water, ElementOwner.Hero));
+            Assert.AreEqual(0, fx.ActiveCount, "Puddles are no GroundFX quads since 21.7g");
+
             system.Surfaces.Touch(Element.Lightning, X(0f), 0.5f, ElementOwner.Hero, 5f);
-            fx.Tick(0.1f);
-            Assert.AreEqual(1, fx.ActiveCount, "Transformed in place");
-            MeshRenderer quad = ActiveQuad(fx);
-            quad.GetPropertyBlock(properties);
-            Assert.AreEqual((float)GroundFxMotion.Electric, properties.GetVector("_Style").w);
-            Assert.AreEqual(fxConfig.electrifiedWater.Rim.r, properties.GetColor("_RimColor").r, 1e-3f);
+            Assert.AreEqual(1, look.AliveCount, "Transformed in place");
+            Assert.AreEqual(1, look.CountAlive(SurfaceType.ElectrifiedWater, ElementOwner.Hero));
+            Assert.AreEqual(2, look.ActiveCount, "The water look fades out under the current");
+            Advance(system, visuals.restyleSeconds + 0.1f);
+            Assert.AreEqual(1, look.ActiveCount, "The old look is gone after the cross-fade");
 
             system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero, 5f);
-            Assert.AreEqual(1, fx.ActiveCount, "The puddle's quad went, the cloud's came");
             Assert.AreEqual(1, system.Clouds.CountOf(CloudType.ElectrifiedSteam));
+            Assert.AreEqual(1, fx.ActiveCount, "The steam cloud still uses GroundFX");
+            Assert.AreEqual(0, look.AliveCount, "The puddle boiled away");
+            Advance(system, visuals.fadeSeconds + 0.1f);
+            Assert.AreEqual(0, look.ActiveCount, "Its look shrank away");
 
             system.Clouds.Clear();
             Assert.AreEqual(0, fx.ActiveCount);
         }
 
         [Test]
+        public void Clouds_PuffSoftBillboards_AndOnlyElectrifiedSteamFlashesLightning()
+        {
+            UseCloudLook();
+            UnityEngine.Random.InitState(2117);
+            ElementalSystem system = NewSystem();
+            CloudSystem clouds = system.Clouds;
+
+            clouds.Create(CloudType.Steam, X(0f), 3f, 10f, ElementOwner.Hero, 5f);
+            Advance(system, 1f);
+            Assert.Greater(clouds.PuffCount, 0, "Steam puffs");
+            Assert.AreEqual(0, clouds.BoltCount, "Plain steam has no lightning");
+            Assert.AreEqual(0, clouds.SparkCount, "Plain steam has no sparks");
+
+            clouds.Create(CloudType.ElectrifiedSteam, X(20f), 4f, 10f, ElementOwner.Hero, 5f);
+            int maxBolts = 0;
+            int maxSparks = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                system.TickEnvironment(0.05f);
+                maxBolts = Mathf.Max(maxBolts, clouds.BoltCount);
+                maxSparks = Mathf.Max(maxSparks, clouds.SparkCount);
+            }
+            Assert.Greater(maxBolts, 0, "Electrified steam flashes lightning");
+            Assert.Greater(maxSparks, 0, "...and crackles with sparks");
+
+            // 21.7g: camera-facing soft sprites, not voxel cubes, which read as square cells from the top-down camera.
+            ParticleSystemRenderer puffs = CloudRenderer("Steam Puffs");
+            Assert.AreEqual(ParticleSystemRenderMode.Billboard, puffs.renderMode);
+            Assert.IsNotNull(puffs.sharedMaterial.mainTexture, "A soft puff sprite");
+            Assert.AreEqual(ParticleSystemRenderMode.Billboard, CloudRenderer("Steam Lightning").renderMode);
+        }
+
+        [Test]
         public void SurfacesCloudsAndPolling_AllocateNothingAfterWarmup()
         {
+            // The cloud look too: puffs, sparks and lightning are emitted while measured.
+            UseCloudLook();
             var bus = new GameEventBus();
             int reactions = 0;
             bus.Subscribe<ReactionTriggeredEvent>(_ => reactions++);
             var fx = new GroundFxSystem(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH));
             disposables.Add(fx);
-            ElementalSystem system = NewSystem(bus: bus, stats: new RunStatistics(), fx: fx);
+            // With the look (21.7g): puddle quads, splashes, cross-fades, neighbours, particles and lights included.
+            var lights = new EffectLightBuffer();
+            ElementalSystem system = NewSystem(bus: bus, stats: new RunStatistics(), fx: fx,
+                visuals: Resources.Load<SurfaceVisualConfig>(SurfaceVisualConfig.DEFAULT_RESOURCE_PATH), lights: lights);
+            Assert.IsNotNull(system.SurfaceVisuals);
             var enemies = new EnemyBase[24];
             for (int i = 0; i < enemies.Length; i++) enemies[i] = SpawnEnemy(1_000_000, bus, X(i % 6 * 1.5f, i / 6 * 1.5f), system);
             Physics.SyncTransforms();
@@ -552,6 +598,8 @@ namespace ProjectB.Tests.EditMode
 
             Assert.Greater(reactions, warm, "Reactions keep happening while measured");
             Assert.Greater(system.Surfaces.ExplosionsTotal, 0);
+            Assert.Greater(system.SurfaceVisuals.ActiveCount, 0, "Puddles were drawn while measured");
+            Assert.Greater(system.Clouds.PuffCount, 0, "Steam puffs were emitted while measured");
             Assert.AreEqual(0, allocations, "Surfaces, clouds, chains and enemy polling must not allocate");
         }
 
@@ -559,10 +607,36 @@ namespace ProjectB.Tests.EditMode
 
         private static Vector3 X(float x, float z = 0f) => new Vector3(x, 0f, z);
 
-        private ElementalSystem NewSystem(GameEventBus bus = null, RunStatistics stats = null, HeroHealth hero = null,
-            GroundFxSystem fx = null)
+        /// <summary>The cloud materials of the tuned asset on the test's field-default config.</summary>
+        private void UseCloudLook()
         {
-            var system = new ElementalSystem(cfg, rc, bus, stats, null, fx, hero);
+            var look = Resources.Load<ReactionConfig>(ReactionConfig.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(look, "Resources/ReactionConfig");
+            Assert.IsNotNull(look.cloudParticleMaterial, "Steam puff material");
+            Assert.IsNotNull(look.cloudBoltMaterial, "Lightning material");
+            rc.cloudParticleMaterial = look.cloudParticleMaterial;
+            rc.cloudSparkMaterial = look.cloudSparkMaterial;
+            rc.cloudBoltMaterial = look.cloudBoltMaterial;
+            rc.cloudBoltSheetFrames = look.cloudBoltSheetFrames;
+        }
+
+        private static ParticleSystemRenderer CloudRenderer(string name)
+        {
+            // The cloud particles are scene objects (DontSave); prefab assets have no valid scene.
+            foreach (ParticleSystemRenderer r in Resources.FindObjectsOfTypeAll<ParticleSystemRenderer>())
+            {
+                Transform parent = r.transform.parent;
+                if (r.gameObject.scene.IsValid() && r.name == name && parent != null && parent.name == "Steam Cloud Particles")
+                    return r;
+            }
+            Assert.Fail($"No cloud particle system '{name}'");
+            return null;
+        }
+
+        private ElementalSystem NewSystem(GameEventBus bus = null, RunStatistics stats = null, HeroHealth hero = null,
+            GroundFxSystem fx = null, SurfaceVisualConfig visuals = null, EffectLightBuffer lights = null)
+        {
+            var system = new ElementalSystem(cfg, rc, bus, stats, null, fx, hero, visuals, lights);
             disposables.Insert(0, system);
             return system;
         }
@@ -586,15 +660,6 @@ namespace ProjectB.Tests.EditMode
             }
             Assert.Fail($"No surface at {center}");
             return default;
-        }
-
-        private static MeshRenderer ActiveQuad(GroundFxSystem fx)
-        {
-            var field = typeof(GroundFxSystem).GetField("root", BindingFlags.Instance | BindingFlags.NonPublic);
-            var root = (GameObject)field.GetValue(fx);
-            foreach (MeshRenderer renderer in root.GetComponentsInChildren<MeshRenderer>(false)) return renderer;
-            Assert.Fail("No active GroundFX quad");
-            return null;
         }
 
         private EnemyBase SpawnEnemy(int hp, GameEventBus bus, Vector3 position, ElementalSystem system = null)

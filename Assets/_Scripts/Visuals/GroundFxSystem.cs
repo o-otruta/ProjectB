@@ -163,7 +163,7 @@ namespace ProjectB.Visuals
             zones[index].Dirty = true;
         }
 
-        /// <summary>Changes colours and motion of a live zone (a surface turning into another, 21.7c).</summary>
+        /// <summary>Changes colours and motion of a live zone (a steam cloud electrified or calming down, 21.7c).</summary>
         public void SetStyle(int handle, GroundFxPalette palette, GroundFxMotion motion)
         {
             if (!TryGetIndex(handle, out int index)) return;
@@ -175,7 +175,7 @@ namespace ProjectB.Visuals
         }
 
         /// <summary>
-        /// Sets how long a timed zone has left (a surface refreshed, merged or electrified, 21.7c). The zone fades
+        /// Sets how long a timed zone has left (a steam cloud refreshed or electrified, 21.7c). The zone fades
         /// out at the new end; it is still released by its owner.
         /// </summary>
         public void SetRemaining(int handle, float remaining)
@@ -335,7 +335,7 @@ namespace ProjectB.Visuals
                 if (request.Duration > 0f)
                     alpha = Mathf.Min(alpha, Mathf.Clamp01((request.Duration - zone.Age) / config.fieldFadeDuration));
             }
-            // Surfaces are the ground itself, not a field over it: their own fill alpha (the poison puddle since 19.4).
+            // The disc under a steam cloud (and the poison palette since 19.4) keeps its own fill alpha, not the field limit.
             bool surface = (request.Motion is GroundFxMotion.SoftPuddle or GroundFxMotion.Electric) &&
                            IsSurface(request.Palette);
             float fillAlpha = telegraph || surface ? colors.Fill.a : Mathf.Min(config.fieldFillLimit, colors.Fill.a);
@@ -378,7 +378,7 @@ namespace ProjectB.Visuals
             palette is GroundFxPalette.Danger or GroundFxPalette.FrostDanger;
 
         private static bool IsSurface(GroundFxPalette palette) =>
-            palette == GroundFxPalette.Poison || palette >= GroundFxPalette.Water;
+            palette is GroundFxPalette.Poison or GroundFxPalette.Steam;
 
         public void Dispose()
         {

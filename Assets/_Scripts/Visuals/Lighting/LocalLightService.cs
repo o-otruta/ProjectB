@@ -12,8 +12,8 @@ namespace ProjectB.Visuals
     /// <summary>
     /// Sprint 20.2: feeds authored light pools to <c>ProjectBLocalLights.hlsl</c> (VoxelLit, ArenaGround) as
     /// shader globals once per frame. Slot 0 is the hero light of the current <see cref="LightingPreset"/>;
-    /// the active boss gets the next slot and nearby arena lanterns and braziers use the remaining slots. Same look on
-    /// Forward and Forward+, no per-object limit.
+    /// the active boss gets the next slot, effect lights (burning ground and live current, 21.7g) follow, and nearby
+    /// arena lanterns and braziers use the remaining slots. Same look on Forward and Forward+, no per-object limit.
     /// </summary>
     public sealed class LocalLightService : ILateTickable, IDisposable
     {
@@ -30,6 +30,7 @@ namespace ProjectB.Visuals
         private readonly Func<IReadOnlyList<ArenaLightSource>> arenaLights;
         private readonly Func<float> viewRadius;
         private readonly BossEncounter bossEncounter;
+        private readonly EffectLightBuffer effectLights;
         private readonly ArenaLightSource[] picked = new ArenaLightSource[MaxLights];
         private readonly float[] pickedDistSq = new float[MaxLights];
 
@@ -37,9 +38,9 @@ namespace ProjectB.Visuals
         public int ActiveCount { get; private set; }
 
         public LocalLightService(LightingPresetService lighting = null, ProjectB.Player.HeroMovement hero = null,
-            ArenaGenerator arena = null, BossEncounter bossEncounter = null)
+            ArenaGenerator arena = null, BossEncounter bossEncounter = null, EffectLightBuffer effectLights = null)
             : this(lighting != null ? () => lighting.Current : null, hero != null ? hero.transform : null,
-                arena != null ? () => arena.ArenaLights : null, ResolveViewRadius)
+                arena != null ? () => arena.ArenaLights : null, ResolveViewRadius, effectLights)
         {
             this.bossEncounter = bossEncounter;
         }
@@ -50,7 +51,8 @@ namespace ProjectB.Visuals
                 TryResolve<LightingPresetService>(resolver),
                 TryResolve<ProjectB.Player.HeroMovement>(resolver),
                 TryResolve<ArenaGenerator>(resolver),
-                TryResolve<BossEncounter>(resolver))
+                TryResolve<BossEncounter>(resolver),
+                TryResolve<EffectLightBuffer>(resolver))
         {
         }
 
@@ -62,13 +64,16 @@ namespace ProjectB.Visuals
         /// <param name="currentPreset">Returns the active preset (null = no lights).</param>
         /// <param name="arenaLights">Light props of the arena (null = none).</param>
         /// <param name="viewRadius">Hero-to-farthest-frame-corner distance on the ground, metres.</param>
+        /// <param name="effectLights">Lights of burning ground and live current (null = none).</param>
         public LocalLightService(Func<LightingPreset> currentPreset, Transform hero,
-            Func<IReadOnlyList<ArenaLightSource>> arenaLights = null, Func<float> viewRadius = null)
+            Func<IReadOnlyList<ArenaLightSource>> arenaLights = null, Func<float> viewRadius = null,
+            EffectLightBuffer effectLights = null)
         {
             this.currentPreset = currentPreset;
             this.hero = hero;
             this.arenaLights = arenaLights;
             this.viewRadius = viewRadius;
+            this.effectLights = effectLights;
         }
 
         private static float ResolveViewRadius() =>
@@ -98,6 +103,10 @@ namespace ProjectB.Visuals
                 WriteLight(count++, position, preset.bossLightRange, preset.bossLightColor, preset.bossLightIntensity);
             }
 
+            // Effect lights are pools like the lanterns: the night preset shows them, the day preset does not.
+            if (preset != null && preset.arenaLightScale > 0f && effectLights != null)
+                count = WriteEffectLights(count, preset.arenaLightScale);
+
             if (preset != null && hero != null && preset.arenaLightScale > 0f && arenaLights != null)
                 count = WriteArenaLights(count, preset.arenaLightScale);
 
@@ -105,6 +114,17 @@ namespace ProjectB.Visuals
             Shader.SetGlobalVectorArray(PositionsId, positions);
             Shader.SetGlobalVectorArray(ColorsId, colors);
             Shader.SetGlobalFloat(CountId, count);
+        }
+
+        private int WriteEffectLights(int start, float scale)
+        {
+            int count = start;
+            for (int i = 0; i < effectLights.Count && count < MaxLights; i++)
+            {
+                effectLights.Get(i, out Vector3 position, out float radius, out Color color, out float intensity, out float haze);
+                if (intensity * scale > 0.001f) WriteLight(count++, position, radius, color, intensity * scale, haze);
+            }
+            return count;
         }
 
         /// <summary>

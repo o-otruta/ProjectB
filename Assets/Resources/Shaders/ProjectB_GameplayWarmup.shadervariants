@@ -258,3 +258,41 @@ ShaderVariantCollection:
         passType: 13
       - keywords: FOG_LINEAR
         passType: 13
+  - first: {fileID: 4800000, guid: c58d717993bf9f14d9d0128504685803, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+      - keywords: FOG_LINEAR
+        passType: 13
+      - keywords: FOG_LINEAR PROCEDURAL_INSTANCING_ON
+        passType: 13
+      - keywords: PROCEDURAL_INSTANCING_ON
+        passType: 13
+  - first: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    second:
+      variants:
+      - keywords: FOG_LINEAR _KIND_ELECTRIC
+        passType: 13
+      - keywords: FOG_LINEAR _KIND_FIRE
+        passType: 13
+      - keywords: FOG_LINEAR _KIND_ICE
+        passType: 13
+      - keywords: FOG_LINEAR _KIND_POISON
+        passType: 13
+      - keywords: FOG_LINEAR _KIND_TAR
+        passType: 13
+      - keywords: FOG_LINEAR _KIND_WATER
+        passType: 13
+      - keywords: _KIND_ELECTRIC
+        passType: 13
+      - keywords: _KIND_FIRE
+        passType: 13
+      - keywords: _KIND_ICE
+        passType: 13
+      - keywords: _KIND_POISON
+        passType: 13
+      - keywords: _KIND_TAR
+        passType: 13
+      - keywords: _KIND_WATER
+        passType: 13

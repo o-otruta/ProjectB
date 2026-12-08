@@ -14,6 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Visuals.RenderPrewarmConfig
   materials:
   - {fileID: 2100000, guid: 3f93ff9587fb8be4fb5d2946745ac04a, type: 2}
+  - {fileID: 2100000, guid: 4125aea096e03f4418afc41b255953e4, type: 2}
+  - {fileID: 2100000, guid: da37a7a64ec2a734f836d6d4406a4451, type: 2}
+  - {fileID: 2100000, guid: 8502ed1c2e8d9434ea25896ac82556d3, type: 2}
+  - {fileID: 2100000, guid: 99b6344c374213b459f81bdfab095382, type: 2}
+  - {fileID: 2100000, guid: 72614034efb5145488790597fa7f4066, type: 2}
+  - {fileID: 2100000, guid: cc30ab8f618b6374e962d2498b1d922d, type: 2}
+  - {fileID: 2100000, guid: c1deed16b4b210c4595562df5cdf3adc, type: 2}
+  - {fileID: 2100000, guid: 85d4134ee70dcce428dcadcfd4e13db2, type: 2}
   - {fileID: 2100000, guid: 276adc4498079dc48a6f12c9f9d7757b, type: 2}
   - {fileID: 2100000, guid: 02ca91e1201db024584ce826661d393a, type: 2}
   - {fileID: 2100000, guid: fa2ba77a23585e04aad29bdee34a480b, type: 2}
@@ -24,7 +32,7 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 8dd8d4926b435084592d6081479b1b44, type: 2}
   - {fileID: 2100000, guid: 6b1e2bd59d78a294ba59ea59d26a059b, type: 2}
   - {fileID: 2100000, guid: 66d52ddc4b52ba444abbe0126301f8f3, type: 2}
-  - {fileID: 2100000, guid: 02c3f4d897615fb49b1e8e9ffee333e0, type: 2}
+  - {fileID: 2100000, guid: 1f2bf7ac9fb3b444b9180b3e45dcf219, type: 2}
   - {fileID: 2100000, guid: ecac6b3a9ac999f4dacd6144d9eae89a, type: 2}
   - {fileID: 2100000, guid: 6ad871e6479670f4ab5a47261985dd53, type: 2}
   - {fileID: 2100000, guid: 56f61790adcfda94ebd8036118f98c2e, type: 2}
@@ -32,5 +40,6 @@ MonoBehaviour:
   - {fileID: 2100000, guid: 873bc50919eb57e4ab49a1bd2a1f8e55, type: 2}
   - {fileID: 2100000, guid: 48222459952775341921e6582b4860c8, type: 2}
   instancedParticleMaterials:
+  - {fileID: 2100000, guid: 9556f8bb3a2f45045a709e6c2daae934, type: 2}
   - {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
   frames: 2

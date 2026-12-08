@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08f88d33ec282894986a6f3d0fd571fa, type: 3}
+  m_Name: SurfaceVisualConfig
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Elements.SurfaceVisualConfig
+  fireMaterial: {fileID: 2100000, guid: 99b6344c374213b459f81bdfab095382, type: 2}
+  waterMaterial: {fileID: 2100000, guid: 85d4134ee70dcce428dcadcfd4e13db2, type: 2}
+  iceMaterial: {fileID: 2100000, guid: 72614034efb5145488790597fa7f4066, type: 2}
+  electrifiedWaterMaterial: {fileID: 2100000, guid: 8502ed1c2e8d9434ea25896ac82556d3, type: 2}
+  poisonMaterial: {fileID: 2100000, guid: cc30ab8f618b6374e962d2498b1d922d, type: 2}
+  tarMaterial: {fileID: 2100000, guid: c1deed16b4b210c4595562df5cdf3adc, type: 2}
+  height: 0.02
+  mergeRadius: 0.7
+  edgeMargin: 0.45
+  growSeconds: 0.24
+  fadeSeconds: 0.5
+  restyleSeconds: 0.3
+  flashSeconds: 0.45
+  resizeSpeed: 4
+  flameMaterial: {fileID: 2100000, guid: da37a7a64ec2a734f836d6d4406a4451, type: 2}
+  flameSheetFrames: 8
+  flameAspect: 0.6666667
+  glowCubeMaterial: {fileID: 2100000, guid: 9556f8bb3a2f45045a709e6c2daae934, type: 2}
+  glowDotMaterial: {fileID: 2100000, guid: 2dbc68e6aacb69146a289492b429fdac, type: 2}
+  dropMaterial: {fileID: 2100000, guid: 66f7432e678996e43a839553d4be5416, type: 2}
+  particleCapacity: 512
+  particlesPerFrame: 48
+  flameSourcesPerSquareMetre: 0.9
+  maxFlameSources: 14
+  flameSourceLife: {x: 0.7, y: 1.4}
+  flamesPerSource: 4.5
+  maxFlamesPerSecond: 90
+  flameSize: {x: 0.38, y: 0.58}
+  flameLifetime: {x: 0.5, y: 0.85}
+  flameSpeed: {x: 0.25, y: 0.5}
+  embersPerSquareMetre: 1.3
+  emberSize: {x: 0.07, y: 0.12}
+  emberLifetime: {x: 0.9, y: 1.6}
+  sparkBurstInterval: {x: 0.06, y: 0.16}
+  sparksPerBurst: {x: 3, y: 6}
+  sparkSize: {x: 0.05, y: 0.09}
+  sparkLifetime: {x: 0.18, y: 0.34}
+  sparkSpeed: {x: 2.5, y: 4.5}
+  fumesPerSquareMetre: 0.5
+  fumeSize: {x: 0.45, y: 0.8}
+  fumeLifetime: {x: 1.3, y: 2}
+  poisonDropsPerSquareMetre: 0.35
+  tarDropsPerSquareMetre: 0.12
+  dropSize: {x: 0.05, y: 0.09}
+  flameColor: {r: 1, g: 1, b: 1, a: 0.9}
+  dangerFlameColor: {r: 1, g: 0.42, b: 0.38, a: 0.9}
+  emberColor: {r: 1, g: 0.62, b: 0.24, a: 1}
+  sparkColor: {r: 0.8, g: 0.9, b: 1, a: 1}
+  fumeColor: {r: 0.62, g: 1, b: 0.24, a: 0.4}
+  poisonDropColor: {r: 0.7, g: 1, b: 0.3, a: 1}
+  tarDropColor: {r: 0.16, g: 0.1, b: 0.05, a: 1}
+  maxLights: 3
+  lightReach: 2.5
+  fireLightColor: {r: 1, g: 0.56, b: 0.24, a: 1}
+  fireLightIntensity: 2.2
+  fireLightHeight: 0.9
+  fireLightHaze: 0.4
+  fireLightFlicker: 0.25
+  electricLightColor: {r: 0.5, g: 0.68, b: 1, a: 1}
+  electricLightIntensity: 1.7
+  electricLightHeight: 0.6
+  electricLightHaze: 0.3

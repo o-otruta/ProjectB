@@ -7,11 +7,12 @@ using UnityEngine.Rendering;
 namespace ProjectB.Elements
 {
     /// <summary>
-    /// Sprint 21.7c: steam clouds. A cloud is a disc above the floor: a soft GroundFX disc marks the area and one shared
-    /// particle system puffs voxel steam inside it (<see cref="ParticleSystem.Emit(ParticleSystem.EmitParams, int)"/>
-    /// with a frame budget, no objects per cloud). Clouds do not drift. Lightning electrifies steam for a while.
-    /// At most <see cref="ReactionConfig.maxClouds"/>; a new one over the limit replaces the oldest. Zero allocations
-    /// after the particle system is built.
+    /// Sprint 21.7c: steam clouds. A cloud is a disc above the floor: a soft GroundFX disc marks the area and shared
+    /// particle systems fill it (<see cref="ParticleSystem.Emit(ParticleSystem.EmitParams, int)"/> with a frame budget,
+    /// no objects per cloud): soft puffs of steam that swell, turn and fade (21.7g; voxel cubes read as square
+    /// glitches from above), and in electrified steam glowing sparks and forked lightning flashing in the air. Clouds
+    /// do not drift. Lightning electrifies steam for a while. At most <see cref="ReactionConfig.maxClouds"/>; a new one
+    /// over the limit replaces the oldest. Zero allocations after the particle systems are built.
     /// </summary>
     public sealed class CloudSystem : IDisposable
     {
@@ -28,6 +29,8 @@ namespace ProjectB.Elements
             public float Remaining;
             public float ElectrifiedRemaining;
             public float Age;
+            /// <summary>Seconds to the next lightning flash of electrified steam.</summary>
+            public float BoltTimer;
             public int Key;
             public int GroundFx;
             public float EmitCarry;
@@ -38,15 +41,23 @@ namespace ProjectB.Elements
         private readonly GroundFxSystem groundFx;
         private readonly Cloud[] clouds;
         private ParticleSystem particles;
+        private ParticleSystem sparks;
+        private ParticleSystem bolts;
         private GameObject root;
         private bool particlesBuilt;
         private int nextKey = -1;
-        private int frame = -1;
+        // The puff budget is per tick (one tick a frame), not per Time.frameCount: deterministic in EditMode tests.
         private int puffsThisFrame;
         private bool disposed;
 
         public int ActiveCount { get; private set; }
         public int Capacity => clouds.Length;
+        /// <summary>Steam puffs alive (tests, debug).</summary>
+        public int PuffCount => particles != null ? particles.particleCount : 0;
+        /// <summary>Sparks of electrified steam alive (tests, debug).</summary>
+        public int SparkCount => sparks != null ? sparks.particleCount : 0;
+        /// <summary>Lightning flashes of electrified steam alive (tests, debug).</summary>
+        public int BoltCount => bolts != null ? bolts.particleCount : 0;
 
         internal CloudSystem(ElementalSystem host, ReactionConfig config, GroundFxSystem groundFx)
         {
@@ -96,6 +107,7 @@ namespace ProjectB.Elements
             c.Remaining = duration;
             c.ElectrifiedRemaining = type == CloudType.ElectrifiedSteam ? rc.electrifyDuration : 0f;
             c.Age = 0f;
+            c.BoltTimer = 0f;
             c.Key = NextKey();
             c.EmitCarry = 1f;
             ActiveCount++;
@@ -250,6 +262,7 @@ namespace ProjectB.Elements
         {
             if (disposed || deltaTime <= 0f || ActiveCount == 0) return;
             using var sample = TickMarker.Auto();
+            puffsThisFrame = 0;
 
             for (int slot = 0; slot < clouds.Length; slot++)
             {
@@ -270,6 +283,7 @@ namespace ProjectB.Elements
                 }
 
                 EmitPuffs(ref c, deltaTime);
+                if (c.Type == CloudType.ElectrifiedSteam) EmitBolts(ref c, deltaTime);
             }
         }
 
@@ -291,6 +305,8 @@ namespace ProjectB.Elements
             else UnityEngine.Object.DestroyImmediate(root);
             root = null;
             particles = null;
+            sparks = null;
+            bolts = null;
         }
 
         private int FindMergeTarget(CloudType type, ElementOwner owner, Vector2 center, float radius)
@@ -355,16 +371,11 @@ namespace ProjectB.Elements
         private static GroundFxMotion MotionFor(CloudType type) =>
             type == CloudType.ElectrifiedSteam ? GroundFxMotion.Electric : GroundFxMotion.SoftPuddle;
 
-        // ── Puffs ─────────────────────────────────────────────────────────────────────────────
+        // ── Puffs, sparks and lightning ──────────────────────────────────────────────────────
 
         private void EmitPuffs(ref Cloud c, float deltaTime)
         {
             if (!EnsureParticles()) return;
-            if (frame != Time.frameCount)
-            {
-                frame = Time.frameCount;
-                puffsThisFrame = 0;
-            }
 
             float area = Mathf.PI * c.Radius * c.Radius;
             // Fade the puffing out with the cloud, so it does not vanish mid-puff.
@@ -382,79 +393,165 @@ namespace ProjectB.Elements
 
         private void EmitPuff(in Cloud c, bool electrified)
         {
-            Vector2 offset = UnityEngine.Random.insideUnitCircle * (c.Radius * 0.85f);
+            if (particles == null) return;
+            // Big puffs start well inside the rim, so the mist stays over the cloud and overlapping puffs merge.
+            Vector2 offset = UnityEngine.Random.insideUnitCircle * (c.Radius * 0.7f);
             var p = new ParticleSystem.EmitParams
             {
-                position = new Vector3(c.Center.x + offset.x, UnityEngine.Random.Range(0.15f, 0.8f), c.Center.y + offset.y),
-                velocity = new Vector3(offset.x * 0.08f, UnityEngine.Random.Range(0.25f, 0.55f), offset.y * 0.08f),
+                position = new Vector3(c.Center.x + offset.x, UnityEngine.Random.Range(0.3f, 1f), c.Center.y + offset.y),
+                velocity = new Vector3(offset.x * 0.06f, UnityEngine.Random.Range(0.2f, 0.45f), offset.y * 0.06f),
                 startSize = UnityEngine.Random.Range(rc.cloudPuffSize.x, rc.cloudPuffSize.y),
                 startLifetime = UnityEngine.Random.Range(rc.cloudPuffLifetime.x, rc.cloudPuffLifetime.y),
                 startColor = electrified ? rc.electrifiedPuffColor : rc.steamPuffColor,
-                rotation3D = new Vector3(0f, UnityEngine.Random.Range(0f, 90f), 0f)
+                rotation = UnityEngine.Random.Range(0f, 360f),
+                angularVelocity = UnityEngine.Random.Range(-rc.cloudPuffSpin, rc.cloudPuffSpin)
             };
             particles.Emit(p, 1);
         }
 
         private void EmitSpark(in Cloud c)
         {
+            ParticleSystem system = sparks != null ? sparks : particles;
+            if (system == null) return;
             Vector2 offset = UnityEngine.Random.insideUnitCircle * (c.Radius * 0.8f);
             Vector3 direction = UnityEngine.Random.onUnitSphere;
             var p = new ParticleSystem.EmitParams
             {
                 position = new Vector3(c.Center.x + offset.x, UnityEngine.Random.Range(0.2f, 1f), c.Center.y + offset.y),
                 velocity = direction * UnityEngine.Random.Range(1.6f, 2.6f),
-                startSize = rc.cloudPuffSize.x * 0.3f,
+                startSize = 0.08f,
                 startLifetime = UnityEngine.Random.Range(0.14f, 0.24f),
                 startColor = rc.cloudSparkColor
             };
-            particles.Emit(p, 1);
+            system.Emit(p, 1);
+        }
+
+        /// <summary>
+        /// Forked lightning flashing at random spots in electrified steam, a few times a second (more in bigger
+        /// clouds): the cloud reads as charged, not as a lilac fog.
+        /// </summary>
+        private void EmitBolts(ref Cloud c, float deltaTime)
+        {
+            if (bolts == null) return;
+            c.BoltTimer -= deltaTime;
+            if (c.BoltTimer > 0f) return;
+            float area = Mathf.PI * c.Radius * c.Radius;
+            float often = Mathf.Clamp(area / 15f, 0.5f, 3f);
+            c.BoltTimer = UnityEngine.Random.Range(rc.cloudBoltInterval.x, rc.cloudBoltInterval.y) / often;
+            if (c.Remaining < 0.3f) return;
+
+            Vector2 offset = UnityEngine.Random.insideUnitCircle * (c.Radius * 0.65f);
+            var p = new ParticleSystem.EmitParams
+            {
+                position = new Vector3(c.Center.x + offset.x, UnityEngine.Random.Range(0.4f, 1.1f), c.Center.y + offset.y),
+                startSize = Mathf.Min(UnityEngine.Random.Range(rc.cloudBoltSize.x, rc.cloudBoltSize.y), c.Radius * 1.6f),
+                startLifetime = UnityEngine.Random.Range(rc.cloudBoltLifetime.x, rc.cloudBoltLifetime.y),
+                startColor = rc.cloudBoltColor,
+                rotation = UnityEngine.Random.Range(0f, 360f)
+            };
+            bolts.Emit(p, 1);
         }
 
         private bool EnsureParticles()
         {
-            if (particlesBuilt) return particles != null;
+            if (particlesBuilt) return root != null;
             particlesBuilt = true;
-            if (rc.cloudParticleMaterial == null) return false;
+            if (rc.cloudParticleMaterial == null && rc.cloudSparkMaterial == null && rc.cloudBoltMaterial == null)
+                return false;
 
             root = new GameObject("Steam Cloud Particles") { hideFlags = HideFlags.DontSave };
-            particles = root.AddComponent<ParticleSystem>();
-            particles.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
+            int capacity = Mathf.Max(16, rc.cloudParticleCapacity);
 
-            var main = particles.main;
-            main.playOnAwake = false;
-            main.loop = true;
-            main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.maxParticles = Mathf.Max(16, rc.cloudParticleCapacity);
-            main.startSpeed = 0f;
-            main.gravityModifier = 0f;
-            main.startRotation3D = true;
+            if (rc.cloudParticleMaterial != null)
+            {
+                // Puffs swell and turn slowly while they fade in and out; colour alpha carries the softness.
+                particles = CreateSystem("Steam Puffs", rc.cloudParticleMaterial, ParticleSystemRenderMode.Billboard,
+                    capacity, Fade(Color.white, Color.white, 0.2f, 0.6f, 0.85f),
+                    AnimationCurve.Linear(0f, 0.55f, 1f, 1.35f));
+            }
 
-            var emission = particles.emission;
-            emission.enabled = false;
-            var shape = particles.shape;
-            shape.enabled = false;
+            if (rc.cloudSparkMaterial != null)
+            {
+                sparks = CreateSystem("Steam Sparks", rc.cloudSparkMaterial, ParticleSystemRenderMode.Stretch,
+                    capacity / 4, Fade(Color.white, new Color(0.55f, 0.68f, 1f), 0f, 0.5f, 1f),
+                    AnimationCurve.Linear(0f, 1f, 1f, 0.5f));
+                var sparkRenderer = sparks.GetComponent<ParticleSystemRenderer>();
+                sparkRenderer.velocityScale = 0.05f;
+                sparkRenderer.lengthScale = 1.6f;
+            }
 
-            // Puffs swell a little and fade in and out; colour alpha carries the softness.
-            var size = particles.sizeOverLifetime;
-            size.enabled = true;
-            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.65f, 1f, 1.15f));
-            var color = particles.colorOverLifetime;
-            color.enabled = true;
+            if (rc.cloudBoltMaterial != null)
+            {
+                // A flash: full at once, a short afterglow, gone. One random frame of the sheet for its whole life.
+                bolts = CreateSystem("Steam Lightning", rc.cloudBoltMaterial, ParticleSystemRenderMode.Billboard, 48,
+                    Fade(Color.white, new Color(0.6f, 0.72f, 1f), 0f, 0.35f, 1f), null);
+                var sheet = bolts.textureSheetAnimation;
+                sheet.enabled = true;
+                sheet.mode = ParticleSystemAnimationMode.Grid;
+                sheet.numTilesX = Mathf.Max(1, rc.cloudBoltSheetFrames);
+                sheet.numTilesY = 1;
+                sheet.animation = ParticleSystemAnimationType.WholeSheet;
+                sheet.frameOverTime = new ParticleSystem.MinMaxCurve(0f, 0.999f);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Colour over lifetime: from <paramref name="from"/> to <paramref name="to"/>; alpha rises until
+        /// <paramref name="fullAt"/>, holds <paramref name="hold"/> at <paramref name="holdAt"/> and ends at 0.
+        /// </summary>
+        private static Gradient Fade(Color from, Color to, float fullAt, float holdAt, float hold)
+        {
             var gradient = new Gradient();
             gradient.SetKeys(
-                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
-                new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.2f), new GradientAlphaKey(0.85f, 0.6f), new GradientAlphaKey(0f, 1f) });
-            color.color = gradient;
+                new[] { new GradientColorKey(from, 0f), new GradientColorKey(to, 1f) },
+                fullAt > 0f
+                    ? new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, fullAt), new GradientAlphaKey(hold, holdAt), new GradientAlphaKey(0f, 1f) }
+                    : new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(hold, holdAt), new GradientAlphaKey(0f, 1f) });
+            return gradient;
+        }
 
-            var renderer = root.GetComponent<ParticleSystemRenderer>();
-            renderer.renderMode = ParticleSystemRenderMode.Mesh;
-            renderer.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
-            renderer.sharedMaterial = rc.cloudParticleMaterial;
-            renderer.enableGPUInstancing = true;
+        private ParticleSystem CreateSystem(string name, Material material, ParticleSystemRenderMode mode, int capacity,
+            Gradient color, AnimationCurve size)
+        {
+            var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
+            go.transform.SetParent(root.transform, false);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            var main = ps.main;
+            main.playOnAwake = false;
+            // Looping keeps manually emitted particles simulating after an idle period.
+            main.loop = true;
+            main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.maxParticles = Mathf.Max(8, capacity);
+            main.startSpeed = 0f;
+            main.gravityModifier = 0f;
+
+            var emission = ps.emission;
+            emission.enabled = false;
+            var shape = ps.shape;
+            shape.enabled = false;
+
+            var colorOverLifetime = ps.colorOverLifetime;
+            colorOverLifetime.enabled = true;
+            colorOverLifetime.color = new ParticleSystem.MinMaxGradient(color);
+            if (size != null)
+            {
+                var sizeOverLifetime = ps.sizeOverLifetime;
+                sizeOverLifetime.enabled = true;
+                sizeOverLifetime.size = new ParticleSystem.MinMaxCurve(1f, size);
+            }
+
+            var renderer = go.GetComponent<ParticleSystemRenderer>();
+            renderer.renderMode = mode;
+            renderer.sharedMaterial = material;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
             renderer.receiveShadows = false;
-            particles.Play(false);
-            return true;
+            renderer.lightProbeUsage = LightProbeUsage.Off;
+            renderer.reflectionProbeUsage = ReflectionProbeUsage.Off;
+            ps.Play(false);
+            return ps;
         }
     }
 }

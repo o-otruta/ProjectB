@@ -88,6 +88,19 @@ Shader "ProjectB/GroundFX"
                 return frac(52.9829189 * frac(dot(cell, float2(0.06711056, 0.00583715))));
             }
 
+            // Smooth value noise: soft puddles (steam clouds, the Ice Aura fallback) must not show square cells (21.7g).
+            float ValueNoise(float2 x)
+            {
+                float2 i = floor(x);
+                float2 f = frac(x);
+                float2 u = f * f * (3.0 - 2.0 * f);
+                float a = CellNoise(i);
+                float b = CellNoise(i + float2(1.0, 0.0));
+                float c = CellNoise(i + float2(0.0, 1.0));
+                float d = CellNoise(i + float2(1.0, 1.0));
+                return lerp(lerp(a, b, u.x), lerp(c, d, u.x), u.y);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
@@ -148,10 +161,11 @@ Shader "ProjectB/GroundFX"
                 bool electric = motion == 8.0;
                 bool softPuddle = motion == 7.0 || electric;
                 float puddleNoise = 0.0;
+                float fine = 0.0;
                 if (softPuddle)
                 {
-                    float2 largeCells = floor(input.worldXZ / max(0.01, style.x * 2.0));
-                    puddleNoise = CellNoise(largeCells + state.z);
+                    puddleNoise = ValueNoise(input.worldXZ / max(0.01, style.x * 3.0) + state.z * 0.37);
+                    fine = ValueNoise(input.worldXZ / max(0.01, style.x * 1.2) + 7.3 + state.z);
                     sdf += puddleNoise * min(style.x * 1.3, radius * 0.25);
                 }
                 else if (motion == 1.0)
@@ -165,7 +179,8 @@ Shader "ProjectB/GroundFX"
                 float mask = 1.0 - smoothstep(-feather, 0.0, sdf);
                 float rimWidth = motion == 3.0 ? style.y * (1.0 + 0.45 * progress) : style.y;
                 float edge = 1.0 - smoothstep(rimWidth, rimWidth + softness, abs(sdf));
-                float cell = CellNoise(cellXZ);
+                // Fields and telegraphs keep the voxel grain of 19.4; soft puddles use smooth noise instead.
+                float cell = softPuddle ? fine : CellNoise(cellXZ);
                 float4 fill = PROP(_FillColor);
                 float4 rim = PROP(_RimColor);
                 float fillPattern = 0.60 + 0.40 * cell;
@@ -187,19 +202,17 @@ Shader "ProjectB/GroundFX"
                 else if (softPuddle)
                 {
                     // Mottled pigment makes the surface readable against grass.
-                    float pigment = lerp(puddleNoise, cell, 0.4);
+                    float pigment = lerp(puddleNoise, fine, 0.4);
                     edge = (1.0 - smoothstep(0.0, feather * 2.2, abs(sdf))) * lerp(0.25, 0.74, pigment);
                     fill.rgb *= lerp(0.45, 1.0, pigment);
                     fillPattern = lerp(0.66, 1.0, pigment);
                     if (electric)
                     {
-                        // Current: the rim flickers and single voxels spark across the surface (21.7c).
+                        // Electrified steam: only the rim flickers. The lightning flashes in the air as particles
+                        // (CloudSystem, 21.7g); contour veins on the ground read as a maze, not as current.
                         float t = _Time.y;
-                        float flicker = saturate(0.6 + 0.4 * sin(t * 23.0 + cell * 6.2831853) * sin(t * 7.3 + state.z));
+                        float flicker = saturate(0.6 + 0.4 * sin(t * 23.0 + fine * 6.2831853) * sin(t * 7.3 + state.z));
                         edge *= lerp(0.55, 1.35, flicker);
-                        float sparkSeed = CellNoise(cellXZ + floor(t * 9.0) * 1.37);
-                        float spark = step(0.93, sparkSeed) * (1.0 - 0.4 * fillDistance);
-                        edge = saturate(max(edge, spark));
                     }
                 }
                 else if (motion == 4.0)

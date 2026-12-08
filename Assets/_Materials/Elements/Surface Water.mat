@@ -1,0 +1,53 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Surface Water
+  m_Shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords:
+  - _KIND_WATER
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs:
+    - _NoiseTex:
+        m_Texture: {fileID: 2800000, guid: 34e46a929980d5f40b9716695bc6830e, type: 2}
+        m_Scale: {x: 1, y: 1}
+        m_Offset: {x: 0, y: 0}
+    m_Ints: []
+    m_Floats:
+    - _Kind: 2
+    m_Colors:
+    - _Accent: {r: 0.7, g: 0.85, b: 1, a: 1}
+    - _Arcs: {r: 0, g: 0, b: 0, a: 0}
+    - _Bright: {r: 0.25, g: 0.5, b: 0.9, a: 1}
+    - _Circle: {r: 0, g: 0, b: 1, a: 1}
+    - _Danger: {r: 1, g: 0.07, b: 0.04, a: 0.2}
+    - _Deep: {r: 0.004, g: 0.02, b: 0.09, a: 0.88}
+    - _Features: {r: 0.7, g: 0.5, b: 0.45, a: 0}
+    - _Gloss: {r: 0.42, g: 48, b: 2.2, a: 0.22}
+    - _Info: {r: 0, g: 0, b: 0, a: 0}
+    - _Mid: {r: 0.012, g: 0.055, b: 0.19, a: 0.78}
+    - _N0: {r: 0, g: 0, b: -10000, a: 0}
+    - _N1: {r: 0, g: 0, b: -10000, a: 0}
+    - _N2: {r: 0, g: 0, b: -10000, a: 0}
+    - _N3: {r: 0, g: 0, b: -10000, a: 0}
+    - _Pattern: {r: 0.4, g: 1, b: 0.28, a: 0.12}
+    - _Rim: {r: 0.35, g: 0.55, b: 0.85, a: 0.8}
+    - _Shading: {r: 0.7, g: 1.2, b: 0.6, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1
