@@ -1,0 +1,7 @@
+variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
+landscape_fovcfg,Reactions,32.50,1920,1080,69,20,90.03,111.95,,,,landscape_fovcfg/04_reactions_lv20.png
+landscape_edge_000,Reactions,32.50,1920,1080,69,20,90.03,111.95,,,,landscape_edge_000/04_reactions_lv20.png
+landscape_edge_060,Reactions,32.50,1920,1080,69,20,90.03,111.95,,,,landscape_edge_060/04_reactions_lv20.png
+landscape_edge_120,Reactions,32.50,1920,1080,69,20,90.03,111.95,,,,landscape_edge_120/04_reactions_lv20.png
+landscape_edge_200,Reactions,32.50,1920,1080,69,20,90.03,111.95,,,,landscape_edge_200/04_reactions_lv20.png
+portrait,Reactions,39.00,1080,1920,84,20,122.25,184.44,,,,portrait/04_reactions_lv20.png

@@ -25,6 +25,9 @@ namespace ProjectB.Elements
         private static readonly ProfilerMarker TickMarker = new("Elements.SurfaceVisuals");
         private static readonly int CircleId = Shader.PropertyToID("_Circle");
         private static readonly int InfoId = Shader.PropertyToID("_Info");
+        private static readonly int EdgeId = Shader.PropertyToID("_Edge");
+        // A soft edge reaches this share of its width past the border: half the band plus its patches (a quarter).
+        private const float SoftEdgeReach = 0.8f;
         private static readonly int[] NeighbourIds =
         {
             Shader.PropertyToID("_N0"), Shader.PropertyToID("_N1"), Shader.PropertyToID("_N2"), Shader.PropertyToID("_N3")
@@ -82,6 +85,10 @@ namespace ProjectB.Elements
         private bool structureChanged;
         private bool lightsWritten;
         private bool disposed;
+        // Edge override (benchmark A/B shots): negative = the config's value.
+        private float softEdgeOverride = -1f;
+        private float dangerSoftEdgeOverride = -1f;
+        private float softEdgeRimOverride = -1f;
 
         /// <summary>Slots showing something, including puddles shrinking away.</summary>
         public int ActiveCount { get; private set; }
@@ -198,6 +205,35 @@ namespace ProjectB.Elements
 
             if (particles != null && deltaTime > 0f) EmitParticles(deltaTime);
             WriteLights();
+        }
+
+        /// <summary>
+        /// Draws every puddle with this edge instead of the config's, at once (no waiting for the next tick), so the
+        /// same frame can be shot with a crisp and a soft edge. A negative value keeps the config's.
+        /// </summary>
+        public void SetEdgeOverride(float softEdge, float dangerSoftEdge, float softEdgeRim)
+        {
+            softEdgeOverride = softEdge;
+            dangerSoftEdgeOverride = dangerSoftEdge;
+            softEdgeRimOverride = softEdgeRim;
+            RefreshAll();
+        }
+
+        public void ClearEdgeOverride() => SetEdgeOverride(-1f, -1f, -1f);
+
+        /// <summary>Width of the soft fade at the edge of the hero's (or enemy) puddles, metres; 0 = crisp.</summary>
+        public float SoftEdgeWidth(bool danger)
+        {
+            float value = danger ? dangerSoftEdgeOverride : softEdgeOverride;
+            if (value < 0f && config != null) value = danger ? config.dangerSoftEdge : config.softEdge;
+            return Mathf.Max(0f, value);
+        }
+
+        private float SoftEdgeRim()
+        {
+            float value = softEdgeRimOverride;
+            if (value < 0f && config != null) value = config.softEdgeRim;
+            return Mathf.Clamp01(value);
         }
 
         /// <summary>Hides every puddle at once (no shrinking).</summary>
@@ -443,16 +479,19 @@ namespace ProjectB.Elements
         }
 
         /// <summary>
-        /// Each puddle's most overlapping neighbours of the same kind and side (within the merge radius). A puddle
-        /// whose list changed, or whose neighbour moved, is pushed again.
+        /// Each puddle's most overlapping neighbours of the same kind and side (within the merge radius, plus the
+        /// reach of a soft edge, so overlapping fades are drawn once too). A puddle whose list changed, or whose
+        /// neighbour moved, is pushed again.
         /// </summary>
         private void RecomputeNeighbours()
         {
-            float reach = config.mergeRadius;
+            float heroReach = config.mergeRadius + SoftEdgeReach * SoftEdgeWidth(false);
+            float enemyReach = config.mergeRadius + SoftEdgeReach * SoftEdgeWidth(true);
             for (int i = 0; i < created; i++)
             {
                 ref Visual a = ref visuals[i];
                 if (!a.Active) continue;
+                float reach = a.Danger ? enemyReach : heroReach;
                 int baseIndex = i * MaxNeighbours;
                 int count = 0;
                 bool neighbourMoved = false;
@@ -496,9 +535,28 @@ namespace ProjectB.Elements
 
         private readonly int[] scratch = new int[MaxNeighbours];
 
+        /// <summary>Re-sizes and pushes every shown puddle now (after an edge change).</summary>
+        private void RefreshAll()
+        {
+            if (disposed || config == null || ActiveCount == 0) return;
+            for (int i = 0; i < created; i++)
+            {
+                ref Visual v = ref visuals[i];
+                if (!v.Active) continue;
+                UpdateTransform(ref v);
+                v.Dirty = true;
+            }
+            RecomputeNeighbours();
+            for (int i = 0; i < created; i++)
+            {
+                if (visuals[i].Active && visuals[i].Dirty) Push(i);
+            }
+        }
+
         private void UpdateTransform(ref Visual v)
         {
-            float half = Mathf.Max(0.01f, v.ShownRadius) + config.edgeMargin + config.mergeRadius * 0.25f + 0.1f;
+            float half = Mathf.Max(0.01f, v.ShownRadius) + config.edgeMargin + config.mergeRadius * 0.25f + 0.1f
+                + SoftEdgeReach * SoftEdgeWidth(v.Danger);
             v.Transform.SetPositionAndRotation(new Vector3(v.ShownCenter.x, config.height, v.ShownCenter.y), Quaternion.identity);
             v.Transform.localScale = new Vector3(half * 2f, 1f, half * 2f);
         }
@@ -510,6 +568,7 @@ namespace ProjectB.Elements
                 Mathf.Clamp01(v.ShownAlpha)));
             // w: merge radius, the same one the neighbour lists were built with.
             block.SetVector(InfoId, new Vector4(v.Seed, v.Danger ? 1f : 0f, v.Flash, config.mergeRadius));
+            block.SetVector(EdgeId, new Vector4(SoftEdgeWidth(v.Danger), SoftEdgeRim(), 0f, 0f));
             int count = neighbourCounts[index];
             int baseIndex = index * MaxNeighbours;
             for (int n = 0; n < MaxNeighbours; n++)

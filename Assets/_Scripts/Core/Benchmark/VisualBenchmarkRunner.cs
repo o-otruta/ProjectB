@@ -30,6 +30,10 @@ namespace ProjectB.Core.Benchmark
     {
         private const int MAX_FRAMES_PER_WINDOW = 4096;
         private const float REAL_TIMEOUT_SECONDS = 180f;
+        // Puddle edge shots: how long to play on (game seconds) for a puddle when the regular shot has none, and how
+        // long a new puddle gets to grow in before the shots.
+        private const float SURFACE_EDGE_WAIT_SECONDS = 8f;
+        private const float SURFACE_EDGE_GROW_SECONDS = 0.6f;
 
         private static readonly VisualBenchmarkScene[] GroundFxScenes =
         {
@@ -962,6 +966,7 @@ namespace ProjectB.Core.Benchmark
                 yield return null;
                 yield return new WaitForEndOfFrame();
                 TakeShot(pass, scene, VisualBenchmarkSettings.VariantFolder(pass, fov));
+                if (f == 0) yield return SurfaceEdgeShots(pass, scene);
             }
 
             if (settings.CaptureDamageNumberModes && !pass.GroundFxOnly)
@@ -998,7 +1003,85 @@ namespace ProjectB.Core.Benchmark
             if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(0f);
         }
 
-        private void TakeShot(VisualBenchmarkPass pass, VisualBenchmarkScene scene, string variant, string fileName = null)
+        /// <summary>
+        /// Puddle edge variants (21 backlog): one frame, once per soft-edge width of the hero's puddles, drawn by the
+        /// camera alone (no HUD, nothing moves in between), so the shots differ only in the puddle edges. Usually the
+        /// frame just shot; when it holds no puddle (the scene is not staged for them), the fight plays on until one
+        /// has grown in, so every orientation gets a comparison. The regular shot keeps its moment either way.
+        /// </summary>
+        private IEnumerator SurfaceEdgeShots(VisualBenchmarkPass pass, VisualBenchmarkScene scene)
+        {
+            if (settings.SurfaceEdgeWidths == null || settings.SurfaceEdgeWidths.Count == 0 || pass.GroundFxOnly) yield break;
+            ProjectB.Elements.SurfaceVisuals surfaces = waveManager.Elemental?.SurfaceVisuals;
+            if (surfaces == null) yield break;
+            if (surfaces.AliveCount == 0)
+            {
+                float start = Time.time;
+                float realStart = Time.realtimeSinceStartup;
+                while (surfaces.AliveCount == 0 && Time.time - start < SURFACE_EDGE_WAIT_SECONDS
+                    && Time.realtimeSinceStartup - realStart < REAL_TIMEOUT_SECONDS)
+                {
+                    Maintain();
+                    yield return null;
+                }
+                if (surfaces.AliveCount == 0)
+                {
+                    Debug.LogWarning($"[VisualBenchmark] {pass.Label} {scene}: no puddle within {SURFACE_EDGE_WAIT_SECONDS:F0} s, no edge shots.");
+                    yield break;
+                }
+                yield return WaitGameSeconds(SURFACE_EDGE_GROW_SECONDS);
+                yield return WaitCleanFrames();
+                yield return new WaitForEndOfFrame();
+            }
+            TakeSurfaceEdgeShots(pass, scene, surfaces);
+        }
+
+        private void TakeSurfaceEdgeShots(VisualBenchmarkPass pass, VisualBenchmarkScene scene,
+            ProjectB.Elements.SurfaceVisuals surfaces)
+        {
+            try
+            {
+                for (int i = 0; i < settings.SurfaceEdgeWidths.Count; i++)
+                {
+                    float width = settings.SurfaceEdgeWidths[i];
+                    surfaces.SetEdgeOverride(width, -1f, settings.SurfaceEdgeRim);
+                    TakeShot(pass, scene, VisualBenchmarkSettings.EdgeFolder(pass, width), cameraOnly: true);
+                }
+            }
+            finally
+            {
+                surfaces.ClearEdgeOverride();
+            }
+        }
+
+        /// <summary>The camera (and its stack) rendered into a texture now: the scene without the overlay HUD.</summary>
+        private static Texture2D RenderCamera(Camera cam, int width, int height)
+        {
+            RenderTexture rt = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var request = new UnityEngine.Rendering.RenderPipeline.StandardRequest { destination = rt };
+            if (UnityEngine.Rendering.RenderPipeline.SupportsRenderRequest(cam, request))
+            {
+                UnityEngine.Rendering.RenderPipeline.SubmitRenderRequest(cam, request);
+            }
+            else
+            {
+                RenderTexture target = cam.targetTexture;
+                cam.targetTexture = rt;
+                cam.Render();
+                cam.targetTexture = target;
+            }
+            RenderTexture active = RenderTexture.active;
+            RenderTexture.active = rt;
+            var tex = new Texture2D(width, height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0f, 0f, width, height), 0, 0, false);
+            tex.Apply(false);
+            RenderTexture.active = active;
+            RenderTexture.ReleaseTemporary(rt);
+            return tex;
+        }
+
+        private void TakeShot(VisualBenchmarkPass pass, VisualBenchmarkScene scene, string variant, string fileName = null,
+            bool cameraOnly = false)
         {
             Camera cam = cameraController != null ? cameraController.GetComponent<Camera>() : Camera.main;
             var shot = new VisualBenchmarkCapture
@@ -1022,7 +1105,9 @@ namespace ProjectB.Core.Benchmark
                 string dir = fileName == null ? Path.Combine(settings.OutputDirectory, shot.Variant) : settings.OutputDirectory;
                 Directory.CreateDirectory(dir);
                 string path = Path.Combine(dir, (fileName ?? VisualBenchmarkSettings.SceneFileName(scene)) + ".png");
-                Texture2D tex = ScreenCapture.CaptureScreenshotAsTexture();
+                Texture2D tex = cameraOnly && cam != null
+                    ? RenderCamera(cam, Screen.width, Screen.height)
+                    : ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(path, tex.EncodeToPNG());
                 Destroy(tex);
                 shot.FilePath = path;

@@ -37,6 +37,10 @@ namespace ProjectB.EditorScripts
         public bool suppressBossIntro = true;
         public bool captureLightingPresets = true;
         public bool captureDamageNumberModes = true;
+        /// <summary>Soft-edge widths of the hero's puddles, metres, e.g. "0, 0.6, 1.2"; empty = no edge shots.</summary>
+        public string surfaceEdgeWidths = string.Empty;
+        /// <summary>Share of the light rim kept in the edge shots; negative = SurfaceVisualConfig value.</summary>
+        public float surfaceEdgeRim = -1f;
         public bool exitPlayModeWhenDone = true;
         public string bossAssetPath = "Assets/_ScriptableObjects/Bosses/DemonLordBossData.asset";
 
@@ -57,6 +61,19 @@ namespace ProjectB.EditorScripts
                 string p = parts[i].Trim();
                 if (string.Equals(p, "cfg", StringComparison.OrdinalIgnoreCase)) list.Add(0f);
                 else if (float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out float f) && f >= 0f) list.Add(f);
+            }
+            return list;
+        }
+
+        public List<float> ParseSurfaceEdgeWidths()
+        {
+            var list = new List<float>();
+            if (string.IsNullOrEmpty(surfaceEdgeWidths)) return list;
+            string[] parts = surfaceEdgeWidths.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (float.TryParse(parts[i].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out float w) && w >= 0f
+                    && !list.Contains(w)) list.Add(w);
             }
             return list;
         }
@@ -165,6 +182,8 @@ namespace ProjectB.EditorScripts
                 CaptureGroundFx = o.sceneGroundFx,
                 CaptureAbilities = o.sceneAbilities,
                 CaptureDamageNumberModes = o.captureDamageNumberModes,
+                SurfaceEdgeWidths = o.ParseSurfaceEdgeWidths(),
+                SurfaceEdgeRim = o.surfaceEdgeRim,
                 OutputDirectory = o.ResolveOutputDirectory(),
                 Label = o.label,
                 RingEnemy = LoadEnemy("SkeletonData"),
@@ -277,6 +296,12 @@ namespace ProjectB.EditorScripts
             options.captureDamageNumberModes = EditorGUILayout.ToggleLeft(
                 new GUIContent("Damage numbers: Full / Compact / Off", "Extra shots at the first FOV, one folder per mode (decision D5)"),
                 options.captureDamageNumberModes);
+            options.surfaceEdgeWidths = EditorGUILayout.TextField(
+                new GUIContent("Puddle edges (m)", "Soft-edge widths of the hero's puddles, e.g. \"0, 0.6, 1.2\" (0 = crisp): the same frame once per width, camera only, no HUD"),
+                options.surfaceEdgeWidths);
+            options.surfaceEdgeRim = EditorGUILayout.Slider(
+                new GUIContent("  Rim kept", "Share of the light rim in those shots; -1 = SurfaceVisualConfig value"),
+                options.surfaceEdgeRim, -1f, 1f);
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Timing (game seconds)", EditorStyles.boldLabel);

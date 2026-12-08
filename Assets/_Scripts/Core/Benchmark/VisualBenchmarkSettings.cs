@@ -83,6 +83,13 @@ namespace ProjectB.Core.Benchmark
         {
             DamageNumberMode.Full, DamageNumberMode.Compact, DamageNumberMode.Off
         };
+        /// <summary>
+        /// Puddle edge variants (21 backlog): soft-edge widths of the hero's puddles, metres (0 = crisp). Each is shot
+        /// from the same frame as the first FOV shot, by the camera alone (no HUD), into "{pass}_edge_{cm}".
+        /// </summary>
+        public List<float> SurfaceEdgeWidths = new List<float>();
+        /// <summary>Share of the light rim kept in those shots; negative = the SurfaceVisualConfig value.</summary>
+        public float SurfaceEdgeRim = -1f;
         public string OutputDirectory;
         /// <summary>Free-form label written into the report ("before" / "after").</summary>
         public string Label = "before";
@@ -175,6 +182,10 @@ namespace ProjectB.Core.Benchmark
             }
             return passes;
         }
+
+        /// <summary>Folder of a puddle edge variant: "landscape_edge_000" (crisp), "portrait_edge_120" (1.2 m soft edge).</summary>
+        public static string EdgeFolder(VisualBenchmarkPass pass, float width) =>
+            $"{pass.Label}_edge_{Mathf.RoundToInt(Mathf.Max(0f, width) * 100f):000}";
 
         /// <summary>Folder of a lighting preset variant: "landscape_light_dusk".</summary>
         public static string LightingFolder(VisualBenchmarkPass pass, string presetId) => pass.Label + "_light_" + presetId;

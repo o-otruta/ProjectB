@@ -28,6 +28,14 @@ namespace ProjectB.Elements
         [Tooltip("Largest edge wobble of the materials plus the outline, metres: the quad reaches this far past the disc")]
         [Min(0f)] public float edgeMargin = 0.45f;
 
+        [Header("Edge")]
+        [Tooltip("The hero's puddles fade out over a band this wide, metres, centred on their border (half opaque on it); 0 = a crisp edge with a light rim")]
+        [Min(0f)] public float softEdge = 1.2f;
+        [Tooltip("The same for enemy puddles; 0 = a crisp edge. The pulsing red danger outline stays crisp on the border either way: it is the only thing that tells them from the hero's own")]
+        [Min(0f)] public float dangerSoftEdge = 1.2f;
+        [Tooltip("Share of the light rim (the burning front of fire) kept in a soft edge, spread over the fade; 0 = none")]
+        [Range(0f, 1f)] public float softEdgeRim = 0f;
+
         [Header("Animation")]
         [Tooltip("A new puddle splashes out to its size over this time")]
         [Min(0.01f)] public float growSeconds = 0.24f;

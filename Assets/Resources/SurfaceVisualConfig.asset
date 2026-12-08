@@ -21,6 +21,9 @@ MonoBehaviour:
   height: 0.02
   mergeRadius: 0.7
   edgeMargin: 0.45
+  softEdge: 1.2
+  dangerSoftEdge: 1.2
+  softEdgeRim: 0
   growSeconds: 0.24
   fadeSeconds: 0.5
   restyleSeconds: 0.3

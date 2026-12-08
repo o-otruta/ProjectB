@@ -8,6 +8,8 @@ Shader "ProjectB/ElementSurface"
     // with caustics; live current adds crackling arcs; tar is glossy black; ice is cracked and glinting. Liquids catch
     // a stylised moon glint from a fixed direction, so they read as wet under any lighting preset.
     // Enemy surfaces shift towards crimson and get a pulsing red outline (red = danger, CONTEXT §7).
+    // Soft edge (_Edge, from SurfaceVisualConfig): instead of a crisp border with a light rim the puddle fades out over a
+    // band of _Edge.x metres centred on its border, in uneven patches, so it soaks into the ground; 0 keeps the crisp edge.
     Properties
     {
         [NoScaleOffset] _NoiseTex ("Noise (RG: fbm, B: cell point distance, A: cell border distance)", 2D) = "gray" {}
@@ -25,6 +27,7 @@ Shader "ProjectB/ElementSurface"
         [KeywordEnum(Fire, Poison, Water, Electric, Tar, Ice)] _Kind ("Kind", Float) = 2
         [HideInInspector] _Circle ("Centre XZ, Radius, Alpha", Vector) = (0, 0, 1, 1)
         [HideInInspector] _Info ("Seed, Danger, Flash, Merge radius", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _Edge ("Soft edge width (m, 0 = crisp), Share of the rim kept in a soft edge", Vector) = (0, 0, 0, 0)
         [HideInInspector] _N0 ("Neighbour 0: XZ, Radius, Wins ties", Vector) = (0, 0, -10000, 0)
         [HideInInspector] _N1 ("Neighbour 1", Vector) = (0, 0, -10000, 0)
         [HideInInspector] _N2 ("Neighbour 2", Vector) = (0, 0, -10000, 0)
@@ -72,6 +75,7 @@ Shader "ProjectB/ElementSurface"
             #if !defined(UNITY_INSTANCING_ENABLED)
                 float4 _Circle;
                 float4 _Info;
+                float4 _Edge;
                 float4 _N0;
                 float4 _N1;
                 float4 _N2;
@@ -83,6 +87,7 @@ Shader "ProjectB/ElementSurface"
                 UNITY_INSTANCING_BUFFER_START(Props)
                     UNITY_DEFINE_INSTANCED_PROP(float4, _Circle)
                     UNITY_DEFINE_INSTANCED_PROP(float4, _Info)
+                    UNITY_DEFINE_INSTANCED_PROP(float4, _Edge)
                     UNITY_DEFINE_INSTANCED_PROP(float4, _N0)
                     UNITY_DEFINE_INSTANCED_PROP(float4, _N1)
                     UNITY_DEFINE_INSTANCED_PROP(float4, _N2)
@@ -353,17 +358,46 @@ Shader "ProjectB/ElementSurface"
                 float wobble = NOISE(wobbleUv).r;
                 float e = d + (wobble - 0.5) * _Pattern.z;
                 float pixel = max(fwidth(e), 1e-4);
-                float inside = saturate(0.5 - e / pixel);
-                // Wet halo: liquids darken the ground just past their edge, so they sit on it.
-                float haloWidth = 0.16;
-                float halo = _Gloss.w * (1.0 - smoothstep(0.0, haloWidth, e)) * (1.0 - inside);
-                // Enemy surfaces: a pulsing red outline straddling the edge.
+                // Enemy surfaces: a pulsing red outline straddling the edge (the border itself, also under a soft fade).
                 float band = 1.0 - smoothstep(0.035, 0.035 + pixel * 1.5, abs(e - 0.01));
                 float outline = band * danger * (0.75 + 0.25 * sin(t * 8.8));
+
+                float4 edge = PROP(_Edge);
+                float feather = edge.x;
+                // Wet halo: liquids darken the ground just past their edge, so they sit on it.
+                float haloWidth = 0.16;
+                float rimWidth = max(0.02, _Pattern.w);
+                float rimKept = 1.0;
+                float inside;
+                float halo;
+                if (feather > 0.0)
+                {
+                    // Soft edge: the puddle fades out over the band centred on its border, half opaque on the border
+                    // itself, so the look still covers the area it acts on. The border is shaped from coarse mips only
+                    // (explicit LOD: no gradients in a branch) and gently: an offset that changes faster than the
+                    // distance itself would squeeze the fade into a hard contour in one place and spread it into a flat
+                    // veil in another. So the soak lobes grow with the band (about 3 bands long, up to a quarter band
+                    // deep) and the wobble keeps only its base octave (~1.1 m) at about half strength. The light rim
+                    // spreads over the inner half of the band and keeps only its share.
+                    float wobbleSoft = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, wobbleUv, 4.0).r;
+                    float soak = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex,
+                        p * (0.06 / max(feather, 0.5)) + float2(0.71, 0.29), 3.0).g;
+                    e = d + (wobbleSoft - 0.5) * _Pattern.z * 0.6 + (soak - 0.5) * feather * 0.5;
+                    float x = saturate(0.5 - e / feather);
+                    inside = x * x * (3.0 - 2.0 * x);
+                    halo = _Gloss.w * (1.0 - smoothstep(-0.5 * feather, 0.5 * feather + haloWidth, e)) * (1.0 - inside);
+                    rimWidth += 0.5 * feather;
+                    rimKept = edge.y;
+                }
+                else
+                {
+                    inside = saturate(0.5 - e / pixel);
+                    halo = _Gloss.w * (1.0 - smoothstep(0.0, haloWidth, e)) * (1.0 - inside);
+                }
                 clip(inside + halo + outline - 0.001);
 
                 float depth = saturate(-e / max(0.05, _Shading.y));
-                float rim = 1.0 - smoothstep(0.0, max(0.02, _Pattern.w), -e);
+                float rim = (1.0 - smoothstep(0.0, rimWidth, -e)) * rimKept;
                 float2 q = p * _Pattern.x;
                 float speed = _Pattern.y;
                 float3 viewDir = normalize(_WorldSpaceCameraPos.xyz - input.positionWS);
@@ -383,7 +417,9 @@ Shader "ProjectB/ElementSurface"
                 float n1 = NOISE(fq * 1.2 + warp * 0.8 + float2(0.0, -t * 0.32 * speed)).r;
                 float n2 = NOISE(fq * 2.8 + warp * 1.4 + float2(0.53, -t * 0.8 * speed)).g;
                 float heat = n1 * 0.68 + n2 * 0.32 + (depth - 0.45) * 0.14;
-                float front = exp2(-abs(e + 0.13) * 13.0) * smoothstep(0.0, 0.05, -e);
+                // The burning front: a line inside a crisp edge, a broad glow (the rim's share) in a soft one.
+                float front = exp2(-abs(e + 0.13 + 0.3 * feather) * 13.0 / (1.0 + 2.5 * feather))
+                    * smoothstep(0.0, 0.05 + 0.3 * feather, -e) * rimKept;
                 heat = max(heat, front * (0.64 + 0.2 * n2));
                 heat = saturate(heat + flash * 0.15);
                 float smolder = smoothstep(0.42, 0.56, heat);

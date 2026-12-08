@@ -226,6 +226,53 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void SoftEdge_HeroAndEnemyPuddlesFadeOut_OnlyTheDangerOutlineDiffers_AndTheOverrideAppliesAtOnce()
+        {
+            // Author's choice (08.12.2026): a 1.2 m fade for every puddle, no light rim; enemy puddles keep the
+            // crisp red danger outline (the shader draws it on the border, outside the fade).
+            Assert.AreEqual(1.2f, config.softEdge, 1e-4f, "The hero's puddles fade out over 1.2 m");
+            Assert.AreEqual(1.2f, config.dangerSoftEdge, 1e-4f, "...and so do enemy puddles");
+            Assert.AreEqual(0f, config.softEdgeRim, "...with no light rim left");
+
+            config.softEdgeRim = 0.25f;
+            int mine = look.Spawn(SurfaceType.Water, ElementOwner.Hero, Vector2.zero, 2f);
+            int enemy = look.Spawn(SurfaceType.Water, ElementOwner.Enemy, new Vector2(10f, 0f), 2f);
+            // Two hero puddles a metre apart: too far to melt, but their fades overlap.
+            int left = look.Spawn(SurfaceType.Poison, ElementOwner.Hero, new Vector2(0f, 20f), 1f);
+            int right = look.Spawn(SurfaceType.Poison, ElementOwner.Hero, new Vector2(3f, 20f), 1f);
+            Tick(config.growSeconds + 0.05f);
+
+            look.GetRenderer(mine).GetPropertyBlock(block);
+            Vector4 edge = block.GetVector("_Edge");
+            Assert.AreEqual(1.2f, edge.x, 1e-4f, "The hero's puddle fades out over the soft band");
+            Assert.AreEqual(0.25f, edge.y, 1e-4f, "...and keeps its share of the rim");
+            Assert.AreEqual(0f, block.GetVector("_Info").y, "No danger outline on the hero's own puddle");
+            look.GetRenderer(enemy).GetPropertyBlock(block);
+            Assert.AreEqual(1.2f, block.GetVector("_Edge").x, 1e-4f, "The enemy puddle fades out the same way");
+            Assert.AreEqual(1f, block.GetVector("_Info").y, "...and keeps the red danger outline");
+
+            float soft = look.GetRenderer(mine).transform.localScale.x;
+            Assert.AreEqual(soft, look.GetRenderer(enemy).transform.localScale.x, 1e-4f, "Same quad for the same radius");
+            Assert.IsTrue(look.IsNeighbour(left, right), "Overlapping fades are drawn once, like melted puddles");
+
+            // The benchmark shoots the same frame with each edge: no tick in between. 0 = the old crisp edge.
+            look.SetEdgeOverride(0f, 0f, -1f);
+            look.GetRenderer(mine).GetPropertyBlock(block);
+            Assert.AreEqual(0f, block.GetVector("_Edge").x, "Crisp at once");
+            look.GetRenderer(enemy).GetPropertyBlock(block);
+            Assert.AreEqual(0f, block.GetVector("_Edge").x, "Enemy puddles too");
+            float crisp = look.GetRenderer(mine).transform.localScale.x;
+            Assert.Greater(soft, crisp + 2f * 0.75f * 1.2f, "The soft quad reaches past the fade and its patches");
+            Assert.IsFalse(look.IsNeighbour(left, right), "Crisp puddles a metre apart do not melt");
+
+            look.ClearEdgeOverride();
+            look.GetRenderer(enemy).GetPropertyBlock(block);
+            Assert.AreEqual(1.2f, block.GetVector("_Edge").x, 1e-4f, "Back to the config");
+            Assert.AreEqual(1.2f, look.SoftEdgeWidth(false), 1e-4f);
+            Assert.AreEqual(1.2f, look.SoftEdgeWidth(true), 1e-4f);
+        }
+
+        [Test]
         public void BurningGroundAndCurrent_LightTheScene_NearestFirst()
         {
             look.SetFocus(null); // around the origin
