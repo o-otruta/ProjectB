@@ -71,7 +71,8 @@ namespace ProjectB.Core
             builder.Register<EnemyRuntimeModifiers>(Lifetime.Scoped);
             builder.Register<EnemyProjectilePool>(Lifetime.Scoped);
             builder.Register<MoveInputService>(Lifetime.Scoped);
-            builder.Register<ElementalSystem>(Lifetime.Scoped);
+            // Surfaces and clouds tick with the run (21.7c).
+            builder.RegisterEntryPoint<ElementalSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();

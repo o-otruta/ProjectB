@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using ProjectB.Abilities;
 using ProjectB.Combat;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Player;
@@ -262,6 +263,7 @@ namespace ProjectB.Core
 
             // 4. Frost Wisp slow zones avoidance (O(N), zero PhysX)
             AddFrostZoneAvoidance(heroPos, in p, waveManager, ref repulsion);
+            AddEnemySurfaceAvoidance(heroPos, in p, waveManager, ref repulsion);
 
             // 5. Combat engagement & circular kiting
             bool isMeleePrimary = IsMeleePrimaryHero(heroCombat);
@@ -402,6 +404,27 @@ namespace ProjectB.Core
                 Vector3 diff = heroPos - z.transform.position;
                 diff.y = 0f;
                 float safeR = z.Radius + 0.9f;
+                if (diff.sqrMagnitude < safeR * safeR)
+                {
+                    Vector3 away = diff.sqrMagnitude > 0.001f ? diff.normalized : Vector3.forward;
+                    repulsion += away * p.FrostZoneAvoidWeight;
+                }
+            }
+        }
+
+        /// <summary>Enemy surfaces (Frost Wisp ice, boss fire) are avoided like the slowing zones (Sprint 21.7c).</summary>
+        private static void AddEnemySurfaceAvoidance(Vector3 heroPos, in CombatSteeringParams p, WaveManager waveManager, ref Vector3 repulsion)
+        {
+            SurfaceSystem surfaces = waveManager != null && waveManager.Elemental != null ? waveManager.Elemental.Surfaces : null;
+            if (surfaces == null || surfaces.ActiveCount == 0) return;
+
+            for (int slot = 0; slot < surfaces.Capacity; slot++)
+            {
+                if (!surfaces.TryGetSurface(slot, out SurfaceInfo surface) || surface.Owner != ElementOwner.Enemy) continue;
+
+                Vector3 diff = heroPos - surface.Center;
+                diff.y = 0f;
+                float safeR = surface.Radius + 0.9f;
                 if (diff.sqrMagnitude < safeR * safeR)
                 {
                     Vector3 away = diff.sqrMagnitude > 0.001f ? diff.normalized : Vector3.forward;

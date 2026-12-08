@@ -3,6 +3,7 @@ using System.Reflection;
 using NUnit.Framework;
 using ProjectB.Abilities;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Visuals;
 using UnityEditor;
@@ -186,13 +187,16 @@ namespace ProjectB.Tests.EditMode
             var data = AssetDatabase.LoadAssetAtPath<AbilityData>($"Assets/_ScriptableObjects/Abilities/{asset}.asset");
             var ability = (ActiveAbility)data.CreateAbility(owner.transform);
             ability.SetGroundFx(fx);
+            // The poison puddle is a surface of the run's element system (21.7c).
+            using var elemental = new ElementalSystem(groundFx: fx);
+            ability.SetElementalSystem(elemental);
             ability.Initialize(data);
-            PoisonPuddle puddle = null;
+            int surfaceKey = 0;
             try
             {
                 switch (ability)
                 {
-                    case PoisonFlaskAbility poison: puddle = poison.SpawnPuddleAt(Vector3.zero); break;
+                    case PoisonFlaskAbility poison: surfaceKey = poison.SpawnPuddleAt(Vector3.zero); break;
                     case SeismicHammerAbility seismic: seismic.TriggerSlam(); break;
                     case SkyfallSpireAbility skyfall: Assert.IsTrue(skyfall.StartStrike(Vector3.zero)); break;
                     case GlacialShatterAbility glacial: glacial.TriggerFreezeWave(); break;
@@ -201,8 +205,9 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(1, fx.ActiveCount);
                 AssertShape(shape);
                 Assert.IsNull(ability.GetComponentInChildren<Collider>(), "Ground effects have no gameplay colliders");
-                if (puddle != null)
+                if (ability is PoisonFlaskAbility)
                 {
+                    Assert.AreNotEqual(0, surfaceKey, "The flask leaves a poison surface");
                     fx.Tick(0.2f);
                     var renderer = ActiveQuads()[0];
                     renderer.GetPropertyBlock(properties);
@@ -211,7 +216,7 @@ namespace ProjectB.Tests.EditMode
             }
             finally
             {
-                if (puddle != null) puddle.ReturnToPool();
+                elemental.Surfaces.Clear();
             }
         }
 

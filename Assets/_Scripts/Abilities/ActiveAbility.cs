@@ -29,6 +29,11 @@ namespace ProjectB.Abilities
         public void SetGroundFx(GroundFxSystem system) => groundFx = system;
         protected string cachedAbilityId;
 
+        /// <summary>Sprint 21.7c: the run's element system — surfaces, clouds and reactions. Null outside a run.</summary>
+        protected ElementalSystem elemental;
+        public void SetElementalSystem(ElementalSystem system) => elemental = system;
+        protected SurfaceSystem Surfaces => elemental?.Surfaces;
+
         /// <summary>Sprint 21.7: element of this ability's hits (<see cref="AbilityData.element"/>).</summary>
         public Element Element => Data != null ? Data.element : Element.None;
 

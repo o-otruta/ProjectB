@@ -12,6 +12,7 @@ using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -174,38 +175,32 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FrostWispZone_UsesGroundFxAndZeroGcTick()
+        public void FrostWispIce_IsEnemySurfaceOnGroundFx_AndTicksZeroGc()
         {
             using var groundFx = new GroundFxSystem(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH));
-            var zoneGo = Track(new GameObject("TestFrostSlowZone"));
-            var zone = zoneGo.AddComponent<FrostSlowZone>();
+            using var elemental = new ElementalSystem(groundFx: groundFx);
             var wispData = AssetDatabase.LoadAssetAtPath<FrostWispEnemyData>("Assets/_ScriptableObjects/Enemies/FrostWispData.asset");
             Assert.IsNotNull(wispData);
 
-            zone.Initialize(
-                Vector3.zero,
-                wispData.frostZoneRadius,
-                wispData.frostZoneDuration,
-                wispData.heroSlowFactor,
-                wispData.slowRefreshDuration,
-                wispData.zoneTickInterval,
-                null,
-                null,
-                null,
-                groundFx,
-                GroundFxPalette.FrostDanger);
+            // Sprint 21.7c: the wisp's death zone is enemy ice — a surface on one GroundFX quad, no renderer of its own.
+            int key = elemental.Surfaces.Create(SurfaceType.Ice, Vector3.zero, wispData.frostZoneRadius,
+                wispData.frostZoneDuration, ElementOwner.Enemy, 0f, null, wispData.heroSlowFactor,
+                wispData.slowRefreshDuration);
+            Assert.AreNotEqual(0, key);
             Assert.AreEqual(1, groundFx.ActiveCount);
-            Assert.IsNull(zone.GetComponentInChildren<Renderer>());
+            Assert.AreEqual(1, elemental.Surfaces.CountOf(SurfaceType.Ice, ElementOwner.Enemy));
 
             // Warmup + Zero-GC check
-            zone.TickZone(0.05f);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            elemental.TickEnvironment(0.05f);
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc counter must see a known allocation");
+            GcAllocs.Begin();
             for (int i = 0; i < 64; i++)
             {
-                zone.TickZone(0.02f);
+                elemental.TickEnvironment(0.02f);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0L, allocated, "FrostSlowZone.TickZone must be Zero-GC");
+            // Read the counter before Assert: boxing its arguments would be counted as an allocation.
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, "Surface ticks must be Zero-GC");
         }
 
         [Test]

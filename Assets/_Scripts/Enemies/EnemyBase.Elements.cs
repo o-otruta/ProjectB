@@ -22,6 +22,8 @@ namespace ProjectB.Enemies
         private bool actionLockShown;
         private VoxelMeshAnimator[] lockAnimators;
         private bool[] lockAnimatorWasPlaying;
+        private EnvironmentPoll environmentPoll;
+        private static byte nextEnvironmentPhase;
 
         public void SetElementalSystem(ElementalSystem system) => elemental = system;
 
@@ -66,6 +68,43 @@ namespace ProjectB.Enemies
             bool had = (elementState.Flags & StatusFlags.Blinded) != 0;
             ElementRules.ApplyBlind(ref elementState, duration);
             if (!had) OnStatusesChanged();
+        }
+
+        /// <summary>
+        /// Effect of a surface or cloud the enemy stands in (21.7c): the element's status without damage. Like damage
+        /// over time, it is not a hit — no Shatter, no Thermal Shock, no escalation — but Wet reactions happen:
+        /// water under current stuns a wet enemy, ice freezes it. <paramref name="strength"/> plays the igniting /
+        /// poisoning hit for Burning and Poisoned.
+        /// </summary>
+        public void ApplyEnvironmentElement(Element element, float strength, HitTraits traits = HitTraits.None)
+        {
+            if (!isAlive || element == Element.None) return;
+            HitOutcome outcome = ElementRules.ApplyHit(ref elementState, element, ElementSource.Surface,
+                Mathf.Max(0f, strength), ElementClass, traits, ElementCfg, ReactionCfg);
+            // Interrupt first: a subclass resetting its attack may restart animations that the lock then pauses.
+            if (outcome.Interrupt) OnElementInterrupted();
+            if (outcome.Added != StatusFlags.None || outcome.Removed != StatusFlags.None) OnStatusesChanged();
+            if (outcome.Reaction != ReactionId.None) elemental?.OnHitResolved(this, in outcome, transform.position, 0, 0);
+        }
+
+        /// <summary>Slips on ice: a short Stun with the usual immunity. Bosses never slip.</summary>
+        public bool TrySlip(float duration)
+        {
+            if (!isAlive || !ElementRules.TrySlip(ref elementState, ElementClass, duration, ElementCfg)) return false;
+            OnElementInterrupted();
+            OnStatusesChanged();
+            return true;
+        }
+
+        /// <summary>Quiet damage of a surface (the jolt of electrified water): like damage over time.</summary>
+        public int ApplyEnvironmentDamage(int amount) => isAlive && amount > 0 ? ApplyStatusDamage(amount) : 0;
+
+        /// <summary>Copy of the surface look-up state (tests).</summary>
+        public EnvironmentPoll EnvironmentPollSnapshot => environmentPoll;
+
+        private void PollEnvironment()
+        {
+            if (elemental != null && isAlive) elemental.PollEnvironment(this, ref environmentPoll);
         }
 
         private int ApplyElementalHit(int amount, bool isCrit, Vector3 sourcePosition, bool isAoE, float? knockbackScale,
@@ -217,6 +256,8 @@ namespace ProjectB.Enemies
         private void ResetElements()
         {
             elementState = default;
+            // Enemies look up the surface grid on different frames: each spawn takes the next phase.
+            environmentPoll = new EnvironmentPoll { Phase = nextEnvironmentPhase++ };
             shownTintStatus = StatusFlags.None;
             nextStatusParticleTime = 0f;
             if (actionLockShown)

@@ -205,8 +205,21 @@ namespace ProjectB.UI
             menuPanel.SetActive(nextState);
             if (nextState)
             {
+                FitPanelToScreen(menuPanel, 50f);
                 RefreshInfoHeader();
             }
+        }
+
+        /// <summary>Scales a panel down when the canvas is shorter than it (landscape), so every row stays on screen.</summary>
+        private void FitPanelToScreen(GameObject panel, float offsetY)
+        {
+            if (panel == null || !(transform is RectTransform area)) return;
+            var rt = (RectTransform)panel.transform;
+            float available = area.rect.height - 24f;
+            float height = rt.sizeDelta.y;
+            float scale = available > 0f && height > available ? available / height : 1f;
+            rt.localScale = new Vector3(scale, scale, 1f);
+            rt.anchoredPosition = new Vector2(0f, scale < 1f ? 0f : offsetY);
         }
 
         private void OpenAbilityPicker()
@@ -383,7 +396,7 @@ namespace ProjectB.UI
             panelRt.anchorMax = new Vector2(0.5f, 0.5f);
             panelRt.pivot = new Vector2(0.5f, 0.5f);
             panelRt.anchoredPosition = new Vector2(0f, 50f);
-            panelRt.sizeDelta = new Vector2(760f, 1271f);
+            panelRt.sizeDelta = new Vector2(760f, 1443f);
 
             var panelImg = menuPanel.GetComponent<Image>();
             panelImg.color = new Color(0.05f, 0.06f, 0.09f, 0.93f);
@@ -483,6 +496,37 @@ namespace ProjectB.UI
                 ApplyDebugElement(ProjectB.Elements.Element.Poison));
             AddFlexButton(statusRow.transform, "Tar", new Color(0.4f, 0.28f, 0.14f, 1f), () =>
                 ApplyDebugElement(ProjectB.Elements.Element.Tar));
+
+            // Sprint 21.7c: hero surfaces 3 m ahead of the hero (Steam is a cloud).
+            var surfaceRow = CreateRow(menuPanel.transform, 72f, 8f);
+            AddFlexButton(surfaceRow.transform, "Fire", new Color(0.86f, 0.46f, 0.16f, 1f), () =>
+                SpawnDebugSurface(ProjectB.Elements.SurfaceType.Fire));
+            AddFlexButton(surfaceRow.transform, "Water", new Color(0.22f, 0.44f, 0.82f, 1f), () =>
+                SpawnDebugSurface(ProjectB.Elements.SurfaceType.Water));
+            AddFlexButton(surfaceRow.transform, "Ice", new Color(0.36f, 0.66f, 0.86f, 1f), () =>
+                SpawnDebugSurface(ProjectB.Elements.SurfaceType.Ice));
+            AddFlexButton(surfaceRow.transform, "Elec", new Color(0.52f, 0.56f, 0.9f, 1f), () =>
+                SpawnDebugSurface(ProjectB.Elements.SurfaceType.ElectrifiedWater));
+            AddFlexButton(surfaceRow.transform, "Poison", new Color(0.4f, 0.68f, 0.2f, 1f), () =>
+                SpawnDebugSurface(ProjectB.Elements.SurfaceType.Poison));
+            AddFlexButton(surfaceRow.transform, "Tar", new Color(0.4f, 0.28f, 0.14f, 1f), () =>
+                SpawnDebugSurface(ProjectB.Elements.SurfaceType.Tar));
+            AddFlexButton(surfaceRow.transform, "Steam", new Color(0.55f, 0.6f, 0.68f, 1f), SpawnDebugSteam);
+
+            // Sprint 21.7c: a scripted chain — poison explodes, tar catches the fire, water carries the current.
+            var chemistryRow = CreateRow(menuPanel.transform, 72f, 14f);
+            AddFlexButton(chemistryRow.transform, "Chain Scene", new Color(0.76f, 0.42f, 0.14f, 1f), () =>
+            {
+                if (waveManager == null || waveManager.Elemental == null || heroHealth == null) return;
+                StartCoroutine(DebugChainScene());
+                menuPanel.SetActive(false);
+            });
+            AddFlexButton(chemistryRow.transform, "Clear Surfaces", new Color(0.32f, 0.36f, 0.44f, 1f), () =>
+            {
+                ProjectB.Elements.ElementalSystem elemental = waveManager != null ? waveManager.Elemental : null;
+                elemental?.Surfaces.Clear();
+                elemental?.Clouds.Clear();
+            });
 
             // Section: Hero & Combat
             var heroRow1 = CreateRow(menuPanel.transform, 72f, 14f);
@@ -712,6 +756,73 @@ namespace ProjectB.UI
             }
             debugStatusTargets.Clear();
             DevLog.Log($"[DebugCheatMenu] {element} on {count} enemies");
+        }
+
+        private const float DebugSurfaceRadius = 2.5f;
+        private const float DebugSurfaceDuration = 10f;
+        private const float DebugSurfacePotency = 20f;
+
+        /// <summary>A point on the floor <paramref name="ahead"/> metres in front of the hero and <paramref name="right"/> to its right.</summary>
+        private Vector3 DebugPointNearHero(float ahead, float right = 0f)
+        {
+            Transform hero = heroHealth.transform;
+            Vector3 forward = hero.forward;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+            forward.Normalize();
+            Vector3 side = new Vector3(forward.z, 0f, -forward.x);
+            Vector3 point = hero.position + forward * ahead + side * right;
+            point.y = 0f;
+            return point;
+        }
+
+        /// <summary>Sprint 21.7c: a hero surface 3 m ahead of the hero; it reacts with what is already there.</summary>
+        private void SpawnDebugSurface(ProjectB.Elements.SurfaceType type)
+        {
+            ProjectB.Elements.ElementalSystem elemental = waveManager != null ? waveManager.Elemental : null;
+            if (elemental == null || heroHealth == null) return;
+            elemental.Surfaces.Create(type, DebugPointNearHero(3f), DebugSurfaceRadius, DebugSurfaceDuration,
+                ProjectB.Elements.ElementOwner.Hero, DebugSurfacePotency, "debug_cheat");
+            DevLog.Log($"[DebugCheatMenu] {type} surface, {elemental.Surfaces.ActiveCount} active");
+        }
+
+        private void SpawnDebugSteam()
+        {
+            ProjectB.Elements.ElementalSystem elemental = waveManager != null ? waveManager.Elemental : null;
+            if (elemental == null || heroHealth == null) return;
+            elemental.Clouds.Create(ProjectB.Elements.CloudType.Steam, DebugPointNearHero(3f), DebugSurfaceRadius,
+                DebugSurfaceDuration, ProjectB.Elements.ElementOwner.Hero, 0f);
+        }
+
+        /// <summary>
+        /// Sprint 21.7c: two poison puddles and two tar puddles in a line ahead of the hero, three water puddles to the
+        /// right. Fire on the first poison after 1 s (Explosion, then Wildfire through the tar), lightning on the
+        /// first water after 2.5 s (Electrify jumps along the water).
+        /// </summary>
+        private System.Collections.IEnumerator DebugChainScene()
+        {
+            ProjectB.Elements.ElementalSystem elemental = waveManager.Elemental;
+            ProjectB.Elements.SurfaceSystem surfaces = elemental.Surfaces;
+            const ProjectB.Elements.ElementOwner hero = ProjectB.Elements.ElementOwner.Hero;
+
+            Vector3 poisonA = DebugPointNearHero(4f);
+            Vector3 waterA = DebugPointNearHero(4f, 4.5f);
+            surfaces.Create(ProjectB.Elements.SurfaceType.Poison, poisonA, 1.6f, DebugSurfaceDuration, hero, DebugSurfacePotency, "debug_cheat");
+            surfaces.Create(ProjectB.Elements.SurfaceType.Poison, DebugPointNearHero(6.6f), 1.6f, DebugSurfaceDuration, hero, DebugSurfacePotency, "debug_cheat");
+            surfaces.Create(ProjectB.Elements.SurfaceType.Tar, DebugPointNearHero(9.2f), 1.5f, DebugSurfaceDuration, hero, DebugSurfacePotency, "debug_cheat");
+            surfaces.Create(ProjectB.Elements.SurfaceType.Tar, DebugPointNearHero(11.6f), 1.5f, DebugSurfaceDuration, hero, DebugSurfacePotency, "debug_cheat");
+            surfaces.Create(ProjectB.Elements.SurfaceType.Water, waterA, 1.4f, DebugSurfaceDuration, hero, DebugSurfacePotency, "debug_cheat");
+            surfaces.Create(ProjectB.Elements.SurfaceType.Water, DebugPointNearHero(6.2f, 4.5f), 1.4f, DebugSurfaceDuration, hero, DebugSurfacePotency, "debug_cheat");
+            surfaces.Create(ProjectB.Elements.SurfaceType.Water, DebugPointNearHero(8.4f, 4.5f), 1.4f, DebugSurfaceDuration, hero, DebugSurfacePotency, "debug_cheat");
+
+            yield return new WaitForSeconds(1f);
+            if (waveManager == null || waveManager.Elemental != elemental) yield break;
+            surfaces.Touch(ProjectB.Elements.Element.Fire, poisonA, 0.6f, hero, DebugSurfacePotency, DebugSurfacePotency);
+
+            yield return new WaitForSeconds(1.5f);
+            if (waveManager == null || waveManager.Elemental != elemental) yield break;
+            surfaces.Touch(ProjectB.Elements.Element.Lightning, waterA, 0.6f, hero, DebugSurfacePotency, DebugSurfacePotency);
+            DevLog.Log($"[DebugCheatMenu] chain scene: {surfaces.ExplosionsTotal} explosions so far");
         }
 
         private void BuildGraphicsPanel()

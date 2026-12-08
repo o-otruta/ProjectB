@@ -2,33 +2,61 @@ using System;
 using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Enemies;
+using ProjectB.Combat;
 using ProjectB.Player;
+using ProjectB.Visuals;
 using Unity.Profiling;
 using UnityEngine;
 using VContainer;
+using VContainer.Unity;
 
 namespace ProjectB.Elements
 {
     /// <summary>
+    /// Per-enemy bookkeeping of <see cref="ElementalSystem.PollEnvironment"/>: when the next surface effect is due,
+    /// which surfaces and clouds the enemy stood in at the last look-up, and the ice it last stepped onto.
+    /// </summary>
+    public struct EnvironmentPoll
+    {
+        public float NextEffectTime;
+        public int Signature;
+        public int IceKey;
+        public byte Phase;
+    }
+
+    /// <summary>
     /// Sprint 21.7: run-scoped side of the element system. Every elemental hit on an enemy goes through
     /// <c>EnemyBase.TakeDamageFrom</c> → <see cref="ElementRules.ApplyHit"/> (statuses live on the enemy); this service
     /// handles what reaches beyond one enemy: reaction events and Damage Breakdown, Shatter shards, damage over time
-    /// accounting and the shared status particles.
+    /// accounting, the shared status particles, and (21.7c) the surfaces and clouds on the ground
+    /// (<see cref="Surfaces"/>, <see cref="Clouds"/>) with their effect on enemies standing in them.
     /// </summary>
-    public sealed class ElementalSystem : IDisposable
+    public sealed class ElementalSystem : ITickable, IDisposable
     {
         private static readonly ProfilerMarker ShatterMarker = new("Elements.Shatter");
         private static readonly ProfilerMarker ParticlesMarker = new("Elements.Particles");
+        private static readonly ProfilerMarker PollMarker = new("Elements.Poll");
+        private const int MaxContacts = 16;
         private const int MaxShardCandidates = 48;
         private const int MaxShards = 8;
         private const float ShardKnockback = 0.35f;
 
         public ElementConfig ElementConfig { get; }
         public ReactionConfig ReactionConfig { get; }
+        /// <summary>Puddles on the ground (21.7c).</summary>
+        public SurfaceSystem Surfaces { get; }
+        /// <summary>Steam clouds (21.7c).</summary>
+        public CloudSystem Clouds { get; }
 
         private readonly GameEventBus eventBus;
         private readonly RunStatistics runStatistics;
         private readonly HeroRuntimeStats heroStats;
+        private readonly HeroHealth heroHealth;
+        private readonly EnvironmentContact[] contacts = new EnvironmentContact[MaxContacts];
+        private ISlowable heroSlowable;
+        private bool heroSlowableResolved;
+        private float environmentTime;
+        private int environmentFrame;
         private readonly Collider[] shardHits = new Collider[MaxShardCandidates];
         private readonly EnemyBase[] shardTargets = new EnemyBase[MaxShards];
         private readonly float[] shardDistances = new float[MaxShards];
@@ -56,16 +84,39 @@ namespace ProjectB.Elements
             ReactionConfig reactionConfig = null,
             GameEventBus eventBus = null,
             RunStatistics runStatistics = null,
-            HeroRuntimeStats heroStats = null)
+            HeroRuntimeStats heroStats = null,
+            GroundFxSystem groundFx = null,
+            HeroHealth heroHealth = null)
         {
             ElementConfig = elementConfig != null ? elementConfig : ElementConfig.Default;
             ReactionConfig = reactionConfig != null ? reactionConfig : ReactionConfig.Default;
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
             this.heroStats = heroStats;
+            this.heroHealth = heroHealth;
+            Clouds = new CloudSystem(this, ReactionConfig, groundFx);
+            Surfaces = new SurfaceSystem(this, Clouds, ReactionConfig, groundFx);
         }
 
-        private int EnemyMask
+        /// <summary>The hero, for enemy surfaces and enemy explosions; null in tests without one.</summary>
+        internal HeroHealth Hero => heroHealth;
+
+        /// <summary>True while any surface or cloud exists: enemies skip the look-up otherwise.</summary>
+        public bool HasEnvironment => Surfaces.ActiveCount > 0 || Clouds.ActiveCount > 0;
+
+        void ITickable.Tick() => TickEnvironment(Time.deltaTime);
+
+        /// <summary>Surfaces and clouds: timers, chain steps, enemy surfaces on the hero, steam puffs.</summary>
+        public void TickEnvironment(float deltaTime)
+        {
+            if (deltaTime <= 0f) return;
+            environmentTime += deltaTime;
+            environmentFrame++;
+            Surfaces.Tick(deltaTime);
+            Clouds.Tick(deltaTime);
+        }
+
+        internal int EnemyMask
         {
             get
             {
@@ -87,14 +138,147 @@ namespace ProjectB.Elements
         {
             if (outcome.Reaction == ReactionId.None) return;
 
-            int index = (int)outcome.Reaction;
-            if (index > 0 && index < reactionCounts.Length) reactionCounts[index]++;
-            TotalReactions++;
-            runStatistics?.AddReaction(outcome.Reaction);
-            if (reactionDamage > 0) runStatistics?.RecordDamage(ReactionIds.DamageSourceId(outcome.Reaction), reactionDamage);
-            eventBus?.Publish(new ReactionTriggeredEvent(outcome.Reaction, position, outcome.Staggered));
+            RecordReaction(outcome.Reaction, position, 0f, outcome.Staggered);
+            RecordReactionDamage(outcome.Reaction, reactionDamage);
 
             if (outcome.ShatterShards > 0) ThrowShards(enemy, position, triggerDamage, outcome.ShatterShards);
+        }
+
+        /// <summary>
+        /// Counts a reaction, feeds run statistics and achievements and publishes <see cref="ReactionTriggeredEvent"/>.
+        /// <paramref name="radius"/> is the size of a surface or cloud reaction; 0 for a reaction on one enemy.
+        /// </summary>
+        internal void RecordReaction(ReactionId reaction, Vector3 position, float radius, bool staggered = false)
+        {
+            if (reaction == ReactionId.None) return;
+            int index = (int)reaction;
+            if (index > 0 && index < reactionCounts.Length) reactionCounts[index]++;
+            TotalReactions++;
+            runStatistics?.AddReaction(reaction);
+            eventBus?.Publish(new ReactionTriggeredEvent(reaction, position, staggered, radius));
+        }
+
+        /// <summary>Damage Breakdown row of a reaction (<c>reaction_*</c>).</summary>
+        internal void RecordReactionDamage(ReactionId reaction, int damage)
+        {
+            if (damage > 0 && reaction != ReactionId.None)
+                runStatistics?.RecordDamage(ReactionIds.DamageSourceId(reaction), damage);
+        }
+
+        internal void SlowHero(float factor, float duration)
+        {
+            if (!heroSlowableResolved)
+            {
+                heroSlowableResolved = true;
+                if (heroHealth != null) heroSlowable = heroHealth.GetComponent<ISlowable>();
+            }
+            heroSlowable?.ApplySlow(factor, duration);
+        }
+
+        /// <summary>
+        /// Called by every enemy each frame. Every <see cref="ReactionConfig.enemyPollFrames"/> frames (staggered by
+        /// <see cref="EnvironmentPoll.Phase"/>) the enemy looks up the surface grid and the clouds at its feet. Hero
+        /// surfaces and clouds apply their effect every <see cref="ReactionConfig.surfaceTickInterval"/>, and at once
+        /// when the enemy steps into a new one or the one it stands in transforms. No physics queries.
+        /// </summary>
+        public void PollEnvironment(EnemyBase enemy, ref EnvironmentPoll poll)
+        {
+            if (!HasEnvironment)
+            {
+                poll.Signature = 0;
+                poll.IceKey = 0;
+                return;
+            }
+
+            ReactionConfig rc = ReactionConfig;
+            int frames = Mathf.Max(1, rc.enemyPollFrames);
+            if ((environmentFrame + poll.Phase) % frames != 0) return;
+            using var sample = PollMarker.Auto();
+
+            Vector3 position = enemy.transform.position;
+            int count = Surfaces.Query(position, contacts, 0);
+            count += Clouds.Query(position, contacts, count);
+
+            int signature = 0;
+            int heroContacts = 0;
+            bool onIce = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (contacts[i].Owner != ElementOwner.Hero) continue;
+                heroContacts++;
+                signature ^= contacts[i].Key * -1640531535;
+                if (contacts[i].Surface == SurfaceType.Ice) onIce = true;
+            }
+
+            bool changed = signature != poll.Signature;
+            poll.Signature = signature;
+            if (!onIce) poll.IceKey = 0;
+            if (heroContacts == 0) return;
+            if (!changed && environmentTime < poll.NextEffectTime) return;
+            poll.NextEffectTime = environmentTime + rc.surfaceTickInterval;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (contacts[i].Owner != ElementOwner.Hero) continue;
+                ApplyContact(enemy, in contacts[i], ref poll, rc);
+                if (enemy.IsDead) return;
+            }
+        }
+
+        private void ApplyContact(EnemyBase enemy, in EnvironmentContact contact, ref EnvironmentPoll poll, ReactionConfig rc)
+        {
+            switch (contact.Surface)
+            {
+                case SurfaceType.Fire:
+                    enemy.ApplyEnvironmentElement(Element.Fire, contact.Potency * rc.fireSurfaceStrength);
+                    return;
+                case SurfaceType.Water:
+                    enemy.ApplyEnvironmentElement(Element.Water, 0f);
+                    return;
+                case SurfaceType.Ice:
+                    enemy.ApplyEnvironmentElement(Element.Frost, 0f);
+                    if (contact.Key != poll.IceKey)
+                    {
+                        // Stepping onto ice: a chance to slip, once per patch of ice.
+                        poll.IceKey = contact.Key;
+                        if (rc.iceSlipChance > 0f && UnityEngine.Random.value < rc.iceSlipChance) enemy.TrySlip(rc.iceSlipDuration);
+                    }
+                    return;
+                case SurfaceType.ElectrifiedWater:
+                    ApplyCurrent(enemy, contact.Potency, rc);
+                    return;
+                case SurfaceType.Poison:
+                    enemy.ApplyEnvironmentElement(Element.Poison, contact.Potency * rc.poisonSurfaceStrength);
+                    return;
+                case SurfaceType.Tar:
+                    enemy.ApplyEnvironmentElement(Element.Tar, 0f);
+                    return;
+            }
+
+            float blind = rc.surfaceTickInterval + ElementConfig.blindedLinger;
+            switch (contact.Cloud)
+            {
+                case CloudType.Steam:
+                    // Water puts out burning; steam blinds while the enemy stays in it, then lingers.
+                    enemy.ApplyEnvironmentElement(Element.Water, 0f);
+                    enemy.ApplyBlind(blind);
+                    break;
+                case CloudType.ElectrifiedSteam:
+                    enemy.ApplyBlind(blind);
+                    ApplyCurrent(enemy, contact.Potency, rc);
+                    break;
+            }
+        }
+
+        /// <summary>Water and steam under current: Wet, then lightning on the wet enemy (Stun), and a small jolt.</summary>
+        private void ApplyCurrent(EnemyBase enemy, float potency, ReactionConfig rc)
+        {
+            enemy.ApplyEnvironmentElement(Element.Water, 0f);
+            if (enemy.IsDead) return;
+            enemy.ApplyEnvironmentElement(Element.Lightning, 0f);
+            int damage = Mathf.RoundToInt(potency * rc.electrifiedDamageFactor);
+            if (damage <= 0 || enemy.IsDead) return;
+            RecordReactionDamage(ReactionId.Electrify, enemy.ApplyEnvironmentDamage(damage));
         }
 
         /// <summary>Damage Breakdown for damage over time: Burning, Wildfire-fed burning, Poisoned.</summary>
@@ -220,6 +404,8 @@ namespace ProjectB.Elements
 
         public void Dispose()
         {
+            Surfaces.Dispose();
+            Clouds.Dispose();
             particles?.Dispose();
             particles = null;
             particlesCreated = false;

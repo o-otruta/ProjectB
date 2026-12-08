@@ -145,7 +145,8 @@ Shader "ProjectB/GroundFX"
                     fillDistance = saturate(input.uv.y);
                 }
 
-                bool softPuddle = motion == 7.0;
+                bool electric = motion == 8.0;
+                bool softPuddle = motion == 7.0 || electric;
                 float puddleNoise = 0.0;
                 if (softPuddle)
                 {
@@ -190,6 +191,16 @@ Shader "ProjectB/GroundFX"
                     edge = (1.0 - smoothstep(0.0, feather * 2.2, abs(sdf))) * lerp(0.25, 0.74, pigment);
                     fill.rgb *= lerp(0.45, 1.0, pigment);
                     fillPattern = lerp(0.66, 1.0, pigment);
+                    if (electric)
+                    {
+                        // Current: the rim flickers and single voxels spark across the surface (21.7c).
+                        float t = _Time.y;
+                        float flicker = saturate(0.6 + 0.4 * sin(t * 23.0 + cell * 6.2831853) * sin(t * 7.3 + state.z));
+                        edge *= lerp(0.55, 1.35, flicker);
+                        float sparkSeed = CellNoise(cellXZ + floor(t * 9.0) * 1.37);
+                        float spark = step(0.93, sparkSeed) * (1.0 - 0.4 * fillDistance);
+                        edge = saturate(max(edge, spark));
+                    }
                 }
                 else if (motion == 4.0)
                 {

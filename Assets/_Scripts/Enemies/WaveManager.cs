@@ -59,7 +59,6 @@ namespace ProjectB.Enemies
         private System.Action<FrostSlowZone> cachedFrostZoneReleasedCallback;
 
         private const int MAX_ACTIVE_FROST_ZONES = 24;
-        private ObjectPool<FrostSlowZone> frostZonePool;
         private readonly List<FrostSlowZone> activeFrostZones = new List<FrostSlowZone>(MAX_ACTIVE_FROST_ZONES);
         private Transform frostZoneContainer;
         private GroundFxSystem groundFx;
@@ -100,6 +99,8 @@ namespace ProjectB.Enemies
             : 0;
         public IReadOnlyCollection<EnemyBase> ActiveEnemies => activeEnemies;
         public IReadOnlyList<FrostSlowZone> ActiveFrostZones => activeFrostZones;
+        /// <summary>Sprint 21.7c: the run's element system (surfaces, clouds, reactions); null in bare tests.</summary>
+        public ProjectB.Elements.ElementalSystem Elemental => elemental;
         public WaveConfig Config => waveConfig;
         public DensityCurveConfig DensityConfig => densityConfig;
         public SpawnDirector Director => spawnDirector ??= new SpawnDirector(this, densityConfig);
@@ -1214,64 +1215,16 @@ namespace ProjectB.Enemies
             SpawnEnemyInstance(childData, position, hpMultiplier, damageMultiplier);
         }
 
-        private void EnsureFrostZonePoolInitialized()
-        {
-            if (frostZonePool != null) return;
-            if (frostZoneContainer == null)
-            {
-                frostZoneContainer = new GameObject("FrostZoneContainer").transform;
-            }
-
-            frostZonePool = new ObjectPool<FrostSlowZone>(
-                createFunc: () =>
-                {
-                    var go = new GameObject("FrostSlowZone");
-                    go.transform.SetParent(frostZoneContainer, false);
-                    return go.AddComponent<FrostSlowZone>();
-                },
-                actionOnGet: z => z.gameObject.SetActive(true),
-                actionOnRelease: z => z.gameObject.SetActive(false),
-                actionOnDestroy: z =>
-                {
-                    if (z != null)
-                    {
-                        if (Application.isPlaying) Destroy(z.gameObject);
-                        else DestroyImmediate(z.gameObject);
-                    }
-                },
-                collectionCheck: false,
-                defaultCapacity: 8,
-                maxSize: MAX_ACTIVE_FROST_ZONES);
-        }
-
+        /// <summary>
+        /// A dying Frost Wisp leaves enemy ice (Sprint 21.7c): it slows the hero, fire melts it into water, and
+        /// enemies standing on it can slip like on any ice.
+        /// </summary>
         private void SpawnFrostSlowZone(Vector3 position, FrostWispEnemyData wispData)
         {
-            if (wispData == null || (heroHealth != null && heroHealth.IsDead)) return;
-
-            EnsureFrostZonePoolInitialized();
-
-            if (activeFrostZones.Count >= MAX_ACTIVE_FROST_ZONES && activeFrostZones[0] != null)
-            {
-                activeFrostZones[0].ForceExpire();
-            }
-
-            FrostSlowZone zone = frostZonePool.Get();
-            ISlowable heroSlowable = heroTarget != null ? heroTarget.GetComponent<ISlowable>() : null;
-            Vector3 clampedPos = ClampToArena(position);
-            zone.Initialize(
-                clampedPos,
-                wispData.frostZoneRadius,
-                wispData.frostZoneDuration,
-                wispData.heroSlowFactor,
-                wispData.slowRefreshDuration,
-                wispData.zoneTickInterval,
-                heroTarget,
-                heroSlowable,
-                frostZonePool,
-                groundFx,
-                GroundFxPalette.FrostDanger,
-                cachedFrostZoneReleasedCallback);
-            activeFrostZones.Add(zone);
+            if (wispData == null || elemental == null || (heroHealth != null && heroHealth.IsDead)) return;
+            elemental.Surfaces.Create(ProjectB.Elements.SurfaceType.Ice, ClampToArena(position),
+                wispData.frostZoneRadius, wispData.frostZoneDuration, ProjectB.Elements.ElementOwner.Enemy, 0f,
+                null, wispData.heroSlowFactor, wispData.slowRefreshDuration);
         }
 
         /// <summary>Зона обломков, замедляющая героя (удар и приземление Golem). Попадает в ActiveFrostZones — бот её обходит.</summary>
@@ -1342,6 +1295,8 @@ namespace ProjectB.Enemies
                 }
             }
             activeFrostZones.Clear();
+            // Enemy surfaces (Frost Wisp ice, later boss fire) go with the other enemy hazards.
+            elemental?.Surfaces.ClearOwner(ProjectB.Elements.ElementOwner.Enemy);
         }
 
         private void SpawnLootCoin(Vector3 pos, int amount)

@@ -55,6 +55,42 @@ namespace ProjectB.Elements
         Vortex = 11
     }
 
+    /// <summary>
+    /// A puddle on the ground (Sprint 21.7c). Values are stable. Enemies standing in a hero surface get its status
+    /// every <see cref="ReactionConfig.surfaceTickInterval"/>; enemy surfaces affect only the hero.
+    /// </summary>
+    public enum SurfaceType : byte
+    {
+        None = 0,
+        Fire = 1,
+        Water = 2,
+        Ice = 3,
+        /// <summary>Water under current for a while (Electrify): Wet + Shocked, that is Stun.</summary>
+        ElectrifiedWater = 4,
+        Poison = 5,
+        Tar = 6
+    }
+
+    /// <summary>A cloud above the floor (Sprint 21.7c). Values are stable.</summary>
+    public enum CloudType : byte
+    {
+        None = 0,
+        /// <summary>Fire meets water: Wet and Blinded, puts out burning.</summary>
+        Steam = 1,
+        /// <summary>Steam under current: Wet + Shocked, that is Stun.</summary>
+        ElectrifiedSteam = 2
+    }
+
+    /// <summary>
+    /// Who a surface or cloud belongs to. Hero surfaces affect only enemies, enemy surfaces only the hero. A reaction
+    /// with anything from the hero belongs to the hero.
+    /// </summary>
+    public enum ElementOwner : byte
+    {
+        Hero = 0,
+        Enemy = 1
+    }
+
     /// <summary>Per-hit rule tweaks used by a few abilities.</summary>
     [Flags]
     public enum HitTraits : byte

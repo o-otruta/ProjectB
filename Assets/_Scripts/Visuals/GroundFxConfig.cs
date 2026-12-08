@@ -3,9 +3,18 @@ using UnityEngine;
 
 namespace ProjectB.Visuals
 {
-    public enum GroundFxPalette { Arcane, Poison, Fire, Ice, Lightning, Gold, Earth, Danger, FrostDanger }
+    /// <summary>
+    /// Colour sets. Values after <see cref="FrostDanger"/> are the hero's surfaces and clouds (Sprint 21.7c); they keep
+    /// their own fill alpha instead of the field limit, like the poison puddle before them.
+    /// </summary>
+    public enum GroundFxPalette
+    {
+        Arcane, Poison, Fire, Ice, Lightning, Gold, Earth, Danger, FrostDanger,
+        Water, Tar, ElectrifiedWater, Steam, FireSurface, IceSurface
+    }
     public enum GroundFxShape { Disk, Ring, Sector, Capsule, CrackRing }
-    public enum GroundFxMotion { Field, Puddle, Vortex, Outline, Telegraph, Wave, Impact, SoftPuddle }
+    /// <summary><see cref="Electric"/>: a soft puddle with a flickering rim and sparks (electrified water and steam, 21.7c).</summary>
+    public enum GroundFxMotion { Field, Puddle, Vortex, Outline, Telegraph, Wave, Impact, SoftPuddle, Electric }
 
     [Serializable]
     public struct GroundFxColors
@@ -68,6 +77,19 @@ namespace ProjectB.Visuals
             new Color(0.94f, 0.08f, 0.15f, 0.45f), new Color(1f, 0.23f, 0.28f, 0.84f));
         public GroundFxColors frostDanger = new GroundFxColors(
             new Color(0.26f, 0.74f, 0.90f, 0.12f), new Color(1f, 0.23f, 0.28f, 0.78f));
+        [Header("Surfaces and clouds (21.7c)")]
+        public GroundFxColors water = new GroundFxColors(
+            new Color(0.13f, 0.36f, 0.86f, 0.30f), new Color(0.42f, 0.68f, 1f, 0.55f));
+        public GroundFxColors tar = new GroundFxColors(
+            new Color(0.06f, 0.045f, 0.03f, 0.62f), new Color(0.80f, 0.50f, 0.16f, 0.42f));
+        public GroundFxColors electrifiedWater = new GroundFxColors(
+            new Color(0.20f, 0.36f, 0.95f, 0.32f), new Color(0.80f, 0.72f, 1f, 0.85f));
+        public GroundFxColors steam = new GroundFxColors(
+            new Color(0.80f, 0.86f, 0.92f, 0.10f), new Color(0.92f, 0.95f, 1f, 0.30f));
+        public GroundFxColors fireSurface = new GroundFxColors(
+            new Color(0.95f, 0.42f, 0.06f, 0.30f), new Color(1f, 0.70f, 0.22f, 0.70f));
+        public GroundFxColors iceSurface = new GroundFxColors(
+            new Color(0.55f, 0.85f, 1f, 0.28f), new Color(0.85f, 0.97f, 1f, 0.65f));
         public Color impactRim = new Color(1f, 0.98f, 0.96f, 0.85f);
         [Tooltip("Initial fraction of an explosion Wave ring's life that flashes bright white on the leading edge (20.10g).")]
         [Range(0f, 0.6f)] public float waveFlashFraction = 0.28f;
@@ -85,6 +107,12 @@ namespace ProjectB.Visuals
             GroundFxPalette.Earth => earth,
             GroundFxPalette.Danger => danger,
             GroundFxPalette.FrostDanger => frostDanger,
+            GroundFxPalette.Water => water,
+            GroundFxPalette.Tar => tar,
+            GroundFxPalette.ElectrifiedWater => electrifiedWater,
+            GroundFxPalette.Steam => steam,
+            GroundFxPalette.FireSurface => fireSurface,
+            GroundFxPalette.IceSurface => iceSurface,
             _ => gold
         };
     }

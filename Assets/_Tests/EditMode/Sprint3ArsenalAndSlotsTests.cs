@@ -373,25 +373,22 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(280, e2.CurrentHp);
             Assert.AreEqual(280, e3.CurrentHp);
 
-            // 2. Poison Flask + Poison Puddle
+            // 2. Poison Flask: a splash on landing (the puddle itself is a surface since 21.7c)
             var poisonData = Track(ScriptableObject.CreateInstance<PoisonFlaskAbilityData>());
             poisonData.id = "PoisonAlchemist";
             poisonData.baseDamage = 15f;
             poisonData.puddleRadius = 3f;
             poisonData.puddleDuration = 4f;
-            poisonData.tickInterval = 0.4f;
             poisonData.flaskCount = 1;
             poisonData.throwRange = 10f;
-            poisonData.slowFactor = 0.8f;
             poisonData.targetLayer = 1 << 8;
 
             var poison = (PoisonFlaskAbility)poisonData.CreateAbility(heroGo.transform);
             poison.SetRuntimeStats(stats);
             poison.Initialize(poisonData);
             Assert.AreEqual(1, poison.ThrowFlasks());
-            var puddle = poison.SpawnPuddleAt(e1.transform.position);
-            Assert.IsNotNull(puddle);
-            Assert.AreEqual(265, e1.CurrentHp, "PoisonPuddle deals immediate tick on landing");
+            poison.SpawnPuddleAt(e1.transform.position);
+            Assert.AreEqual(265, e1.CurrentHp, "The flask splash hits on landing");
 
             // 3. Guardian Shields (damage + knockback)
             float e1XBeforeShield = e1.transform.position.x;

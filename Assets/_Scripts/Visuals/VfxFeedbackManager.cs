@@ -8,6 +8,7 @@ using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Player;
 
 namespace ProjectB.Visuals
@@ -585,6 +586,7 @@ namespace ProjectB.Visuals
                 eventBus.Subscribe<SoulNovaCastEvent>(OnSoulNovaCast);
                 eventBus.Subscribe<BarrelExplodedEvent>(OnBarrelExploded);
                 eventBus.Subscribe<BarrelIgnitedEvent>(OnBarrelIgnited);
+                eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
                 eventBus.Subscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnetCollected);
                 eventBus.Subscribe<ChallengeShrineEvent>(OnChallengeShrine);
                 eventBus.Subscribe<ShieldShockwaveEvent>(OnShieldShockwave);
@@ -644,6 +646,7 @@ namespace ProjectB.Visuals
                 eventBus.Unsubscribe<SoulNovaCastEvent>(OnSoulNovaCast);
                 eventBus.Unsubscribe<BarrelExplodedEvent>(OnBarrelExploded);
                 eventBus.Unsubscribe<BarrelIgnitedEvent>(OnBarrelIgnited);
+                eventBus.Unsubscribe<ReactionTriggeredEvent>(OnReactionTriggered);
                 eventBus.Unsubscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnetCollected);
                 eventBus.Unsubscribe<ChallengeShrineEvent>(OnChallengeShrine);
                 eventBus.Unsubscribe<ShieldShockwaveEvent>(OnShieldShockwave);
@@ -1216,6 +1219,47 @@ namespace ProjectB.Visuals
                 var item = AcquireTextPopupItem();
                 float scale = 1.35f + 0.04f * Mathf.Min(evt.EnemiesHit, 10);
                 item?.ShowText(evt.Position, GetBoomLabel(evt.EnemiesHit), BarrelSecondaryColor, scale, 1.5f, mainCamera, textPopupPool);
+            }
+        }
+
+        /// <summary>
+        /// Reactions of surfaces and clouds (Sprint 21.7c): the poison explosion reads like a barrel, the others are
+        /// short bursts in the element's colour. Hit reactions on single enemies (radius 0) keep their status look.
+        /// </summary>
+        private void OnReactionTriggered(ReactionTriggeredEvent evt)
+        {
+            if (!evt.IsSurfaceReaction) return;
+            Vector3 p = evt.Position;
+            float radius = evt.Radius;
+            ElementConfig colors = ElementConfig.Default;
+            switch (evt.Reaction)
+            {
+                case ReactionId.Explosion:
+                    groundMarks?.Scorch(p, radius, mainCamera);
+                    EmitExplosionRing(p + Vector3.up * 0.45f, Mathf.Max(1.2f, radius), BarrelPrimaryColor,
+                        colors.GetElementColor(Element.Poison), speed: 6.8f, size: 0.38f);
+                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.8f * ComputeWorldSfxScale(p, 0.35f), randomizePitch: true);
+                    cameraController?.Shake(0.2f, 0.16f);
+                    break;
+                case ReactionId.Wildfire:
+                    groundFx?.SpawnWave(p, radius, GroundFxPalette.Fire, 0.45f);
+                    EmitBurst(p + Vector3.up * 0.3f, FireballPrimaryColor, count: 8, speed: 3.6f, size: 0.26f);
+                    EmitBurst(p + Vector3.up * 0.3f, FireballSecondaryColor, count: 5, speed: 2.8f, size: 0.2f);
+                    break;
+                case ReactionId.Steam:
+                    EmitBurst(p + Vector3.up * 0.4f, SteamWhiteColor, count: 9, speed: 2.2f, size: 0.32f);
+                    break;
+                case ReactionId.Electrify:
+                    EmitBurst(p + Vector3.up * 0.25f, colors.shockedParticle, count: 8, speed: 5.5f, size: 0.14f);
+                    audioManager?.PlaySfx(SfxType.LightningZap, volumeScale: 0.4f * ComputeWorldSfxScale(p, 0.2f), randomizePitch: true);
+                    break;
+                case ReactionId.Ice:
+                    EmitBurst(p + Vector3.up * 0.25f, FrostSecondaryColor, count: 8, speed: 2.6f, size: 0.22f);
+                    audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.35f * ComputeWorldSfxScale(p, 0.2f), randomizePitch: true);
+                    break;
+                case ReactionId.Thaw:
+                    EmitBurst(p + Vector3.up * 0.25f, FrostPrimaryColor, count: 6, speed: 2f, size: 0.2f);
+                    break;
             }
         }
 

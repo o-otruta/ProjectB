@@ -11,7 +11,7 @@ namespace ProjectB.Data.Enemies
         public float hoverHeight = 1.15f;
 
         [Min(0.5f)]
-        [Tooltip("Radius of the frost slowing zone left behind when the wisp dies")]
+        [Tooltip("Radius of the enemy ice left behind when the wisp dies (Sprint 21.7c: a surface; fire melts it)")]
         public float frostZoneRadius = 2.6f;
 
         [Min(0.25f)]
@@ -23,12 +23,8 @@ namespace ProjectB.Data.Enemies
         public float heroSlowFactor = 0.55f;
 
         [Min(0.1f)]
-        [Tooltip("Duration of slow applied on each frost zone tick")]
+        [Tooltip("Duration of slow applied on each frost zone tick (the hero is checked every ReactionConfig.heroTickInterval)")]
         public float slowRefreshDuration = 0.35f;
-
-        [Min(0.05f)]
-        [Tooltip("Tick interval in seconds for checking hero overlap inside the frost zone")]
-        public float zoneTickInterval = 0.15f;
 
     }
 }

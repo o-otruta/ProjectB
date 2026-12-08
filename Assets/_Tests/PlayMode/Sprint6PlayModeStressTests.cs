@@ -127,7 +127,6 @@ namespace ProjectB.Tests.PlayMode
             poison.baseCooldown = 0.8f;
             poison.puddleRadius = 3f;
             poison.puddleDuration = 3f;
-            poison.tickInterval = 0.35f;
             poison.flaskCount = 2;
             poison.throwRange = 10f;
             poison.targetLayer = 1 << 8;

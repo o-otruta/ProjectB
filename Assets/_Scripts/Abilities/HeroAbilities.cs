@@ -6,6 +6,7 @@ using VContainer;
 using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 using ProjectB.Player;
@@ -57,6 +58,7 @@ namespace ProjectB.Abilities
         private GroundFxSystem groundFx;
         private AbilityVisualConfig abilityVisualConfig;
         private RunLaunchContext launchContext;
+        private ElementalSystem elemental;
 
         [Inject]
         public void Construct(
@@ -69,7 +71,8 @@ namespace ProjectB.Abilities
             RunRulesConfig runRulesConfig = null,
             GroundFxSystem groundFx = null,
             AbilityVisualConfig abilityVisualConfig = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            ElementalSystem elemental = null)
         {
             if (this.abilitySlotService != null)
             {
@@ -86,6 +89,7 @@ namespace ProjectB.Abilities
             this.groundFx = groundFx;
             this.abilityVisualConfig = abilityVisualConfig;
             this.launchContext = launchContext;
+            this.elemental = elemental;
 
             for (int i = 0; i < activeAbilities.Count; i++)
             {
@@ -93,6 +97,7 @@ namespace ProjectB.Abilities
                 {
                     activeAbilities[i].SetRunStatistics(runStatistics);
                     activeAbilities[i].SetVisualConfig(abilityVisualConfig);
+                    activeAbilities[i].SetElementalSystem(elemental);
                 }
             }
 
@@ -171,6 +176,7 @@ namespace ProjectB.Abilities
                         ability.SetHeroAbilities(this);
                         ability.SetRunStatistics(runStatistics);
                         ability.SetGroundFx(groundFx);
+                        ability.SetElementalSystem(elemental);
                         ability.SetVisualConfig(abilityVisualConfig);
                         ability.Initialize(data);
                         activeAbilities.Add(ability);

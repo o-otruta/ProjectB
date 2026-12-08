@@ -39,7 +39,10 @@ namespace ProjectB.Tests.PlayMode
         [UnityTest]
         public IEnumerator Population_300_Quick() => Measure(300, 120, population: true, checkAllocations: true);
 
-        /// <summary>Sprint 21.7b: the same population while every enemy keeps rotating statuses and reactions.</summary>
+        /// <summary>
+        /// Sprint 21.7b–c: the same population while every enemy keeps rotating statuses and reactions, and hero
+        /// surfaces in the enemy ring keep exploding, burning and carrying current.
+        /// </summary>
         [UnityTest]
         public IEnumerator Population_300_Elements_Quick() =>
             Measure(300, 120, population: true, checkAllocations: true, elements: true);
@@ -129,13 +132,20 @@ namespace ProjectB.Tests.PlayMode
                 int spawnIndex = 0;
                 int elementStep = 0;
                 int elementHitAllocations = 0;
+                int surfaceAllocations = 0;
+                ElementalSystem elemental = elements
+                    ? UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<ElementalSystem>()
+                    : null;
                 TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                 Assert.That(waves.EnemiesAlive, Is.EqualTo(enemyCount));
                 for (int frame = 0; frame < WarmupFrames; frame++)
                 {
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     if (elements && frame >= WarmupFrames - ElementWarmupWaves * ElementWaveFrames && frame % ElementWaveFrames == 0)
+                    {
+                        ApplySurfaceWave(elemental, hero.transform.position, elementStep);
                         ApplyElementWave(waves, elementStep++);
+                    }
                     yield return null;
                 }
 
@@ -156,6 +166,8 @@ namespace ProjectB.Tests.PlayMode
                 using var squash = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Squash", 1);
                 using var debris = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Debris", 1);
                 using var groundMarks = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.GroundMarks", 1);
+                using var elementTimes = elements ? new ElementMarkers(frameCount) : null;
+                long explosionsBefore = elements ? elemental.Surfaces.ExplosionsTotal : 0;
                 var feelTimes = new double[frameCount];
                 var knockbackTimes = new double[frameCount];
                 var squashTimes = new double[frameCount];
@@ -173,7 +185,11 @@ namespace ProjectB.Tests.PlayMode
                 {
                     aliveBeforeTopUp += waves.EnemiesAlive;
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
-                    if (elements && frame % ElementWaveFrames == 0) elementHitAllocations += ApplyElementWave(waves, elementStep++);
+                    if (elements && frame % ElementWaveFrames == 0)
+                    {
+                        surfaceAllocations += ApplySurfaceWave(elemental, hero.transform.position, elementStep);
+                        elementHitAllocations += ApplyElementWave(waves, elementStep++);
+                    }
                     minimumAfterTopUp = Math.Min(minimumAfterTopUp, waves.EnemiesAlive);
                     double started = Time.realtimeSinceStartupAsDouble;
                     yield return null;
@@ -188,6 +204,7 @@ namespace ProjectB.Tests.PlayMode
                     feelTimes[frame] = knockbackTimes[frame] + squashTimes[frame] + debrisTimes[frame] + groundMarkTimes[frame];
                     gcTotal += gc.LastValue;
                     gcMax = Math.Max(gcMax, gc.LastValue);
+                    elementTimes?.Sample(frame);
                     death.Sample();
                 }
 
@@ -216,10 +233,13 @@ namespace ProjectB.Tests.PlayMode
                 }
                 if (elements)
                 {
-                    var elemental = UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<ElementalSystem>();
-                    UnityEngine.Debug.Log($"[Sprint19Perf] elements reactions={elemental.TotalReactions} statuses applied in {elementStep} waves, hit path allocations={elementHitAllocations}");
+                    long explosions = elemental.Surfaces.ExplosionsTotal - explosionsBefore;
+                    UnityEngine.Debug.Log($"[Sprint19Perf] elements reactions={elemental.TotalReactions} statuses applied in {elementStep} waves, hit path allocations={elementHitAllocations}, surface allocations={surfaceAllocations}, explosions measured={explosions}, surfaces active={elemental.Surfaces.ActiveCount}/{elemental.Surfaces.Capacity}, clouds={elemental.Clouds.ActiveCount}");
+                    UnityEngine.Debug.Log("[Sprint19Perf] " + elementTimes.Report());
                     Assert.That(elementHitAllocations, Is.Zero, "GC in elemental hits, reactions and their listeners");
+                    Assert.That(surfaceAllocations, Is.Zero, "GC in placing and touching surfaces, chains and their listeners");
                     Assert.That(elemental.TotalReactions, Is.GreaterThan(0), "The element workload produced no reactions");
+                    Assert.That(explosions, Is.GreaterThan(0), "The surface workload produced no explosions while measured");
                 }
                 if (allocations != null)
                 {
@@ -294,6 +314,88 @@ namespace ProjectB.Tests.PlayMode
             int allocations = GcAllocs.End();
             ElementTargets.Clear();
             return allocations;
+        }
+
+        // Sprint 21.7c: four rays from the hero through the enemy ring, two touching surfaces on each. Fire on the
+        // poison explodes it and the tar behind catches fire; lightning electrifies water (fire on it boils it into
+        // steam every other wave); poison pairs and tar next to ice keep statuses and slips coming. Surfaces live 3 s,
+        // so the limit is reached and the oldest hero surfaces are evicted. Returns the allocations of placing and
+        // touching them (reactions, chain queueing and their listeners included).
+        private static readonly SurfaceType[] SurfaceNear = { SurfaceType.Poison, SurfaceType.Water, SurfaceType.Poison, SurfaceType.Tar };
+        private static readonly SurfaceType[] SurfaceFar = { SurfaceType.Tar, SurfaceType.Water, SurfaceType.Poison, SurfaceType.Ice };
+
+        private static int ApplySurfaceWave(ElementalSystem elemental, Vector3 heroPosition, int step)
+        {
+            SurfaceSystem surfaces = elemental.Surfaces;
+            GcAllocs.Begin();
+            for (int ray = 0; ray < SurfaceNear.Length; ray++)
+            {
+                float angle = (step * 41f + ray * 90f) * Mathf.Deg2Rad;
+                var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                surfaces.Create(SurfaceNear[ray], heroPosition + direction * 8f, 2.2f, 3f, ElementOwner.Hero, 10f);
+                surfaces.Create(SurfaceFar[ray], heroPosition + direction * 11.5f, 2.2f, 3f, ElementOwner.Hero, 10f);
+                if (ray == 0)
+                    surfaces.Touch(Element.Fire, heroPosition + direction * 8f, 1f, ElementOwner.Hero, 10f, 10f);
+                else if (ray == 1)
+                    surfaces.Touch(step % 2 == 0 ? Element.Lightning : Element.Fire, heroPosition + direction * 8f, 1f,
+                        ElementOwner.Hero, 10f, 10f);
+            }
+            int allocations = GcAllocs.End();
+            return allocations;
+        }
+
+        /// <summary>Per-frame time of the element markers; Explosion and Shatter can run inside Surfaces, so they are reported apart.</summary>
+        private sealed class ElementMarkers : IDisposable
+        {
+            private static readonly string[] Names = { "Elements.Surfaces", "Elements.Clouds", "Elements.Poll", "Elements.Particles", "Elements.Explosion", "Elements.Shatter" };
+            private const int TopLevelCount = 4;
+            private readonly ProfilerRecorder[] recorders = new ProfilerRecorder[Names.Length];
+            private readonly double[][] times;
+            private readonly double[] totals;
+
+            public ElementMarkers(int frameCount)
+            {
+                times = new double[Names.Length][];
+                for (int i = 0; i < Names.Length; i++)
+                {
+                    recorders[i] = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, Names[i], 1);
+                    times[i] = new double[frameCount];
+                }
+                totals = new double[frameCount];
+            }
+
+            public void Sample(int frame)
+            {
+                double total = 0.0;
+                for (int i = 0; i < Names.Length; i++)
+                {
+                    double ms = recorders[i].LastValue / 1_000_000.0;
+                    times[i][frame] = ms;
+                    if (i < TopLevelCount) total += ms;
+                }
+                totals[frame] = total;
+            }
+
+            public string Report()
+            {
+                var text = new System.Text.StringBuilder("elements ms");
+                text.Append(FormattableString.Invariant($" total(mean/p95)={Mean(totals):F3}/{SortedP95(totals):F3}"));
+                for (int i = 0; i < Names.Length; i++)
+                    text.Append(FormattableString.Invariant($" {Names[i].Substring(9)}={Mean(times[i]):F3}/{SortedP95(times[i]):F3}"));
+                return text.ToString();
+            }
+
+            private static double SortedP95(double[] values)
+            {
+                var copy = (double[])values.Clone();
+                Array.Sort(copy);
+                return Percentile(copy, 0.95);
+            }
+
+            public void Dispose()
+            {
+                for (int i = 0; i < recorders.Length; i++) recorders[i].Dispose();
+            }
         }
 
         private static void TopUp(WaveManager waves, EnemyData[] mix, int target, ref int spawnIndex, float hpScale)

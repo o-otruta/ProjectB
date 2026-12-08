@@ -163,6 +163,31 @@ namespace ProjectB.Visuals
             zones[index].Dirty = true;
         }
 
+        /// <summary>Changes colours and motion of a live zone (a surface turning into another, 21.7c).</summary>
+        public void SetStyle(int handle, GroundFxPalette palette, GroundFxMotion motion)
+        {
+            if (!TryGetIndex(handle, out int index)) return;
+            ref Zone zone = ref zones[index];
+            if (zone.Request.Palette == palette && zone.Request.Motion == motion) return;
+            zone.Request.Palette = palette;
+            zone.Request.Motion = motion;
+            zone.Dirty = true;
+        }
+
+        /// <summary>
+        /// Sets how long a timed zone has left (a surface refreshed, merged or electrified, 21.7c). The zone fades
+        /// out at the new end; it is still released by its owner.
+        /// </summary>
+        public void SetRemaining(int handle, float remaining)
+        {
+            if (!TryGetIndex(handle, out int index)) return;
+            ref Zone zone = ref zones[index];
+            float duration = zone.Age + Mathf.Max(0f, remaining);
+            if (Mathf.Abs(zone.Request.Duration - duration) < 0.01f) return;
+            zone.Request.Duration = duration;
+            zone.Dirty = true;
+        }
+
         public void Impact(ref int handle)
         {
             if (TryGetIndex(handle, out int index))
@@ -304,14 +329,16 @@ namespace ProjectB.Visuals
                 alpha = 1f - progress * progress;
             }
             else if (request.Motion is GroundFxMotion.Field or GroundFxMotion.Puddle or
-                     GroundFxMotion.Vortex or GroundFxMotion.SoftPuddle)
+                     GroundFxMotion.Vortex or GroundFxMotion.SoftPuddle or GroundFxMotion.Electric)
             {
                 alpha = Mathf.Clamp01(zone.Age / config.fieldFadeDuration);
                 if (request.Duration > 0f)
                     alpha = Mathf.Min(alpha, Mathf.Clamp01((request.Duration - zone.Age) / config.fieldFadeDuration));
             }
-            bool poisonPuddle = request.Motion == GroundFxMotion.SoftPuddle && request.Palette == GroundFxPalette.Poison;
-            float fillAlpha = telegraph || poisonPuddle ? colors.Fill.a : Mathf.Min(config.fieldFillLimit, colors.Fill.a);
+            // Surfaces are the ground itself, not a field over it: their own fill alpha (the poison puddle since 19.4).
+            bool surface = (request.Motion is GroundFxMotion.SoftPuddle or GroundFxMotion.Electric) &&
+                           IsSurface(request.Palette);
+            float fillAlpha = telegraph || surface ? colors.Fill.a : Mathf.Min(config.fieldFillLimit, colors.Fill.a);
             colors.Fill.a = (impact || wave || request.Motion == GroundFxMotion.Outline) ? 0f : fillAlpha * fillScale;
             if (impact && request.Palette == GroundFxPalette.Danger) colors.Rim = config.impactRim;
             if (wave && config.waveFlashFraction > 0f)
@@ -349,6 +376,9 @@ namespace ProjectB.Visuals
 
         private static bool IsDanger(GroundFxPalette palette) =>
             palette is GroundFxPalette.Danger or GroundFxPalette.FrostDanger;
+
+        private static bool IsSurface(GroundFxPalette palette) =>
+            palette == GroundFxPalette.Poison || palette >= GroundFxPalette.Water;
 
         public void Dispose()
         {

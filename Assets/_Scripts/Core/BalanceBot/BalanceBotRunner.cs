@@ -340,6 +340,12 @@ namespace ProjectB.Core.BalanceBot
             RunTelemetrySession.ActiveMetaProfileLabel = job.MetaProfile.ResolvedProfileId;
             RunTelemetrySession.ActiveSeedOverride = job.Seed;
 
+            // The main menu's live background is Gameplay in attract mode (21.4). Switch to a real run the way the
+            // Play button does, or the bot's run would be built as an attract fight without level-up cards.
+            var attractHost = FindAnyObjectByType<ProjectB.UI.MenuAttractHost>();
+            if (attractHost != null) attractHost.PrepareForRunTransition();
+            if (RootServices.TryResolve<RunLaunchContext>(out var launchContext)) launchContext.SetNormal();
+
             AsyncOperation loadOp = SceneManager.LoadSceneAsync("Gameplay");
             while (loadOp != null && !loadOp.isDone)
             {

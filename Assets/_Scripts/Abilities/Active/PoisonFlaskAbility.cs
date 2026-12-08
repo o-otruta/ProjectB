@@ -4,9 +4,15 @@ using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Data;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
+    /// <summary>
+    /// Throws flasks at the nearest enemies. A landing flask splashes its damage over the puddle radius and leaves a
+    /// poison surface (Sprint 21.7c): enemies in it are Poisoned, fire makes it explode, and the hero never takes
+    /// damage from it.
+    /// </summary>
     public class PoisonFlaskAbility : ActiveAbility
     {
         private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.35f);
@@ -25,7 +31,6 @@ namespace ProjectB.Abilities
 
         private Transform zoneContainer;
         private IObjectPool<PoisonFlaskProjectile> flaskPool;
-        private IObjectPool<PoisonPuddle> puddlePool;
         private System.Action<Vector3> cachedLandCallback;
 
         private readonly Collider[] hitBuffer = new Collider[128];
@@ -68,15 +73,6 @@ namespace ProjectB.Abilities
                 defaultCapacity: 4,
                 maxSize: 24);
 
-            puddlePool = new ObjectPool<PoisonPuddle>(
-                createFunc: CreatePuddleInstance,
-                actionOnGet: p => { if (p != null) p.gameObject.SetActive(true); },
-                actionOnRelease: p => { if (p != null) p.gameObject.SetActive(false); },
-                actionOnDestroy: p => { if (p != null) SafeDestroy(p.gameObject); },
-                collectionCheck: true,
-                defaultCapacity: 4,
-                maxSize: 24);
-
             if (Application.isPlaying)
             {
                 PrewarmPools(4);
@@ -91,12 +87,6 @@ namespace ProjectB.Abilities
                 var tempFlasks = new PoisonFlaskProjectile[targetCount];
                 for (int i = 0; i < targetCount; i++) tempFlasks[i] = flaskPool.Get();
                 for (int i = 0; i < targetCount; i++) if (tempFlasks[i] != null) flaskPool.Release(tempFlasks[i]);
-            }
-            if (puddlePool != null)
-            {
-                var tempPuddles = new PoisonPuddle[targetCount];
-                for (int i = 0; i < targetCount; i++) tempPuddles[i] = puddlePool.Get();
-                for (int i = 0; i < targetCount; i++) if (tempPuddles[i] != null) puddlePool.Release(tempPuddles[i]);
             }
         }
 
@@ -116,15 +106,6 @@ namespace ProjectB.Abilities
             var proj = obj.GetComponent<PoisonFlaskProjectile>();
             if (proj == null) proj = obj.AddComponent<PoisonFlaskProjectile>();
             return proj;
-        }
-
-        private PoisonPuddle CreatePuddleInstance()
-        {
-            var go = new GameObject("PoisonPuddle");
-            go.transform.SetParent(zoneContainer, false);
-            var puddle = go.AddComponent<PoisonPuddle>();
-            puddle.SetGroundFx(groundFx);
-            return puddle;
         }
 
         public override void ApplyModifier(ModifierType type, float value)
@@ -210,28 +191,35 @@ namespace ProjectB.Abilities
             SpawnPuddleAt(position);
         }
 
-        public PoisonPuddle SpawnPuddleAt(Vector3 position)
+        /// <summary>
+        /// A flask lands: the splash hits every enemy in the puddle radius once, then the poison surface stays for
+        /// the puddle duration. Returns the surface key, or 0 when there is no surface system (outside a run).
+        /// </summary>
+        public int SpawnPuddleAt(Vector3 position)
         {
-            if (puddlePool == null || FlaskData == null) return null;
+            if (FlaskData == null) return 0;
 
-            PoisonPuddle puddle = puddlePool.Get();
-            if (puddle == null) return null;
-
-            puddle.Initialize(
-                position,
-                EffectivePuddleRadius,
-                currentPuddleDuration,
-                FlaskData.tickInterval,
-                GetScaledDamage(currentDamage),
-                FlaskData.slowFactor,
-                FlaskData.targetLayer,
-                runtimeStats,
-                puddlePool,
-                runStatistics,
-                cachedAbilityId,
-                Element);
+            float radius = EffectivePuddleRadius;
+            Splash(position, radius);
             eventBus?.Publish(new AbilitySfxEvent(SfxType.PoisonSplash, 0.65f));
-            return puddle;
+
+            SurfaceSystem surfaces = Surfaces;
+            return surfaces != null
+                ? surfaces.Create(SurfaceType.Poison, position, radius, currentPuddleDuration, ElementOwner.Hero,
+                    GetScaledDamage(currentDamage), cachedAbilityId)
+                : 0;
+        }
+
+        private void Splash(Vector3 position, float radius)
+        {
+            int found = Physics.OverlapSphereNonAlloc(position, radius, hitBuffer, FlaskData.targetLayer);
+            for (int i = 0; i < found; i++)
+            {
+                Collider col = hitBuffer[i];
+                if (col == null || !col.TryGetComponent(out IDamageable target) || target.IsDead) continue;
+                int damage = RollScaledDamage(currentDamage, out bool isCrit);
+                DealDamage(target, damage, isCrit, isAoE: true, sourcePosition: position);
+            }
         }
 
         private int FindClosestTargets(float searchRadius, LayerMask targetLayer, int maxTargets, List<Transform> results)
@@ -279,7 +267,6 @@ namespace ProjectB.Abilities
         private void OnDestroy()
         {
             flaskPool?.Clear();
-            puddlePool?.Clear();
             if (zoneContainer != null)
             {
                 SafeDestroy(zoneContainer.gameObject);

@@ -685,13 +685,18 @@ namespace ProjectB.Core.Events
         public Vector3 Position;
         /// <summary>A boss or mini-boss was Staggered instead of being frozen or stunned.</summary>
         public bool Staggered;
+        /// <summary>Size of a surface or cloud reaction (21.7c); 0 for a reaction on one enemy.</summary>
+        public float Radius;
 
-        public ReactionTriggeredEvent(ProjectB.Elements.ReactionId reaction, Vector3 position, bool staggered)
+        public ReactionTriggeredEvent(ProjectB.Elements.ReactionId reaction, Vector3 position, bool staggered, float radius = 0f)
         {
             Reaction = reaction;
             Position = position;
             Staggered = staggered;
+            Radius = radius;
         }
+
+        public bool IsSurfaceReaction => Radius > 0f;
     }
 
     public enum AbilityVfxType

@@ -17,6 +17,7 @@ using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -381,7 +382,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FrostWispEnemy_AndFrostSlowZone_SlowHeroOnDeath_ExpireCleanly_AndSkipOnDespawn()
+        public void FrostWispEnemy_LeavesEnemyIce_ThatSlowsHeroOnDeath_ExpiresCleanly_AndSkipsOnDespawn()
         {
             var wispData = AssetDatabase.LoadAssetAtPath<FrostWispEnemyData>("Assets/_ScriptableObjects/Enemies/FrostWispData.asset");
             Assert.IsNotNull(wispData);
@@ -397,7 +398,8 @@ namespace ProjectB.Tests.EditMode
             var waveGo = Track(new GameObject("WispWaveMgr", typeof(WaveManager)));
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivateField(waveMgr, "waveConfig", cfg);
-            waveMgr.Construct(heroHealth, null, bus, null);
+            using var elemental = new ElementalSystem(heroHealth: heroHealth);
+            waveMgr.Construct(heroHealth, null, bus, null, elemental: elemental);
             waveMgr.EnsurePoolsInitialized();
 
             // Despawn must NOT spawn a frost zone
@@ -416,17 +418,13 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(heroMovement.IsSlowed, "Hero standing inside FrostWisp death zone must be slowed");
             Assert.Less(heroMovement.EffectiveMoveSpeed, baseSpeed * 0.7f);
 
-            var activeZones = typeof(WaveManager)
-                .GetField("activeFrostZones", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.GetValue(waveMgr) as List<FrostSlowZone>;
-            Assert.IsNotNull(activeZones);
-            Assert.AreEqual(1, activeZones.Count);
+            // Sprint 21.7c: the death zone is enemy ice on the run's surface system.
+            Assert.AreEqual(1, elemental.Surfaces.CountOf(SurfaceType.Ice, ElementOwner.Enemy));
+            Assert.AreEqual(0, waveMgr.ActiveFrostZones.Count, "Only Golem rubble still uses FrostSlowZone");
 
-            // Tick past zone duration -> expires and returns to pool
-            FrostSlowZone zone = activeZones[0];
-            zone.TickZone(wispData.frostZoneDuration + 0.5f);
-            Assert.IsFalse(zone.IsActive);
-            Assert.AreEqual(0, activeZones.Count);
+            // Tick past the ice duration -> the surface is gone
+            elemental.TickEnvironment(wispData.frostZoneDuration + 0.5f);
+            Assert.AreEqual(0, elemental.Surfaces.CountOf(SurfaceType.Ice, ElementOwner.Enemy));
         }
 
         [Test]

@@ -775,8 +775,7 @@ namespace ProjectB.Core.Benchmark
             ApplyBenchmarkRadius(ice, ice.EffectiveRadius, iceRadius);
             ApplyBenchmarkRadius(seismic, seismic.EffectiveRadius, seismicRadius);
             ApplyBenchmarkRadius(skyfall, skyfall.EffectiveStrikeRadius, skyfallRadius);
-            for (int i = PoisonPuddle.ActivePuddles.Count - 1; i >= 0; i--)
-                PoisonPuddle.ActivePuddles[i].ReturnToPool();
+            waveManager.Elemental?.Surfaces.Clear();
         }
 
         private static void ApplyBenchmarkRadius(ActiveAbility ability, float current, float baseline)

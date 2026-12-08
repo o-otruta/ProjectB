@@ -812,6 +812,8 @@ namespace ProjectB.Enemies
             TickSquash(deltaTime);
             // Statuses run without a target too: a burning enemy keeps burning (Sprint 21.7).
             TickElements(deltaTime);
+            // Surfaces and clouds under the enemy (21.7c).
+            PollEnvironment();
             if (!isAlive || target == null) return;
             UpdateHitFlash(deltaTime);
             UpdateHealGlow(deltaTime);

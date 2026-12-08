@@ -205,6 +205,20 @@ namespace ProjectB.Elements
             s.Active = true;
         }
 
+        /// <summary>
+        /// Slipping on ice (21.7c): a short Stun that respects and starts the stun immunity. Bosses never slip, a
+        /// frozen or stunned enemy does not slip again.
+        /// </summary>
+        public static bool TrySlip(ref ElementState s, EnemyClass cls, float duration, ElementConfig cfg)
+        {
+            if (cls == EnemyClass.Boss || duration <= 0f || cfg == null) return false;
+            if (s.StunImmunity > 0f || (s.Flags & ControlFlags) != 0) return false;
+            s.Flags |= StatusFlags.Stunned;
+            s.StunnedTime = cls == EnemyClass.Elite ? Mathf.Min(duration, cfg.eliteStunnedDuration) : duration;
+            s.Active = true;
+            return true;
+        }
+
         /// <summary>Freeze that ignores escalation and immunity (legacy <c>EnemyBase.ApplyFreeze</c>). Bosses are not frozen.</summary>
         public static bool ForceFreeze(ref ElementState s, EnemyClass cls, float duration)
         {

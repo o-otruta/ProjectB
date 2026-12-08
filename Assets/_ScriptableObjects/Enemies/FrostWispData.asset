@@ -16,6 +16,7 @@ MonoBehaviour:
   speed: 3.6
   contactDamage: 12
   damageCooldown: 1
+  attackTimingJitter: 1
   contactRadius: 1
   biteSlowFactor: 0.85
   biteSlowDuration: 0.4
@@ -34,4 +35,3 @@ MonoBehaviour:
   frostZoneDuration: 3.5
   heroSlowFactor: 0.55
   slowRefreshDuration: 0.35
-  zoneTickInterval: 0.15
