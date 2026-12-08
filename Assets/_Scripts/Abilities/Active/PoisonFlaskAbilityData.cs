@@ -1,7 +1,11 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
+    /// <summary>
+    /// A thrown flask that leaves a puddle: Poison Flask (poison) and, since Sprint 21.7d, Tar Flask (tar) share it.
+    /// </summary>
     [CreateAssetMenu(fileName = "NewPoisonFlaskAbility", menuName = "ProjectB/Data/Abilities/Poison Flask Ability")]
     public class PoisonFlaskAbilityData : ActiveAbilityData
     {
@@ -14,6 +18,17 @@ namespace ProjectB.Abilities
         public int flaskCount = 1;
         public float throwRange = 10f;
         public float flightDuration = 0.45f;
+
+        [Header("Flask kind (Sprint 21.7d)")]
+        [Tooltip("Surface the flask leaves: Poison (Poison Flask) or Tar (Tar Flask)")]
+        public SurfaceType surfaceType = SurfaceType.Poison;
+        [Tooltip("Radius of the landing splash; 0 = the puddle radius. Grows with the puddle radius cards")]
+        [Min(0f)] public float splashRadius = 0f;
+        [Tooltip("Cap of flasks per throw (the +1 flask card stops here); 0 = no cap")]
+        [Min(0)] public int maxFlaskCount = 0;
+        [Tooltip("Aim at the densest enemy groups instead of the nearest enemies")]
+        public bool aimAtDensestGroups = false;
+        [Min(0.5f)] public float clusterRadius = 2.2f;
 
         public override AbilityBase CreateAbility(Transform parent)
         {

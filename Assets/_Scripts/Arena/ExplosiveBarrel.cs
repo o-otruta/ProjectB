@@ -51,6 +51,8 @@ namespace ProjectB.Arena
         private GameEventBus eventBus;
         private RunStatistics runStatistics;
         private BarrelConfig config;
+        // Sprint 21.7d: the blast touches surfaces with fire (explodes poison, lights tar, boils water into steam).
+        private ProjectB.Elements.ElementalSystem elemental;
         private Collider cachedCollider;
         private Renderer[] visualRenderers;
         private MaterialPropertyBlock propBlock;
@@ -79,11 +81,13 @@ namespace ProjectB.Arena
             CacheVisuals();
         }
 
-        public void Initialize(HeroHealth heroHealth, GameEventBus eventBus, RunStatistics runStatistics = null, BarrelConfig config = null)
+        public void Initialize(HeroHealth heroHealth, GameEventBus eventBus, RunStatistics runStatistics = null, BarrelConfig config = null,
+            ProjectB.Elements.ElementalSystem elemental = null)
         {
             this.heroHealth = heroHealth;
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
+            this.elemental = elemental;
             if (config != null) this.config = config;
             currentHp = Mathf.Max(1, maxHp);
             isDetonated = false;
@@ -337,6 +341,8 @@ namespace ProjectB.Arena
             }
 
             ResetVisualState();
+            elemental?.Surfaces.Touch(ProjectB.Elements.Element.Fire, transform.position, explosionRadius,
+                ProjectB.Elements.ElementOwner.Hero, explosionDamage, explosionDamage);
             eventBus?.Publish(new BarrelExplodedEvent(transform.position, explosionRadius, enemiesHit, chainDepth));
             gameObject.SetActive(false);
 

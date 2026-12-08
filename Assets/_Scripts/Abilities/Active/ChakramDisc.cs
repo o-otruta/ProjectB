@@ -26,6 +26,12 @@ namespace ProjectB.Abilities
         private float expireTime;
         private bool isReturned;
         private AbilityVisualScale visualSize;
+        // Sprint 21.7d: the disc takes the element of puddles it flies through and keeps it on every ricochet.
+        private ProjectB.Elements.ElementalSystem elemental;
+        private ProjectB.Elements.Element element;
+        private ProjectB.Elements.ElementTint tint;
+
+        public ProjectB.Elements.Element Element => element;
 
         public int RemainingRicochets => remainingRicochets;
         public int HitCount => hitCount;
@@ -55,6 +61,23 @@ namespace ProjectB.Abilities
             transform.position = position;
             visualSize.Apply(transform, Mathf.Max(0.2f, visualScale));
             SetTarget(firstTarget);
+            elemental = null;
+            element = ProjectB.Elements.Element.None;
+            tint?.Show(ProjectB.Elements.Element.None, null);
+        }
+
+        /// <summary>Sprint 21.7d: connects the disc to the run's surfaces (imbue).</summary>
+        public void AttachElements(ProjectB.Elements.ElementalSystem system) => elemental = system;
+
+        /// <summary>Imbue check of this frame (exposed for tests).</summary>
+        public void UpdateImbue()
+        {
+            if (elemental == null || !elemental.HasEnvironment) return;
+            ProjectB.Elements.Element next = ProjectB.Elements.ElementImbue.Resolve(elemental, transform.position, element);
+            if (next == element) return;
+            element = next;
+            tint ??= new ProjectB.Elements.ElementTint(gameObject);
+            tint.Show(next, elemental.ElementConfig);
         }
 
         public void ExcludeTarget(Transform t)
@@ -90,6 +113,7 @@ namespace ProjectB.Abilities
             if (isReturned || dt <= 0f) return;
 
             transform.Rotate(0f, SPIN_DEGREES_PER_SECOND * dt, 0f, Space.World);
+            UpdateImbue();
 
             if (Time.time >= expireTime)
             {

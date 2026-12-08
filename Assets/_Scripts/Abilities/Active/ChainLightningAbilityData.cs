@@ -10,6 +10,13 @@ namespace ProjectB.Abilities
         public float searchRadius = 9f;
         public float bounceRadius = 5f;
         public float boltVisualDuration = 0.16f;
+        [Header("Conductivity (Sprint 21.7d)")]
+        [Tooltip("A jump from a Wet enemy, or one standing in water or steam, reaches this much further")]
+        public float conductiveRangeMultiplier = 1.5f;
+        [Tooltip("Extra targets a chain gets once it jumps through water")]
+        public int conductiveExtraTargets = 1;
+        [Tooltip("Each strike touches surfaces this far around the enemy: water and steam become electrified")]
+        public float surfaceTouchRadius = 0.8f;
         public Material lineMaterial;
 
         public override AbilityBase CreateAbility(Transform parent)

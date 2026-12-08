@@ -14,12 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.BoomerangAbilityData
   id: Boomerang
   abilityName: Boomerang
-  description: Throws piercing boomerangs that return to you.
+  description: 'Throws piercing boomerangs that return to you. Physical: shatters
+    the frozen. Takes the element of puddles on the way out and back.'
   nameKey: ability.boomerang.name
   descriptionKey: ability.boomerang.desc
   icon: {fileID: 21300000, guid: c348308696bc1ff4db76cdb8b9e2d3d2, type: 3}
   type: 0
   rarity: 1
+  element: 0
   unlockedByDefault: 1
   baseDamage: 10
   baseCooldown: 1

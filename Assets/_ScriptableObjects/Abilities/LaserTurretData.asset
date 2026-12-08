@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.LaserTurretAbilityData
   id: LaserTurret
   abilityName: Laser Turret
-  description: Deploys a stationary turret that fires a continuous laser beam.
+  description: Deploys a turret with a fire beam. It steps onto your puddle nearby
+    and takes its element; the beam touches puddles where it hits.
   nameKey: ability.laser_turret.name
   descriptionKey: ability.laser_turret.desc
   icon: {fileID: 21300000, guid: c65babb62877fd84c9c45deabc629737, type: 3}

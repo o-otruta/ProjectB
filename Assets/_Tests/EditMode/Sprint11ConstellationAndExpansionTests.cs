@@ -622,7 +622,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(a.IsFrozen);
             Assert.IsTrue(b.IsFrozen);
             Assert.IsFalse(far.IsFrozen);
-            Assert.IsTrue(a.IsSlowed);
+            // Since 21.7 Frozen is a status that stops the enemy; the wave no longer adds a separate slow.
             Assert.IsTrue(glacial.HasPendingShatter);
 
             int hpAfterWave = a.CurrentHp;

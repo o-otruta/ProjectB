@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: MiniDragonCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Dragon Whelp
-  description: Summons a loyal dragon minion that trails behind you and breathes
-    a 3-bolt flame cone.
+  description: A fire-breathing whelp that leaves fire puddles.
   nameKey: card.ability.mini_dragon_card.name
   descriptionKey: card.ability.mini_dragon_card.desc
   icon: {fileID: 21300000, guid: 99fb5ffa161e9d7479eefee4af4866a5, type: 3}

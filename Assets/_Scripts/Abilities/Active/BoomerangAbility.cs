@@ -83,6 +83,7 @@ namespace ProjectB.Abilities
                     cachedAbilityId,
                     VisualScaleMultiplier,
                     Element);
+                p.AttachElements(elemental);
             }
         }
     }

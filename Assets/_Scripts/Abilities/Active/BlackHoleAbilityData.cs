@@ -10,6 +10,8 @@ namespace ProjectB.Abilities
         public float minPullDistance = 2.5f;
         public float pullForce = 3f;
         public float tickRate = 0.3f;
+        [Tooltip("Sprint 21.7d: clouds in the pull radius drift to the centre at this share of the enemy pull speed.")]
+        [Range(0f, 2f)] public float cloudPullFactor = 0.5f;
 
         public override AbilityBase CreateAbility(Transform parent)
         {

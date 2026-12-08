@@ -24,6 +24,12 @@ namespace ProjectB.Abilities
         private readonly List<EntityId> keysToRemove = new List<EntityId>(128);
 
         private MaterialPropertyBlock overdrivePropBlock;
+        // Sprint 21.7d: swords passing through a puddle keep its element for a few seconds.
+        private readonly OrbitImbue imbue = new OrbitImbue();
+
+        /// <summary>Element sword <paramref name="index"/> hits with now (tests, HUD).</summary>
+        public ProjectB.Elements.Element GetInstanceElement(int index) => imbue.ElementOf(index);
+        public Transform GetInstance(int index) => index >= 0 && index < instances.Count ? instances[index] : null;
 
         // Modifiable stats
         private int currentCount;
@@ -144,6 +150,7 @@ namespace ProjectB.Abilities
 
                 instances.Add(obj.transform);
             }
+            imbue.Sync(instances);
             RecalculatePositions();
             if (OverdriveTier > 0) ApplyOverdriveGlow();
         }
@@ -191,6 +198,7 @@ namespace ProjectB.Abilities
             currentAngle += currentSpeed * Time.deltaTime;
             currentAngle %= 360f;
             RecalculatePositions();
+            imbue.Tick(elemental, instances, Time.time);
 
             if (Time.time >= nextScanTime)
             {
@@ -224,8 +232,11 @@ namespace ProjectB.Abilities
             float currentTime = Time.time;
             float effectiveTick = TickInterval;
 
-            foreach (var inst in instances)
+            for (int n = 0; n < instances.Count; n++)
             {
+                Transform inst = instances[n];
+                if (inst == null) continue;
+                ProjectB.Elements.Element element = imbue.ElementOf(n);
                 int count = Physics.OverlapSphereNonAlloc(inst.position, hitRadius, hitBuffer, ActiveData.targetLayer);
                 for (int i = 0; i < count; i++)
                 {
@@ -237,7 +248,9 @@ namespace ProjectB.Abilities
                     if (!enemyDamageCooldowns.TryGetValue(enemyId, out float nextDamageTime) || currentTime >= nextDamageTime)
                     {
                         int scaledDamage = RollScaledDamage(currentDamage, out bool isCrit);
-                        DealDamage(damageable, scaledDamage, isCrit, sourcePosition: inst.position, isAoE: false);
+                        DealDamage(damageable, scaledDamage, isCrit, sourcePosition: inst.position, isAoE: false,
+                            element: element);
+                        ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, col.transform.position, scaledDamage);
                         enemyDamageCooldowns[enemyId] = currentTime + effectiveTick;
                     }
                 }

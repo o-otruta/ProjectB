@@ -170,6 +170,25 @@ namespace ProjectB.Abilities
 
         protected float ScaleArea(float baseRadius) => baseRadius * AreaMultiplier;
 
+        /// <summary>
+        /// Sprint 21.7d: a totem (Laser Turret, Shadow Decoy) steps onto a hero puddle near <paramref name="usual"/> (just inside its edge on the
+        /// near side), so it can take the puddle's element; otherwise it stays where it would be.
+        /// </summary>
+        public Vector3 TotemSpot(Vector3 usual)
+        {
+            SurfaceSystem surfaces = Surfaces;
+            if (surfaces == null || surfaces.ActiveCount == 0) return usual;
+            float search = elemental.ReactionConfig.totemPuddleSearchRadius;
+            if (!surfaces.TryFindNearest(usual, search, ElementOwner.Hero, out var puddle)) return usual;
+            Vector3 fromCenter = usual - puddle.Center;
+            fromCenter.y = 0f;
+            float inside = puddle.Radius * 0.5f;
+            if (fromCenter.sqrMagnitude <= inside * inside) return usual;
+            Vector3 spot = puddle.Center + fromCenter.normalized * inside;
+            spot.y = usual.y;
+            return spot;
+        }
+
         protected float GetEffectiveCooldown(float baseCooldown, float minCooldown = 0.1f)
         {
             return runtimeStats != null

@@ -115,6 +115,7 @@ namespace ProjectB.Abilities
 
             bool applyDamage = IsCooldownReady;
             ApplyPullAndDamage(applyDamage);
+            PullClouds(Time.deltaTime);
 
             if (applyDamage)
             {
@@ -122,6 +123,17 @@ namespace ProjectB.Abilities
             }
 
             UpdateVisual();
+        }
+
+        /// <summary>
+        /// Sprint 21.7d: the hole draws clouds toward its centre as well — steam and electrified steam gather over
+        /// the enemies it holds. Returns clouds moved.
+        /// </summary>
+        public int PullClouds(float dt)
+        {
+            if (elemental == null || elemental.Clouds.ActiveCount == 0 || dt <= 0f) return 0;
+            float step = currentPullForce * HoleData.cloudPullFactor * dt;
+            return elemental.Clouds.Pull(transform.position, CurrentRadius, step);
         }
 
         private void RefreshCapturedEnemies()

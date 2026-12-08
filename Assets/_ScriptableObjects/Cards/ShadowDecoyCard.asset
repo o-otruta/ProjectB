@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ShadowDecoyCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: +Shadow Decoy
-  description: Taunting hologram that explodes after 3.5s.
+  description: A taunting hologram that explodes with its puddle's element.
   nameKey: card.ability.shadow_decoy_card.name
   descriptionKey: card.ability.shadow_decoy_card.desc
   icon: {fileID: 21300000, guid: ba03807f116a76e4086c4a6eb9633c56, type: 3}

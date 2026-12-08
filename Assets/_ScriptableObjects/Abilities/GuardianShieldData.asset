@@ -14,12 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.GuardianShieldAbilityData
   id: GuardianShield
   abilityName: Guardian Shields
-  description: Voxel shields orbit close around you, damaging and knocking back enemies.
+  description: 'Shields orbit close and knock enemies back, into your puddle if one
+    is near. Physical: shatters the frozen; takes a puddle''s element for 3s.'
   nameKey: ability.guardian_shield.name
   descriptionKey: ability.guardian_shield.desc
   icon: {fileID: 21300000, guid: 9b25bddef53a14b46ba9f978daaafb68, type: 3}
   type: 0
   rarity: 0
+  element: 0
   unlockedByDefault: 1
   baseDamage: 12
   baseCooldown: 0.45

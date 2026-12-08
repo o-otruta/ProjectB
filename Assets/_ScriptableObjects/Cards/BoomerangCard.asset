@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: BoomerangCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Boomerang
-  description: Throws piercing boomerangs that return to you.
+  description: Piercing boomerangs that take puddle elements both ways.
   nameKey: card.ability.boomerang_card.name
   descriptionKey: card.ability.boomerang_card.desc
   icon: {fileID: 21300000, guid: c348308696bc1ff4db76cdb8b9e2d3d2, type: 3}

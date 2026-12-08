@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.SkyfallSpireAbilityData
   id: SkyfallSpire
   abilityName: Skyfall Spire
-  description: Drops a pillar of fire onto the densest group of enemies (3.2m blast).
+  description: 'Drops a pillar of light onto the densest group of enemies. Lightning:
+    shocks and blinds survivors, stuns the wet, electrifies water and steam.'
   nameKey: ability.skyfall_spire.name
   descriptionKey: ability.skyfall_spire.desc
   icon: {fileID: 21300000, guid: e60207470ae520944a5ca12c644ea6c4, type: 3}
@@ -35,3 +36,4 @@ MonoBehaviour:
   searchRadius: 12
   clusterRadius: 3
   spireDropHeight: 11
+  blindDuration: 1.6

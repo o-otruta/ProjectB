@@ -184,10 +184,11 @@ namespace ProjectB.Elements
         /// steam. Nothing happens for pairs without a reaction.
         /// </summary>
         /// <param name="trigger">Damage of the hit that touched; explosions add a share of it.</param>
-        public void Touch(Element element, Vector3 center, float radius, ElementOwner owner, float potency, float trigger = 0f)
+        /// <returns>True when the touch boiled a surface into steam or melted ice (the touching fire or water is spent).</returns>
+        public bool Touch(Element element, Vector3 center, float radius, ElementOwner owner, float potency, float trigger = 0f)
         {
-            if (disposed) return;
-            TouchInternal(element, ToXZ(center), radius, owner, Mathf.Max(0f, potency), Mathf.Max(0f, trigger), 0, -1);
+            if (disposed) return false;
+            return TouchInternal(element, ToXZ(center), radius, owner, Mathf.Max(0f, potency), Mathf.Max(0f, trigger), 0, -1);
         }
 
         // ── Queries ───────────────────────────────────────────────────────────────────────────
@@ -218,13 +219,113 @@ namespace ProjectB.Elements
             return written;
         }
 
-        /// <summary>Element of the newest surface under the point (projectile imbue, 21.7d).</summary>
+        /// <summary>Element of the newest surface under the point.</summary>
         public bool TryGetElementAt(Vector3 point, out Element element, out ElementOwner owner)
         {
-            element = Element.None;
+            bool found = TryGetNewestAt(point, out SurfaceType type, out owner);
+            element = found ? SurfaceRules.ElementOf(type) : Element.None;
+            return found;
+        }
+
+        /// <summary>The newest surface under the point (projectile imbue, totems, 21.7d).</summary>
+        public bool TryGetNewestAt(Vector3 point, out SurfaceType type, out ElementOwner owner)
+        {
+            type = SurfaceType.None;
             owner = ElementOwner.Hero;
+            int slot = NewestSlotAt(ToXZ(point));
+            if (slot < 0) return false;
+            type = surfaces[slot].Type;
+            owner = surfaces[slot].Owner;
+            return true;
+        }
+
+        /// <summary>True when a surface of this type covers the point (Seismic Hammer topples enemies on ice).</summary>
+        public bool HasSurfaceAt(Vector3 point, SurfaceType type)
+        {
             if (ActiveCount == 0) return false;
             Vector2 p = ToXZ(point);
+            ulong mask = grid.MaskAt(p);
+            while (mask != 0)
+            {
+                int slot = SurfaceGrid.LowestBit(mask);
+                mask &= mask - 1;
+                ref Surface s = ref surfaces[slot];
+                if (s.Active && s.Type == type && SurfaceRules.Contains(s.Center, s.Radius, p)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The surface of <paramref name="owner"/> whose edge is closest to <paramref name="from"/>, within
+        /// <paramref name="maxDistance"/> of it (totems step onto a nearby puddle, shields knock enemies into one).
+        /// </summary>
+        public bool TryFindNearest(Vector3 from, float maxDistance, ElementOwner owner, out SurfaceInfo info)
+        {
+            info = default;
+            if (ActiveCount == 0 || maxDistance < 0f) return false;
+            Vector2 p = ToXZ(from);
+            int best = -1;
+            float bestGap = float.MaxValue;
+            ulong mask = grid.MaskInArea(p, maxDistance);
+            while (mask != 0)
+            {
+                int slot = SurfaceGrid.LowestBit(mask);
+                mask &= mask - 1;
+                ref Surface s = ref surfaces[slot];
+                if (!s.Active || s.Owner != owner) continue;
+                float gap = Mathf.Max(0f, Vector2.Distance(p, s.Center) - s.Radius);
+                if (gap > maxDistance || gap >= bestGap) continue;
+                bestGap = gap;
+                best = slot;
+            }
+            return best >= 0 && TryGetSurface(best, out info);
+        }
+
+        /// <summary>
+        /// Elemental Vortex (21.7d): a tornado draws in the newest surface under it. Returns its type, or
+        /// <see cref="SurfaceType.None"/> when there is nothing under the point.
+        /// </summary>
+        public SurfaceType AbsorbAt(Vector3 point, out ElementOwner owner, out float radius)
+        {
+            owner = ElementOwner.Hero;
+            radius = 0f;
+            int slot = NewestSlotAt(ToXZ(point));
+            if (slot < 0) return SurfaceType.None;
+            ref Surface s = ref surfaces[slot];
+            SurfaceType type = s.Type;
+            owner = s.Owner;
+            radius = s.Radius;
+            Remove(slot);
+            return type;
+        }
+
+        /// <summary>
+        /// Frost that spares fire (Ice Aura, 21.7d): water and electrified water under the disc freeze into ice, the
+        /// "Ice" reaction. Fire surfaces stay: the aura must not put out the fire around the hero.
+        /// </summary>
+        public int FreezeWater(Vector3 center, float radius, ElementOwner owner, float potency)
+        {
+            if (disposed || ActiveCount == 0 || radius <= 0f) return 0;
+            Vector2 c = ToXZ(center);
+            int frozen = 0;
+            ulong mask = grid.MaskInArea(c, radius);
+            while (mask != 0)
+            {
+                int slot = SurfaceGrid.LowestBit(mask);
+                mask &= mask - 1;
+                ref Surface s = ref surfaces[slot];
+                if (!s.Active || (s.Type != SurfaceType.Water && s.Type != SurfaceType.ElectrifiedWater)) continue;
+                if (!SurfaceRules.Touches(c, radius, s.Center, s.Radius)) continue;
+                ApplyChange(slot, SurfaceChange.Freeze, owner, Mathf.Max(0f, potency), 0f, 0);
+                frozen++;
+            }
+            return frozen;
+        }
+
+        private int NewestSlotAt(Vector2 p)
+        {
+            if (ActiveCount == 0) return -1;
+            int best = -1;
             float youngest = float.MaxValue;
             ulong mask = grid.MaskAt(p);
             while (mask != 0)
@@ -234,10 +335,9 @@ namespace ProjectB.Elements
                 ref Surface s = ref surfaces[slot];
                 if (!s.Active || s.Age >= youngest || !SurfaceRules.Contains(s.Center, s.Radius, p)) continue;
                 youngest = s.Age;
-                element = SurfaceRules.ElementOf(s.Type);
-                owner = s.Owner;
+                best = slot;
             }
-            return element != Element.None;
+            return best;
         }
 
         public bool TryGetSurface(int slot, out SurfaceInfo info)

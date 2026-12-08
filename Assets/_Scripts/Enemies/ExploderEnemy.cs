@@ -191,6 +191,11 @@ namespace ProjectB.Enemies
                 }
             }
 
+            // Sprint 21.7d: the blast is enemy fire. It touches the surfaces around (boils water, melts ice) and can set
+            // off the hero's poison — that explosion belongs to the hero and blows up the enemies around it.
+            Elemental?.Surfaces.Touch(ProjectB.Elements.Element.Fire, transform.position, radius,
+                ProjectB.Elements.ElementOwner.Enemy, baseExplosionDamage, baseExplosionDamage);
+
             eventBus?.Publish(new EnemyExplodedEvent(transform.position, radius));
             Die();
             return damagedCount;

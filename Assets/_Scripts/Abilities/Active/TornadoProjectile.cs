@@ -31,6 +31,16 @@ namespace ProjectB.Abilities
         private Element element;
         private int elementSource;
         private IObjectPool<TornadoProjectile> pool;
+        // Sprint 21.7d, Elemental Vortex: a tornado without an element draws in the first puddle or cloud on its
+        // path and carries that element to the end of its life.
+        private ElementalSystem elemental;
+        private bool canAbsorb;
+        private ElementTint tint;
+
+        /// <summary>Element of this tornado's hits right now (its own, or the one it drew in).</summary>
+        public Element CurrentElement => element;
+        /// <summary>True once the tornado has drawn in a puddle or a cloud.</summary>
+        public bool HasAbsorbed { get; private set; }
 
         private float elapsed;
         private float nextTickTime;
@@ -68,7 +78,8 @@ namespace ProjectB.Abilities
             string sourceId = "VoxelTornado",
             float visualScale = 1f,
             GameObject visualPrefab = null,
-            Element element = Element.None)
+            Element element = Element.None,
+            ElementalSystem elemental = null)
         {
             EnsureVisual(tornadoMaterial, visualPrefab);
 
@@ -94,6 +105,10 @@ namespace ProjectB.Abilities
             this.element = element;
             this.elementSource = ElementSource.FromId(this.sourceId);
             this.pool = pool;
+            this.elemental = elemental;
+            canAbsorb = elemental != null && element == Element.None;
+            HasAbsorbed = false;
+            tint?.Show(Element.None, null);
 
             elapsed = 0f;
             isReturned = false;
@@ -106,6 +121,7 @@ namespace ProjectB.Abilities
             }
 
             nextTickTime = Time.time;
+            TryAbsorb();
             ApplyVortexStep(dt: 0f, applyDamage: true);
             nextTickTime = Time.time + this.tickInterval;
         }
@@ -201,6 +217,7 @@ namespace ProjectB.Abilities
             }
 
             bool applyDamage = Time.time >= nextTickTime;
+            TryAbsorb();
             ApplyVortexStep(dt, applyDamage);
             if (applyDamage)
             {
@@ -208,8 +225,46 @@ namespace ProjectB.Abilities
             }
         }
 
+        /// <summary>
+        /// Draws in the newest puddle under the tornado, else the newest cloud: removes it and takes its element.
+        /// Works once; a tornado that already carries an element only touches puddles with it.
+        /// </summary>
+        public bool TryAbsorb()
+        {
+            if (!canAbsorb || elemental == null || !elemental.HasEnvironment) return false;
+            Vector3 p = transform.position;
+            Element taken = Element.None;
+            SurfaceType surface = elemental.Surfaces.AbsorbAt(p, out _, out float radius);
+            if (surface != SurfaceType.None)
+            {
+                taken = SurfaceRules.ElementOf(surface);
+            }
+            else
+            {
+                CloudType cloud = elemental.Clouds.AbsorbAt(p, out radius);
+                if (cloud != CloudType.None) taken = SurfaceRules.ElementOf(cloud);
+            }
+            if (taken == Element.None) return false;
+
+            element = taken;
+            canAbsorb = false;
+            HasAbsorbed = true;
+            elemental.RecordReaction(ReactionId.Vortex, p, Mathf.Max(radius, vortexRadius));
+            tint ??= new ElementTint(gameObject);
+            tint.Show(taken, elemental.ElementConfig);
+            return true;
+        }
+
         public void ApplyVortexStep(float dt, bool applyDamage)
         {
+            // A vortex carrying an element touches the puddles on its path: a fire vortex lights tar and explodes
+            // poison, a water vortex puts out fire, a lightning vortex electrifies water.
+            if (applyDamage && element != Element.None && elemental != null && elemental.HasEnvironment)
+            {
+                float potency = Mathf.Max(0f, damage);
+                elemental.Surfaces.Touch(element, transform.position, vortexRadius, ElementOwner.Hero, potency, potency);
+            }
+
             int found = Physics.OverlapSphereNonAlloc(transform.position, vortexRadius, hitBuffer, enemyLayer);
             Vector3 center = transform.position;
             int obstacleMask = ObstacleMask;

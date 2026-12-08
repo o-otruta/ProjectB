@@ -13,8 +13,7 @@ MonoBehaviour:
   m_Name: ChainLightningCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Chain Lightning
-  description: Strikes the closest enemy with lightning that jumps between nearby
-    targets.
+  description: Jumping lightning. Stuns wet enemies, electrifies water.
   nameKey: card.ability.chain_lightning_card.name
   descriptionKey: card.ability.chain_lightning_card.desc
   icon: {fileID: 21300000, guid: de328bed50c67144cb9c16904d2e81d3, type: 3}

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 86a060d684ec9734ebb4da3071feaf50, type: 3}
+  m_Name: TarFlaskData
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.PoisonFlaskAbilityData
+  id: TarFlask
+  abilityName: Tar Flask
+  description: Throws flasks of sticky tar. Tar slows enemies, and any fire turns
+    it into a blazing wildfire.
+  nameKey: ability.tar_flask.name
+  descriptionKey: ability.tar_flask.desc
+  icon: {fileID: 21300000, guid: b97a81e4da8ee4142a605dc373637d30, type: 3}
+  type: 0
+  rarity: 0
+  element: 6
+  unlockedByDefault: 1
+  baseDamage: 10
+  baseCooldown: 4.5
+  baseArea: 2.2
+  targetLayer:
+    serializedVersion: 2
+    m_Bits: 256
+  flaskPrefab: {fileID: 5506721554718077780, guid: 9d0fb0647c05f6848bc8b68e270f480b, type: 3}
+  puddleMaterial: {fileID: 2100000, guid: 8fa8addc82e7b674cb9ab9d4c6c09e9d, type: 2}
+  puddleRadius: 2.2
+  puddleDuration: 9
+  flaskCount: 1
+  throwRange: 9
+  flightDuration: 0.45
+  surfaceType: 6
+  splashRadius: 1.4
+  maxFlaskCount: 4
+  aimAtDensestGroups: 1
+  clusterRadius: 2.2

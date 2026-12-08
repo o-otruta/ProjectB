@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e7c7b0988a3f9044a16edc4c06d9a5d, type: 3}
+  m_Name: RainCloudCard
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
+  cardName: Rain Cloud
+  description: A rain cloud soaks enemies and leaves puddles.
+  nameKey: card.ability.rain_cloud_card.name
+  descriptionKey: card.ability.rain_cloud_card.desc
+  icon: {fileID: 21300000, guid: 1eebeba08b25c2342964c63a90a6cdcf, type: 3}
+  rarity: 0
+  isConsumable: 1
+  abilityData: {fileID: 11400000, guid: 9a4fcc49cd829154087c724c9fb26fb0, type: 2}
+  unlockedModifiers:
+  - {fileID: 11400000, guid: 794be7337e431e5459530f838d5018e5, type: 2}
+  - {fileID: 11400000, guid: df8b22a11a56fe444988b4a24b7c18cc, type: 2}
+  - {fileID: 11400000, guid: 05ebadbbe37cca346a206026c3540a9e, type: 2}
+  - {fileID: 11400000, guid: a3a7564442000184a9103ef8569ac880, type: 2}

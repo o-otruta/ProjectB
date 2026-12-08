@@ -15,6 +15,15 @@ namespace ProjectB.Abilities
         private Vector3 lastKnownTargetPos;
         private GameEventBus eventBus;
         private HeroAbilities heroAbilities;
+        private float puddleRadius;
+        private float puddleDuration;
+
+        /// <summary>Sprint 21.7d: the fire puddle left where the fireball explodes (0 radius = none).</summary>
+        public void ConfigurePuddle(float radius, float duration)
+        {
+            puddleRadius = radius;
+            puddleDuration = duration;
+        }
 
         public void InitializeFireball(
             float damage,
@@ -37,6 +46,8 @@ namespace ProjectB.Abilities
             this.lastKnownTargetPos = target != null ? target.position : transform.position;
             this.eventBus = eventBus;
             this.heroAbilities = heroAbilities;
+            puddleRadius = 0f;
+            puddleDuration = 0f;
         }
 
         public void DetonateAtCurrentPosition()
@@ -94,8 +105,23 @@ namespace ProjectB.Abilities
                 }
             }
 
+            LeaveFire(transform.position);
             eventBus?.Publish(new FireballExplodedEvent(transform.position, explosionRadius));
             ReturnToPool();
+        }
+
+        /// <summary>
+        /// Sprint 21.7d: the blast touches every surface in its radius with fire (poison explodes, tar catches, water
+        /// boils), then leaves a small fire puddle unless it boiled water or melted ice.
+        /// </summary>
+        private void LeaveFire(Vector3 position)
+        {
+            if (elemental == null) return;
+            ProjectB.Elements.SurfaceSystem surfaces = elemental.Surfaces;
+            bool doused = surfaces.Touch(element, position, explosionRadius, ProjectB.Elements.ElementOwner.Hero, damage, damage);
+            if (doused || element != ProjectB.Elements.Element.Fire || puddleRadius <= 0f || puddleDuration <= 0f) return;
+            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, puddleRadius, puddleDuration,
+                ProjectB.Elements.ElementOwner.Hero, damage, sourceId);
         }
     }
 }

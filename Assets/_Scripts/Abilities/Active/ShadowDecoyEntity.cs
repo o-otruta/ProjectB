@@ -1,5 +1,6 @@
 using UnityEngine;
 using ProjectB.Combat;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -19,11 +20,15 @@ namespace ProjectB.Abilities
         private Vector3 groundPosition;
         private Transform visual;
         private AbilityVisualScale visualSize;
+        // Sprint 21.7d: a decoy standing in a puddle glows in its element (it will explode with it).
+        private ElementTint tint;
 
         public bool IsDead => detonated;
         public float Remaining => remaining;
         public bool IsActive => !detonated;
         public int AbsorbedHits { get; private set; }
+        /// <summary>Element the decoy shows right now (the puddle under it).</summary>
+        public Element ShownElement => tint != null ? tint.Shown : Element.None;
 
         public void Activate(ShadowDecoyAbility owner, Vector3 position, float lifetime, float visualScale = 1f)
         {
@@ -36,7 +41,19 @@ namespace ProjectB.Abilities
             transform.position = position;
             if (visual == null && transform.childCount > 0) visual = transform.GetChild(0);
             visualSize.Apply(transform, visualScale);
+            tint?.Show(Element.None, null);
             gameObject.SetActive(true);
+        }
+
+        /// <summary>Tints the decoy in the element of the puddle it stands in (None clears it).</summary>
+        public void ShowElement(Element element, ElementConfig config)
+        {
+            if (tint == null)
+            {
+                if (element == Element.None) return;
+                tint = new ElementTint(gameObject);
+            }
+            tint.Show(element, config);
         }
 
         public void TakeDamage(int amount)
@@ -83,6 +100,7 @@ namespace ProjectB.Abilities
         public void ForceDeactivate()
         {
             detonated = true;
+            tint?.Show(Element.None, null);
             gameObject.SetActive(false);
         }
     }

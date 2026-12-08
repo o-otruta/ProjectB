@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: FireballCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Fireball
-  description: Launches explosive fireballs that deal area damage.
+  description: Exploding fireballs. Fire ignites, explodes poison and lights tar.
   nameKey: card.ability.fireball_card.name
   descriptionKey: card.ability.fireball_card.desc
   icon: {fileID: 21300000, guid: 4656414fcff5301478327796754f194c, type: 3}

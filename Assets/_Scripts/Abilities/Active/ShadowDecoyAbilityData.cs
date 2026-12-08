@@ -14,6 +14,11 @@ namespace ProjectB.Abilities
         [Min(0.5f)] public float explosionRadius = 3.5f;
         [Min(0f)] public float deployDistance = 2.5f;
 
+        [Header("Totem (Sprint 21.7d)")]
+        [Tooltip("A decoy exploding on fire, water, poison or tar spreads a puddle of it: radius as a share of the explosion radius.")]
+        [Range(0.1f, 1.5f)] public float puddleRadiusFactor = 0.75f;
+        [Min(0.5f)] public float puddleDuration = 4f;
+
         public override AbilityBase CreateAbility(Transform parent)
         {
             var go = new GameObject($"Ability_{id}");

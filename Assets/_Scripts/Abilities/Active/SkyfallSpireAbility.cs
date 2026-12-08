@@ -2,12 +2,15 @@ using UnityEngine;
 using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 
 namespace ProjectB.Abilities
 {
     /// <summary>
     /// Skyfall Spire (Epic): telegraphs and drops a pillar of light onto the densest enemy cluster.
+    /// Sprint 21.7d: the strike is lightning — it shocks and blinds the enemies it hits and electrifies water and
+    /// steam in its radius.
     /// </summary>
     public class SkyfallSpireAbility : ActiveAbility
     {
@@ -219,7 +222,14 @@ namespace ProjectB.Abilities
 
                 int dmg = RollScaledDamage(raw, out bool isCrit);
                 DealDamage(damageable, dmg, isCrit, null, isAoE: true, sourcePosition: point, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
+                if (d.blindDuration > 0f && damageable is EnemyBase enemy && !enemy.IsDead) enemy.ApplyBlind(d.blindDuration);
                 hitCount++;
+            }
+
+            if (Element != Element.None && Surfaces != null)
+            {
+                float potency = GetScaledDamage(raw);
+                Surfaces.Touch(Element, point, radius, ElementOwner.Hero, potency, potency);
             }
 
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.SkyfallStrike, point, radius));

@@ -14,6 +14,10 @@ namespace ProjectB.Abilities
         [Min(0.5f)] public float clusterRadius = 3f;
         [Min(1f)] public float spireDropHeight = 11f;
 
+        [Header("Lightning (Sprint 21.7d)")]
+        [Tooltip("The strike blinds the survivors (shooters stop shooting, -25% speed) for this long. Bosses ignore it.")]
+        [Min(0f)] public float blindDuration = 1.6f;
+
         public override AbilityBase CreateAbility(Transform parent)
         {
             var go = new GameObject($"Ability_{id}");

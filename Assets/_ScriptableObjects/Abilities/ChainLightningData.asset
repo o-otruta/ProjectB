@@ -14,8 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.ChainLightningAbilityData
   id: ChainLightning
   abilityName: Chain Lightning
-  description: Strikes the closest enemy with lightning that jumps between nearby
-    targets.
+  description: 'Lightning hits the closest enemy and jumps between targets: shocks
+    them, stuns the wet, electrifies water. Jumps farther from wet enemies and water.'
   nameKey: ability.chain_lightning.name
   descriptionKey: ability.chain_lightning.desc
   icon: {fileID: 21300000, guid: de328bed50c67144cb9c16904d2e81d3, type: 3}
@@ -33,4 +33,7 @@ MonoBehaviour:
   searchRadius: 9
   bounceRadius: 5
   boltVisualDuration: 0.16
+  conductiveRangeMultiplier: 1.5
+  conductiveExtraTargets: 1
+  surfaceTouchRadius: 0.8
   lineMaterial: {fileID: 2100000, guid: 16a5a2a3cac9e8e45afb2eafa3558002, type: 2}

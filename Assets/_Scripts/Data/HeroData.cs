@@ -85,6 +85,9 @@ namespace ProjectB.Data
         [Min(1f)] public float meteorSearchRadius = 7f;
         [Min(0.5f)] public float meteorExplosionRadius = 3.5f;
         [Min(0f)] public float meteorBaseDamage = 80f;
+        [Tooltip("Sprint 21.7d: each meteor touches surfaces with fire and leaves a fire puddle of this radius (× area).")]
+        [Min(0f)] public float meteorFirePuddleRadius = 2f;
+        [Min(0f)] public float meteorFirePuddleDuration = 3f;
 
         [Header("Ultimate Parameters — Arrow Rain (Ranger)")]
         [Min(1)] public int arrowRainWaveCount = 3;

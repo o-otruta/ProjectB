@@ -1,12 +1,16 @@
 using UnityEngine;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 
 namespace ProjectB.Abilities
 {
     /// <summary>
     /// Shadow Decoy (Epic): deploys a holographic decoy that taunts nearby enemies and explodes after 3.5s.
+    /// Sprint 21.7d: the decoy is a totem. It steps onto a nearby puddle of the hero, so the taunt draws enemies into
+    /// it, and explodes with the puddle's element: fire, water, poison and tar spread a puddle of the same kind, ice
+    /// freezes at once, current stuns the wet. Physical when there is no puddle.
     /// </summary>
     public class ShadowDecoyAbility : ActiveAbility
     {
@@ -119,6 +123,7 @@ namespace ProjectB.Abilities
                 float angle = angleOffset + n * (Mathf.PI * 2f / Mathf.Max(1, currentDecoyCount));
                 Vector3 pos = transform.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * d.deployDistance;
                 pos.y = 0f;
+                pos = TotemSpot(pos);
                 decoy.Activate(this, pos, currentLifetime, VisualScaleMultiplier);
                 PulseTaunt(decoy);
                 eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.DecoyDeploy, pos, d.tauntRadius));
@@ -142,6 +147,11 @@ namespace ProjectB.Abilities
             var d = DecoyData;
             if (d == null || decoy == null || !decoy.IsActive) return 0;
 
+            if (elemental != null && elemental.HasEnvironment)
+            {
+                decoy.ShowElement(ElementImbue.ElementAt(elemental, decoy.transform.position), elemental.ElementConfig);
+            }
+
             int found = Physics.OverlapSphereNonAlloc(decoy.transform.position, ScaleArea(d.tauntRadius), hitBuffer, d.targetLayer);
             int taunted = 0;
             for (int i = 0; i < found; i++)
@@ -160,6 +170,10 @@ namespace ProjectB.Abilities
             if (d == null) return 0;
 
             float radius = ScaleArea(currentExplosionRadius);
+            Element blast = TotemBlast(position, out HitTraits traits, out SurfaceType spread);
+            LastBlastElement = blast;
+            if (blast != Element.None) SpreadTotemElement(blast, spread, position, radius, GetScaledDamage(currentDamage));
+
             int found = Physics.OverlapSphereNonAlloc(position, radius, hitBuffer, d.targetLayer);
             int hits = 0;
             for (int i = 0; i < found; i++)
@@ -167,12 +181,47 @@ namespace ProjectB.Abilities
                 Collider col = hitBuffer[i];
                 if (col == null || !col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
                 int dmg = RollScaledDamage(currentDamage, out bool isCrit);
-                DealDamage(damageable, dmg, isCrit, isAoE: true, sourcePosition: position, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
+                DealDamage(damageable, dmg, isCrit, isAoE: true, sourcePosition: position,
+                    knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale, element: blast, traits: traits);
                 hits++;
             }
 
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.DecoyDetonate, position, radius));
             return hits;
+        }
+
+        /// <summary>Element of the last decoy explosion (None: physical).</summary>
+        public Element LastBlastElement { get; private set; }
+
+        /// <summary>
+        /// What a decoy exploding at <paramref name="position"/> hits with: the element of the newest puddle under
+        /// it, else of a cloud. Ice adds double frost (Freeze at once); fire, water, poison and tar are spread.
+        /// </summary>
+        public Element TotemBlast(Vector3 position, out HitTraits traits, out SurfaceType spread)
+        {
+            traits = HitTraits.None;
+            spread = SurfaceType.None;
+            if (elemental == null || !elemental.HasEnvironment) return Element.None;
+            if (elemental.Surfaces.TryGetNewestAt(position, out SurfaceType surface, out _))
+            {
+                if (surface == SurfaceType.Ice) traits = HitTraits.DoubleFrost;
+                else if (surface != SurfaceType.ElectrifiedWater) spread = surface;
+                return SurfaceRules.ElementOf(surface);
+            }
+            return elemental.Clouds.TryGetNewestAt(position, out CloudType cloud) ? SurfaceRules.ElementOf(cloud) : Element.None;
+        }
+
+        // The explosion's element touches the surfaces in its radius (fire explodes poison nearby, frost freezes
+        // water, current electrifies it), then the puddle under the decoy spreads unless the touch spent it.
+        private void SpreadTotemElement(Element blast, SurfaceType spread, Vector3 position, float radius, float potency)
+        {
+            SurfaceSystem surfaces = Surfaces;
+            if (surfaces == null) return;
+            bool spent = surfaces.Touch(blast, position, radius, ElementOwner.Hero, potency, potency);
+            if (spread == SurfaceType.None || spent) return;
+            var d = DecoyData;
+            surfaces.Create(spread, position, radius * d.puddleRadiusFactor, d.puddleDuration, ElementOwner.Hero, potency,
+                cachedAbilityId);
         }
 
         private void OnDestroy()

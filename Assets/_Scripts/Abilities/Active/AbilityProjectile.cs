@@ -22,6 +22,14 @@ namespace ProjectB.Abilities
         /// <summary>Sprint 21.7: element of this projectile's hits and its owner as an element source.</summary>
         protected Element element;
         protected int elementSource;
+        /// <summary>Sprint 21.7d: surfaces and clouds of the run (imbue, impact touch, puddles). Null outside a run.</summary>
+        protected ElementalSystem elemental;
+        /// <summary>Physical projectiles take the element of puddles they fly through.</summary>
+        protected bool canImbue;
+        private ElementTint tint;
+
+        /// <summary>Element of this projectile's hits right now (its own, or picked up from a puddle).</summary>
+        public Element CurrentElement => element;
         protected bool isReturned;
         protected float spawnTime;
         protected const float MAX_LIFETIME = 8f;
@@ -53,6 +61,7 @@ namespace ProjectB.Abilities
             this.sourceId = null;
             this.element = Element.None;
             this.elementSource = ElementSource.None;
+            ResetElementState();
             this.lastMoveDir = target != null
                 ? (target.position - transform.position).normalized
                 : transform.forward;
@@ -80,6 +89,38 @@ namespace ProjectB.Abilities
 
         protected void SetVisualSize(float scale) => visualSize.Apply(transform, Mathf.Max(0.5f, scale));
 
+        /// <summary>
+        /// Sprint 21.7d: connects the projectile to the run's surfaces. Call after the element is set: a physical
+        /// projectile then picks up the element of puddles it flies through and touches surfaces where it hits.
+        /// </summary>
+        public void AttachElements(ElementalSystem system)
+        {
+            elemental = system;
+            canImbue = system != null && element == Element.None;
+        }
+
+        protected void ResetElementState()
+        {
+            elemental = null;
+            canImbue = false;
+            tint?.Show(Element.None, null);
+        }
+
+        /// <summary>Imbue check of this frame: the projectile takes the element of the puddle under it.</summary>
+        public void UpdateImbue()
+        {
+            if (!canImbue || elemental == null || !elemental.HasEnvironment) return;
+            Element next = ElementImbue.Resolve(elemental, transform.position, element);
+            if (next == element) return;
+            element = next;
+            tint ??= new ElementTint(gameObject);
+            tint.Show(next, elemental.ElementConfig);
+        }
+
+        /// <summary>A projectile carrying an element touches the surfaces where it hits.</summary>
+        protected void TouchAtImpact(Vector3 position, float hitDamage) =>
+            ElementImbue.TouchAtImpact(elemental, element, position, hitDamage);
+
         protected virtual void Update()
         {
             StepSimulation(Time.deltaTime);
@@ -100,6 +141,8 @@ namespace ProjectB.Abilities
                 ReturnToPool();
                 return;
             }
+
+            UpdateImbue();
 
             Vector3 toTarget = target.position - transform.position;
             float distanceThisFrame = speed * dt;
@@ -130,6 +173,7 @@ namespace ProjectB.Abilities
                 {
                     runStatistics?.RecordDamage(sourceId, dealt);
                 }
+                TouchAtImpact(transform.position, finalDamage);
             }
 
             ReturnToPool();

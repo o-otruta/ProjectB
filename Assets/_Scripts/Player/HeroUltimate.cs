@@ -44,6 +44,8 @@ namespace ProjectB.Player
         private RunStatistics runStatistics;
         private GameInputService gameInput;
         private RunLaunchContext launchContext;
+        // Sprint 21.7d: meteors touch surfaces and leave fire puddles. Null outside a run.
+        private ProjectB.Elements.ElementalSystem elemental;
 
         private HeroData activeHeroData;
         private HeroUltimateType activeUltimateType;
@@ -92,8 +94,10 @@ namespace ProjectB.Player
             HeroRuntimeStats runtimeStats = null,
             RunStatistics runStatistics = null,
             GameInputService gameInput = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            ProjectB.Elements.ElementalSystem elemental = null)
         {
+            this.elemental = elemental;
             this.heroHealth = heroHealth;
             this.gameManager = gameManager;
             this.selectedHeroService = selectedHeroService;
@@ -700,7 +704,26 @@ namespace ProjectB.Player
                 }
             }
 
+            LeaveMeteorFire(impactPos, explosionRadius, rawDamage);
             eventBus?.Publish(new MeteorImpactEvent(impactPos, explosionRadius));
+        }
+
+        /// <summary>
+        /// Sprint 21.7d: a meteor's fire touches the surfaces in its blast (explodes poison, lights tar, boils water
+        /// into steam) and, unless water or ice spent it, leaves a fire puddle at the impact.
+        /// </summary>
+        private void LeaveMeteorFire(Vector3 impactPos, float explosionRadius, float potency)
+        {
+            ProjectB.Elements.SurfaceSystem surfaces = elemental?.Surfaces;
+            if (surfaces == null) return;
+            const ProjectB.Elements.ElementOwner hero = ProjectB.Elements.ElementOwner.Hero;
+            bool spent = surfaces.Touch(ProjectB.Elements.Element.Fire, impactPos, explosionRadius, hero, potency, potency);
+            HeroData data = ActiveHeroData;
+            float radius = data != null ? data.meteorFirePuddleRadius : 2f;
+            float duration = data != null ? data.meteorFirePuddleDuration : 3f;
+            if (spent || radius <= 0f || duration <= 0f) return;
+            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, impactPos, ScaleArea(radius), duration, hero, potency,
+                DamageSourceIds.Ultimate);
         }
 
         private Vector3 FindMeteorImpactPoint(Vector3 heroPos, int mask, float searchRadius)

@@ -30,6 +30,11 @@ namespace ProjectB.Abilities
         private float currentAngle;
         private float nextScanTime;
         private float nextCleanupTime;
+        // Sprint 21.7d: shields passing through a puddle keep its element for a few seconds.
+        private readonly OrbitImbue imbue = new OrbitImbue();
+
+        public ProjectB.Elements.Element GetShieldElement(int index) => imbue.ElementOf(index);
+        public Transform GetShield(int index) => index >= 0 && index < shields.Count ? shields[index] : null;
 
         public override void Initialize(AbilityData data)
         {
@@ -113,6 +118,7 @@ namespace ProjectB.Abilities
                 shields.Add(obj.transform);
             }
 
+            imbue.Sync(shields);
             RecalculatePositions();
         }
 
@@ -177,6 +183,7 @@ namespace ProjectB.Abilities
 
             currentAngle = (currentAngle + currentOrbitSpeed * Time.deltaTime) % 360f;
             RecalculatePositions();
+            imbue.Tick(elemental, shields, Time.time);
 
             if (Time.time >= nextScanTime)
             {
@@ -220,6 +227,7 @@ namespace ProjectB.Abilities
             {
                 Transform shield = shields[s];
                 if (shield == null) continue;
+                ProjectB.Elements.Element element = imbue.ElementOf(s);
 
                 int count = Physics.OverlapSphereNonAlloc(shield.position, hitRadius, hitBuffer, ShieldData.targetLayer);
                 for (int i = 0; i < count; i++)
@@ -233,15 +241,45 @@ namespace ProjectB.Abilities
                     if (enemyHitCooldowns.TryGetValue(enemyId, out float nextTime) && now < nextTime) continue;
 
                     int dmg = RollScaledDamage(currentDamage, out bool isCrit);
-                    DealDamage(damageable, dmg, isCrit, sourcePosition: shield.position, isAoE: false, knockbackScale: currentKnockback > 0f ? 0f : null);
+                    DealDamage(damageable, dmg, isCrit, sourcePosition: shield.position, isAoE: false,
+                        knockbackScale: currentKnockback > 0f ? 0f : null, element: element);
+                    ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, col.transform.position, dmg);
                     enemyHitCooldowns[enemyId] = now + cooldown;
 
                     if (col.TryGetComponent<EnemyBase>(out var enemy) && !enemy.IsDead && currentKnockback > 0f)
                     {
-                        enemy.ApplyKnockbackDistance(transform.position, currentKnockback, shield.position - transform.position);
+                        enemy.ApplyKnockbackDistance(KnockSource(enemy), currentKnockback, shield.position - transform.position);
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Sprint 21.7d: the push starts from the hero, but bends towards a hero puddle next to the enemy, so the
+        /// shields knock enemies into fire, poison or water. Never back towards the hero.
+        /// </summary>
+        public Vector3 KnockSource(EnemyBase enemy)
+        {
+            Vector3 hero = transform.position;
+            ProjectB.Elements.SurfaceSystem surfaces = Surfaces;
+            if (enemy == null || surfaces == null || surfaces.ActiveCount == 0) return hero;
+
+            Vector3 position = enemy.transform.position;
+            Vector3 outward = position - hero;
+            outward.y = 0f;
+            if (outward.sqrMagnitude < 0.0001f) return hero;
+            outward.Normalize();
+
+            float radius = elemental.ReactionConfig.knockIntoPuddleRadius;
+            if (!surfaces.TryFindNearest(position, radius, ProjectB.Elements.ElementOwner.Hero, out var puddle)) return hero;
+            Vector3 toPuddle = puddle.Center - position;
+            toPuddle.y = 0f;
+            if (toPuddle.sqrMagnitude < puddle.Radius * puddle.Radius * 0.25f) return hero;
+            toPuddle.Normalize();
+            if (Vector3.Dot(outward, toPuddle) < 0f) return hero;
+
+            Vector3 direction = (outward + toPuddle * 1.5f).normalized;
+            return position - direction;
         }
 
         private void CleanupCooldowns()

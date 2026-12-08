@@ -774,12 +774,12 @@ namespace ProjectB.Tests.EditMode
 
             var contentTransform = (Transform)GetPrivateField(cheatMenu, "pickerContentTransform");
             var contentRt = contentTransform.GetComponent<RectTransform>();
-            Assert.AreEqual(17, contentTransform.childCount, "Expected all 17 Active abilities in ACTIVES tab");
+            Assert.AreEqual(19, contentTransform.childCount, "Expected all 19 Active abilities in ACTIVES tab");
             Assert.GreaterOrEqual(contentRt.rect.height, 600f, "Grid content height must fit all active rows");
 
             var activesLabel = (TextMeshProUGUI)GetPrivateField(cheatMenu, "activesTabLabel");
             var passivesLabel = (TextMeshProUGUI)GetPrivateField(cheatMenu, "passivesTabLabel");
-            Assert.AreEqual("ACTIVES (17)", activesLabel.text);
+            Assert.AreEqual("ACTIVES (19)", activesLabel.text);
             Assert.AreEqual("PASSIVES (9)", passivesLabel.text);
 
             var passivesBtn = (Button)GetPrivateField(cheatMenu, "passivesTabBtn");
@@ -828,8 +828,8 @@ namespace ProjectB.Tests.EditMode
             var activesLabel = (TextMeshProUGUI)GetPrivateField(cheatMenu, "activesTabLabel");
             var passivesLabel = (TextMeshProUGUI)GetPrivateField(cheatMenu, "passivesTabLabel");
 
-            Assert.AreEqual(17, contentTransform.childCount, "Ability picker must list all 17 Active abilities from CardCatalog when cardPool is null");
-            Assert.AreEqual("ACTIVES (17)", activesLabel.text);
+            Assert.AreEqual(19, contentTransform.childCount, "Ability picker must list all 19 Active abilities from CardCatalog when cardPool is null");
+            Assert.AreEqual("ACTIVES (19)", activesLabel.text);
             Assert.AreEqual("PASSIVES (9)", passivesLabel.text);
 
             var passivesBtn = (Button)GetPrivateField(cheatMenu, "passivesTabBtn");
@@ -838,7 +838,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(9, contentTransform.childCount, "Ability picker must list all 9 Passive abilities from CardCatalog");
 
             var cachedCards = (List<AbilityCardData>)GetPrivateField(cheatMenu, "cachedCards");
-            Assert.AreEqual(26, cachedCards.Count);
+            Assert.AreEqual(28, cachedCards.Count, "19 actives + 9 passives");
             AbilityCardData sampleActive = cachedCards.Find(c => c.abilityData != null && c.abilityData.type == AbilityType.Active);
             Assert.IsNotNull(sampleActive);
             Assert.IsTrue(cheatMenu.GrantOrUpgradeAbility(sampleActive));

@@ -48,6 +48,7 @@ namespace ProjectB.Arena
         private readonly List<ArenaLightSource> _arenaLights = new List<ArenaLightSource>();
         private ArenaLightSource _shrineLight;
         private GroundFxSystem _groundFx;
+        private ProjectB.Elements.ElementalSystem _elemental;
         private Texture2D _groundOcclusion;
         private Transform _interactablesContainer;
         private bool _isSubscribed;
@@ -114,6 +115,13 @@ namespace ProjectB.Arena
             {
                 _resolver.TryResolve(out _gameManager);
             }
+        }
+
+        /// <summary>Sprint 21.7d: the run's element system for barrel blasts (null in scopes without one).</summary>
+        private ProjectB.Elements.ElementalSystem ResolveElemental()
+        {
+            if (_elemental == null) _resolver?.TryResolve(out _elemental);
+            return _elemental;
         }
 
         private void Start()
@@ -794,7 +802,7 @@ namespace ProjectB.Arena
             GameObject go = Instantiate(_config.ExplosiveBarrelPrefab, position, Quaternion.Euler(0f, yaw, 0f), parent);
             var barrel = go.GetComponent<ExplosiveBarrel>();
             if (barrel == null) barrel = go.AddComponent<ExplosiveBarrel>();
-            barrel.Initialize(_heroHealth, _eventBus, _runStatistics, _barrelConfig);
+            barrel.Initialize(_heroHealth, _eventBus, _runStatistics, _barrelConfig, ResolveElemental());
             _spawnedBarrels.Add(barrel);
             return barrel;
         }
@@ -849,7 +857,7 @@ namespace ProjectB.Arena
             {
                 float yaw = _rng != null ? Range(0f, 360f) : 0f;
                 recycled.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, yaw, 0f));
-                recycled.Initialize(_heroHealth, _eventBus, _runStatistics, _barrelConfig);
+                recycled.Initialize(_heroHealth, _eventBus, _runStatistics, _barrelConfig, ResolveElemental());
                 return recycled;
             }
             return SpawnBarrelAt(position);
@@ -910,7 +918,7 @@ namespace ProjectB.Arena
                     if (recycled != null)
                     {
                         recycled.transform.SetPositionAndRotation(candidate, Quaternion.Euler(0f, Range(0f, 360f), 0f));
-                        recycled.Initialize(_heroHealth, _eventBus, _runStatistics, _barrelConfig);
+                        recycled.Initialize(_heroHealth, _eventBus, _runStatistics, _barrelConfig, ResolveElemental());
                         barrelsSpawned++;
                     }
                     else if (SpawnBarrelAt(candidate) != null)

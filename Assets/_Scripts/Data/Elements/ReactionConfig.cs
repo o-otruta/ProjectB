@@ -120,6 +120,18 @@ namespace ProjectB.Elements
         [Range(0.25f, 1f)] public float enemyTarHeroSlow = 0.7f;
         [Min(0.05f)] public float heroSlowRefresh = 0.35f;
 
+        [Header("Abilities (21.7d)")]
+        [Tooltip("A hero projectile carrying an element touches surfaces this far around the point it hits")]
+        [Min(0f)] public float projectileTouchRadius = 0.6f;
+        [Tooltip("Orbital swords and Guardian Shields keep the element of a puddle they pass through this long")]
+        [Min(0f)] public float orbitalImbueDuration = 3f;
+        [Tooltip("A beam, an aura or a vortex touches surfaces at most this often")]
+        [Min(0.05f)] public float continuousTouchInterval = 0.5f;
+        [Tooltip("Totems (Laser Turret, Shadow Decoy) step onto a hero puddle this close to their usual spot")]
+        [Min(0f)] public float totemPuddleSearchRadius = 5f;
+        [Tooltip("Guardian Shield knockback bends towards a hero puddle this close to the enemy")]
+        [Min(0f)] public float knockIntoPuddleRadius = 4f;
+
         [Header("Cloud look")]
         [Tooltip("Transparent particle material of steam puffs (vertex colour, alpha blended)")]
         public Material cloudParticleMaterial;

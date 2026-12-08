@@ -199,7 +199,13 @@ namespace ProjectB.Tests.EditMode
                     case PoisonFlaskAbility poison: surfaceKey = poison.SpawnPuddleAt(Vector3.zero); break;
                     case SeismicHammerAbility seismic: seismic.TriggerSlam(); break;
                     case SkyfallSpireAbility skyfall: Assert.IsTrue(skyfall.StartStrike(Vector3.zero)); break;
-                    case GlacialShatterAbility glacial: glacial.TriggerFreezeWave(); break;
+                    case GlacialShatterAbility glacial:
+                        glacial.TriggerFreezeWave();
+                        // The wave leaves ice (21.7d): the puddle has a quad of its own, the wave is the ring.
+                        Assert.AreEqual(1, elemental.Surfaces.CountOf(SurfaceType.Ice));
+                        Assert.AreEqual(2, fx.ActiveCount);
+                        elemental.Surfaces.Clear();
+                        break;
                 }
 
                 Assert.AreEqual(1, fx.ActiveCount);

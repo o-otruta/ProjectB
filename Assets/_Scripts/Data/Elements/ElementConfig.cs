@@ -122,6 +122,12 @@ namespace ProjectB.Elements
         public Color stunnedParticle = new(1f, 0.92f, 0.4f, 1f);
         public Color wetParticle = new(0.4f, 0.65f, 1f, 1f);
 
+        [Header("Imbued projectiles (21.7d)")]
+        [Tooltip("How strongly a projectile or an orbital takes the colour of the element it carries")]
+        [Range(0f, 1f)] public float imbueTintStrength = 0.65f;
+        [Tooltip("Glow of the emissive parts of an imbued projectile (element colour × this)")]
+        [Min(0f)] public float imbueEmission = 2.2f;
+
         public Color GetElementColor(Element element) => element switch
         {
             Element.Fire => fireColor,

@@ -141,8 +141,8 @@ namespace ProjectB.Abilities
 
         private void SpawnTurret()
         {
-            Vector3 spawnPos = transform.position;
-            Vector3 rayOrigin = transform.position + Vector3.up * 0.5f;
+            Vector3 spawnPos = TotemSpot(transform.position);
+            Vector3 rayOrigin = spawnPos + Vector3.up * 0.5f;
 
             if (Physics.Raycast(rayOrigin, Vector3.down, out var hit, 10f, GroundMask, QueryTriggerInteraction.Ignore))
             {
@@ -164,6 +164,8 @@ namespace ProjectB.Abilities
 
             t.transform.position = worldPos;
             t.transform.rotation = Quaternion.identity;
+            // Sprint 21.7d totem: on a puddle the beam takes the puddle's element.
+            ProjectB.Elements.Element under = ProjectB.Elements.ElementImbue.ElementAt(elemental, worldPos);
             t.Initialize(
                 currentSearchRadius,
                 currentDps,
@@ -175,6 +177,8 @@ namespace ProjectB.Abilities
                 cachedAbilityId,
                 VisualScaleMultiplier * VisualConfig.turretBodySize,
                 VisualConfig,
+                under != ProjectB.Elements.Element.None ? under : Element,
+                elemental,
                 Element);
             return t;
         }

@@ -18,6 +18,12 @@ namespace ProjectB.Abilities
         public float followDistance = 2.0f;
         public float followSmoothTime = 0.22f;
 
+        [Header("Burn puddles (Sprint 21.7d)")]
+        [Tooltip("Flame hits leave a small fire puddle under the enemy, at most once per interval for the whole ability.")]
+        [Min(0f)] public float burnPuddleRadius = 1f;
+        [Min(0f)] public float burnPuddleDuration = 2f;
+        [Min(0.05f)] public float burnPuddleInterval = 0.5f;
+
         public override AbilityBase CreateAbility(Transform parent)
         {
             var go = new GameObject($"Ability_{id}");

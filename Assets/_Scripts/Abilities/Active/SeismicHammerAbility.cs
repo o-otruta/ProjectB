@@ -2,6 +2,8 @@ using UnityEngine;
 using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
+using ProjectB.Enemies;
 
 namespace ProjectB.Abilities
 {
@@ -97,6 +99,8 @@ namespace ProjectB.Abilities
 
             int found = Physics.OverlapSphereNonAlloc(transform.position, EffectiveRadius, hitBuffer, HammerData.targetLayer);
             int enemiesHit = 0;
+            LastSlippedCount = 0;
+            SurfaceSystem surfaces = Surfaces != null && Surfaces.CountOf(SurfaceType.Ice) > 0 ? Surfaces : null;
 
             for (int i = 0; i < found; i++)
             {
@@ -108,6 +112,13 @@ namespace ProjectB.Abilities
                     int dmg = RollScaledDamage(currentDamage, out bool isCrit);
                     DealDamage(damageable, dmg, isCrit, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                     enemiesHit++;
+
+                    // Sprint 21.7d: the quake knocks enemies standing on ice off their feet.
+                    if (surfaces != null && HammerData.iceSlipDuration > 0f && damageable is EnemyBase enemy && !enemy.IsDead &&
+                        surfaces.HasSurfaceAt(enemy.transform.position, SurfaceType.Ice) && enemy.TrySlip(HammerData.iceSlipDuration))
+                    {
+                        LastSlippedCount++;
+                    }
                 }
 
                 if (col.TryGetComponent<ISlowable>(out var slowable))
@@ -123,5 +134,8 @@ namespace ProjectB.Abilities
             eventBus?.Publish(new SeismicSlamEvent(transform.position, EffectiveRadius));
             return enemiesHit;
         }
+
+        /// <summary>Enemies the last slam knocked down on ice.</summary>
+        public int LastSlippedCount { get; private set; }
     }
 }

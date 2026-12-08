@@ -936,9 +936,12 @@ namespace ProjectB.Visuals
                         groundFx != null ? groundFx.GetRimColor(GroundFxPalette.Gold) : LevelUpColor, 6, 2.2f, 0.18f);
                     break;
                 case AbilityVfxType.SkyfallStrike:
+                    // Sprint 21.7d: a lightning strike — white-blue discharges; the spire itself stays gold.
                     groundMarks?.Scorch(p, evt.Radius, mainCamera);
-                    EmitExplosionRing(p + Vector3.up * 0.4f, Mathf.Max(1.5f, evt.Radius), MeteorPrimaryColor, FireballSecondaryColor, 6.4f, 0.34f, GroundFxPalette.Gold);
-                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.7f * ComputeWorldSfxScale(p, 0.35f), randomizePitch: true);
+                    EmitExplosionRing(p + Vector3.up * 0.4f, Mathf.Max(1.5f, evt.Radius), SteamWhiteColor, AwakenedCyanColor, 6.4f, 0.34f, GroundFxPalette.Lightning);
+                    EmitBurst(p + Vector3.up * 1.2f, AwakenedCyanColor, 8, 5.2f, 0.16f);
+                    audioManager?.PlaySfx(SfxType.LightningZap, volumeScale: 0.7f * ComputeWorldSfxScale(p, 0.35f), randomizePitch: true);
+                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.4f * ComputeWorldSfxScale(p, 0.35f), randomizePitch: true);
                     cameraController?.Shake(0.16f, 0.1f);
                     break;
                 case AbilityVfxType.GlacialFreeze:

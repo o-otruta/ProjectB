@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: OrbitalSmallSwordCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Orbital Sword
-  description: Summons swords that orbit around you.
+  description: Swords orbit you. They shatter the frozen and take puddle elements.
   nameKey: card.ability.orbital_small_sword_card.name
   descriptionKey: card.ability.orbital_small_sword_card.desc
   icon: {fileID: 21300000, guid: 1332a237a558782408d1a648c266af86, type: 3}

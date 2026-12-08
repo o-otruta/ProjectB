@@ -290,6 +290,10 @@ namespace ProjectB.Abilities
                 pulseTimer = PULSE_DURATION;
                 PushPulseProperty(1f);
             }
+
+            // Sprint 21.7d: water under the aura freezes into ice; fire around the hero is left alone.
+            Surfaces?.FreezeWater(transform.position, EffectiveRadius, ProjectB.Elements.ElementOwner.Hero,
+                GetScaledDamage(currentDamage));
         }
     }
 }

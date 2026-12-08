@@ -12,6 +12,9 @@ namespace ProjectB.Abilities
     /// Throws flasks at the nearest enemies. A landing flask splashes its damage over the puddle radius and leaves a
     /// poison surface (Sprint 21.7c): enemies in it are Poisoned, fire makes it explode, and the hero never takes
     /// damage from it.
+    /// Sprint 21.7d: the same ability throws Tar Flask — <see cref="PoisonFlaskAbilityData.surfaceType"/> picks the
+    /// puddle (tar slows, fire turns it into a wildfire), with a smaller splash, a flask cap and aim at the densest
+    /// enemy groups.
     /// </summary>
     public class PoisonFlaskAbility : ActiveAbility
     {
@@ -25,6 +28,12 @@ namespace ProjectB.Abilities
         private float currentCooldown;
         private float currentPuddleRadius;
         public float EffectivePuddleRadius => ScaleArea(currentPuddleRadius);
+        /// <summary>Landing splash: its own radius (growing with the puddle cards), else the puddle radius.</summary>
+        public float EffectiveSplashRadius => FlaskData != null && FlaskData.splashRadius > 0f
+            ? ScaleArea(FlaskData.splashRadius * currentPuddleRadius / Mathf.Max(0.01f, FlaskData.puddleRadius))
+            : EffectivePuddleRadius;
+        public int CurrentFlaskCount => currentFlaskCount;
+        public SurfaceType PuddleType => FlaskData != null ? FlaskData.surfaceType : SurfaceType.Poison;
         private float currentPuddleDuration;
         private int currentFlaskCount;
         private float currentThrowRange;
@@ -35,6 +44,8 @@ namespace ProjectB.Abilities
 
         private readonly Collider[] hitBuffer = new Collider[128];
         private readonly List<Transform> targetBuffer = new List<Transform>(8);
+        private readonly Vector3[] densityCandidates = new Vector3[64];
+        private readonly Vector3[] landingBuffer = new Vector3[8];
 
         public override void SimulateFrameTick()
         {
@@ -51,7 +62,7 @@ namespace ProjectB.Abilities
                 currentCooldown = FlaskData.baseCooldown;
                 currentPuddleRadius = FlaskData.puddleRadius;
                 currentPuddleDuration = FlaskData.puddleDuration;
-                currentFlaskCount = Mathf.Max(1, FlaskData.flaskCount);
+                currentFlaskCount = CapFlasks(FlaskData.flaskCount);
                 currentThrowRange = FlaskData.throwRange;
             }
 
@@ -116,7 +127,7 @@ namespace ProjectB.Abilities
                     currentDamage += value;
                     break;
                 case ModifierType.Count:
-                    currentFlaskCount = Mathf.Max(1, currentFlaskCount + Mathf.RoundToInt(value));
+                    currentFlaskCount = CapFlasks(currentFlaskCount + Mathf.RoundToInt(value));
                     break;
                 case ModifierType.Area:
                 case ModifierType.Radius:
@@ -140,8 +151,14 @@ namespace ProjectB.Abilities
             }
             else if (tier == 2)
             {
-                currentFlaskCount += 1;
+                currentFlaskCount = CapFlasks(currentFlaskCount + 1);
             }
+        }
+
+        private int CapFlasks(int count)
+        {
+            int cap = FlaskData != null && FlaskData.maxFlaskCount > 0 ? FlaskData.maxFlaskCount : int.MaxValue;
+            return Mathf.Clamp(count, 1, cap);
         }
 
         private void Update()
@@ -159,7 +176,7 @@ namespace ProjectB.Abilities
         {
             if (FlaskData == null || flaskPool == null) return 0;
 
-            int found = FindClosestTargets(currentThrowRange, FlaskData.targetLayer, currentFlaskCount, targetBuffer);
+            int found = FindLandingPoints(currentFlaskCount);
             if (found == 0) return 0;
 
             Vector3 origin = transform.position + Vector3.up * 0.8f;
@@ -167,13 +184,10 @@ namespace ProjectB.Abilities
 
             for (int i = 0; i < currentFlaskCount; i++)
             {
-                Transform target = targetBuffer[i % found];
-                if (target == null) continue;
-
                 PoisonFlaskProjectile flask = flaskPool.Get();
                 if (flask == null) continue;
 
-                Vector3 landingPos = target.position;
+                Vector3 landingPos = landingBuffer[i % found];
                 if (i >= found)
                 {
                     Vector2 jitter = Random.insideUnitCircle * 1.2f;
@@ -184,6 +198,25 @@ namespace ProjectB.Abilities
             }
 
             return currentFlaskCount;
+        }
+
+        // Landing points of one throw: the densest enemy groups (Tar Flask) or the nearest enemies (Poison Flask).
+        private int FindLandingPoints(int wanted)
+        {
+            wanted = Mathf.Clamp(wanted, 1, landingBuffer.Length);
+            if (FlaskData.aimAtDensestGroups)
+            {
+                return DensityTargeting.FindDensestGroups(transform.position, currentThrowRange, FlaskData.clusterRadius,
+                    wanted, FlaskData.targetLayer, hitBuffer, densityCandidates, landingBuffer);
+            }
+
+            int found = FindClosestTargets(currentThrowRange, FlaskData.targetLayer, wanted, targetBuffer);
+            int written = 0;
+            for (int i = 0; i < found; i++)
+            {
+                if (targetBuffer[i] != null) landingBuffer[written++] = targetBuffer[i].position;
+            }
+            return written;
         }
 
         private void OnFlaskLanded(Vector3 position)
@@ -200,12 +233,12 @@ namespace ProjectB.Abilities
             if (FlaskData == null) return 0;
 
             float radius = EffectivePuddleRadius;
-            Splash(position, radius);
+            Splash(position, EffectiveSplashRadius);
             eventBus?.Publish(new AbilitySfxEvent(SfxType.PoisonSplash, 0.65f));
 
             SurfaceSystem surfaces = Surfaces;
             return surfaces != null
-                ? surfaces.Create(SurfaceType.Poison, position, radius, currentPuddleDuration, ElementOwner.Hero,
+                ? surfaces.Create(FlaskData.surfaceType, position, radius, currentPuddleDuration, ElementOwner.Hero,
                     GetScaledDamage(currentDamage), cachedAbilityId)
                 : 0;
         }

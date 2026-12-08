@@ -33,6 +33,9 @@ namespace ProjectB.Abilities
         private string damageSourceId;
         private Element element;
         private int elementSource;
+        private ElementalSystem elemental;
+        private ElementTint tint;
+        private float nextTouchTime;
         private bool isReturned;
         private AbilityVisualScale visualSize;
 
@@ -55,8 +58,12 @@ namespace ProjectB.Abilities
             string damageSourceId = "LaserTurret",
             float visualScale = 1f,
             AbilityVisualConfig visualConfig = null,
-            Element element = Element.Fire)
+            Element element = Element.Fire,
+            ElementalSystem elemental = null,
+            Element defaultElement = Element.Fire)
         {
+            this.elemental = elemental;
+            nextTouchTime = 0f;
             visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
             this.searchRadius = searchRadius;
@@ -96,6 +103,7 @@ namespace ProjectB.Abilities
                 }
             }
             lineRenderer.enabled = false;
+            ApplyElementLook(element, defaultElement, visualConfig);
 
             if (meshAnimator == null)
             {
@@ -146,6 +154,7 @@ namespace ProjectB.Abilities
                 Vector3 origin = firePoint != null ? firePoint.position : (transform.position + Vector3.up * 0.5f);
                 lineRenderer.SetPosition(0, origin);
                 lineRenderer.SetPosition(1, targetPos + Vector3.up * 0.5f);
+                TouchAtBeamEnd(targetPos);
 
                 meshAnimator?.Play();
 
@@ -189,6 +198,35 @@ namespace ProjectB.Abilities
         }
 
         private float accumulatedDamage = 0f;
+
+        /// <summary>Element of the beam: the turret's own (fire) or the puddle it stands on (Sprint 21.7d totem).</summary>
+        public Element BeamElement => element;
+
+        /// <summary>A beam of another element than the default takes its colour; the turret body is tinted to match.</summary>
+        private void ApplyElementLook(Element beamElement, Element defaultElement, AbilityVisualConfig visualConfig)
+        {
+            bool own = beamElement == defaultElement;
+            ElementConfig config = elemental != null ? elemental.ElementConfig : ElementConfig.Default;
+            Color beam = own ? (visualConfig ?? AbilityVisualConfig.Default).turretBeam : config.GetElementColor(beamElement);
+            if (lineRenderer != null)
+            {
+                lineRenderer.startColor = beam;
+                lineRenderer.endColor = beam;
+            }
+            if (own && tint == null) return;
+            tint ??= new ElementTint(gameObject);
+            tint.Show(own ? Element.None : beamElement, config);
+        }
+
+        /// <summary>The end of the beam touches surfaces with its element, at most every <see cref="ReactionConfig.continuousTouchInterval"/>.</summary>
+        private void TouchAtBeamEnd(Vector3 point)
+        {
+            if (elemental == null || element == Element.None || !elemental.HasEnvironment || Time.time < nextTouchTime) return;
+            ReactionConfig rc = elemental.ReactionConfig;
+            nextTouchTime = Time.time + rc.continuousTouchInterval;
+            float potency = runtimeStats != null ? dps * runtimeStats.AbilityDamageMultiplier : dps;
+            elemental.Surfaces.Touch(element, point, rc.projectileTouchRadius, ElementOwner.Hero, potency, potency);
+        }
 
         private void FindTarget()
         {

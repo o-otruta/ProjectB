@@ -381,6 +381,7 @@ namespace ProjectB.Enemies
                 groundFx?.Release(ref chargeHandle);
                 rig?.SetRush(false);
                 rig?.PlayStrike();
+                LeaveFirePuddle(transform.position, bossData != null ? bossData.demonChargePuddleRadius : 0f, "DemonLord_FireCharge");
                 state = DemonLordState.RecoveringCharge;
                 stateTimer = 0.4f;
                 chargeCooldownRemaining = bossData != null ? Mathf.Max(2f, bossData.demonChargeCooldown) : 5.5f;
@@ -524,6 +525,7 @@ namespace ProjectB.Enemies
                 Vector3 zonePos = meteorZonePositions[i];
                 groundFx?.Impact(ref meteorHandles[i]);
                 eventBus?.Publish(new MeteorImpactEvent(zonePos, radius, isEnemy: true));
+                LeaveFirePuddle(zonePos, radius * bossData.demonMeteorPuddleFactor, "DemonLord_Meteor");
 
                 if (!hitHero && target != null && !IsTargetDead())
                 {
@@ -552,6 +554,18 @@ namespace ProjectB.Enemies
             stateTimer = 0.25f;
             meteorCooldownRemaining = Mathf.Max(2.5f, bossData.demonMeteorCooldown);
             return hitHero;
+        }
+
+        /// <summary>
+        /// Sprint 21.7d: an enemy fire puddle after the fire charge or a meteor. It burns the hero and reacts with
+        /// what is under it; the red telegraphs stay as they were. Returns the surface key, 0 when nothing was placed.
+        /// </summary>
+        public int LeaveFirePuddle(Vector3 position, float radius, string sourceId)
+        {
+            if (bossData == null || Elemental == null || radius <= 0f || bossData.demonFirePuddleDuration <= 0f) return 0;
+            float damage = bossData.demonFirePuddleDamage * currentDamageMultiplier;
+            return Elemental.Surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, radius,
+                bossData.demonFirePuddleDuration, ProjectB.Elements.ElementOwner.Enemy, damage, sourceId);
         }
 
         private void HideAllTelegraphs()

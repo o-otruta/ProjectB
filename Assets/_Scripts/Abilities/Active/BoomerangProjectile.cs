@@ -50,6 +50,7 @@ namespace ProjectB.Abilities
             this.onHitEnemyCallback = onHitEnemyCallback;
             this.runStatistics = runStatistics;
             this.sourceId = !string.IsNullOrEmpty(sourceId) ? sourceId : "Boomerang";
+            ResetElementState();
             SetElementContext(this.sourceId, element);
             this.isReturned = false;
             this.spawnTime = Time.time;
@@ -74,6 +75,8 @@ namespace ProjectB.Abilities
             }
 
             transform.Rotate(Vector3.up * 720f * Time.deltaTime);
+            // Sprint 21.7d: the element taken from a puddle stays on the way back too.
+            UpdateImbue();
 
             Vector3 destination = returning ? (returnTarget != null ? returnTarget.position : startPosition) : targetPosition;
             Vector3 toDestination = destination - transform.position;
@@ -118,6 +121,7 @@ namespace ProjectB.Abilities
                     {
                         int finalDamage = RollHitDamage(damage, out bool isCrit);
                         int dealt = DealDamage(damageable, finalDamage, isCrit, transform.position, isAoE: false);
+                        TouchAtImpact(hitCol.transform.position, finalDamage);
                         if (damageable is EnemyBase)
                         {
                             if (dealt > 0) runStatistics?.RecordDamage(sourceId, dealt);

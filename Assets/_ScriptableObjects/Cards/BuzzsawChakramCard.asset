@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: BuzzsawChakramCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: +Buzzsaw Chakram
-  description: Ricocheting disc bouncing between 3 enemies.
+  description: A ricocheting disc that takes the element of puddles on its path.
   nameKey: card.ability.buzzsaw_chakram_card.name
   descriptionKey: card.ability.buzzsaw_chakram_card.desc
   icon: {fileID: 21300000, guid: dcd60445a17fcdd4d99bddd667ca94d1, type: 3}

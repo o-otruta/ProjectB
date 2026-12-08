@@ -3,6 +3,7 @@ using UnityEngine;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 
 namespace ProjectB.Abilities
@@ -144,30 +145,66 @@ namespace ProjectB.Abilities
             if (LightningData == null) return 0;
 
             chainTargets.Clear();
+            LastConductiveJumps = 0;
             LayerMask mask = LightningData.targetLayer;
-
             Transform firstTarget = FindClosestTarget(transform.position, currentSearchRadius, mask, excludeSelected: false, out IDamageable firstDamageable);
             if (firstTarget == null) return 0;
-
             chainTargets.Add(firstTarget);
-            int firstDmg = RollScaledDamage(currentDamage, out bool firstCrit);
-            DealDamage(firstDamageable, firstDmg, firstCrit, isAoE: true);
-
+            // Conductivity is read before the strike: a Wet enemy loses Wet when the strike stuns it.
+            bool lastConductive = IsConductive(firstTarget);
+            StrikeChainTarget(firstTarget, firstDamageable);
             Transform lastTarget = firstTarget;
-            for (int b = 0; b < currentBounceCount; b++)
+            int bounces = currentBounceCount;
+            bool bonusTaken = false;
+            for (int b = 0; b < bounces; b++)
             {
-                Transform nextTarget = FindClosestTarget(lastTarget.position, currentBounceRadius, mask, excludeSelected: true, out IDamageable nextDamageable);
+                float radius = lastConductive
+                    ? currentBounceRadius * LightningData.conductiveRangeMultiplier
+                    : currentBounceRadius;
+                Transform nextTarget = FindClosestTarget(lastTarget.position, radius, mask, excludeSelected: true, out IDamageable nextDamageable);
                 if (nextTarget == null) break;
-
+                if (lastConductive)
+                {
+                    LastConductiveJumps++;
+                    if (!bonusTaken)
+                    {
+                        bonusTaken = true;
+                        bounces += Mathf.Max(0, LightningData.conductiveExtraTargets);
+                    }
+                }
                 chainTargets.Add(nextTarget);
-                int bounceDmg = RollScaledDamage(currentDamage, out bool bounceCrit);
-                DealDamage(nextDamageable, bounceDmg, bounceCrit, isAoE: true);
+                lastConductive = IsConductive(nextTarget);
+                StrikeChainTarget(nextTarget, nextDamageable);
                 lastTarget = nextTarget;
             }
 
             DrawBoltVisual();
             eventBus?.Publish(new AbilitySfxEvent(SfxType.LightningZap, 0.62f));
             return chainTargets.Count;
+        }
+
+        /// <summary>Jumps of the last cast that started from a Wet enemy or from water (tests).</summary>
+        public int LastConductiveJumps { get; private set; }
+
+        private void StrikeChainTarget(Transform target, IDamageable damageable)
+        {
+            int damage = RollScaledDamage(currentDamage, out bool isCrit);
+            Vector3 point = target.position;
+            DealDamage(damageable, damage, isCrit, isAoE: true);
+            // Sprint 21.7d: the strike electrifies water and steam under the enemy.
+            if (elemental != null && elemental.HasEnvironment)
+            {
+                elemental.Surfaces.Touch(Element, point, LightningData.surfaceTouchRadius, ElementOwner.Hero, damage, damage);
+            }
+        }
+
+        /// <summary>Sprint 21.7d: lightning jumps further from a Wet enemy or one standing in water or steam.</summary>
+        private bool IsConductive(Transform target)
+        {
+            if (target == null) return false;
+            if (target.TryGetComponent(out EnemyBase enemy) && enemy.HasStatus(StatusFlags.Wet)) return true;
+            Element under = ElementImbue.ElementAt(elemental, target.position);
+            return under == Element.Water || under == Element.Lightning;
         }
 
         private Transform FindClosestTarget(

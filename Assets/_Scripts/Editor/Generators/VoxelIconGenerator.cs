@@ -532,6 +532,8 @@ namespace ProjectB.EditorScripts
                 "ShadowDecoy" => "shadow_decoy",
                 "VampiricFang" => "vampiric_fang",
                 "AreaTome" => "area_tome",
+                "RainCloud" => "rain_cloud",
+                "TarFlask" => "tar_flask",
                 _ => "fallback_star"
             };
         }
@@ -1356,6 +1358,46 @@ namespace ProjectB.EditorScripts
                     "...KEEWWEEFFK...",
                     "...KEEEEEEFFK...",
                     "....KFFFFFFK....",
+                    ".....KKKKKK.....",
+                    "................",
+                    "................",
+                    "................"
+                },
+                // Sprint 21.7d: Rain Cloud — a storm cloud with slanted rain.
+                ["rain_cloud"] = new[]
+                {
+                    "................",
+                    "................",
+                    "......KKKK......",
+                    ".....KWWSSKKK...",
+                    "...KKKWSSSSSSK..",
+                    "..KSSWSSSSSSSDK.",
+                    ".KSSSSSSSSSSDDK.",
+                    ".KDSSSSSSSSDDDK.",
+                    "..KDDDDDDDDDDK..",
+                    "...KKKKKKKKKK...",
+                    "....I...I...I...",
+                    "...J...J...J....",
+                    "......I...I.....",
+                    ".....J...J......",
+                    "................",
+                    "................"
+                },
+                // Sprint 21.7d: Tar Flask — the flask of Poison Flask filled with near-black tar and an amber glint.
+                ["tar_flask"] = new[]
+                {
+                    "................",
+                    "................",
+                    ".....KKKKKK.....",
+                    ".....KBBBBK.....",
+                    "......KSSK......",
+                    "......KWWK......",
+                    ".....KKNNK......",
+                    "....KNNNNNKK....",
+                    "...KNNONNNNAK...",
+                    "...KNNOONNAAK...",
+                    "...KNNNNNNAAK...",
+                    "....KAAAAAAK....",
                     ".....KKKKKK.....",
                     "................",
                     "................",

@@ -27,6 +27,9 @@ namespace ProjectB.Enemies
 
         public void SetElementalSystem(ElementalSystem system) => elemental = system;
 
+        /// <summary>The run's element system (21.7d: enemy attacks leave or touch surfaces). Null outside a run.</summary>
+        protected ElementalSystem Elemental => elemental;
+
         protected ElementConfig ElementCfg => elemental != null ? elemental.ElementConfig : ElementConfig.Default;
         protected ReactionConfig ReactionCfg => elemental != null ? elemental.ReactionConfig : ReactionConfig.Default;
 

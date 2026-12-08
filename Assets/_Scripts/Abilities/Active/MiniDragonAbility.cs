@@ -4,9 +4,14 @@ using UnityEngine;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
+    /// <summary>
+    /// Mini Dragon: dragons follow the hero and breathe fire cones. Sprint 21.7d: flame hits touch the surfaces
+    /// under the enemy with fire and now and then leave a small fire puddle there.
+    /// </summary>
     public class MiniDragonAbility : ActiveAbility
     {
         private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.3f);
@@ -25,6 +30,8 @@ namespace ProjectB.Abilities
 
         private Transform dragonContainer;
         private IObjectPool<DragonFlameProjectile> flamePool;
+        private Action<Vector3, float> flameHitHandler;
+        private float nextBurnPuddleTime;
 
         public int ActiveDragonCount => followers.Count;
 
@@ -40,6 +47,8 @@ namespace ProjectB.Abilities
                 currentDragonCount = Mathf.Max(1, DragonData.dragonCount);
             }
 
+            flameHitHandler = (position, share) => HandleFlameHit(position, share);
+            nextBurnPuddleTime = 0f;
             dragonContainer = new GameObject($"Dragons_{Data.id}").transform;
             dragonContainer.SetParent(null);
 
@@ -251,7 +260,7 @@ namespace ProjectB.Abilities
                     runtimeStats,
                     flamePool,
                     pierce,
-                    null,
+                    flameHitHandler,
                     runStatistics,
                     cachedAbilityId,
                     flameScale * VisualConfig.dragonFlameSize,
@@ -259,6 +268,28 @@ namespace ProjectB.Abilities
             }
 
             return totalFired;
+        }
+
+        /// <summary>
+        /// A flame hit at <paramref name="position"/>: fire touches the surfaces there (explodes poison, lights tar,
+        /// boils water into steam) and, at most every <see cref="MiniDragonAbilityData.burnPuddleInterval"/>, a
+        /// small fire puddle is left under the enemy. Returns true when a puddle was placed.
+        /// </summary>
+        public bool HandleFlameHit(Vector3 position, float hitShare)
+        {
+            var d = DragonData;
+            SurfaceSystem surfaces = Surfaces;
+            if (d == null || surfaces == null || Element == Element.None) return false;
+
+            float potency = GetScaledDamage(currentDamage);
+            bool spent = surfaces.Touch(Element, position, elemental.ReactionConfig.projectileTouchRadius, ElementOwner.Hero,
+                potency, potency);
+            if (spent || Element != Element.Fire || d.burnPuddleRadius <= 0f || d.burnPuddleDuration <= 0f) return false;
+            if (Time.time < nextBurnPuddleTime) return false;
+
+            nextBurnPuddleTime = Time.time + d.burnPuddleInterval;
+            return surfaces.Create(SurfaceType.Fire, position, ScaleArea(d.burnPuddleRadius), d.burnPuddleDuration,
+                ElementOwner.Hero, potency, cachedAbilityId) != 0;
         }
 
         private Transform FindClosestTarget(Vector3 origin, float radius, LayerMask layer)

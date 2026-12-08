@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -158,6 +159,7 @@ namespace ProjectB.Abilities
                 ChakramDisc disc = discPool.Get();
                 if (disc == null) continue;
                 disc.Launch(this, discPool, origin, targetBuffer[i % found], damage, currentSpeed, currentRicochets, VisualScaleMultiplier);
+                disc.AttachElements(elemental);
             }
 
             eventBus?.Publish(new AbilitySfxEvent(ProjectB.Data.SfxType.ArrowWhoosh, 0.4f));
@@ -180,7 +182,9 @@ namespace ProjectB.Abilities
                 dmg = Mathf.Max(1, Mathf.RoundToInt(disc.Damage));
             }
 
-            DealDamage(victim, dmg, isCrit, null, isAoE: false, sourcePosition: hitPosition - disc.transform.forward);
+            DealDamage(victim, dmg, isCrit, null, isAoE: false, sourcePosition: hitPosition - disc.transform.forward,
+                element: disc.Element);
+            ElementImbue.TouchAtImpact(elemental, disc.Element, hitPosition, dmg);
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.ChakramRicochet, hitPosition, 0.6f));
             return isCrit;
         }

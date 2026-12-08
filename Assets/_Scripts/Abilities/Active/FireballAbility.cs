@@ -87,6 +87,8 @@ namespace ProjectB.Abilities
                     cachedAbilityId,
                     VisualScaleMultiplier,
                     Element);
+                p.AttachElements(elemental);
+                p.ConfigurePuddle(ScaleArea(ProjectileData.firePuddleRadius), ProjectileData.firePuddleDuration);
             }
         }
     }

@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: BlackHoleCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Black Hole
-  description: Pulls enemies inward and deals periodic damage.
+  description: Pulls enemies and clouds inward; shatters the frozen.
   nameKey: card.ability.black_hole_card.name
   descriptionKey: card.ability.black_hole_card.desc
   icon: {fileID: 21300000, guid: 3d86cb956a5d30d4c92255c330087ec6, type: 3}

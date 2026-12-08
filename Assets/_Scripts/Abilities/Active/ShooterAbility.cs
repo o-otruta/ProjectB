@@ -62,6 +62,7 @@ namespace ProjectB.Abilities
                 
                 p.Initialize(GetScaledDamage(currentDamage), currentSpeed, chosenTarget, ProjectileData.targetLayer, projectilePool, runtimeStats);
                 p.ConfigureCombatContext(runStatistics, cachedAbilityId, VisualScaleMultiplier * VisualConfig.shooterBoltSize, Element);
+                p.AttachElements(elemental);
             }
         }
     }

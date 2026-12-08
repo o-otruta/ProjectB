@@ -2,13 +2,16 @@ using UnityEngine;
 using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 
 namespace ProjectB.Abilities
 {
     /// <summary>
-    /// Glacial Shatter (Rare): an expanding frost wave damages and freezes enemies; shortly after,
-    /// every enemy that is still frozen shatters for bonus damage and sprays shrapnel onto neighbours.
+    /// Glacial Shatter (Rare, frost): an expanding wave counts as double frost and freezes normal enemies at once
+    /// (elites are only chilled, bosses stagger). It turns fire into steam, freezes water and leaves ice under the
+    /// hero. A moment later a second wave of shards strikes every enemy that is still frozen with a physical hit:
+    /// the general Shatter reaction (Sprint 21.7d) — the ability shows the reaction on its own.
     /// </summary>
     public class GlacialShatterAbility : ActiveAbility
     {
@@ -23,7 +26,6 @@ namespace ProjectB.Abilities
         private GlacialShatterAbilityData GlacialData => Data as GlacialShatterAbilityData;
 
         private readonly Collider[] hitBuffer = new Collider[128];
-        private readonly Collider[] shrapnelBuffer = new Collider[32];
         private readonly EnemyBase[] frozenTargets = new EnemyBase[MAX_TRACKED];
         private int frozenCount;
         private float shatterTimer = -1f;
@@ -31,14 +33,14 @@ namespace ProjectB.Abilities
         private float currentDamage;
         private float currentCooldown;
         private float currentRadius;
-        private float currentFreezeDuration;
+        private float currentIceDuration;
 
         private int waveHandle;
 
         public int FrozenTrackedCount => frozenCount;
         public bool HasPendingShatter => shatterTimer >= 0f;
         public float EffectiveRadius => ScaleArea(currentRadius);
-        public float CurrentFreezeDuration => currentFreezeDuration;
+        public float CurrentIceDuration => currentIceDuration;
 
         public override void Initialize(AbilityData data)
         {
@@ -49,8 +51,7 @@ namespace ProjectB.Abilities
                 currentDamage = d.baseDamage;
                 currentCooldown = d.baseCooldown;
                 currentRadius = d.waveRadius;
-                currentFreezeDuration = d.freezeDuration;
-
+                currentIceDuration = d.iceDuration;
             }
         }
 
@@ -64,7 +65,7 @@ namespace ProjectB.Abilities
                 case ModifierType.Cooldown: currentCooldown = Mathf.Max(1.0f, currentCooldown - value); break;
                 case ModifierType.Radius:
                 case ModifierType.Area: currentRadius += value; break;
-                case ModifierType.Duration: currentFreezeDuration += value; break;
+                case ModifierType.Duration: currentIceDuration += value; break;
             }
         }
 
@@ -73,7 +74,7 @@ namespace ProjectB.Abilities
             if (tier == 1) currentRadius *= 1.2f;
             else if (tier == 2)
             {
-                currentFreezeDuration *= 1.25f;
+                currentIceDuration *= 1.25f;
                 currentCooldown = Mathf.Max(1.0f, currentCooldown * 0.85f);
             }
         }
@@ -103,28 +104,28 @@ namespace ProjectB.Abilities
             if (d == null) return 0;
 
             float radius = EffectiveRadius;
-            int found = Physics.OverlapSphereNonAlloc(transform.position, radius, hitBuffer, d.targetLayer);
+            Vector3 center = transform.position;
+            int found = Physics.OverlapSphereNonAlloc(center, radius, hitBuffer, d.targetLayer);
             frozenCount = 0;
-
             for (int i = 0; i < found; i++)
             {
                 Collider col = hitBuffer[i];
                 if (col == null || !col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
 
                 int dmg = RollScaledDamage(currentDamage, out bool isCrit);
-                DealDamage(damageable, dmg, isCrit, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
+                // Double frost: freezes at once, without the usual second frost from another ability.
+                DealDamage(damageable, dmg, isCrit, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale,
+                    traits: HitTraits.DoubleFrost);
 
-                if (col.TryGetComponent<EnemyBase>(out var enemy) && !enemy.IsDead)
+                if (col.TryGetComponent<EnemyBase>(out var enemy) && !enemy.IsDead && enemy.IsFrozen &&
+                    frozenCount < MAX_TRACKED)
                 {
-                    enemy.ApplyFreeze(currentFreezeDuration, d.frozenSlowFactor);
-                    if (frozenCount < MAX_TRACKED)
-                    {
-                        frozenTargets[frozenCount++] = enemy;
-                    }
+                    frozenTargets[frozenCount++] = enemy;
                 }
             }
 
-            shatterTimer = frozenCount > 0 ? currentFreezeDuration * d.shatterAtFraction : -1f;
+            LeaveIce(center, radius);
+            shatterTimer = frozenCount > 0 ? d.shatterDelay : -1f;
 
             groundFx?.Release(ref waveHandle);
             waveHandle = groundFx?.SpawnWave(transform.position, radius, GroundFxPalette.Ice,
@@ -144,7 +145,28 @@ namespace ProjectB.Abilities
             }
         }
 
-        /// <summary>Shatters every tracked enemy that is still frozen. Returns enemies shattered.</summary>
+        /// <summary>
+        /// Sprint 21.7d: the wave touches every surface in its radius with frost (fire → steam, water → ice), then
+        /// leaves ice under the hero. Fire under the hero puts that ice out instead.
+        /// </summary>
+        private void LeaveIce(Vector3 center, float radius)
+        {
+            var d = GlacialData;
+            SurfaceSystem surfaces = Surfaces;
+            if (surfaces == null || d == null) return;
+            float potency = GetScaledDamage(currentDamage);
+            surfaces.Touch(Element.Frost, center, radius, ElementOwner.Hero, potency, potency);
+            float iceRadius = radius * d.iceRadiusFactor;
+            if (iceRadius > 0f && currentIceDuration > 0f)
+            {
+                surfaces.Create(SurfaceType.Ice, center, iceRadius, currentIceDuration, ElementOwner.Hero, potency, cachedAbilityId);
+            }
+        }
+
+        /// <summary>
+        /// The second wave: a physical hit on every tracked enemy that is still frozen — the general Shatter reaction
+        /// breaks the ice, multiplies the hit and throws ice shards at neighbours. Returns enemies shattered.
+        /// </summary>
         public int ShatterFrozen()
         {
             var d = GlacialData;
@@ -160,39 +182,19 @@ namespace ProjectB.Abilities
                 if (enemy == null || enemy.IsDead || !enemy.IsFrozen) continue;
 
                 Vector3 pos = enemy.transform.position;
-                int dmg = RollScaledDamage(currentDamage * d.shatterDamageMultiplier, out bool isCrit);
-                DealDamage(enemy, dmg, isCrit, isAoE: true, sourcePosition: pos, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
-                enemy.ClearFreeze();
+                int dmg = RollScaledDamage(currentDamage, out bool isCrit);
+                DealDamage(enemy, dmg, isCrit, isAoE: true, sourcePosition: pos,
+                    knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale, element: Element.None);
                 shattered++;
-
-                SprayShrapnel(pos, enemy, currentDamage * d.shrapnelDamageFactor, d.shrapnelRadius, d.targetLayer, null);
 
                 if (vfxBudget-- > 0)
                 {
-                    eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.GlacialShatter, pos, d.shrapnelRadius));
+                    eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.GlacialShatter, pos, 1.8f));
                 }
             }
 
             frozenCount = 0;
             return shattered;
-        }
-
-        private int SprayShrapnel(Vector3 center, EnemyBase origin, float rawDamage, float radius, LayerMask layer, string sourceId)
-        {
-            if (rawDamage <= 0f) return 0;
-            int hits = Physics.OverlapSphereNonAlloc(center, ScaleArea(radius), shrapnelBuffer, layer);
-            int count = 0;
-            for (int i = 0; i < hits; i++)
-            {
-                Collider col = shrapnelBuffer[i];
-                if (col == null || !col.TryGetComponent<IDamageable>(out var dmgTarget) || dmgTarget.IsDead) continue;
-                if (origin != null && ReferenceEquals(dmgTarget, origin)) continue;
-
-                int dmg = RollScaledDamage(rawDamage, out bool isCrit);
-                DealDamage(dmgTarget, dmg, isCrit, sourceId, isAoE: true, sourcePosition: center, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
-                count++;
-            }
-            return count;
         }
     }
 }

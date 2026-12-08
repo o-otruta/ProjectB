@@ -14,7 +14,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.FireballAbilityData
   id: Fireball
   abilityName: Fireball
-  description: Launches explosive fireballs that deal area damage.
+  description: Launches fireballs that explode and leave a small fire puddle. Fire
+    ignites enemies, explodes poison, lights tar and boils water into steam.
   nameKey: ability.fireball.name
   descriptionKey: ability.fireball.desc
   icon: {fileID: 21300000, guid: 4656414fcff5301478327796754f194c, type: 3}
@@ -33,3 +34,5 @@ MonoBehaviour:
   projectileSpeed: 8
   searchRadius: 12
   explosionRadius: 3
+  firePuddleRadius: 1.2
+  firePuddleDuration: 2.5

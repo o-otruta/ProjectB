@@ -18,6 +18,8 @@ namespace ProjectB.Combat
         private HeroRuntimeStats runtimeStats;
         private HeroHealth ownerHealth;
         private RunStatistics runStatistics;
+        /// <summary>Sprint 21.7d: hero projectiles take the element of puddles they fly through.</summary>
+        private readonly ProjectB.Elements.ElementalSystem elemental;
 
         private IObjectPool<Projectile> projectilePool;
         private IObjectPool<MeleeSweepVfx> meleeVfxPool;
@@ -86,8 +88,10 @@ namespace ProjectB.Combat
             HeroRuntimeStats runtimeStats = null,
             HeroHealth ownerHealth = null,
             RunStatistics runStatistics = null,
-            Transform facingTransform = null)
+            Transform facingTransform = null,
+            ProjectB.Elements.ElementalSystem elemental = null)
         {
+            this.elemental = elemental;
             this.weaponData = data;
             this.enemyLayer = enemyLayer;
             this.ownerTransform = ownerTransform;
@@ -403,7 +407,7 @@ namespace ProjectB.Combat
 
                 p.transform.position = origin + offset;
                 Transform chosen = volleyTargets[i % targetCount];
-                p.Initialize(weaponData, chosen, projectilePool, damageMultiplier, enemyLayer, runtimeStats, ownerHealth, runStatistics);
+                p.Initialize(weaponData, chosen, projectilePool, damageMultiplier, enemyLayer, runtimeStats, ownerHealth, runStatistics, elemental);
                 fired++;
             }
 

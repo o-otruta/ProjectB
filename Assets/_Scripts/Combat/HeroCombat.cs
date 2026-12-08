@@ -21,6 +21,7 @@ namespace ProjectB.Combat
         private SelectedHeroService selectedHeroService;
         private RunStatistics runStatistics;
         private RunLaunchContext launchContext;
+        private ProjectB.Elements.ElementalSystem elemental;
 
         [Inject]
         public void Construct(
@@ -28,13 +29,15 @@ namespace ProjectB.Combat
             HeroRuntimeStats runtimeStats,
             SelectedHeroService selectedHeroService = null,
             RunStatistics runStatistics = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            ProjectB.Elements.ElementalSystem elemental = null)
         {
             hp = heroHealth;
             this.runtimeStats = runtimeStats;
             this.selectedHeroService = selectedHeroService;
             this.runStatistics = runStatistics;
             this.launchContext = launchContext;
+            this.elemental = elemental;
         }
 
         private void Start()
@@ -132,7 +135,7 @@ namespace ProjectB.Combat
             {
                 facingTransform = movement.VisualModel;
             }
-            var controller = new WeaponController(data, enemyLayer, transform, firePoint, projectilesRoot, HeroDamageMultiplier, runtimeStats, hp, runStatistics, facingTransform);
+            var controller = new WeaponController(data, enemyLayer, transform, firePoint, projectilesRoot, HeroDamageMultiplier, runtimeStats, hp, runStatistics, facingTransform, elemental);
             controller.ExtraProjectiles = ExtraProjectiles;
             controller.FireRateMultiplier = WeaponFireRateMultiplier;
             controller.RadiusMultiplier = WeaponRadiusMultiplier;

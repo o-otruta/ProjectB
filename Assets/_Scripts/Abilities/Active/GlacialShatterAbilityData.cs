@@ -7,13 +7,14 @@ namespace ProjectB.Abilities
     {
         [Header("Glacial Shatter Specs")]
         [Min(0.5f)] public float waveRadius = 5f;
-        [Min(0.1f)] public float freezeDuration = 1.4f;
-        [Range(0.01f, 1f)] public float frozenSlowFactor = 0.05f;
-        [Tooltip("Delay after the freeze wave when still-frozen enemies shatter (fraction of freeze duration)")]
-        [Range(0.2f, 1f)] public float shatterAtFraction = 0.85f;
-        [Min(0f)] public float shatterDamageMultiplier = 1.5f;
-        [Min(0.2f)] public float shrapnelRadius = 1.8f;
-        [Range(0f, 2f)] public float shrapnelDamageFactor = 0.5f;
+        [Tooltip("Sprint 21.7d: the second wave of shards strikes frozen enemies this long after the frost wave; it is " +
+                 "a physical hit, so the general Shatter reaction breaks them (damage × ReactionConfig.shatterMultiplier, " +
+                 "ice shards on neighbours)")]
+        [Min(0.1f)] public float shatterDelay = 0.8f;
+        [Tooltip("Ice left under the hero: radius as a share of the wave radius")]
+        [Range(0f, 1f)] public float iceRadiusFactor = 0.6f;
+        [Tooltip("How long that ice stays")]
+        [Min(0f)] public float iceDuration = 3f;
 
         public override AbilityBase CreateAbility(Transform parent)
         {

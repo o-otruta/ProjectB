@@ -150,21 +150,72 @@ namespace ProjectB.Elements
             return written;
         }
 
-        /// <summary>Element of the newest cloud around the point (projectile imbue, 21.7d).</summary>
+        /// <summary>Element of the newest cloud around the point.</summary>
         public bool TryGetElementAt(Vector3 point, out Element element)
         {
-            element = Element.None;
-            if (ActiveCount == 0) return false;
-            Vector2 p = SurfaceSystem.ToXZ(point);
+            bool found = TryGetNewestAt(point, out CloudType type);
+            element = found ? SurfaceRules.ElementOf(type) : Element.None;
+            return found;
+        }
+
+        /// <summary>The newest cloud around the point (projectile imbue, totems, 21.7d).</summary>
+        public bool TryGetNewestAt(Vector3 point, out CloudType type)
+        {
+            int slot = NewestSlotAt(SurfaceSystem.ToXZ(point));
+            type = slot >= 0 ? clouds[slot].Type : CloudType.None;
+            return slot >= 0;
+        }
+
+        /// <summary>Elemental Vortex (21.7d): a tornado draws in the newest cloud around it and returns its type.</summary>
+        public CloudType AbsorbAt(Vector3 point, out float radius)
+        {
+            int slot = NewestSlotAt(SurfaceSystem.ToXZ(point));
+            radius = slot >= 0 ? clouds[slot].Radius : 0f;
+            if (slot < 0) return CloudType.None;
+            CloudType type = clouds[slot].Type;
+            Remove(slot);
+            return type;
+        }
+
+        /// <summary>
+        /// Black Hole (21.7d): clouds whose edge is inside <paramref name="radius"/> drift towards the centre by up to
+        /// <paramref name="step"/> metres. Returns how many moved.
+        /// </summary>
+        public int Pull(Vector3 center, float radius, float step)
+        {
+            if (disposed || ActiveCount == 0 || step <= 0f) return 0;
+            Vector2 target = SurfaceSystem.ToXZ(center);
+            int moved = 0;
+            for (int slot = 0; slot < clouds.Length; slot++)
+            {
+                ref Cloud c = ref clouds[slot];
+                if (!c.Active) continue;
+                Vector2 toCenter = target - c.Center;
+                float distance = toCenter.magnitude;
+                if (distance < 0.05f || distance - c.Radius > radius) continue;
+                c.Center += toCenter * (Mathf.Min(step, distance) / distance);
+                if (groundFx != null && c.GroundFx != 0)
+                {
+                    groundFx.Update(c.GroundFx, new Vector3(c.Center.x, 0f, c.Center.y), c.Radius);
+                }
+                moved++;
+            }
+            return moved;
+        }
+
+        private int NewestSlotAt(Vector2 p)
+        {
+            if (ActiveCount == 0) return -1;
+            int best = -1;
             float youngest = float.MaxValue;
             for (int slot = 0; slot < clouds.Length; slot++)
             {
                 ref Cloud c = ref clouds[slot];
                 if (!c.Active || c.Age >= youngest || !SurfaceRules.Contains(c.Center, c.Radius, p)) continue;
                 youngest = c.Age;
-                element = SurfaceRules.ElementOf(c.Type);
+                best = slot;
             }
-            return element != Element.None;
+            return best;
         }
 
         public int CountOf(CloudType type)

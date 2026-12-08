@@ -14,12 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.ShooterAbilityData
   id: Shooter
   abilityName: Shooter
-  description: Periodically fires homing projectiles at nearby enemies.
+  description: 'Fires homing shots at nearby enemies. Physical: shatters the frozen.
+    Shots take the element of puddles and clouds on their way.'
   nameKey: ability.shooter.name
   descriptionKey: ability.shooter.desc
   icon: {fileID: 21300000, guid: bdacd3cc4d09fdf43a1c524d4868db62, type: 3}
   type: 0
   rarity: 0
+  element: 0
   unlockedByDefault: 1
   baseDamage: 12
   baseCooldown: 1

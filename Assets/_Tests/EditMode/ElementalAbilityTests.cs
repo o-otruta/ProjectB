@@ -1,0 +1,525 @@
+using System;
+using System.Collections.Generic;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using ProjectB.Abilities;
+using ProjectB.Core;
+using ProjectB.Core.Events;
+using ProjectB.Data.Enemies;
+using ProjectB.Elements;
+using ProjectB.Enemies;
+using ProjectB.Player;
+using Object = UnityEngine.Object;
+
+namespace ProjectB.Tests.EditMode
+{
+    /// <summary>
+    /// Sprint 21.7d: abilities in the element system (brief "Способности"): the element of every active, imbued
+    /// projectiles, totems on puddles, the Elemental Vortex, the two new abilities and their puddles, Glacial Shatter
+    /// showing Shatter by itself, ice slips, Skyfall electrifying water, Mini Dragon fire puddles.
+    /// </summary>
+    public class ElementalAbilityTests
+    {
+        private const string ABILITIES = "Assets/_ScriptableObjects/Abilities/";
+
+        private ElementConfig cfg;
+        private ReactionConfig rc;
+        private readonly List<Object> created = new List<Object>();
+        private readonly List<IDisposable> disposables = new List<IDisposable>();
+        private readonly HashSet<GameObject> preExistingRoots = new HashSet<GameObject>();
+
+        [SetUp]
+        public void SetUp()
+        {
+            // Field defaults, not the tuned Resources assets.
+            cfg = Track(ScriptableObject.CreateInstance<ElementConfig>());
+            rc = Track(ScriptableObject.CreateInstance<ReactionConfig>());
+            rc.iceSlipChance = 0f;
+            rc.enemyPollFrames = 1;
+
+            preExistingRoots.Clear();
+            Scene active = SceneManager.GetActiveScene();
+            if (active.IsValid() && active.isLoaded)
+            {
+                foreach (GameObject root in active.GetRootGameObjects()) preExistingRoots.Add(root);
+            }
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int i = disposables.Count - 1; i >= 0; i--) disposables[i]?.Dispose();
+            disposables.Clear();
+            for (int i = created.Count - 1; i >= 0; i--)
+            {
+                if (created[i] != null) Object.DestroyImmediate(created[i]);
+            }
+            created.Clear();
+
+            // Ability pools (clouds, turrets, decoys, tornadoes) live in their own scene roots.
+            Scene active = SceneManager.GetActiveScene();
+            if (active.IsValid() && active.isLoaded)
+            {
+                foreach (GameObject root in active.GetRootGameObjects())
+                {
+                    if (root != null && !preExistingRoots.Contains(root)) Object.DestroyImmediate(root);
+                }
+            }
+            Physics.SyncTransforms();
+        }
+
+        // ---------------------------------------------------------------- elements of the abilities
+
+        [Test]
+        public void EveryActive_HasTheElementOfTheBriefTable()
+        {
+            var expected = new Dictionary<string, Element>
+            {
+                { "orbital_small_sword", Element.None },
+                { "Shooter", Element.None },
+                { "GuardianShield", Element.None },
+                { "Boomerang", Element.None },
+                { "BuzzsawChakram", Element.None },
+                { "Fireball", Element.Fire },
+                { "IceAura", Element.Frost },
+                { "ChainLightning", Element.Lightning },
+                { "PoisonAlchemist", Element.Poison },
+                { "GlacialShatter", Element.Frost },
+                { "LaserTurret", Element.Fire },
+                { "MiniDragon", Element.Fire },
+                { "VoxelTornado", Element.None },
+                { "SkyfallSpire", Element.Lightning },
+                { "ShadowDecoy", Element.None },
+                { "BlackHole", Element.None },
+                { "EarthquakeSlam", Element.None },
+                { "RainCloud", Element.Water },
+                { "TarFlask", Element.Tar },
+            };
+
+            var catalog = LoadAsset<AbilityCatalog>(ABILITIES + "AbilityCatalog.asset");
+            var seen = new HashSet<string>();
+            foreach (AbilityData data in catalog.abilities)
+            {
+                Assert.IsNotNull(data, "Empty catalog entry");
+                if (data.type != AbilityType.Active)
+                {
+                    Assert.AreEqual(Element.None, data.element, $"{data.id}: passives carry no element");
+                    continue;
+                }
+                Assert.IsTrue(expected.TryGetValue(data.id, out Element element), $"Active {data.id} is not in the brief table");
+                Assert.AreEqual(element, data.element, data.id);
+                Assert.IsTrue(seen.Add(data.id), $"{data.id} twice in the catalog");
+            }
+            Assert.AreEqual(expected.Count, seen.Count, "Every active of the table is in the catalog");
+        }
+
+        [Test]
+        public void NewAbilities_AreCommon_UnlockedFromTheStart_WithIconsAndCards()
+        {
+            foreach (string id in new[] { "RainCloud", "TarFlask" })
+            {
+                var data = LoadAsset<AbilityData>($"{ABILITIES}{id}Data.asset");
+                Assert.AreEqual(id, data.id);
+                Assert.AreEqual(AbilityType.Active, data.type);
+                Assert.AreEqual(ProjectB.LevelUp.CardRarity.Common, data.rarity, id);
+                Assert.IsTrue(data.unlockedByDefault, $"{id} is open from the first run");
+                Assert.IsNotNull(data.icon, $"{id} icon");
+                Assert.IsFalse(string.IsNullOrEmpty(data.nameKey), $"{id} name key");
+            }
+
+            var cards = Resources.Load<ProjectB.LevelUp.CardCatalog>("CardCatalog");
+            Assert.IsNotNull(cards, "CardCatalog");
+            int rain = 0, tar = 0;
+            foreach (ProjectB.LevelUp.CardData card in cards.cards)
+            {
+                if (card == null) continue;
+                if (card.name.StartsWith("RainCloud", StringComparison.Ordinal)) rain++;
+                if (card.name.StartsWith("TarFlask", StringComparison.Ordinal)) tar++;
+            }
+            Assert.AreEqual(5, rain, "Rain Cloud: the ability card, the three modifiers of the brief and unlimited damage");
+            Assert.AreEqual(4, tar, "Tar Flask: the ability card and three modifiers");
+        }
+
+        // ---------------------------------------------------------------- imbue
+
+        [Test]
+        public void PhysicalProjectile_TakesThePuddleElement_AndKeepsAnElementItWouldReactWith()
+        {
+            ElementalSystem system = NewSystem();
+            system.Surfaces.Create(SurfaceType.Fire, X(0f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Poison, X(10f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(20f), 1.5f, 10f, ElementOwner.Hero, 5f);
+
+            AbilityProjectile arrow = NewProjectile(system, Element.None);
+            Assert.AreEqual(Element.None, arrow.CurrentElement);
+
+            arrow.transform.position = X(0f);
+            arrow.UpdateImbue();
+            Assert.AreEqual(Element.Fire, arrow.CurrentElement, "Through fire: a fire arrow");
+
+            arrow.transform.position = X(10f);
+            arrow.UpdateImbue();
+            Assert.AreEqual(Element.Fire, arrow.CurrentElement,
+                "Fire crossing poison stays fire and explodes the poison where it lands");
+
+            AbilityProjectile shot = NewProjectile(system, Element.None);
+            shot.transform.position = X(20f);
+            shot.UpdateImbue();
+            Assert.AreEqual(Element.Water, shot.CurrentElement);
+
+            AbilityProjectile fireball = NewProjectile(system, Element.Fire);
+            fireball.transform.position = X(20f);
+            fireball.UpdateImbue();
+            Assert.AreEqual(Element.Fire, fireball.CurrentElement, "An elemental projectile is never imbued");
+        }
+
+        [Test]
+        public void ImbueLookUp_ReadsTheNewestPuddle_ThenClouds()
+        {
+            ElementalSystem system = NewSystem();
+            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero, 5f);
+            Assert.AreEqual(1, system.Clouds.CountOf(CloudType.Steam), "Fire boiled the water into steam");
+            Assert.AreEqual(Element.Water, ElementImbue.ElementAt(system, X(0f)), "Steam imbues water");
+
+            system.Surfaces.Create(SurfaceType.Tar, X(0.5f), 1f, 10f, ElementOwner.Hero, 5f);
+            Assert.AreEqual(Element.Tar, ElementImbue.ElementAt(system, X(0.5f)), "A puddle wins over a cloud");
+            Assert.AreEqual(Element.None, ElementImbue.ElementAt(system, X(30f)));
+        }
+
+        // ---------------------------------------------------------------- totems
+
+        [Test]
+        public void LaserTurret_StepsOntoANearPuddle_AndItsBeamTakesThePuddleElement()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "LaserTurretData.asset")));
+            var turret = hero.GetActiveAbility<LaserTurretAbility>();
+
+            Assert.AreEqual(X(-2f), turret.TotemSpot(X(-2f)), "No puddle near: the usual spot");
+
+            system.Surfaces.Create(SurfaceType.Water, X(3f), 2f, 10f, ElementOwner.Hero, 5f);
+            Vector3 spot = turret.TotemSpot(X(-1f));
+            Assert.LessOrEqual(Vector3.Distance(spot, X(3f)), 1f + 1e-3f, "Steps into the puddle, half its radius in");
+
+            LaserTurret onPuddle = turret.SpawnTurretAt(spot);
+            Assert.IsNotNull(onPuddle);
+            Assert.AreEqual(Element.Water, onPuddle.BeamElement, "A water beam on water");
+
+            LaserTurret dry = turret.SpawnTurretAt(X(-20f));
+            Assert.IsNotNull(dry);
+            Assert.AreEqual(Element.Fire, dry.BeamElement, "Off a puddle the beam is fire");
+        }
+
+        [Test]
+        public void ShadowDecoy_ExplodesWithThePuddleElement_SpreadsIt_AndIceFreezes()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "ShadowDecoyData.asset")));
+            var decoy = hero.GetActiveAbility<ShadowDecoyAbility>();
+
+            Assert.AreEqual(Element.None, decoy.TotemBlast(X(0f), out HitTraits traits, out SurfaceType spread));
+            Assert.AreEqual(HitTraits.None, traits);
+            Assert.AreEqual(SurfaceType.None, spread);
+
+            system.Surfaces.Create(SurfaceType.Fire, X(5f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            Assert.AreEqual(Element.Fire, decoy.TotemBlast(X(5f), out traits, out spread));
+            Assert.AreEqual(SurfaceType.Fire, spread, "Fire spreads as a fire puddle");
+
+            system.Surfaces.Create(SurfaceType.Tar, X(15f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            Assert.AreEqual(Element.Tar, decoy.TotemBlast(X(15f), out traits, out spread));
+            Assert.AreEqual(SurfaceType.Tar, spread);
+
+            system.Surfaces.Create(SurfaceType.Ice, X(25f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            Assert.AreEqual(Element.Frost, decoy.TotemBlast(X(25f), out traits, out spread));
+            Assert.AreEqual(HitTraits.DoubleFrost, traits, "Ice: the blast freezes at once");
+            Assert.AreEqual(SurfaceType.None, spread);
+
+            system.Surfaces.Create(SurfaceType.Water, X(35f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Lightning, X(35f), 0.5f, ElementOwner.Hero, 5f);
+            Assert.AreEqual(Element.Lightning, decoy.TotemBlast(X(35f), out traits, out spread));
+            Assert.AreEqual(SurfaceType.None, spread, "Current stuns, it does not spread a puddle");
+        }
+
+        // ---------------------------------------------------------------- vortex
+
+        [Test]
+        public void VoxelTornado_DrawsInThePuddleUnderIt_AndCarriesItsElement()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "VoxelTornadoData.asset")));
+            var ability = hero.GetActiveAbility<VoxelTornadoAbility>();
+            SpawnEnemy(5000, X(6f), system);
+            system.Surfaces.Create(SurfaceType.Poison, X(0f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(1, ability.SpawnTornadoes());
+            TornadoProjectile tornado = ability.LastSpawnedTornado;
+            Assert.IsNotNull(tornado);
+            Assert.IsTrue(tornado.HasAbsorbed);
+            Assert.AreEqual(Element.Poison, tornado.CurrentElement);
+            Assert.AreEqual(0, system.Surfaces.CountOf(SurfaceType.Poison), "The puddle is drawn in");
+            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Vortex));
+            Assert.IsFalse(tornado.TryAbsorb(), "Absorbs once");
+        }
+
+        // ---------------------------------------------------------------- new abilities
+
+        [Test]
+        public void RainCloud_SoaksTheEnemiesUnderIt_AndLeavesAWaterPuddle()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "RainCloudData.asset")));
+            var rain = hero.GetActiveAbility<RainCloudAbility>();
+            EnemyBase under = SpawnEnemy(5000, X(3f), system);
+            EnemyBase far = SpawnEnemy(5000, X(12f), system);
+            Physics.SyncTransforms();
+
+            RainCloudEntity cloud = rain.SummonAt(X(3f));
+            Assert.IsNotNull(cloud);
+            Assert.IsTrue(cloud.IsActive);
+            Assert.AreEqual(1, rain.ActiveCloudCount);
+            Assert.AreEqual(1, rain.LastSoakedCount);
+            Assert.IsTrue(under.HasStatus(StatusFlags.Wet), "Rain makes enemies Wet");
+            Assert.Less(under.CurrentHp, 5000, "A little water damage");
+            Assert.IsFalse(far.HasStatus(StatusFlags.Wet));
+            Assert.AreEqual(5000, far.CurrentHp);
+
+            Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(3f), out SurfaceType type, out ElementOwner owner));
+            Assert.AreEqual(SurfaceType.Water, type);
+            Assert.AreEqual(ElementOwner.Hero, owner);
+
+            // Ticks refresh the same puddle instead of piling new ones.
+            rain.RainTick(cloud);
+            rain.RainTick(cloud);
+            Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Water));
+        }
+
+        [Test]
+        public void RainCloud_PutsOutAFirePuddle_IntoSteam()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "RainCloudData.asset")));
+            var rain = hero.GetActiveAbility<RainCloudAbility>();
+            system.Surfaces.Create(SurfaceType.Fire, X(20f), 1.5f, 10f, ElementOwner.Hero, 5f);
+
+            Assert.IsNotNull(rain.SummonAt(X(20f)));
+            Assert.AreEqual(0, system.Surfaces.CountOf(SurfaceType.Fire));
+            Assert.AreEqual(1, system.Clouds.CountOf(CloudType.Steam));
+            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Steam));
+        }
+
+        [Test]
+        public void RainCloud_Cards_GrowTheRain_AndTheCloudCountStopsAtTheCap()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "RainCloudData.asset")));
+            var rain = hero.GetActiveAbility<RainCloudAbility>();
+
+            float radius = rain.EffectiveRadius;
+            float duration = rain.CurrentRainDuration;
+            rain.ApplyModifier(ModifierType.Radius, 0.5f);
+            rain.ApplyModifier(ModifierType.Duration, 1f);
+            Assert.AreEqual(radius + 0.5f, rain.EffectiveRadius, 1e-4f);
+            Assert.AreEqual(duration + 1f, rain.CurrentRainDuration, 1e-4f);
+
+            for (int i = 0; i < 5; i++) rain.ApplyModifier(ModifierType.Count, 1f);
+            Assert.AreEqual(rain.MaxCloudCount, rain.CurrentCloudCount);
+            Assert.AreEqual(3, rain.MaxCloudCount);
+        }
+
+        [Test]
+        public void RainTick_AllocatesNothing()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "RainCloudData.asset")));
+            var rain = hero.GetActiveAbility<RainCloudAbility>();
+            for (int i = 0; i < 6; i++) SpawnEnemy(100000, X(2f + i * 0.4f, 0.3f * i), system);
+            Physics.SyncTransforms();
+
+            RainCloudEntity cloud = rain.SummonAt(X(3f));
+            for (int i = 0; i < 3; i++) rain.RainTick(cloud);
+
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
+            for (int i = 0; i < 20; i++) rain.RainTick(cloud);
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, "Rain ticks allocate nothing");
+        }
+
+        [Test]
+        public void TarFlask_SplashesAndLeavesATarPuddle_ThatFireTurnsIntoAWildfire()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "TarFlaskData.asset")));
+            var tar = hero.GetActiveAbilityById("TarFlask") as PoisonFlaskAbility;
+            Assert.IsNotNull(tar);
+            EnemyBase enemy = SpawnEnemy(5000, X(4f), system);
+            Physics.SyncTransforms();
+
+            Assert.AreNotEqual(0, tar.SpawnPuddleAt(X(4f)));
+            Assert.Less(enemy.CurrentHp, 5000, "The landing splash hurts");
+            Assert.IsTrue(enemy.HasStatus(StatusFlags.Tarred), "The splash tars");
+            Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(4f), out SurfaceType type, out _));
+            Assert.AreEqual(SurfaceType.Tar, type);
+
+            system.Surfaces.Touch(Element.Fire, X(4f), 0.5f, ElementOwner.Hero, 5f);
+            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Wildfire));
+            Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(4f), out type, out _));
+            Assert.AreEqual(SurfaceType.Fire, type, "The tar burns");
+        }
+
+        // ---------------------------------------------------------------- reactions shown by abilities
+
+        [Test]
+        public void GlacialShatter_FreezesLeavesIce_ThenItsSecondWaveIsTheShatterReaction()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "GlacialShatterData.asset")));
+            var glacial = hero.GetActiveAbility<GlacialShatterAbility>();
+            EnemyBase a = SpawnEnemy(100000, X(2f), system);
+            EnemyBase b = SpawnEnemy(100000, X(2.8f), system);
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(2, glacial.TriggerFreezeWave());
+            Assert.IsTrue(a.IsFrozen && b.IsFrozen, "Double frost freezes at once");
+            Assert.AreEqual(2, system.GetReactionCount(ReactionId.Freeze));
+            Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(0f), SurfaceType.Ice), "Ice under the hero");
+
+            int hp = a.CurrentHp;
+            Assert.AreEqual(2, glacial.ShatterFrozen());
+            Assert.AreEqual(2, system.GetReactionCount(ReactionId.Shatter), "The second wave is the general Shatter");
+            Assert.IsFalse(a.IsFrozen);
+            Assert.Less(a.CurrentHp, hp);
+        }
+
+        [Test]
+        public void SeismicHammer_KnocksEnemiesOnIceOffTheirFeet()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "SeismicHammerData.asset")));
+            var hammer = hero.GetActiveAbility<SeismicHammerAbility>();
+            EnemyBase onIce = SpawnEnemy(100000, X(2f), system);
+            EnemyBase dry = SpawnEnemy(100000, X(-2f), system);
+            system.Surfaces.Create(SurfaceType.Ice, X(2f), 1.2f, 10f, ElementOwner.Hero, 5f);
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(2, hammer.TriggerSlam());
+            Assert.AreEqual(1, hammer.LastSlippedCount);
+            Assert.IsTrue(onIce.HasStatus(StatusFlags.Stunned), "Slipped on ice");
+            Assert.IsFalse(dry.HasStatus(StatusFlags.Stunned));
+        }
+
+        [Test]
+        public void SkyfallSpire_StunsTheWet_Blinds_AndElectrifiesTheWater()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "SkyfallSpireData.asset")));
+            var spire = hero.GetActiveAbility<SkyfallSpireAbility>();
+            EnemyBase wet = SpawnEnemy(100000, X(4f), system);
+            wet.ApplyEnvironmentElement(Element.Water, 0f);
+            Assert.IsTrue(wet.HasStatus(StatusFlags.Wet));
+            system.Surfaces.Create(SurfaceType.Water, X(4f), 2f, 10f, ElementOwner.Hero, 5f);
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(1, spire.ResolveImpact(X(4f)));
+            Assert.IsTrue(wet.HasStatus(StatusFlags.Stunned), "Lightning stuns the wet");
+            Assert.IsTrue(wet.IsBlinded);
+            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Stun));
+            Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(4f), out SurfaceType type, out _));
+            Assert.AreEqual(SurfaceType.ElectrifiedWater, type);
+            Assert.GreaterOrEqual(system.GetReactionCount(ReactionId.Electrify), 1);
+        }
+
+        [Test]
+        public void MiniDragon_FlameHitsLeaveFirePuddles_AndExplodePoison()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "MiniDragonData.asset")));
+            var dragon = hero.GetActiveAbility<MiniDragonAbility>();
+
+            Assert.IsTrue(dragon.HandleFlameHit(X(3f), 1f));
+            Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(3f), SurfaceType.Fire));
+            Assert.IsFalse(dragon.HandleFlameHit(X(8f), 1f), "One puddle per interval");
+
+            system.Surfaces.Create(SurfaceType.Poison, X(20f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            dragon.HandleFlameHit(X(20f), 1f);
+            Assert.AreEqual(1, system.Surfaces.QueuedSteps, "The explosion waits for the next tick");
+            system.TickEnvironment(0.02f);
+            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Explosion), "The flame explodes the poison");
+        }
+
+        // ---------------------------------------------------------------- plumbing
+
+        private static Vector3 X(float x, float z = 0f) => new Vector3(x, 0f, z);
+
+        private ElementalSystem NewSystem(GameEventBus bus = null)
+        {
+            var system = new ElementalSystem(cfg, rc, bus);
+            disposables.Insert(0, system);
+            return system;
+        }
+
+        /// <summary>A hero at the origin with abilities wired to <paramref name="system"/>; no save, default slots.</summary>
+        private HeroAbilities CreateHero(ElementalSystem system)
+        {
+            var go = Track(new GameObject("ElementalHero"));
+            var abilities = go.AddComponent<HeroAbilities>();
+            abilities.Construct(new HeroRuntimeStats(), new GameEventBus(), elemental: system);
+            return abilities;
+        }
+
+        private AbilityProjectile NewProjectile(ElementalSystem system, Element element)
+        {
+            var go = Track(new GameObject("ElementalProjectile"));
+            var projectile = go.AddComponent<AbilityProjectile>();
+            projectile.Initialize(5f, 10f, null, 1 << 8, null);
+            projectile.ConfigureCombatContext(null, "Shooter", 1f, element);
+            projectile.AttachElements(system);
+            return projectile;
+        }
+
+        private EnemyBase SpawnEnemy(int hp, Vector3 position, ElementalSystem system)
+        {
+            var data = Track(ScriptableObject.CreateInstance<EnemyData>());
+            data.hp = hp;
+            data.speed = 3f;
+            data.contactDamage = 5;
+            var go = Track(new GameObject("ElementalEnemy"));
+            go.layer = 8;
+            go.transform.position = position;
+            go.AddComponent<BoxCollider>();
+            var enemy = go.AddComponent<EnemyBase>();
+            enemy.Initialize(data, null, null, new GameEventBus(), 1f);
+            enemy.SetElementalSystem(system);
+            return enemy;
+        }
+
+        private static T LoadAsset<T>(string path) where T : Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.IsNotNull(asset, $"Missing asset {path}");
+            return asset;
+        }
+
+        private T Track<T>(T obj) where T : Object
+        {
+            if (obj != null) created.Add(obj);
+            return obj;
+        }
+    }
+}

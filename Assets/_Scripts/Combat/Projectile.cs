@@ -27,6 +27,13 @@ namespace ProjectB.Combat
         private int remainingPierces;
         private readonly EntityId[] hitHistory = new EntityId[8];
         private int hitHistoryCount;
+        // Sprint 21.7d: the hero's shots are physical and take the element of puddles they fly through.
+        private ProjectB.Elements.ElementalSystem elemental;
+        private ProjectB.Elements.Element element;
+        private ProjectB.Elements.ElementTint tint;
+
+        /// <summary>Element this shot carries (picked up from a puddle; physical by default).</summary>
+        public ProjectB.Elements.Element Element => element;
 
         public int RemainingPierces => remainingPierces;
         public Transform CurrentTarget => target;
@@ -39,8 +46,12 @@ namespace ProjectB.Combat
             LayerMask enemyLayer = default,
             HeroRuntimeStats runtimeStats = null,
             HeroHealth ownerHealth = null,
-            RunStatistics runStatistics = null)
+            RunStatistics runStatistics = null,
+            ProjectB.Elements.ElementalSystem elemental = null)
         {
+            this.elemental = elemental;
+            element = ProjectB.Elements.Element.None;
+            tint?.Show(ProjectB.Elements.Element.None, null);
             data = weaponData;
             target = targetTransform;
             targetDamageable = targetTransform != null ? targetTransform.GetComponent<IDamageable>() : null;
@@ -89,6 +100,8 @@ namespace ProjectB.Combat
                 return;
             }
 
+            UpdateImbue();
+
             Vector3 toTarget = target.position - transform.position;
             float distanceThisFrame = data.projectileSpeed * Time.deltaTime;
             
@@ -105,6 +118,17 @@ namespace ProjectB.Combat
             {
                 transform.rotation = Quaternion.LookRotation(moveDir);
             }
+        }
+
+        /// <summary>Sprint 21.7d: takes the element of the puddle or cloud under the shot.</summary>
+        public void UpdateImbue()
+        {
+            if (elemental == null || !elemental.HasEnvironment) return;
+            ProjectB.Elements.Element next = ProjectB.Elements.ElementImbue.Resolve(elemental, transform.position, element);
+            if (next == element) return;
+            element = next;
+            tint ??= new ProjectB.Elements.ElementTint(gameObject);
+            tint.Show(next, elemental.ElementConfig);
         }
 
         /// <summary>Forces an immediate hit on the current target (used by tests).</summary>
@@ -127,6 +151,7 @@ namespace ProjectB.Combat
                 Vector3 hitOrigin = transform.position - transform.forward * 2f;
                 DealDamage(targetDamageable, finalDamage, isCrit, hitOrigin, isAoE: false);
                 TryApplyLifesteal();
+                ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, transform.position, finalDamage);
             }
 
             if (data != null && data.splashRadius > 0f && rawDamage > 0f && enemyLayer.value != 0)
@@ -222,7 +247,7 @@ namespace ProjectB.Combat
             if (victim is EnemyBase enemy)
             {
                 int dealt = enemy.TakeDamageFrom(damage, isCrit, sourcePosition, isAoE, knockbackScale,
-                    elementSource: ProjectB.Elements.ElementSource.HeroWeapon);
+                    element: element, elementSource: ProjectB.Elements.ElementSource.HeroWeapon);
                 runStatistics?.RecordDamage(DamageSourceIds.Weapon, dealt);
             }
             else
