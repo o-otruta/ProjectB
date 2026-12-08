@@ -19,7 +19,7 @@ MonoBehaviour:
   shatterShardFactor: 0.6
   shatterExecuteBelow: 0.15
   shatterVfxPerFrame: 6
-  wildfireBurnMultiplier: 2
+  wildfireBurnMultiplier: 3
   maxSurfaces: 40
   surfaceTickInterval: 0.5
   enemyPollFrames: 4
@@ -38,7 +38,7 @@ MonoBehaviour:
   explosionChainDelay: 0.12
   explosionsPerSecond: 8
   wildfireDurationMultiplier: 1.5
-  wildfirePotencyMultiplier: 1.5
+  wildfirePotencyMultiplier: 2.5
   wildfireMinDuration: 2
   wildfireChainDelay: 0.15
   steamDuration: 4

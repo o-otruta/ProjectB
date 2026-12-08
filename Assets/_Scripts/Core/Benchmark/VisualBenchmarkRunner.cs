@@ -97,6 +97,7 @@ namespace ProjectB.Core.Benchmark
         private readonly int[] damageNumberSamples = new int[MAX_FRAMES_PER_WINDOW];
         private readonly long[] drawCallSamples = new long[MAX_FRAMES_PER_WINDOW];
         private readonly long[] instancedDrawSamples = new long[MAX_FRAMES_PER_WINDOW];
+        private readonly long[] submittedDrawSamples = new long[MAX_FRAMES_PER_WINDOW];
         private readonly long[] setPassSamples = new long[MAX_FRAMES_PER_WINDOW];
         private readonly long[] triangleSamples = new long[MAX_FRAMES_PER_WINDOW];
         private readonly long[] shadowCasterSamples = new long[MAX_FRAMES_PER_WINDOW];
@@ -112,6 +113,7 @@ namespace ProjectB.Core.Benchmark
         private ProfilerRecorder shadowCastersRecorder;
         private ProfilerRecorder[] drawCallRecorders;
         private ProfilerRecorder[] instancedDrawRecorders;
+        private ProfilerRecorder[] submittedDrawRecorders;
 
         // Unity 6.5 splits draw calls per submission path (no single "Draw Calls Count"); the total is their sum.
         private static readonly string[] DrawCallCounters =
@@ -125,6 +127,15 @@ namespace ProjectB.Core.Benchmark
         private static readonly string[] InstancedDrawCallCounters =
         {
             "Standard Instanced Draw Calls Count", "Instanced Batched Draw Calls Count", "BRG Draw Calls Count"
+        };
+
+        // Calls actually sent to the GPU: the "* Batched *" counters count draws merged into an instanced, dynamic or
+        // static batch, so every visible pickup adds to the total above while the batch stays one call.
+        private static readonly string[] SubmittedDrawCallCounters =
+        {
+            "SRP Batcher Draw Calls Count", "Standard Draw Calls Count", "Standard Instanced Draw Calls Count",
+            "Standard Indirect Draw Calls Count", "BRG Draw Calls Count", "BRG Indirect Draw Calls Count",
+            "Null Geometry Draw Calls Count", "Null Geometry Indirect Draw Calls Count"
         };
 
         public static VisualBenchmarkRunner StartBenchmark(VisualBenchmarkSettings benchmarkSettings)
@@ -180,6 +191,7 @@ namespace ProjectB.Core.Benchmark
             shadowCastersRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "Shadow Casters Count", 1);
             drawCallRecorders = StartRecorders(DrawCallCounters);
             instancedDrawRecorders = StartRecorders(InstancedDrawCallCounters);
+            submittedDrawRecorders = StartRecorders(SubmittedDrawCallCounters);
 
             StartCoroutine(RunCoroutine());
         }
@@ -333,6 +345,7 @@ namespace ProjectB.Core.Benchmark
             shadowCastersRecorder.Dispose();
             DisposeRecorders(drawCallRecorders);
             DisposeRecorders(instancedDrawRecorders);
+            DisposeRecorders(submittedDrawRecorders);
         }
 
         private static ProfilerRecorder[] StartRecorders(string[] names)
@@ -852,6 +865,7 @@ namespace ProjectB.Core.Benchmark
             damageNumberSamples[i] = vfx != null ? vfx.ActiveDamageNumberCount : 0;
             drawCallSamples[i] = SumRecorders(drawCallRecorders);
             instancedDrawSamples[i] = SumRecorders(instancedDrawRecorders);
+            submittedDrawSamples[i] = SumRecorders(submittedDrawRecorders);
             setPassSamples[i] = setPassRecorder.Valid ? setPassRecorder.LastValue : -1;
             triangleSamples[i] = trianglesRecorder.Valid ? trianglesRecorder.LastValue : -1;
             shadowCasterSamples[i] = shadowCastersRecorder.Valid ? shadowCastersRecorder.LastValue : -1;
@@ -882,13 +896,14 @@ namespace ProjectB.Core.Benchmark
                 stats.MainThreadMsP50 = stats.MainThreadMsP95 = -1f;
             }
 
-            double aliveSum = 0, dmgSum = 0, drawSum = 0, instancedSum = 0, setPassSum = 0, triSum = 0, shadowSum = 0, gcSum = 0;
+            double aliveSum = 0, dmgSum = 0, drawSum = 0, instancedSum = 0, submittedSum = 0, setPassSum = 0, triSum = 0, shadowSum = 0, gcSum = 0;
             for (int i = 0; i < frameCount; i++)
             {
                 aliveSum += aliveSamples[i];
                 dmgSum += damageNumberSamples[i];
                 drawSum += drawCallSamples[i];
                 instancedSum += instancedDrawSamples[i];
+                submittedSum += submittedDrawSamples[i];
                 setPassSum += setPassSamples[i];
                 triSum += triangleSamples[i];
                 shadowSum += shadowCasterSamples[i];
@@ -900,6 +915,7 @@ namespace ProjectB.Core.Benchmark
             stats.DamageNumbersAvg = (float)(dmgSum / frameCount);
             stats.DrawCallsAvg = drawCallSamples[0] >= 0 ? (float)(drawSum / frameCount) : -1f;
             stats.InstancedDrawCallsAvg = instancedDrawSamples[0] >= 0 ? (float)(instancedSum / frameCount) : -1f;
+            stats.SubmittedDrawCallsAvg = submittedDrawSamples[0] >= 0 ? (float)(submittedSum / frameCount) : -1f;
             stats.SetPassAvg = setPassRecorder.Valid ? (float)(setPassSum / frameCount) : -1f;
             stats.TrianglesAvg = trianglesRecorder.Valid ? (float)(triSum / frameCount) : -1f;
             stats.ShadowCastersAvg = shadowCastersRecorder.Valid ? (float)(shadowSum / frameCount) : -1f;

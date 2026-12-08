@@ -50,7 +50,7 @@ namespace ProjectB.Elements
 
         [Header("Wildfire — fire on a Tarred enemy, or tar on a burning one")]
         [Tooltip("Burning damage multiplier while the fire feeds on tar")]
-        [Min(1f)] public float wildfireBurnMultiplier = 2f;
+        [Min(1f)] public float wildfireBurnMultiplier = 3f;
 
         [Header("Surfaces (21.7c)")]
         [Tooltip("Surfaces at once. A new one over the limit puts out the oldest hero surface")]
@@ -90,7 +90,7 @@ namespace ProjectB.Elements
 
         [Header("Wildfire — fire touches a tar surface")]
         [Min(1f)] public float wildfireDurationMultiplier = 1.5f;
-        [Min(1f)] public float wildfirePotencyMultiplier = 1.5f;
+        [Min(1f)] public float wildfirePotencyMultiplier = 2.5f;
         [Tooltip("The burning tar keeps at least this long")]
         [Min(0f)] public float wildfireMinDuration = 2f;
         [Tooltip("Tar surfaces touching a burning one catch fire this much later")]

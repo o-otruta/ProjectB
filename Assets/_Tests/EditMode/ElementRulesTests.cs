@@ -427,7 +427,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Fire_OnTarred_Wildfire_BurnsTwiceAsHard()
+        public void Fire_OnTarred_Wildfire_BurnsHarder()
         {
             var plain = new ElementState();
             Hit(ref plain, Element.Fire, damage: 100f);
@@ -440,7 +440,8 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(s.Has(StatusFlags.Tarred), "Wildfire spends the tar");
             Assert.IsTrue(s.BurnFromWildfire);
             Advance(ref s, 1f, out int wildBurn, out _);
-            Assert.AreEqual(plainBurn * 2, wildBurn);
+            Assert.Greater(rc.wildfireBurnMultiplier, 1f);
+            Assert.AreEqual(Mathf.RoundToInt(plainBurn * rc.wildfireBurnMultiplier), wildBurn);
         }
 
         [Test]

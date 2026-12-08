@@ -38,6 +38,17 @@ namespace ProjectB.Core.Telemetry
         /// <summary>Share (0..100) of seconds from minute 3 on with enemies in 3+ of 4 sectors around the hero (−1 when none).</summary>
         public float SurroundPctAfterMin3;
         public KeyValuePair<string, float>[] TopDamageShares;
+        /// <summary>Sprint 21.7f: reactions of the run, total and by <see cref="ProjectB.Elements.ReactionId"/>.</summary>
+        public int ReactionsTotal;
+        public int UniqueReactions;
+        public int[] ReactionCounts;
+        /// <summary>Share (0..100) of all damage dealt by reactions and statuses (Burning, Poisoned); −1 without damage.</summary>
+        public float ReactionStatusDamagePct;
+        /// <summary>Share (0..100) of controllable enemy-seconds spent Frozen or Stunned (no bosses); −1 without samples.</summary>
+        public float ControlPct;
+        /// <summary>90th percentile of surfaces / clouds alive, sampled once per second (−1 without samples).</summary>
+        public int SurfacesP90;
+        public int CloudsP90;
     }
 
     public struct CardOfferStat

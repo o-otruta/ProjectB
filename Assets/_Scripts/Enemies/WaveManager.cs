@@ -1663,6 +1663,23 @@ namespace ProjectB.Enemies
             return HordeSurroundMath.CountOccupied(c0, c1, c2, c3, minPerSector);
         }
 
+        /// <summary>
+        /// Zero-GC control sample (Sprint 21.7f telemetry): living enemies that can be frozen or stunned — bosses and
+        /// mini-bosses Stagger instead — and how many of them are Frozen or Stunned now.
+        /// </summary>
+        public int CountActionLockedEnemies(out int controllable)
+        {
+            int locked = 0;
+            controllable = 0;
+            foreach (var enemy in activeEnemies)
+            {
+                if (enemy == null || enemy.IsDead || enemy.ElementClass == ProjectB.Elements.EnemyClass.Boss) continue;
+                controllable++;
+                if (enemy.IsActionLocked) locked++;
+            }
+            return locked;
+        }
+
         public void KillAllActiveEnemies()
         {
             if (!Application.isPlaying) return;

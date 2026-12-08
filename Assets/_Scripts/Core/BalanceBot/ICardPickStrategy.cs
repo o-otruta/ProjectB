@@ -1,6 +1,7 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System;
 using System.Collections.Generic;
+using ProjectB.Elements;
 using ProjectB.LevelUp;
 
 namespace ProjectB.Core.BalanceBot
@@ -31,6 +32,8 @@ namespace ProjectB.Core.BalanceBot
         public Func<string, int> GetAbilityLevel;
         public Func<string, long> GetAbilityDamage;
         public IReadOnlyList<string> EquippedActiveIds;
+        /// <summary>Element of each equipped active, parallel to <see cref="EquippedActiveIds"/> (21.7f).</summary>
+        public IReadOnlyList<Element> EquippedActiveElements;
 
         public int FreeOfferCount
         {

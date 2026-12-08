@@ -270,8 +270,9 @@ namespace ProjectB.Tests.EditMode
             system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero, 6f);
             SurfaceInfo first = SurfaceAt(system, X(0f));
             Assert.AreEqual(SurfaceType.Fire, first.Type);
-            Assert.AreEqual(15f, first.Potency, 1e-4f, "max(10, 6) × 1.5");
-            Assert.AreEqual(15f, first.Remaining, 1e-4f, "10 s × 1.5");
+            float hot = 10f * rc.wildfirePotencyMultiplier;
+            Assert.AreEqual(hot, first.Potency, 1e-4f, "max(10, 6) × wildfire potency");
+            Assert.AreEqual(10f * rc.wildfireDurationMultiplier, first.Remaining, 1e-4f, "10 s × wildfire duration");
 
             system.TickEnvironment(0.1f);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Fire), "The next tar after the chain delay");
@@ -280,7 +281,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(3, system.Surfaces.CountOf(SurfaceType.Fire));
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Tar), "Tar that does not touch stays");
             Assert.AreEqual(3, system.GetReactionCount(ReactionId.Wildfire));
-            Assert.AreEqual(15f, SurfaceAt(system, X(3.6f)).Potency, 1e-4f, "Every step burns at ×1.5, not ×1.5 per step");
+            Assert.AreEqual(hot, SurfaceAt(system, X(3.6f)).Potency, 1e-4f, "Every step burns at the same boost, it does not compound");
         }
 
         // ---------------------------------------------------------------- merging and limits

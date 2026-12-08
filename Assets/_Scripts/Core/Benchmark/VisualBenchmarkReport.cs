@@ -24,6 +24,8 @@ namespace ProjectB.Core.Benchmark
         public int DamageNumbersMax;
         public float DrawCallsAvg;
         public float InstancedDrawCallsAvg;
+        /// <summary>Calls sent to the GPU: draws merged into a batch are not counted (−1 when unavailable).</summary>
+        public float SubmittedDrawCallsAvg;
         public float SetPassAvg;
         public float TrianglesAvg;
         public float ShadowCastersAvg;
@@ -196,11 +198,15 @@ namespace ProjectB.Core.Benchmark
                           "including Editor overhead: compare runs on the same machine, not with device targets. " +
                           "Frames with a LevelUp modal or a capture are excluded.");
             sb.AppendLine();
+            sb.AppendLine("Draw calls count every drawn object, including the ones merged into an instanced batch (in brackets: " +
+                          "instanced). Submitted = calls actually sent to the GPU, merged draws excluded: compare this one for " +
+                          "render cost, because each visible pickup or enemy adds to the first number while its batch stays one call.");
+            sb.AppendLine();
 
             sb.AppendLine("## Frame cost and density per scene");
             sb.AppendLine();
-            sb.AppendLine("| Pass | Scene | Frames | Frame p50 / p95 / max (ms) | Main thread p50 / p95 (ms) | Alive avg / max | Damage numbers avg / max | Draw calls (instanced) | SetPass | Triangles (k) | Shadow casters | GC B/frame |");
-            sb.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
+            sb.AppendLine("| Pass | Scene | Frames | Frame p50 / p95 / max (ms) | Main thread p50 / p95 (ms) | Alive avg / max | Damage numbers avg / max | Draw calls (instanced) | Submitted | SetPass | Triangles (k) | Shadow casters | GC B/frame |");
+            sb.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
             for (int i = 0; i < windows.Count; i++)
             {
                 WindowEntry w = windows[i];
@@ -211,7 +217,7 @@ namespace ProjectB.Core.Benchmark
                     $"{OptF(s.MainThreadMsP50)} / {OptF(s.MainThreadMsP95)} | " +
                     $"{s.AliveAvg.ToString("F0", ci)} / {s.AliveMax} | " +
                     $"{s.DamageNumbersAvg.ToString("F0", ci)} / {s.DamageNumbersMax} | " +
-                    $"{OptF0(s.DrawCallsAvg)} ({OptF0(s.InstancedDrawCallsAvg)}) | {OptF0(s.SetPassAvg)} | " +
+                    $"{OptF0(s.DrawCallsAvg)} ({OptF0(s.InstancedDrawCallsAvg)}) | {OptF0(s.SubmittedDrawCallsAvg)} | {OptF0(s.SetPassAvg)} | " +
                     $"{(s.TrianglesAvg >= 0f ? (s.TrianglesAvg / 1000f).ToString("F0", ci) : "n/a")} | " +
                     $"{OptF0(s.ShadowCastersAvg)} | {OptF0(s.GcBytesPerFrameAvg)} |");
             }
@@ -247,7 +253,7 @@ namespace ProjectB.Core.Benchmark
         private string BuildWindowsCsv()
         {
             var sb = new StringBuilder(2048);
-            sb.AppendLine("pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg");
+            sb.AppendLine("pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,submitted_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg");
             for (int i = 0; i < windows.Count; i++)
             {
                 WindowEntry w = windows[i];
@@ -257,7 +263,8 @@ namespace ProjectB.Core.Benchmark
                     .Append(F(s.MainThreadMsP50)).Append(',').Append(F(s.MainThreadMsP95)).Append(',')
                     .Append(F(s.AliveAvg)).Append(',').Append(s.AliveMax).Append(',')
                     .Append(F(s.DamageNumbersAvg)).Append(',').Append(s.DamageNumbersMax).Append(',')
-                    .Append(F(s.DrawCallsAvg)).Append(',').Append(F(s.InstancedDrawCallsAvg)).Append(',').Append(F(s.SetPassAvg)).Append(',')
+                    .Append(F(s.DrawCallsAvg)).Append(',').Append(F(s.InstancedDrawCallsAvg)).Append(',')
+                    .Append(F(s.SubmittedDrawCallsAvg)).Append(',').Append(F(s.SetPassAvg)).Append(',')
                     .Append(F(s.TrianglesAvg)).Append(',').Append(F(s.ShadowCastersAvg)).Append(',')
                     .Append(F(s.GcBytesPerFrameAvg)).AppendLine();
             }

@@ -7,6 +7,7 @@ using ProjectB.Abilities;
 using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.BalanceBot;
+using ProjectB.Core.Events;
 using ProjectB.Data.Enemies;
 using ProjectB.Elements;
 using ProjectB.Enemies;
@@ -36,6 +37,21 @@ namespace ProjectB.Tests.PlayMode
             "orbital_small_sword", "Fireball", "ChainLightning", "EarthquakeSlam", "SkyfallSpire", "Boomerang"
         };
 
+        /// <summary>Sprint 21.7f: the Visual Benchmark "Reactions" build (Rain Cloud, Chain Lightning, Fireball,
+        /// Poison Flask, Tar Flask, Glacial Shatter).</summary>
+        private static readonly string[] ReactionBuildIds =
+        {
+            "RainCloud", "ChainLightning", "Fireball", "PoisonAlchemist", "TarFlask", "GlacialShatter"
+        };
+
+        /// <summary>Sprint 21.7f budgets: element markers per frame (Editor), surfaces and clouds alive.</summary>
+        private const double ElementsBudgetMs = 0.6;
+        /// <summary>Warm-up of the Reactions build: long enough for every reaction of the build to happen once
+        /// (run statistics keys, achievement set entries) before the measured frames.</summary>
+        private const int ReactionWarmupFrames = 900;
+        private const int SurfaceBudget = 40;
+        private const int CloudBudget = 10;
+
         [UnityTest]
         public IEnumerator Population_300_Quick() => Measure(300, 120, population: true, checkAllocations: true);
 
@@ -46,6 +62,14 @@ namespace ProjectB.Tests.PlayMode
         [UnityTest]
         public IEnumerator Population_300_Elements_Quick() =>
             Measure(300, 120, population: true, checkAllocations: true, elements: true);
+
+        /// <summary>
+        /// Sprint 21.7f acceptance: 300 enemies against the real "Reactions" build at Lv 20 — the abilities themselves
+        /// wet, burn, poison, tar, freeze and stun the crowd, so every reaction comes from play, not from a script.
+        /// </summary>
+        [UnityTest, Explicit, Category("Sprint21Elements")]
+        public IEnumerator Population_300_Reactions() =>
+            Measure(300, 600, population: true, checkAllocations: true, reactionsBuild: true);
 
         [UnityTest, Explicit, Category("Sprint19Perf")]
         public IEnumerator Population_300() => Measure(300, 600, population: true);
@@ -61,7 +85,7 @@ namespace ProjectB.Tests.PlayMode
         public IEnumerator Churn_500() => Measure(500, 600, population: false);
 
         private static IEnumerator Measure(int enemyCount, int frameCount, bool population, bool checkAllocations = false,
-            bool elements = false)
+            bool elements = false, bool reactionsBuild = false)
         {
             if (!RootServices.TryResolve<SaveManager>(out var save))
             {
@@ -87,6 +111,11 @@ namespace ProjectB.Tests.PlayMode
             {
                 var data = profile.BuildSaveData("knight");
                 data.bonusActiveSlots = AbilitySlotService.MAX_ACTIVE_SLOTS - AbilitySlotService.BASE_ACTIVE_SLOTS;
+                if (reactionsBuild)
+                {
+                    // Steady combat, not a first meeting: a reaction the save already knows costs nothing (no toast).
+                    foreach (ReactionId known in ReactionIds.All) data.discoveredReactions.Add(ReactionIds.Id(known));
+                }
                 save.ReplaceDataInMemory(data, saveToActiveStorage: true);
                 UnityEngine.Random.InitState(Seed);
                 ArenaGenerator.SetNextRunSeedOverride(Seed);
@@ -116,7 +145,7 @@ namespace ProjectB.Tests.PlayMode
                 // Keep fighting on W34 when XP crosses a level-up threshold.
                 UnityEngine.Object.FindAnyObjectByType<HeroExperience>().enabled = false;
                 StageBuild(UnityEngine.Object.FindAnyObjectByType<HeroAbilities>(),
-                    UnityEngine.Object.FindAnyObjectByType<DebugCheatMenu>());
+                    UnityEngine.Object.FindAnyObjectByType<DebugCheatMenu>(), reactionsBuild ? ReactionBuildIds : AbilityIds);
 
                 waves.JumpToWave(Wave);
                 waves.SetWavesFrozen(true);
@@ -133,12 +162,18 @@ namespace ProjectB.Tests.PlayMode
                 int elementStep = 0;
                 int elementHitAllocations = 0;
                 int surfaceAllocations = 0;
-                ElementalSystem elemental = elements
+                ElementalSystem elemental = elements || reactionsBuild
                     ? UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<ElementalSystem>()
                     : null;
                 TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                 Assert.That(waves.EnemiesAlive, Is.EqualTo(enemyCount));
-                for (int frame = 0; frame < WarmupFrames; frame++)
+                GameEventBus bus = reactionsBuild
+                    ? UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<GameEventBus>()
+                    : null;
+                var firstSeen = new ReactionFirstSeen();
+                if (bus != null) bus.Subscribe(firstSeen.Handler);
+                int warmupFrames = reactionsBuild ? ReactionWarmupFrames : WarmupFrames;
+                for (int frame = 0; frame < warmupFrames; frame++)
                 {
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     if (elements && frame >= WarmupFrames - ElementWarmupWaves * ElementWaveFrames && frame % ElementWaveFrames == 0)
@@ -166,8 +201,11 @@ namespace ProjectB.Tests.PlayMode
                 using var squash = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Squash", 1);
                 using var debris = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Debris", 1);
                 using var groundMarks = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.GroundMarks", 1);
-                using var elementTimes = elements ? new ElementMarkers(frameCount) : null;
-                long explosionsBefore = elements ? elemental.Surfaces.ExplosionsTotal : 0;
+                using var elementTimes = elements || reactionsBuild ? new ElementMarkers(frameCount) : null;
+                long explosionsBefore = elemental != null ? elemental.Surfaces.ExplosionsTotal : 0;
+                int reactionsBefore = elemental != null ? elemental.TotalReactions : 0;
+                int surfacesMax = 0;
+                int cloudsMax = 0;
                 var feelTimes = new double[frameCount];
                 var knockbackTimes = new double[frameCount];
                 var squashTimes = new double[frameCount];
@@ -181,8 +219,10 @@ namespace ProjectB.Tests.PlayMode
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     yield return null; // The new loop takes effect on the next frame.
                 }
+                firstSeen.MeasureStarted();
                 for (int frame = 0; frame < frameCount; frame++)
                 {
+                    firstSeen.Frame = frame;
                     aliveBeforeTopUp += waves.EnemiesAlive;
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     if (elements && frame % ElementWaveFrames == 0)
@@ -205,6 +245,11 @@ namespace ProjectB.Tests.PlayMode
                     gcTotal += gc.LastValue;
                     gcMax = Math.Max(gcMax, gc.LastValue);
                     elementTimes?.Sample(frame);
+                    if (elemental != null)
+                    {
+                        surfacesMax = Math.Max(surfacesMax, elemental.Surfaces.ActiveCount);
+                        cloudsMax = Math.Max(cloudsMax, elemental.Clouds.ActiveCount);
+                    }
                     death.Sample();
                 }
 
@@ -241,6 +286,21 @@ namespace ProjectB.Tests.PlayMode
                     Assert.That(elemental.TotalReactions, Is.GreaterThan(0), "The element workload produced no reactions");
                     Assert.That(explosions, Is.GreaterThan(0), "The surface workload produced no explosions while measured");
                 }
+                if (bus != null) bus.Unsubscribe(firstSeen.Handler);
+                if (reactionsBuild)
+                {
+                    UnityEngine.Debug.Log("[Sprint21Elements] " + firstSeen.Report() +
+                        (allocations != null ? $"; first scoped update allocation at measured update #{allocations.FirstUpdateAllocationSample}" : string.Empty));
+                    int reactions = elemental.TotalReactions - reactionsBefore;
+                    long explosions = elemental.Surfaces.ExplosionsTotal - explosionsBefore;
+                    UnityEngine.Debug.Log(FormattableString.Invariant(
+                        $"[Sprint21Elements] reactions build: reactions measured={reactions}, explosions={explosions}, surfaces max={surfacesMax}/{elemental.Surfaces.Capacity}, clouds max={cloudsMax}/{elemental.Clouds.Capacity}, gcMean={(double)gcTotal / frameCount:F1} B, gcMax={gcMax} B"));
+                    UnityEngine.Debug.Log("[Sprint21Elements] " + elementTimes.Report());
+                    Assert.That(reactions, Is.GreaterThan(0), "The Reactions build produced no reactions while measured");
+                    Assert.That(elementTimes.MeanTotal, Is.LessThanOrEqualTo(ElementsBudgetMs), "Mean Elements.* time exceeded the 21.7f budget");
+                    Assert.That(surfacesMax, Is.LessThanOrEqualTo(SurfaceBudget), "Too many surfaces alive");
+                    Assert.That(cloudsMax, Is.LessThanOrEqualTo(CloudBudget), "Too many clouds alive");
+                }
                 if (allocations != null)
                 {
                     UnityEngine.Debug.Log($"[Sprint19Perf] scoped GC allocations per frame, max: update={allocations.MaxUpdateAllocations}, late update={allocations.MaxLateUpdateAllocations}");
@@ -265,11 +325,11 @@ namespace ProjectB.Tests.PlayMode
             }
         }
 
-        private static void StageBuild(HeroAbilities abilities, DebugCheatMenu cheats)
+        private static void StageBuild(HeroAbilities abilities, DebugCheatMenu cheats, string[] abilityIds)
         {
             abilities.SetAbilityLevelCapOverride(AbilityLevel);
             var cards = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH).cards;
-            foreach (string id in AbilityIds)
+            foreach (string id in abilityIds)
             {
                 var card = cards.Find(item => item is AbilityCardData ability && ability.abilityData.id == id) as AbilityCardData;
                 Assert.That(card, Is.Not.Null, id);
@@ -278,7 +338,7 @@ namespace ProjectB.Tests.PlayMode
                     Assert.That(cheats.GrantOrUpgradeAbility(card), Is.True, id);
                 }
             }
-            Assert.That(abilities.ActiveAbilities.Count, Is.EqualTo(AbilityIds.Length));
+            Assert.That(abilities.ActiveAbilities.Count, Is.EqualTo(abilityIds.Length));
         }
 
         private const int ElementWaveFrames = 20;
@@ -376,6 +436,9 @@ namespace ProjectB.Tests.PlayMode
                 totals[frame] = total;
             }
 
+            /// <summary>Mean per-frame time of the four top-level markers (ms).</summary>
+            public double MeanTotal => Mean(totals);
+
             public string Report()
             {
                 var text = new System.Text.StringBuilder("elements ms");
@@ -461,6 +524,44 @@ namespace ProjectB.Tests.PlayMode
 
         // The whole-frame counter also sees the Unity Editor and the Test Runner.
         // Wrap the real VContainer callbacks to assert managed allocations in both enemy phases.
+        /// <summary>Which reactions happened for the first time during the warm-up and which only while measured.</summary>
+        private sealed class ReactionFirstSeen
+        {
+            private readonly int[] firstFrame = new int[ReactionIds.Count];
+            private readonly int[] counts = new int[ReactionIds.Count];
+            private bool measuring;
+            public int Frame;
+            public readonly Action<ReactionTriggeredEvent> Handler;
+
+            public ReactionFirstSeen()
+            {
+                for (int i = 0; i < firstFrame.Length; i++) firstFrame[i] = int.MinValue;
+                Handler = OnReaction;
+            }
+
+            public void MeasureStarted() => measuring = true;
+
+            private void OnReaction(ReactionTriggeredEvent evt)
+            {
+                int index = (int)evt.Reaction;
+                if (index <= 0 || index >= counts.Length) return;
+                counts[index]++;
+                if (firstFrame[index] == int.MinValue) firstFrame[index] = measuring ? Frame : -1;
+            }
+
+            public string Report()
+            {
+                var text = new System.Text.StringBuilder("reactions (count, first measured frame or warm-up):");
+                foreach (ReactionId reaction in ReactionIds.All)
+                {
+                    int i = (int)reaction;
+                    text.Append(' ').Append(ReactionIds.Id(reaction)).Append('=').Append(counts[i]);
+                    if (firstFrame[i] >= 0) text.Append("@").Append(firstFrame[i]);
+                }
+                return text.ToString();
+            }
+        }
+
         private sealed class EnemyLoopAllocations : IDisposable
         {
             private readonly PlayerLoopSystem previousLoop = PlayerLoop.GetCurrentPlayerLoop();
@@ -468,6 +569,8 @@ namespace ProjectB.Tests.PlayMode
             public int LateUpdateSamples { get; private set; }
             public int MaxUpdateAllocations { get; private set; }
             public int MaxLateUpdateAllocations { get; private set; }
+            /// <summary>Update sample (0-based) with the first allocation; −1 when there was none.</summary>
+            public int FirstUpdateAllocationSample { get; private set; } = -1;
 
             public EnemyLoopAllocations()
             {
@@ -477,7 +580,9 @@ namespace ProjectB.Tests.PlayMode
                 {
                     GcAllocs.Begin();
                     update();
-                    MaxUpdateAllocations = Math.Max(MaxUpdateAllocations, GcAllocs.End());
+                    int allocated = GcAllocs.End();
+                    if (allocated > 0 && FirstUpdateAllocationSample < 0) FirstUpdateAllocationSample = UpdateSamples;
+                    MaxUpdateAllocations = Math.Max(MaxUpdateAllocations, allocated);
                     UpdateSamples++;
                 });
                 Wrap(loop.subSystemList, typeof(UnityEngine.PlayerLoop.PreLateUpdate), typeof(VContainerLateUpdate), update => () =>

@@ -510,7 +510,7 @@
   "reaction.vortex.desc": "Торнадо, пройдя через лужу или облако, берёт её стихию.",
   "reaction.vortex.label": "ВИХРЬ",
   "reaction.vortex.name": "Стихийный вихрь",
-  "reaction.wildfire.desc": "Огонь поджигает смолу; враги в смоле горят вдвое сильнее.",
+  "reaction.wildfire.desc": "Огонь поджигает смолу; враги в смоле горят втрое сильнее.",
   "reaction.wildfire.label": "ПОЖАР",
   "reaction.wildfire.name": "Пожар",
   "status.burning.name": "Горение",

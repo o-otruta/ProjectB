@@ -377,6 +377,7 @@ namespace ProjectB.Core.BalanceBot
             var moveInput = container.Resolve(typeof(MoveInputService)) as MoveInputService;
             var eventBus = container.Resolve(typeof(GameEventBus)) as GameEventBus;
             var runTelemetry = container.Resolve(typeof(RunTelemetry)) as RunTelemetry;
+            runTelemetry?.MarkBatchJobRun();
 
             // Ensure FTUE is disabled even if WaveManager checked before profile replacement
             waveManager?.SetFtueRun(false);
@@ -484,6 +485,7 @@ namespace ProjectB.Core.BalanceBot
             {
                 BalanceBotStrategyKind.Random or BalanceBotStrategyKind.AutoPick => new RandomCardPickStrategy(seed),
                 BalanceBotStrategyKind.FixedBuild => new FixedBuildCardPickStrategy(config.fixedBuildPreset),
+                BalanceBotStrategyKind.Elemental => new ElementalCardPickStrategy(seed),
                 _ => new GreedyDamageCardPickStrategy()
             };
         }

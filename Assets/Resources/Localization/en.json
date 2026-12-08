@@ -510,7 +510,7 @@
   "reaction.vortex.desc": "A tornado that passes a puddle or cloud takes its element.",
   "reaction.vortex.label": "VORTEX",
   "reaction.vortex.name": "Elemental Vortex",
-  "reaction.wildfire.desc": "Fire lights tar; tarred enemies burn twice as hard.",
+  "reaction.wildfire.desc": "Fire lights tar; tarred enemies burn three times as hard.",
   "reaction.wildfire.label": "WILDFIRE",
   "reaction.wildfire.name": "Wildfire",
   "status.burning.name": "Burning",

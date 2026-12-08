@@ -10,6 +10,7 @@ using ProjectB.Abilities;
 using ProjectB.Arena;
 using ProjectB.Core.Events;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -34,6 +35,7 @@ namespace ProjectB.Core.Telemetry
             public string SelectedCard;
             public bool WasRerolled;
             public bool WasAutoPicked;
+            public string SelectedElement;
         }
 
         private sealed class DamageSourceDescendingComparer : IComparer<DamageSourceEntry>
@@ -47,13 +49,13 @@ namespace ProjectB.Core.Telemetry
         }
 
         private const string WAVES_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp_in_wave,combo_expirations,combo_tier_seconds";
+            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp_in_wave,combo_expirations,combo_tier_seconds,reactions_in_wave,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p50,surfaces_p90,clouds_p50,clouds_p90";
 
         private const string RUNS_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct";
+            "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90";
 
         private const string CARDS_HEADER =
-            "run_id,hero_level,wave,offered_cards,selected_card,was_rerolled,was_auto_picked";
+            "run_id,hero_level,wave,offered_cards,selected_card,was_rerolled,was_auto_picked,selected_element";
 
         private readonly GameEventBus eventBus;
         private readonly RunStatistics runStatistics;
@@ -65,6 +67,7 @@ namespace ProjectB.Core.Telemetry
         private readonly ArenaGenerator arenaGenerator;
         private readonly SelectedHeroService selectedHeroService;
         private readonly RunComboTracker comboTracker;
+        private readonly ElementalSystem elementalSystem;
         private readonly float[] waveComboTierSeconds;
         private readonly float[] runComboTierSeconds;
         private float comboSampleTime;
@@ -96,6 +99,11 @@ namespace ProjectB.Core.Telemetry
         /// <summary>The hero counts as surrounded with at least this many of 4 sectors occupied.</summary>
         public const int SURROUND_SECTORS_REQUIRED = 3;
         private readonly HordeDensitySampler densitySampler = new HordeDensitySampler();
+        // Sprint 21.7f: reactions by type, control share and surfaces / clouds (once per second)
+        private readonly ReactionTelemetrySampler reactionSampler = new ReactionTelemetrySampler();
+        private long lastWaveTotalDamage;
+        private long lastWaveReactionStatusDamage;
+        private long lastRunReactionStatusDamage;
 
         private readonly StringBuilder lineSb = new StringBuilder(1024);
         private readonly StringBuilder subFieldSb = new StringBuilder(256);
@@ -110,6 +118,7 @@ namespace ProjectB.Core.Telemetry
         private readonly Action<CardOfferShownEvent> onCardOfferShown;
         private readonly Action<CardSelectedEvent> onCardSelected;
         private readonly Action<GameOverEvent> onGameOver;
+        private readonly Action<ReactionTriggeredEvent> onReactionTriggered;
 
         // Run metadata & counters
         private string runId;
@@ -120,7 +129,8 @@ namespace ProjectB.Core.Telemetry
         private bool isStarted;
         private bool isSubscribed;
         private bool isRunFinalized;
-        private bool sessionEnabledAtStart;
+        private bool isBatchJobRun;
+        private readonly RunLaunchContext launchContext;
         private string lastDeathCause;
 
         private int currentTrackedWave = 1;
@@ -153,7 +163,9 @@ namespace ProjectB.Core.Telemetry
             WaveEventManager waveEventManager = null,
             ArenaGenerator arenaGenerator = null,
             SelectedHeroService selectedHeroService = null,
-            RunComboTracker comboTracker = null)
+            RunComboTracker comboTracker = null,
+            ElementalSystem elementalSystem = null,
+            RunLaunchContext launchContext = null)
         {
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
@@ -165,6 +177,8 @@ namespace ProjectB.Core.Telemetry
             this.arenaGenerator = arenaGenerator;
             this.selectedHeroService = selectedHeroService;
             this.comboTracker = comboTracker;
+            this.elementalSystem = elementalSystem;
+            this.launchContext = launchContext;
             int tierCount = 1 + (comboTracker?.MilestoneTierCount ?? 0);
             waveComboTierSeconds = new float[tierCount];
             runComboTierSeconds = new float[tierCount];
@@ -178,13 +192,15 @@ namespace ProjectB.Core.Telemetry
             onCardOfferShown = HandleCardOfferShown;
             onCardSelected = HandleCardSelected;
             onGameOver = HandleGameOver;
+            onReactionTriggered = HandleReactionTriggered;
         }
 
         public void Start()
         {
             if (isStarted) return;
+            // The main menu's live background (attract mode, 21.4) is a bot fight, not a run.
+            if (launchContext != null && launchContext.IsAttract) return;
             isStarted = true;
-            sessionEnabledAtStart = RunTelemetrySession.IsEnabled;
 
             heroId = ResolveHeroId();
             strategyLabel = !string.IsNullOrEmpty(RunTelemetrySession.ActiveStrategyLabel)
@@ -197,12 +213,16 @@ namespace ProjectB.Core.Telemetry
             runId = RunTelemetrySession.AllocateRunId(heroId);
             currentTrackedWave = waveManager != null ? Mathf.Max(1, waveManager.CurrentWave) : 1;
             densitySampler.ResetRun();
+            reactionSampler.ResetRun();
 
             SubscribeEvents();
         }
 
         /// <summary>Living enemies / surround samples recorded in the current wave window (tests and benchmark).</summary>
         public HordeDensitySampler DensitySampler => densitySampler;
+
+        /// <summary>Reactions, control and surface / cloud samples of the run (21.7f, tests and benchmark).</summary>
+        public ReactionTelemetrySampler ReactionSampler => reactionSampler;
 
         public void Tick()
         {
@@ -236,14 +256,36 @@ namespace ProjectB.Core.Telemetry
                 surrounded = occupied >= SURROUND_SECTORS_REQUIRED;
             }
             densitySampler.AddSample(second, alive, surrounded);
+            SampleReactions();
         }
+
+        private void SampleReactions()
+        {
+            int locked = waveManager.CountActionLockedEnemies(out int controllable);
+            int surfaces = elementalSystem != null ? elementalSystem.Surfaces.ActiveCount : 0;
+            int clouds = elementalSystem != null ? elementalSystem.Clouds.ActiveCount : 0;
+            reactionSampler.AddSample(controllable, locked, surfaces, clouds);
+        }
+
+        private void HandleReactionTriggered(ReactionTriggeredEvent evt)
+        {
+            if (!RunTelemetrySession.IsEnabled || isRunFinalized) return;
+            reactionSampler.RecordReaction(evt.Reaction);
+        }
+
+        /// <summary>
+        /// Marks the run a bot batch drives (<see cref="BalanceBot.BalanceBotRunner"/>). In a batch session only that
+        /// run writes rows. The scene open when Play Mode started and the main menu's live background are replaced by
+        /// the first job; the menu can even finish loading after the job set its run id, and each would add an empty
+        /// "SceneExited" row under the first job's id.
+        /// </summary>
+        public void MarkBatchJobRun() => isBatchJobRun = true;
+
+        private bool IsStrayBatchRun => RunTelemetrySession.IsBatchSession && !isBatchJobRun;
 
         public void Dispose()
         {
-            // The scene that was open when Play Mode started is replaced by a bot batch at once: that run began
-            // before the batch session and would add an empty "Manual" row that skews the batch summary.
-            bool preBatchRun = RunTelemetrySession.IsBatchSession && !sessionEnabledAtStart;
-            if (!isRunFinalized && isStarted && !preBatchRun && RunTelemetrySession.IsEnabled)
+            if (!isRunFinalized && isStarted && !IsStrayBatchRun && RunTelemetrySession.IsEnabled)
             {
                 FinalizeRun("SceneExited");
             }
@@ -252,7 +294,7 @@ namespace ProjectB.Core.Telemetry
 
         public void FinalizeRun(string overrideDeathCause = null)
         {
-            if (isRunFinalized || !RunTelemetrySession.IsEnabled) return;
+            if (isRunFinalized || !RunTelemetrySession.IsEnabled || IsStrayBatchRun) return;
             isRunFinalized = true;
 
             if (arenaSeed == 0 && arenaGenerator != null)
@@ -285,6 +327,7 @@ namespace ProjectB.Core.Telemetry
             eventBus.Subscribe(onCardOfferShown);
             eventBus.Subscribe(onCardSelected);
             eventBus.Subscribe(onGameOver);
+            eventBus.Subscribe(onReactionTriggered);
             isSubscribed = true;
         }
 
@@ -300,6 +343,7 @@ namespace ProjectB.Core.Telemetry
             eventBus.Unsubscribe(onCardOfferShown);
             eventBus.Unsubscribe(onCardSelected);
             eventBus.Unsubscribe(onGameOver);
+            eventBus.Unsubscribe(onReactionTriggered);
             isSubscribed = false;
         }
 
@@ -428,7 +472,8 @@ namespace ProjectB.Core.Telemetry
                     OfferedCount = evt.OfferedCount,
                     SelectedCard = selectedId,
                     WasRerolled = evt.WasRerolled,
-                    WasAutoPicked = evt.WasAutoPicked
+                    WasAutoPicked = evt.WasAutoPicked,
+                    SelectedElement = ResolveCardElement(evt.SelectedCard)
                 };
             }
         }
@@ -468,6 +513,7 @@ namespace ProjectB.Core.Telemetry
             damageTakenInWave = 0;
             levelUpsInWave = 0;
             densitySampler.ResetWave();
+            reactionSampler.ResetWave();
             waveEventBitmask = 0;
             waveMutatorBitmask = 0;
         }
@@ -504,7 +550,8 @@ namespace ProjectB.Core.Telemetry
                 CsvUtility.AppendCell(lineSb, subFieldSb.ToString());
                 CsvUtility.AppendCell(lineSb, rec.SelectedCard);
                 CsvUtility.AppendBool(lineSb, rec.WasRerolled);
-                CsvUtility.AppendBool(lineSb, rec.WasAutoPicked, isLast: true);
+                CsvUtility.AppendBool(lineSb, rec.WasAutoPicked);
+                CsvUtility.AppendCell(lineSb, rec.SelectedElement, isLast: true);
 
                 CsvUtility.EnsureHeaderAndAppendLine(path, CARDS_HEADER, lineSb.ToString());
             }
@@ -565,7 +612,17 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendFloat(lineSb, spawnsPerSec);
             CsvUtility.AppendInt(lineSb, totalXp - waveStartXp);
             CsvUtility.AppendInt(lineSb, (comboTracker?.ExpiredSeriesCount ?? 0) - waveStartComboExpirations);
-            AppendComboTiers(waveComboTierSeconds);
+            AppendComboTiers(waveComboTierSeconds, isLast: false);
+            CsvUtility.AppendInt(lineSb, reactionSampler.WaveReactionTotal);
+            subFieldSb.Clear();
+            reactionSampler.AppendWaveCounts(subFieldSb);
+            CsvUtility.AppendCell(lineSb, subFieldSb.ToString());
+            AppendOptionalPct(lineSb, SharePct(lastWaveReactionStatusDamage, lastWaveTotalDamage));
+            AppendOptionalPct(lineSb, reactionSampler.WaveControlPct);
+            AppendOptionalInt(lineSb, reactionSampler.WaveSurfacesPercentile(0.5f));
+            AppendOptionalInt(lineSb, reactionSampler.WaveSurfacesPercentile(0.9f));
+            AppendOptionalInt(lineSb, reactionSampler.WaveCloudsPercentile(0.5f));
+            AppendOptionalInt(lineSb, reactionSampler.WaveCloudsPercentile(0.9f), isLast: true);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, WAVES_HEADER, lineSb.ToString());
         }
@@ -633,7 +690,21 @@ namespace ProjectB.Core.Telemetry
             int comboExpirations = comboTracker?.ExpiredSeriesCount ?? 0;
             CsvUtility.AppendInt(lineSb, totalXp);
             CsvUtility.AppendInt(lineSb, comboExpirations);
-            AppendComboTiers(tierPercentages);
+            AppendComboTiers(tierPercentages, isLast: false);
+            long totalDamage = runStatistics != null ? runStatistics.TotalDamageDealt : 0L;
+            float reactionStatusPct = SharePct(lastRunReactionStatusDamage, totalDamage);
+            float controlPct = reactionSampler.RunControlPct;
+            int surfacesP90 = reactionSampler.RunSurfacesPercentile(0.9f);
+            int cloudsP90 = reactionSampler.RunCloudsPercentile(0.9f);
+            CsvUtility.AppendInt(lineSb, reactionSampler.RunReactionTotal);
+            CsvUtility.AppendInt(lineSb, reactionSampler.RunUniqueReactions);
+            subFieldSb.Clear();
+            reactionSampler.AppendRunCounts(subFieldSb);
+            CsvUtility.AppendCell(lineSb, subFieldSb.ToString());
+            AppendOptionalPct(lineSb, reactionStatusPct);
+            AppendOptionalPct(lineSb, controlPct);
+            AppendOptionalInt(lineSb, surfacesP90);
+            AppendOptionalInt(lineSb, cloudsP90, isLast: true);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, RUNS_HEADER, lineSb.ToString());
 
@@ -665,11 +736,18 @@ namespace ProjectB.Core.Telemetry
                 AliveP50Min3 = aliveMin3,
                 AliveP50Min6Plus = aliveMin6Plus,
                 SurroundPctAfterMin3 = surroundAfterMin3,
-                TopDamageShares = topShares
+                TopDamageShares = topShares,
+                ReactionsTotal = reactionSampler.RunReactionTotal,
+                UniqueReactions = reactionSampler.RunUniqueReactions,
+                ReactionCounts = reactionSampler.CopyRunCounts(),
+                ReactionStatusDamagePct = reactionStatusPct,
+                ControlPct = controlPct,
+                SurfacesP90 = surfacesP90,
+                CloudsP90 = cloudsP90
             });
         }
 
-        private void AppendComboTiers(float[] values)
+        private void AppendComboTiers(float[] values, bool isLast)
         {
             subFieldSb.Clear();
             for (int i = 0; i < values.Length; i++)
@@ -677,8 +755,49 @@ namespace ProjectB.Core.Telemetry
                 if (i > 0) subFieldSb.Append('|');
                 subFieldSb.Append(values[i].ToString("F3", CultureInfo.InvariantCulture));
             }
-            CsvUtility.AppendCell(lineSb, subFieldSb.ToString(), isLast: true);
+            CsvUtility.AppendCell(lineSb, subFieldSb.ToString(), isLast);
         }
+
+        /// <summary>Share (0..100) of <paramref name="part"/> in <paramref name="whole"/>; −1 when nothing was dealt.</summary>
+        private static float SharePct(long part, long whole) => whole > 0 ? part * 100f / whole : -1f;
+
+        /// <summary>Reaction (<c>reaction_*</c>) and status (Burning, Poisoned) rows of the Damage Breakdown.</summary>
+        public static bool IsReactionOrStatusSource(string sourceId) =>
+            ReactionIds.FromDamageSourceId(sourceId) != ReactionId.None || StatusDamageIds.NameKey(sourceId) != null;
+
+        /// <summary>
+        /// Element of a picked card for cards.csv: an active ability card or an upgrade of an active ability gives the
+        /// ability's element ("physical" without one); every other card stays empty.
+        /// </summary>
+        private string ResolveCardElement(CardData card)
+        {
+            Element element;
+            switch (card)
+            {
+                case AbilityCardData ability when ability.abilityData != null && ability.abilityData.type == AbilityType.Active:
+                    element = ability.abilityData.element;
+                    break;
+                case AbilityModifierCardData modifier when heroAbilities != null:
+                    ActiveAbility target = heroAbilities.GetActiveAbilityById(modifier.targetAbilityId);
+                    if (target == null) return string.Empty;
+                    element = target.Element;
+                    break;
+                default:
+                    return string.Empty;
+            }
+            return element == Element.None ? "physical" : ElementName(element);
+        }
+
+        private static string ElementName(Element element) => element switch
+        {
+            Element.Fire => "fire",
+            Element.Water => "water",
+            Element.Frost => "frost",
+            Element.Lightning => "lightning",
+            Element.Poison => "poison",
+            Element.Tar => "tar",
+            _ => element.ToString().ToLowerInvariant()
+        };
 
         private static void AppendOptionalInt(StringBuilder sb, int value, bool isLast = false)
         {
@@ -735,6 +854,7 @@ namespace ProjectB.Core.Telemetry
 
             int curCount = runStatistics.DamageTracker.CopySnapshot(curWaveDamageIds, curWaveDamageTotals);
             long waveTotalDamage = 0;
+            long waveReactionStatusDamage = 0;
             int entryCount = 0;
             float safeDur = Mathf.Max(0.1f, waveDuration);
 
@@ -747,6 +867,7 @@ namespace ProjectB.Core.Telemetry
                 if (delta <= 0) continue;
 
                 waveTotalDamage += delta;
+                if (IsReactionOrStatusSource(id)) waveReactionStatusDamage += delta;
                 sortedDamageBuffer[entryCount++] = new DamageSourceEntry
                 {
                     SourceId = id,
@@ -762,6 +883,8 @@ namespace ProjectB.Core.Telemetry
                 prevWaveDamageTotals[i] = curWaveDamageTotals[i];
             }
             prevWaveDamageCount = curCount;
+            lastWaveTotalDamage = waveTotalDamage;
+            lastWaveReactionStatusDamage = waveReactionStatusDamage;
 
             if (entryCount == 0) return string.Empty;
             Array.Sort(sortedDamageBuffer, 0, entryCount, DamageSourceDescendingComparer.Instance);
@@ -804,11 +927,13 @@ namespace ProjectB.Core.Telemetry
             long total = runStatistics.TotalDamageDealt;
             int entryCount = 0;
             float safeTime = Mathf.Max(1f, runTime);
+            lastRunReactionStatusDamage = 0;
 
             for (int i = 0; i < curCount; i++)
             {
                 long dmg = curWaveDamageTotals[i];
                 if (dmg <= 0 || string.IsNullOrEmpty(curWaveDamageIds[i])) continue;
+                if (IsReactionOrStatusSource(curWaveDamageIds[i])) lastRunReactionStatusDamage += dmg;
 
                 float share = total > 0 ? (float)dmg / total : 0f;
                 sortedDamageBuffer[entryCount++] = new DamageSourceEntry

@@ -20,6 +20,7 @@ namespace ProjectB.Core.BalanceBot
     public sealed class BalanceBotBrain : MonoBehaviour
     {
         private readonly List<string> equippedActiveIdCache = new List<string>(8);
+        private readonly List<ProjectB.Elements.Element> equippedActiveElementCache = new List<ProjectB.Elements.Element>(8);
         private readonly CombatSteeringCore steering = new CombatSteeringCore();
 
         private BalanceBotConfig config;
@@ -109,6 +110,7 @@ namespace ProjectB.Core.BalanceBot
             cardContext.GetAbilityLevel = cachedGetAbilityLevel;
             cardContext.GetAbilityDamage = cachedGetAbilityDamage;
             cardContext.EquippedActiveIds = equippedActiveIdCache;
+            cardContext.EquippedActiveElements = equippedActiveElementCache;
 
             if (this.cardSelectionUI != null)
             {
@@ -399,6 +401,7 @@ namespace ProjectB.Core.BalanceBot
         private void RefreshCardContext()
         {
             equippedActiveIdCache.Clear();
+            equippedActiveElementCache.Clear();
             if (heroAbilities != null && heroAbilities.ActiveAbilities != null)
             {
                 var actives = heroAbilities.ActiveAbilities;
@@ -408,6 +411,7 @@ namespace ProjectB.Core.BalanceBot
                     if (a != null && a.Data != null && !string.IsNullOrEmpty(a.Data.id))
                     {
                         equippedActiveIdCache.Add(a.Data.id);
+                        equippedActiveElementCache.Add(a.Element);
                     }
                 }
             }

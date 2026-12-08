@@ -134,6 +134,7 @@ namespace ProjectB.EditorScripts
             DrawStrategyToggle(BalanceBotStrategyKind.GreedyDamage);
             DrawStrategyToggle(BalanceBotStrategyKind.FixedBuild);
             DrawStrategyToggle(BalanceBotStrategyKind.AutoPick);
+            DrawStrategyToggle(BalanceBotStrategyKind.Elemental);
             config.fixedBuildPreset = (BalanceBotBuildPreset)EditorGUILayout.ObjectField("FixedBuild Preset", config.fixedBuildPreset, typeof(BalanceBotBuildPreset), false);
 
             // Meta profiles

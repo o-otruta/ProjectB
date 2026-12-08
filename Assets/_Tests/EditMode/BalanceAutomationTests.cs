@@ -10,8 +10,10 @@ using UnityEngine;
 using ProjectB.Abilities;
 using ProjectB.Core;
 using ProjectB.Core.BalanceBot;
+using ProjectB.Core.Events;
 using ProjectB.Core.Telemetry;
 using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 
@@ -367,6 +369,205 @@ namespace ProjectB.Tests.EditMode
             Assert.AreSame(c2, picked);
             Assert.IsFalse(ui.IsActive);
         }
+
+        [Test]
+        public void ElementalCardPickStrategy_TakesReactingActives_ThenFirstElement_ElseRandom_NeverRerolls()
+        {
+            AbilityCardData Card(string id, Element element)
+            {
+                AbilityData data = CreateStubAbility(id, AbilityType.Active);
+                data.element = element;
+                return CreateAbilityCard("Card_" + id, data);
+            }
+
+            var physical = Card("Boomerang", Element.None);
+            var lightning = Card("ChainLightning", Element.Lightning);
+            var poison = Card("PoisonFlask", Element.Poison);
+            var fire = Card("Fireball", Element.Fire);
+            var stat = CreateStatCard("Card_Hp", StatType.MaxHP, 20f);
+
+            CardPickContext Context(CardData[] offered, Element[] equipped, bool canAddActive = true) => new CardPickContext
+            {
+                OfferedCards = offered,
+                FreeSlotsCount = 3,
+                CanAddActive = canAddActive,
+                CanFreeReroll = true,
+                HasAbility = id => false,
+                EquippedActiveIds = new string[equipped.Length],
+                EquippedActiveElements = equipped
+            };
+
+            var strategy = new ElementalCardPickStrategy(4242);
+            // Water and lightning stun; the physical ability and the stat card are ignored.
+            var reacting = Context(new CardData[] { physical, lightning, stat }, new[] { Element.Water });
+            for (int i = 0; i < 20; i++)
+            {
+                CardPickDecision decision = strategy.Choose(reacting);
+                Assert.IsFalse(decision.RequestFreeReroll, "Elemental never rerolls, like Random");
+                Assert.AreEqual(1, decision.SlotIndex, "Lightning reacts with the equipped water ability");
+            }
+
+            // Only a physical active so far: the first elemental active beats another physical one.
+            var first = Context(new CardData[] { physical, stat, fire }, new[] { Element.None });
+            for (int i = 0; i < 20; i++) Assert.AreEqual(2, strategy.Choose(first).SlotIndex);
+
+            // Water and poison do not react and the build already has an element: a random pick.
+            var none = Context(new CardData[] { poison, stat, physical }, new[] { Element.Water });
+            var seen = new HashSet<int>();
+            for (int i = 0; i < 60; i++) seen.Add(strategy.Choose(none).SlotIndex);
+            Assert.Greater(seen.Count, 1, "Without an elemental pick the choice is random");
+
+            // A full active bar never counts, nor does an ability the hero already has.
+            var full = Context(new CardData[] { stat, lightning, physical }, new[] { Element.Water }, canAddActive: false);
+            seen.Clear();
+            for (int i = 0; i < 60; i++) seen.Add(strategy.Choose(full).SlotIndex);
+            Assert.Greater(seen.Count, 1, "No open active slot: random");
+            reacting.HasAbility = id => id == "ChainLightning";
+            Assert.IsFalse(ElementalCardPickStrategy.IsElementalPick(lightning, reacting));
+
+            var a = new ElementalCardPickStrategy(77);
+            var b = new ElementalCardPickStrategy(77);
+            for (int i = 0; i < 20; i++) Assert.AreEqual(a.Choose(none).SlotIndex, b.Choose(none).SlotIndex, "Same seed, same picks");
+        }
+
+        [Test]
+        public void ReactionTelemetrySampler_CountsByType_ControlShare_SurfacePercentiles_AndDoesNotAllocate()
+        {
+            var sampler = new ReactionTelemetrySampler();
+            sampler.ResetRun();
+            Assert.AreEqual(-1f, sampler.WaveControlPct, "No samples yet");
+            Assert.AreEqual(-1, sampler.WaveSurfacesPercentile(0.9f));
+
+            sampler.RecordReaction(ReactionId.Steam);
+            sampler.RecordReaction(ReactionId.Steam);
+            sampler.RecordReaction(ReactionId.Steam);
+            sampler.RecordReaction(ReactionId.Explosion);
+            sampler.RecordReaction(ReactionId.None);
+            for (int s = 0; s < 10; s++) sampler.AddSample(controllable: 20, locked: s < 5 ? 4 : 0, surfaces: s, clouds: s / 5);
+
+            Assert.AreEqual(4, sampler.WaveReactionTotal);
+            Assert.AreEqual(3, sampler.WaveReactionCount(ReactionId.Steam));
+            Assert.AreEqual(10f, sampler.WaveControlPct, 0.001f, "20 locked of 200 enemy-seconds");
+            Assert.AreEqual(5, sampler.WaveSurfacesPercentile(0.5f));
+            Assert.AreEqual(8, sampler.WaveSurfacesPercentile(0.9f));
+            Assert.AreEqual(1, sampler.WaveCloudsPercentile(0.9f));
+            var text = new StringBuilder();
+            sampler.AppendWaveCounts(text);
+            Assert.AreEqual("explosion:1|steam:3", text.ToString(), "Codex order, only reactions that happened");
+
+            sampler.ResetWave();
+            Assert.AreEqual(0, sampler.WaveReactionTotal);
+            Assert.AreEqual(-1f, sampler.WaveControlPct);
+            Assert.AreEqual(4, sampler.RunReactionTotal, "A new wave keeps the run counts");
+            Assert.AreEqual(2, sampler.RunUniqueReactions);
+            Assert.AreEqual(10f, sampler.RunControlPct, 0.001f);
+            Assert.AreEqual(8, sampler.RunSurfacesPercentile(0.9f));
+
+            Assert.IsTrue(GcAllocs.CanCount(), "GC.Alloc recorder");
+            GcAllocs.Begin();
+            for (int s = 0; s < 600; s++)
+            {
+                sampler.RecordReaction(ReactionId.Freeze);
+                sampler.AddSample(300, s % 7, s % 40, s % 10);
+            }
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, "Recording and sampling allocate nothing");
+        }
+
+        [Test]
+        public void ReactionTelemetry_CountsReactionAndStatusRows_AndSummaryHasReactionsSection()
+        {
+            Assert.IsTrue(RunTelemetry.IsReactionOrStatusSource("reaction_explosion"));
+            Assert.IsTrue(RunTelemetry.IsReactionOrStatusSource(StatusDamageIds.Burning));
+            Assert.IsTrue(RunTelemetry.IsReactionOrStatusSource(StatusDamageIds.Poisoned));
+            Assert.IsFalse(RunTelemetry.IsReactionOrStatusSource("Fireball"));
+            Assert.IsFalse(RunTelemetry.IsReactionOrStatusSource(DamageSourceIds.Weapon));
+            Assert.IsFalse(RunTelemetry.IsReactionOrStatusSource(null));
+
+            var counts = new int[ReactionIds.Count];
+            counts[(int)ReactionId.Steam] = 30;
+            counts[(int)ReactionId.Explosion] = 10;
+            CompletedRunSummary Run(string strategy, int wave, float reactionPct) => new CompletedRunSummary
+            {
+                RunId = strategy + wave,
+                HeroId = "knight",
+                Strategy = strategy,
+                MetaProfile = "Fresh",
+                DeathWave = wave,
+                DeathCause = "SlimeData",
+                RunTimeSeconds = 120f,
+                ReactionsTotal = 40,
+                UniqueReactions = 2,
+                ReactionCounts = counts,
+                ReactionStatusDamagePct = reactionPct,
+                ControlPct = 12f,
+                SurfacesP90 = 9,
+                CloudsP90 = 2,
+                ComboTierPercentages = Array.Empty<float>(),
+                TopDamageShares = Array.Empty<KeyValuePair<string, float>>()
+            };
+
+            string md = BalanceBotReportGenerator.BuildSummaryMarkdown(
+                new[] { Run("Elemental", 12, 30f), Run("Elemental", 14, 34f), Run("Random", 10, 8f) },
+                new Dictionary<string, CardOfferStat>());
+            StringAssert.Contains("## 7. Reactions", md);
+            StringAssert.Contains("| Elemental | Fresh | 2 | 13.0 (n=2) | 20.0 (n=2) | 2 (n=2) | 32.0% (n=2) | 12.0% (n=2) | 9 (n=2) (9) | 2 (n=2) (2) |", md);
+            StringAssert.Contains("steam 75% · explosion 25%", md);
+            StringAssert.Contains("## 8. BalanceCurveSimulator", md);
+        }
+
+        [Test]
+        public void RunTelemetry_InBatchOnlyTheBotsRunWritesRows_MenuBackgroundIsNotARun_SceneExitIsNotADeath()
+        {
+            var attract = new RunLaunchContext();
+            attract.SetAttract();
+            var menuBackground = new RunTelemetry(new GameEventBus(), new RunStatistics(), launchContext: attract);
+            menuBackground.Start();
+            Assert.IsFalse(IsTelemetryStarted(menuBackground), "the menu's live background is not a run");
+            menuBackground.Dispose();
+
+            string dir = Path.Combine(Path.GetTempPath(), "ProjectB_TelemetryBatchClaim_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                RunTelemetrySession.BeginBatchSession(dir);
+                RunTelemetrySession.ActiveStrategyLabel = "Random";
+                RunTelemetrySession.ActiveMetaProfileLabel = "Fresh";
+                RunTelemetrySession.ActiveRunIdOverride = "knight_Random_Fresh_s1_001";
+
+                // A scene the bot does not drive (the menu that finished loading after the job began).
+                var stray = new RunTelemetry(new GameEventBus(), new RunStatistics());
+                stray.Start();
+                Assert.IsTrue(IsTelemetryStarted(stray));
+                stray.FinalizeRun("SlimeData");
+                stray.Dispose();
+                Assert.IsFalse(File.Exists(Path.Combine(dir, "runs.csv")), "a stray run writes no rows");
+
+                // The bot's run, stopped mid-fight: the row stays, as an interrupted run.
+                var botRun = new RunTelemetry(new GameEventBus(), new RunStatistics());
+                botRun.Start();
+                botRun.MarkBatchJobRun();
+                botRun.Dispose();
+
+                string[] rows = File.ReadAllLines(Path.Combine(dir, "runs.csv"));
+                Assert.AreEqual(2, rows.Length, "header + the bot's run");
+                StringAssert.StartsWith("knight_Random_Fresh_s1_001,", rows[1]);
+                StringAssert.Contains(",SceneExited,", rows[1]);
+            }
+            finally
+            {
+                RunTelemetrySession.EndBatchSession();
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
+
+            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { DeathCause = "SceneExited" }));
+            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { DeathCause = "WatchdogTimeout" }));
+            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { DeathCause = "SlimeData" }));
+        }
+
+        private static bool IsTelemetryStarted(RunTelemetry telemetry) =>
+            (bool)typeof(RunTelemetry)
+                .GetField("isStarted", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .GetValue(telemetry);
 
         private StatUpgradeCardData CreateStatCard(string name, StatType statType, float value)
         {

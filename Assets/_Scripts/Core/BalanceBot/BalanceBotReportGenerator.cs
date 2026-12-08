@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using ProjectB.Core.Telemetry;
+using ProjectB.Elements;
 using UnityEngine;
 
 namespace ProjectB.Core.BalanceBot
@@ -110,6 +111,7 @@ namespace ProjectB.Core.BalanceBot
             AppendLevelUpIntervalSection(sb, runs);
             AppendCoinsPerHourSection(sb, runs);
             AppendHordeDensitySection(sb, runs);
+            AppendReactionsSection(sb, runs);
             AppendSimulatorComparisonSection(sb);
 
             return sb.ToString();
@@ -119,7 +121,7 @@ namespace ProjectB.Core.BalanceBot
         {
             sb.AppendLine("## 1. Hero x Strategy x Meta");
             sb.AppendLine();
-            sb.AppendLine("Median/P25/P75 count only runs that ended in death; runs stopped by the time/watchdog limit are listed as Stalled (with their wave).");
+            sb.AppendLine("Median/P25/P75 count only runs that ended in death; runs stopped by the time/watchdog limit or by leaving the scene are listed as Stalled (with their wave).");
             sb.AppendLine();
             sb.AppendLine("| Hero | Strategy | Meta | Runs | Median Wave | P25 Wave | P75 Wave | Median Time (s) | Avg Kills | Avg Coins | Stalled |");
             sb.AppendLine("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|");
@@ -196,11 +198,11 @@ namespace ProjectB.Core.BalanceBot
             sb.AppendLine();
         }
 
-        /// <summary>Забег остановлен лимитом времени/сторожем, а не смертью — его волна не «волна смерти».</summary>
+        /// <summary>Забег остановлен лимитом времени/сторожем или выходом со сцены, а не смертью — его волна не «волна смерти».</summary>
         public static bool IsStalledRun(CompletedRunSummary run)
         {
             string cause = run.DeathCause;
-            return cause == "TimeLimitReached" || cause == "WatchdogTimeout";
+            return cause == "TimeLimitReached" || cause == "WatchdogTimeout" || cause == "SceneExited";
         }
 
         private static void AppendTopAbilitiesSection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
@@ -405,6 +407,94 @@ namespace ProjectB.Core.BalanceBot
             sb.AppendLine();
         }
 
+        /// <summary>
+        /// Sprint 21.7f: reactions by strategy and meta profile — rate, share of damage from reactions and statuses,
+        /// control share and surfaces / clouds. Stalled runs are left out, as in section 1.
+        /// </summary>
+        private static void AppendReactionsSection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
+        {
+            sb.AppendLine("## 7. Reactions (Sprint 21.7f targets)");
+            sb.AppendLine();
+            sb.AppendLine("Medians across runs. Reaction + status damage = reaction rows plus Burning and Poisoned in the Damage Breakdown, " +
+                          "share of all damage. Control = Frozen or Stunned share of enemy-seconds, bosses and mini-bosses excluded " +
+                          "(sampled once per second). Surfaces and clouds: each run's 90th percentile, then the median and the maximum.");
+            sb.AppendLine("Targets: Elemental reaction + status damage 20–40%, control <= 30%, surfaces <= 40, clouds <= 10.");
+            sb.AppendLine();
+            sb.AppendLine("| Strategy | Meta | Runs | Median Wave | Reactions / min | Unique | Reaction + status dmg | Control | Surfaces p90 (max) | Clouds p90 (max) | Top reactions |");
+            sb.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|");
+
+            var groups = new Dictionary<string, List<CompletedRunSummary>>(StringComparer.Ordinal);
+            var order = new List<string>();
+            for (int i = 0; i < runs.Count; i++)
+            {
+                CompletedRunSummary r = runs[i];
+                if (IsStalledRun(r)) continue;
+                string key = r.Strategy + "\t" + r.MetaProfile;
+                if (!groups.TryGetValue(key, out var list))
+                {
+                    list = new List<CompletedRunSummary>();
+                    groups[key] = list;
+                    order.Add(key);
+                }
+                list.Add(r);
+            }
+            order.Sort(string.CompareOrdinal);
+
+            var buf = new List<double>();
+            var totals = new int[ReactionIds.Count];
+            foreach (string key in order)
+            {
+                List<CompletedRunSummary> list = groups[key];
+                int tab = key.IndexOf('\t');
+                Array.Clear(totals, 0, totals.Length);
+                int surfacesMax = -1;
+                int cloudsMax = -1;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    int[] counts = list[i].ReactionCounts;
+                    if (counts != null)
+                        for (int c = 0; c < counts.Length && c < totals.Length; c++) totals[c] += counts[c];
+                    surfacesMax = Math.Max(surfacesMax, list[i].SurfacesP90);
+                    cloudsMax = Math.Max(cloudsMax, list[i].CloudsP90);
+                }
+
+                sb.AppendLine(
+                    $"| {key.Substring(0, tab)} | {key.Substring(tab + 1)} | {list.Count} | " +
+                    $"{FormatMedian(list, r => r.DeathWave, buf, "F1")} | " +
+                    $"{FormatMedian(list, r => r.RunTimeSeconds > 0f ? r.ReactionsTotal * 60.0 / r.RunTimeSeconds : -1.0, buf, "F1")} | " +
+                    $"{FormatMedian(list, r => r.UniqueReactions, buf, "F0")} | " +
+                    $"{FormatMedian(list, r => r.ReactionStatusDamagePct, buf, "F1", "%")} | " +
+                    $"{FormatMedian(list, r => r.ControlPct, buf, "F1", "%")} | " +
+                    $"{FormatMedian(list, r => r.SurfacesP90, buf, "F0")} ({(surfacesMax >= 0 ? surfacesMax.ToString(CultureInfo.InvariantCulture) : "-")}) | " +
+                    $"{FormatMedian(list, r => r.CloudsP90, buf, "F0")} ({(cloudsMax >= 0 ? cloudsMax.ToString(CultureInfo.InvariantCulture) : "-")}) | " +
+                    $"{FormatTopReactions(totals)} |");
+            }
+            sb.AppendLine();
+        }
+
+        /// <summary>"steam 31% · explosion 22% · freeze 15%": the three most frequent reactions of a group.</summary>
+        private static string FormatTopReactions(int[] totals)
+        {
+            int sum = 0;
+            for (int i = 1; i < totals.Length; i++) sum += totals[i];
+            if (sum <= 0) return "-";
+
+            var text = new StringBuilder();
+            var used = new bool[totals.Length];
+            for (int n = 0; n < 3; n++)
+            {
+                int best = -1;
+                for (int i = 1; i < totals.Length; i++)
+                    if (!used[i] && totals[i] > 0 && (best < 0 || totals[i] > totals[best])) best = i;
+                if (best < 0) break;
+                used[best] = true;
+                if (text.Length > 0) text.Append(" · ");
+                text.Append(ReactionIds.Id((ReactionId)best)).Append(' ')
+                    .Append((totals[best] * 100.0 / sum).ToString("F0", CultureInfo.InvariantCulture)).Append('%');
+            }
+            return text.ToString();
+        }
+
         /// <summary>Median of non-negative values (negative = "not reached"), "-" when no run has the value.</summary>
         private static string FormatMedian(List<CompletedRunSummary> list, Func<CompletedRunSummary, double> selector, List<double> buf, string format, string suffix = "")
         {
@@ -420,7 +510,7 @@ namespace ProjectB.Core.BalanceBot
 
         private static void AppendSimulatorComparisonSection(StringBuilder sb)
         {
-            sb.AppendLine("## 7. BalanceCurveSimulator Forecast Comparison");
+            sb.AppendLine("## 8. BalanceCurveSimulator Forecast Comparison");
             sb.AppendLine();
 
             if (BalanceBotEditorBridge.SimulatorComparisonProvider != null)
