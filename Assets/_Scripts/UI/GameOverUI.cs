@@ -8,6 +8,7 @@ using VContainer;
 using ProjectB.Abilities;
 using ProjectB.Core;
 using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -19,6 +20,7 @@ namespace ProjectB.UI
     {
         private const float BREAKDOWN_ROW_HEIGHT = 80f;
         private const float BREAKDOWN_ROW_SPACING = 6f;
+        private const float REACTION_SUMMARY_HEIGHT = 50f;
 
         internal enum StatFormat : byte
         {
@@ -110,6 +112,8 @@ namespace ProjectB.UI
         private WaveManager waveManager;
         private TalentTreeManager talentTree;
         private DeathTipCatalog deathTipCatalog;
+        private ReactionDiscovery reactionDiscovery;
+        private TextMeshProUGUI reactionSummary;
         private GameOverDebrief debrief;
         private Action<InputMode> cachedInputModeHandler;
         private int bestWaveBeforeRun = -1;
@@ -127,6 +131,9 @@ namespace ProjectB.UI
         private readonly List<DamageSourceEntry> breakdownBuffer = new List<DamageSourceEntry>(16);
 
         public bool IsCounting => activeCounterCount > 0;
+        /// <summary>"Reactions: 37 · New reactions: 2" on top of the damage breakdown (empty without reactions).</summary>
+        public string ReactionSummaryText =>
+            reactionSummary != null && reactionSummary.gameObject.activeSelf ? reactionSummary.text : string.Empty;
         public bool IsFirstRunGameOver => isFirstRunGameOver;
         public bool IsAutoMenuPending => isAutoMenuPending;
         public float AutoMenuRemaining => autoMenuRemaining;
@@ -154,8 +161,10 @@ namespace ProjectB.UI
             HeroHealth heroHealth = null,
             WaveManager waveManager = null,
             TalentTreeManager talentTree = null,
-            DeathTipCatalog deathTipCatalog = null)
+            DeathTipCatalog deathTipCatalog = null,
+            ReactionDiscovery reactionDiscovery = null)
         {
+            this.reactionDiscovery = reactionDiscovery;
             UnsubscribeInputMode();
             this.saveManager = saveManager;
             // Snapshot the record before this run so Game Over can show NEW BEST!
@@ -667,13 +676,18 @@ namespace ProjectB.UI
                 damageBreakdownSection.SetActive(hasData);
             }
 
+            string summary = hasData ? FormatReactionSummary(runStatistics != null ? runStatistics.TotalReactions : 0,
+                reactionDiscovery != null ? reactionDiscovery.NewThisRun : 0) : null;
+            bool showSummary = !string.IsNullOrEmpty(summary);
             if (breakdownLayout != null)
             {
                 float h = CalculateBreakdownHeight(breakdownBuffer.Count, breakdownHeaderHeight, breakdownMaxHeight);
+                if (showSummary) h = Mathf.Min(h + REACTION_SUMMARY_HEIGHT + BREAKDOWN_ROW_SPACING, breakdownMaxHeight);
                 breakdownLayout.preferredHeight = h;
                 breakdownLayout.minHeight = Mathf.Min(h, breakdownHeaderHeight + BREAKDOWN_ROW_HEIGHT);
             }
 
+            if (reactionSummary != null) reactionSummary.gameObject.SetActive(false);
             if (!hasData || damageBreakdownContainer == null) return;
 
             TMP_FontAsset sharedFont = UiTheme.Current.bodyFont != null
@@ -690,11 +704,21 @@ namespace ProjectB.UI
                     abilityCatalog,
                     out string displayName,
                     out Sprite icon,
-                    out Color barColor);
+                    out Color barColor,
+                    out Color iconTint);
 
-                GameObject row = CreateBreakdownRow(entry, displayName, icon, barColor, sharedFont);
+                GameObject row = CreateBreakdownRow(entry, displayName, icon, barColor, sharedFont, iconTint);
                 row.transform.SetParent(damageBreakdownContainer, false);
                 spawnedBreakdownRows.Add(row);
+            }
+
+            if (showSummary)
+            {
+                EnsureReactionSummary();
+                reactionSummary.text = summary;
+                reactionSummary.gameObject.SetActive(true);
+                // First row: the list scrolls, and the summary must be seen without scrolling.
+                reactionSummary.transform.SetAsFirstSibling();
             }
 
             ResetScrollToTop(damageBreakdownContainer);
@@ -710,15 +734,71 @@ namespace ProjectB.UI
             scrollRect.verticalNormalizedPosition = 1f;
         }
 
-        private static void ResolveSourceMetadata(
+        /// <summary>
+        /// Sprint 21.7e: "Reactions: 37", plus "New reactions: 2" when the run discovered some. Null without reactions.
+        /// </summary>
+        public static string FormatReactionSummary(int totalReactions, int newReactions)
+        {
+            if (totalReactions <= 0) return null;
+            string total = Loc.Format("ui.gameover.reactions", totalReactions);
+            return newReactions > 0
+                ? total + "   ·   " + Loc.Format("ui.gameover.new_reactions", newReactions)
+                : total;
+        }
+
+        private void EnsureReactionSummary()
+        {
+            if (reactionSummary != null) return;
+            var go = new GameObject("ReactionSummary", typeof(RectTransform), typeof(LayoutElement));
+            go.layer = damageBreakdownContainer.gameObject.layer;
+            go.transform.SetParent(damageBreakdownContainer, false);
+            var layout = go.GetComponent<LayoutElement>();
+            layout.minHeight = REACTION_SUMMARY_HEIGHT;
+            layout.preferredHeight = REACTION_SUMMARY_HEIGHT;
+            reactionSummary = go.AddComponent<TextMeshProUGUI>();
+            go.AddComponent<ThemedText>().Configure(UiTextStyle.Body, setSize: false);
+            reactionSummary.fontSize = 30f;
+            reactionSummary.color = UiTheme.Current.textSecondary;
+            reactionSummary.alignment = TextAlignmentOptions.Center;
+            reactionSummary.textWrappingMode = TextWrappingModes.NoWrap;
+            reactionSummary.overflowMode = TextOverflowModes.Ellipsis;
+            reactionSummary.raycastTarget = false;
+        }
+
+        public static void ResolveSourceMetadata(
             string sourceId,
             HeroData hero,
             AbilityCatalog abCatalog,
             out string displayName,
             out Sprite icon,
-            out Color barColor)
+            out Color barColor,
+            out Color iconTint)
         {
             icon = null;
+            iconTint = Color.white;
+
+            // Sprint 21.7e: reactions and statuses get their own rows, coloured like their element.
+            ReactionId reaction = ReactionIds.FromDamageSourceId(sourceId);
+            if (reaction != ReactionId.None)
+            {
+                ReactionLook look = ReactionConfig.Default.GetLook(reaction);
+                displayName = ReactionHints.Name(reaction);
+                icon = ElementConfig.Default.GetGlyphIcon(look.first);
+                barColor = look.color;
+                iconTint = look.color;
+                return;
+            }
+
+            string statusKey = StatusDamageIds.NameKey(sourceId);
+            if (statusKey != null)
+            {
+                Element element = StatusDamageIds.ElementOf(sourceId);
+                displayName = Loc.Get(statusKey, sourceId);
+                icon = ElementConfig.Default.GetElementIcon(element);
+                barColor = ElementConfig.Default.GetElementColor(element);
+                iconTint = barColor;
+                return;
+            }
 
             if (sourceId == DamageSourceIds.Weapon)
             {
@@ -771,7 +851,8 @@ namespace ProjectB.UI
             string displayName,
             Sprite icon,
             Color barColor,
-            TMP_FontAsset sharedFont)
+            TMP_FontAsset sharedFont,
+            Color iconTint)
         {
             var row = new GameObject($"DmgRow_{entry.SourceId}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             UiTheme theme = UiTheme.Current;
@@ -813,6 +894,7 @@ namespace ProjectB.UI
                 iconRt.offsetMax = new Vector2(-3f, -3f);
                 var iconImg = iconGo.GetComponent<Image>();
                 iconImg.sprite = icon;
+                iconImg.color = iconTint;
                 iconImg.preserveAspect = true;
                 iconImg.raycastTarget = false;
             }

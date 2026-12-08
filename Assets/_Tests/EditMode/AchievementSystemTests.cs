@@ -219,8 +219,8 @@ namespace ProjectB.Tests.EditMode
 
             manager.OnReactionTriggered("steam", 1);
             manager.OnReactionTriggered("steam", 1);
-            Assert.IsTrue(Completed("first_synergy"));
-            Assert.AreEqual(1, Progress("unique_synergies_6"), "The same reaction counts once");
+            Assert.IsTrue(Completed("first_reaction"));
+            Assert.AreEqual(1, Progress("unique_reactions_8"), "The same reaction counts once");
 
             // Set members survive a save round-trip.
             var storage = new InMemorySaveStorage();

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Serialization;
 using UnityEngine.UI;
@@ -11,37 +10,15 @@ using ProjectB.LevelUp;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Ability card of the collection. Sprint 13.2: rarity frame, rarity-tinted meta tag, a strip of pair chips
-    /// ("icon + icon → name") under the description, locked entries as a dark silhouette + lock + condition.
-    /// All colours come from <see cref="UiTheme"/>.
+    /// Ability card of the collection. Sprint 13.2: rarity frame, rarity-tinted meta tag, locked entries as a dark
+    /// silhouette + lock + condition. Sprint 21.7e: an element badge on the icon and the ability's reactions as a short
+    /// line under the description ("Reactions: +[water] Steam · +[poison] Explosion", see
+    /// <see cref="ReactionHints.BuildCompactLine"/>). The 13.2 chip strip stays in the prefab but hidden: one chip per
+    /// row did not fit four reactions into the fixed cell. All colours come from <see cref="UiTheme"/> and
+    /// <see cref="ProjectB.Elements.ElementConfig"/>.
     /// </summary>
     public class AbilityCollectionItemUI : MonoBehaviour
     {
-        /// <summary>One chip "icon + icon → name"; bright chips use their accent colour, dim ones are muted.</summary>
-        public struct PairChip
-        {
-            public Sprite leftIcon;
-            public Sprite rightIcon;
-            public string name;
-            public Color accent;
-            public bool bright;
-        }
-
-        private sealed class ChipView
-        {
-            public GameObject root;
-            public Image background;
-            public Image leftIcon;
-            public Image rightIcon;
-            public TMP_Text label;
-            public bool hasData;
-            public Sprite lastLeftIcon;
-            public Sprite lastRightIcon;
-            public string lastName;
-            public Color lastAccent;
-            public bool lastBright;
-        }
-
         [SerializeField] private Image cardBackground;
         [SerializeField] private Image rarityStripe;
         [SerializeField] private Image iconBackground;
@@ -55,12 +32,13 @@ namespace ProjectB.UI
         [Header("Sprint 13")]
         [SerializeField] private Image frameImage;
         [SerializeField] private GameObject lockBadge;
+        [Tooltip("13.2 pair chip strip; hidden since 21.7e (the reactions are a line under the description)")]
         [FormerlySerializedAs("synergyChipsContainer")]
         [SerializeField] private Transform chipsContainer;
         [FormerlySerializedAs("synergyChipTemplate")]
         [SerializeField] private GameObject chipTemplate;
 
-        private readonly List<ChipView> chipViews = new List<ChipView>(4);
+        private Image elementBadge;
 
         private AbilityData boundAbility;
         private bool boundUnlocked;
@@ -69,9 +47,12 @@ namespace ProjectB.UI
         private SystemLanguage boundLanguage;
         private bool boundSupportsChips;
 
-        public bool SupportsChips => chipsContainer != null && chipTemplate != null;
+        /// <summary>Prefabs with the 13.2 chip strip hide the "Unlocked" status of unlocked cards.</summary>
+        private bool SupportsChips => chipsContainer != null && chipTemplate != null;
+        public Image ElementBadge => elementBadge;
+        public string DescriptionText => descriptionText != null ? descriptionText.text : string.Empty;
 
-        /// <param name="extraLine">Optional accent line under the description (used when the card has no chip strip).</param>
+        /// <param name="extraLine">Optional rich-text line under the description, smaller (the reactions line).</param>
         public void Setup(AbilityData data, bool isUnlocked, string unlockRequirementText, string extraLine = null)
         {
             if (data == null) return;
@@ -94,6 +75,7 @@ namespace ProjectB.UI
             boundExtraLine = extraLine;
             boundLanguage = currentLanguage;
             boundSupportsChips = supportsChips;
+            if (chipsContainer != null && chipsContainer.gameObject.activeSelf) chipsContainer.gameObject.SetActive(false);
 
             UiTheme theme = UiTheme.Current;
             Color rarityColor = theme.GetRarityColor(data.rarity);
@@ -105,6 +87,14 @@ namespace ProjectB.UI
             if (rarityStripe != null) rarityStripe.color = isUnlocked ? rarityColor : lockedRarity;
             if (iconBackground != null) iconBackground.color = isUnlocked ? iconFrameColor : theme.surfaceSunken;
             if (lockBadge != null && lockBadge.activeSelf != !isUnlocked) lockBadge.SetActive(!isUnlocked);
+
+            // Sprint 21.7e: element badge in the corner of the icon (actives only).
+            if (iconBackground != null && ReactionHints.HasElement(data))
+            {
+                ReactionHints.EnsureBadge(iconBackground.rectTransform, ref elementBadge, 34f, new Vector2(1f, 0f),
+                    new Vector2(8f, -8f));
+            }
+            ReactionHints.SetBadge(elementBadge, data, dimmed: !isUnlocked);
 
             bool hasIcon = data.icon != null;
             if (iconImage != null)
@@ -150,7 +140,7 @@ namespace ProjectB.UI
             {
                 string desc = string.IsNullOrEmpty(extraLine)
                     ? localizedDesc
-                    : $"{localizedDesc}\n<color=#{ColorUtility.ToHtmlStringRGB(theme.gold)}>{extraLine}</color>";
+                    : localizedDesc + "\n<size=88%>" + extraLine + "</size>";
                 SetTextIfChanged(descriptionText, desc);
                 descriptionText.color = isUnlocked ? theme.textSecondary : theme.textDisabled;
             }
@@ -174,93 +164,6 @@ namespace ProjectB.UI
                     statusText.color = theme.warning;
                 }
             }
-        }
-
-        /// <summary>Pair chips "icon + icon → name" (bright chips in their accent colour, the rest dimmed).</summary>
-        public void SetChips(IReadOnlyList<PairChip> chips)
-        {
-            if (!SupportsChips) return;
-            if (chipTemplate.activeSelf) chipTemplate.SetActive(false);
-
-            UiTheme theme = UiTheme.Current;
-            int count = chips != null ? chips.Count : 0;
-
-            while (chipViews.Count < count)
-            {
-                GameObject instance = Instantiate(chipTemplate, chipsContainer);
-                Transform t = instance.transform;
-                Image bg = instance.GetComponent<Image>();
-                if (bg != null) bg.raycastTarget = false;
-                // Chips are information only; an old template may still carry a button.
-                Button btn = instance.GetComponent<Button>();
-                if (btn != null) btn.interactable = false;
-                chipViews.Add(new ChipView
-                {
-                    root = instance,
-                    background = bg,
-                    leftIcon = ResolveIconImage(t.Find("Left")),
-                    rightIcon = ResolveIconImage(t.Find("Right")),
-                    label = t.Find("Name") != null ? t.Find("Name").GetComponent<TMP_Text>() : null
-                });
-            }
-
-            for (int i = 0; i < chipViews.Count; i++)
-            {
-                ChipView view = chipViews[i];
-                bool visible = i < count;
-                if (view.root.activeSelf != visible) view.root.SetActive(visible);
-                if (!visible) continue;
-
-                PairChip data = chips[i];
-                if (view.hasData
-                    && view.lastLeftIcon == data.leftIcon
-                    && view.lastRightIcon == data.rightIcon
-                    && view.lastBright == data.bright
-                    && view.lastAccent == data.accent
-                    && string.Equals(view.lastName, data.name, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                view.hasData = true;
-                view.lastLeftIcon = data.leftIcon;
-                view.lastRightIcon = data.rightIcon;
-                view.lastName = data.name;
-                view.lastAccent = data.accent;
-                view.lastBright = data.bright;
-
-                ApplyIcon(view.leftIcon, data.leftIcon, data.bright);
-                ApplyIcon(view.rightIcon, data.rightIcon, data.bright);
-                if (view.label != null)
-                {
-                    SetTextIfChanged(view.label, data.name);
-                    view.label.color = data.bright ? data.accent : UiTheme.WithAlpha(theme.textSecondary, 0.78f);
-                }
-                if (view.background != null)
-                {
-                    view.background.color = UiTheme.WithAlpha(data.bright ? data.accent : theme.outline, 0.18f);
-                }
-            }
-
-            bool showContainer = count > 0;
-            if (chipsContainer.gameObject.activeSelf != showContainer)
-            {
-                chipsContainer.gameObject.SetActive(showContainer);
-            }
-        }
-
-        private static Image ResolveIconImage(Transform t)
-        {
-            return t != null ? t.GetComponent<Image>() : null;
-        }
-
-        private static void ApplyIcon(Image img, Sprite sprite, bool bright)
-        {
-            if (img == null) return;
-            if (img.sprite != sprite) img.sprite = sprite;
-            bool shouldEnable = sprite != null;
-            if (img.enabled != shouldEnable) img.enabled = shouldEnable;
-            img.color = bright ? Color.white : UiTheme.WithAlpha(Color.white, 0.4f);
         }
 
         private static void SetTextIfChanged(TMP_Text textComponent, string value)

@@ -15,8 +15,11 @@ namespace ProjectB.Meta
         // Список ID выполненных ачивок
         public List<string> completedAchievements = new List<string>();
 
-        // Члены «множественных» ачивок (уникальные герои, синергии, события): записи вида "achievementId|memberId"
+        // Члены «множественных» ачивок (уникальные герои, реакции, события): записи вида "achievementId|memberId"
         public List<string> achievementSetEntries = new List<string>();
+
+        // Sprint 21.7e: реакции, которые игрок уже видел (id из ReactionIds) — справочник и плашка «Новая реакция»
+        public List<string> discoveredReactions = new List<string>();
 
         // --- Разблокировки ---
         // ID разблокированных способностей (через ачивки)

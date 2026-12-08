@@ -132,7 +132,9 @@ namespace ProjectB.EditorScripts.UiKit
         private const int ICON_SCALE = 8;
         private static readonly string[] InlineSpriteIcons =
         {
-            "coin", "shard", "ad", "heart", "speed", "sword", "clock", "skull", "star", "flame", "lock", "check", "play", "reroll"
+            "coin", "shard", "ad", "heart", "speed", "sword", "clock", "skull", "star", "flame", "lock", "check", "play", "reroll",
+            // Sprint 21.7e: element glyphs for reaction lines (<sprite name="el_fire" color=#...>).
+            "el_physical", "el_fire", "el_water", "el_frost", "el_lightning", "el_poison", "el_tar", "el_air", "el_surface"
         };
 
         // Blender-rendered 3D voxel icons live directly at Assets/_UI/Kit/Icons/icon_<name>.png
@@ -1151,6 +1153,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             if (!recreateAsset)
             {
+                UpdateInlineSpriteAssetInPlace();
                 AssetDatabase.SaveAssets();
                 return;
             }
@@ -1170,6 +1173,50 @@ namespace ProjectB.EditorScripts.UiKit
             }
             create.Invoke(null, new object[] { texture });
             AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>
+        /// Sprint 21.7e: brings the existing TMP sprite asset in line with the re-laid sheet without recreating it, so
+        /// its GUID (TMP Settings, <c>UiTheme.iconSpriteAsset</c>) survives. Glyphs are matched by sprite name; new
+        /// names get new glyphs. (TMP's own "Update Sprite Asset" adds a duplicate when a sprite is re-linked by name.)
+        /// </summary>
+        public static void UpdateInlineSpriteAssetInPlace()
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(SPRITE_ASSET_PATH);
+            if (asset == null) return;
+            Sprite[] sprites = AssetDatabase.LoadAllAssetsAtPath(SPRITE_SHEET_PATH).OfType<Sprite>().ToArray();
+            if (sprites.Length == 0) return;
+
+            List<TMP_SpriteGlyph> glyphs = asset.spriteGlyphTable;
+            List<TMP_SpriteCharacter> characters = asset.spriteCharacterTable;
+            uint nextIndex = 0;
+            foreach (TMP_SpriteGlyph g in glyphs) nextIndex = Math.Max(nextIndex, g.index + 1);
+
+            foreach (Sprite sprite in sprites)
+            {
+                var metrics = new UnityEngine.TextCore.GlyphMetrics(sprite.rect.width, sprite.rect.height,
+                    -sprite.pivot.x, sprite.rect.height - sprite.pivot.y, sprite.rect.width);
+                var rect = new UnityEngine.TextCore.GlyphRect(sprite.rect);
+                TMP_SpriteCharacter character = characters.FirstOrDefault(c => c.name == sprite.name);
+                TMP_SpriteGlyph glyph = character != null ? glyphs.FirstOrDefault(g => g.index == character.glyphIndex) : null;
+                if (glyph != null)
+                {
+                    glyph.sprite = sprite;
+                    glyph.glyphRect = rect;
+                    glyph.metrics = metrics;
+                    continue;
+                }
+
+                glyph = new TMP_SpriteGlyph { index = nextIndex++, metrics = metrics, glyphRect = rect, scale = 1f, sprite = sprite };
+                glyphs.Add(glyph);
+                character = new TMP_SpriteCharacter(0xFFFE, glyph) { name = sprite.name, scale = 1f };
+                characters.Add(character);
+            }
+
+            asset.SortGlyphTable();
+            asset.UpdateLookupTables();
+            EditorUtility.SetDirty(asset);
+            AssetDatabase.SaveAssetIfDirty(asset);
         }
 
         // ------------------------------------------------------------------ audio

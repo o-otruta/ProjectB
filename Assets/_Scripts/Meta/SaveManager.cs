@@ -239,6 +239,22 @@ namespace ProjectB.Meta
             CommitChange(saveImmediately);
         }
 
+        // --- Reactions (Sprint 21.7e) ---
+
+        public bool IsReactionDiscovered(string reactionId) =>
+            !string.IsNullOrEmpty(reactionId) && Data?.discoveredReactions != null && Data.discoveredReactions.Contains(reactionId);
+
+        /// <summary>Remembers a reaction the player has seen. False when it was already known.</summary>
+        public bool AddDiscoveredReaction(string reactionId, bool saveImmediately = false)
+        {
+            if (string.IsNullOrEmpty(reactionId) || Data == null) return false;
+            Data.discoveredReactions ??= new System.Collections.Generic.List<string>();
+            if (Data.discoveredReactions.Contains(reactionId)) return false;
+            Data.discoveredReactions.Add(reactionId);
+            CommitChange(saveImmediately);
+            return true;
+        }
+
         // --- Boss Shards & Constellation ---
 
         public int BossShards => Data != null ? Mathf.Max(0, Data.bossShards) : 0;

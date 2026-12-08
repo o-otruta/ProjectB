@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using ProjectB.Data;
 using UnityEngine;
 
 namespace ProjectB.Elements
@@ -145,5 +147,90 @@ namespace ProjectB.Elements
         public Color steamPuffColor = new(0.86f, 0.9f, 0.95f, 0.34f);
         public Color electrifiedPuffColor = new(0.74f, 0.7f, 1f, 0.42f);
         public Color cloudSparkColor = new(0.85f, 0.9f, 1f, 1f);
+
+        [Header("Labels in the world (21.7e)")]
+        [Tooltip("Reaction labels on screen at once; a new one over the limit is skipped")]
+        [Range(1, 8)] public int labelMaxOnScreen = 4;
+        [Tooltip("The same label shows at most this often within labelRepeatRadius")]
+        [Min(0f)] public float labelRepeatInterval = 1.2f;
+        [Min(0f)] public float labelRepeatRadius = 8f;
+        [Min(0.2f)] public float labelLifetime = 0.9f;
+        [Tooltip("Pop-in time of a label (scale up from small)")]
+        [Min(0.01f)] public float labelScaleInTime = 0.15f;
+        [Tooltip("A label rises this far over its life, in metres")]
+        [Min(0f)] public float labelRise = 0.6f;
+        [Tooltip("A label starts this high above the reaction point, in metres")]
+        [Min(0f)] public float labelHeight = 1.5f;
+        [Tooltip("Font size on the popup canvas (portrait reference 1080 × 1920)")]
+        [Min(8f)] public float labelFontSize = 40f;
+
+        [Header("New reaction toast (21.7e)")]
+        [Min(0.5f)] public float discoveryToastDuration = 2.5f;
+
+        [Header("Reaction look (21.7e)")]
+        [Tooltip("Colour of the label, toast and codex name; formula glyphs; sound. Red stays for danger only")]
+        public List<ReactionLook> looks = DefaultLooks();
+
+        [System.NonSerialized] private ReactionLook[] lookByReaction;
+
+        private void OnValidate() => lookByReaction = null;
+
+        /// <summary>Look of a reaction; a neutral look when the list has no entry for it.</summary>
+        public ReactionLook GetLook(ReactionId reaction)
+        {
+            if (lookByReaction == null) BuildLookup();
+            int index = (int)reaction;
+            return index > 0 && index < lookByReaction.Length ? lookByReaction[index] : default;
+        }
+
+        private void BuildLookup()
+        {
+            var table = new ReactionLook[ReactionIds.Count];
+            List<ReactionLook> source = looks != null && looks.Count > 0 ? looks : DefaultLooks();
+            for (int i = 0; i < table.Length; i++)
+            {
+                table[i] = new ReactionLook { reaction = (ReactionId)i, color = Color.white, soundVolume = 0f };
+            }
+            for (int i = 0; i < source.Count; i++)
+            {
+                int index = (int)source[i].reaction;
+                if (index > 0 && index < table.Length) table[index] = source[i];
+            }
+            lookByReaction = table;
+        }
+
+        public static List<ReactionLook> DefaultLooks() => new List<ReactionLook>
+        {
+            Look(ReactionId.Explosion, new Color(1f, 0.7f, 0.22f), ElementGlyph.Fire, ElementGlyph.Poison, SfxType.ReactionExplosion, 0.8f),
+            Look(ReactionId.Wildfire, new Color(1f, 0.52f, 0.16f), ElementGlyph.Fire, ElementGlyph.Tar, SfxType.ReactionWildfire, 0.7f),
+            Look(ReactionId.Steam, new Color(0.9f, 0.93f, 0.97f), ElementGlyph.Fire, ElementGlyph.Water, SfxType.ReactionSteam, 0.55f),
+            Look(ReactionId.Thaw, new Color(0.56f, 0.8f, 1f), ElementGlyph.Fire, ElementGlyph.Frost, SfxType.ReactionThaw, 0.55f),
+            Look(ReactionId.Freeze, new Color(0.62f, 0.94f, 1f), ElementGlyph.Water, ElementGlyph.Frost, SfxType.ReactionFreeze, 0.6f),
+            Look(ReactionId.Ice, new Color(0.78f, 0.96f, 1f), ElementGlyph.Frost, ElementGlyph.Water, SfxType.ReactionFreeze, 0.5f),
+            Look(ReactionId.Stun, new Color(1f, 0.88f, 0.36f), ElementGlyph.Lightning, ElementGlyph.Water, SfxType.ReactionShock, 0.55f),
+            Look(ReactionId.Electrify, new Color(0.76f, 0.64f, 1f), ElementGlyph.Lightning, ElementGlyph.Water, SfxType.ReactionShock, 0.5f),
+            Look(ReactionId.ThermalShock, new Color(1f, 0.8f, 0.52f), ElementGlyph.Fire, ElementGlyph.Frost, SfxType.ReactionThermalShock, 0.65f),
+            Look(ReactionId.Shatter, new Color(0.86f, 0.97f, 1f), ElementGlyph.Physical, ElementGlyph.Frost, SfxType.IceShatter, 0.55f),
+            Look(ReactionId.Vortex, new Color(0.7f, 1f, 0.86f), ElementGlyph.Air, ElementGlyph.Surface, SfxType.ReactionVortex, 0.6f)
+        };
+
+        private static ReactionLook Look(ReactionId reaction, Color color, ElementGlyph first, ElementGlyph second,
+            SfxType sound, float volume) => new ReactionLook
+        {
+            reaction = reaction, color = color, first = first, second = second, sound = sound, soundVolume = volume
+        };
+    }
+
+    /// <summary>How one reaction looks and sounds (21.7e).</summary>
+    [System.Serializable]
+    public struct ReactionLook
+    {
+        public ReactionId reaction;
+        public Color color;
+        [Tooltip("Formula of the reaction: first + second (codex, toast)")]
+        public ElementGlyph first;
+        public ElementGlyph second;
+        public SfxType sound;
+        [Range(0f, 1.5f)] public float soundVolume;
     }
 }

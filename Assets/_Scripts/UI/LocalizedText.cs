@@ -21,7 +21,17 @@ namespace ProjectB.UI
         private LocalizationService subscribedService;
 
         public string Key => key;
-        public bool Uppercase => uppercase;
+        /// <summary>Shows the text in capitals; a runtime copy of a button follows the case of its stack.</summary>
+        public bool Uppercase
+        {
+            get => uppercase;
+            set
+            {
+                if (uppercase == value) return;
+                uppercase = value;
+                Refresh();
+            }
+        }
 
         private void Awake()
         {
@@ -51,6 +61,12 @@ namespace ProjectB.UI
 
         public void Refresh()
         {
+            // Destroyed while still subscribed (edit mode and tests skip OnDisable): drop the handler.
+            if (this == null)
+            {
+                Unsubscribe();
+                return;
+            }
             if (string.IsNullOrEmpty(key)) return;
             if (cachedText == null) cachedText = GetComponent<TMP_Text>();
             if (cachedText == null) return;

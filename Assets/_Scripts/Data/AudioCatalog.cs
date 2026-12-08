@@ -29,7 +29,17 @@ namespace ProjectB.Data
         UiError = 21,
         UltReady = 22,
         HeroDeath = 23,
-        EnemyDeathHeavy = 24
+        EnemyDeathHeavy = 24,
+        // Sprint 21.7e: elemental reactions and the "new reaction" chime.
+        ReactionExplosion = 25,
+        ReactionWildfire = 26,
+        ReactionSteam = 27,
+        ReactionThaw = 28,
+        ReactionFreeze = 29,
+        ReactionShock = 30,
+        ReactionThermalShock = 31,
+        ReactionVortex = 32,
+        ReactionDiscovered = 33
     }
 
     public enum SfxCategory

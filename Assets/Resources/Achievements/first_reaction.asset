@@ -10,15 +10,15 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: a202728283cda6a4a899c4d970ebbe39, type: 3}
-  m_Name: first_synergy
+  m_Name: first_reaction
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
-  id: first_synergy
+  id: first_reaction
   title: First Reaction
-  description: Activate a synergy in a run
+  description: Trigger any elemental reaction
   category: 3
   sortOrder: 5
-  nameKey: ach.first_synergy.title
-  descriptionKey: ach.first_synergy.desc
+  nameKey: ach.first_reaction.title
+  descriptionKey: ach.first_reaction.desc
   icon: {fileID: 21300000, guid: e8069696ca91c384ba800bdfd7744e77, type: 3}
   conditionType: 15
   targetValue: 1

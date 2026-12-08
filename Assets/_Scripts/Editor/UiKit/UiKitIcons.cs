@@ -233,6 +233,97 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Arc(8, 8, 2.6f, 3.6f, -180f, 180f, W);
             });
 
+            // ---- Elements (Sprint 21.7e), mono: tinted with ElementConfig colours; Wd is the shaded part ----
+            yield return Def("el_fire", true, p =>
+            {
+                p.Poly(Wd, V2(8, 1), V2(12.8f, 7), V2(12.8f, 11), V2(10.6f, 14.4f), V2(5.4f, 14.4f),
+                    V2(3.2f, 11), V2(3.2f, 7.2f), V2(6, 4.4f), V2(7, 7));
+                p.Poly(W, V2(8.4f, 6.2f), V2(10.8f, 10.4f), V2(10, 13.6f), V2(6, 13.6f), V2(5.4f, 10.6f));
+            });
+            yield return Def("el_water", true, p =>
+            {
+                p.Circle(8, 10, 4.7f, Wd);
+                p.Poly(Wd, V2(8, 1.2f), V2(12.2f, 8.4f), V2(3.8f, 8.4f));
+                p.Line(5.8f, 8.4f, 5.4f, 11.2f, 1.3f, W);
+                p.Set(6, 12, W);
+            });
+            yield return Def("el_frost", true, p =>
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    float a = (90f + i * 60f) * Mathf.Deg2Rad;
+                    float c = Mathf.Cos(a) * 6.3f, s = Mathf.Sin(a) * 6.3f;
+                    p.Line(8 - c, 8 - s, 8 + c, 8 + s, 1.5f, W);
+                }
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = i * 60f * Mathf.Deg2Rad;
+                    float bx = 8 + Mathf.Cos(a) * 4f, by = 8 + Mathf.Sin(a) * 4f;
+                    float l = a + 0.85f, r = a - 0.85f;
+                    p.Line(bx, by, bx + Mathf.Cos(l) * 2f, by + Mathf.Sin(l) * 2f, 1.2f, Wd);
+                    p.Line(bx, by, bx + Mathf.Cos(r) * 2f, by + Mathf.Sin(r) * 2f, 1.2f, Wd);
+                }
+                p.Circle(8, 8, 1.7f, W);
+            });
+            yield return Def("el_lightning", true, p =>
+            {
+                p.Poly(W, V2(10.4f, 0.8f), V2(3.6f, 9.2f), V2(7.4f, 9.2f), V2(5.4f, 15.2f), V2(12.6f, 6.6f),
+                    V2(8.8f, 6.6f), V2(11.6f, 0.8f));
+                p.Line(9.6f, 2.2f, 6, 7.6f, 1f, Wd);
+            });
+            yield return Def("el_poison", true, p =>
+            {
+                p.Circle(6.4f, 10.2f, 3.9f, Wd);
+                p.Circle(11.4f, 6.2f, 2.7f, Wd);
+                p.Circle(6.6f, 3.6f, 1.7f, Wd);
+                p.Set(5, 8, W); p.Set(4, 9, W); p.Set(5, 9, W);
+                p.Set(10, 5, W);
+            });
+            yield return Def("el_tar", true, p =>
+            {
+                p.Circle(4.6f, 12, 2.6f, Wd);
+                p.Circle(11.4f, 12, 2.6f, Wd);
+                p.Rect(4, 10, 11, 14, Wd);
+                p.Line(8, 1.6f, 8, 6.2f, 1.6f, Wd);
+                p.Circle(8, 7.4f, 2.1f, Wd);
+                p.Set(4, 11, W); p.Set(5, 11, W); p.Set(7, 7, W);
+            });
+            yield return Def("el_physical", true, p =>
+            {
+                p.Line(4.5f, 11.5f, 13.2f, 2.8f, 2.4f, W);
+                p.Line(2.6f, 9.4f, 6.6f, 13.4f, 2f, Wd);
+                p.Line(1.8f, 14.2f, 4.2f, 11.8f, 2f, Wd);
+            });
+            yield return Def("el_air", true, p =>
+            {
+                p.Line(1.6f, 4.6f, 10.6f, 4.6f, 1.6f, W);
+                p.Arc(10.6f, 3.1f, 0.8f, 2.3f, -90f, 150f, W);
+                p.Line(3.2f, 8.2f, 13.6f, 8.2f, 1.6f, Wd);
+                p.Line(1.6f, 11.8f, 9.2f, 11.8f, 1.6f, W);
+                p.Arc(9.2f, 13.3f, 0.8f, 2.3f, -150f, 90f, W);
+            });
+            yield return Def("el_surface", true, p =>
+            {
+                p.Circle(5, 9.6f, 3.6f, Wd);
+                p.Circle(11, 9.6f, 3.6f, Wd);
+                p.Rect(5, 6, 11, 13, Wd);
+                p.Line(4.6f, 9.4f, 11.4f, 9.4f, 1.2f, W);
+            });
+            // Sprint 21.7e: the reaction codex button — an open book with a spark.
+            yield return Def("codex", true, p =>
+            {
+                p.Rect(1, 6, 7, 14, Wd);
+                p.Rect(9, 6, 15, 14, Wd);
+                p.Rect(2, 8, 6, 8, W);
+                p.Rect(2, 10, 6, 10, W);
+                p.Rect(2, 12, 5, 12, W);
+                p.Rect(10, 8, 14, 8, W);
+                p.Rect(10, 10, 14, 10, W);
+                p.Rect(10, 12, 13, 12, W);
+                p.Rect(8, 1, 8, 3, W);
+                p.Rect(7, 2, 9, 2, W);
+            });
+
             // ---- Main menu tabs, 24×24, coloured ----
             yield return Tab("tab_upgrades", p =>
             {

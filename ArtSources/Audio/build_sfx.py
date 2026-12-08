@@ -6,9 +6,11 @@ Sources:
   - OpenGameArt CC0 clips for abilities (Recordings/AudioRaw/oga/):
     tesla, swishes, icespells, sfx100. See Assets/_Audio/CREDITS.md.
   - Legacy synthesized clips (Assets/_Audio/SFX/_legacy/) for peak-capped big/UI SFX
+  - Sprint 21.7e reaction SFX: layered from the same Kenney / OGA CC0 clips and the legacy synthesis
 
 Usage:
-  python ArtSources/Audio/build_sfx.py
+  python ArtSources/Audio/build_sfx.py                    # everything
+  python ArtSources/Audio/build_sfx.py --reactions-only   # only the 21.7e reaction clips
   python ArtSources/Audio/build_sfx.py --verify
 """
 
@@ -63,7 +65,7 @@ REMAINING_TARGETS = {
     "sfx_boss_death.wav": {"peak_db": -6.5, "lpf": 7500, "hpf": 40},
     "sfx_hero_death.wav": {"peak_db": -6.5, "lpf": 7500, "hpf": 40},
     "sfx_level_up.wav": {"peak_db": -6.5, "lpf": 8000, "hpf": 80},
-    "sfx_synergy_fanfare.wav": {"peak_db": -6.5, "lpf": 8000, "hpf": 80},
+    "sfx_fanfare.wav": {"peak_db": -6.5, "lpf": 8000, "hpf": 80},
     "sfx_shrine_start.wav": {"peak_db": -6.5, "lpf": 7500, "hpf": 60},
     "sfx_shield_ult.wav": {"peak_db": -6.5, "lpf": 7000, "hpf": 60},
     "sfx_poison_splash.wav": {"peak_db": -8.0, "lpf": 5800, "hpf": 100},
@@ -695,6 +697,100 @@ def build_remaining_sfx() -> None:
             os.remove(m)
 
 
+# Sprint 21.7e: one clip per reaction family + the "new reaction" chime. Each layer:
+# (root, relative path, gain, delay ms, pitch ratio, extra ffmpeg filter or "").
+REACTION_SFX = (
+    # filename, peak dBFS, max length ms, HPF, LPF, fade-in ms, fade-out ms, saturation drive (1 = off), layers
+    ("sfx_reaction_explosion.wav", -6.5, 620, 55, 6200, 2.5, 60.0, 1.0, (
+        ("legacy", "sfx_explosion.wav", 1.00, 0, 1.15, ""),
+        ("legacy", "sfx_poison_splash.wav", 0.34, 12, 0.92, ""),
+    )),
+    ("sfx_reaction_wildfire.wav", -9.0, 430, 110, 3300, 3.0, 90.0, 1.0, (
+        ("oga", "swishes/swishes/swish-3.wav", 1.00, 0, 0.55, ""),
+        ("oga", "swishes/swishes/swish-5.wav", 0.62, 45, 0.62, ""),
+        ("oga", "sfx100/noise_02.ogg", 0.20, 70, 1.00, "highpass=f=2400"),
+    )),
+    ("sfx_reaction_steam.wav", -12.0, 520, 2100, 9000, 28.0, 160.0, 1.0, (
+        ("oga", "sfx100/noise_01.ogg", 1.00, 0, 1.00, ""),
+        ("oga", "sfx100/noise_02.ogg", 0.70, 60, 0.94, ""),
+    )),
+    ("sfx_reaction_thaw.wav", -12.0, 380, 200, 3200, 2.5, 60.0, 1.0, (
+        ("kenney", "interface-sounds/Audio/drop_002.ogg", 1.00, 0, 0.85, ""),
+        ("kenney", "interface-sounds/Audio/drop_004.ogg", 0.70, 85, 0.75, ""),
+    )),
+    ("sfx_reaction_freeze.wav", -10.0, 380, 420, 7500, 3.0, 90.0, 2.2, (
+        ("kenney", "impact-sounds/Audio/impactGlass_light_000.ogg", 1.00, 0, 1.25, ""),
+        ("oga", "icespells/coldsnap.wav", 0.70, 8, 1.00, ""),
+        ("oga", "sfx100/glass_03.ogg", 0.20, 14, 1.40, ""),
+    )),
+    ("sfx_reaction_shock.wav", -10.0, 175, 300, 6500, 2.0, 40.0, 2.6, (
+        ("oga", "tesla/spark.wav", 1.00, 0, 1.12, ""),
+        ("oga", "tesla/continuousspark.wav", 0.35, 6, 1.25, ""),
+    )),
+    ("sfx_reaction_thermal_shock.wav", -9.0, 400, 150, 7000, 2.0, 120.0, 1.0, (
+        ("kenney", "impact-sounds/Audio/impactGlass_light_002.ogg", 1.00, 0, 0.90, ""),
+        ("oga", "sfx100/noise_01.ogg", 0.36, 30, 1.00, "highpass=f=2500"),
+    )),
+    ("sfx_reaction_vortex.wav", -10.0, 640, 90, 1800, 8.0, 160.0, 1.0, (
+        # A gust, not a hit: pitched-down swishes stretched in time (atempo keeps the pitch).
+        ("oga", "swishes/swishes/swish-1.wav", 1.00, 0, 0.45, "atempo=0.6"),
+        ("oga", "swishes/swishes/swish-3.wav", 0.85, 110, 0.40, "atempo=0.6"),
+        ("oga", "swishes/swishes/swish-11.wav", 0.50, 240, 0.50, "atempo=0.7"),
+    )),
+    ("sfx_reaction_discovered.wav", -11.0, 560, 300, 6500, 2.5, 120.0, 1.0, (
+        ("kenney", "interface-sounds/Audio/confirmation_002.ogg", 1.00, 0, 1.00, ""),
+    )),
+)
+
+
+def reaction_layer(root: str, rel: str, pitch: float, highpass: int, lowpass: int, extra: str) -> array:
+    base = {"legacy": LEGACY_DIR, "oga": OGA_ROOT, "kenney": KENNEY_ROOT}[root]
+    filters = (f"aresample={SAMPLE_RATE},asetrate={round(SAMPLE_RATE * pitch)},"
+               f"aresample={SAMPLE_RATE},highpass=f={highpass},lowpass=f={lowpass}")
+    if extra:
+        filters += "," + extra
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", os.path.join(base, rel),
+        "-af", filters, "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "f32le", "-",
+    ])
+    samples = array("f", raw)
+    # Start at the first audible 5 ms window (same rule as build_selected_ability_sfx).
+    window = round(SAMPLE_RATE * 0.005)
+    energy = [sum(x * x for x in samples[i:i + window]) for i in range(0, len(samples), window)]
+    threshold = max(energy) * 0.0063
+    audible = [i for i, value in enumerate(energy) if value >= threshold]
+    start = max(0, (audible[0] - 1) * window)
+    end = min(len(samples), (audible[-1] + 3) * window)
+    return samples[start:end]
+
+
+def apply_fades(clip: array, fade_in_ms: float, fade_out_ms: float) -> None:
+    fade_in = min(len(clip), round(SAMPLE_RATE * fade_in_ms / 1000))
+    for i in range(fade_in):
+        clip[i] *= i / fade_in
+    fade_out = min(len(clip), round(SAMPLE_RATE * fade_out_ms / 1000))
+    for i in range(fade_out):
+        clip[len(clip) - 1 - i] *= i / fade_out
+
+
+def build_reaction_sfx() -> None:
+    for filename, target_db, max_ms, highpass, lowpass, fade_in_ms, fade_out_ms, drive, sources in REACTION_SFX:
+        limit = round(SAMPLE_RATE * max_ms / 1000)
+        layers = []
+        for root, rel, gain, delay_ms, pitch, extra in sources:
+            clip = reaction_layer(root, rel, pitch, highpass, lowpass, extra)
+            offset = round(SAMPLE_RATE * delay_ms / 1000)
+            clip = clip[:max(0, limit - offset)]
+            apply_fades(clip, 3.0, 24.0)
+            layers.append((clip, gain / max(map(abs, clip)), offset))
+        length = min(limit, max(len(clip) + offset for clip, _, offset in layers))
+        mix = array("f", soft_saturate_crest(mix_layers(layers, length), drive))
+        apply_fades(mix, fade_in_ms, fade_out_ms)
+        scale = db_to_lin(target_db) / max(map(abs, mix))
+        write_wav(os.path.join(SFX_DIR, filename), array("f", (sample * scale for sample in mix)))
+        print(f"built {filename}: {len(mix) * 1000 / SAMPLE_RATE:.0f} ms, peak {target_db} dBFS")
+
+
 def probe_band_rms_db(path: str, af: str) -> float:
     r = subprocess.run(
         ["ffmpeg", "-hide_banner", "-i", path, "-af", f"{af},volumedetect", "-f", "null", "-"],
@@ -820,15 +916,19 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--verify", action="store_true", help="Verify generated WAVs without rebuilding")
     parser.add_argument("--with-alt", action="store_true", help="Also generate Arcade Thwack alternative in _pack_a/")
+    parser.add_argument("--reactions-only", action="store_true", help="Only rebuild the Sprint 21.7e reaction clips")
     args = parser.parse_args()
 
-    if not args.verify:
+    if args.reactions_only:
+        build_reaction_sfx()
+    elif not args.verify:
         if args.with_alt:
             build_arcade_thwack_hits_and_crits()
         build_voxel_crack_hits_and_crits()
         build_deaths_pickups_hero(include_alt=args.with_alt)
         build_selected_ability_sfx()
         build_remaining_sfx()
+        build_reaction_sfx()
     return verify_all()
 
 

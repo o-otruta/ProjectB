@@ -160,6 +160,7 @@ MonoBehaviour:
   iconSound: {fileID: 21300000, guid: 3060d09181831404da05bb601f75048c, type: 3}
   iconGlobe: {fileID: 21300000, guid: e7cf5aa1b97c6ae44a70bc17fdd43ec7, type: 3}
   iconBan: {fileID: 21300000, guid: e494418c47768c74bb66fcfd37f548dc, type: 3}
+  iconCodex: {fileID: 21300000, guid: 901e06be58a35d04fa37118ffe7370d1, type: 3}
   tabUpgrades: {fileID: 21300000, guid: 8b095efb74f8d8c45bc5042f7b23a7e2, type: 3}
   tabConstellations: {fileID: 21300000, guid: 1b465fb1c469b154c849448a1585bf07, type: 3}
   tabAbilities: {fileID: 21300000, guid: b3fafe48dd0f37a43a7e719219e49851, type: 3}

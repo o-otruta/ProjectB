@@ -295,6 +295,8 @@ namespace ProjectB.UI
         public Sprite iconGlobe;
         [Tooltip("Banish (Sprint 21.6d): LevelUp \"remove card\" button.")]
         public Sprite iconBan;
+        [Tooltip("Sprint 21.7e: reaction codex button (open book with a spark)")]
+        public Sprite iconCodex;
 
         [Header("Main menu tab icons")]
         public Sprite tabUpgrades;

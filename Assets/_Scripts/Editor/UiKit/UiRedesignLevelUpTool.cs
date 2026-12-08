@@ -35,6 +35,12 @@ namespace ProjectB.EditorScripts.UiKit
         public const float TITLE_SCALE = 48f / 44f;
         public const float TITLE_HEIGHT = 60f;
         /// <summary>
+        /// Description block (21.7e): it reaches down to the card's bottom padding, so the reactions line fits under the
+        /// text at full size. The strip below it was kept for the ad button, but all three cards have been free since UI v3.
+        /// </summary>
+        public const float DESCRIPTION_PORTRAIT_HEIGHT = 118f;
+        public const float DESCRIPTION_LANDSCAPE_BOTTOM = 28f;
+        /// <summary>
         /// Rounder cards without touching the shared kit: a lower sprite PPU multiplier scales the 9-slice corners
         /// (kit_card r20 → ~33 px, header r18 → ~31 px, rarity ring r22 → ~32 px) and thickens the outline a bit.
         /// </summary>
@@ -375,8 +381,9 @@ namespace ProjectB.EditorScripts.UiKit
                 GetOrAdd<ThemedText>(desc.gameObject).Configure(UiTextStyle.Body, 0.94f);
                 GetOrAdd<ThemedGraphic>(desc.gameObject).Configure(UiColor.TextPrimary, 0.88f);
                 Presets(Rt(desc),
-                    P(new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 1f), new Vector2(220f, BODY_TOP_Y - 94f), new Vector2(-242f, 102f)),
-                    Inset(28f, 28f, 368f, 92f));
+                    P(new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 1f), new Vector2(220f, BODY_TOP_Y - 94f),
+                        new Vector2(-242f, DESCRIPTION_PORTRAIT_HEIGHT)),
+                    Inset(28f, 28f, 368f, DESCRIPTION_LANDSCAPE_BOTTOM));
             }
 
             // Dimmed body overlay below the header band; hide the overlapping Lock icon.

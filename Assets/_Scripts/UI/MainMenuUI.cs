@@ -383,6 +383,8 @@ namespace ProjectB.UI
                 return;
             }
 
+            if (abilitiesScreenUI != null && abilitiesScreenUI.TryCloseReactionCodex()) return;
+
             if (selectedTab != TAB_PLAY)
             {
                 OpenPlayTab(playSound: true);

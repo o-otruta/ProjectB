@@ -58,6 +58,9 @@ namespace ProjectB.UI
         private Action<InputMode> cachedInputModeHandler;
         private Action cachedSettingsClosedHandler;
         private AbilityCardPopup abilityCard;
+        private ThemedButton reactionsButton;
+        private ReactionCodexUI reactionCodex;
+        private System.Func<ProjectB.Elements.ReactionId, bool> cachedIsDiscovered;
         private SaveManager saveManager;
         private AutoPickToggleUI autoPickToggle;
         private bool isSubscribedToGameOver;
@@ -67,6 +70,9 @@ namespace ProjectB.UI
 
         public bool IsPanelOpen => pausePanel != null && pausePanel.activeSelf;
         public bool IsQuitConfirmOpen => quitConfirmPanel != null && quitConfirmPanel.activeSelf;
+        public bool IsReactionCodexOpen => reactionCodex != null && reactionCodex.IsOpen;
+        public ThemedButton ReactionsButton => reactionsButton;
+        public ReactionCodexUI ReactionCodex => reactionCodex;
 
         [Inject]
         public void Construct(
@@ -188,6 +194,10 @@ namespace ProjectB.UI
             {
                 abilityCard.Hide();
             }
+            else if (IsReactionCodexOpen)
+            {
+                reactionCodex.Hide();
+            }
             else if (settingsPopup != null && settingsPopup.IsOpen)
             {
                 settingsPopup.Hide();
@@ -240,6 +250,10 @@ namespace ProjectB.UI
             if (abilityCard != null && abilityCard.IsOpen)
             {
                 abilityCard.FocusClose();
+            }
+            else if (IsReactionCodexOpen)
+            {
+                UiFocusHelper.SetFirstSelected(reactionCodex.CloseButton, inputModeService);
             }
             else if (IsQuitConfirmOpen)
             {
@@ -314,6 +328,7 @@ namespace ProjectB.UI
             RefreshSummary();
             RefreshBuild();
             RefreshAutoPickToggle();
+            EnsureReactionsButton();
 
             if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
             if (pausePanel != null)
@@ -326,6 +341,7 @@ namespace ProjectB.UI
         private void HidePausePanel()
         {
             abilityCard?.Hide(restoreFocus: false);
+            if (IsReactionCodexOpen) reactionCodex.Hide();
             if (settingsPopup != null && settingsPopup.IsOpen) settingsPopup.Hide();
             if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
             if (pausePanel != null)
@@ -339,6 +355,26 @@ namespace ProjectB.UI
         {
             if (settingsPopup != null) settingsPopup.Show();
         }
+
+        /// <summary>Sprint 21.7e: "Reactions" under Settings, a copy of the Settings button.</summary>
+        private void EnsureReactionsButton()
+        {
+            if (reactionsButton != null || settingsButton == null) return;
+            Transform template = settingsButton.transform;
+            reactionsButton = ReactionCodexButton.Create(settingsButton, template.parent, template.GetSiblingIndex() + 1,
+                OnReactionsClicked);
+        }
+
+        public void OnReactionsClicked()
+        {
+            if (!IsPanelOpen) return;
+            if (reactionCodex == null) reactionCodex = ReactionCodexUI.Create(pausePanel.transform);
+            cachedIsDiscovered ??= IsReactionDiscovered;
+            reactionCodex.Show(cachedIsDiscovered, reactionsButton != null ? reactionsButton.Button : resumeButton);
+        }
+
+        private bool IsReactionDiscovered(ProjectB.Elements.ReactionId reaction) =>
+            ReactionCodexButton.IsDiscovered(saveManager, reaction);
 
         private void RefreshAutoPickToggle()
         {
@@ -499,6 +535,7 @@ namespace ProjectB.UI
         private void HandleGameOver(int _, int __)
         {
             abilityCard?.Hide(restoreFocus: false);
+            if (IsReactionCodexOpen) reactionCodex.Hide();
             if (settingsPopup != null && settingsPopup.IsOpen) settingsPopup.Hide();
             if (quitConfirmPanel != null)
             {

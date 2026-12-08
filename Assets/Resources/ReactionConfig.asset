@@ -52,6 +52,11 @@ MonoBehaviour:
   enemyIceHeroSlow: 0.55
   enemyTarHeroSlow: 0.7
   heroSlowRefresh: 0.35
+  projectileTouchRadius: 0.6
+  orbitalImbueDuration: 3
+  continuousTouchInterval: 0.5
+  totemPuddleSearchRadius: 5
+  knockIntoPuddleRadius: 4
   cloudParticleMaterial: {fileID: 2100000, guid: 3ddbc0748b518ed4496927300d9a6bb1, type: 2}
   cloudParticleCapacity: 360
   cloudPuffsPerSquareMetre: 0.9
@@ -61,3 +66,79 @@ MonoBehaviour:
   steamPuffColor: {r: 0.86, g: 0.9, b: 0.95, a: 0.34}
   electrifiedPuffColor: {r: 0.74, g: 0.7, b: 1, a: 0.42}
   cloudSparkColor: {r: 0.85, g: 0.9, b: 1, a: 1}
+  labelMaxOnScreen: 4
+  labelRepeatInterval: 1.2
+  labelRepeatRadius: 8
+  labelLifetime: 0.9
+  labelScaleInTime: 0.15
+  labelRise: 0.6
+  labelHeight: 1.5
+  labelFontSize: 40
+  discoveryToastDuration: 2.5
+  looks:
+  - reaction: 1
+    color: {r: 1, g: 0.7, b: 0.22, a: 1}
+    first: 1
+    second: 5
+    sound: 25
+    soundVolume: 0.8
+  - reaction: 2
+    color: {r: 1, g: 0.52, b: 0.16, a: 1}
+    first: 1
+    second: 6
+    sound: 26
+    soundVolume: 0.7
+  - reaction: 3
+    color: {r: 0.9, g: 0.93, b: 0.97, a: 1}
+    first: 1
+    second: 2
+    sound: 27
+    soundVolume: 0.55
+  - reaction: 4
+    color: {r: 0.56, g: 0.8, b: 1, a: 1}
+    first: 1
+    second: 3
+    sound: 28
+    soundVolume: 0.55
+  - reaction: 5
+    color: {r: 0.62, g: 0.94, b: 1, a: 1}
+    first: 2
+    second: 3
+    sound: 29
+    soundVolume: 0.6
+  - reaction: 6
+    color: {r: 0.78, g: 0.96, b: 1, a: 1}
+    first: 3
+    second: 2
+    sound: 29
+    soundVolume: 0.5
+  - reaction: 7
+    color: {r: 1, g: 0.88, b: 0.36, a: 1}
+    first: 4
+    second: 2
+    sound: 30
+    soundVolume: 0.55
+  - reaction: 8
+    color: {r: 0.76, g: 0.64, b: 1, a: 1}
+    first: 4
+    second: 2
+    sound: 30
+    soundVolume: 0.5
+  - reaction: 9
+    color: {r: 1, g: 0.8, b: 0.52, a: 1}
+    first: 1
+    second: 3
+    sound: 31
+    soundVolume: 0.65
+  - reaction: 10
+    color: {r: 0.86, g: 0.97, b: 1, a: 1}
+    first: 0
+    second: 3
+    sound: 16
+    soundVolume: 0.55
+  - reaction: 11
+    color: {r: 0.7, g: 1, b: 0.86, a: 1}
+    first: 7
+    second: 8
+    sound: 32
+    soundVolume: 0.6

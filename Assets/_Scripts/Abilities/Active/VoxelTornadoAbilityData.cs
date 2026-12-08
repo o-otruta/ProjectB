@@ -17,6 +17,9 @@ namespace ProjectB.Abilities
         public float waveAmplitude = 1.6f;
         public float waveFrequency = 2.5f;
 
+        /// <summary>A tornado without an element draws in the first puddle or cloud it passes (TornadoProjectile).</summary>
+        public override bool ElementalVortex => true;
+
         public override AbilityBase CreateAbility(Transform parent)
         {
             var go = new GameObject($"Ability_{id}");

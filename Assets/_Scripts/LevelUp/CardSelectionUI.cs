@@ -508,6 +508,24 @@ namespace ProjectB.LevelUp
         public void SetPickLimitSource(UpgradeManager source) => pickLimitSource = source;
 
         /// <summary>
+        /// Sprint 21.7e: the ability whose element a card shows — the new ability, or the owned active an upgrade
+        /// card improves. Null for weapon and stat cards.
+        /// </summary>
+        public static AbilityData ResolveElementAbility(CardData card, HeroAbilities heroAbilities)
+        {
+            switch (card)
+            {
+                case AbilityCardData abilityCard:
+                    return abilityCard.abilityData;
+                case AbilityModifierCardData modCard when heroAbilities != null && !string.IsNullOrEmpty(modCard.targetAbilityId):
+                    ActiveAbility owned = heroAbilities.GetActiveAbilityById(modCard.targetAbilityId);
+                    return owned != null ? owned.Data : null;
+                default:
+                    return null;
+            }
+        }
+
+        /// <summary>
         /// "max 2/7": how many times the card will have been taken this run after this pick, out of its limit.
         /// Null for unlimited cards.
         /// </summary>
@@ -651,6 +669,12 @@ namespace ProjectB.LevelUp
                         FormatPickLimit(cardData, pickLimitSource));
                     GetLevelProgress(cardData, heroAbilities, out int current, out int next, out int cap);
                     cardSlots[i].SetLevelProgress(current, next, cap);
+                    AbilityData elementAbility = ResolveElementAbility(cardData, heroAbilities);
+                    // Short form: the full "+ water → Steam" line shrank the description of four-reaction cards.
+                    cardSlots[i].ShowElement(elementAbility, cardData is AbilityCardData
+                        ? ReactionHints.BuildCompactLine(elementAbility,
+                            ReactionHints.BuildElementMask(heroAbilities, elementAbility), 0)
+                        : null);
                 }
                 else
                 {

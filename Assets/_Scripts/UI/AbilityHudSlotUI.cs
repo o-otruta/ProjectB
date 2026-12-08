@@ -9,6 +9,7 @@ namespace ProjectB.UI
     /// <summary>
     /// One HUD ability socket. Sprint 13: frame tinted by rarity, level badge in the corner and Overdrive tiers —
     /// Lv 10 gold frame, Lv 20 pulsing glow, Lv 30+ iridescent frame (animated on unscaled time only for tier ≥ 2).
+    /// Sprint 21.7e: a small dot in the element colour in the top-left corner of active abilities.
     /// </summary>
     public class AbilityHudSlotUI : MonoBehaviour
     {
@@ -29,12 +30,15 @@ namespace ProjectB.UI
         private ActiveAbility cooldownSource;
         private Button inspectButton;
         private System.Action<AbilityHudSlotUI> inspect;
+        private Image elementDot;
 
         public AbilityData CurrentData { get; private set; }
         public bool IsLocked { get; private set; }
         public bool IsEmpty => CurrentData == null && !IsLocked;
         public int OverdriveTier => overdriveTier;
         public Button InspectButton => inspectButton;
+        public Image ElementDot => elementDot;
+        public bool IsElementDotVisible => elementDot != null && elementDot.transform.parent.gameObject.activeSelf;
 
         public void SetInspectHandler(System.Action<AbilityHudSlotUI> handler)
         {
@@ -120,6 +124,7 @@ namespace ProjectB.UI
                 }
             }
 
+            SetElementDot(data);
             SetLevelBadgeVisible(true);
             bool circularBadge = levelBadgeBackground != null;
             if (levelText != null)
@@ -174,6 +179,7 @@ namespace ProjectB.UI
             {
                 initialsText.gameObject.SetActive(false);
             }
+            SetElementDot(null);
             SetLevelBadgeVisible(false);
         }
 
@@ -218,7 +224,32 @@ namespace ProjectB.UI
                     initialsText.color = UiTheme.WithAlpha(theme.textDisabled, 0.75f);
                 }
             }
+            SetElementDot(null);
             SetLevelBadgeVisible(false);
+        }
+
+        /// <summary>Element dot of an active ability; hidden for passives, empty and locked slots.</summary>
+        private void SetElementDot(AbilityData data)
+        {
+            bool show = ReactionHints.HasElement(data);
+            if (!show && elementDot == null) return;
+            if (elementDot == null)
+            {
+                // ~9 px at 800×450 on a 72-unit HUD slot (0.24 of the width gave a 4 px dot, hard to see).
+                float width = ((RectTransform)transform).rect.width;
+                float size = Mathf.Clamp(width * 0.3f, 16f, 34f);
+                ReactionHints.EnsureBadge((RectTransform)transform, ref elementDot, size, new Vector2(0f, 1f),
+                    new Vector2(size * 0.12f, -size * 0.12f));
+                var dot = elementDot.rectTransform;
+                dot.offsetMin = new Vector2(size * 0.17f, size * 0.17f);
+                dot.offsetMax = new Vector2(-size * 0.17f, -size * 0.17f);
+                elementDot.sprite = UiTheme.Current.circleSprite;
+                elementDot.preserveAspect = false;
+            }
+            GameObject disc = elementDot.transform.parent.gameObject;
+            if (disc.activeSelf != show) disc.SetActive(show);
+            if (!show) return;
+            elementDot.color = ProjectB.Elements.ElementConfig.Default.GetGlyphColor(ReactionHints.GlyphOf(data));
         }
 
         private void SetCooldownSource(ActiveAbility source)

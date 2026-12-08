@@ -8,6 +8,7 @@ using VContainer;
 using ProjectB.Abilities;
 using ProjectB.Core;
 using ProjectB.Data;
+using ProjectB.Data.Platform;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 
@@ -22,6 +23,8 @@ namespace ProjectB.UI
     /// <summary>
     /// Abilities collection (Sprint 13.2): chip header (<c>16/27</c>, <c>Slots 3/6 · 3/6</c>), segmented filter
     /// Active / Passive, rarity-framed cards and locked entries as a silhouette with a lock and the unlocking condition.
+    /// Sprint 21.7e: a reactions line on every active card and a "Reactions" button (top right, mirroring Back) that
+    /// opens the reaction codex.
     /// </summary>
     public class AbilitiesScreenUI : MonoBehaviour
     {
@@ -53,7 +56,6 @@ namespace ProjectB.UI
             new List<AbilityCollectionItemUI>(12)
         };
         private readonly bool[] categoryDirty = { true, true };
-        private readonly List<AbilityCollectionItemUI.PairChip> chipsBuffer = new List<AbilityCollectionItemUI.PairChip>(6);
 
         private readonly List<AbilityData> activeAbilities = new List<AbilityData>(20);
         private readonly List<AbilityData> passiveAbilities = new List<AbilityData>(12);
@@ -81,6 +83,15 @@ namespace ProjectB.UI
 
         public AbilityCollectionFilter Filter => filter;
         public bool IsVisible => panelVisibility.IsVisible;
+        public bool IsReactionCodexOpen => reactionCodex != null && reactionCodex.IsOpen;
+        public ThemedButton ReactionsButton => reactionsButton;
+        public ReactionCodexUI ReactionCodex => reactionCodex;
+
+        private const string BACK_BUTTON_NAME = "AbilitiesBackButton";
+        private const float REACTIONS_BUTTON_MIN_WIDTH = 300f;
+        private ThemedButton reactionsButton;
+        private ReactionCodexUI reactionCodex;
+        private Func<ProjectB.Elements.ReactionId, bool> cachedIsDiscovered;
 
         public Selectable GetFirstSelectable()
         {
@@ -143,6 +154,7 @@ namespace ProjectB.UI
 
         public void Show()
         {
+            EnsureReactionsButton();
             bool wasAlreadyActive = panelVisibility.BeginShow(gameObject);
             if (wasAlreadyActive)
             {
@@ -158,9 +170,63 @@ namespace ProjectB.UI
 
         public void Hide()
         {
+            if (IsReactionCodexOpen) reactionCodex.Hide();
             StopPopulateCoroutine();
             if (scrollRect != null) scrollRect.StopMovement();
             panelVisibility.Hide(gameObject);
+        }
+
+        /// <summary>Closes the reaction codex if it is open; true when it was (Esc goes to the codex first).</summary>
+        public bool TryCloseReactionCodex()
+        {
+            if (!IsReactionCodexOpen) return false;
+            reactionCodex.Hide();
+            return true;
+        }
+
+        public void OpenReactionCodex()
+        {
+            if (reactionCodex == null) reactionCodex = ReactionCodexUI.Create(transform);
+            cachedIsDiscovered ??= IsReactionDiscovered;
+            reactionCodex.Show(cachedIsDiscovered, reactionsButton != null ? reactionsButton.Button : null);
+        }
+
+        private bool IsReactionDiscovered(ProjectB.Elements.ReactionId reaction) =>
+            ReactionCodexButton.IsDiscovered(saveManager, reaction);
+
+        /// <summary>"Reactions" — a copy of Back mirrored to the top-right corner in both layouts.</summary>
+        private void EnsureReactionsButton()
+        {
+            if (reactionsButton != null || !Application.isPlaying) return;
+            Transform back = transform.Find(BACK_BUTTON_NAME);
+            if (back == null) return;
+            reactionsButton = ReactionCodexButton.Create(back, transform, back.GetSiblingIndex() + 1, OpenReactionCodex);
+            if (reactionsButton == null) return;
+
+            var rect = (RectTransform)reactionsButton.transform;
+            if (reactionsButton.TryGetComponent(out ResponsiveRect responsive))
+            {
+                if (responsive.HasPreset(LayoutMode.Portrait))
+                    responsive.SetPreset(LayoutMode.Portrait, MirrorToRight(responsive.GetPreset(LayoutMode.Portrait)));
+                if (responsive.HasPreset(LayoutMode.Landscape))
+                    responsive.SetPreset(LayoutMode.Landscape, MirrorToRight(responsive.GetPreset(LayoutMode.Landscape)));
+                responsive.ApplyLayoutMode(responsive.AppliedMode);
+            }
+            else
+            {
+                MirrorToRight(RectPreset.Capture(rect)).ApplyTo(rect);
+            }
+        }
+
+        private static RectPreset MirrorToRight(RectPreset preset)
+        {
+            RectPreset mirrored = preset;
+            mirrored.anchorMin = new Vector2(1f - preset.anchorMax.x, preset.anchorMin.y);
+            mirrored.anchorMax = new Vector2(1f - preset.anchorMin.x, preset.anchorMax.y);
+            mirrored.pivot = new Vector2(1f - preset.pivot.x, preset.pivot.y);
+            mirrored.anchoredPosition = new Vector2(-preset.anchoredPosition.x, preset.anchoredPosition.y);
+            mirrored.sizeDelta = new Vector2(Mathf.Max(preset.sizeDelta.x, REACTIONS_BUTTON_MIN_WIDTH), preset.sizeDelta.y);
+            return mirrored;
         }
 
         private void AddFilterListeners()
@@ -544,13 +610,11 @@ namespace ProjectB.UI
             bool isUnlocked = IsAbilityUnlocked(data);
             string requirementText = isUnlocked ? string.Empty : FindUnlockRequirement(data.id);
 
-            item.Setup(data, isUnlocked, requirementText);
-
-            if (item.SupportsChips)
-            {
-                chipsBuffer.Clear();
-                item.SetChips(chipsBuffer);
-            }
+            // Sprint 21.7e: reactions under the description; the ones seen on the save are bright, as in the codex.
+            cachedIsDiscovered ??= IsReactionDiscovered;
+            string reactionLine = ReactionHints.BuildCompactLine(data, 0,
+                isUnlocked ? ReactionHints.DiscoveredMask(cachedIsDiscovered) : 0);
+            item.Setup(data, isUnlocked, requirementText, reactionLine);
         }
 
         private void UpdateFilterVisuals()

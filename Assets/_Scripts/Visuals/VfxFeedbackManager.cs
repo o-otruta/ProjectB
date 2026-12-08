@@ -89,6 +89,12 @@ namespace ProjectB.Visuals
         public int ActiveDamageNumberCount => damageDisplay != null ? damageDisplay.Count : 0;
         /// <summary>TMP text popups currently on screen.</summary>
         public int ActiveTextPopupCount => activeTextPopups.Count;
+
+        // Sprint 21.7e: reaction labels in the world (own pool of 8 on the popup canvas).
+        private ReactionLabelService reactionLabels;
+
+        /// <summary>Reaction labels (null in the menu background and before initialisation).</summary>
+        public ReactionLabelService ReactionLabels => reactionLabels;
         public DamageNumberMode DamageNumberMode => damageDisplay != null ? damageDisplay.Mode : DamageNumberMode.Compact;
         public DamageNumberDisplayModel DamageNumberDisplay => damageDisplay;
         public DamageNumberRenderer DamageNumberRendererForTests => damageRenderer;
@@ -256,6 +262,7 @@ namespace ProjectB.Visuals
         private void Update()
         {
             if (damageDisplay != null) TickDamageNumberModel(Time.deltaTime);
+            reactionLabels?.Tick(Time.deltaTime, mainCamera);
         }
 
         private void LateUpdate()
@@ -282,6 +289,8 @@ namespace ProjectB.Visuals
             Unsubscribe();
             UnsubscribeDamageNumberMode();
             activeTextPopups.Clear();
+            reactionLabels?.Dispose();
+            reactionLabels = null;
             damageRenderer?.Dispose();
             damageRenderer = null;
         }
@@ -335,6 +344,7 @@ namespace ProjectB.Visuals
         public void TickDamageNumbers(float deltaTime)
         {
             TickDamageNumberModel(deltaTime);
+            reactionLabels?.Tick(deltaTime, mainCamera);
 
             for (int i = activeTextPopups.Count - 1; i >= 0; i--)
             {
@@ -480,6 +490,8 @@ namespace ProjectB.Visuals
             {
                 textPopupPool.Release(prewarmBuffer[i]);
             }
+
+            reactionLabels = new ReactionLabelService(canvasGo.transform, ReactionConfig.Default);
         }
 
         private void HandleTextPopupReleased(DamageNumberItem item)
@@ -1231,8 +1243,17 @@ namespace ProjectB.Visuals
         /// </summary>
         private void OnReactionTriggered(ReactionTriggeredEvent evt)
         {
-            if (!evt.IsSurfaceReaction) return;
             Vector3 p = evt.Position;
+
+            // Sprint 21.7e: every labelled reaction gets its word in the world (following the damage number mode)
+            // and its sound; the mixer limits voices when a wave freezes or stuns a crowd at once.
+            if (reactionLabels != null && DamageNumberMode != DamageNumberMode.Off)
+                reactionLabels.TrySpawn(evt.Reaction, evt.Staggered, p, mainCamera, damageDisplay);
+            ReactionLook look = ReactionConfig.Default.GetLook(evt.Reaction);
+            if (look.soundVolume > 0f && audioManager != null)
+                audioManager.PlaySfx(look.sound, volumeScale: look.soundVolume * ComputeWorldSfxScale(p, 0.3f), randomizePitch: true);
+
+            if (!evt.IsSurfaceReaction) return;
             float radius = evt.Radius;
             ElementConfig colors = ElementConfig.Default;
             switch (evt.Reaction)
@@ -1241,7 +1262,6 @@ namespace ProjectB.Visuals
                     groundMarks?.Scorch(p, radius, mainCamera);
                     EmitExplosionRing(p + Vector3.up * 0.45f, Mathf.Max(1.2f, radius), BarrelPrimaryColor,
                         colors.GetElementColor(Element.Poison), speed: 6.8f, size: 0.38f);
-                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.8f * ComputeWorldSfxScale(p, 0.35f), randomizePitch: true);
                     cameraController?.Shake(0.2f, 0.16f);
                     break;
                 case ReactionId.Wildfire:
@@ -1254,11 +1274,9 @@ namespace ProjectB.Visuals
                     break;
                 case ReactionId.Electrify:
                     EmitBurst(p + Vector3.up * 0.25f, colors.shockedParticle, count: 8, speed: 5.5f, size: 0.14f);
-                    audioManager?.PlaySfx(SfxType.LightningZap, volumeScale: 0.4f * ComputeWorldSfxScale(p, 0.2f), randomizePitch: true);
                     break;
                 case ReactionId.Ice:
                     EmitBurst(p + Vector3.up * 0.25f, FrostSecondaryColor, count: 8, speed: 2.6f, size: 0.22f);
-                    audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.35f * ComputeWorldSfxScale(p, 0.2f), randomizePitch: true);
                     break;
                 case ReactionId.Thaw:
                     EmitBurst(p + Vector3.up * 0.25f, FrostPrimaryColor, count: 6, speed: 2f, size: 0.2f);

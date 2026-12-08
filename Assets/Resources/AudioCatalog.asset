@@ -353,6 +353,114 @@ MonoBehaviour:
     priority: 92
     useDensityAttenuation: 0
     usePitchLadder: 0
+  - type: 25
+    clips:
+    - {fileID: 8300000, guid: e57a4446c16c2eb439856e1619832b80, type: 3}
+    category: 4
+    volume: 0.9
+    pitchMin: 0.95
+    pitchMax: 1.05
+    minInterval: 0.08
+    maxVoices: 3
+    priority: 62
+    useDensityAttenuation: 1
+    usePitchLadder: 0
+  - type: 26
+    clips:
+    - {fileID: 8300000, guid: 1a80aa07b927a604caebd89eb3142bc7, type: 3}
+    category: 4
+    volume: 0.85
+    pitchMin: 0.94
+    pitchMax: 1.06
+    minInterval: 0.1
+    maxVoices: 2
+    priority: 48
+    useDensityAttenuation: 1
+    usePitchLadder: 0
+  - type: 27
+    clips:
+    - {fileID: 8300000, guid: 3a137fb874a08314c9f16a9bbb77bdac, type: 3}
+    category: 4
+    volume: 0.8
+    pitchMin: 0.95
+    pitchMax: 1.05
+    minInterval: 0.12
+    maxVoices: 2
+    priority: 40
+    useDensityAttenuation: 1
+    usePitchLadder: 0
+  - type: 28
+    clips:
+    - {fileID: 8300000, guid: 4e0272d0d63dc094dbee3df4cc3f76c9, type: 3}
+    category: 4
+    volume: 0.8
+    pitchMin: 0.94
+    pitchMax: 1.06
+    minInterval: 0.12
+    maxVoices: 2
+    priority: 35
+    useDensityAttenuation: 1
+    usePitchLadder: 0
+  - type: 29
+    clips:
+    - {fileID: 8300000, guid: e2903a4191baaa746a65667571ae111c, type: 3}
+    category: 4
+    volume: 0.9
+    pitchMin: 0.94
+    pitchMax: 1.06
+    minInterval: 0.09
+    maxVoices: 2
+    priority: 50
+    useDensityAttenuation: 1
+    usePitchLadder: 0
+  - type: 30
+    clips:
+    - {fileID: 8300000, guid: d11573a79c0ed094e9cb61321bb00424, type: 3}
+    category: 4
+    volume: 0.9
+    pitchMin: 0.93
+    pitchMax: 1.07
+    minInterval: 0.08
+    maxVoices: 2
+    priority: 45
+    useDensityAttenuation: 1
+    usePitchLadder: 0
+  - type: 31
+    clips:
+    - {fileID: 8300000, guid: 4c0a16246f6aed3438856b45b206a277, type: 3}
+    category: 4
+    volume: 0.9
+    pitchMin: 0.95
+    pitchMax: 1.05
+    minInterval: 0.09
+    maxVoices: 2
+    priority: 52
+    useDensityAttenuation: 1
+    usePitchLadder: 0
+  - type: 32
+    clips:
+    - {fileID: 8300000, guid: 97c6a1e517bcca248823e4237dd0a994, type: 3}
+    category: 4
+    volume: 0.85
+    pitchMin: 0.96
+    pitchMax: 1.04
+    minInterval: 0.25
+    maxVoices: 1
+    priority: 45
+    useDensityAttenuation: 0
+    usePitchLadder: 0
+  - type: 33
+    clips:
+    - {fileID: 8300000, guid: 50cb41f65d94e5645be923d0996f9ccb, type: 3}
+    category: 0
+    volume: 0.95
+    pitchMin: 1
+    pitchMax: 1
+    minInterval: 0.3
+    maxVoices: 1
+    priority: 95
+    useDensityAttenuation: 0
+    usePitchLadder: 0
   menuMusicClip: {fileID: 8300000, guid: 49e239280579706408921489dd4ff59e, type: 3}
   gameplayMusicClip: {fileID: 8300000, guid: f8bf20650b70ee542bb69525e38f34b0, type: 3}
   bossMusicClip: {fileID: 8300000, guid: 5aa8deb939150cb44949130d84928bfb, type: 3}

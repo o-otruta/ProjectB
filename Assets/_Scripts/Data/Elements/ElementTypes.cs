@@ -180,7 +180,46 @@ namespace ProjectB.Elements
             "reaction.thermal_shock.name", "reaction.shatter.name", "reaction.vortex.name"
         };
 
+        private static readonly string[] DescKeys =
+        {
+            "", "reaction.explosion.desc", "reaction.wildfire.desc", "reaction.steam.desc", "reaction.thaw.desc",
+            "reaction.freeze.desc", "reaction.ice.desc", "reaction.stun.desc", "reaction.electrify.desc",
+            "reaction.thermal_shock.desc", "reaction.shatter.desc", "reaction.vortex.desc"
+        };
+
+        private static readonly string[] LabelKeys =
+        {
+            "", "reaction.explosion.label", "reaction.wildfire.label", "reaction.steam.label", "reaction.thaw.label",
+            "reaction.freeze.label", "reaction.ice.label", "reaction.stun.label", "reaction.electrify.label",
+            "reaction.thermal_shock.label", "reaction.shatter.label", "reaction.vortex.label"
+        };
+
+        /// <summary>The 11 labelled reactions in codex order (21.7e).</summary>
+        public static readonly ReactionId[] All =
+        {
+            ReactionId.Explosion, ReactionId.Wildfire, ReactionId.Steam, ReactionId.Thaw, ReactionId.Freeze,
+            ReactionId.Ice, ReactionId.Stun, ReactionId.Electrify, ReactionId.ThermalShock, ReactionId.Shatter,
+            ReactionId.Vortex
+        };
+
         public static string Id(ReactionId reaction) => Ids[Index(reaction)];
+
+        /// <summary>One line of what the reaction does (codex, toast).</summary>
+        public static string DescKey(ReactionId reaction) => DescKeys[Index(reaction)];
+
+        /// <summary>Short upper-case word shown in the world where the reaction happens.</summary>
+        public static string LabelKey(ReactionId reaction) => LabelKeys[Index(reaction)];
+
+        /// <summary>Reaction of a <c>reaction_*</c> Damage Breakdown source id; None for any other id.</summary>
+        public static ReactionId FromDamageSourceId(string sourceId)
+        {
+            if (string.IsNullOrEmpty(sourceId)) return ReactionId.None;
+            for (int i = 1; i < DamageSources.Length; i++)
+            {
+                if (string.Equals(DamageSources[i], sourceId, StringComparison.Ordinal)) return (ReactionId)i;
+            }
+            return ReactionId.None;
+        }
 
         /// <summary>Damage Breakdown source id (<c>reaction_*</c>).</summary>
         public static string DamageSourceId(ReactionId reaction) => DamageSources[Index(reaction)];
@@ -208,10 +247,74 @@ namespace ProjectB.Elements
         }
     }
 
+    /// <summary>
+    /// Picture of an element in the UI (21.7e): the seven elements keep their <see cref="Element"/> values, plus air
+    /// (Elemental Vortex) and "any puddle" for the vortex formula. Values are stable: assets store them as numbers.
+    /// </summary>
+    public enum ElementGlyph : byte
+    {
+        Physical = 0,
+        Fire = 1,
+        Water = 2,
+        Frost = 3,
+        Lightning = 4,
+        Poison = 5,
+        Tar = 6,
+        Air = 7,
+        Surface = 8
+    }
+
+    /// <summary>Names of element glyphs: inline TMP sprites (<c>UiIconSheet</c>) and localisation keys.</summary>
+    public static class ElementGlyphs
+    {
+        public const int Count = 9;
+
+        private static readonly string[] SpriteNames =
+        {
+            "el_physical", "el_fire", "el_water", "el_frost", "el_lightning", "el_poison", "el_tar", "el_air", "el_surface"
+        };
+
+        private static readonly string[] NameKeys =
+        {
+            "element.physical.name", "element.fire.name", "element.water.name", "element.frost.name",
+            "element.lightning.name", "element.poison.name", "element.tar.name", "element.air.name",
+            "element.surface.name"
+        };
+
+        public static ElementGlyph Of(Element element) => (ElementGlyph)(byte)element;
+
+        /// <summary>Sprite name in the inline sprite sheet: <c>&lt;sprite name="el_fire"&gt;</c>.</summary>
+        public static string SpriteName(ElementGlyph glyph) => SpriteNames[Index(glyph)];
+
+        public static string NameKey(ElementGlyph glyph) => NameKeys[Index(glyph)];
+
+        private static int Index(ElementGlyph glyph)
+        {
+            int i = (int)glyph;
+            return i >= 0 && i < SpriteNames.Length ? i : 0;
+        }
+    }
+
     /// <summary>Damage Breakdown source ids for damage over time.</summary>
     public static class StatusDamageIds
     {
         public const string Burning = "status_burning";
         public const string Poisoned = "status_poisoned";
+
+        /// <summary>Localised name key of a status damage row; null for any other source id.</summary>
+        public static string NameKey(string sourceId) => sourceId switch
+        {
+            Burning => "status.burning.name",
+            Poisoned => "status.poisoned.name",
+            _ => null
+        };
+
+        /// <summary>Element of a status damage row (Burning → fire, Poisoned → poison).</summary>
+        public static Element ElementOf(string sourceId) => sourceId switch
+        {
+            Burning => Element.Fire,
+            Poisoned => Element.Poison,
+            _ => Element.None
+        };
     }
 }

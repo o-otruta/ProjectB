@@ -97,6 +97,19 @@ namespace ProjectB.Elements
         public Color tarColor = new(0.55f, 0.35f, 0.12f, 1f);
         public Color physicalColor = new(0.84f, 0.86f, 0.9f, 1f);
         public Color airColor = new(0.78f, 0.92f, 0.86f, 1f);
+        [Tooltip("\"Any puddle\" in the Elemental Vortex formula")]
+        public Color surfaceColor = new(0.62f, 0.7f, 0.86f, 1f);
+
+        [Header("Element icons (21.7e, white pixel icons tinted with the colours above)")]
+        public Sprite physicalIcon;
+        public Sprite fireIcon;
+        public Sprite waterIcon;
+        public Sprite frostIcon;
+        public Sprite lightningIcon;
+        public Sprite poisonIcon;
+        public Sprite tarIcon;
+        public Sprite airIcon;
+        public Sprite surfaceIcon;
 
         [Header("Status tint on enemies (VoxelLit _StatusTint, alpha = strength)")]
         public Color frozenTint = new(0.82f, 0.96f, 1f, 0.78f);
@@ -138,6 +151,28 @@ namespace ProjectB.Elements
             Element.Tar => tarColor,
             _ => physicalColor
         };
+
+        public Color GetGlyphColor(ElementGlyph glyph) => glyph switch
+        {
+            ElementGlyph.Air => airColor,
+            ElementGlyph.Surface => surfaceColor,
+            _ => GetElementColor((Element)(byte)glyph)
+        };
+
+        public Sprite GetGlyphIcon(ElementGlyph glyph) => glyph switch
+        {
+            ElementGlyph.Fire => fireIcon,
+            ElementGlyph.Water => waterIcon,
+            ElementGlyph.Frost => frostIcon,
+            ElementGlyph.Lightning => lightningIcon,
+            ElementGlyph.Poison => poisonIcon,
+            ElementGlyph.Tar => tarIcon,
+            ElementGlyph.Air => airIcon,
+            ElementGlyph.Surface => surfaceIcon,
+            _ => physicalIcon
+        };
+
+        public Sprite GetElementIcon(Element element) => GetGlyphIcon(ElementGlyphs.Of(element));
 
         /// <summary>Tint colour of one status (alpha = strength); transparent for statuses without a tint.</summary>
         public Color GetStatusTint(StatusFlags status) => status switch

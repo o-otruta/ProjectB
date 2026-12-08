@@ -100,6 +100,24 @@ namespace ProjectB.EditorScripts
             return true;
         }
 
+        /// <summary>
+        /// Selects any fixed resolution (e.g. the CrazyGames iframe sizes 800×450 and 907×510), adding it to the
+        /// current group first if it is missing. Used by the explicit frames tests through reflection.
+        /// </summary>
+        public static bool SelectSize(int width, int height)
+        {
+            object group = GetCurrentGroup();
+            if (group == null) return false;
+            if (FindIndex(group, width, height) < 0)
+            {
+                object size = Activator.CreateInstance(SizeType,
+                    Enum.ToObject(SizeKindType, FIXED_RESOLUTION_TYPE), width, height, $"ProjectB {width}x{height}");
+                group.GetType().GetMethod("AddCustomSize").Invoke(group, new[] { size });
+                SizesType.GetMethod("SaveToHDD")?.Invoke(GetSizesInstance(), null);
+            }
+            return Select(new Preset(width, height, $"ProjectB {width}x{height}"));
+        }
+
         private static object GetSizesInstance()
         {
             if (SizesType == null) return null;

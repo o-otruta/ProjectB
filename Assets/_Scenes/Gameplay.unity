@@ -1880,7 +1880,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 220, y: -32}
-  m_SizeDelta: {x: -242, y: 102}
+  m_SizeDelta: {x: -242, y: 118}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &77563122
 MonoBehaviour:
@@ -1900,14 +1900,14 @@ MonoBehaviour:
     anchorMax: {x: 1, y: 0.5}
     pivot: {x: 0, y: 1}
     anchoredPosition: {x: 220, y: -32}
-    sizeDelta: {x: -242, y: 102}
+    sizeDelta: {x: -242, y: 118}
   landscape:
     captured: 1
     anchorMin: {x: 0, y: 0}
     anchorMax: {x: 1, y: 1}
     pivot: {x: 0.5, y: 0.5}
-    anchoredPosition: {x: 0, y: -138}
-    sizeDelta: {x: -56, y: -460}
+    anchoredPosition: {x: 0, y: -170}
+    sizeDelta: {x: -56, y: -396}
   appliedMode: 0
 --- !u!114 &77563123
 MonoBehaviour:
@@ -15153,7 +15153,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 220, y: -32}
-  m_SizeDelta: {x: -242, y: 102}
+  m_SizeDelta: {x: -242, y: 118}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &687717662
 MonoBehaviour:
@@ -15173,14 +15173,14 @@ MonoBehaviour:
     anchorMax: {x: 1, y: 0.5}
     pivot: {x: 0, y: 1}
     anchoredPosition: {x: 220, y: -32}
-    sizeDelta: {x: -242, y: 102}
+    sizeDelta: {x: -242, y: 118}
   landscape:
     captured: 1
     anchorMin: {x: 0, y: 0}
     anchorMax: {x: 1, y: 1}
     pivot: {x: 0.5, y: 0.5}
-    anchoredPosition: {x: 0, y: -138}
-    sizeDelta: {x: -56, y: -460}
+    anchoredPosition: {x: 0, y: -170}
+    sizeDelta: {x: -56, y: -396}
   appliedMode: 0
 --- !u!114 &687717663
 MonoBehaviour:
@@ -47257,7 +47257,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
   m_AnchoredPosition: {x: 220, y: -32}
-  m_SizeDelta: {x: -242, y: 102}
+  m_SizeDelta: {x: -242, y: 118}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &2046793489
 MonoBehaviour:
@@ -47277,14 +47277,14 @@ MonoBehaviour:
     anchorMax: {x: 1, y: 0.5}
     pivot: {x: 0, y: 1}
     anchoredPosition: {x: 220, y: -32}
-    sizeDelta: {x: -242, y: 102}
+    sizeDelta: {x: -242, y: 118}
   landscape:
     captured: 1
     anchorMin: {x: 0, y: 0}
     anchorMax: {x: 1, y: 1}
     pivot: {x: 0.5, y: 0.5}
-    anchoredPosition: {x: 0, y: -138}
-    sizeDelta: {x: -56, y: -460}
+    anchoredPosition: {x: 0, y: -170}
+    sizeDelta: {x: -56, y: -396}
   appliedMode: 0
 --- !u!114 &2046793490
 MonoBehaviour:

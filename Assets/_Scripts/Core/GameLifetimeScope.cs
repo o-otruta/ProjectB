@@ -97,6 +97,8 @@ namespace ProjectB.Core
                 builder.RegisterEntryPoint<HeroDeathSequence>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
                 builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
+                builder.RegisterEntryPoint<ReactionDiscovery>().AsSelf();
+                builder.RegisterEntryPoint<ReactionToastPresenter>().AsSelf();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 builder.RegisterEntryPoint<RunTelemetry>().AsSelf();
 #endif

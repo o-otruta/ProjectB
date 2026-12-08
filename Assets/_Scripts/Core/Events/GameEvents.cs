@@ -699,6 +699,20 @@ namespace ProjectB.Core.Events
         public bool IsSurfaceReaction => Radius > 0f;
     }
 
+    /// <summary>Sprint 21.7e: a reaction happened for the first time on this save.</summary>
+    public struct ReactionDiscoveredEvent
+    {
+        public ProjectB.Elements.ReactionId Reaction;
+        /// <summary>Reactions known on this save after this one.</summary>
+        public int DiscoveredCount;
+
+        public ReactionDiscoveredEvent(ProjectB.Elements.ReactionId reaction, int discoveredCount)
+        {
+            Reaction = reaction;
+            DiscoveredCount = discoveredCount;
+        }
+    }
+
     public enum AbilityVfxType
     {
         SkyfallTelegraph = 0,

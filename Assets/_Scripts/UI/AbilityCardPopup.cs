@@ -18,12 +18,16 @@ namespace ProjectB.UI
         private TMP_Text subtitle;
         private TMP_Text maxBadge;
         private TMP_Text description;
+        private TMP_Text reactions;
         private TMP_Text stats;
+        private Image elementBadge;
         private Button close;
         private Selectable previousFocus;
         private readonly List<string> values = new List<string>(5);
 
         public AbilityData CurrentData { get; private set; }
+        public string ReactionsText => reactions != null ? reactions.text : string.Empty;
+        public Image ElementBadge => elementBadge;
         public bool IsOpen => gameObject.activeSelf;
 
         internal static AbilityCardPopup Create(Transform parent)
@@ -61,6 +65,9 @@ namespace ProjectB.UI
             subtitle.text = rarityName + "  ·  " + Loc.Format("ui.ability_detail.level", level, cap);
             subtitle.color = rarity;
             description.text = Loc.Desc(data);
+            // Sprint 21.7e: element badge and reactions; the ones the rest of the build can make are bright.
+            ReactionHints.SetBadge(elementBadge, data);
+            reactions.text = ReactionHints.BuildLine(data, ReactionHints.BuildElementMask(hero, data));
 
             values.Clear();
             if (active != null)
@@ -164,6 +171,7 @@ namespace ProjectB.UI
             initials = AddText("Initials", frame, 28, UiTextStyle.H2, theme.textPrimary);
             initials.alignment = TextAlignmentOptions.Center;
             Stretch(initials.rectTransform);
+            ReactionHints.EnsureBadge(frame, ref elementBadge, 34, new Vector2(1, 0), new Vector2(9, -9));
 
             title = AddText("Name", card, 42, UiTextStyle.H2, theme.textPrimary);
             title.enableAutoSizing = true;
@@ -196,6 +204,7 @@ namespace ProjectB.UI
             AddImage(cross, theme.iconClose, theme.textPrimary, false);
 
             description = AddText("Description", card, 32, UiTextStyle.Body, theme.textPrimary);
+            reactions = AddText("Reactions", card, 28, UiTextStyle.Caption, theme.textSecondary);
             stats = AddText("Current values", card, 29, UiTextStyle.Caption, theme.textPrimary);
         }
 
@@ -213,6 +222,7 @@ namespace ProjectB.UI
             SetTopRow(subtitle.rectTransform, 122, 73, width - 230, 35);
             float y = 132;
             PlaceText(description, width, ref y);
+            PlaceText(reactions, width, ref y);
             PlaceText(stats, width, ref y);
             card.sizeDelta = new Vector2(width, y + 28);
         }

@@ -51,6 +51,9 @@ namespace ProjectB.LevelUp
         private static readonly System.Text.StringBuilder HighlightBuilder = new System.Text.StringBuilder(256);
 
         private CardData currentData;
+        private string currentDescription = string.Empty;
+        private string currentReactionLine = string.Empty;
+        private Image elementBadge;
         private Action<CardData> onCardClicked;
         private Func<bool> isInputLockedCheck;
         private bool isInteractable = true;
@@ -105,11 +108,14 @@ namespace ProjectB.LevelUp
             SetDimmed(false);
 
             if (nameText != null) nameText.text = Loc.Name(data);
+            currentReactionLine = string.Empty;
             if (descriptionText != null)
             {
                 string desc = AppendPickLimit(Loc.Desc(data), pickLimitLabel);
-                descriptionText.text = rarityBand ? HighlightNumbers(desc, ColorUtility.ToHtmlStringRGB(theme.success)) : desc;
+                currentDescription = rarityBand ? HighlightNumbers(desc, ColorUtility.ToHtmlStringRGB(theme.success)) : desc;
+                descriptionText.text = currentDescription;
             }
+            if (elementBadge != null) ReactionHints.SetBadge(elementBadge, null);
 
             if (iconImage != null)
             {
@@ -223,6 +229,39 @@ namespace ProjectB.LevelUp
             shineActive = shine != null && data.rarity == CardRarity.Legendary && isInteractable;
             if (shine != null) shine.gameObject.SetActive(shineActive);
             shineTime = 0f;
+        }
+
+        /// <summary>The "Reactions: …" line under the description, empty when the card has none (21.7e).</summary>
+        public string ReactionLine => currentReactionLine;
+
+        /// <summary>The element badge on the card icon; null until a card with an element was shown.</summary>
+        public Image ElementBadge => elementBadge;
+
+        /// <summary>
+        /// Sprint 21.7e: element badge in the corner of the icon (any card of an active ability) and the reactions
+        /// line under the description (<paramref name="reactionLine"/>, new ability cards). Call after
+        /// <see cref="Setup"/>.
+        /// </summary>
+        public void ShowElement(ProjectB.Abilities.AbilityData ability, string reactionLine)
+        {
+            if (ReactionHints.HasElement(ability))
+            {
+                RectTransform host = iconFrameImage != null ? iconFrameImage.rectTransform
+                    : iconImage != null ? iconImage.rectTransform.parent as RectTransform : null;
+                if (host != null)
+                {
+                    float size = Mathf.Clamp(host.rect.height * 0.36f, 30f, 52f);
+                    ReactionHints.EnsureBadge(host, ref elementBadge, size, new Vector2(1f, 0f),
+                        new Vector2(size * 0.22f, -size * 0.22f));
+                }
+            }
+            if (elementBadge != null) ReactionHints.SetBadge(elementBadge, ability, dimmed: !isInteractable);
+
+            currentReactionLine = reactionLine ?? string.Empty;
+            if (descriptionText == null) return;
+            descriptionText.text = string.IsNullOrEmpty(currentReactionLine)
+                ? currentDescription
+                : currentDescription + "\n" + currentReactionLine;
         }
 
         public static bool IsLevelProgressLabel(string label)
