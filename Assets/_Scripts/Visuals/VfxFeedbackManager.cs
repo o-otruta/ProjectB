@@ -721,6 +721,9 @@ namespace ProjectB.Visuals
                 EmitBurst(evt.Position + Vector3.up * 0.7f, BlockedDamageColor, 3, 2.8f, 0.16f);
             }
 
+            // Burning / Poisoned ticks are quiet: no hit sound (Sprint 21.7).
+            if (evt.IsStatusDamage) return;
+
             float worldScale = ComputeWorldSfxScale(evt.Position, evt.IsBossOrMiniBoss ? 0.5f : 0f);
             if (worldScale > 0.001f)
             {

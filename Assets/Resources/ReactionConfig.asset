@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 35ea34fd5f55a044d909f1708907e66c, type: 3}
+  m_Name: ReactionConfig
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Elements.ReactionConfig
+  thermalShockBonus: 1.5
+  shatterMultiplier: 2.5
+  shatterShards: 4
+  shatterShardRadius: 3.2
+  shatterShardFactor: 0.6
+  shatterExecuteBelow: 0.15
+  shatterVfxPerFrame: 6
+  wildfireBurnMultiplier: 2

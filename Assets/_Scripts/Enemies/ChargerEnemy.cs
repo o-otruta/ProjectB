@@ -205,7 +205,7 @@ namespace ProjectB.Enemies
 
         private void StepCharge(float deltaTime)
         {
-            float chargeSpeed = chargerData.chargeSpeed * slowFactor * eliteSpeedMultiplier * externalHasteMultiplier;
+            float chargeSpeed = chargerData.chargeSpeed * Mathf.Min(slowFactor, ElementSpeedFactor) * eliteSpeedMultiplier * externalHasteMultiplier;
             float requestedStep = Mathf.Max(0f, chargeSpeed * deltaTime);
             float remaining = Mathf.Max(0f, plannedChargeDistance - chargeDistanceTravelled);
             float step = Mathf.Min(requestedStep, remaining);
@@ -267,6 +267,22 @@ namespace ProjectB.Enemies
             if (meshAnimator != null)
             {
                 meshAnimator.Play();
+            }
+        }
+
+        /// <summary>Shock, Freeze or Stun (Sprint 21.7): a windup or charge in progress is cancelled.</summary>
+        protected override void OnElementInterrupted()
+        {
+            if (chargerData == null) return;
+            float delay = ElementCfg.shockInterruptDelay;
+            if (state == ChargeState.WindingUp || state == ChargeState.Charging)
+            {
+                EnterRecovery();
+                stateTimer = Mathf.Max(stateTimer, delay);
+            }
+            else if (state == ChargeState.Chasing)
+            {
+                cooldownRemaining = Mathf.Max(cooldownRemaining, delay);
             }
         }
 

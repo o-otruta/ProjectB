@@ -9,6 +9,7 @@ using ProjectB.Core;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 
 namespace ProjectB.Enemies
 {
@@ -217,15 +218,14 @@ namespace ProjectB.Enemies
             runtimeModifiers = modifiers;
         }
 
-        // --- Sprint 11: Freeze & Taunt ---
-        private float frozenTimer;
+        // --- Sprint 11: Taunt (Freeze moved to the element statuses, Sprint 21.7) ---
         private Transform tauntTarget;
         private IDamageable tauntDamageable;
         private float tauntTimer;
         private Transform heroTargetCache;
         private IDamageable heroDamageableCache;
 
-        public bool IsFrozen => frozenTimer > 0f && isAlive;
+        public bool IsFrozen => isAlive && (elementState.Flags & StatusFlags.Frozen) != 0;
         public bool IsTaunted => tauntTimer > 0f && tauntTarget != null;
         public Transform TauntTarget => IsTaunted ? tauntTarget : null;
         public virtual bool CanBeTaunted => !IsBoss;
@@ -329,7 +329,7 @@ namespace ProjectB.Enemies
         public int MaxHp => maxHp;
         public float PullResistance => pullResistance;
         public float EffectiveMoveSpeed => enemyData != null
-            ? enemyData.speed * slowFactor * eliteSpeedMultiplier * externalHasteMultiplier * EventSpeedMultiplier * formationSpeedMultiplier * GetAdditionalSpeedMultiplier()
+            ? enemyData.speed * Mathf.Min(slowFactor, ElementSpeedFactor) * eliteSpeedMultiplier * externalHasteMultiplier * EventSpeedMultiplier * formationSpeedMultiplier * GetAdditionalSpeedMultiplier()
             : 0f;
         public bool IsSlowed => slowTimer > 0f && slowFactor < 0.999f;
         public float CurrentSlowFactor => slowTimer > 0f ? slowFactor : 1f;
@@ -483,6 +483,7 @@ namespace ProjectB.Enemies
             if (hitVisuals != null) hitVisualScale = hitVisuals.localScale;
             shadowRenderers = hitVisuals != null ? hitVisuals.GetComponentsInChildren<Renderer>(true) : enemyRenderers;
             propBlock = new MaterialPropertyBlock();
+            CacheLockAnimators();
         }
 
         private void SetShadowCasting(bool castRealShadow)
@@ -688,7 +689,9 @@ namespace ProjectB.Enemies
             float clampedFlash = Mathf.Clamp01(hitFlashAmount);
             if (IsBoss || isMiniBoss) clampedFlash *= (hitFeel ?? HitFeelConfig.Default).bossHitFlash;
             float healGlow = GetHealGlowStrength();
-            if (!isElite && !isMiniBoss && !hasBossRim && !hasCustomRim && clampedFlash <= 0.001f && healGlow <= 0.001f)
+            Color statusTint = CurrentStatusTint;
+            if (!isElite && !isMiniBoss && !hasBossRim && !hasCustomRim && clampedFlash <= 0.001f && healGlow <= 0.001f &&
+                statusTint.a <= 0.001f)
             {
                 ClearTint();
                 return;
@@ -740,6 +743,7 @@ namespace ProjectB.Enemies
             propBlock.SetColor(RimColorPropertyId, rimColor);
             propBlock.SetFloat(RimPowerPropertyId, rimPower);
             propBlock.SetFloat(HitFlashPropertyId, clampedFlash);
+            propBlock.SetColor(StatusTintPropertyId, statusTint);
             // Only glow sub-meshes compile _EMISSION, so this pulses the glow without lighting the base material.
             if (TryGetGlowEmission(out Color glowEmission)) propBlock.SetColor(EmissionColorPropertyId, glowEmission);
 
@@ -806,7 +810,9 @@ namespace ProjectB.Enemies
             if (!isAlive || enemyData == null) return;
             TickKnockback(deltaTime);
             TickSquash(deltaTime);
-            if (target == null) return;
+            // Statuses run without a target too: a burning enemy keeps burning (Sprint 21.7).
+            TickElements(deltaTime);
+            if (!isAlive || target == null) return;
             UpdateHitFlash(deltaTime);
             UpdateHealGlow(deltaTime);
             UpdateFreezeAndTaunt(deltaTime);
@@ -823,6 +829,8 @@ namespace ProjectB.Enemies
                 }
             }
             if (IsTargetDead()) return;
+            // Frozen / Stunned (Sprint 21.7): no movement, no attacks of any kind.
+            if (IsActionLocked) return;
             UpdateMovement();
             UpdateAttack();
         }
@@ -861,6 +869,15 @@ namespace ProjectB.Enemies
         }
 
         public bool IsHealGlowing => healGlowTimer > 0f;
+
+        /// <summary>Stops a heal glow early (an interrupted healer telegraph, Sprint 21.7).</summary>
+        protected void CancelHealGlow()
+        {
+            if (healGlowTimer <= 0f) return;
+            healGlowTimer = 0f;
+            healGlowRampUp = false;
+            RefreshVisualState();
+        }
 
         protected float GetHealGlowStrength()
         {
@@ -1123,9 +1140,22 @@ namespace ProjectB.Enemies
             ApplyIncomingDamage(amount, isCrit, hasSourcePosition: false, sourcePosition: default, isAoE: false);
         }
 
+        /// <summary>
+        /// Damage from a known point. Sprint 21.7: every hero hit passes its <paramref name="element"/> and a non-zero
+        /// <paramref name="elementSource"/> (<see cref="ElementSource"/>), which runs the element rules — statuses,
+        /// reactions, Shatter. <see cref="ElementSource.None"/> keeps the hit out of the element system (enemy friendly
+        /// fire, debug kills). Returns the damage credited to the caller; the reaction part is credited to the reaction.
+        /// </summary>
         public virtual int TakeDamageFrom(int amount, bool isCrit, Vector3 sourcePosition, bool isAoE = false,
-            float? knockbackScale = null, bool useSourceForMitigation = true)
+            float? knockbackScale = null, bool useSourceForMitigation = true,
+            Element element = Element.None, int elementSource = ElementSource.None, HitTraits traits = HitTraits.None)
         {
+            if (!isAlive || amount <= 0) return 0;
+            if (elementSource != ElementSource.None)
+            {
+                return ApplyElementalHit(amount, isCrit, sourcePosition, isAoE, knockbackScale, useSourceForMitigation,
+                    element, elementSource, traits);
+            }
             return ApplyIncomingDamage(amount, isCrit, hasSourcePosition: true, sourcePosition: sourcePosition,
                 isAoE: isAoE, knockbackScale: knockbackScale, useSourceForMitigation: useSourceForMitigation);
         }
@@ -1150,13 +1180,20 @@ namespace ProjectB.Enemies
         }
 
         private int ApplyIncomingDamage(int amount, bool isCrit, bool hasSourcePosition, Vector3 sourcePosition,
-            bool isAoE, float? knockbackScale = null, bool useSourceForMitigation = true)
+            bool isAoE, float? knockbackScale = null, bool useSourceForMitigation = true, bool quiet = false)
         {
             if (!isAlive || amount <= 0) return 0;
 
             if ((isMiniBoss || IsBoss) && !Mathf.Approximately(BossDamageTakenMultiplier, 1f))
             {
                 amount = Mathf.Max(1, Mathf.RoundToInt(amount * BossDamageTakenMultiplier));
+            }
+
+            // Staggered bosses take more damage from every source (Sprint 21.7).
+            float statusMultiplier = ElementDamageTakenMultiplier;
+            if (statusMultiplier > 1.0001f)
+            {
+                amount = Mathf.Max(1, Mathf.RoundToInt(amount * statusMultiplier));
             }
 
             int finalAmount = Mathf.Max(1, ModifyIncomingDamage(amount, hasSourcePosition && useSourceForMitigation, sourcePosition, isAoE, out bool wasBlocked));
@@ -1171,16 +1208,21 @@ namespace ProjectB.Enemies
             }
 
             bool isBossTarget = isMiniBoss || IsBoss;
-            eventBus?.Publish(new EnemyDamagedEvent(
-                transform.position,
-                finalAmount,
-                isBossTarget,
-                isCrit,
-                wasBlocked,
-                DamageTargetId,
-                maxHp,
-                currentHp <= 0,
-                isBossTarget ? BodyRadius : 0f));
+            if (eventBus != null)
+            {
+                var damagedEvent = new EnemyDamagedEvent(
+                    transform.position,
+                    finalAmount,
+                    isBossTarget,
+                    isCrit,
+                    wasBlocked,
+                    DamageTargetId,
+                    maxHp,
+                    currentHp <= 0,
+                    isBossTarget ? BodyRadius : 0f);
+                damagedEvent.IsStatusDamage = quiet;
+                eventBus.Publish(damagedEvent);
+            }
 
             if (isMiniBoss || IsBoss)
             {
@@ -1193,7 +1235,7 @@ namespace ProjectB.Enemies
             {
                 Die();
             }
-            else
+            else if (!quiet)
             {
                 if (impactScale > 0f) ApplyHitKnockback(sourcePosition, impactScale, impactTier);
                 TrySquash(isCrit);
@@ -1311,20 +1353,27 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>
-        /// Freezes the enemy (near-total slow) and marks it <see cref="IsFrozen"/> for shatter reactions.
-        /// Bosses are only heavily slowed.
+        /// Freezes the enemy outright (Frozen status, ignores escalation and immunity) and marks it
+        /// <see cref="IsFrozen"/> for Shatter. Bosses and mini-bosses are only slowed.
         /// </summary>
         public virtual void ApplyFreeze(float duration, float slowFactorWhileFrozen = 0.05f)
         {
             if (!isAlive || duration <= 0f) return;
-            float factor = IsBoss ? Mathf.Max(0.5f, slowFactorWhileFrozen) : Mathf.Clamp(slowFactorWhileFrozen, 0.01f, 1f);
+            bool bossLike = ElementClass == EnemyClass.Boss;
+            float factor = bossLike ? Mathf.Max(0.5f, slowFactorWhileFrozen) : Mathf.Clamp(slowFactorWhileFrozen, 0.01f, 1f);
             ApplySlow(factor, duration);
-            if (duration > frozenTimer) frozenTimer = duration;
+            bool wasFrozen = (elementState.Flags & StatusFlags.Frozen) != 0;
+            if (!ElementRules.ForceFreeze(ref elementState, ElementClass, duration) || wasFrozen) return;
+            OnElementInterrupted();
+            OnStatusesChanged();
         }
 
+        /// <summary>Ends Frozen (starts the freeze immunity).</summary>
         public void ClearFreeze()
         {
-            frozenTimer = 0f;
+            if ((elementState.Flags & StatusFlags.Frozen) == 0) return;
+            ElementRules.RemoveFrozen(ref elementState, ElementClass, ElementCfg);
+            OnStatusesChanged();
         }
 
         /// <summary>
@@ -1365,11 +1414,6 @@ namespace ProjectB.Enemies
 
         private void UpdateFreezeAndTaunt(float deltaTime)
         {
-            if (frozenTimer > 0f)
-            {
-                frozenTimer = Mathf.Max(0f, frozenTimer - deltaTime);
-            }
-
             if (tauntTarget != null)
             {
                 tauntTimer -= deltaTime;
@@ -1385,7 +1429,7 @@ namespace ProjectB.Enemies
         /// <summary>Resets Sprint 11 transient states when reused from the pool.</summary>
         protected void ResetTransientStates()
         {
-            frozenTimer = 0f;
+            ResetElements();
             tauntTarget = null;
             tauntDamageable = null;
             tauntTimer = 0f;

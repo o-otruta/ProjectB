@@ -4,6 +4,7 @@ using ProjectB.Visuals;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Player;
 
@@ -24,6 +25,7 @@ namespace ProjectB.Abilities
         private HeroRuntimeStats runtimeStats;
         private RunStatistics runStatistics;
         private string damageSourceId;
+        private Element element;
         private IObjectPool<PoisonPuddle> pool;
         private float expireTime;
         private float nextTickTime;
@@ -47,7 +49,8 @@ namespace ProjectB.Abilities
             HeroRuntimeStats runtimeStats,
             IObjectPool<PoisonPuddle> pool,
             RunStatistics runStatistics = null,
-            string damageSourceId = "PoisonAlchemist")
+            string damageSourceId = "PoisonAlchemist",
+            Element element = Element.Poison)
         {
             this.radius = Mathf.Max(0.5f, radius);
             this.tickInterval = Mathf.Max(0.15f, tickInterval);
@@ -57,6 +60,7 @@ namespace ProjectB.Abilities
             this.runtimeStats = runtimeStats;
             this.runStatistics = runStatistics;
             this.damageSourceId = !string.IsNullOrEmpty(damageSourceId) ? damageSourceId : "PoisonAlchemist";
+            this.element = element;
             this.pool = pool;
             this.isReturned = false;
 
@@ -115,7 +119,9 @@ namespace ProjectB.Abilities
 
                     if (damageable is EnemyBase enemy)
                     {
-                        int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true);
+                        // A puddle tick is a surface hit: applies Poisoned, never escalates (21.7c: SurfaceSystem).
+                        int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true,
+                            element: element, elementSource: ElementSource.Surface);
                         if (dealt > 0)
                         {
                             runStatistics?.RecordDamage(damageSourceId, dealt);

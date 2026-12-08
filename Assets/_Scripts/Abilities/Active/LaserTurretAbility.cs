@@ -174,7 +174,8 @@ namespace ProjectB.Abilities
                 runStatistics,
                 cachedAbilityId,
                 VisualScaleMultiplier * VisualConfig.turretBodySize,
-                VisualConfig);
+                VisualConfig,
+                Element);
             return t;
         }
 

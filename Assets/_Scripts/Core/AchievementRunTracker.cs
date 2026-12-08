@@ -76,6 +76,7 @@ namespace ProjectB.Core
             eventBus.Subscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
             eventBus.Subscribe<SecondWindTriggeredEvent>(OnSecondWind);
             eventBus.Subscribe<GameOverEvent>(OnGameOver);
+            eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
         }
 
         public void Dispose()
@@ -96,6 +97,7 @@ namespace ProjectB.Core
             eventBus.Unsubscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
             eventBus.Unsubscribe<SecondWindTriggeredEvent>(OnSecondWind);
             eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
+            eventBus.Unsubscribe<ReactionTriggeredEvent>(OnReactionTriggered);
         }
 
         /// <summary>Snapshot of the current run for constrained achievements.</summary>
@@ -187,6 +189,14 @@ namespace ProjectB.Core
         private void OnSecondWind(SecondWindTriggeredEvent evt)
         {
             achievementManager.OnSecondWindTriggered();
+        }
+
+        /// <summary>Sprint 21.7: a labelled reaction happened. Only the first of each kind per run reaches the manager.</summary>
+        private void OnReactionTriggered(ReactionTriggeredEvent evt)
+        {
+            string id = ProjectB.Elements.ReactionIds.Id(evt.Reaction);
+            if (string.IsNullOrEmpty(id) || !reactionsThisRun.Add(id)) return;
+            achievementManager.OnReactionTriggered(id, reactionsThisRun.Count);
         }
 
         private void OnGameOver(GameOverEvent evt)

@@ -140,7 +140,8 @@ namespace ProjectB.Abilities
             System.Action<Vector3, float> onFuryHit = null,
             ProjectB.Core.RunStatistics runStatistics = null,
             string sourceId = "MiniDragon",
-            float visualScale = 1f)
+            float visualScale = 1f,
+            ProjectB.Elements.Element element = ProjectB.Elements.Element.Fire)
         {
             if (target == null || flamePool == null) return 0;
 
@@ -181,7 +182,8 @@ namespace ProjectB.Abilities
                     onFuryHit,
                     runStatistics,
                     sourceId,
-                    visualScale);
+                    visualScale,
+                    element);
                 fired++;
             }
 

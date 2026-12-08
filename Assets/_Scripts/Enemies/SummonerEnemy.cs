@@ -87,6 +87,8 @@ namespace ProjectB.Enemies
             if (!isAlive || target == null || enemyData == null) return;
             isMoving = false;
             base.Tick(deltaTime);
+            // Burning or poison may have finished it inside the tick (Sprint 21.7).
+            if (!isAlive) return;
 
             if (IsTargetDead())
             {
@@ -447,6 +449,18 @@ namespace ProjectB.Enemies
             {
                 meshAnimator.Stop();
             }
+        }
+
+        /// <summary>Shock, Freeze or Stun (Sprint 21.7): the summon and heal being prepared fizzle out.</summary>
+        protected override void OnElementInterrupted()
+        {
+            if (summonerData == null) return;
+            float lead = Mathf.Max(Mathf.Max(0f, summonerData.healTelegraphDuration), summonerData.healerMarkerLeadTime);
+            nextPulseTime = Mathf.Max(nextPulseTime, Time.time + ElementCfg.shockInterruptDelay + lead);
+            if (telegraphStarted) CancelHealGlow();
+            telegraphStarted = false;
+            markerScheduled = false;
+            markerShowUntil = Mathf.Min(markerShowUntil, Time.time);
         }
 
         protected override void Die()

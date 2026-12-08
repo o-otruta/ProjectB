@@ -3,6 +3,7 @@ using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Player;
 
@@ -27,6 +28,15 @@ namespace ProjectB.Abilities
 
         public void SetGroundFx(GroundFxSystem system) => groundFx = system;
         protected string cachedAbilityId;
+
+        /// <summary>Sprint 21.7: element of this ability's hits (<see cref="AbilityData.element"/>).</summary>
+        public Element Element => Data != null ? Data.element : Element.None;
+
+        /// <summary>
+        /// Sprint 21.7: this ability as an element source. Escalation (second Chill → Freeze, second Shock → Stun)
+        /// needs hits from two different sources.
+        /// </summary>
+        public int ElementSourceId { get; private set; } = ElementSource.FromId(null);
 
         public int OverdriveTier { get; private set; }
         public float OverdriveSizeMultiplier { get; private set; } = 1f;
@@ -60,6 +70,7 @@ namespace ProjectB.Abilities
         {
             base.Initialize(data);
             cachedAbilityId = data != null ? data.id : string.Empty;
+            ElementSourceId = ElementSource.FromId(cachedAbilityId);
             OverdriveTier = 0;
             OverdriveSizeMultiplier = 1f;
             OverdriveDamageMultiplier = 1f;
@@ -180,14 +191,17 @@ namespace ProjectB.Abilities
             string sourceIdOverride = null,
             bool isAoE = false,
             Vector3? sourcePosition = null,
-            float? knockbackScale = null)
+            float? knockbackScale = null,
+            Element? element = null,
+            HitTraits traits = HitTraits.None)
         {
             if (target == null || target.IsDead || damage <= 0) return;
 
             if (target is EnemyBase enemy)
             {
                 Vector3 origin = sourcePosition ?? transform.position;
-                int dealt = enemy.TakeDamageFrom(damage, isCrit, origin, isAoE, knockbackScale);
+                int dealt = enemy.TakeDamageFrom(damage, isCrit, origin, isAoE, knockbackScale,
+                    element: element ?? Element, elementSource: ElementSourceId, traits: traits);
                 string sourceId = !string.IsNullOrEmpty(sourceIdOverride) ? sourceIdOverride : cachedAbilityId;
                 if (!string.IsNullOrEmpty(sourceId) && dealt > 0)
                 {

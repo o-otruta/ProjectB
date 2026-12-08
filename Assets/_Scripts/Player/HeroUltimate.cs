@@ -333,7 +333,8 @@ namespace ProjectB.Player
 
                         if (damageable is EnemyBase enemyDmg)
                         {
-                            int dealt = enemyDmg.TakeDamageFrom(finalDamage, isCrit, heroPos, isAoE: true);
+                            int dealt = enemyDmg.TakeDamageFrom(finalDamage, isCrit, heroPos, isAoE: true,
+                                elementSource: ProjectB.Elements.ElementSource.HeroUltimate);
                             if (dealt > 0) runStatistics?.RecordDamage(DamageSourceIds.Ultimate, dealt);
                         }
                         else
@@ -429,7 +430,8 @@ namespace ProjectB.Player
 
                     if (damageable is EnemyBase enemy)
                     {
-                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, heroPos, isAoE: true);
+                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, heroPos, isAoE: true,
+                            elementSource: ProjectB.Elements.ElementSource.HeroUltimate);
                         if (dealt > 0) runStatistics?.RecordDamage(DamageSourceIds.Ultimate, dealt);
                     }
                     else
@@ -543,7 +545,8 @@ namespace ProjectB.Player
                     if (damageable is EnemyBase enemy)
                     {
                         Vector3 boltOrigin = soulBolts[b].position - soulBolts[b].direction * 2f;
-                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, boltOrigin, isAoE: false);
+                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, boltOrigin, isAoE: false,
+                            elementSource: ProjectB.Elements.ElementSource.HeroUltimate);
                         if (dealt > 0) runStatistics?.RecordDamage(DamageSourceIds.Ultimate, dealt);
                     }
                     else
@@ -686,7 +689,8 @@ namespace ProjectB.Player
 
                     if (damageable is EnemyBase enemy)
                     {
-                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, impactPos, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
+                        int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, impactPos, isAoE: true, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale,
+                            element: ProjectB.Elements.Element.Fire, elementSource: ProjectB.Elements.ElementSource.HeroUltimate);
                         if (dealt > 0) runStatistics?.RecordDamage(DamageSourceIds.Ultimate, dealt);
                     }
                     else

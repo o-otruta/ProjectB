@@ -4,6 +4,7 @@ using UnityEngine;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Player;
 
@@ -21,6 +22,8 @@ namespace ProjectB.Abilities
         private HeroRuntimeStats runtimeStats;
         private RunStatistics runStatistics;
         private string sourceId;
+        private Element element;
+        private int elementSource;
         private int remainingPierces;
         private int hitsDealt;
         private Action<Vector3, float> onFuryHit;
@@ -44,7 +47,8 @@ namespace ProjectB.Abilities
             Action<Vector3, float> onFuryHit = null,
             RunStatistics runStatistics = null,
             string sourceId = "MiniDragon",
-            float visualScale = 1f)
+            float visualScale = 1f,
+            Element element = Element.Fire)
         {
             visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
@@ -55,6 +59,8 @@ namespace ProjectB.Abilities
             this.runtimeStats = runtimeStats;
             this.runStatistics = runStatistics;
             this.sourceId = !string.IsNullOrEmpty(sourceId) ? sourceId : "MiniDragon";
+            this.element = element;
+            this.elementSource = ElementSource.FromId(this.sourceId);
             this.remainingPierces = Mathf.Max(1, pierceCount);
             this.hitsDealt = 0;
             this.onFuryHit = onFuryHit;
@@ -104,7 +110,8 @@ namespace ProjectB.Abilities
                 hitsDealt++;
                 if (damageable is EnemyBase enemy)
                 {
-                    int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position - moveDirection * 2f, isAoE: false);
+                    int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position - moveDirection * 2f, isAoE: false,
+                        element: element, elementSource: elementSource);
                     if (dealt > 0) runStatistics?.RecordDamage(sourceId, dealt);
                 }
                 else

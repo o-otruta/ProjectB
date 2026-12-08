@@ -63,6 +63,7 @@ namespace ProjectB.Enemies
         private readonly List<FrostSlowZone> activeFrostZones = new List<FrostSlowZone>(MAX_ACTIVE_FROST_ZONES);
         private Transform frostZoneContainer;
         private GroundFxSystem groundFx;
+        private ProjectB.Elements.ElementalSystem elemental;
         private HitFeelConfig hitFeel;
         private HitFeelOptions hitFeelOptions;
 
@@ -168,10 +169,12 @@ namespace ProjectB.Enemies
             HitFeelConfig hitFeel = null,
             HitFeelOptions hitFeelOptions = null,
             RunLaunchContext launchContext = null,
-            AttractModeConfig attractConfig = null)
+            AttractModeConfig attractConfig = null,
+            ProjectB.Elements.ElementalSystem elemental = null)
         {
             this.heroHealth = heroHealth;
             this.groundFx = groundFx;
+            this.elemental = elemental;
             this.hitFeel = hitFeel;
             this.hitFeelOptions = hitFeelOptions;
             if (heroHealth != null)
@@ -483,6 +486,7 @@ namespace ProjectB.Enemies
             }
             enemy.SetArenaGenerator(arenaGenerator);
             enemy.SetGroundFx(groundFx);
+            enemy.SetElementalSystem(elemental);
             enemy.SetHitFeel(hitFeel, hitFeelOptions);
             enemy.CacheVisuals();
             return enemy;

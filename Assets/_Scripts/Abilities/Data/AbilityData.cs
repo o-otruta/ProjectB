@@ -22,6 +22,10 @@ namespace ProjectB.Abilities
         public AbilityType type;
         public CardRarity rarity = CardRarity.Common;
 
+        [Header("Element (Sprint 21.7)")]
+        [Tooltip("Element of this ability's hits. None = physical (can Shatter frozen enemies). Passives keep None")]
+        public ProjectB.Elements.Element element = ProjectB.Elements.Element.None;
+
         [Header("Meta Unlock")]
         [Tooltip("Если false — способность закрыта по умолчанию и разблокируется через SaveData.unlockedAbilityIds")]
         public bool unlockedByDefault = true;

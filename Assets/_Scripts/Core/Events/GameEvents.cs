@@ -25,6 +25,8 @@ namespace ProjectB.Core.Events
         public bool IsKillingBlow;
         /// <summary>Sprint 19.3: horizontal body radius, filled for bosses / mini-bosses only (side crits).</summary>
         public float TargetRadius;
+        /// <summary>Sprint 21.7: damage over time from Burning / Poisoned — numbers yes, hit sound no.</summary>
+        public bool IsStatusDamage;
 
         public EnemyDamagedEvent(Vector3 position, int damage, bool isBossOrMiniBoss, bool isCrit = false, bool isBlocked = false)
         {
@@ -37,6 +39,7 @@ namespace ProjectB.Core.Events
             TargetMaxHp = 0;
             IsKillingBlow = false;
             TargetRadius = 0f;
+            IsStatusDamage = false;
         }
 
         public EnemyDamagedEvent(
@@ -59,6 +62,7 @@ namespace ProjectB.Core.Events
             TargetMaxHp = targetMaxHp;
             IsKillingBlow = isKillingBlow;
             TargetRadius = targetRadius;
+            IsStatusDamage = false;
         }
     }
 
@@ -668,6 +672,25 @@ namespace ProjectB.Core.Events
             Position = position;
             Radius = radius;
             PushedEnemies = pushedEnemies;
+        }
+    }
+
+    /// <summary>
+    /// Sprint 21.7: an elemental reaction happened (Freeze, Stun, Shatter, Thermal Shock, Wildfire …).
+    /// Feeds reaction labels, the "new reaction" toast, achievements and telemetry.
+    /// </summary>
+    public struct ReactionTriggeredEvent
+    {
+        public ProjectB.Elements.ReactionId Reaction;
+        public Vector3 Position;
+        /// <summary>A boss or mini-boss was Staggered instead of being frozen or stunned.</summary>
+        public bool Staggered;
+
+        public ReactionTriggeredEvent(ProjectB.Elements.ReactionId reaction, Vector3 position, bool staggered)
+        {
+            Reaction = reaction;
+            Position = position;
+            Staggered = staggered;
         }
     }
 

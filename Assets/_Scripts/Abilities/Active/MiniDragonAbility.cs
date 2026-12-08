@@ -254,7 +254,8 @@ namespace ProjectB.Abilities
                     null,
                     runStatistics,
                     cachedAbilityId,
-                    flameScale * VisualConfig.dragonFlameSize);
+                    flameScale * VisualConfig.dragonFlameSize,
+                    Element);
             }
 
             return totalFired;

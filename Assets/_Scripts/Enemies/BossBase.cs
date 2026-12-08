@@ -131,6 +131,8 @@ namespace ProjectB.Enemies
         {
             if (!isAlive || target == null || enemyData == null) return;
             base.Tick(deltaTime);
+            // Burning or poison may have finished the boss inside the tick (Sprint 21.7).
+            if (!isAlive) return;
 
             if (!IsTargetDead())
             {

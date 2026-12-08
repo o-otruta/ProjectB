@@ -16,6 +16,7 @@ using ProjectB.Combat;
 using ProjectB.Arena;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Visuals;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using ProjectB.Core.Telemetry;
@@ -56,6 +57,8 @@ namespace ProjectB.Core
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);
             RegisterResourceConfig<LightingConfig>(builder, LightingConfig.ResourcePath);
             RegisterResourceConfig<HeroDeathConfig>(builder, HeroDeathConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<ElementConfig>(builder, ElementConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<ReactionConfig>(builder, ReactionConfig.DEFAULT_RESOURCE_PATH);
             AttractModeConfig attractModeConfig = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
             builder.RegisterInstance(attractModeConfig != null ? attractModeConfig : AttractModeConfig.CreateRuntimeDefault());
 
@@ -68,6 +71,7 @@ namespace ProjectB.Core
             builder.Register<EnemyRuntimeModifiers>(Lifetime.Scoped);
             builder.Register<EnemyProjectilePool>(Lifetime.Scoped);
             builder.Register<MoveInputService>(Lifetime.Scoped);
+            builder.Register<ElementalSystem>(Lifetime.Scoped);
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();

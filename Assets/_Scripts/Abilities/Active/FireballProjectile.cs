@@ -28,10 +28,11 @@ namespace ProjectB.Abilities
             HeroAbilities heroAbilities = null,
             RunStatistics runStatistics = null,
             string sourceId = "Fireball",
-            float visualScale = 1f)
+            float visualScale = 1f,
+            ProjectB.Elements.Element element = ProjectB.Elements.Element.Fire)
         {
             base.Initialize(damage, speed, target, enemyLayer, pool, runtimeStats);
-            ConfigureCombatContext(runStatistics, sourceId, visualScale);
+            ConfigureCombatContext(runStatistics, sourceId, visualScale, element);
             this.explosionRadius = explosionRadius;
             this.lastKnownTargetPos = target != null ? target.position : transform.position;
             this.eventBus = eventBus;

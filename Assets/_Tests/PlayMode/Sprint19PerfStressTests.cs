@@ -8,6 +8,7 @@ using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.BalanceBot;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -38,6 +39,11 @@ namespace ProjectB.Tests.PlayMode
         [UnityTest]
         public IEnumerator Population_300_Quick() => Measure(300, 120, population: true, checkAllocations: true);
 
+        /// <summary>Sprint 21.7b: the same population while every enemy keeps rotating statuses and reactions.</summary>
+        [UnityTest]
+        public IEnumerator Population_300_Elements_Quick() =>
+            Measure(300, 120, population: true, checkAllocations: true, elements: true);
+
         [UnityTest, Explicit, Category("Sprint19Perf")]
         public IEnumerator Population_300() => Measure(300, 600, population: true);
         [UnityTest, Explicit, Category("Sprint19Perf")]
@@ -51,7 +57,8 @@ namespace ProjectB.Tests.PlayMode
         [UnityTest, Explicit, Category("Sprint19Perf")]
         public IEnumerator Churn_500() => Measure(500, 600, population: false);
 
-        private static IEnumerator Measure(int enemyCount, int frameCount, bool population, bool checkAllocations = false)
+        private static IEnumerator Measure(int enemyCount, int frameCount, bool population, bool checkAllocations = false,
+            bool elements = false)
         {
             if (!RootServices.TryResolve<SaveManager>(out var save))
             {
@@ -120,11 +127,15 @@ namespace ProjectB.Tests.PlayMode
                 }
 
                 int spawnIndex = 0;
+                int elementStep = 0;
+                int elementHitAllocations = 0;
                 TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                 Assert.That(waves.EnemiesAlive, Is.EqualTo(enemyCount));
                 for (int frame = 0; frame < WarmupFrames; frame++)
                 {
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
+                    if (elements && frame >= WarmupFrames - ElementWarmupWaves * ElementWaveFrames && frame % ElementWaveFrames == 0)
+                        ApplyElementWave(waves, elementStep++);
                     yield return null;
                 }
 
@@ -151,6 +162,7 @@ namespace ProjectB.Tests.PlayMode
                 var debrisTimes = new double[frameCount];
                 var groundMarkTimes = new double[frameCount];
                 Assert.That(main.Valid && gc.Valid && enemy.Valid, Is.True, "Required performance counters are unavailable");
+                if (checkAllocations || elements) Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
                 using var allocations = checkAllocations ? new EnemyLoopAllocations() : null;
                 if (allocations != null)
                 {
@@ -161,6 +173,7 @@ namespace ProjectB.Tests.PlayMode
                 {
                     aliveBeforeTopUp += waves.EnemiesAlive;
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
+                    if (elements && frame % ElementWaveFrames == 0) elementHitAllocations += ApplyElementWave(waves, elementStep++);
                     minimumAfterTopUp = Math.Min(minimumAfterTopUp, waves.EnemiesAlive);
                     double started = Time.realtimeSinceStartupAsDouble;
                     yield return null;
@@ -201,13 +214,20 @@ namespace ProjectB.Tests.PlayMode
                     Assert.That(enemyMean, Is.LessThanOrEqualTo(2.5), "Mean enemy tick exceeded 2.5 ms");
                     Assert.That(hitFeelMean, Is.LessThanOrEqualTo(0.3), "Mean HitFeel marker sum exceeded 0.3 ms");
                 }
+                if (elements)
+                {
+                    var elemental = UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<ElementalSystem>();
+                    UnityEngine.Debug.Log($"[Sprint19Perf] elements reactions={elemental.TotalReactions} statuses applied in {elementStep} waves, hit path allocations={elementHitAllocations}");
+                    Assert.That(elementHitAllocations, Is.Zero, "GC in elemental hits, reactions and their listeners");
+                    Assert.That(elemental.TotalReactions, Is.GreaterThan(0), "The element workload produced no reactions");
+                }
                 if (allocations != null)
                 {
-                    UnityEngine.Debug.Log($"[Sprint19Perf] scoped GC max update={allocations.MaxUpdateBytes} B, late update={allocations.MaxLateUpdateBytes} B");
+                    UnityEngine.Debug.Log($"[Sprint19Perf] scoped GC allocations per frame, max: update={allocations.MaxUpdateAllocations}, late update={allocations.MaxLateUpdateAllocations}");
                     Assert.That(allocations.UpdateSamples, Is.GreaterThanOrEqualTo(frameCount));
                     Assert.That(allocations.LateUpdateSamples, Is.GreaterThanOrEqualTo(frameCount));
-                    Assert.That(allocations.MaxUpdateBytes, Is.Zero, "GC in the scoped update phase (enemy tick and separation)");
-                    Assert.That(allocations.MaxLateUpdateBytes, Is.Zero, "GC in the scoped late update phase (blob shadows)");
+                    Assert.That(allocations.MaxUpdateAllocations, Is.Zero, "GC in the scoped update phase (enemy tick and separation)");
+                    Assert.That(allocations.MaxLateUpdateAllocations, Is.Zero, "GC in the scoped late update phase (blob shadows)");
                 }
             }
             finally
@@ -239,6 +259,41 @@ namespace ProjectB.Tests.PlayMode
                 }
             }
             Assert.That(abilities.ActiveAbilities.Count, Is.EqualTo(AbilityIds.Length));
+        }
+
+        private const int ElementWaveFrames = 20;
+        // A full element cycle and then some: every enemy has been frozen and stunned and every reaction type has
+        // fired once (first achievement progress, first statistics keys) before the measured frames.
+        private const int ElementWarmupWaves = 9;
+        private static readonly Element[] ElementCycle =
+        {
+            Element.Water, Element.Frost, Element.Fire, Element.Lightning, Element.Poison, Element.Tar
+        };
+        private static readonly int ElementSourceA = ElementSource.FromId("stress_element_a");
+        private static readonly int ElementSourceB = ElementSource.FromId("stress_element_b");
+        private static readonly System.Collections.Generic.List<EnemyBase> ElementTargets =
+            new System.Collections.Generic.List<EnemyBase>(512);
+
+        // Sprint 21.7b: each enemy gets the next element of the cycle from alternating sources, so Burning,
+        // Poisoned, Wet, Freeze, Stun, Thermal Shock and Wildfire all tick inside the measured enemy loop.
+        // Returns the allocations of the hits themselves (statuses, reactions, events and their listeners).
+        private static int ApplyElementWave(WaveManager waves, int step)
+        {
+            ElementTargets.Clear();
+            ElementTargets.AddRange(waves.ActiveEnemies);
+            GcAllocs.Begin();
+            for (int i = 0; i < ElementTargets.Count; i++)
+            {
+                EnemyBase enemy = ElementTargets[i];
+                if (enemy == null || enemy.IsDead) continue;
+                int slot = i + step;
+                enemy.TakeDamageFrom(1, false, enemy.transform.position + Vector3.forward, isAoE: true, knockbackScale: 0f,
+                    element: ElementCycle[slot % ElementCycle.Length],
+                    elementSource: slot % 2 == 0 ? ElementSourceA : ElementSourceB);
+            }
+            int allocations = GcAllocs.End();
+            ElementTargets.Clear();
+            return allocations;
         }
 
         private static void TopUp(WaveManager waves, EnemyData[] mix, int target, ref int spawnIndex, float hpScale)
@@ -309,8 +364,8 @@ namespace ProjectB.Tests.PlayMode
             private readonly PlayerLoopSystem previousLoop = PlayerLoop.GetCurrentPlayerLoop();
             public int UpdateSamples { get; private set; }
             public int LateUpdateSamples { get; private set; }
-            public long MaxUpdateBytes { get; private set; }
-            public long MaxLateUpdateBytes { get; private set; }
+            public int MaxUpdateAllocations { get; private set; }
+            public int MaxLateUpdateAllocations { get; private set; }
 
             public EnemyLoopAllocations()
             {
@@ -318,16 +373,16 @@ namespace ProjectB.Tests.PlayMode
                 loop.subSystemList = (PlayerLoopSystem[])loop.subSystemList.Clone();
                 Wrap(loop.subSystemList, typeof(UnityEngine.PlayerLoop.Update), typeof(VContainerUpdate), update => () =>
                 {
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    GcAllocs.Begin();
                     update();
-                    MaxUpdateBytes = Math.Max(MaxUpdateBytes, GC.GetAllocatedBytesForCurrentThread() - before);
+                    MaxUpdateAllocations = Math.Max(MaxUpdateAllocations, GcAllocs.End());
                     UpdateSamples++;
                 });
                 Wrap(loop.subSystemList, typeof(UnityEngine.PlayerLoop.PreLateUpdate), typeof(VContainerLateUpdate), update => () =>
                 {
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    GcAllocs.Begin();
                     update();
-                    MaxLateUpdateBytes = Math.Max(MaxLateUpdateBytes, GC.GetAllocatedBytesForCurrentThread() - before);
+                    MaxLateUpdateAllocations = Math.Max(MaxLateUpdateAllocations, GcAllocs.End());
                     LateUpdateSamples++;
                 });
                 PlayerLoop.SetPlayerLoop(loop);

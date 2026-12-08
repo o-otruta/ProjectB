@@ -135,6 +135,24 @@ namespace ProjectB.Core
         public int ShrinesCleared { get; private set; }
         public RunDamageTracker DamageTracker { get; } = new RunDamageTracker();
 
+        // Sprint 21.7: elemental reactions this run, indexed by ProjectB.Elements.ReactionId.
+        private readonly int[] reactionCounts = new int[ProjectB.Elements.ReactionIds.Count];
+        public int TotalReactions { get; private set; }
+
+        public void AddReaction(ProjectB.Elements.ReactionId reaction)
+        {
+            int index = (int)reaction;
+            if (index <= 0 || index >= reactionCounts.Length) return;
+            reactionCounts[index]++;
+            TotalReactions++;
+        }
+
+        public int GetReactionCount(ProjectB.Elements.ReactionId reaction)
+        {
+            int index = (int)reaction;
+            return index > 0 && index < reactionCounts.Length ? reactionCounts[index] : 0;
+        }
+
         public void AddBossShards(int amount)
         {
             if (amount > 0) BossShardsEarned += amount;
@@ -196,6 +214,8 @@ namespace ProjectB.Core
             BestCombo = 0;
             BossShardsEarned = 0;
             ShrinesCleared = 0;
+            TotalReactions = 0;
+            System.Array.Clear(reactionCounts, 0, reactionCounts.Length);
             DamageTracker.Reset();
         }
     }

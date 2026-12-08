@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Player;
 
@@ -27,6 +28,8 @@ namespace ProjectB.Abilities
         private HeroRuntimeStats runtimeStats;
         private RunStatistics runStatistics;
         private string sourceId;
+        private Element element;
+        private int elementSource;
         private IObjectPool<TornadoProjectile> pool;
 
         private float elapsed;
@@ -64,7 +67,8 @@ namespace ProjectB.Abilities
             RunStatistics runStatistics = null,
             string sourceId = "VoxelTornado",
             float visualScale = 1f,
-            GameObject visualPrefab = null)
+            GameObject visualPrefab = null,
+            Element element = Element.None)
         {
             EnsureVisual(tornadoMaterial, visualPrefab);
 
@@ -87,6 +91,8 @@ namespace ProjectB.Abilities
             this.runtimeStats = runtimeStats;
             this.runStatistics = runStatistics;
             this.sourceId = !string.IsNullOrEmpty(sourceId) ? sourceId : "VoxelTornado";
+            this.element = element;
+            this.elementSource = ElementSource.FromId(this.sourceId);
             this.pool = pool;
 
             elapsed = 0f;
@@ -240,7 +246,8 @@ namespace ProjectB.Abilities
 
                     if (damageable is EnemyBase dmgEnemy)
                     {
-                        int dealt = dmgEnemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true);
+                        int dealt = dmgEnemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true,
+                            element: element, elementSource: elementSource);
                         if (dealt > 0) runStatistics?.RecordDamage(sourceId, dealt);
                     }
                     else

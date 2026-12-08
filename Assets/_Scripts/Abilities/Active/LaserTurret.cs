@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using ProjectB.Combat;
 using ProjectB.Core;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Player;
 using ProjectB.Visuals;
@@ -30,6 +31,8 @@ namespace ProjectB.Abilities
         private HeroRuntimeStats runtimeStats;
         private RunStatistics runStatistics;
         private string damageSourceId;
+        private Element element;
+        private int elementSource;
         private bool isReturned;
         private AbilityVisualScale visualSize;
 
@@ -51,7 +54,8 @@ namespace ProjectB.Abilities
             RunStatistics runStatistics = null,
             string damageSourceId = "LaserTurret",
             float visualScale = 1f,
-            AbilityVisualConfig visualConfig = null)
+            AbilityVisualConfig visualConfig = null,
+            Element element = Element.Fire)
         {
             visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
@@ -63,6 +67,8 @@ namespace ProjectB.Abilities
             this.runtimeStats = runtimeStats;
             this.runStatistics = runStatistics;
             this.damageSourceId = !string.IsNullOrEmpty(damageSourceId) ? damageSourceId : "LaserTurret";
+            this.element = element;
+            this.elementSource = ElementSource.FromId(this.damageSourceId);
             this.isReturned = false;
 
             spawnTime = Time.time;
@@ -158,7 +164,8 @@ namespace ProjectB.Abilities
 
                         if (currentTargetDamageable is EnemyBase enemy)
                         {
-                            int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: false);
+                            int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: false,
+                                element: element, elementSource: elementSource);
                             if (dealt > 0) runStatistics?.RecordDamage(damageSourceId, dealt);
                         }
                         else

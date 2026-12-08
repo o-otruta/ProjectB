@@ -383,7 +383,7 @@ namespace ProjectB.UI
             panelRt.anchorMax = new Vector2(0.5f, 0.5f);
             panelRt.pivot = new Vector2(0.5f, 0.5f);
             panelRt.anchoredPosition = new Vector2(0f, 50f);
-            panelRt.sizeDelta = new Vector2(760f, 1185f);
+            panelRt.sizeDelta = new Vector2(760f, 1271f);
 
             var panelImg = menuPanel.GetComponent<Image>();
             panelImg.color = new Color(0.05f, 0.06f, 0.09f, 0.93f);
@@ -465,6 +465,24 @@ namespace ProjectB.UI
                 menuPanel.SetActive(false);
                 heroExperience?.ForceLevelUp();
             });
+
+            // Sprint 21.7: statuses on the 10 nearest enemies (element rules, 1 damage per hit).
+            var statusRow = CreateRow(menuPanel.transform, 72f, 8f);
+            AddFlexButton(statusRow.transform, "Freeze", new Color(0.36f, 0.66f, 0.86f, 1f), () =>
+            {
+                ApplyDebugElement(ProjectB.Elements.Element.Water);
+                ApplyDebugElement(ProjectB.Elements.Element.Frost);
+            });
+            AddFlexButton(statusRow.transform, "Ignite", new Color(0.86f, 0.46f, 0.16f, 1f), () =>
+                ApplyDebugElement(ProjectB.Elements.Element.Fire));
+            AddFlexButton(statusRow.transform, "Wet", new Color(0.22f, 0.44f, 0.82f, 1f), () =>
+                ApplyDebugElement(ProjectB.Elements.Element.Water));
+            AddFlexButton(statusRow.transform, "Shock", new Color(0.52f, 0.56f, 0.9f, 1f), () =>
+                ApplyDebugElement(ProjectB.Elements.Element.Lightning));
+            AddFlexButton(statusRow.transform, "Poison", new Color(0.4f, 0.68f, 0.2f, 1f), () =>
+                ApplyDebugElement(ProjectB.Elements.Element.Poison));
+            AddFlexButton(statusRow.transform, "Tar", new Color(0.4f, 0.28f, 0.14f, 1f), () =>
+                ApplyDebugElement(ProjectB.Elements.Element.Tar));
 
             // Section: Hero & Combat
             var heroRow1 = CreateRow(menuPanel.transform, 72f, 14f);
@@ -667,6 +685,35 @@ namespace ProjectB.UI
         }
 
         /// <summary>Graphics switches for measuring GPU cost on a device (Chrome remote DevTools + this FPS line).</summary>
+        private const int DebugStatusTargets = 10;
+        private static readonly int DebugElementSource = ProjectB.Elements.ElementSource.FromId("debug_cheat");
+        private readonly List<EnemyBase> debugStatusTargets = new List<EnemyBase>(64);
+
+        /// <summary>Sprint 21.7: one elemental hit (1 damage) on the ten enemies nearest to the hero.</summary>
+        private void ApplyDebugElement(ProjectB.Elements.Element element)
+        {
+            if (waveManager == null || heroHealth == null) return;
+            Vector3 heroPos = heroHealth.transform.position;
+            debugStatusTargets.Clear();
+            foreach (EnemyBase enemy in waveManager.ActiveEnemies)
+            {
+                if (enemy != null && !enemy.IsDead) debugStatusTargets.Add(enemy);
+            }
+            debugStatusTargets.Sort((a, b) =>
+                (a.transform.position - heroPos).sqrMagnitude.CompareTo((b.transform.position - heroPos).sqrMagnitude));
+
+            int count = Mathf.Min(DebugStatusTargets, debugStatusTargets.Count);
+            for (int i = 0; i < count; i++)
+            {
+                EnemyBase enemy = debugStatusTargets[i];
+                if (enemy == null || enemy.IsDead) continue;
+                enemy.TakeDamageFrom(1, false, heroPos, isAoE: true, knockbackScale: 0f,
+                    element: element, elementSource: DebugElementSource);
+            }
+            debugStatusTargets.Clear();
+            DevLog.Log($"[DebugCheatMenu] {element} on {count} enemies");
+        }
+
         private void BuildGraphicsPanel()
         {
             graphicsPanel = new GameObject("GraphicsPanel", typeof(RectTransform), typeof(Image), typeof(VerticalLayoutGroup));

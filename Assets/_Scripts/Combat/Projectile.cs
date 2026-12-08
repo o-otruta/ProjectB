@@ -221,7 +221,8 @@ namespace ProjectB.Combat
             if (victim == null || victim.IsDead || damage <= 0) return;
             if (victim is EnemyBase enemy)
             {
-                int dealt = enemy.TakeDamageFrom(damage, isCrit, sourcePosition, isAoE, knockbackScale);
+                int dealt = enemy.TakeDamageFrom(damage, isCrit, sourcePosition, isAoE, knockbackScale,
+                    elementSource: ProjectB.Elements.ElementSource.HeroWeapon);
                 runStatistics?.RecordDamage(DamageSourceIds.Weapon, dealt);
             }
             else

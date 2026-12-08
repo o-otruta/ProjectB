@@ -21,6 +21,7 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 99fb5ffa161e9d7479eefee4af4866a5, type: 3}
   type: 0
   rarity: 2
+  element: 1
   unlockedByDefault: 0
   baseDamage: 12
   baseCooldown: 1.2

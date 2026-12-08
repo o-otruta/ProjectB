@@ -180,7 +180,8 @@ namespace ProjectB.Abilities
                     runStatistics,
                     cachedAbilityId,
                     OverdriveSizeMultiplier,
-                    TornadoData.tornadoVisualPrefab);
+                    TornadoData.tornadoVisualPrefab,
+                    Element);
                 lastSpawnedTornado = tornado;
                 spawned++;
             }

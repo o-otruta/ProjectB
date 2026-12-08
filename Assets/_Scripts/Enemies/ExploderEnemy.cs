@@ -23,6 +23,7 @@ namespace ProjectB.Enemies
         private ExploderEnemyData exploderData;
         private bool isArming;
         private float fuseElapsed;
+        private float rearmTime;
         private bool hasDetonated;
         private readonly EnemyBase[] friendlyFireTargets = new EnemyBase[32];
 
@@ -44,6 +45,7 @@ namespace ProjectB.Enemies
             exploderData = data as ExploderEnemyData;
             isArming = false;
             fuseElapsed = 0f;
+            rearmTime = 0f;
             hasDetonated = false;
 
             groundFx?.Release(ref groundHandle);
@@ -75,7 +77,7 @@ namespace ProjectB.Enemies
 
             if (!isArming)
             {
-                if (target == null) return;
+                if (target == null || Time.time < rearmTime) return;
                 Vector3 diff = target.position - transform.position;
                 diff.y = 0f;
                 float triggerDist = Mathf.Max(0.4f, exploderData.triggerDistance);
@@ -192,6 +194,18 @@ namespace ProjectB.Enemies
             eventBus?.Publish(new EnemyExplodedEvent(transform.position, radius));
             Die();
             return damagedCount;
+        }
+
+        /// <summary>Shock, Freeze or Stun (Sprint 21.7): the fuse goes out and the slime re-arms a little later.</summary>
+        protected override void OnElementInterrupted()
+        {
+            rearmTime = Time.time + ElementCfg.shockInterruptDelay;
+            if (!isArming || hasDetonated) return;
+            isArming = false;
+            fuseElapsed = 0f;
+            groundFx?.Release(ref groundHandle);
+            transform.localScale = baseLocalScale * activeScaleMultiplier;
+            RefreshVisualState();
         }
 
         private Color GetArmingTint()

@@ -324,7 +324,8 @@ namespace ProjectB.Arena
                 if (target is EnemyBase enemy)
                 {
                     int dealt = enemy.TakeDamageFrom(explosionDamage, isCrit: false, transform.position, isAoE: true,
-                        knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
+                        knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale,
+                        elementSource: ProjectB.Elements.ElementSource.World);
                     if (dealt > 0) runStatistics?.RecordDamage(DamageSourceIds.Barrel, dealt);
                     enemiesHit++;
                 }

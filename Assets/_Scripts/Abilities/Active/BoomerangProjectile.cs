@@ -36,7 +36,8 @@ namespace ProjectB.Abilities
             Action onHitEnemyCallback = null,
             RunStatistics runStatistics = null,
             string sourceId = "Boomerang",
-            float visualScale = 1f)
+            float visualScale = 1f,
+            ProjectB.Elements.Element element = ProjectB.Elements.Element.None)
         {
             this.damage = damage;
             this.speed = speed;
@@ -49,6 +50,7 @@ namespace ProjectB.Abilities
             this.onHitEnemyCallback = onHitEnemyCallback;
             this.runStatistics = runStatistics;
             this.sourceId = !string.IsNullOrEmpty(sourceId) ? sourceId : "Boomerang";
+            SetElementContext(this.sourceId, element);
             this.isReturned = false;
             this.spawnTime = Time.time;
 

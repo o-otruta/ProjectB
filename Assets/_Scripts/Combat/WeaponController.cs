@@ -332,7 +332,8 @@ namespace ProjectB.Combat
 
                 if (victim is EnemyBase enemy)
                 {
-                    int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, heroPos);
+                    int dealt = enemy.TakeDamageFrom(finalDamage, isCrit, heroPos,
+                        elementSource: ProjectB.Elements.ElementSource.HeroWeapon);
                     runStatistics?.RecordDamage(DamageSourceIds.Weapon, dealt);
                 }
                 else

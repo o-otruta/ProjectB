@@ -85,7 +85,8 @@ namespace ProjectB.Abilities
                     heroAbilities,
                     runStatistics,
                     cachedAbilityId,
-                    VisualScaleMultiplier);
+                    VisualScaleMultiplier,
+                    Element);
             }
         }
     }

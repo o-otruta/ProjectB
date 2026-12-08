@@ -236,6 +236,9 @@ namespace ProjectB.Visuals
 
         public void Pause() => isPlaying = false;
 
+        /// <summary>Continues from the paused frame (unlike <see cref="Play"/>, which restarts). Sprint 21.7: frozen / stunned enemies.</summary>
+        public void Resume() => isPlaying = true;
+
         public void Stop()
         {
             isPlaying = false;

@@ -5,6 +5,8 @@ using UnityEngine;
 using ProjectB.Abilities;
 using ProjectB.Core;
 using ProjectB.Core.Events;
+using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 
@@ -97,6 +99,59 @@ namespace ProjectB.Tests.EditMode
             {
                 Time.timeScale = originalScale;
             }
+        }
+
+        [Test]
+        public void Score_AddsReactionBonusOnlyWhenOfferedElementReactsWithAnOwnedActive()
+        {
+            var hero = CreateComponent<HeroAbilities>();
+            Assert.IsTrue(hero.AddAbility(CreateActive("owned_fire", Element.Fire)));
+            var rules = CreateData<RunRulesConfig>();
+            rules.autoPickRarityWeight = 1f;
+            rules.autoPickNewRareBonus = 0f;
+            rules.autoPickReactionBonus = 40f;
+
+            float poison = Score(CreateAbilityCard("offer_poison", Element.Poison), hero, rules);
+            float lightning = Score(CreateAbilityCard("offer_lightning", Element.Lightning), hero, rules);
+            float physical = Score(CreateAbilityCard("offer_physical", Element.None), hero, rules);
+            float tar = Score(CreateAbilityCard("offer_tar", Element.Tar), hero, rules);
+
+            Assert.That(poison, Is.EqualTo(lightning + 40f).Within(0.001f), "Fire + Poison explode");
+            Assert.That(tar, Is.EqualTo(lightning + 40f).Within(0.001f), "Fire + Tar spread a wildfire");
+            Assert.That(physical, Is.EqualTo(lightning).Within(0.001f),
+                "Physical abilities add no new reaction: the weapon already shatters ice");
+
+            Assert.IsTrue(hero.AddAbility(CreateActive("owned_frost", Element.Frost)));
+            float secondFrost = Score(CreateAbilityCard("offer_frost", Element.Frost), hero, rules);
+            Assert.That(secondFrost, Is.EqualTo(lightning + 40f).Within(0.001f),
+                "A second frost source escalates Chill into Freeze");
+            Assert.That(Score(CreateAbilityCard("offer_none_owned", Element.Lightning), null, rules),
+                Is.EqualTo(lightning).Within(0.001f), "Without a hero nothing reacts");
+        }
+
+        private static float Score(CardData card, HeroAbilities hero, RunRulesConfig rules)
+        {
+            var policy = typeof(UpgradeManager).Assembly.GetType("ProjectB.LevelUp.AutoPickCardPolicy");
+            var score = policy.GetMethod("Score", BindingFlags.Public | BindingFlags.Static);
+            return (float)score.Invoke(null, new object[] { card, hero, rules });
+        }
+
+        private SeismicHammerAbilityData CreateActive(string id, Element element)
+        {
+            var data = CreateData<SeismicHammerAbilityData>();
+            data.id = id;
+            data.abilityName = id;
+            data.type = AbilityType.Active;
+            data.element = element;
+            return data;
+        }
+
+        private AbilityCardData CreateAbilityCard(string id, Element element)
+        {
+            var card = CreateData<AbilityCardData>();
+            card.rarity = CardRarity.Common;
+            card.abilityData = CreateActive(id, element);
+            return card;
         }
 
         private StatPassiveAbilityData CreatePassive(string id)

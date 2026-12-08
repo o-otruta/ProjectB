@@ -13,6 +13,7 @@ Shader "ProjectB/VoxelLit"
         _HitFlash("Hit Flash", Range(0.0, 1.0)) = 0.0
         [HDR] _RimColor("Rim Color", Color) = (0, 0, 0, 0)
         _RimPower("Rim Power", Range(0.5, 8.0)) = 2.6
+        [HideInInspector] _StatusTint("Status Tint (element statuses, alpha = strength)", Color) = (0, 0, 0, 0)
         _HeightAO("Height AO Strength", Range(0.0, 0.8)) = 0.25
         _HeightAORange("Height AO Range", Range(0.05, 3.0)) = 0.75
 
@@ -69,6 +70,7 @@ Shader "ProjectB/VoxelLit"
             half4 _RimColor;
             half _RimPower;
             half _HitFlash;
+            half4 _StatusTint;
         #endif
         CBUFFER_END
 
@@ -78,16 +80,19 @@ Shader "ProjectB/VoxelLit"
             UNITY_DEFINE_INSTANCED_PROP(half4, _RimColor)
             UNITY_DEFINE_INSTANCED_PROP(half, _RimPower)
             UNITY_DEFINE_INSTANCED_PROP(half, _HitFlash)
+            UNITY_DEFINE_INSTANCED_PROP(half4, _StatusTint)
         UNITY_INSTANCING_BUFFER_END(Props)
         #define VOXEL_BASE_COLOR  UNITY_ACCESS_INSTANCED_PROP(Props, _BaseColor)
         #define VOXEL_RIM_COLOR   UNITY_ACCESS_INSTANCED_PROP(Props, _RimColor)
         #define VOXEL_RIM_POWER   UNITY_ACCESS_INSTANCED_PROP(Props, _RimPower)
         #define VOXEL_HIT_FLASH   UNITY_ACCESS_INSTANCED_PROP(Props, _HitFlash)
+        #define VOXEL_STATUS_TINT UNITY_ACCESS_INSTANCED_PROP(Props, _StatusTint)
         #else
         #define VOXEL_BASE_COLOR  _BaseColor
         #define VOXEL_RIM_COLOR   _RimColor
         #define VOXEL_RIM_POWER   _RimPower
         #define VOXEL_HIT_FLASH   _HitFlash
+        #define VOXEL_STATUS_TINT _StatusTint
         #endif
 
         // Pickup motion: zero-CPU vertical bob + spin around the object's Y axis, so collectible
@@ -219,6 +224,12 @@ Shader "ProjectB/VoxelLit"
                 half4 baseColor = VOXEL_BASE_COLOR;
                 half3 albedo = texCol.rgb * baseColor.rgb;
 
+                // Element status (Sprint 21.7): recolour the albedo towards the status hue, keeping the voxel
+                // shading detail through its luminance. Frozen reads as ice, Tarred darkens, Wet goes dark blue.
+                half4 statusTint = VOXEL_STATUS_TINT;
+                half albedoLum = dot(albedo, half3(0.299h, 0.587h, 0.114h));
+                albedo = lerp(albedo, statusTint.rgb * (0.35h + albedoLum * 1.3h), saturate(statusTint.a));
+
                 // Subtle MagicaVoxel-style ground ambient occlusion near model base
                 half heightFactor = saturate(half(input.positionOSY) / max(0.05h, _HeightAORange));
                 half ao = lerp(1.0h - saturate(_HeightAO), 1.0h, heightFactor);
@@ -276,6 +287,8 @@ Shader "ProjectB/VoxelLit"
                 half4 rimCol = VOXEL_RIM_COLOR;
                 half rim = pow(1.0h - saturate(dot(normalWS, viewDirWS)), max(0.5h, VOXEL_RIM_POWER));
                 color += rimCol.rgb * (rim * rimCol.a * 1.45h);
+                // The status hue also lights the silhouette, so statuses read at night.
+                color += statusTint.rgb * (rim * saturate(statusTint.a) * 0.9h);
 
                 // True bright white hit-flash controlled per-instance via MaterialPropertyBlock
                 half hitFlash = saturate(VOXEL_HIT_FLASH);

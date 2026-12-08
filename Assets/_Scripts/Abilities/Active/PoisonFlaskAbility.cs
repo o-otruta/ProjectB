@@ -228,7 +228,8 @@ namespace ProjectB.Abilities
                 runtimeStats,
                 puddlePool,
                 runStatistics,
-                cachedAbilityId);
+                cachedAbilityId,
+                Element);
             eventBus?.Publish(new AbilitySfxEvent(SfxType.PoisonSplash, 0.65f));
             return puddle;
         }

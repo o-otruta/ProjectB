@@ -75,11 +75,18 @@ namespace ProjectB.Enemies
             }
             wasInRange = inRange;
 
-            if (inRange && Time.time >= nextFireTime)
+            // Blinded by steam (Sprint 21.7): the shooter holds fire, the shot waits for clear sight.
+            if (inRange && Time.time >= nextFireTime && !IsBlinded)
             {
                 Fire();
                 nextFireTime = Time.time + JitterCooldown(shootingData.weaponData.attackCooldown, 0.1f);
             }
+        }
+
+        /// <summary>Shock, Freeze or Stun (Sprint 21.7): the shot being lined up is lost and comes later.</summary>
+        protected override void OnElementInterrupted()
+        {
+            nextFireTime = Mathf.Max(nextFireTime, Time.time + ElementCfg.shockInterruptDelay + RandomAttackDelay());
         }
 
         private void Fire()
