@@ -148,8 +148,11 @@ Shader "ProjectB/VoxelLit"
             #pragma shader_feature_local_vertex _GRASS_WIND
 
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
-            #pragma multi_compile _ _ADDITIONAL_LIGHTS
-            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            // No _ADDITIONAL_LIGHTS / _CLUSTER_LIGHT_LOOP on purpose. The game has no URP point or spot lights:
+            // local light comes from ProjectBLocalLights (LocalLightService), so the URP light loop was dead code.
+            // Its compiled form (a dynamically indexed temp array inside the loop) made the Adreno 640 driver
+            // (Galaxy S10, Chrome / ANGLE) link a fragment shader that writes no pixels once the 21.7 status tint
+            // was added: every VoxelLit object vanished on the phone with no error. Do not bring the loop back.
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
@@ -253,26 +256,7 @@ Shader "ProjectB/VoxelLit"
                 half spec = pow(saturate(dot(normalWS, halfVec)), float(specPow)) * _Smoothness * 0.35h * mainAtten;
                 half3 directSpec = mainLight.color * spec;
 
-                #ifdef _ADDITIONAL_LIGHTS
-                uint additionalCount = GetAdditionalLightsCount();
-                #if USE_CLUSTER_LIGHT_LOOP
-                InputData inputData = (InputData)0;
-                inputData.positionWS = input.positionWS;
-                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
-                [loop] for (uint dirLightIndex = 0u; dirLightIndex < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); ++dirLightIndex)
-                {
-                    Light addLight = GetAdditionalLight(dirLightIndex, input.positionWS);
-                    half addNdotL = saturate(dot(normalWS, addLight.direction));
-                    directDiffuse += addLight.color * (addNdotL * addLight.distanceAttenuation * addLight.shadowAttenuation);
-                }
-                #endif
-                LIGHT_LOOP_BEGIN(additionalCount)
-                    Light addLight = GetAdditionalLight(lightIndex, input.positionWS);
-                    half addNdotL = saturate(dot(normalWS, addLight.direction));
-                    directDiffuse += addLight.color * (addNdotL * addLight.distanceAttenuation * addLight.shadowAttenuation);
-                LIGHT_LOOP_END
-                #endif
-
+                // Lanterns, braziers, the hero pool and puddle glow (see the pragma note: no URP light loop here).
                 directDiffuse += PBLocalLights(input.positionWS, normalWS);
 
                 half3 ambient = SampleSHPixel(input.vertexSH, normalWS) * ao;
