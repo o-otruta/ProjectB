@@ -5,11 +5,23 @@ Setup (adb is in the Unity Android SDK: <Unity>/Editor/Data/PlaybackEngines/Andr
     adb forward tcp:9333 localabstract:chrome_devtools_remote     # Chrome DevTools of the phone on 127.0.0.1:9333
     adb reverse tcp:8125 tcp:8125                                 # the phone reaches the PC server as localhost:8125
     python tools/webcheck/serve_br.py Builds/<folder> 8125         # keep running
-Chrome must be open on the phone (any tab). Clean up afterwards: adb reverse --remove tcp:8125, adb forward --remove tcp:9333.
+Chrome must be open on the phone and in the foreground: a hidden tab does not render. Clean up afterwards:
+adb reverse --remove tcp:8125, adb forward --remove tcp:9333.
+Several devices: give each its own DevTools port (adb -s <serial> forward tcp:9334 ...) and pick it with the
+PHONE_CDP_PORT environment variable (default 9333). Wi-Fi adb works the same way (adb pair, then adb connect).
+Only the build's tab (localhost / 127.0.0.1) is used; the device's other tabs are never read. If Chrome refuses to
+open a tab ("Could not create a Tab", e.g. behind its sign-in screen), open the address with an Android intent.
 
 Usage:
-    python tools/webcheck/phone_cdp.py load <url> <out dir>        open the build with the frame and console hooks,
-                                                                     wait for the loader, screenshot, device info
+    python tools/webcheck/phone_cdp.py load <url> <out dir> [--dpr X] [--fresh]
+                                                                     open the build with the frame and console hooks
+                                                                     (reloads its tab, or opens a new one: other tabs
+                                                                     are left alone), wait for the loader, screenshot.
+                                                                     --dpr: emulate window.devicePixelRatio X while it
+                                                                     loads (CrazyGames sets 1 or the native ratio); the
+                                                                     template reads it once, so the canvas keeps it after
+                                                                     the script exits. --fresh: clear the build's storage
+                                                                     first (always the first run, FTUE)
     python tools/webcheck/phone_cdp.py shot <out dir> <name> [n] [gap s]
     python tools/webcheck/phone_cdp.py tap <x> <y>                  CSS px of the page
     python tools/webcheck/phone_cdp.py drag <x0> <y0> <dx> <dy> <seconds> <out dir> <tag>
@@ -32,7 +44,8 @@ import time
 
 from playwright.async_api import async_playwright
 
-CDP_URL = 'http://127.0.0.1:9333'
+CDP_URL = 'http://127.0.0.1:' + os.environ.get('PHONE_CDP_PORT', '9333')
+LOCAL_ORIGINS = ('http://localhost:', 'http://127.0.0.1:')
 
 HOOK_JS = r"""
 (() => {
@@ -88,17 +101,30 @@ VISIBLE_CANVAS_JS = """() => { const r = document.querySelector('canvas').getBou
   return { x: Math.max(0, r.x), y: Math.max(0, r.y), w: Math.min(r.width, innerWidth), h: Math.min(r.height, innerHeight) }; }"""
 
 
-async def pick_page(browser, url_part=None):
+def origin(url):
+    parts = url.split('/')
+    return '/'.join(parts[:3]) if len(parts) >= 3 else url
+
+
+async def pick_page(browser, load_url=None):
     pages = [pg for ctx in browser.contexts for pg in ctx.pages]
-    if not pages:
-        sys.exit('no open tab in Chrome on the phone')
+    if load_url:
+        # The build's own tab if it is open; otherwise a new tab, so the user's tabs are left alone.
+        for pg in pages:
+            if pg.url.startswith(origin(load_url)):
+                return pg
+        try:
+            return await browser.contexts[0].new_page()
+        except Exception as error:
+            sys.exit(f'Chrome did not open a tab ({error}). Open the address with an intent, then run load again:\n'
+                     f'  adb shell am start -a android.intent.action.VIEW -d {load_url} '
+                     f'-n com.android.chrome/com.google.android.apps.chrome.Main')
+    # Other commands work only in the build's tab (served from this PC through adb reverse): the device's
+    # other tabs are never read or touched.
     for pg in pages:
-        if url_part and url_part in pg.url:
+        if pg.url.startswith(LOCAL_ORIGINS):
             return pg
-    for pg in pages:
-        if pg.url.startswith('http'):
-            return pg
-    return pages[0]
+    sys.exit('no tab with the build (localhost / 127.0.0.1): open it with the load command first')
 
 
 async def screenshot(cdp, page, path):
@@ -123,9 +149,15 @@ async def main():
         cdp = await page.context.new_cdp_session(page)
 
         if cmd == 'load':
-            url, out = args[0], args[1]
+            url, out, flags = args[0], args[1], args[2:]
             os.makedirs(out, exist_ok=True)
             await cdp.send('Page.enable')
+            if '--fresh' in flags:
+                await cdp.send('Storage.clearDataForOrigin', {'origin': origin(url), 'storageTypes': 'all'})
+            if '--dpr' in flags:
+                ratio = float(flags[flags.index('--dpr') + 1])
+                await cdp.send('Emulation.setDeviceMetricsOverride',
+                               {'width': 0, 'height': 0, 'deviceScaleFactor': ratio, 'mobile': True})
             script = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {'source': HOOK_JS})
             start = time.time()
             await cdp.send('Page.navigate', {'url': url})
