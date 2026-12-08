@@ -14,14 +14,6 @@ namespace ProjectB.Abilities
         [Min(0.5f)] public float clusterRadius = 3f;
         [Min(1f)] public float spireDropHeight = 11f;
 
-        [Header("Solar Eclipse (synergy with Black Hole)")]
-        [Min(0.05f)] public float eclipseLeadTime = 0.3f;
-        [Min(1f)] public float eclipsePullRadiusMultiplier = 2.2f;
-        [Range(0f, 1f)] public float eclipsePullStrength = 0.75f;
-        [Min(1f)] public float eclipseDamageMultiplier = 1.35f;
-        [Range(0.05f, 1f)] public float eclipseBlindSlow = 0.55f;
-        [Min(0f)] public float eclipseBlindDuration = 1.6f;
-
         public override AbilityBase CreateAbility(Transform parent)
         {
             var go = new GameObject($"Ability_{id}");

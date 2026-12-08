@@ -17,8 +17,8 @@ namespace ProjectB.Core.Benchmark
         Horde = 1,
         /// <summary>Boss spawned next to the hero with a skeleton ring, weak build (boss survives and is readable).</summary>
         Boss = 2,
-        /// <summary>Core abilities at Lv 20 with auto synergies and the Ultimate, mixed ring.</summary>
-        Synergy = 3,
+        /// <summary>Elemental build at Lv 20 (puddles, statuses and reactions) with the Ultimate, mixed ring.</summary>
+        Reactions = 3,
         /// <summary>Rings of barrels inside a ring of enemies, first ring detonated on cue.</summary>
         Barrels = 4,
         GroundFxBase = 5,
@@ -55,7 +55,7 @@ namespace ProjectB.Core.Benchmark
             VisualBenchmarkScene.NaturalW34,
             VisualBenchmarkScene.Horde,
             VisualBenchmarkScene.Boss,
-            VisualBenchmarkScene.Synergy,
+            VisualBenchmarkScene.Reactions,
             VisualBenchmarkScene.Barrels
         };
 
@@ -96,7 +96,7 @@ namespace ProjectB.Core.Benchmark
         public int BossRingTopUp = 30;
         public int BarrelRingEnemies = 60;
         public int BarrelRingTopUp = 70;
-        public int SynergyAbilityLevel = 20;
+        public int ReactionAbilityLevel = 20;
 
         /// <summary>Active abilities pre-filled at Lv 1 so bot picks cannot add carpet effects (Black Hole, Tornado, Poison).</summary>
         public string[] PrefillActiveIds =
@@ -105,10 +105,10 @@ namespace ProjectB.Core.Benchmark
             "Boomerang", "GuardianShield", "MiniDragon", "Shooter", "BuzzsawChakram"
         };
 
-        /// <summary>Abilities raised to <see cref="SynergyAbilityLevel"/> before the synergy scene.</summary>
-        public string[] SynergyUpgradeIds = { "orbital_small_sword", "Fireball", "ChainLightning", "EarthquakeSlam", "SkyfallSpire" };
-        public string[] SynergyPassiveIds = { "AreaTome" };
-        public int SynergyPassiveLevel = 5;
+        /// <summary>The only active abilities of the reactions scene, raised to <see cref="ReactionAbilityLevel"/>.</summary>
+        public string[] ReactionAbilityIds = { "RainCloud", "ChainLightning", "Fireball", "PoisonAlchemist", "TarFlask", "GlacialShatter" };
+        public string[] ReactionPassiveIds = { "AreaTome" };
+        public int ReactionPassiveLevel = 5;
 
         /// <summary>Editor hook: sets the Game view render resolution. Null in players (captures use the current screen).</summary>
         public Func<int, int, bool> SetRenderResolution;
@@ -204,7 +204,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.NaturalW34: return "01_natural_w34";
                 case VisualBenchmarkScene.Horde: return "02_horde_w34";
                 case VisualBenchmarkScene.Boss: return "03_boss";
-                case VisualBenchmarkScene.Synergy: return "04_synergy_lv20";
+                case VisualBenchmarkScene.Reactions: return "04_reactions_lv20";
                 case VisualBenchmarkScene.Barrels: return "05_barrels";
                 case VisualBenchmarkScene.GroundFxBase: return "06_groundfx_lv1";
                 case VisualBenchmarkScene.GroundFxLv20: return "07_groundfx_lv20_radius_x3";

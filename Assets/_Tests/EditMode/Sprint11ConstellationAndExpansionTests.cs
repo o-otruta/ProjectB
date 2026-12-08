@@ -102,7 +102,7 @@ namespace ProjectB.Tests.EditMode
             return enemy;
         }
 
-        private HeroAbilities CreateHeroAbilities(HeroRuntimeStats stats, GameEventBus bus, RunStatistics runStats, List<SynergyData> synergies, out GameObject heroGo, HeroHealth health = null)
+        private HeroAbilities CreateHeroAbilities(HeroRuntimeStats stats, GameEventBus bus, RunStatistics runStats, out GameObject heroGo, HeroHealth health = null)
         {
             heroGo = health != null ? health.gameObject : Track(new GameObject("S11Hero"));
             var save = NewSave();
@@ -111,8 +111,7 @@ namespace ProjectB.Tests.EditMode
             var slots = new AbilitySlotService(save);
             disposables.Add(slots);
             var ha = heroGo.AddComponent<HeroAbilities>();
-            ha.Construct(stats, bus, null, health, slots, runStats, new DefaultSynergyUnlockProvider());
-            ha.SetAvailableSynergies(synergies ?? new List<SynergyData>());
+            ha.Construct(stats, bus, null, health, slots, runStats);
             return ha;
         }
 
@@ -146,19 +145,19 @@ namespace ProjectB.Tests.EditMode
 
         private readonly List<UnityEngine.Object> treeObjects = new List<UnityEngine.Object>();
 
-        /// <summary>Sprint 21.6 model: round "crit" (coins) → round "area" (coins) → synergy (shards) → key "arsenal" (shards).</summary>
+        /// <summary>Sprint 21.6 model: round "crit" (coins) → round "area" (coins) → key "banish" (shards) → key "arsenal" (shards).</summary>
         private TalentTreeData BuildTestTree()
         {
             treeObjects.Clear();
             var crit = ConstellationTestUtil.Leveled(treeObjects, "crit", TalentEffectType.CritChancePercent, 2f, maxLevel: 5, coinBase: 100, coinMult: 1.5f);
             var area = ConstellationTestUtil.Leveled(treeObjects, "area", TalentEffectType.GlobalAreaPercent, 5f, maxLevel: 5, coinBase: 100, coinMult: 1.5f, "crit");
-            var syn = ConstellationTestUtil.Synergy(treeObjects, "syn_toxic", SynergyIds.ToxicInferno, 3, "area");
-            var arsenal = ConstellationTestUtil.Key(treeObjects, "arsenal", TalentEffectType.BonusActiveSlots, 1f, 5, "syn_toxic");
+            var banish = ConstellationTestUtil.Key(treeObjects, "banish", TalentEffectType.BanishCharges, 3f, 3, "area");
+            var arsenal = ConstellationTestUtil.Key(treeObjects, "arsenal", TalentEffectType.BonusActiveSlots, 1f, 5, "banish");
             var greed = ConstellationTestUtil.Key(treeObjects, "greed", TalentEffectType.CrystalCoinBonus, 5f, 1);
             var wind = ConstellationTestUtil.Key(treeObjects, "wind", TalentEffectType.SecondWind, 1f, 1);
             var heal = ConstellationTestUtil.Leveled(treeObjects, "heal", TalentEffectType.HealingPercent, 25f, maxLevel: 4);
             var ult = ConstellationTestUtil.Leveled(treeObjects, "ultcdr", TalentEffectType.UltimateCooldownPercent, 5f, maxLevel: 5);
-            var tree = ConstellationTestUtil.Tree(treeObjects, crit, area, syn, arsenal, greed, wind, heal, ult);
+            var tree = ConstellationTestUtil.Tree(treeObjects, crit, area, banish, arsenal, greed, wind, heal, ult);
             foreach (var o in treeObjects) Track(o);
             return tree;
         }
@@ -233,7 +232,7 @@ namespace ProjectB.Tests.EditMode
         // ------------------------------------------------------------------ 11.1 / 21.6 Talent tree manager
 
         [Test]
-        public void TalentTreeManager_BuyFlow_SlotBonusProvider_AndSynergyGating()
+        public void TalentTreeManager_BuyFlow_AndSlotBonusProvider()
         {
             var save = NewSave();
             var slots = new AbilitySlotService(save);
@@ -248,11 +247,6 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(TalentNodeState.Locked, mgr.GetState("area"));
             Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.TryBuy("area"));
             Assert.AreEqual(TalentUnlockResult.NotEnoughCoins, mgr.TryBuy("crit"));
-
-            // Synergy gated by its star; synergies without stars are never gated
-            Assert.IsFalse(mgr.IsSynergyUnlocked(SynergyIds.ToxicInferno));
-            Assert.IsTrue(mgr.IsSynergyUnlocked(SynergyIds.PhantomLegion));
-            Assert.IsFalse(mgr.IsSynergyUnlocked(null));
 
             // Round star: coins only, one level per purchase
             save.AddCoins(300);
@@ -273,11 +267,11 @@ namespace ProjectB.Tests.EditMode
             slots.OnSlotCapacityChanged += () => capacityEvents++;
 
             save.SetTalentLevel("area", 1);
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("syn_toxic"));
-            Assert.AreEqual(17, save.BossShards, "Synergy stars cost shards");
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("banish"));
+            Assert.AreEqual(17, save.BossShards, "Key stars cost shards");
             Assert.AreEqual(50, save.Data.coins, "Key-shaped stars never take coins");
-            Assert.IsTrue(mgr.IsSynergyUnlocked(SynergyIds.ToxicInferno));
-            Assert.AreEqual(TalentUnlockResult.MaxLevel, mgr.TryBuy("syn_toxic"));
+            Assert.AreEqual(3f, mgr.GetTotalEffect(TalentEffectType.BanishCharges), 0.001f);
+            Assert.AreEqual(TalentUnlockResult.MaxLevel, mgr.TryBuy("banish"));
             Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("arsenal"));
             Assert.AreEqual(12, save.BossShards);
 
@@ -290,39 +284,13 @@ namespace ProjectB.Tests.EditMode
             var mgr2 = new TalentTreeManager(save, tree, null);
             disposables.Add(mgr2);
             Assert.AreEqual(4, mgr2.BoughtStarCount);
-            Assert.AreEqual(1, mgr2.BoughtKeyCount, "Synergy stars do not count as key stars");
+            Assert.AreEqual(2, mgr2.BoughtKeyCount);
             Assert.AreEqual(3, mgr2.LeveledLevelsBought);
             Assert.AreEqual(1, mgr2.GetBonusActiveSlots());
 
             // Unregister removes the bonus
             mgr.Dispose();
             Assert.AreEqual(AbilitySlotService.BASE_ACTIVE_SLOTS, slots.MaxActiveSlots);
-        }
-
-        [Test]
-        public void TalentTree_SynergyGating_ControlsHeroAbilitiesAutoActivation()
-        {
-            var save = NewSave();
-            var tree = BuildTestTree();
-            var mgr = new TalentTreeManager(save, tree, null);
-            disposables.Add(mgr);
-
-            var stats = new HeroRuntimeStats();
-            var bus = new GameEventBus();
-            var syn = LoadAsset<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_ToxicInferno.asset");
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), new List<SynergyData> { syn }, out _);
-            ha.SetSynergyUnlockProvider(mgr);
-
-            Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/PoisonFlaskData.asset")));
-            Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/FireballData.asset")));
-            Assert.IsFalse(ha.HasSynergy(SynergyIds.ToxicInferno), "Locked constellation star must block auto-activation");
-
-            save.SetTalentLevel("crit", 1);
-            save.SetTalentLevel("area", 1);
-            save.AddBossShards(3);
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("syn_toxic"));
-            ha.EvaluateAutoSynergies();
-            Assert.IsTrue(ha.HasSynergy(SynergyIds.ToxicInferno));
         }
 
         [Test]
@@ -597,14 +565,14 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(b.transform, projectile.CurrentTarget, "Retargets to the nearest un-hit enemy");
         }
 
-        // ------------------------------------------------------------------ 11.3 Abilities & synergies
+        // ------------------------------------------------------------------ 11.3 Abilities
 
         [Test]
         public void AreaTome_RaisesGlobalAreaMultiplier_AndScalesAoeAbilities()
         {
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), null, out _);
+            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), out _);
 
             Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/IceAuraData.asset")));
             var aura = ha.GetActiveAbility<IceAuraAbility>();
@@ -627,7 +595,7 @@ namespace ProjectB.Tests.EditMode
             var bus = new GameEventBus();
             var health = CreateHeroHealth(stats, bus, 100);
             health.TakeDamage(50);
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), null, out _, health);
+            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), out _, health);
             Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/VampiricFangData.asset")));
 
             int hp = health.CurrentHp;
@@ -642,7 +610,7 @@ namespace ProjectB.Tests.EditMode
         {
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), null, out GameObject heroGo);
+            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), out GameObject heroGo);
             var a = SpawnEnemy("FrozenA", new Vector3(2f, 0f, 0f), 1000, bus);
             var b = SpawnEnemy("FrozenB", new Vector3(2.8f, 0f, 0f), 1000, bus);
             var far = SpawnEnemy("Far", new Vector3(30f, 0f, 0f), 1000, bus);
@@ -665,39 +633,11 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void ShatterNova_SeismicSlamOnFrozenEnemyDeals2_5xAndBurstsIntoShards()
+        public void BuzzsawChakram_RicochetsToTheNextEnemy()
         {
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
-            var syn = LoadAsset<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_ShatterNova.asset");
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), new List<SynergyData> { syn }, out _);
-            var frozen = SpawnEnemy("NovaFrozen", new Vector3(1.5f, 0f, 0f), 10000, bus);
-            var neighbour = SpawnEnemy("NovaNeighbour", new Vector3(30f, 0f, 0f), 10000, bus);
-            Physics.SyncTransforms();
-
-            Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/GlacialShatterData.asset")));
-            Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/SeismicHammerData.asset")));
-            Assert.IsTrue(ha.HasSynergy(SynergyIds.ShatterNova));
-
-            var hammer = ha.GetActiveAbility<SeismicHammerAbility>();
-            frozen.ApplyFreeze(2f);
-            neighbour.transform.position = new Vector3(3f, 0f, 0f);
-            Physics.SyncTransforms();
-            int neighbourHp = neighbour.CurrentHp;
-            Assert.AreEqual(1, hammer.TriggerShatterNova(frozen, EnemyMask), "Ice shards strike the neighbour");
-            Assert.Less(neighbour.CurrentHp, neighbourHp);
-            Assert.IsFalse(frozen.IsFrozen);
-            Assert.AreEqual(1, hammer.ShatterNovaCount);
-        }
-
-        [Test]
-        public void BuzzsawChakram_Ricochets_AndRicochetBarrageSpawnsMiniDiscOnCrit()
-        {
-            var stats = new HeroRuntimeStats();
-            stats.AddCritChancePercent(100f);
-            var bus = new GameEventBus();
-            var syn = LoadAsset<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_RicochetBarrage.asset");
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), new List<SynergyData> { syn }, out _);
+            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), out _);
             var a = SpawnEnemy("DiscA", new Vector3(2f, 0f, 0f), 5000, bus);
             var b = SpawnEnemy("DiscB", new Vector3(4f, 0f, 0f), 5000, bus);
             var c = SpawnEnemy("DiscC", new Vector3(4.5f, 0f, 1.5f), 5000, bus);
@@ -710,29 +650,22 @@ namespace ProjectB.Tests.EditMode
             ChakramDisc disc = null;
             foreach (var d in UnityEngine.Object.FindObjectsByType<ChakramDisc>(FindObjectsInactive.Exclude))
             {
-                if (d.IsActive && !d.IsMini) disc = d;
+                if (d.IsActive) disc = d;
             }
             Assert.IsNotNull(disc);
             Assert.AreEqual(a.transform, disc.Target);
 
-            // No synergy yet: crit does not spawn mini discs
             disc.ResolveHit();
             Assert.Less(a.CurrentHp, 5000);
             Assert.AreEqual(b.transform, disc.Target, "Bounces to the next enemy");
-            Assert.AreEqual(0, chakram.MiniDiscsSpawned);
 
-            Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/CriticalLensData.asset")));
-            Assert.IsTrue(ha.HasSynergy(SynergyIds.RicochetBarrage));
-            float speedBefore = disc.Speed;
             disc.ResolveHit();
             Assert.Less(b.CurrentHp, 5000);
-            Assert.AreEqual(1, chakram.MiniDiscsSpawned, "Critical hit spawns a shrapnel mini-disc");
-            Assert.Greater(disc.Speed, speedBefore, "Main disc accelerates");
             Assert.AreEqual(c.transform, disc.Target);
         }
 
         [Test]
-        public void SkyfallSpire_TargetsDensestCluster_AndSolarEclipsePullsEnemies()
+        public void SkyfallSpire_TargetsDensestCluster_AndStrikesItsBlastRadius()
         {
             var points = new[]
             {
@@ -748,8 +681,7 @@ namespace ProjectB.Tests.EditMode
 
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
-            var syn = LoadAsset<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_SolarEclipse.asset");
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), new List<SynergyData> { syn }, out _);
+            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), out _);
             Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/SkyfallSpireData.asset")));
             var spire = ha.GetActiveAbility<SkyfallSpireAbility>();
 
@@ -762,27 +694,14 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, spire.ActiveStrikeCount);
             Assert.Less(victim.CurrentHp, 5000, "Pillar of fire damages enemies in the blast");
             Assert.AreEqual(5000, outer.CurrentHp, "Outside the blast radius");
-            Assert.AreEqual(0, spire.EclipsePulses);
-
-            Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/BlackHoleData.asset")));
-            Assert.IsTrue(ha.HasSynergy(SynergyIds.SolarEclipse));
-            float distBefore = Vector3.Distance(outer.transform.position, new Vector3(8f, 0f, 0f));
-            int pulled = spire.TriggerEclipsePull(new Vector3(8f, 0f, 0f));
-            Assert.GreaterOrEqual(pulled, 1);
-            Assert.Less(Vector3.Distance(outer.transform.position, new Vector3(8f, 0f, 0f)), distBefore, "Eclipse drags enemies to the strike point");
-
-            Assert.IsTrue(spire.StartStrike(new Vector3(8f, 0f, 0f)));
-            spire.StepStrikes(0.5f);
-            Assert.AreEqual(2, spire.EclipsePulses, "Eclipse fires 0.3s before impact");
         }
 
         [Test]
-        public void ShadowDecoy_TauntsEnemiesThenDetonates_AndPhantomLegionReleasesFireballs()
+        public void ShadowDecoy_TauntsEnemiesThenDetonates()
         {
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
-            var syn = LoadAsset<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_PhantomLegion.asset");
-            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), new List<SynergyData> { syn }, out GameObject heroGo);
+            var ha = CreateHeroAbilities(stats, bus, new RunStatistics(), out GameObject heroGo);
             var e1 = SpawnEnemy("TauntA", new Vector3(3f, 0f, 0f), 5000, bus);
             var e2 = SpawnEnemy("TauntB", new Vector3(-2f, 0f, 2f), 5000, bus);
             Physics.SyncTransforms();
@@ -799,17 +718,10 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(decoy);
             Assert.AreEqual(decoy.transform, e1.TauntTarget);
 
-            // Detonation without synergy
             decoy.Detonate();
             Assert.AreEqual(0, decoyAbility.ActiveDecoyCount);
-            Assert.AreEqual(0, decoyAbility.PhantomVolleys);
             e1.ClearTaunt();
             Assert.IsFalse(e1.IsTaunted);
-
-            Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/MiniDragonData.asset")));
-            Assert.IsTrue(ha.HasSynergy(SynergyIds.PhantomLegion));
-            Assert.AreEqual(8, decoyAbility.ReleasePhantomLegion(Vector3.zero));
-            Assert.AreEqual(1, decoyAbility.PhantomVolleys);
 
             // Bosses ignore taunts
             var boss = SpawnEnemy("NotABoss", new Vector3(1f, 0f, 1f), 100, bus);
@@ -817,7 +729,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void NewAbilitiesAndSynergies_AreRegisteredInCatalogsCardPoolAndAchievements()
+        public void NewAbilities_AreRegisteredInCatalogsCardPoolAndAchievements()
         {
             var catalog = LoadAsset<AbilityCatalog>("Assets/_ScriptableObjects/Abilities/AbilityCatalog.asset");
             var expected = new Dictionary<string, (CardRarity rarity, bool unlocked)>
@@ -850,18 +762,6 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(AchievementRewardType.UnlockAbility, ach.rewardType);
                 Assert.AreEqual(kv.Value, ach.rewardId);
             }
-
-            var synCatalog = Resources.Load<SynergyCatalog>("SynergyCatalog");
-            Assert.IsNotNull(synCatalog.GetById(SynergyIds.ShatterNova));
-            Assert.IsNotNull(synCatalog.GetById(SynergyIds.RicochetBarrage));
-            Assert.IsNotNull(synCatalog.GetById(SynergyIds.SolarEclipse));
-            Assert.IsNotNull(synCatalog.GetById(SynergyIds.PhantomLegion));
-            CollectionAssert.AreEquivalent(new[] { "BuzzsawChakram", "CriticalLens" }, synCatalog.GetById(SynergyIds.RicochetBarrage).requiredAbilityIds);
-
-            // RootLifetimeScope uses the Constellation Tree as synergy provider
-            string root = File.ReadAllText("Assets/_Scripts/Core/RootLifetimeScope.cs");
-            StringAssert.Contains("TalentTreeManager", root);
-            StringAssert.DoesNotContain("DefaultSynergyUnlockProvider>(", root);
         }
 
         [Test]

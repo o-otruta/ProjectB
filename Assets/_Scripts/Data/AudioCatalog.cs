@@ -18,7 +18,7 @@ namespace ProjectB.Data
         Explosion = 10,
         LightningZap = 11,
         CritHit = 12,
-        SynergyFanfare = 13,
+        Fanfare = 13,
         PoisonSplash = 14,
         ArrowWhoosh = 15,
         IceShatter = 16,

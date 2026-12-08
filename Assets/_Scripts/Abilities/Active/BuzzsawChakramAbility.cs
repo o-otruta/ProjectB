@@ -8,16 +8,12 @@ namespace ProjectB.Abilities
 {
     /// <summary>
     /// Buzzsaw Chakram (Rare): fires ricocheting voxel discs that bounce between enemies.
-    /// Synergy "Ricochet Barrage" (+ Critical Lens): every critical hit of the main disc spawns
-    /// a shrapnel mini-disc (2 ricochets) and speeds up the main disc.
     /// </summary>
     public class BuzzsawChakramAbility : ActiveAbility
     {
         private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.35f);
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDiscCount, HitRadius);
-
-        private const float MAX_DISC_SPEED = 32f;
 
         private BuzzsawChakramAbilityData ChakramData => Data as BuzzsawChakramAbilityData;
 
@@ -36,7 +32,6 @@ namespace ProjectB.Abilities
         public int CurrentRicochets => currentRicochets;
         public int CurrentDiscCount => currentDiscCount;
         public float HitRadius => ChakramData != null ? ChakramData.hitRadius : 0.55f;
-        public int MiniDiscsSpawned { get; private set; }
 
         public override void Initialize(AbilityData data)
         {
@@ -162,7 +157,7 @@ namespace ProjectB.Abilities
             {
                 ChakramDisc disc = discPool.Get();
                 if (disc == null) continue;
-                disc.Launch(this, discPool, origin, targetBuffer[i % found], damage, currentSpeed, currentRicochets, isMini: false, VisualScaleMultiplier);
+                disc.Launch(this, discPool, origin, targetBuffer[i % found], damage, currentSpeed, currentRicochets, VisualScaleMultiplier);
             }
 
             eventBus?.Publish(new AbilitySfxEvent(ProjectB.Data.SfxType.ArrowWhoosh, 0.4f));
@@ -185,37 +180,9 @@ namespace ProjectB.Abilities
                 dmg = Mathf.Max(1, Mathf.RoundToInt(disc.Damage));
             }
 
-            string source = disc.IsMini ? SynergyIds.RicochetBarrage : null;
-            DealDamage(victim, dmg, isCrit, source, isAoE: false, sourcePosition: hitPosition - disc.transform.forward);
+            DealDamage(victim, dmg, isCrit, null, isAoE: false, sourcePosition: hitPosition - disc.transform.forward);
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.ChakramRicochet, hitPosition, 0.6f));
-
-            if (isCrit && !disc.IsMini && HasSynergy(SynergyIds.RicochetBarrage))
-            {
-                TriggerRicochetBarrage(disc, hitPosition);
-            }
-
             return isCrit;
-        }
-
-        /// <summary>Ricochet Barrage reaction: spawns a mini-disc and accelerates the main disc.</summary>
-        public ChakramDisc TriggerRicochetBarrage(ChakramDisc mainDisc, Vector3 hitPosition)
-        {
-            var d = ChakramData;
-            if (d == null || mainDisc == null || discPool == null) return null;
-
-            mainDisc.BoostSpeed(d.critSpeedBoost, MAX_DISC_SPEED);
-
-            Transform next = FindRicochetTarget(hitPosition, mainDisc);
-            if (next == null) return null;
-
-            ChakramDisc mini = discPool.Get();
-            if (mini == null) return null;
-
-            mini.Launch(this, discPool, hitPosition, next, mainDisc.Damage * d.miniDiscDamageFactor,
-                mainDisc.Speed * 1.1f, d.miniDiscRicochets, isMini: true, VisualScaleMultiplier * d.miniDiscScale);
-            MiniDiscsSpawned++;
-            eventBus?.Publish(new SynergyReactionVfxEvent(SynergyReactionVfxType.RicochetBarrage, hitPosition, 1.2f));
-            return mini;
         }
 
         /// <summary>Closest living enemy within ricochet range that this disc has not hit yet.</summary>

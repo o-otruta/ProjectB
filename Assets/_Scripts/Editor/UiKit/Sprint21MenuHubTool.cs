@@ -1780,7 +1780,7 @@ namespace ProjectB.EditorScripts.UiKit
         /// <summary>Minimum fixed row height for a single-line text, as a multiple of its font size.</summary>
         private const float TEXT_ROW_HEIGHT_FACTOR = 1.25f;
 
-        /// <summary>Synergy chip text on ability cards (pair icons + arrow + synergy name).</summary>
+        /// <summary>Pair chip text on ability cards (two icons + arrow + name).</summary>
         private const float CHIP_TEXT_SIZE = 30f;
 
         private static void UpdatePrefabTypographyAndButtons(string prefabPath)
@@ -1793,7 +1793,7 @@ namespace ProjectB.EditorScripts.UiKit
                 {
                     if (tmp == null) continue;
                     string n = tmp.name;
-                    // Synergy chips (ability card) are secondary info: keep them at caption size, below the description.
+                    // Pair chips (ability card) are secondary info: keep them at caption size, below the description.
                     bool inChip = tmp.transform.parent != null && tmp.transform.parent.name.StartsWith("ChipTemplate");
                     float targetSize = inChip
                         ? CHIP_TEXT_SIZE

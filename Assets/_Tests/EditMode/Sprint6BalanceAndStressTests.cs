@@ -397,7 +397,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Wave40StressTest_120ActiveEnemies_6ActiveSkillsPlusSynergies_MeetsFrameTimingAndZeroGcInCombatLoop()
+        public void Wave40StressTest_120ActiveEnemies_6ActiveSkills_MeetsFrameTimingAndZeroGcInCombatLoop()
         {
             using var saveManager = new SaveManager();
             saveManager.AddBonusActiveSlots(AbilitySlotService.MAX_ACTIVE_SLOTS - AbilitySlotService.BASE_ACTIVE_SLOTS, saveImmediately: false);
@@ -425,7 +425,7 @@ namespace ProjectB.Tests.EditMode
             var heroAbilities = heroGo.AddComponent<HeroAbilities>();
             heroAbilities.Construct(stats, bus, achMgr, heroHealth, slotService);
 
-            // Equip 6 Active abilities + 6 Passive abilities + apply 5 Synergies
+            // Equip 6 Active abilities + 6 Passive abilities
             string[] activeAssetPaths =
             {
                 "Assets/_ScriptableObjects/Abilities/OrbitalSmallSwordData.asset",
@@ -460,22 +460,6 @@ namespace ProjectB.Tests.EditMode
 
             Assert.AreEqual(6, heroAbilities.ActiveAbilities.Count);
             Assert.AreEqual(6, heroAbilities.PassiveAbilities.Count);
-
-            var applier = new UpgradeApplier(heroHealth, stats, heroAbilities, bus);
-            string[] synergyPaths =
-            {
-                "Assets/_ScriptableObjects/Synergies/Synergy_Thunderstorm.asset",
-                "Assets/_ScriptableObjects/Synergies/Synergy_ToxicInferno.asset",
-                "Assets/_ScriptableObjects/Synergies/Synergy_AegisPhalanx.asset",
-                "Assets/_ScriptableObjects/Synergies/Synergy_DragonLord.asset",
-                "Assets/_ScriptableObjects/Synergies/Synergy_CataclysmVortex.asset"
-            };
-            foreach (string synPath in synergyPaths)
-            {
-                var syn = AssetDatabase.LoadAssetAtPath<SynergyData>(synPath);
-                Assert.IsNotNull(syn);
-                heroAbilities.TryActivateSynergyById(syn.id, syn.synergyName);
-            }
 
             for (int i = 0; i < heroAbilities.ActiveAbilities.Count; i++)
             {
@@ -551,7 +535,7 @@ namespace ProjectB.Tests.EditMode
                 StepWave40CombatTick(activeEnemyList, heroAbilities, vfx);
                 Physics.SyncTransforms();
 
-                // Measure Zero-GC steady-state combat tick with 120 active enemies and 6 active skills + synergies
+                // Measure Zero-GC steady-state combat tick with 120 active enemies and 6 active skills
                 long gcBefore = GC.GetAllocatedBytesForCurrentThread();
                 StepWave40CombatTick(activeEnemyList, heroAbilities, vfx);
                 long gcAllocated = GC.GetAllocatedBytesForCurrentThread() - gcBefore;

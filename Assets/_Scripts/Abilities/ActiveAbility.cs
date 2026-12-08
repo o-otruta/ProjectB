@@ -87,15 +87,6 @@ namespace ProjectB.Abilities
             runStatistics = stats;
         }
 
-        protected bool HasSynergy(string synergyId)
-        {
-            return heroAbilities != null && heroAbilities.HasSynergy(synergyId);
-        }
-
-        public virtual void OnSynergyActivated(string synergyId)
-        {
-        }
-
         public override void IncrementLevel()
         {
             base.IncrementLevel();

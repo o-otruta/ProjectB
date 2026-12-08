@@ -26,10 +26,9 @@ namespace ProjectB.Core
             builder.Register<AchievementManager>(Lifetime.Singleton);
             builder.Register<DailyBonusManager>(Lifetime.Singleton);
             builder.Register<SelectedHeroService>(Lifetime.Singleton);
-            // Sprint 11 / 21.6: Constellation (with the former coin Upgrades) gates reactive synergies and grants bonus ability slots.
+            // Sprint 11 / 21.6: Constellation (with the former coin Upgrades) grants bonus ability slots.
             builder.Register<TalentTreeManager>(Lifetime.Singleton)
                 .AsSelf()
-                .As<ISynergyUnlockProvider>()
                 .As<IAbilitySlotBonusProvider>();
             // Meta achievements (runs, Constellation, meta upgrades, daily bonus, unlocked abilities).
             builder.RegisterEntryPoint<MetaAchievementSync>().AsSelf();

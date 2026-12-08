@@ -9,7 +9,6 @@ namespace ProjectB.Abilities
     /// <summary>
     /// Glacial Shatter (Rare): an expanding frost wave damages and freezes enemies; shortly after,
     /// every enemy that is still frozen shatters for bonus damage and sprays shrapnel onto neighbours.
-    /// Frozen state (<see cref="EnemyBase.IsFrozen"/>) also powers the "Shatter Nova" synergy with Seismic Hammer.
     /// </summary>
     public class GlacialShatterAbility : ActiveAbility
     {

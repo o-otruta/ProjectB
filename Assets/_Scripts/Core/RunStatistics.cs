@@ -13,7 +13,7 @@ namespace ProjectB.Core
     }
 
     /// <summary>
-    /// Zero-GC damage accumulator keyed by source id (weapon, ultimate, barrel, ability id, synergy id).
+    /// Zero-GC damage accumulator keyed by source id (weapon, ultimate, barrel, ability id, reaction id).
     /// </summary>
     public sealed class RunDamageTracker
     {

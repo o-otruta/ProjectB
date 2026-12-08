@@ -419,10 +419,11 @@ namespace ProjectB.Meta
             SetProgressByType(AchievementConditionType.VacuumMagnetXp, xpMagnetized);
         }
 
-        public void OnSynergyActivated(string synergyId, int distinctSynergiesThisRun)
+        /// <summary>An elemental reaction happened in a run. Feeds "first reaction", "N reactions in a run" and "N reactions ever".</summary>
+        public void OnReactionTriggered(string reactionId, int distinctReactionsThisRun)
         {
-            AddSetMemberByType(AchievementConditionType.UniqueSynergies, synergyId);
-            SetProgressByType(AchievementConditionType.SynergiesInRun, distinctSynergiesThisRun);
+            AddSetMemberByType(AchievementConditionType.UniqueReactions, reactionId);
+            SetProgressByType(AchievementConditionType.ReactionsInRun, distinctReactionsThisRun);
         }
 
         public void OnUltimateUsed()

@@ -45,18 +45,6 @@ namespace ProjectB.Tests.EditMode
             return n;
         }
 
-        public static TalentNodeData Synergy(List<Object> track, string id, string synergyId, int shards, params string[] parents)
-        {
-            TalentNodeData n = New(track, id);
-            n.nodeType = TalentNodeType.Synergy;
-            n.branch = TalentBranch.Synergies;
-            n.maxLevel = 1;
-            n.shardCost = shards;
-            n.synergyId = synergyId;
-            n.prerequisiteIds.AddRange(parents.Length > 0 ? parents : new[] { ORIGIN });
-            return n;
-        }
-
         /// <summary>Tree with an Origin star (added automatically when missing) followed by the given stars.</summary>
         public static TalentTreeData Tree(List<Object> track, params TalentNodeData[] nodes)
         {

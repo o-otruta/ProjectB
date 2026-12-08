@@ -51,7 +51,7 @@ namespace ProjectB.Tests.EditMode
             GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(AbilityItemPrefabPath);
             Assert.IsNotNull(prefab, "AbilityCollectionItem.prefab must exist");
 
-            Transform chipTemplate = prefab.transform.Find("Info/SynergyChips/ChipTemplate");
+            Transform chipTemplate = prefab.transform.Find("Info/PairChips/ChipTemplate");
             Assert.IsNotNull(chipTemplate, "ChipTemplate must exist in AbilityCollectionItem.prefab");
             Assert.IsFalse(chipTemplate.gameObject.activeSelf, "ChipTemplate should start inactive in prefab to avoid Awake overhead");
         }
@@ -60,10 +60,8 @@ namespace ProjectB.Tests.EditMode
         public void AbilitiesScreenUI_ReusesItemsLazilyPerFilter_AndTogglesSubCanvasWithoutDeactivating()
         {
             AbilityCatalog abilityCatalog = AssetDatabase.LoadAssetAtPath<AbilityCatalog>(AbilityCatalogPath);
-            SynergyCatalog synergyCatalog = Resources.Load<SynergyCatalog>("SynergyCatalog");
             GameObject itemPrefabGo = AssetDatabase.LoadAssetAtPath<GameObject>(AbilityItemPrefabPath);
             Assert.IsNotNull(abilityCatalog);
-            Assert.IsNotNull(synergyCatalog);
             Assert.IsNotNull(itemPrefabGo);
 
             int expectedActive = 0;
@@ -93,14 +91,13 @@ namespace ProjectB.Tests.EditMode
 
             var ui = panelGo.GetComponent<AbilitiesScreenUI>();
             SetPrivate(ui, "abilityCatalog", abilityCatalog);
-            SetPrivate(ui, "synergyCatalog", synergyCatalog);
             SetPrivate(ui, "contentContainer", contentGo.transform);
             SetPrivate(ui, "itemPrefab", itemPrefabGo.GetComponent<AbilityCollectionItemUI>());
 
             using var save = new SaveManager(new InMemorySaveStorage());
             var ach = new AchievementManager(save);
             using var slots = new AbilitySlotService(save);
-            ui.Construct(save, ach, slots, null);
+            ui.Construct(save, ach, slots);
 
             // First Show: builds ONLY Active items lazily.
             ui.Show();
@@ -142,13 +139,11 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(firstActiveItems[i], afterRefreshItems[i], "Items must be reused instead of destroyed/reinstantiated");
             }
 
-            // Switch to Passive, then Synergies, then back to Active.
+            // Switch to Passive, then back to Active.
             ui.SetFilter(AbilityCollectionFilter.Passive);
             Assert.AreEqual(expectedActive + expectedPassive, contentGo.transform.childCount);
-            ui.SetFilter(AbilityCollectionFilter.Synergies);
-            Assert.AreEqual(expectedActive + expectedPassive + synergyCatalog.synergies.Count, contentGo.transform.childCount);
             ui.SetFilter(AbilityCollectionFilter.Active);
-            Assert.AreEqual(expectedActive + expectedPassive + synergyCatalog.synergies.Count, contentGo.transform.childCount,
+            Assert.AreEqual(expectedActive + expectedPassive, contentGo.transform.childCount,
                 "Switching filters must reuse existing category pools without spawning extra objects");
 
             for (int i = 0; i < firstActiveItems.Count; i++)

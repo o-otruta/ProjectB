@@ -1,8 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Pool;
 using ProjectB.Combat;
-using ProjectB.Core.Events;
 
 namespace ProjectB.Abilities
 {
@@ -13,9 +11,6 @@ namespace ProjectB.Abilities
             new AbilityReadout(GetScaledDamage(currentDamage), TickInterval, currentCount, HitRadius, isTickInterval: true);
 
         private const float SCAN_INTERVAL = 0.08f;
-        private const float BLADE_STORM_INTERVAL = 2.8f;
-
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         private OrbitalCompanionAbilityData OrbitalData => Data as OrbitalCompanionAbilityData;
@@ -26,12 +21,8 @@ namespace ProjectB.Abilities
         private readonly Dictionary<EntityId, float> enemyDamageCooldowns = new Dictionary<EntityId, float>(128);
         private float nextCleanupTime = 0f;
         private float nextScanTime = 0f;
-        private float nextBladeStormTime = 0f;
         private readonly List<EntityId> keysToRemove = new List<EntityId>(128);
 
-        private Transform bladeStormContainer;
-        private ObjectPool<PhantomBladeProjectile> phantomBladePool;
-        private Material phantomBladeMaterial;
         private MaterialPropertyBlock overdrivePropBlock;
 
         // Modifiable stats
@@ -66,72 +57,7 @@ namespace ProjectB.Abilities
 
             overdrivePropBlock = new MaterialPropertyBlock();
 
-            bladeStormContainer = new GameObject($"BladeStorm_{Data.id}").transform;
-            bladeStormContainer.SetParent(null);
-            InitializePhantomBladePool();
-
             SpawnInstances();
-        }
-
-        private void InitializePhantomBladePool()
-        {
-            Shader shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            if (shader != null)
-            {
-                phantomBladeMaterial = new Material(shader);
-                if (phantomBladeMaterial.HasProperty(BaseColorId))
-                {
-                    phantomBladeMaterial.SetColor(BaseColorId, VisualConfig.phantomBlade);
-                }
-                phantomBladeMaterial.color = VisualConfig.phantomBlade;
-                phantomBladeMaterial.enableInstancing = true;
-            }
-
-            phantomBladePool = new ObjectPool<PhantomBladeProjectile>(
-                createFunc: CreatePhantomBladeInstance,
-                actionOnGet: b => { if (b != null) b.gameObject.SetActive(true); },
-                actionOnRelease: b => { if (b != null) b.gameObject.SetActive(false); },
-                actionOnDestroy: b =>
-                {
-                    if (b != null)
-                    {
-                        if (Application.isPlaying) Destroy(b.gameObject);
-                        else DestroyImmediate(b.gameObject);
-                    }
-                },
-                collectionCheck: true,
-                defaultCapacity: 8,
-                maxSize: OrbitalData != null ? Mathf.Max(8, OrbitalData.bladeStormPoolCapacity) : 8);
-
-            if (Application.isPlaying)
-            {
-                PrewarmPools(8);
-            }
-        }
-
-        private PhantomBladeProjectile CreatePhantomBladeInstance()
-        {
-            var placeholder = AbilityVisualScale.CreatePlaceholder("PhantomBlade", bladeStormContainer, PrimitiveType.Cube,
-                new Vector3(0.22f, 0.12f, 0.72f), phantomBladeMaterial, receiveShadows: false);
-            return placeholder.AddComponent<PhantomBladeProjectile>();
-        }
-
-        public override void PrewarmPools(int count = 0)
-        {
-            if (phantomBladePool == null) return;
-            int targetCount = count > 0 ? count : 8;
-            var temp = new PhantomBladeProjectile[targetCount];
-            for (int i = 0; i < targetCount; i++) temp[i] = phantomBladePool.Get();
-            for (int i = 0; i < targetCount; i++) if (temp[i] != null) phantomBladePool.Release(temp[i]);
-        }
-
-        public override void OnSynergyActivated(string synergyId)
-        {
-            if (synergyId == SynergyIds.BladeStorm)
-            {
-                if (Application.isPlaying && OrbitalData != null) PrewarmPools(Mathf.Max(8, OrbitalData.bladeStormPoolCapacity));
-                nextBladeStormTime = Time.time + GetEffectiveCooldown(BLADE_STORM_INTERVAL, 0.8f);
-            }
         }
 
         public override void ApplyModifier(ModifierType type, float value)
@@ -272,81 +198,7 @@ namespace ProjectB.Abilities
                 ApplyDamageTick();
             }
 
-            if (HasSynergy(SynergyIds.BladeStorm) && Time.time >= nextBladeStormTime)
-            {
-                FireBladeStormVolley();
-                nextBladeStormTime = Time.time + GetEffectiveCooldown(BLADE_STORM_INTERVAL, 0.8f);
-            }
-
             CleanupCooldowns();
-        }
-
-        public int FireBladeStormVolley()
-        {
-            if (phantomBladePool == null || instances.Count == 0 || OrbitalData == null) return 0;
-
-            float bladeDamage = GetScaledDamage(currentDamage * 1.15f);
-            int launched = 0;
-
-            for (int i = 0; i < instances.Count; i++)
-            {
-                Transform inst = instances[i];
-                if (inst == null) continue;
-
-                Vector3 outDir = inst.position - transform.position;
-                outDir.y = 0f;
-                if (outDir.sqrMagnitude < 0.0001f) outDir = inst.forward;
-                outDir.Normalize();
-
-                // Hit-triggered volleys can overlap the periodic volley many times in dense combat.
-                if (Application.isPlaying && phantomBladePool.CountInactive == 0) break;
-                PhantomBladeProjectile blade = phantomBladePool.Get();
-                if (blade == null) continue;
-
-                Vector3 spawnPos = new Vector3(inst.position.x, 0.65f, inst.position.z);
-                blade.Initialize(
-                    spawnPos,
-                    outDir,
-                    bladeDamage,
-                    OrbitalData.targetLayer,
-                    runtimeStats,
-                    runStatistics,
-                    phantomBladePool,
-                    VisualScaleMultiplier);
-                launched++;
-            }
-
-            if (launched > 0)
-            {
-                eventBus?.Publish(new SynergyReactionVfxEvent(SynergyReactionVfxType.BladeStormVolley, transform.position, currentRadius));
-            }
-
-            return launched;
-        }
-
-        public bool TryGetClosestInstancePosition(Vector3 worldPos, out Vector3 closestPos)
-        {
-            closestPos = transform.position;
-            if (instances.Count == 0) return false;
-
-            float bestSqr = float.MaxValue;
-            bool found = false;
-
-            for (int i = 0; i < instances.Count; i++)
-            {
-                Transform inst = instances[i];
-                if (inst == null) continue;
-
-                float sqr = (inst.position - worldPos).sqrMagnitude;
-                if (sqr < bestSqr)
-                {
-                    bestSqr = sqr;
-                    closestPos = inst.position;
-                    found = true;
-                }
-            }
-
-            return found;
         }
 
         private void RecalculatePositions()
@@ -409,21 +261,6 @@ namespace ProjectB.Abilities
             foreach (var key in keysToRemove)
             {
                 enemyDamageCooldowns.Remove(key);
-            }
-        }
-
-        private void OnDestroy()
-        {
-            phantomBladePool?.Clear();
-            if (bladeStormContainer != null)
-            {
-                if (Application.isPlaying) Destroy(bladeStormContainer.gameObject);
-                else DestroyImmediate(bladeStormContainer.gameObject);
-            }
-            if (phantomBladeMaterial != null)
-            {
-                if (Application.isPlaying) Destroy(phantomBladeMaterial);
-                else DestroyImmediate(phantomBladeMaterial);
             }
         }
     }

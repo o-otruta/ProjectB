@@ -544,68 +544,6 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FiveNewSynergies_AutoActivateWithPairsAndPublishSynergyActivatedEvent()
-        {
-            var stats = new HeroRuntimeStats();
-            var bus = new GameEventBus();
-            int synergyEvents = 0;
-            string lastSynergyId = null;
-            bus.Subscribe<SynergyActivatedEvent>(evt =>
-            {
-                synergyEvents++;
-                lastSynergyId = evt.SynergyId;
-            });
-
-            using var saveManager = new SaveManager();
-            saveManager.AddBonusActiveSlots(3, false);
-            saveManager.AddBonusPassiveSlots(3, false);
-            using var slotService = new AbilitySlotService(saveManager);
-
-            var heroGo = Track(new GameObject("SynergyHero"));
-            var heroAbilities = heroGo.AddComponent<HeroAbilities>();
-            heroAbilities.Construct(stats, bus, null, null, slotService);
-
-            var synergies = new List<SynergyData>
-            {
-                AssetDatabase.LoadAssetAtPath<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_Thunderstorm.asset"),
-                AssetDatabase.LoadAssetAtPath<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_ToxicInferno.asset"),
-                AssetDatabase.LoadAssetAtPath<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_AegisPhalanx.asset"),
-                AssetDatabase.LoadAssetAtPath<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_DragonLord.asset"),
-                AssetDatabase.LoadAssetAtPath<SynergyData>("Assets/_ScriptableObjects/Synergies/Synergy_CataclysmVortex.asset"),
-            };
-
-            foreach (var syn in synergies)
-            {
-                Assert.IsNotNull(syn);
-            }
-
-            heroAbilities.SetAvailableSynergies(synergies);
-
-            var applier = new UpgradeApplier(null, stats, heroAbilities, bus);
-            var mgrGo = Track(new GameObject("SynergyUpgradeMgr"));
-            var mgr = mgrGo.AddComponent<UpgradeManager>();
-            mgr.SetCardCatalog(Track(ScriptableObject.CreateInstance<CardCatalog>()));
-            mgr.synergies = synergies;
-            mgr.Construct(null, null, null, heroAbilities, applier, saveManager);
-            mgr.InitializeRunPool();
-
-            var sword = AssetDatabase.LoadAssetAtPath<AbilityData>("Assets/_ScriptableObjects/Abilities/OrbitalSmallSwordData.asset");
-            var guardian = AssetDatabase.LoadAssetAtPath<AbilityData>("Assets/_ScriptableObjects/Abilities/GuardianShieldData.asset");
-            Assert.IsTrue(heroAbilities.AddAbility(sword));
-            Assert.AreEqual(0, synergyEvents);
-            Assert.IsFalse(heroAbilities.HasSynergy("aegis_phalanx"));
-
-            Assert.IsTrue(heroAbilities.AddAbility(guardian));
-            Assert.AreEqual(1, synergyEvents);
-            Assert.AreEqual("aegis_phalanx", lastSynergyId);
-            Assert.IsTrue(heroAbilities.HasSynergy("aegis_phalanx"));
-            Assert.AreEqual(1, heroAbilities.GetAbilityLevel("orbital_small_sword"));
-            Assert.AreEqual(1, heroAbilities.GetAbilityLevel("GuardianShield"));
-            Assert.AreEqual(0f, stats.Armor, 0.001f);
-            Assert.AreEqual(0, mgr.GetRandomCards(5).Count, "Synergies must not appear in LevelUp card pool");
-        }
-
-        [Test]
         public void Sprint3AssetsCatalogAchievementsAndGameplayScene_AreProperlyWired()
         {
             var catalog = AssetDatabase.LoadAssetAtPath<AbilityCatalog>("Assets/_ScriptableObjects/Abilities/AbilityCatalog.asset");
@@ -671,7 +609,6 @@ namespace ProjectB.Tests.EditMode
                 }
 
                 Assert.IsNotNull(upgradeMgr);
-                Assert.GreaterOrEqual(upgradeMgr.synergies.Count, 8, "Expected 3 MVP + 5 Sprint 3 synergies");
 
                 CardCatalog cardCatalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
                 Assert.IsNotNull(cardCatalog, "Missing Resources/CardCatalog.asset");

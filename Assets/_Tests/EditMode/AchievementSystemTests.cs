@@ -217,10 +217,10 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(2, Progress("all_wave_events"));
             Assert.AreEqual(2, Progress("gold_goblin_5"), "Other events don't count as goblins");
 
-            manager.OnSynergyActivated("blade_storm", 1);
-            manager.OnSynergyActivated("blade_storm", 1);
+            manager.OnReactionTriggered("steam", 1);
+            manager.OnReactionTriggered("steam", 1);
             Assert.IsTrue(Completed("first_synergy"));
-            Assert.AreEqual(1, Progress("unique_synergies_6"));
+            Assert.AreEqual(1, Progress("unique_synergies_6"), "The same reaction counts once");
 
             // Set members survive a save round-trip.
             var storage = new InMemorySaveStorage();
@@ -292,12 +292,6 @@ namespace ProjectB.Tests.EditMode
 
                 bus.Publish(new BarrelExplodedEvent(Vector3.zero, 3f, 12));
                 Assert.IsTrue(Completed("barrel_strike"));
-
-                bus.Publish(new SynergyActivatedEvent("blade_storm", "Blade Storm"));
-                bus.Publish(new SynergyActivatedEvent("steam_blast", "Steam Blast"));
-                bus.Publish(new SynergyActivatedEvent("steam_blast", "Steam Blast"));
-                Assert.AreEqual(2, tracker.DistinctSynergiesThisRun);
-                Assert.AreEqual(2, Progress("synergies_in_run_3"));
 
                 bus.Publish(new UltimateActivatedEvent(HeroUltimateType.Shield));
                 Assert.AreEqual(1, Progress("ultimates_50"));

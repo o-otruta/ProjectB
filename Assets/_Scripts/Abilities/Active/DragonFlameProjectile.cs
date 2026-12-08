@@ -105,8 +105,7 @@ namespace ProjectB.Abilities
                 if (damageable is EnemyBase enemy)
                 {
                     int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position - moveDirection * 2f, isAoE: false);
-                    string attrSource = hitsDealt > 1 ? SynergyIds.DragonLord : sourceId;
-                    if (dealt > 0) runStatistics?.RecordDamage(attrSource, dealt);
+                    if (dealt > 0) runStatistics?.RecordDamage(sourceId, dealt);
                 }
                 else
                 {

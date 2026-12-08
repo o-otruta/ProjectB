@@ -34,7 +34,3 @@ MonoBehaviour:
   discSpeed: 15
   searchRadius: 9
   hitRadius: 0.55
-  miniDiscRicochets: 2
-  miniDiscDamageFactor: 0.5
-  miniDiscScale: 0.6
-  critSpeedBoost: 1.15

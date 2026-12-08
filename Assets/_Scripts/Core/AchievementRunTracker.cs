@@ -13,7 +13,7 @@ namespace ProjectB.Core
 {
     /// <summary>
     /// Run-scoped bridge from the gameplay event bus to <see cref="AchievementManager"/>.
-    /// Keeps per-run state (kills, rerolls, distinct synergies, boss enrage) and builds the
+    /// Keeps per-run state (kills, rerolls, distinct reactions, boss enrage) and builds the
     /// <see cref="AchievementRunContext"/> used by constrained "reach wave" achievements.
     /// Zero allocations per event: all buffers are created once per run.
     /// </summary>
@@ -29,7 +29,7 @@ namespace ProjectB.Core
         private readonly HeroHealth heroHealth;
         private readonly RunRulesConfig runRulesConfig;
 
-        private readonly HashSet<string> synergiesThisRun = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> reactionsThisRun = new HashSet<string>(StringComparer.Ordinal);
         private bool started;
         private int killsThisRun;
         private bool usedReroll;
@@ -37,7 +37,7 @@ namespace ProjectB.Core
 
         public int KillsThisRun => killsThisRun;
         public bool UsedReroll => usedReroll;
-        public int DistinctSynergiesThisRun => synergiesThisRun.Count;
+        public int DistinctReactionsThisRun => reactionsThisRun.Count;
 
         [Inject]
         public AchievementRunTracker(
@@ -71,7 +71,6 @@ namespace ProjectB.Core
             eventBus.Subscribe<BarrelExplodedEvent>(OnBarrelExploded);
             eventBus.Subscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
             eventBus.Subscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnet);
-            eventBus.Subscribe<SynergyActivatedEvent>(OnSynergyActivated);
             eventBus.Subscribe<UltimateActivatedEvent>(OnUltimateActivated);
             eventBus.Subscribe<WaveEventEndedEvent>(OnWaveEventEnded);
             eventBus.Subscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
@@ -92,7 +91,6 @@ namespace ProjectB.Core
             eventBus.Unsubscribe<BarrelExplodedEvent>(OnBarrelExploded);
             eventBus.Unsubscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
             eventBus.Unsubscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnet);
-            eventBus.Unsubscribe<SynergyActivatedEvent>(OnSynergyActivated);
             eventBus.Unsubscribe<UltimateActivatedEvent>(OnUltimateActivated);
             eventBus.Unsubscribe<WaveEventEndedEvent>(OnWaveEventEnded);
             eventBus.Unsubscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
@@ -169,13 +167,6 @@ namespace ProjectB.Core
         private void OnVacuumMagnet(VacuumMagnetCollectedEvent evt)
         {
             achievementManager.OnVacuumMagnetCollected(evt.XpMagnetized);
-        }
-
-        private void OnSynergyActivated(SynergyActivatedEvent evt)
-        {
-            if (string.IsNullOrEmpty(evt.SynergyId)) return;
-            synergiesThisRun.Add(evt.SynergyId);
-            achievementManager.OnSynergyActivated(evt.SynergyId, synergiesThisRun.Count);
         }
 
         private void OnUltimateActivated(UltimateActivatedEvent evt)

@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Enemies;
@@ -8,7 +7,6 @@ namespace ProjectB.Abilities
 {
     /// <summary>
     /// Shadow Decoy (Epic): deploys a holographic decoy that taunts nearby enemies and explodes after 3.5s.
-    /// Synergy "Phantom Legion" (+ Mini Dragon): the detonation releases a ring of 8 dragon fireballs.
     /// </summary>
     public class ShadowDecoyAbility : ActiveAbility
     {
@@ -23,7 +21,6 @@ namespace ProjectB.Abilities
         private readonly Collider[] hitBuffer = new Collider[128];
         private readonly ShadowDecoyEntity[] decoys = new ShadowDecoyEntity[MAX_DECOYS];
         private Transform decoyRoot;
-        private IObjectPool<GravityShardProjectile> fireballPool;
 
         private float currentDamage;
         private float currentCooldown;
@@ -32,7 +29,6 @@ namespace ProjectB.Abilities
         private float currentExplosionRadius;
 
         public float TauntPulseInterval => DecoyData != null ? DecoyData.tauntPulseInterval : 0.4f;
-        public int PhantomVolleys { get; private set; }
         public int LastTauntedCount { get; private set; }
 
         public int ActiveDecoyCount
@@ -71,42 +67,6 @@ namespace ProjectB.Abilities
                 entity.ForceDeactivate();
                 decoys[i] = entity;
             }
-
-            fireballPool = new ObjectPool<GravityShardProjectile>(
-                CreateFireball,
-                p => { if (p != null) p.gameObject.SetActive(true); },
-                p => { if (p != null) p.gameObject.SetActive(false); },
-                p =>
-                {
-                    if (p == null) return;
-                    if (Application.isPlaying) Destroy(p.gameObject);
-                    else DestroyImmediate(p.gameObject);
-                },
-                collectionCheck: false,
-                defaultCapacity: 8,
-                maxSize: 48);
-        }
-
-        private GravityShardProjectile CreateFireball()
-        {
-            var d = DecoyData;
-            GameObject go = d != null && d.phantomFireballPrefab != null
-                ? Instantiate(d.phantomFireballPrefab, decoyRoot)
-                : new GameObject("PhantomFireball");
-            go.name = "PhantomFireball";
-            go.transform.SetParent(decoyRoot, false);
-            var p = go.GetComponent<GravityShardProjectile>();
-            if (p == null) p = go.AddComponent<GravityShardProjectile>();
-            return p;
-        }
-
-        public override void PrewarmPools(int count = 0)
-        {
-            if (fireballPool == null) return;
-            int n = count > 0 ? count : 8;
-            var temp = new GravityShardProjectile[n];
-            for (int i = 0; i < n; i++) temp[i] = fireballPool.Get();
-            for (int i = 0; i < n; i++) if (temp[i] != null) fireballPool.Release(temp[i]);
         }
 
         public override void ApplyModifier(ModifierType type, float value)
@@ -193,7 +153,7 @@ namespace ProjectB.Abilities
             return taunted;
         }
 
-        /// <summary>Explosion + optional Phantom Legion fireball ring. Called by the decoy.</summary>
+        /// <summary>Decoy explosion. Called by the decoy.</summary>
         public int HandleDecoyDetonated(ShadowDecoyEntity decoy, Vector3 position)
         {
             var d = DecoyData;
@@ -212,42 +172,11 @@ namespace ProjectB.Abilities
             }
 
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.DecoyDetonate, position, radius));
-
-            if (HasSynergy(SynergyIds.PhantomLegion))
-            {
-                ReleasePhantomLegion(position);
-            }
-
             return hits;
-        }
-
-        /// <summary>Phantom Legion: ring of dragon fireballs flying outward. Returns fireballs launched.</summary>
-        public int ReleasePhantomLegion(Vector3 position)
-        {
-            var d = DecoyData;
-            if (d == null || fireballPool == null) return 0;
-
-            int count = Mathf.Max(1, d.phantomFireballCount);
-            float damage = GetScaledDamage(currentDamage * d.phantomFireballDamageFactor);
-            Vector3 start = position + Vector3.up * 0.6f;
-            for (int i = 0; i < count; i++)
-            {
-                float angle = i * (Mathf.PI * 2f / count);
-                Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                GravityShardProjectile fb = fireballPool.Get();
-                if (fb == null) continue;
-                fb.Initialize(start, dir, damage, d.targetLayer, runtimeStats, runStatistics, fireballPool);
-                fb.Configure(SynergyIds.PhantomLegion, d.phantomFireballSpeed, d.phantomFireballLifetime, ScaleArea(d.phantomFireballRadius), spin: false);
-            }
-
-            PhantomVolleys++;
-            eventBus?.Publish(new SynergyReactionVfxEvent(SynergyReactionVfxType.PhantomLegion, position, 2.5f));
-            return count;
         }
 
         private void OnDestroy()
         {
-            fireballPool?.Clear();
             if (decoyRoot != null)
             {
                 if (Application.isPlaying) Destroy(decoyRoot.gameObject);

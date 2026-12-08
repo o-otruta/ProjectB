@@ -1,7 +1,6 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -17,63 +16,50 @@ namespace ProjectB.UI
     public enum AbilityCollectionFilter
     {
         Active = 0,
-        Passive = 1,
-        Synergies = 2
+        Passive = 1
     }
 
     /// <summary>
-    /// Abilities collection (Sprint 13.2): chip header (<c>16/27</c>, <c>Synergies 12</c>, <c>Slots 3/6 · 3/6</c>),
-    /// segmented filter Active / Passive / Synergies, rarity-framed cards, synergy chips "icon + icon → name"
-    /// and locked entries as a silhouette with a lock and the unlocking condition.
+    /// Abilities collection (Sprint 13.2): chip header (<c>16/27</c>, <c>Slots 3/6 · 3/6</c>), segmented filter
+    /// Active / Passive, rarity-framed cards and locked entries as a silhouette with a lock and the unlocking condition.
     /// </summary>
     public class AbilitiesScreenUI : MonoBehaviour
     {
-        private const int CATEGORY_COUNT = 3;
+        private const int CATEGORY_COUNT = 2;
         private const int INITIAL_BATCH_SIZE = 8;
         private const int BATCH_PER_FRAME = 6;
 
         [SerializeField] private AbilityCatalog abilityCatalog;
-        [SerializeField] private SynergyCatalog synergyCatalog;
         [SerializeField] private Transform contentContainer;
         [SerializeField] private AbilityCollectionItemUI itemPrefab;
         [SerializeField] private TextMeshProUGUI headerText;
 
         [Header("Sprint 13: chips & filter")]
         [SerializeField] private TMP_Text collectedChipText;
-        [SerializeField] private TMP_Text synergiesChipText;
         [SerializeField] private TMP_Text slotsChipText;
-        [SerializeField] private Button[] filterButtons = new Button[3];
-        [SerializeField] private Image[] filterBackgrounds = new Image[3];
-        [SerializeField] private TMP_Text[] filterLabels = new TMP_Text[3];
+        [SerializeField] private Button[] filterButtons = new Button[CATEGORY_COUNT];
+        [SerializeField] private Image[] filterBackgrounds = new Image[CATEGORY_COUNT];
+        [SerializeField] private TMP_Text[] filterLabels = new TMP_Text[CATEGORY_COUNT];
         [SerializeField] private ScrollRect scrollRect;
 
         private SaveManager saveManager;
         private AchievementManager achievementManager;
         private AbilitySlotService abilitySlotService;
-        private ISynergyUnlockProvider synergyUnlockProvider;
-        private MainMenuUI mainMenu;
-        private Action<string> cachedSynergyClickHandler;
 
         private readonly PanelCanvasVisibility panelVisibility = new PanelCanvasVisibility();
         private readonly List<AbilityCollectionItemUI>[] categoryItems =
         {
             new List<AbilityCollectionItemUI>(20),
-            new List<AbilityCollectionItemUI>(12),
-            new List<AbilityCollectionItemUI>(16)
+            new List<AbilityCollectionItemUI>(12)
         };
-        private readonly bool[] categoryDirty = { true, true, true };
-        private readonly List<AbilityCollectionItemUI.SynergyChip> chipsBuffer = new List<AbilityCollectionItemUI.SynergyChip>(4);
+        private readonly bool[] categoryDirty = { true, true };
+        private readonly List<AbilityCollectionItemUI.PairChip> chipsBuffer = new List<AbilityCollectionItemUI.PairChip>(6);
 
         private readonly List<AbilityData> activeAbilities = new List<AbilityData>(20);
         private readonly List<AbilityData> passiveAbilities = new List<AbilityData>(12);
-        private readonly List<SynergyData> allSynergies = new List<SynergyData>(16);
-        private readonly Dictionary<string, AbilityData> abilitiesById = new Dictionary<string, AbilityData>(32, StringComparer.Ordinal);
-        private readonly Dictionary<string, List<SynergyData>> synergiesByAbilityId = new Dictionary<string, List<SynergyData>>(32, StringComparer.Ordinal);
         private readonly Dictionary<string, AchievementData> unlockAchievementByAbilityId = new Dictionary<string, AchievementData>(16, StringComparer.Ordinal);
 
         private AbilityCatalog indexedAbilityCatalog;
-        private SynergyCatalog indexedSynergyCatalog;
-        private SynergyCatalog resolvedSynergies;
         private AchievementManager indexedAchievementManager;
         private bool catalogIndexesBuilt;
         private bool unlockIndexBuilt;
@@ -86,12 +72,10 @@ namespace ProjectB.UI
         private int lastAppliedFilter = -1;
         private int unlockedActiveCount;
         private int unlockedPassiveCount;
-        private int unlockedSynergyCount;
 
         private SaveManager subscribedSaveManager;
         private AbilitySlotService subscribedSlotService;
         private AchievementManager subscribedAchievementManager;
-        private TalentTreeManager subscribedTalentTree;
         private LocalizationService subscribedLocalization;
         private Action cachedDataInvalidated;
 
@@ -112,16 +96,12 @@ namespace ProjectB.UI
         public void Construct(
             SaveManager saveManager,
             AchievementManager achievementManager = null,
-            AbilitySlotService abilitySlotService = null,
-            ISynergyUnlockProvider synergyUnlockProvider = null,
-            MainMenuUI mainMenu = null)
+            AbilitySlotService abilitySlotService = null)
         {
             bool achChanged = !ReferenceEquals(this.achievementManager, achievementManager);
             this.saveManager = saveManager;
             this.achievementManager = achievementManager;
             this.abilitySlotService = abilitySlotService;
-            this.synergyUnlockProvider = synergyUnlockProvider;
-            this.mainMenu = mainMenu;
 
             if (achChanged)
             {
@@ -187,7 +167,7 @@ namespace ProjectB.UI
         {
             if (listenersAdded || filterButtons == null) return;
             listenersAdded = true;
-            for (int i = 0; i < filterButtons.Length; i++)
+            for (int i = 0; i < filterButtons.Length && i < CATEGORY_COUNT; i++)
             {
                 if (filterButtons[i] == null) continue;
                 var f = (AbilityCollectionFilter)i;
@@ -202,7 +182,6 @@ namespace ProjectB.UI
                 && ReferenceEquals(subscribedSaveManager, saveManager)
                 && ReferenceEquals(subscribedSlotService, abilitySlotService)
                 && ReferenceEquals(subscribedAchievementManager, achievementManager)
-                && ReferenceEquals(subscribedTalentTree, synergyUnlockProvider as TalentTreeManager)
                 && ReferenceEquals(subscribedLocalization, LocalizationService.Current))
             {
                 return;
@@ -219,9 +198,6 @@ namespace ProjectB.UI
             subscribedAchievementManager = achievementManager;
             if (subscribedAchievementManager != null) subscribedAchievementManager.OnAchievementUnlocked += HandleAchievementUnlocked;
 
-            subscribedTalentTree = synergyUnlockProvider as TalentTreeManager;
-            if (subscribedTalentTree != null) subscribedTalentTree.OnTreeChanged += cachedDataInvalidated;
-
             subscribedLocalization = LocalizationService.Current;
             if (subscribedLocalization != null) subscribedLocalization.LanguageChanged += cachedDataInvalidated;
 
@@ -235,13 +211,11 @@ namespace ProjectB.UI
             if (subscribedSaveManager != null) subscribedSaveManager.OnDataChanged -= cachedDataInvalidated;
             if (subscribedSlotService != null) subscribedSlotService.OnSlotCapacityChanged -= cachedDataInvalidated;
             if (subscribedAchievementManager != null) subscribedAchievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
-            if (subscribedTalentTree != null) subscribedTalentTree.OnTreeChanged -= cachedDataInvalidated;
             if (subscribedLocalization != null) subscribedLocalization.LanguageChanged -= cachedDataInvalidated;
 
             subscribedSaveManager = null;
             subscribedSlotService = null;
             subscribedAchievementManager = null;
-            subscribedTalentTree = null;
             subscribedLocalization = null;
             eventsSubscribed = false;
         }
@@ -293,7 +267,7 @@ namespace ProjectB.UI
         {
             if (abilityCatalog == null || itemPrefab == null || contentContainer == null) return;
 
-            if (!catalogIndexesBuilt || !ReferenceEquals(indexedAbilityCatalog, abilityCatalog) || !ReferenceEquals(indexedSynergyCatalog, synergyCatalog))
+            if (!catalogIndexesBuilt || !ReferenceEquals(indexedAbilityCatalog, abilityCatalog))
             {
                 MarkAllDirty();
             }
@@ -330,19 +304,11 @@ namespace ProjectB.UI
 
         private void EnsureIndexes()
         {
-            if (!catalogIndexesBuilt || !ReferenceEquals(indexedAbilityCatalog, abilityCatalog) || !ReferenceEquals(indexedSynergyCatalog, synergyCatalog))
+            if (!catalogIndexesBuilt || !ReferenceEquals(indexedAbilityCatalog, abilityCatalog))
             {
                 indexedAbilityCatalog = abilityCatalog;
-                indexedSynergyCatalog = synergyCatalog;
-                resolvedSynergies = synergyCatalog != null
-                    ? synergyCatalog
-                    : Resources.Load<SynergyCatalog>("SynergyCatalog");
-
                 activeAbilities.Clear();
                 passiveAbilities.Clear();
-                allSynergies.Clear();
-                abilitiesById.Clear();
-                synergiesByAbilityId.Clear();
 
                 if (abilityCatalog != null && abilityCatalog.abilities != null)
                 {
@@ -354,38 +320,6 @@ namespace ProjectB.UI
 
                         if (data.type == AbilityType.Passive) passiveAbilities.Add(data);
                         else activeAbilities.Add(data);
-
-                        if (!string.IsNullOrEmpty(data.id) && !abilitiesById.ContainsKey(data.id))
-                        {
-                            abilitiesById.Add(data.id, data);
-                        }
-                    }
-                }
-
-                if (resolvedSynergies != null && resolvedSynergies.synergies != null)
-                {
-                    for (int i = 0; i < resolvedSynergies.synergies.Count; i++)
-                    {
-                        SynergyData syn = resolvedSynergies.synergies[i];
-                        if (syn == null) continue;
-
-                        allSynergies.Add(syn);
-                        if (syn.requiredAbilityIds == null) continue;
-
-                        for (int r = 0; r < syn.requiredAbilityIds.Count; r++)
-                        {
-                            string reqId = syn.requiredAbilityIds[r];
-                            if (string.IsNullOrEmpty(reqId)) continue;
-                            if (!synergiesByAbilityId.TryGetValue(reqId, out List<SynergyData> list))
-                            {
-                                list = new List<SynergyData>(2);
-                                synergiesByAbilityId.Add(reqId, list);
-                            }
-                            if (!list.Contains(syn))
-                            {
-                                list.Add(syn);
-                            }
-                        }
                     }
                 }
 
@@ -429,26 +363,13 @@ namespace ProjectB.UI
             int unlockedCount = unlockedActive + unlockedPassive;
             int totalCount = activeAbilities.Count + passiveAbilities.Count;
 
-            int synergyCount = allSynergies.Count;
-            int unlockedSynergies = 0;
-            for (int i = 0; i < synergyCount; i++)
-            {
-                SynergyData syn = allSynergies[i];
-                if (synergyUnlockProvider == null || synergyUnlockProvider.IsSynergyUnlocked(syn.id))
-                {
-                    unlockedSynergies++;
-                }
-            }
-
             unlockedActiveCount = unlockedActive;
             unlockedPassiveCount = unlockedPassive;
-            unlockedSynergyCount = unlockedSynergies;
 
             int act = abilitySlotService != null ? abilitySlotService.MaxActiveSlots : AbilitySlotService.BASE_ACTIVE_SLOTS;
             int pas = abilitySlotService != null ? abilitySlotService.MaxPassiveSlots : AbilitySlotService.BASE_PASSIVE_SLOTS;
 
             if (collectedChipText != null) SetTextIfChanged(collectedChipText, $"{unlockedCount}/{totalCount}");
-            if (synergiesChipText != null) SetTextIfChanged(synergiesChipText, Loc.Format("ui.abilities.synergies_chip", unlockedSynergies, synergyCount));
             if (slotsChipText != null)
             {
                 SetTextIfChanged(slotsChipText, Loc.Format("ui.abilities.slots_chip", $"{act}/{AbilitySlotService.MAX_ACTIVE_SLOTS}", $"{pas}/{AbilitySlotService.MAX_PASSIVE_SLOTS}"));
@@ -458,9 +379,7 @@ namespace ProjectB.UI
             {
                 string title = collectedChipText != null
                     ? Loc.Get("ui.abilities.title", "ABILITIES")
-                    : (synergyCount > 0
-                        ? $"Abilities ({unlockedCount}/{totalCount})  •  {synergyCount} Synergies  •  Slots {act}/{AbilitySlotService.MAX_ACTIVE_SLOTS}A {pas}/{AbilitySlotService.MAX_PASSIVE_SLOTS}P"
-                        : $"Abilities ({unlockedCount}/{totalCount})  •  Slots {act}/{AbilitySlotService.MAX_ACTIVE_SLOTS}A {pas}/{AbilitySlotService.MAX_PASSIVE_SLOTS}P");
+                    : $"Abilities ({unlockedCount}/{totalCount})  •  Slots {act}/{AbilitySlotService.MAX_ACTIVE_SLOTS}A {pas}/{AbilitySlotService.MAX_PASSIVE_SLOTS}P";
                 SetTextIfChanged(headerText, title);
             }
 
@@ -604,7 +523,6 @@ namespace ProjectB.UI
             return targetFilter switch
             {
                 AbilityCollectionFilter.Passive => passiveAbilities.Count,
-                AbilityCollectionFilter.Synergies => allSynergies.Count,
                 _ => activeAbilities.Count
             };
         }
@@ -613,44 +531,25 @@ namespace ProjectB.UI
         {
             int index = pool.Count;
             var item = Instantiate(itemPrefab, contentContainer);
-            cachedSynergyClickHandler ??= HandleSynergyClicked;
-            item.SetSynergyClickHandler(cachedSynergyClickHandler);
             BindItem(targetFilter, index, item);
             pool.Add(item);
         }
 
         private void BindItem(AbilityCollectionFilter targetFilter, int index, AbilityCollectionItemUI item)
         {
-            if (targetFilter == AbilityCollectionFilter.Synergies)
-            {
-                SynergyData syn = allSynergies[index];
-                bool synUnlocked = synergyUnlockProvider == null || synergyUnlockProvider.IsSynergyUnlocked(syn.id);
-                string pairLabel = item.SupportsSynergyChips ? null : FormatSynergyPairLabel(syn);
-                item.SetupSynergy(syn, pairLabel, synUnlocked);
-                if (item.SupportsSynergyChips)
-                {
-                    chipsBuffer.Clear();
-                    chipsBuffer.Add(BuildPairChip(syn, synUnlocked));
-                    item.SetSynergyChips(chipsBuffer);
-                }
-                return;
-            }
-
             AbilityData data = targetFilter == AbilityCollectionFilter.Passive
                 ? passiveAbilities[index]
                 : activeAbilities[index];
 
             bool isUnlocked = IsAbilityUnlocked(data);
             string requirementText = isUnlocked ? string.Empty : FindUnlockRequirement(data.id);
-            string synergyHint = item.SupportsSynergyChips ? null : BuildAbilitySynergyHint(data.id);
 
-            item.Setup(data, isUnlocked, requirementText, synergyHint);
+            item.Setup(data, isUnlocked, requirementText);
 
-            if (item.SupportsSynergyChips)
+            if (item.SupportsChips)
             {
                 chipsBuffer.Clear();
-                CollectSynergyChips(data.id, chipsBuffer);
-                item.SetSynergyChips(chipsBuffer);
+                item.SetChips(chipsBuffer);
             }
         }
 
@@ -659,7 +558,7 @@ namespace ProjectB.UI
             if (filterButtons == null || filterButtons.Length == 0 || filterButtons[0] == null) return;
 
             UiTheme theme = UiTheme.Current;
-            for (int i = 0; filterBackgrounds != null && i < filterBackgrounds.Length; i++)
+            for (int i = 0; filterBackgrounds != null && i < filterBackgrounds.Length && i < CATEGORY_COUNT; i++)
             {
                 bool selected = i == (int)filter;
                 if (filterBackgrounds[i] != null)
@@ -678,7 +577,6 @@ namespace ProjectB.UI
                         string chipText = i switch
                         {
                             (int)AbilityCollectionFilter.Passive => $"{Loc.Get("ui.abilities.passive", "Passive")}  {unlockedPassiveCount}/{passiveAbilities.Count}",
-                            (int)AbilityCollectionFilter.Synergies => $"{Loc.Get("ui.abilities.synergies", "Synergies")}  {unlockedSynergyCount}/{allSynergies.Count}",
                             _ => $"{Loc.Get("ui.abilities.active", "Active")}  {unlockedActiveCount}/{activeAbilities.Count}"
                         };
                         SetTextIfChanged(filterLabels[i], chipText);
@@ -690,108 +588,6 @@ namespace ProjectB.UI
             {
                 LayoutRebuilder.MarkLayoutForRebuild(filterParent);
             }
-        }
-
-        private void CollectSynergyChips(string abilityId, List<AbilityCollectionItemUI.SynergyChip> chips)
-        {
-            if (string.IsNullOrEmpty(abilityId) || !synergiesByAbilityId.TryGetValue(abilityId, out List<SynergyData> list)) return;
-
-            Sprite selfIcon = FindAbilityIcon(abilityId);
-            for (int i = 0; i < list.Count; i++)
-            {
-                SynergyData syn = list[i];
-                if (syn == null || syn.requiredAbilityIds == null) continue;
-
-                string partnerId = null;
-                for (int r = 0; r < syn.requiredAbilityIds.Count; r++)
-                {
-                    if (syn.requiredAbilityIds[r] != abilityId)
-                    {
-                        partnerId = syn.requiredAbilityIds[r];
-                        break;
-                    }
-                }
-
-                bool unlocked = synergyUnlockProvider == null || synergyUnlockProvider.IsSynergyUnlocked(syn.id);
-                chips.Add(new AbilityCollectionItemUI.SynergyChip
-                {
-                    leftIcon = selfIcon,
-                    rightIcon = FindAbilityIcon(partnerId),
-                    name = Loc.Name(syn),
-                    unlocked = unlocked,
-                    synergyId = syn.id
-                });
-            }
-        }
-
-        private AbilityCollectionItemUI.SynergyChip BuildPairChip(SynergyData syn, bool unlocked)
-        {
-            string a = syn.requiredAbilityIds != null && syn.requiredAbilityIds.Count > 0 ? syn.requiredAbilityIds[0] : null;
-            string b = syn.requiredAbilityIds != null && syn.requiredAbilityIds.Count > 1 ? syn.requiredAbilityIds[1] : null;
-            return new AbilityCollectionItemUI.SynergyChip
-            {
-                leftIcon = FindAbilityIcon(a),
-                rightIcon = FindAbilityIcon(b),
-                name = Loc.Name(syn),
-                unlocked = unlocked,
-                synergyId = syn.id
-            };
-        }
-
-        private void HandleSynergyClicked(string synergyId)
-        {
-            if (mainMenu == null || string.IsNullOrEmpty(synergyId)) return;
-            UiAudio.Click();
-            TalentNodeData node = (synergyUnlockProvider as TalentTreeManager)?.FindSynergyNode(synergyId);
-            mainMenu.OpenConstellationNode(node != null ? node.id : null);
-        }
-
-        private Sprite FindAbilityIcon(string abilityId)
-        {
-            if (string.IsNullOrEmpty(abilityId)) return null;
-            return abilitiesById.TryGetValue(abilityId, out AbilityData ab) && ab != null ? ab.icon : null;
-        }
-
-        private string BuildAbilitySynergyHint(string abilityId)
-        {
-            if (string.IsNullOrEmpty(abilityId) || !synergiesByAbilityId.TryGetValue(abilityId, out List<SynergyData> list)) return string.Empty;
-
-            StringBuilder sb = null;
-            for (int i = 0; i < list.Count; i++)
-            {
-                SynergyData syn = list[i];
-                if (syn == null || syn.requiredAbilityIds == null) continue;
-
-                string partnerNames = string.Empty;
-                for (int r = 0; r < syn.requiredAbilityIds.Count; r++)
-                {
-                    string reqId = syn.requiredAbilityIds[r];
-                    if (reqId == abilityId) continue;
-
-                    string partnerName = RewardDisplayFormatter.ResolveAbilityName(reqId, abilityCatalog);
-                    partnerNames = string.IsNullOrEmpty(partnerNames) ? partnerName : $"{partnerNames} + {partnerName}";
-                }
-
-                if (sb == null) sb = new StringBuilder(Loc.Get("ui.abilities.synergy_prefix", "Synergy: "));
-                else sb.Append("; ");
-
-                sb.Append('+').Append(partnerNames).Append(" -> ").Append(Loc.Name(syn));
-            }
-
-            return sb != null ? sb.ToString() : string.Empty;
-        }
-
-        private string FormatSynergyPairLabel(SynergyData syn)
-        {
-            if (syn == null || syn.requiredAbilityIds == null || syn.requiredAbilityIds.Count == 0) return string.Empty;
-
-            var sb = new StringBuilder();
-            for (int i = 0; i < syn.requiredAbilityIds.Count; i++)
-            {
-                if (i > 0) sb.Append(" + ");
-                sb.Append(RewardDisplayFormatter.ResolveAbilityName(syn.requiredAbilityIds[i], abilityCatalog));
-            }
-            return sb.ToString();
         }
 
         private bool IsAbilityUnlocked(AbilityData data)

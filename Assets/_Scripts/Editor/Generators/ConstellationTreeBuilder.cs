@@ -2,14 +2,13 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEngine;
-using ProjectB.Abilities;
 using ProjectB.Data;
-using ProjectB.LevelUp;
 
 namespace ProjectB.Editor
 {
     /// <summary>
     /// Sprint 21.6: builds the Constellation star map (Upgrades merged in) from the tables below.
+    /// 21.7: the Synergies branch is gone — 35 stars in four branches, key stars cost 180 Shards in total.
     /// Idempotent: re-running with unchanged tables leaves every asset untouched.
     /// Coordinates are mockup units (Origin at 0,0, Y down) and are converted to canvas units (Y up) × <see cref="LAYOUT_SCALE"/>.
     /// </summary>
@@ -26,7 +25,6 @@ namespace ProjectB.Editor
         public const IconStyle ICON_STYLE = IconStyle.Pixel;
 
         public static string ActiveIconsFolder => ICON_STYLE == IconStyle.Pixel ? ProjectB.EditorScripts.UiKit.ConstellationPixelIcons.OUTPUT_FOLDER : ICONS_FOLDER;
-        public const string ABILITY_CATALOG = "Assets/_ScriptableObjects/Abilities/AbilityCatalog.asset";
         public const float LAYOUT_SCALE = 2.2f;
         public const float CANVAS_SIZE = 3000f;
 
@@ -45,7 +43,6 @@ namespace ProjectB.Editor
             public float coinMult = 1f;
             public int shards;
             public TalentEffectType effect;
-            public string synergyId;
         }
 
         private static StarSpec L(string id, TalentBranch br, float x, float y, string[] parents, string name, string icon,
@@ -64,18 +61,11 @@ namespace ProjectB.Editor
                 englishName = name, icon = icon, maxLevel = 1, perLevel = value, shards = shards, effect = effect
             };
 
-        private static StarSpec S(string id, float x, float y, string[] parents, string synergyId, string name, int shards)
-            => new StarSpec
-            {
-                id = id, type = TalentNodeType.Synergy, branch = TalentBranch.Synergies, mockupPosition = new Vector2(x, y),
-                parents = parents, englishName = name, icon = "link", maxLevel = 1, shards = shards, synergyId = synergyId
-            };
-
         private static string[] P(params string[] ids) => ids;
 
         public const string ORIGIN_ID = "origin";
 
-        /// <summary>Full star table (brief 21.6, approved 07.12.2026). Origin is added separately.</summary>
+        /// <summary>Full star table (brief 21.6, approved 07.12.2026; synergy stars removed in 21.7). Origin is added separately.</summary>
         public static readonly StarSpec[] Stars =
         {
             // --- Attack ---
@@ -120,19 +110,6 @@ namespace ProjectB.Editor
             K("abl_passive_3", TalentBranch.Abilities, 190, -490, P("abl_cap_20", "abl_banish"), "Passive Slot +1", "slot", 20, TalentEffectType.BonusPassiveSlots, 1),
             K("abl_cap_50", TalentBranch.Abilities, 135, -575, P("abl_active_3", "abl_passive_3"), "Max Level 50", "cap", 40, TalentEffectType.AbilityMaxLevel, 50),
 
-            // --- Synergies ---
-            S("syn_blade_storm", 5, 120, P(ORIGIN_ID), "blade_storm", "Blade Storm", 6),
-            S("syn_aegis_phalanx", 95, 145, P(ORIGIN_ID), "aegis_phalanx", "Aegis Phalanx", 6),
-            S("syn_steam_blast", 15, 210, P("syn_blade_storm", "syn_aegis_phalanx"), "steam_blast", "Steam Blast", 6),
-            S("syn_thunder_storm", 115, 235, P("syn_blade_storm", "syn_aegis_phalanx"), "thunder_storm", "Thunder Storm", 6),
-            S("syn_toxic_inferno", 40, 300, P("syn_steam_blast", "syn_thunder_storm"), "toxic_inferno", "Toxic Inferno", 8),
-            S("syn_ricochet_barrage", 155, 320, P("syn_steam_blast", "syn_thunder_storm"), "ricochet_barrage", "Ricochet Barrage", 8),
-            S("syn_shatter_nova", 80, 385, P("syn_toxic_inferno", "syn_ricochet_barrage"), "shatter_nova", "Shatter Nova", 8),
-            S("syn_overcharged_grid", 200, 400, P("syn_toxic_inferno", "syn_ricochet_barrage"), "overcharged_grid", "Overcharged Grid", 8),
-            S("syn_dragon_lord", 130, 470, P("syn_shatter_nova", "syn_overcharged_grid"), "dragon_lord", "Dragon Lord", 10),
-            S("syn_phantom_legion", 250, 480, P("syn_shatter_nova", "syn_overcharged_grid"), "phantom_legion", "Phantom Legion", 10),
-            S("syn_cataclysm_vortex", 190, 555, P("syn_dragon_lord", "syn_phantom_legion"), "cataclysm_vortex", "Cataclysm Vortex", 10),
-            S("syn_solar_eclipse", 310, 545, P("syn_dragon_lord", "syn_phantom_legion"), "solar_eclipse", "Solar Eclipse", 10),
         };
 
         /// <summary>Branch label centres in mockup units (Y down).</summary>
@@ -142,7 +119,6 @@ namespace ProjectB.Editor
             (TalentBranch.Defense, new Vector2(-400, 175)),
             (TalentBranch.Loot, new Vector2(360, -60)),
             (TalentBranch.Abilities, new Vector2(-130, -420)),
-            (TalentBranch.Synergies, new Vector2(-90, 430)),
         };
 
         public static Vector2 ToCanvas(Vector2 mockup) => new Vector2(mockup.x, -mockup.y) * LAYOUT_SCALE;
@@ -159,9 +135,6 @@ namespace ProjectB.Editor
             EnsureFolder(TALENTS_FOLDER);
             if (ICON_STYLE == IconStyle.Pixel) ProjectB.EditorScripts.UiKit.ConstellationPixelIcons.Generate();
             int changed = EnsureIconImportSettings();
-
-            SynergyCatalog synergies = Resources.Load<SynergyCatalog>("SynergyCatalog");
-            AbilityCatalog abilities = AssetDatabase.LoadAssetAtPath<AbilityCatalog>(ABILITY_CATALOG);
 
             var keep = new HashSet<string>();
             var nodes = new List<TalentNodeData>();
@@ -185,14 +158,13 @@ namespace ProjectB.Editor
                 n.coinCostMultiplier = 1f;
                 n.shardCost = 0;
                 n.effects.Clear();
-                n.synergyId = string.Empty;
             });
             nodes.Add(origin);
 
             foreach (StarSpec spec in Stars)
             {
                 StarSpec s = spec;
-                nodes.Add(LoadOrCreate(s.id, keep, ref changed, n => Apply(n, s, synergies, abilities)));
+                nodes.Add(LoadOrCreate(s.id, keep, ref changed, n => Apply(n, s)));
             }
 
             removed = RemoveStaleAssets(keep);
@@ -223,7 +195,7 @@ namespace ProjectB.Editor
             return changed;
         }
 
-        private static void Apply(TalentNodeData n, StarSpec s, SynergyCatalog synergies, AbilityCatalog abilities)
+        private static void Apply(TalentNodeData n, StarSpec s)
         {
             n.id = s.id;
             n.displayName = s.englishName;
@@ -238,58 +210,21 @@ namespace ProjectB.Editor
             n.descriptionArgKeys.Clear();
             n.valueKey = string.Empty;
             n.effects.Clear();
-
-            if (s.type == TalentNodeType.Synergy)
+            n.nameKey = $"talent.{s.id}.name";
+            n.descriptionKey = $"talent.{s.id}.desc";
+            n.effects.Add(new TalentEffect(s.effect, s.perLevel));
+            if (s.type == TalentNodeType.Leveled)
             {
-                SynergyData syn = synergies != null ? synergies.GetById(s.synergyId) : null;
-                n.nameKey = syn != null && !string.IsNullOrEmpty(syn.nameKey) ? syn.nameKey : $"talent.{s.id}.name";
-                n.descriptionKey = "talent.synergy.desc";
-                if (syn != null && syn.requiredAbilityIds != null)
-                {
-                    for (int i = 0; i < syn.requiredAbilityIds.Count; i++)
-                    {
-                        n.descriptionArgKeys.Add(FindAbilityNameKey(abilities, syn.requiredAbilityIds[i]));
-                    }
-                }
-                n.coinBaseCost = 0;
-                n.coinCostMultiplier = 1f;
-                n.shardCost = s.shards;
-                n.synergyId = s.synergyId;
+                n.coinBaseCost = s.coinBase;
+                n.coinCostMultiplier = s.coinMult;
+                n.shardCost = 0;
             }
             else
             {
-                n.nameKey = $"talent.{s.id}.name";
-                n.descriptionKey = $"talent.{s.id}.desc";
-                n.synergyId = string.Empty;
-                n.effects.Add(new TalentEffect(s.effect, s.perLevel));
-                if (s.type == TalentNodeType.Leveled)
-                {
-                    n.coinBaseCost = s.coinBase;
-                    n.coinCostMultiplier = s.coinMult;
-                    n.shardCost = 0;
-                }
-                else
-                {
-                    n.coinBaseCost = 0;
-                    n.coinCostMultiplier = 1f;
-                    n.shardCost = s.shards;
-                }
+                n.coinBaseCost = 0;
+                n.coinCostMultiplier = 1f;
+                n.shardCost = s.shards;
             }
-        }
-
-        private static string FindAbilityNameKey(AbilityCatalog catalog, string abilityId)
-        {
-            if (catalog != null && catalog.abilities != null)
-            {
-                foreach (AbilityData a in catalog.abilities)
-                {
-                    if (a != null && a.id == abilityId)
-                    {
-                        return !string.IsNullOrEmpty(a.nameKey) ? a.nameKey : a.abilityName;
-                    }
-                }
-            }
-            return abilityId;
         }
 
         private static TalentNodeData LoadOrCreate(string id, HashSet<string> keep, ref int changed, System.Action<TalentNodeData> apply)

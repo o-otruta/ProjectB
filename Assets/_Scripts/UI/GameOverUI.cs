@@ -55,7 +55,6 @@ namespace ProjectB.UI
         [SerializeField] private Transform damageBreakdownContainer;
         [SerializeField, Min(1)] private int maxBreakdownRows = 12;
         [SerializeField] private AbilityCatalog abilityCatalog;
-        [SerializeField] private SynergyCatalog synergyCatalog;
         [SerializeField] private HeroCatalog heroCatalog;
 
         [Header("Run Achievements Section")]
@@ -681,7 +680,6 @@ namespace ProjectB.UI
                 ? UiTheme.Current.bodyFont
                 : (statsText != null ? statsText.font : null);
             HeroData hero = selectedHeroService != null ? selectedHeroService.GetSelectedHero() : null;
-            SynergyCatalog synCat = synergyCatalog != null ? synergyCatalog : Resources.Load<SynergyCatalog>("SynergyCatalog");
 
             for (int i = 0; i < breakdownBuffer.Count; i++)
             {
@@ -690,7 +688,6 @@ namespace ProjectB.UI
                     entry.SourceId,
                     hero,
                     abilityCatalog,
-                    synCat,
                     out string displayName,
                     out Sprite icon,
                     out Color barColor);
@@ -717,7 +714,6 @@ namespace ProjectB.UI
             string sourceId,
             HeroData hero,
             AbilityCatalog abCatalog,
-            SynergyCatalog synCatalog,
             out string displayName,
             out Sprite icon,
             out Color barColor)
@@ -749,18 +745,6 @@ namespace ProjectB.UI
                 displayName = Loc.Get("ui.gameover.barrel", "Explosive Barrel");
                 barColor = UiTheme.Current.warning;
                 return;
-            }
-
-            if (synCatalog != null)
-            {
-                SynergyData syn = synCatalog.GetById(sourceId);
-                if (syn != null)
-                {
-                    displayName = Loc.Format("ui.gameover.synergy_suffix", Loc.Name(syn));
-                    icon = syn.icon;
-                    barColor = UiTheme.Current.shard;
-                    return;
-                }
             }
 
             if (abCatalog != null && abCatalog.abilities != null)

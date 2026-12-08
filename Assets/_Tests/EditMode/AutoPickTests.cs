@@ -99,29 +99,6 @@ namespace ProjectB.Tests.EditMode
             }
         }
 
-        [Test]
-        public void Policy_CompletesAnUnlockedPairButSkipsAdGatedSlots()
-        {
-            var hero = CreateComponent<HeroAbilities>();
-            Assert.IsTrue(hero.AddAbility(CreatePassive("owned")));
-            var partner = CreateData<AbilityCardData>();
-            partner.abilityData = CreatePassive("partner");
-            partner.rarity = CardRarity.Common;
-            var legendary = CreateData<StatUpgradeCardData>();
-            legendary.rarity = CardRarity.Legendary;
-            var synergy = CreateData<SynergyData>();
-            synergy.id = "pair";
-            synergy.requiredAbilityIds.AddRange(new[] { "owned", "partner" });
-            hero.SetAvailableSynergies(new[] { synergy });
-
-            var manager = CreateComponent<UpgradeManager>();
-            manager.Construct(null, null, null, hero, null, null);
-            var find = typeof(UpgradeManager).GetMethod("FindAutoPick", PrivateInstance);
-            var offer = new[] { legendary, (CardData)partner };
-            Assert.That(find.Invoke(manager, new object[] { offer, 2 }), Is.EqualTo(1));
-            Assert.That(find.Invoke(manager, new object[] { offer, 1 }), Is.EqualTo(0));
-        }
-
         private StatPassiveAbilityData CreatePassive(string id)
         {
             var data = CreateData<StatPassiveAbilityData>();

@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 
 namespace ProjectB.Abilities
@@ -7,16 +6,6 @@ namespace ProjectB.Abilities
     {
         protected override int DefaultPoolCapacity => 5;
         protected override int MaxPoolCapacity => 20;
-
-        private int bladeStormHitCounter;
-        private Action cachedEnemyHitCallback;
-
-        public override void Initialize(AbilityData data)
-        {
-            cachedEnemyHitCallback = HandleBoomerangEnemyHit;
-            bladeStormHitCounter = 0;
-            base.Initialize(data);
-        }
 
         protected override void LoadBaseStats()
         {
@@ -39,18 +28,6 @@ namespace ProjectB.Abilities
             {
                 currentCount += 1;
                 currentPierceCount += 2;
-            }
-        }
-
-        private void HandleBoomerangEnemyHit()
-        {
-            if (!HasSynergy(SynergyIds.BladeStorm)) return;
-
-            bladeStormHitCounter++;
-            if (bladeStormHitCounter >= 3)
-            {
-                bladeStormHitCounter = 0;
-                heroAbilities?.GetActiveAbility<OrbitalCompanionAbility>()?.FireBladeStormVolley();
             }
         }
 
@@ -101,7 +78,7 @@ namespace ProjectB.Abilities
                     ProjectileData.targetLayer,
                     projectilePool,
                     runtimeStats,
-                    cachedEnemyHitCallback,
+                    null,
                     runStatistics,
                     cachedAbilityId,
                     VisualScaleMultiplier);

@@ -18,7 +18,6 @@ namespace ProjectB.LevelUp
         public int maxCardsToOffer = 3;
 
         [System.NonSerialized] public List<CardData> cardPool; // Test override pool; production reads injected CardCatalog
-        public List<SynergyData> synergies = new List<SynergyData>(); // Синергии способностей
         private List<CardData> dynamicPool = new List<CardData>(); // Пул добавленных модификаторов
         private readonly Dictionary<CardData, int> modifierPickCounts = new Dictionary<CardData, int>();
         private readonly HashSet<CardData> banishedCards = new HashSet<CardData>();

@@ -207,13 +207,6 @@ namespace ProjectB.Tests.EditMode
                     var renderer = ActiveQuads()[0];
                     renderer.GetPropertyBlock(properties);
                     AssertColor(config.poison.Fill, properties.GetColor("_FillColor"));
-
-                    puddle.Ignite(0f);
-                    fx.Tick(0f);
-                    renderer.GetPropertyBlock(properties);
-                    AssertColor(config.fire.Rim, properties.GetColor("_RimColor"));
-                    Assert.AreEqual(Mathf.Min(config.fire.Fill.a, config.fieldFillLimit),
-                        properties.GetColor("_FillColor").a, 0.0001f);
                 }
             }
             finally

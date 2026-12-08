@@ -304,21 +304,6 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Активирована синергия способностей.
-    /// </summary>
-    public struct SynergyActivatedEvent
-    {
-        public string SynergyId;
-        public string DisplayName;
-
-        public SynergyActivatedEvent(string synergyId, string displayName)
-        {
-            SynergyId = synergyId;
-            DisplayName = displayName;
-        }
-    }
-
-    /// <summary>
     /// Сейсмическая волна способности Seismic Hammer.
     /// </summary>
     public struct SeismicSlamEvent
@@ -494,38 +479,6 @@ namespace ProjectB.Core.Events
 
         public ShieldShockwaveEvent(Vector3 position, float radius)
         {
-            Position = position;
-            Radius = radius;
-        }
-    }
-
-    public enum SynergyReactionVfxType
-    {
-        ToxicInfernoIgnite = 0,
-        SteamBlastNova = 1,
-        ThunderstormShatter = 2,
-        AegisPhalanxWave = 3,
-        CataclysmShards = 4,
-        DragonBurn = 5,
-        BladeStormVolley = 6,
-        ShatterNova = 7,
-        RicochetBarrage = 8,
-        SolarEclipse = 9,
-        PhantomLegion = 10
-    }
-
-    /// <summary>
-    /// Визуальный и аудио-отклик сработавшей реактивной синергии.
-    /// </summary>
-    public struct SynergyReactionVfxEvent
-    {
-        public SynergyReactionVfxType ReactionType;
-        public Vector3 Position;
-        public float Radius;
-
-        public SynergyReactionVfxEvent(SynergyReactionVfxType reactionType, Vector3 position, float radius)
-        {
-            ReactionType = reactionType;
             Position = position;
             Radius = radius;
         }

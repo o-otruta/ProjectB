@@ -1,4 +1,3 @@
-using System;
 using UnityEngine;
 using UnityEngine.Pool;
 using ProjectB.Combat;
@@ -26,19 +25,14 @@ namespace ProjectB.Abilities
         private float damage;
         private LayerMask enemyLayer;
         private HeroRuntimeStats runtimeStats;
-        private HeroAbilities heroAbilities;
         private RunStatistics runStatistics;
         private string sourceId;
-        private Action<Vector3, float> onDestabilize;
         private IObjectPool<TornadoProjectile> pool;
 
         private float elapsed;
         private float nextTickTime;
         private bool isReturned;
-        private bool hasDestabilized;
         private Transform visualSpiral;
-
-        public bool HasDestabilized => hasDestabilized;
 
         private static int ObstacleMask
         {
@@ -67,10 +61,8 @@ namespace ProjectB.Abilities
             HeroRuntimeStats runtimeStats,
             Material tornadoMaterial,
             IObjectPool<TornadoProjectile> pool,
-            HeroAbilities heroAbilities = null,
             RunStatistics runStatistics = null,
             string sourceId = "VoxelTornado",
-            Action<Vector3, float> onDestabilize = null,
             float visualScale = 1f,
             GameObject visualPrefab = null)
         {
@@ -93,15 +85,12 @@ namespace ProjectB.Abilities
             this.damage = damage;
             this.enemyLayer = enemyLayer;
             this.runtimeStats = runtimeStats;
-            this.heroAbilities = heroAbilities;
             this.runStatistics = runStatistics;
             this.sourceId = !string.IsNullOrEmpty(sourceId) ? sourceId : "VoxelTornado";
-            this.onDestabilize = onDestabilize;
             this.pool = pool;
 
             elapsed = 0f;
             isReturned = false;
-            hasDestabilized = false;
             transform.position = originPos;
 
             if (visualSpiral != null)
@@ -193,10 +182,6 @@ namespace ProjectB.Abilities
             elapsed += dt;
             if (elapsed >= duration)
             {
-                if (!hasDestabilized && heroAbilities != null && heroAbilities.HasSynergy(SynergyIds.CataclysmVortex))
-                {
-                    TriggerDestabilize();
-                }
                 ReturnToPool();
                 return;
             }
@@ -209,37 +194,12 @@ namespace ProjectB.Abilities
                 visualSpiral.Rotate(Vector3.up, 540f * dt);
             }
 
-            if (elapsed >= 0.35f && !hasDestabilized && heroAbilities != null && heroAbilities.HasSynergy(SynergyIds.CataclysmVortex))
-            {
-                BlackHoleAbility blackHole = heroAbilities.GetActiveAbility<BlackHoleAbility>();
-                if (blackHole != null)
-                {
-                    Vector3 delta = blackHole.Center - transform.position;
-                    delta.y = 0f;
-                    float touchRadius = blackHole.CurrentRadius + vortexRadius * 0.35f;
-                    if (delta.sqrMagnitude <= touchRadius * touchRadius)
-                    {
-                        TriggerDestabilize();
-                        ReturnToPool();
-                        return;
-                    }
-                }
-            }
-
             bool applyDamage = Time.time >= nextTickTime;
             ApplyVortexStep(dt, applyDamage);
             if (applyDamage)
             {
                 nextTickTime = Time.time + tickInterval;
             }
-        }
-
-        public bool TriggerDestabilize()
-        {
-            if (hasDestabilized || onDestabilize == null) return false;
-            hasDestabilized = true;
-            onDestabilize.Invoke(transform.position, damage);
-            return true;
         }
 
         public void ApplyVortexStep(float dt, bool applyDamage)

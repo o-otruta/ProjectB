@@ -201,7 +201,7 @@ namespace ProjectB.EditorScripts
                 MapLegacy(clone, SfxType.UiClick, "sfx_ui_click.wav");
                 MapLegacy(clone, SfxType.Explosion, "sfx_explosion.wav");
                 MapLegacy(clone, SfxType.LightningZap, "sfx_lightning_zap.wav");
-                MapLegacy(clone, SfxType.SynergyFanfare, "sfx_synergy_fanfare.wav");
+                MapLegacy(clone, SfxType.Fanfare, "sfx_fanfare.wav");
                 MapLegacy(clone, SfxType.PoisonSplash, "sfx_poison_splash.wav");
                 MapLegacy(clone, SfxType.ArrowWhoosh, "sfx_arrow_whoosh.wav");
                 MapLegacy(clone, SfxType.IceShatter, "sfx_ice_shatter.wav");

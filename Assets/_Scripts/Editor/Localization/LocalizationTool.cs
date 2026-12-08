@@ -67,7 +67,6 @@ namespace ProjectB.EditorScripts
             ["Canvas/PauseMenu/PausePanel/Window/Summary/KillsChip/Caption"] = "ui.pause.kills_caption",
             ["Canvas/PauseMenu/PausePanel/Window/Summary/CoinsChip/Caption"] = "ui.pause.coins_caption",
             ["Canvas/PauseMenu/PausePanel/Window/BuildHeader"] = "ui.pause.build",
-            ["Canvas/PauseMenu/PausePanel/Window/SynergySection/Header"] = "ui.pause.active_synergies",
             ["Canvas/PauseMenu/PausePanel/Window/ResumeButton/Content/Text"] = "ui.pause.resume",
             ["Canvas/PauseMenu/PausePanel/Window/SettingsButton/Content/Text"] = "ui.settings.title",
             ["Canvas/PauseMenu/PausePanel/Window/QuitToMenuButton/Text"] = "ui.pause.quit_to_menu",
@@ -305,18 +304,6 @@ namespace ProjectB.EditorScripts
                 EditorUtility.SetDirty(hero);
             }
 
-            foreach (string guid in AssetDatabase.FindAssets("t:SynergyData"))
-            {
-                var syn = AssetDatabase.LoadAssetAtPath<SynergyData>(AssetDatabase.GUIDToAssetPath(guid));
-                if (syn == null) continue;
-                string seg = SanitizeKeySegment(!string.IsNullOrEmpty(syn.id) ? syn.id : syn.name);
-                syn.nameKey = $"synergy.{seg}.name";
-                syn.descriptionKey = $"synergy.{seg}.desc";
-                enMap[syn.nameKey] = syn.synergyName ?? string.Empty;
-                enMap[syn.descriptionKey] = syn.description ?? string.Empty;
-                EditorUtility.SetDirty(syn);
-            }
-
             foreach (string guid in AssetDatabase.FindAssets("t:BossData"))
             {
                 var boss = AssetDatabase.LoadAssetAtPath<BossData>(AssetDatabase.GUIDToAssetPath(guid));
@@ -477,7 +464,7 @@ namespace ProjectB.EditorScripts
 
             if (path.Contains("/LanguageButtons/") || path.EndsWith("/LevelInverted")) return true;
             if (path.Contains("/LogoBlock/")) return true;
-            if (path.Contains("/SynergyChipTemplate/") || path.EndsWith("/Header/ShardsText")) return true;
+            if (path.EndsWith("/Header/ShardsText")) return true;
             if (path.Contains("CardSelectionPanel/Content/CardsContainer/Card_") && path.EndsWith("/AdPlaceholder/Text")) return true;
 
             string raw = LocalizationTool.StripTmpTags(tmp.text ?? string.Empty).Trim();

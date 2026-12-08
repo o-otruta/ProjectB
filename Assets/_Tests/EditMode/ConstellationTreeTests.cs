@@ -276,14 +276,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(nodeC.GetComponent<Button>().interactable, "Glimpsed stars are not clickable");
             Assert.IsTrue(host.transform.Find("Nodes/Node_a").GetComponent<Button>().interactable);
 
-            // Opened from outside the map (synergy link): the card hides the name, effect and price.
-            Image haloC = nodeC.Find("FogStar/Halo").GetComponent<Image>();
-            float haloAlpha = haloC.color.a;
+            // A star in the fog has no card, even when something asks to open it.
             ui.SelectNode(mgr.GetNode("c"));
-            Assert.Greater(haloC.color.a, haloAlpha, "Selected fogged star burns brighter, so the card has a place on the map");
-            Assert.AreEqual(Loc.Get("ui.constellation.unknown_title", "Unknown star"), GetField<TextMeshProUGUI>(ui, "detailTitle").text);
-            Assert.IsFalse(buy.gameObject.activeSelf, "No price or buy button on a glimpsed star");
-            StringAssert.Contains(Loc.Name(mgr.GetNode("a")), GetField<TextMeshProUGUI>(ui, "detailStatus").text, "Names the revealed parent");
+            Assert.IsFalse(ui.IsDetailOpen, "Glimpsed star opens no card");
 
             Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("a"));
             Assert.AreEqual(TalentNodeVisibility.Revealed, ui.GetDrawnVisibility("c"), "Map refreshes on purchase");
@@ -293,6 +288,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(6, ui.VisibleLineCount, "+ c-d, c-x");
             Assert.AreEqual(1, ui.VisibleBranchLabelCount);
             Assert.AreEqual(650f, ui.RevealedExtent.x, 0.01f);
+            ui.SelectNode(mgr.GetNode("c"));
             Assert.AreEqual(Loc.Name(mgr.GetNode("c")), GetField<TextMeshProUGUI>(ui, "detailTitle").text);
             Assert.IsTrue(buy.gameObject.activeSelf);
         }
@@ -326,7 +322,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsEmpty(n.Validate(), n.Validate());
             }
             Assert.IsNotNull(origin);
-            Assert.AreEqual(47, tree.nodes.Count, "Start + 46 stars from the brief");
+            Assert.AreEqual(35, tree.nodes.Count, "Start + 34 stars (21.7: the 12 synergy stars are gone)");
 
             var children = new Dictionary<string, List<string>>();
             foreach (TalentNodeData n in tree.nodes)
@@ -376,7 +372,7 @@ namespace ProjectB.Tests.EditMode
                         $"{a.id} and {b.id} are closer than 60 mockup units");
                 }
             }
-            Assert.AreEqual(5, tree.branchLabels.Count, "One label per branch");
+            Assert.AreEqual(4, tree.branchLabels.Count, "One label per branch");
         }
 
         [Test]
@@ -401,10 +397,6 @@ namespace ProjectB.Tests.EditMode
                     Has(n.descriptionKey, n.id);
                     foreach (string arg in n.descriptionArgKeys) Has(arg, n.id);
                     if (n.IsLeveled) Has(n.ValueKey, n.id);
-                    if (n.nodeType == TalentNodeType.Synergy)
-                    {
-                        Assert.AreEqual(2, n.descriptionArgKeys.Count, $"{n.id}: synergy description names both abilities");
-                    }
                 }
                 foreach (TalentBranch b in Enum.GetValues(typeof(TalentBranch)))
                 {

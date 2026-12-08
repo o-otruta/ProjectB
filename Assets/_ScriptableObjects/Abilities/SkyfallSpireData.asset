@@ -34,9 +34,3 @@ MonoBehaviour:
   searchRadius: 12
   clusterRadius: 3
   spireDropHeight: 11
-  eclipseLeadTime: 0.3
-  eclipsePullRadiusMultiplier: 2.2
-  eclipsePullStrength: 0.75
-  eclipseDamageMultiplier: 1.35
-  eclipseBlindSlow: 0.55
-  eclipseBlindDuration: 1.6

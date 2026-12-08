@@ -14,7 +14,7 @@ namespace ProjectB.UI
 {
     /// <summary>
     /// Constellation star map (Sprint 21.6: coin Upgrades merged in). Built once from <see cref="TalentTreeData"/>:
-    /// round leveled stars (<c>kit_circle</c>, coins), rounded-square key / synergy stars (<c>kit_squircle</c>, Boss Shards),
+    /// round leveled stars (<c>kit_circle</c>, coins), rounded-square key stars (<c>kit_squircle</c>, Boss Shards),
     /// lines that light up in the branch colour once the parent has a level, branch titles inside the map content,
     /// a detail sheet with a single buy button and a "Bonuses" sheet listing every effect bought so far.
     /// Fog of war (<see cref="TalentTreeManager.GetVisibility"/>): only open / bought stars are drawn in full and take clicks,
@@ -45,7 +45,6 @@ namespace ProjectB.UI
         private const float SQUIRCLE_FACE_LIFT = 0.094f;
         private const float DETAIL_GLYPH_INSET = 0.22f;
         private const float DETAIL_GLYPH_INSET_PIXEL = 0.18f;
-        private const float DETAIL_GLYPH_INSET_FOG = 0.3f;
 
         /// <summary>Vertical offset that centres an icon on the visible top face of a star of the given height.</summary>
         public static float FaceLift(bool keyShaped, float height) => height * (keyShaped ? SQUIRCLE_FACE_LIFT : CIRCLE_FACE_LIFT);
@@ -66,8 +65,6 @@ namespace ProjectB.UI
         private const float FOG_HALO_SIZE = 124f;
         private const float FOG_HALO_ALPHA = 0.3f;
         private const float FOG_HALO_TINT = 0.45f;
-        /// <summary>Brightness (and hidden-dot size) multiplier of a fogged star selected through an outside link.</summary>
-        private const float FOG_SELECTED_BOOST = 2f;
         private const float TWINKLE_MIN_INTERVAL = 0.6f;
         private const float TWINKLE_MAX_INTERVAL = 1.6f;
         private const float TWINKLE_STRENGTH = 0.45f;
@@ -684,21 +681,18 @@ namespace ProjectB.UI
             if (!revealed)
             {
                 view.icon.enabled = false;
-                // A star in the fog is selected only through an outside link (synergy on the Abilities screen):
-                // it burns brighter so the card can be matched to its place on the map.
-                float boost = selected ? FOG_SELECTED_BOOST : 1f;
                 if (hidden)
                 {
-                    view.dot.color = UiTheme.WithAlpha(theme.textPrimary, Mathf.Min(1f, HIDDEN_DOT_ALPHA * boost));
-                    view.dot.rectTransform.sizeDelta = Vector2.one * (HIDDEN_DOT_SIZE * boost);
+                    view.dot.color = UiTheme.WithAlpha(theme.textPrimary, HIDDEN_DOT_ALPHA);
+                    view.dot.rectTransform.sizeDelta = Vector2.one * HIDDEN_DOT_SIZE;
                 }
                 else
                 {
                     // A distant star at the edge of the fog: no frame, name, price or icon.
                     Color fogTint = theme.GetBranchColor(node.branch);
                     view.fogCore.color = theme.white;
-                    view.fogBloom.color = UiTheme.WithAlpha(Color.Lerp(theme.white, fogTint, FOG_BLOOM_TINT), Mathf.Min(1f, FOG_BLOOM_ALPHA * boost));
-                    view.fogHalo.color = UiTheme.WithAlpha(Color.Lerp(theme.white, fogTint, FOG_HALO_TINT), Mathf.Min(1f, FOG_HALO_ALPHA * boost));
+                    view.fogBloom.color = UiTheme.WithAlpha(Color.Lerp(theme.white, fogTint, FOG_BLOOM_TINT), FOG_BLOOM_ALPHA);
+                    view.fogHalo.color = UiTheme.WithAlpha(Color.Lerp(theme.white, fogTint, FOG_HALO_TINT), FOG_HALO_ALPHA);
                 }
                 return;
             }
@@ -944,7 +938,8 @@ namespace ProjectB.UI
 
         private void SelectNodeInternal(TalentNodeData node, bool playSound)
         {
-            if (node == null) return;
+            // Stars in the fog have no card: nothing on the map or outside it opens them.
+            if (node == null || talentTree == null || talentTree.GetVisibility(node) != TalentNodeVisibility.Revealed) return;
             if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
             HideBonuses();
             bool wasOpen = IsDetailOpen;
@@ -983,11 +978,6 @@ namespace ProjectB.UI
             if (node == null || talentTree == null) return;
 
             UiTheme theme = UiTheme.Current;
-            if (talentTree.GetVisibility(node) != TalentNodeVisibility.Revealed)
-            {
-                RefreshUnknownDetail(node, theme);
-                return;
-            }
             Color branch = theme.GetBranchColor(node.branch);
             TalentNodeState state = talentTree.GetState(node);
             int level = talentTree.GetLevel(node);
@@ -1031,42 +1021,6 @@ namespace ProjectB.UI
             glyphRect.anchorMax = new Vector2(1f - inset, 1f - inset + lift);
             glyphRect.anchoredPosition = Vector2.zero;
             glyphRect.sizeDelta = Vector2.zero;
-        }
-
-        /// <summary>
-        /// Glimpsed / hidden star opened from outside the map (a synergy link on the Abilities screen) — on the map such
-        /// stars take no clicks. No name, effect or price — only how to reveal it.
-        /// </summary>
-        private void RefreshUnknownDetail(TalentNodeData node, UiTheme theme)
-        {
-            if (detailIcon != null)
-            {
-                // The map shows no shape for such stars, so the card does not tell round from key either.
-                if (theme.circleSprite != null) detailIcon.sprite = theme.circleSprite;
-                detailIcon.enabled = true;
-                detailIcon.color = theme.surfaceSunken;
-            }
-            if (detailGlyph != null)
-            {
-                // A soft point of light in the dark circle, like the star on the map.
-                detailGlyph.sprite = haloSprite != null ? haloSprite : theme.glowSprite;
-                detailGlyph.enabled = detailGlyph.sprite != null;
-                detailGlyph.color = theme.white;
-                PlaceDetailGlyph(false, DETAIL_GLYPH_INSET_FOG);
-            }
-            if (detailTitle != null) detailTitle.text = Loc.Get("ui.constellation.unknown_title", "Unknown star");
-            if (detailType != null) detailType.text = string.Empty;
-            if (detailDescription != null)
-            {
-                detailDescription.text = Loc.Get("ui.constellation.unknown_desc", "This star is still hidden. Buy the stars around it to reveal it.");
-                RebuildDescriptionScrollLayout(resetToTop: false);
-            }
-            if (detailStatus != null)
-            {
-                detailStatus.text = BuildNeedParentLine(node);
-                detailStatus.color = theme.textSecondary;
-            }
-            if (unlockButton != null) unlockButton.gameObject.SetActive(false);
         }
 
         private void RefreshBuyButton(TalentNodeData node, TalentNodeState state)
@@ -1129,9 +1083,7 @@ namespace ProjectB.UI
             }
             else
             {
-                textBuilder.Append(Loc.Get(node.nodeType == TalentNodeType.Synergy
-                    ? "ui.constellation.type_synergy_once"
-                    : "ui.constellation.type_key", "Key upgrade · bought once"));
+                textBuilder.Append(Loc.Get("ui.constellation.type_key", "Key upgrade · bought once"));
             }
             return textBuilder.ToString();
         }
@@ -1214,7 +1166,6 @@ namespace ProjectB.UI
                 case TalentBranch.Defense: return "talent.branch.defense";
                 case TalentBranch.Loot: return "talent.branch.loot";
                 case TalentBranch.Abilities: return "talent.branch.abilities";
-                case TalentBranch.Synergies: return "talent.branch.synergies";
                 default: return "talent.branch.core";
             }
         }
@@ -1371,12 +1322,12 @@ namespace ProjectB.UI
             }
         }
 
-        /// <summary>Buys one level of the selected star (coins for round stars, Boss Shards for key / synergy stars).</summary>
+        /// <summary>Buys one level of the selected star (coins for round stars, Boss Shards for key stars).</summary>
         public TalentUnlockResult TryBuySelected()
         {
             if (selectedNode == null || talentTree == null) return TalentUnlockResult.UnknownNode;
             TalentUnlockResult result = talentTree.TryBuy(selectedNode.id);
-            audioManager?.PlaySfx(result == TalentUnlockResult.Success ? SfxType.SynergyFanfare : SfxType.UiClick, randomizePitch: false);
+            audioManager?.PlaySfx(result == TalentUnlockResult.Success ? SfxType.Fanfare : SfxType.UiClick, randomizePitch: false);
             if (result == TalentUnlockResult.Success && nodeViews.TryGetValue(selectedNode.id, out NodeView bought))
             {
                 UiTween.Punch(bought.rect, 0.18f, 0.28f);

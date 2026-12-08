@@ -23,7 +23,7 @@ namespace ProjectB.EditorScripts
         public bool sceneNatural = true;
         public bool sceneHorde = true;
         public bool sceneBoss = true;
-        public bool sceneSynergy = true;
+        public bool sceneReactions = true;
         public bool sceneBarrels = true;
         public bool sceneGroundFx;
         public bool sceneAbilities;
@@ -177,7 +177,7 @@ namespace ProjectB.EditorScripts
             if (o.sceneNatural) settings.Scenes.Add(VisualBenchmarkScene.NaturalW34);
             if (o.sceneHorde) settings.Scenes.Add(VisualBenchmarkScene.Horde);
             if (o.sceneBoss) settings.Scenes.Add(VisualBenchmarkScene.Boss);
-            if (o.sceneSynergy) settings.Scenes.Add(VisualBenchmarkScene.Synergy);
+            if (o.sceneReactions) settings.Scenes.Add(VisualBenchmarkScene.Reactions);
             if (o.sceneBarrels) settings.Scenes.Add(VisualBenchmarkScene.Barrels);
 
             for (int i = 0; i < HordeMixAssets.Length; i++)
@@ -258,7 +258,7 @@ namespace ProjectB.EditorScripts
             options.sceneNatural = EditorGUILayout.ToggleLeft("Natural W34 (real spawning, no staging)", options.sceneNatural);
             options.sceneHorde = EditorGUILayout.ToggleLeft("Horde W34 (staged ring)", options.sceneHorde);
             options.sceneBoss = EditorGUILayout.ToggleLeft("Boss", options.sceneBoss);
-            options.sceneSynergy = EditorGUILayout.ToggleLeft("Synergies Lv 20 + Ultimate", options.sceneSynergy);
+            options.sceneReactions = EditorGUILayout.ToggleLeft("Reactions Lv 20 + Ultimate", options.sceneReactions);
             options.sceneBarrels = EditorGUILayout.ToggleLeft("Barrels", options.sceneBarrels);
             options.sceneGroundFx = EditorGUILayout.ToggleLeft("Ground FX Lv 1 / Lv 20 (radius x3)", options.sceneGroundFx);
             options.sceneAbilities = EditorGUILayout.ToggleLeft("Abilities (isolated Lv 1 / 10 / 30, Web quality)", options.sceneAbilities);

@@ -34,9 +34,3 @@ MonoBehaviour:
   tauntPulseInterval: 0.4
   explosionRadius: 3.5
   deployDistance: 2.5
-  phantomFireballPrefab: {fileID: 2398638180161464805, guid: 1de21e33f66bc9c48b978d2042722423, type: 3}
-  phantomFireballCount: 8
-  phantomFireballDamageFactor: 0.6
-  phantomFireballSpeed: 12
-  phantomFireballLifetime: 1.1
-  phantomFireballRadius: 1.6

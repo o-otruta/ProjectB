@@ -19,8 +19,7 @@ using ProjectB.UI;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Top-level Constellations tab, TopBar Daily Bonus modal popup, shard affordability badge,
-    /// and direct synergy-to-star navigation from AbilitiesScreenUI.
+    /// Top-level Constellations tab, TopBar Daily Bonus modal popup and the shard affordability badge.
     /// </summary>
     public class MainMenuNavigationTests
     {
@@ -68,9 +67,9 @@ namespace ProjectB.Tests.EditMode
         {
             var objs = new List<UnityEngine.Object>();
             var rootA = ConstellationTestUtil.Leveled(objs, "root_a", TalentEffectType.GlobalDamagePercent, 5f, maxLevel: 3, coinBase: 150, coinMult: 2f);
-            var synA = ConstellationTestUtil.Synergy(objs, "syn_a", SynergyIds.ToxicInferno, 2, "root_a");
+            var keyA = ConstellationTestUtil.Key(objs, "key_a", TalentEffectType.BonusPassiveSlots, 1f, 2, "root_a");
             var keyB = ConstellationTestUtil.Key(objs, "key_b", TalentEffectType.BonusActiveSlots, 1f, 5, "root_a");
-            var tree = ConstellationTestUtil.Tree(objs, rootA, synA, keyB);
+            var tree = ConstellationTestUtil.Tree(objs, rootA, keyA, keyB);
             foreach (var o in objs) Track(o);
             return tree;
         }
@@ -104,7 +103,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1, mgr.GetAffordableCount(), "Only root_a is open and payable");
 
             Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("root_a"));
-            Assert.AreEqual(2, mgr.GetAffordableCount(), "syn_a and key_b open; root_a level 2 (300) not payable");
+            Assert.AreEqual(2, mgr.GetAffordableCount(), "key_a and key_b open; root_a level 2 (300) not payable");
 
             save.AddCoins(300, saveImmediately: false);
             Assert.AreEqual(3, mgr.GetAffordableCount());
@@ -142,124 +141,6 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(bonus.ClaimReward(watchAdForDouble: false));
             Assert.IsFalse(dailyBadge.IsVisible, "Claiming daily bonus hides DailyBonus dot badge");
-        }
-
-        [Test]
-        public void MainMenuUI_OpenConstellationNode_SwitchesTabAndSelectsTargetNode()
-        {
-            var save = new SaveManager(new InMemorySaveStorage());
-            disposables.Add(save);
-            var bonus = new DailyBonusManager(save);
-            var tree = BuildTestTree();
-            var talentMgr = new TalentTreeManager(save, tree, null);
-            disposables.Add(talentMgr);
-
-            var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(MainMenuUI)));
-            var constRoot = new GameObject("ConstellationScreen", typeof(RectTransform), typeof(ConstellationTreeUI));
-            constRoot.transform.SetParent(rootGo.transform, false);
-            var constPanel = new GameObject("ConstellationPanel", typeof(RectTransform));
-            constPanel.transform.SetParent(constRoot.transform, false);
-            constPanel.SetActive(false);
-            var nodesRoot = new GameObject("Nodes", typeof(RectTransform));
-            nodesRoot.transform.SetParent(constPanel.transform, false);
-            var detailSheet = new GameObject("DetailSheet", typeof(RectTransform));
-            detailSheet.transform.SetParent(constPanel.transform, false);
-            detailSheet.SetActive(false);
-
-            var constUi = constRoot.GetComponent<ConstellationTreeUI>();
-            SetPrivate(constUi, "panel", constPanel);
-            SetPrivate(constUi, "nodesRoot", (RectTransform)nodesRoot.transform);
-            SetPrivate(constUi, "detailSheet", detailSheet);
-            constUi.Construct(talentMgr, save);
-
-            var menu = rootGo.GetComponent<MainMenuUI>();
-            SetPrivate(menu, "constellationTreeUI", constUi);
-            menu.Construct(save, bonus, talentTreeManager: talentMgr);
-
-            menu.OpenConstellationNode("syn_a");
-
-            Assert.AreEqual(MainMenuUI.TAB_CONSTELLATIONS, menu.SelectedTab);
-            Assert.IsTrue(constUi.IsOpen);
-            Assert.IsTrue(constUi.IsDetailOpen);
-            Assert.IsNotNull(constUi.SelectedNode);
-            Assert.AreEqual("syn_a", constUi.SelectedNode.id);
-        }
-
-        [Test]
-        public void AbilitiesScreenUI_SynergyClick_ResolvesStarAndNavigatesToConstellations()
-        {
-            AbilityCatalog abilityCatalog = AssetDatabase.LoadAssetAtPath<AbilityCatalog>(AbilityCatalogPath);
-            SynergyCatalog synergyCatalog = Resources.Load<SynergyCatalog>("SynergyCatalog");
-            TalentTreeData realTree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
-            GameObject itemPrefabGo = AssetDatabase.LoadAssetAtPath<GameObject>(AbilityItemPrefabPath);
-            Assert.IsNotNull(abilityCatalog);
-            Assert.IsNotNull(synergyCatalog);
-            Assert.IsNotNull(realTree);
-            Assert.IsNotNull(itemPrefabGo);
-
-            var save = new SaveManager(new InMemorySaveStorage());
-            disposables.Add(save);
-            var bonus = new DailyBonusManager(save);
-            var talentMgr = new TalentTreeManager(save, realTree, null);
-            disposables.Add(talentMgr);
-
-            var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(Canvas), typeof(MainMenuUI)));
-            var constRoot = new GameObject("ConstellationScreen", typeof(RectTransform), typeof(ConstellationTreeUI));
-            constRoot.transform.SetParent(rootGo.transform, false);
-            var constPanel = new GameObject("ConstellationPanel", typeof(RectTransform));
-            constPanel.transform.SetParent(constRoot.transform, false);
-            constPanel.SetActive(false);
-            var nodesRoot = new GameObject("Nodes", typeof(RectTransform));
-            nodesRoot.transform.SetParent(constPanel.transform, false);
-            var detailSheet = new GameObject("DetailSheet", typeof(RectTransform));
-            detailSheet.transform.SetParent(constPanel.transform, false);
-            detailSheet.SetActive(false);
-
-            var constUi = constRoot.GetComponent<ConstellationTreeUI>();
-            SetPrivate(constUi, "panel", constPanel);
-            SetPrivate(constUi, "nodesRoot", (RectTransform)nodesRoot.transform);
-            SetPrivate(constUi, "detailSheet", detailSheet);
-            constUi.Construct(talentMgr, save);
-
-            var abilitiesGo = new GameObject("AbilitiesPanel", typeof(RectTransform), typeof(CanvasGroup), typeof(AbilitiesScreenUI));
-            abilitiesGo.transform.SetParent(rootGo.transform, false);
-            abilitiesGo.SetActive(false);
-            var contentGo = new GameObject("Content", typeof(RectTransform));
-            contentGo.transform.SetParent(abilitiesGo.transform, false);
-
-            var menu = rootGo.GetComponent<MainMenuUI>();
-            SetPrivate(menu, "constellationTreeUI", constUi);
-            SetPrivate(menu, "abilitiesScreenUI", abilitiesGo.GetComponent<AbilitiesScreenUI>());
-            menu.Construct(save, bonus, talentTreeManager: talentMgr);
-
-            var abilitiesUi = abilitiesGo.GetComponent<AbilitiesScreenUI>();
-            SetPrivate(abilitiesUi, "abilityCatalog", abilityCatalog);
-            SetPrivate(abilitiesUi, "synergyCatalog", synergyCatalog);
-            SetPrivate(abilitiesUi, "contentContainer", contentGo.transform);
-            SetPrivate(abilitiesUi, "itemPrefab", itemPrefabGo.GetComponent<AbilityCollectionItemUI>());
-            abilitiesUi.Construct(save, null, null, talentMgr, menu);
-
-            menu.OnAbilitiesClicked();
-            abilitiesUi.SetFilter(AbilityCollectionFilter.Synergies);
-
-            SynergyData firstSynergy = synergyCatalog.synergies[0];
-            TalentNodeData expectedNode = talentMgr.FindSynergyNode(firstSynergy.id);
-            Assert.IsNotNull(expectedNode, $"Expected a Constellation node for synergy {firstSynergy.id}");
-
-            AbilityCollectionItemUI activeSynergyCard = null;
-            foreach (AbilityCollectionItemUI card in contentGo.GetComponentsInChildren<AbilityCollectionItemUI>(false))
-            {
-                activeSynergyCard = card;
-                break;
-            }
-            Assert.IsNotNull(activeSynergyCard);
-            Button btn = activeSynergyCard.GetComponent<Button>();
-            Assert.IsNotNull(btn);
-            btn.onClick.Invoke();
-
-            Assert.AreEqual(MainMenuUI.TAB_CONSTELLATIONS, menu.SelectedTab);
-            Assert.IsTrue(constUi.IsOpen);
-            Assert.AreSame(expectedNode, constUi.SelectedNode);
         }
 
         [Test]
@@ -365,7 +246,6 @@ namespace ProjectB.Tests.EditMode
                 var expectedFields = new (string chipName, string fieldName)[]
                 {
                     ("CollectedChip", "collectedChipText"),
-                    ("SynergiesChip", "synergiesChipText"),
                     ("SlotsChip", "slotsChipText")
                 };
 
@@ -477,7 +357,8 @@ namespace ProjectB.Tests.EditMode
                 float achCategoryTop = achScrollPortrait.anchoredPosition.y + achScrollPortrait.sizeDelta.y * 0.5f;
                 Assert.AreEqual(achCategoryTop, filterPortrait.anchoredPosition.y, 0.01f, "Filter top aligns with Achievements CategoryBar top in Portrait");
 
-                foreach (string chipName in new[] { "FilterActive", "FilterPassive", "FilterSynergies" })
+                Assert.IsNull(filter.Find("FilterSynergies"), "21.7: the synergy filter is gone");
+                foreach (string chipName in new[] { "FilterActive", "FilterPassive" })
                 {
                     Transform chip = filter.Find(chipName);
                     Assert.IsNotNull(chip, chipName);
@@ -501,12 +382,8 @@ namespace ProjectB.Tests.EditMode
 
             // 3. Runtime AbilitiesScreenUI populates filter chip counts and applies pill colors (on isolated test objects).
             AbilityCatalog abilityCatalog = AssetDatabase.LoadAssetAtPath<AbilityCatalog>(AbilityCatalogPath);
-            SynergyCatalog synergyCatalog = Resources.Load<SynergyCatalog>("SynergyCatalog");
             var save = new SaveManager(new InMemorySaveStorage());
             disposables.Add(save);
-            TalentTreeData realTree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
-            var talentMgr = new TalentTreeManager(save, realTree, null);
-            disposables.Add(talentMgr);
 
             var rootGo = Track(new GameObject("TestCanvas", typeof(RectTransform), typeof(Canvas)));
             var testPanelGo = new GameObject("AbilitiesPanel", typeof(RectTransform), typeof(CanvasGroup), typeof(AbilitiesScreenUI));
@@ -515,10 +392,10 @@ namespace ProjectB.Tests.EditMode
             var contentGo = new GameObject("Content", typeof(RectTransform));
             contentGo.transform.SetParent(testPanelGo.transform, false);
 
-            var filterBtns = new Button[3];
-            var filterBgs = new Image[3];
-            var filterTxts = new TMP_Text[3];
-            for (int i = 0; i < 3; i++)
+            var filterBtns = new Button[2];
+            var filterBgs = new Image[2];
+            var filterTxts = new TMP_Text[2];
+            for (int i = 0; i < 2; i++)
             {
                 var chipGo = new GameObject($"Filter_{i}", typeof(RectTransform), typeof(Image), typeof(Button));
                 chipGo.transform.SetParent(testPanelGo.transform, false);
@@ -531,21 +408,18 @@ namespace ProjectB.Tests.EditMode
 
             var abUi = testPanelGo.GetComponent<AbilitiesScreenUI>();
             SetPrivate(abUi, "abilityCatalog", abilityCatalog);
-            SetPrivate(abUi, "synergyCatalog", synergyCatalog);
             SetPrivate(abUi, "contentContainer", contentGo.transform);
             SetPrivate(abUi, "itemPrefab", abilityPrefab.GetComponent<AbilityCollectionItemUI>());
             SetPrivate(abUi, "filterButtons", filterBtns);
             SetPrivate(abUi, "filterBackgrounds", filterBgs);
             SetPrivate(abUi, "filterLabels", filterTxts);
-            abUi.Construct(save, null, null, talentMgr, null);
+            abUi.Construct(save, null, null);
             abUi.Show();
 
             Assert.AreEqual(theme.accent, filterBgs[0].color);
             Assert.AreEqual(theme.surfaceRaised, filterBgs[1].color);
-            Assert.AreEqual(theme.surfaceRaised, filterBgs[2].color);
             StringAssert.Contains($"/{abilityCatalog.abilities.FindAll(a => a != null && a.type != AbilityType.Passive).Count}", filterTxts[0].text);
             StringAssert.Contains($"/{abilityCatalog.abilities.FindAll(a => a != null && a.type == AbilityType.Passive).Count}", filterTxts[1].text);
-            StringAssert.Contains($"/{synergyCatalog.synergies.Count}", filterTxts[2].text);
 
             abUi.SetFilter(AbilityCollectionFilter.Passive);
             Assert.AreEqual(theme.surfaceRaised, filterBgs[0].color);

@@ -214,6 +214,51 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void Sprint21_7_SynergiesAreGone_FromCodeLocalizationAndConstellation()
+        {
+            // 21.7a: pair synergies were replaced by elemental reactions. No type may carry the old name.
+            foreach (Assembly asm in System.AppDomain.CurrentDomain.GetAssemblies())
+            {
+                string asmName = asm.GetName().Name;
+                if (!asmName.StartsWith("ProjectB")) continue;
+                System.Type[] types;
+                try { types = asm.GetTypes(); }
+                catch (ReflectionTypeLoadException e) { types = e.Types; }
+                foreach (System.Type t in types)
+                {
+                    if (t == null) continue;
+                    Assert.IsFalse(t.Name.Contains("Synergy"), $"{asmName}: type {t.FullName} still carries the synergy name");
+                }
+            }
+
+            foreach (string lang in new[] { "en", "uk", "ru" })
+            {
+                string json = File.ReadAllText($"Assets/Resources/Localization/{lang}.json");
+                Assert.IsFalse(json.Contains("\"synergy."), $"{lang}: synergy.* keys must be removed");
+                Assert.IsFalse(json.Contains("\"talent.synergy."), $"{lang}: talent.synergy.* keys must be removed");
+                Assert.IsFalse(json.Contains("\"talent.branch.synergies\""), $"{lang}: the Synergies branch title must be removed");
+            }
+
+            Assert.IsFalse(AssetDatabase.IsValidFolder("Assets/_ScriptableObjects/Synergies"), "Synergy assets folder must be deleted");
+            Assert.IsNull(Resources.Load("SynergyCatalog"), "SynergyCatalog asset must be deleted");
+
+            TalentTreeData tree = Resources.Load<TalentTreeData>("TalentTree");
+            Assert.IsNotNull(tree, "Resources/TalentTree.asset is missing");
+            Assert.AreEqual(35, tree.nodes.Count, "Start + 20 coin stars + 14 key stars");
+            var branches = new HashSet<TalentBranch>();
+            int shards = 0;
+            foreach (TalentNodeData n in tree.nodes)
+            {
+                Assert.IsNotNull(n);
+                Assert.IsFalse(n.id.StartsWith("syn_"), $"Synergy star {n.id} must be deleted");
+                if (!n.IsOrigin) branches.Add(n.branch);
+                if (n.IsKeyShaped) shards += n.shardCost;
+            }
+            Assert.AreEqual(4, branches.Count, "Attack, Defense, Loot and Abilities");
+            Assert.AreEqual(180, shards, "Shards for every key star");
+        }
+
+        [Test]
         public void ScriptableObjectsFolder_IsOrganizedIntoSubfolders()
         {
             string[] expectedSubfolders = { "Heroes", "Enemies", "Bosses", "Weapons" };

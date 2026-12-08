@@ -49,18 +49,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 3711713878f24a941b1b23d0fcd1adfc, type: 2}
   - {fileID: 11400000, guid: 85a55cc6fa3630c41909327cf393f7b4, type: 2}
   - {fileID: 11400000, guid: ddf6b93a6f8a23343bd00699e3086d41, type: 2}
-  - {fileID: 11400000, guid: a41b1f817c9442b47963502f9864b3f7, type: 2}
-  - {fileID: 11400000, guid: 0f0ca997f3e3b84418dfa79925dfc0e0, type: 2}
-  - {fileID: 11400000, guid: 31caaabe7540a2044b8c24b5cba85b11, type: 2}
-  - {fileID: 11400000, guid: 1edb84d896a1fde4ab2cecbaab87c1d2, type: 2}
-  - {fileID: 11400000, guid: 3b67cd19db379f44d9fc7a53e5e6965b, type: 2}
-  - {fileID: 11400000, guid: 28e17dcec8593194c94a125ae9e47a11, type: 2}
-  - {fileID: 11400000, guid: 2d2a53723ef1ffb41937c5b31c76498e, type: 2}
-  - {fileID: 11400000, guid: 3a79e9a869e602143a5df3287f27dac1, type: 2}
-  - {fileID: 11400000, guid: b0a75fb0f9da342458549add89bb4d9a, type: 2}
-  - {fileID: 11400000, guid: 5d5694fe670d23b47901cffddc61e316, type: 2}
-  - {fileID: 11400000, guid: 7bdeb3e8ec54e9f4a9d60f5bf945a476, type: 2}
-  - {fileID: 11400000, guid: 3b362d5959000b9408b748f67bd8beba, type: 2}
   branchLabels:
   - branch: 1
     position: {x: -803, y: 660}
@@ -70,6 +58,4 @@ MonoBehaviour:
     position: {x: 792, y: 132}
   - branch: 4
     position: {x: -286, y: 924}
-  - branch: 5
-    position: {x: -198, y: -946}
   coloredIcons: 1

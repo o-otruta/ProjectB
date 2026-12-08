@@ -61,9 +61,7 @@ namespace ProjectB.Abilities
                 p.transform.position = transform.position + offset;
                 
                 p.Initialize(GetScaledDamage(currentDamage), currentSpeed, chosenTarget, ProjectileData.targetLayer, projectilePool, runtimeStats);
-                p.ConfigureCombatContext(runStatistics, cachedAbilityId, HasSynergy(SynergyIds.OverchargedGrid),
-                    VisualScaleMultiplier * VisualConfig.shooterBoltSize,
-                    VisualConfig.EvaluateScale(OverdriveSizeMultiplier * VisualConfig.shooterOverchargeSize) * VisualConfig.shooterBoltSize);
+                p.ConfigureCombatContext(runStatistics, cachedAbilityId, VisualScaleMultiplier * VisualConfig.shooterBoltSize);
             }
         }
     }

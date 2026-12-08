@@ -25,8 +25,6 @@ namespace ProjectB.Abilities
 
         private Transform dragonContainer;
         private IObjectPool<DragonFlameProjectile> flamePool;
-        private IObjectPool<DragonBurnZone> burnZonePool;
-        private Action<Vector3, float> cachedSpawnBurnZone;
 
         public int ActiveDragonCount => followers.Count;
 
@@ -44,7 +42,6 @@ namespace ProjectB.Abilities
 
             dragonContainer = new GameObject($"Dragons_{Data.id}").transform;
             dragonContainer.SetParent(null);
-            cachedSpawnBurnZone = SpawnBurnZone;
 
             InitializePool();
             SyncFollowers();
@@ -61,15 +58,6 @@ namespace ProjectB.Abilities
                 defaultCapacity: 9,
                 maxSize: 60);
 
-            burnZonePool = new ObjectPool<DragonBurnZone>(
-                createFunc: CreateBurnZoneInstance,
-                actionOnGet: z => { if (z != null) z.gameObject.SetActive(true); },
-                actionOnRelease: z => { if (z != null) z.gameObject.SetActive(false); },
-                actionOnDestroy: z => { if (z != null) SafeDestroy(z.gameObject); },
-                collectionCheck: true,
-                defaultCapacity: 8,
-                maxSize: 32);
-
             if (Application.isPlaying)
             {
                 PrewarmPools(9);
@@ -84,14 +72,6 @@ namespace ProjectB.Abilities
                 var temp = new DragonFlameProjectile[targetCount];
                 for (int i = 0; i < targetCount; i++) temp[i] = flamePool.Get();
                 for (int i = 0; i < targetCount; i++) if (temp[i] != null) flamePool.Release(temp[i]);
-            }
-
-            if (burnZonePool != null)
-            {
-                int burnCount = Mathf.Min(8, targetCount);
-                var tempZones = new DragonBurnZone[burnCount];
-                for (int i = 0; i < burnCount; i++) tempZones[i] = burnZonePool.Get();
-                for (int i = 0; i < burnCount; i++) if (tempZones[i] != null) burnZonePool.Release(tempZones[i]);
             }
         }
 
@@ -122,33 +102,6 @@ namespace ProjectB.Abilities
             var placeholder = AbilityVisualScale.CreatePlaceholder("DragonFlame", dragonContainer, PrimitiveType.Cube,
                 new Vector3(0.28f, 0.28f, 0.42f), DragonData?.flameMaterial, receiveShadows: false);
             return placeholder.AddComponent<DragonFlameProjectile>();
-        }
-
-        private DragonBurnZone CreateBurnZoneInstance()
-        {
-            var go = new GameObject("DragonBurnZone");
-            go.transform.SetParent(dragonContainer, false);
-            var zone = go.AddComponent<DragonBurnZone>();
-            zone.PrewarmVisual(DragonData != null ? DragonData.flameMaterial : null);
-            return zone;
-        }
-
-        private void SpawnBurnZone(Vector3 position, float tickDamage)
-        {
-            if (burnZonePool == null || DragonData == null) return;
-            DragonBurnZone zone = burnZonePool.Get();
-            if (zone == null) return;
-
-            zone.Initialize(
-                position,
-                tickDamage,
-                DragonData.targetLayer,
-                runtimeStats,
-                runStatistics,
-                DragonData.flameMaterial,
-                burnZonePool);
-
-            eventBus?.Publish(new SynergyReactionVfxEvent(SynergyReactionVfxType.DragonBurn, position, 1.35f));
         }
 
         public override void ApplyModifier(ModifierType type, float value)
@@ -273,13 +226,8 @@ namespace ProjectB.Abilities
         {
             if (DragonData == null || flamePool == null || followers.Count == 0) return 0;
 
-            bool isDragonLord = HasSynergy(SynergyIds.DragonLord);
-            int pierce = isDragonLord ? 3 : 1;
-            Action<Vector3, float> furyCallback = isDragonLord ? cachedSpawnBurnZone : null;
-
-            float flameScale = isDragonLord
-                ? VisualConfig.EvaluateScale(OverdriveSizeMultiplier * VisualConfig.dragonFurySize)
-                : VisualScaleMultiplier;
+            const int pierce = 1;
+            float flameScale = VisualScaleMultiplier;
             int totalFired = 0;
             for (int i = 0; i < followers.Count; i++)
             {
@@ -303,7 +251,7 @@ namespace ProjectB.Abilities
                     runtimeStats,
                     flamePool,
                     pierce,
-                    furyCallback,
+                    null,
                     runStatistics,
                     cachedAbilityId,
                     flameScale * VisualConfig.dragonFlameSize);
@@ -345,7 +293,6 @@ namespace ProjectB.Abilities
         {
             followers.Clear();
             flamePool?.Clear();
-            burnZonePool?.Clear();
             if (dragonContainer != null)
             {
                 SafeDestroy(dragonContainer.gameObject);

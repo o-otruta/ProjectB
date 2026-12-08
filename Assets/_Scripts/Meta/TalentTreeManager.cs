@@ -41,12 +41,12 @@ namespace ProjectB.Meta
     /// <summary>
     /// Constellation star map (Sprint 21.6): one meta screen for coins and Boss Shards.
     /// Round stars (<see cref="TalentNodeType.Leveled"/>) have levels bought with coins; rounded-square stars
-    /// (<see cref="TalentNodeType.Key"/> / <see cref="TalentNodeType.Synergy"/>) are bought once with Boss Shards.
+    /// (<see cref="TalentNodeType.Key"/>) are bought once with Boss Shards.
     /// A star opens when any parent has at least one level (Origin counts as bought).
     /// Levels persist in <see cref="SaveData.talentLevels"/>. Grants ability slots through
-    /// <see cref="IAbilitySlotBonusProvider"/> and gates reactive synergies through <see cref="ISynergyUnlockProvider"/>.
+    /// <see cref="IAbilitySlotBonusProvider"/>.
     /// </summary>
-    public class TalentTreeManager : IAbilitySlotBonusProvider, ISynergyUnlockProvider, IDisposable
+    public class TalentTreeManager : IAbilitySlotBonusProvider, IDisposable
     {
         private static readonly int EffectTypeCount = Enum.GetValues(typeof(TalentEffectType)).Length + 4;
 
@@ -55,7 +55,6 @@ namespace ProjectB.Meta
         private readonly TalentTreeData treeData;
         private readonly Dictionary<string, TalentNodeData> nodesById = new Dictionary<string, TalentNodeData>(StringComparer.Ordinal);
         private readonly List<TalentNodeData> orderedNodes = new List<TalentNodeData>();
-        private readonly HashSet<string> gatedSynergyIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly float[] effectTotals;
         private readonly float[] effectHighest;
         private bool effectsDirty = true;
@@ -95,10 +94,6 @@ namespace ProjectB.Meta
                     if (node == null || string.IsNullOrEmpty(node.id) || nodesById.ContainsKey(node.id)) continue;
                     nodesById.Add(node.id, node);
                     orderedNodes.Add(node);
-                    if (node.nodeType == TalentNodeType.Synergy && !string.IsNullOrEmpty(node.synergyId))
-                    {
-                        gatedSynergyIds.Add(node.synergyId);
-                    }
                 }
             }
 
@@ -157,7 +152,7 @@ namespace ProjectB.Meta
             }
         }
 
-        /// <summary>Bought key stars (Key type only, synergies excluded).</summary>
+        /// <summary>Bought key stars.</summary>
         public int BoughtKeyCount
         {
             get
@@ -457,38 +452,6 @@ namespace ProjectB.Meta
 
         public int GetBonusActiveSlots() => Mathf.Max(0, Mathf.RoundToInt(GetTotalEffect(TalentEffectType.BonusActiveSlots)));
         public int GetBonusPassiveSlots() => Mathf.Max(0, Mathf.RoundToInt(GetTotalEffect(TalentEffectType.BonusPassiveSlots)));
-
-        // --- ISynergyUnlockProvider ---
-
-        /// <summary>
-        /// A synergy that has a star on the map is unlocked only when that star is bought.
-        /// Synergies without a star (or a missing tree asset) are never gated.
-        /// </summary>
-        public bool IsSynergyUnlocked(string synergyId)
-        {
-            if (string.IsNullOrEmpty(synergyId)) return false;
-            if (!gatedSynergyIds.Contains(synergyId)) return true;
-
-            for (int i = 0; i < orderedNodes.Count; i++)
-            {
-                TalentNodeData node = orderedNodes[i];
-                if (node.nodeType == TalentNodeType.Synergy && node.synergyId == synergyId && GetLevel(node) > 0)
-                {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        public TalentNodeData FindSynergyNode(string synergyId)
-        {
-            if (string.IsNullOrEmpty(synergyId)) return null;
-            for (int i = 0; i < orderedNodes.Count; i++)
-            {
-                if (orderedNodes[i].nodeType == TalentNodeType.Synergy && orderedNodes[i].synergyId == synergyId) return orderedNodes[i];
-            }
-            return null;
-        }
 
         /// <summary>Dev only: clears all bought levels (no refund).</summary>
         public void ResetAllLevels()

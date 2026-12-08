@@ -78,7 +78,7 @@ namespace ProjectB.EditorScripts.UiKit
                     EditorUtility.SetDirty(rowHl);
                 }
 
-                foreach (string chipName in new[] { "CollectedChip", "SynergiesChip", "SlotsChip" })
+                foreach (string chipName in new[] { "CollectedChip", "SlotsChip" })
                 {
                     Transform chip = headerChips.Find(chipName);
                     if (chip == null) continue;
@@ -187,7 +187,7 @@ namespace ProjectB.EditorScripts.UiKit
                     EditorUtility.SetDirty(filterHl);
                 }
 
-                string[] chipNames = { "FilterActive", "FilterPassive", "FilterSynergies" };
+                string[] chipNames = { "FilterActive", "FilterPassive" };
                 for (int i = 0; i < chipNames.Length; i++)
                 {
                     Transform seg = filter.Find(chipNames[i]);
@@ -357,7 +357,7 @@ namespace ProjectB.EditorScripts.UiKit
                     GetOrAdd<ThemedText>(descT.gameObject).Configure(UiTextStyle.Caption, 1.1f);
                 }
 
-                Transform chipT = root.transform.Find("Info/SynergyChips/ChipTemplate");
+                Transform chipT = root.transform.Find("Info/PairChips/ChipTemplate");
                 if (chipT != null)
                 {
                     LE(chipT.gameObject, prefH: 52f);

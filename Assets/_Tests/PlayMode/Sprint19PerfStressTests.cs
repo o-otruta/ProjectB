@@ -228,7 +228,6 @@ namespace ProjectB.Tests.PlayMode
         private static void StageBuild(HeroAbilities abilities, DebugCheatMenu cheats)
         {
             abilities.SetAbilityLevelCapOverride(AbilityLevel);
-            abilities.SetSynergyUnlockProvider(null);
             var cards = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH).cards;
             foreach (string id in AbilityIds)
             {

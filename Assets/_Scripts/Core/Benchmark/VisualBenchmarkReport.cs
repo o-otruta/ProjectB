@@ -291,7 +291,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.NaturalW34: return "Natural W34";
                 case VisualBenchmarkScene.Horde: return "Horde W34";
                 case VisualBenchmarkScene.Boss: return "Boss";
-                case VisualBenchmarkScene.Synergy: return "Synergies Lv 20";
+                case VisualBenchmarkScene.Reactions: return "Reactions Lv 20";
                 case VisualBenchmarkScene.Barrels: return "Barrels";
                 default: return scene.ToString();
             }

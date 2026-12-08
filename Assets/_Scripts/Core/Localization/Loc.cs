@@ -43,8 +43,6 @@ namespace ProjectB.Core
         public static string PassiveDesc(HeroData data) => data != null ? Resolve(data.passiveDescriptionKey, data.passiveDescription) : string.Empty;
         public static string UltimateName(HeroData data) => data != null ? Resolve(data.ultimateNameKey, data.ultimateName) : string.Empty;
         public static string UltimateDesc(HeroData data) => data != null ? Resolve(data.ultimateDescriptionKey, data.ultimateDescription) : string.Empty;
-        public static string Name(SynergyData data) => data != null ? Resolve(data.nameKey, data.synergyName) : string.Empty;
-        public static string Desc(SynergyData data) => data != null ? Resolve(data.descriptionKey, data.description) : string.Empty;
         public static string Name(BossData data) => data != null ? Resolve(data.nameKey, data.bossDisplayName) : string.Empty;
     }
 }

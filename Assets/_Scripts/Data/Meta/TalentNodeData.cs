@@ -7,25 +7,24 @@ namespace ProjectB.Data
     /// <summary>
     /// Star kind on the Constellation map (Sprint 21.6).
     /// <see cref="Leveled"/> — round star with levels bought with coins;
-    /// <see cref="Key"/> / <see cref="Synergy"/> — rounded-square star bought once with Boss Shards.
+    /// <see cref="Key"/> — rounded-square star bought once with Boss Shards.
+    /// Value 2 belonged to the removed synergy stars (21.7); do not reuse it.
     /// </summary>
     public enum TalentNodeType
     {
         Origin = 0,
         Leveled = 1,
-        Synergy = 2,
         Key = 3
     }
 
-    /// <summary>Branch the star belongs to (colour and label on the map).</summary>
+    /// <summary>Branch the star belongs to (colour and label on the map). Value 5 was the removed synergy branch (21.7).</summary>
     public enum TalentBranch
     {
         Core = 0,
         Attack = 1,
         Defense = 2,
         Loot = 3,
-        Abilities = 4,
-        Synergies = 5
+        Abilities = 4
     }
 
     /// <summary>
@@ -103,7 +102,7 @@ namespace ProjectB.Data
         [Header("Localization")]
         public string nameKey;
         public string descriptionKey;
-        [Tooltip("Localization keys substituted into the description format as {0}, {1}… (synergy stars: the two ability names).")]
+        [Tooltip("Localization keys substituted into the description format as {0}, {1}….")]
         public List<string> descriptionArgKeys = new List<string>();
         [Tooltip("Optional key of the per-level value format, e.g. \"+{0}% to all damage\". Empty = talent.<id>.value.")]
         public string valueKey;
@@ -119,27 +118,24 @@ namespace ProjectB.Data
         public List<string> prerequisiteIds = new List<string>();
 
         [Header("Levels & Cost")]
-        [Tooltip("Leveled: ≥ 2. Key / Synergy: 1.")]
+        [Tooltip("Leveled: ≥ 2. Key: 1.")]
         [Min(1)] public int maxLevel = 1;
         [Tooltip("Leveled only: coins for level 1. Price = round(base × mult^level / 5) × 5.")]
         [Min(0)] public int coinBaseCost;
         [Tooltip("Leveled only: price multiplier per bought level.")]
         [Min(1f)] public float coinCostMultiplier = 1.3f;
-        [Tooltip("Key / Synergy only: Boss Shards for the single purchase.")]
+        [Tooltip("Key only: Boss Shards for the single purchase.")]
         [Min(0)] public int shardCost;
 
         [Header("Effects (per level)")]
         public List<TalentEffect> effects = new List<TalentEffect>();
 
-        [Tooltip("Reactive synergy unlocked by this star (SynergyData.id). Only for Synergy stars.")]
-        public string synergyId;
-
         public string ValueKey => string.IsNullOrEmpty(valueKey) ? $"talent.{id}.value" : valueKey;
 
         public bool IsOrigin => nodeType == TalentNodeType.Origin;
         public bool IsLeveled => nodeType == TalentNodeType.Leveled;
-        /// <summary>Rounded-square star bought once with Boss Shards (Key or Synergy).</summary>
-        public bool IsKeyShaped => nodeType == TalentNodeType.Key || nodeType == TalentNodeType.Synergy;
+        /// <summary>Rounded-square star bought once with Boss Shards.</summary>
+        public bool IsKeyShaped => nodeType == TalentNodeType.Key;
         public TalentCurrency Currency => IsLeveled ? TalentCurrency.Coins : (IsKeyShaped ? TalentCurrency.Shards : TalentCurrency.None);
         public int MaxLevel => IsOrigin ? 0 : (IsLeveled ? Mathf.Max(1, maxLevel) : 1);
 
@@ -181,11 +177,9 @@ namespace ProjectB.Data
                     if (shardCost != 0) return $"{id}: leveled star must not cost shards";
                     break;
                 case TalentNodeType.Key:
-                case TalentNodeType.Synergy:
                     if (maxLevel != 1) return $"{id}: key star needs maxLevel = 1";
                     if (shardCost <= 0) return $"{id}: key star needs a shard price";
                     if (coinBaseCost != 0) return $"{id}: key star must not cost coins";
-                    if (nodeType == TalentNodeType.Synergy && string.IsNullOrEmpty(synergyId)) return $"{id}: synergy star needs synergyId";
                     break;
             }
             return string.Empty;

@@ -76,8 +76,7 @@ namespace ProjectB.Tests.EditMode
         {
             var go = Track(new GameObject("LevelCapHero"));
             var ha = go.AddComponent<HeroAbilities>();
-            ha.Construct(stats, new GameEventBus(), null, null, null, null, new DefaultSynergyUnlockProvider(), rules);
-            ha.SetAvailableSynergies(new List<SynergyData>());
+            ha.Construct(stats, new GameEventBus(), null, null, null, null, rules);
             return ha;
         }
 

@@ -16,7 +16,7 @@ namespace ProjectB.UI
 {
     /// <summary>
     /// Pause menu. Sprint 13.4: run summary chips (wave, time, kills, coins), the current build (ability icons with
-    /// levels + active synergies), <c>Resume</c> / <c>Settings</c> (opens the shared <see cref="SettingsPopupUI"/>
+    /// levels), <c>Resume</c> / <c>Settings</c> (opens the shared <see cref="SettingsPopupUI"/>
     /// instead of duplicated volume sliders) / <c>Quit to Menu</c> with a themed confirmation.
     /// The legacy slider fields stay optional for older scenes and tests.
     /// </summary>
@@ -46,9 +46,6 @@ namespace ProjectB.UI
         [SerializeField] private TMP_Text coinsValueText;
         [SerializeField] private Transform buildContainer;
         [SerializeField] private AbilityHudSlotUI buildSlotPrefab;
-        [SerializeField] private Transform synergyContainer;
-        [SerializeField] private GameObject synergySection;
-        [SerializeField] private GameObject synergyChipTemplate;
         [SerializeField] private KeyHintBadgeUI pauseKeyHint;
 
         private GameManager gameManager;
@@ -66,7 +63,6 @@ namespace ProjectB.UI
         private bool isSubscribedToGameOver;
         private bool isSubscribedToPause;
         private readonly List<AbilityHudSlotUI> buildSlots = new List<AbilityHudSlotUI>(12);
-        private readonly List<GameObject> synergyChips = new List<GameObject>(8);
         private readonly char[] buffer = new char[16];
 
         public bool IsPanelOpen => pausePanel != null && pausePanel.activeSelf;
@@ -142,7 +138,6 @@ namespace ProjectB.UI
                 settingsPopup.OnClosed += cachedSettingsClosedHandler;
             }
 
-            if (synergyChipTemplate != null) synergyChipTemplate.SetActive(false);
             if (quitConfirmPanel != null) quitConfirmPanel.SetActive(false);
             if (pausePanel != null) pausePanel.SetActive(false);
         }
@@ -433,7 +428,7 @@ namespace ProjectB.UI
             text.SetCharArray(buffer, 0, len);
         }
 
-        /// <summary>Current build: every equipped ability as a slot with level + active synergy chips.</summary>
+        /// <summary>Current build: every equipped ability as a slot with its level.</summary>
         public void RefreshBuild()
         {
             if (heroAbilities == null) return;
@@ -460,33 +455,6 @@ namespace ProjectB.UI
                     buildSlots[i].gameObject.SetActive(false);
                 }
             }
-
-            var synergies = heroAbilities.ActiveSynergies;
-            int synCount = synergies != null ? synergies.Count : 0;
-            if (synergySection != null) synergySection.SetActive(synCount > 0);
-            if (synergyContainer == null || synergyChipTemplate == null) return;
-
-            for (int i = 0; i < synCount; i++)
-            {
-                SynergyData syn = synergies[i];
-                GameObject chip = GetSynergyChip(i);
-                chip.SetActive(true);
-                var label = chip.GetComponentInChildren<TMP_Text>(true);
-                if (label != null) label.text = syn != null ? Loc.Name(syn) : string.Empty;
-                var icons = chip.GetComponentsInChildren<Image>(true);
-                for (int k = 0; k < icons.Length; k++)
-                {
-                    if (icons[k].name == "Icon")
-                    {
-                        icons[k].sprite = syn != null ? syn.icon : null;
-                        icons[k].enabled = syn != null && syn.icon != null;
-                    }
-                }
-            }
-            for (int i = synCount; i < synergyChips.Count; i++)
-            {
-                synergyChips[i].SetActive(false);
-            }
         }
 
         private AbilityHudSlotUI GetBuildSlot(int index)
@@ -498,15 +466,6 @@ namespace ProjectB.UI
                 buildSlots.Add(slot);
             }
             return buildSlots[index];
-        }
-
-        private GameObject GetSynergyChip(int index)
-        {
-            while (synergyChips.Count <= index)
-            {
-                synergyChips.Add(Instantiate(synergyChipTemplate, synergyContainer));
-            }
-            return synergyChips[index];
         }
 
         private void SyncAudioControls()

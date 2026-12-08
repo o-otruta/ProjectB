@@ -542,15 +542,6 @@ namespace ProjectB.UI
             FocusCurrentTab();
         }
 
-        public void OpenConstellationNode(string nodeId)
-        {
-            OpenConstellationTab(playSound: false);
-            if (constellationTreeUI != null && !string.IsNullOrEmpty(nodeId))
-            {
-                constellationTreeUI.FocusNode(nodeId, playSound: false);
-            }
-        }
-
         public void OnAbilitiesClicked()
         {
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);

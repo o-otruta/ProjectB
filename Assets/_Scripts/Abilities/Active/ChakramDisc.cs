@@ -27,7 +27,6 @@ namespace ProjectB.Abilities
         private bool isReturned;
         private AbilityVisualScale visualSize;
 
-        public bool IsMini { get; private set; }
         public int RemainingRicochets => remainingRicochets;
         public int HitCount => hitCount;
         public float Speed => speed;
@@ -43,7 +42,6 @@ namespace ProjectB.Abilities
             float damage,
             float speed,
             int ricochets,
-            bool isMini,
             float visualScale)
         {
             this.owner = owner;
@@ -51,7 +49,6 @@ namespace ProjectB.Abilities
             this.damage = damage;
             this.speed = speed;
             remainingRicochets = Mathf.Max(0, ricochets);
-            IsMini = isMini;
             hitCount = 0;
             isReturned = false;
             expireTime = Time.time + MAX_LIFETIME;
@@ -75,11 +72,6 @@ namespace ProjectB.Abilities
                 if (hitHistory[i] == id) return true;
             }
             return false;
-        }
-
-        public void BoostSpeed(float factor, float maxSpeed)
-        {
-            speed = Mathf.Min(maxSpeed, speed * Mathf.Max(1f, factor));
         }
 
         private void SetTarget(Transform t)

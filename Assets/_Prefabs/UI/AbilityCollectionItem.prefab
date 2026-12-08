@@ -1083,7 +1083,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: Synergy
+  m_text: Reaction
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 08f47e1d20a54a5479988adef3f50071, type: 2}
   m_sharedMaterial: {fileID: 2100000, guid: 9fafc264980f6f24392350755d09efe2, type: 2}
@@ -1638,8 +1638,8 @@ MonoBehaviour:
   statusText: {fileID: 5403174517300668137}
   frameImage: {fileID: 7403005144138157770}
   lockBadge: {fileID: 8056009503127629620}
-  synergyChipsContainer: {fileID: 4936758531812969064}
-  synergyChipTemplate: {fileID: 6686960118060556087}
+  chipsContainer: {fileID: 4936758531812969064}
+  chipTemplate: {fileID: 6686960118060556087}
 --- !u!114 &7218131945110846965
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1901,7 +1901,7 @@ GameObject:
   - component: {fileID: 4936758531812969064}
   - component: {fileID: 297650635547899813}
   m_Layer: 5
-  m_Name: SynergyChips
+  m_Name: PairChips
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

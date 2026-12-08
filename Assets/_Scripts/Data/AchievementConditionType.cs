@@ -3,7 +3,7 @@ namespace ProjectB.Data
     /// <summary>
     /// What an achievement measures. Values are serialized in assets — never renumber existing entries.
     /// "Lifetime" counters accumulate across runs; "best" conditions keep the best single-run value;
-    /// "set" conditions count distinct members (heroes, synergies, events) stored in <c>SaveData.achievementSetEntries</c>.
+    /// "set" conditions count distinct members (heroes, reactions, events) stored in <c>SaveData.achievementSetEntries</c>.
     /// </summary>
     public enum AchievementConditionType
     {
@@ -38,10 +38,10 @@ namespace ProjectB.Data
         SiegeShellsBroken = 13,
         /// <summary>Best XP pulled in by one Vacuum Magnet.</summary>
         VacuumMagnetXp = 14,
-        /// <summary>Distinct synergies ever activated (set).</summary>
-        UniqueSynergies = 15,
-        /// <summary>Best number of distinct synergies activated in one run.</summary>
-        SynergiesInRun = 16,
+        /// <summary>Distinct elemental reactions ever triggered (set).</summary>
+        UniqueReactions = 15,
+        /// <summary>Best number of distinct elemental reactions triggered in one run.</summary>
+        ReactionsInRun = 16,
         /// <summary>Lifetime ultimates used.</summary>
         UltimatesUsed = 17,
         /// <summary>Lifetime big bosses killed before their anti-kite enrage kicked in.</summary>

@@ -181,7 +181,6 @@ namespace ProjectB.UI
         public Color branchDefense = Hex(0x4FD1C5);
         public Color branchLoot = Hex(0xF5C542);
         public Color branchAbilities = Hex(0xA78BFA);
-        public Color branchSynergies = Hex(0xF472B6);
 
         [Header("Buttons")]
         [Tooltip("Primary = the one main action of a screen (START, CLAIM, RESUME): warm gold face, dark label.")]
@@ -453,7 +452,6 @@ namespace ProjectB.UI
                 case ProjectB.Data.TalentBranch.Defense: return branchDefense;
                 case ProjectB.Data.TalentBranch.Loot: return branchLoot;
                 case ProjectB.Data.TalentBranch.Abilities: return branchAbilities;
-                case ProjectB.Data.TalentBranch.Synergies: return branchSynergies;
                 default: return white;
             }
         }

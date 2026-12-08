@@ -204,13 +204,6 @@ namespace ProjectB.Tests.EditMode
                 AssertKeyPresent(hero.ultimateDescriptionKey, $"HeroData:{hero.name}");
             }
 
-            foreach (string guid in AssetDatabase.FindAssets("t:SynergyData"))
-            {
-                var syn = AssetDatabase.LoadAssetAtPath<SynergyData>(AssetDatabase.GUIDToAssetPath(guid));
-                AssertKeyPresent(syn.nameKey, $"SynergyData:{syn.name}");
-                AssertKeyPresent(syn.descriptionKey, $"SynergyData:{syn.name}");
-            }
-
 
             foreach (string guid in AssetDatabase.FindAssets("t:BossData"))
             {

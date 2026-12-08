@@ -9,7 +9,7 @@ namespace ProjectB.Data
 
         public const int DEFAULT_FREE_REROLLS_PER_RUN = 1;
         public const float DEFAULT_AUTO_PICK_RARITY_WEIGHT = 1f;
-        public const float DEFAULT_AUTO_PICK_SYNERGY_BONUS = 40f;
+        public const float DEFAULT_AUTO_PICK_REACTION_BONUS = 40f;
         public const float DEFAULT_AUTO_PICK_ACTIVE_UPGRADE_BONUS = 25f;
         public const float DEFAULT_AUTO_PICK_NEW_RARE_BONUS = 12f;
         public const int DEFAULT_BASE_ABILITY_MAX_LEVEL = 3;
@@ -33,7 +33,7 @@ namespace ProjectB.Data
 
         [Header("LevelUp Auto-Pick")]
         [Min(0f)] public float autoPickRarityWeight = DEFAULT_AUTO_PICK_RARITY_WEIGHT;
-        [Min(0f)] public float autoPickSynergyBonus = DEFAULT_AUTO_PICK_SYNERGY_BONUS;
+        [Min(0f)] public float autoPickReactionBonus = DEFAULT_AUTO_PICK_REACTION_BONUS;
         [Min(0f)] public float autoPickActiveUpgradeBonus = DEFAULT_AUTO_PICK_ACTIVE_UPGRADE_BONUS;
         [Min(0f)] public float autoPickNewRareBonus = DEFAULT_AUTO_PICK_NEW_RARE_BONUS;
 

@@ -549,26 +549,6 @@ namespace ProjectB.EditorScripts
             };
         }
 
-        private static string ResolveSynergyTemplateKey(string synergyId)
-        {
-            return synergyId switch
-            {
-                "steam_blast" => "synergy_steam",
-                "blade_storm" => "synergy_blades",
-                "overcharged_grid" => "synergy_grid",
-                "thunder_storm" => "synergy_thunderstorm",
-                "toxic_inferno" => "synergy_toxic_inferno",
-                "aegis_phalanx" => "synergy_aegis_phalanx",
-                "dragon_lord" => "synergy_dragon_lord",
-                "cataclysm_vortex" => "synergy_cataclysm_vortex",
-                "shatter_nova" => "glacial_shatter",
-                "ricochet_barrage" => "buzzsaw_chakram",
-                "solar_eclipse" => "skyfall_spire",
-                "phantom_legion" => "shadow_decoy",
-                _ => "fallback_star"
-            };
-        }
-
         private static string ResolveAchievementTemplateKey(AchievementData ach)
         {
             // Slot rewards and unlocks get the icon of what they grant.
@@ -637,8 +617,8 @@ namespace ProjectB.EditorScripts
                 case AchievementConditionType.BarrelMultiKill: return "fireball";
                 case AchievementConditionType.SiegeShellsBroken: return "seismic_hammer";
                 case AchievementConditionType.VacuumMagnetXp: return "magnet";
-                case AchievementConditionType.UniqueSynergies:
-                case AchievementConditionType.SynergiesInRun: return "synergy_thunderstorm";
+                case AchievementConditionType.UniqueReactions: return "reaction_steam";
+                case AchievementConditionType.ReactionsInRun: return "reaction_explosion";
                 case AchievementConditionType.UltimatesUsed: return "ult_meteor";
                 case AchievementConditionType.BossBeforeEnrage: return "boss_golem";
                 case AchievementConditionType.BossAtLowHp: return "vampiric_fang";
@@ -906,7 +886,7 @@ namespace ProjectB.EditorScripts
                     "................",
                     "................"
                 },
-                ["synergy_steam"] = new[]
+                ["reaction_steam"] = new[]
                 {
                     "................",
                     "................",
@@ -921,44 +901,6 @@ namespace ProjectB.EditorScripts
                     "......KKKKK.....",
                     ".......KHK......",
                     "........K.......",
-                    "................",
-                    "................",
-                    "................"
-                },
-                ["synergy_blades"] = new[]
-                {
-                    "................",
-                    "................",
-                    "...KK......KK...",
-                    "..KWHK....KWHK..",
-                    "...KWK....KWK...",
-                    "....KWSKKWSK....",
-                    "....KGGWWGGK....",
-                    "....KWHSSHWK....",
-                    "...KWSK..KWSK...",
-                    "..KGGK....KGGK..",
-                    "..KKK......KKK..",
-                    "................",
-                    "................",
-                    "................",
-                    "................",
-                    "................"
-                },
-                ["synergy_grid"] = new[]
-                {
-                    "................",
-                    "................",
-                    "......KKKK......",
-                    ".....KYYYYK.....",
-                    "....KYWWWWYK....",
-                    "...KYYGGGGYYK...",
-                    "..KYWGHHHHGWYK..",
-                    "..KYWGHHHHGWYK..",
-                    "...KYYGGGGYYK...",
-                    "....KYWWWWYK....",
-                    ".....KYYYYK.....",
-                    "......KKKK......",
-                    "................",
                     "................",
                     "................",
                     "................"
@@ -1571,26 +1513,7 @@ namespace ProjectB.EditorScripts
                     "................",
                     "................"
                 },
-                ["synergy_thunderstorm"] = new[]
-                {
-                    "................",
-                    "................",
-                    ".....KKKKKK.....",
-                    "...KKIIWWIIKK...",
-                    "..KIIWWYYYYIIK..",
-                    "..KIIWYYYYWWIK..",
-                    "...KKKYYWWKKK...",
-                    ".....KYYWWK.....",
-                    "....KYYYYWWK....",
-                    ".....KKYYWK.....",
-                    "......KWWK......",
-                    ".......KK.......",
-                    "................",
-                    "................",
-                    "................",
-                    "................"
-                },
-                ["synergy_toxic_inferno"] = new[]
+                ["reaction_explosion"] = new[]
                 {
                     "................",
                     "................",
@@ -1603,63 +1526,6 @@ namespace ProjectB.EditorScripts
                     "...KRRFFFFRRK...",
                     "....KKKKKKKK....",
                     "................",
-                    "................",
-                    "................",
-                    "................",
-                    "................",
-                    "................"
-                },
-                ["synergy_aegis_phalanx"] = new[]
-                {
-                    "................",
-                    "................",
-                    "..KK........KK..",
-                    ".KWHK......KWHK.",
-                    "..KWSKKKKKKWSK..",
-                    "...KHHHHHHHHK...",
-                    "...KHGIIIIIGHK..",
-                    "...KHGIIWWIGHK..",
-                    "...KWSGGGGWSK...",
-                    "..KGGK....KGGK..",
-                    "..KKK......KKK..",
-                    "................",
-                    "................",
-                    "................",
-                    "................",
-                    "................"
-                },
-                ["synergy_dragon_lord"] = new[]
-                {
-                    "................",
-                    "................",
-                    "...KK..KK..KK...",
-                    "..KHHKKHHKKHHK..",
-                    "..KHHHHHHHHHHK..",
-                    "...KRRRRRRRRK...",
-                    "..KRROOOOOORRK..",
-                    "..KRRHHKKHHRRK..",
-                    "...KRRRRRRRRK...",
-                    "....KGGGGGGK....",
-                    ".....KKKKKK.....",
-                    "................",
-                    "................",
-                    "................",
-                    "................",
-                    "................"
-                },
-                ["synergy_cataclysm_vortex"] = new[]
-                {
-                    "................",
-                    "................",
-                    "....KKKKKKKK....",
-                    "..KKPPYYYYPPKK..",
-                    ".KPPYYWWWWYYPPK.",
-                    ".KPQYKKKKKKYQPK.",
-                    ".KPQYKWWWWKYQPK.",
-                    ".KPQYKKKKKKYQPK.",
-                    ".KPPYYWWWWYYPPK.",
-                    "..KKPPYYYYPPKK..",
-                    "....KKKKKKKK....",
                     "................",
                     "................",
                     "................",

@@ -48,7 +48,7 @@ namespace ProjectB.Visuals
 
         /// <summary>Hard cap of floating damage numbers on screen (the configured limit is ≤ this, default 30).</summary>
         public const int MAX_ACTIVE_DAMAGE_NUMBERS = DamageNumberConfig.HARD_MAX_ACTIVE;
-        /// <summary>Sprint 19.1b: rare localized text popups (heal, shards, SECOND WIND, synergy names…) stay on TMP.</summary>
+        /// <summary>Sprint 19.1b: rare localized text popups (heal, shards, SECOND WIND, reaction names…) stay on TMP.</summary>
         public const int MAX_ACTIVE_TEXT_POPUPS = 12;
         private readonly System.Collections.Generic.List<DamageNumberItem> activeTextPopups =
             new System.Collections.Generic.List<DamageNumberItem>(MAX_ACTIVE_TEXT_POPUPS);
@@ -112,8 +112,7 @@ namespace ProjectB.Visuals
         private static readonly Color MeteorSecondaryColor = new Color(1f, 0.85f, 0.2f, 1f);
         private static readonly Color SecretPickupColor = new Color(0.88f, 0.4f, 1f, 1f);
         private static readonly Color SecretRewardTextColor = new Color(1f, 0.9f, 0.32f, 1f);
-        private static readonly Color SynergyGoldColor = new Color(1f, 0.84f, 0.2f, 1f);
-        private static readonly Color SynergyPurpleColor = new Color(0.75f, 0.32f, 1f, 1f);
+        private static readonly Color AccentGoldColor = new Color(1f, 0.84f, 0.2f, 1f);
         private static readonly Color SeismicPrimaryColor = new Color(0.92f, 0.58f, 0.16f, 1f);
         private static readonly Color SeismicSecondaryColor = new Color(0.68f, 0.44f, 0.22f, 1f);
         private static readonly Color ArrowRainPrimaryColor = new Color(0.32f, 0.95f, 0.45f, 1f);
@@ -579,7 +578,6 @@ namespace ProjectB.Visuals
                 eventBus.Subscribe<SecretItemCollectedEvent>(OnSecretItemCollected);
                 eventBus.Subscribe<FireballExplodedEvent>(OnFireballExploded);
                 eventBus.Subscribe<MeteorImpactEvent>(OnMeteorImpact);
-                eventBus.Subscribe<SynergyActivatedEvent>(OnSynergyActivated);
                 eventBus.Subscribe<SeismicSlamEvent>(OnSeismicSlam);
                 eventBus.Subscribe<EnemyExplodedEvent>(OnEnemyExploded);
                 eventBus.Subscribe<FrostLichNovaEvent>(OnFrostLichNova);
@@ -592,7 +590,6 @@ namespace ProjectB.Visuals
                 eventBus.Subscribe<ShieldShockwaveEvent>(OnShieldShockwave);
                 eventBus.Subscribe<AbilityOverdriveEvent>(OnAbilityOverdrive);
                 eventBus.Subscribe<ComboMilestoneEvent>(OnComboMilestone);
-                eventBus.Subscribe<SynergyReactionVfxEvent>(OnSynergyReactionVfx);
                 eventBus.Subscribe<BossDefeatedEvent>(OnBossDefeated);
                 eventBus.Subscribe<AbilitySfxEvent>(OnAbilitySfx);
                 eventBus.Subscribe<WaveEventStartedEvent>(OnWaveEventStarted);
@@ -640,7 +637,6 @@ namespace ProjectB.Visuals
                 eventBus.Unsubscribe<SecretItemCollectedEvent>(OnSecretItemCollected);
                 eventBus.Unsubscribe<FireballExplodedEvent>(OnFireballExploded);
                 eventBus.Unsubscribe<MeteorImpactEvent>(OnMeteorImpact);
-                eventBus.Unsubscribe<SynergyActivatedEvent>(OnSynergyActivated);
                 eventBus.Unsubscribe<SeismicSlamEvent>(OnSeismicSlam);
                 eventBus.Unsubscribe<EnemyExplodedEvent>(OnEnemyExploded);
                 eventBus.Unsubscribe<FrostLichNovaEvent>(OnFrostLichNova);
@@ -653,7 +649,6 @@ namespace ProjectB.Visuals
                 eventBus.Unsubscribe<ShieldShockwaveEvent>(OnShieldShockwave);
                 eventBus.Unsubscribe<AbilityOverdriveEvent>(OnAbilityOverdrive);
                 eventBus.Unsubscribe<ComboMilestoneEvent>(OnComboMilestone);
-                eventBus.Unsubscribe<SynergyReactionVfxEvent>(OnSynergyReactionVfx);
                 eventBus.Unsubscribe<BossDefeatedEvent>(OnBossDefeated);
                 eventBus.Unsubscribe<AbilitySfxEvent>(OnAbilitySfx);
                 eventBus.Unsubscribe<WaveEventStartedEvent>(OnWaveEventStarted);
@@ -865,7 +860,7 @@ namespace ProjectB.Visuals
             if (!evt.Completed) return;
             Color accent = ProjectB.UI.WaveEventBannerUI.GetEventAccentColor(evt.EventType);
             EmitExplosionRing(evt.RewardPosition + Vector3.up * 0.6f, 2.6f, accent, CoinSparkColor, 6.0f, 0.3f, GroundFxPalette.Gold);
-            audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 0.85f, randomizePitch: false);
+            audioManager?.PlaySfx(SfxType.Fanfare, volumeScale: 0.85f, randomizePitch: false);
         }
 
         private void OnWaveMutatorStarted(WaveMutatorStartedEvent evt)
@@ -986,7 +981,7 @@ namespace ProjectB.Visuals
                 var item = AcquireTextPopupItem();
                 item?.ShowText(evt.Position, "SECOND WIND!", ShieldUltColor, 1.6f, 2.0f, mainCamera, textPopupPool);
             }
-            audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 1.0f, randomizePitch: false);
+            audioManager?.PlaySfx(SfxType.Fanfare, volumeScale: 1.0f, randomizePitch: false);
             cameraController?.Shake(0.35f, 0.25f);
         }
 
@@ -1066,27 +1061,6 @@ namespace ProjectB.Visuals
                 size: 0.4f, evt.IsEnemy ? GroundFxPalette.Danger : GroundFxPalette.Fire, emitGround: !evt.IsEnemy);
             cameraController?.Shake(0.28f, 0.18f);
             audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.78f, randomizePitch: true);
-        }
-
-        private void OnSynergyActivated(SynergyActivatedEvent evt)
-        {
-            Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            EmitExplosionRing(
-                heroPos + Vector3.up * 0.9f,
-                2.8f,
-                SynergyGoldColor,
-                SynergyPurpleColor,
-                speed: 6.2f,
-                size: 0.34f, GroundFxPalette.Gold);
-
-            if (textPopupPool != null && !string.IsNullOrEmpty(evt.DisplayName))
-            {
-                var item = AcquireTextPopupItem();
-                item?.ShowText(heroPos, evt.DisplayName, SynergyGoldColor, 1.45f, 1.8f, mainCamera, textPopupPool);
-            }
-
-            audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 0.95f, randomizePitch: false);
-            cameraController?.Shake(0.24f, 0.16f);
         }
 
         private void OnSeismicSlam(SeismicSlamEvent evt)
@@ -1305,7 +1279,7 @@ namespace ProjectB.Visuals
                 heroPos + Vector3.up * 0.9f,
                 2.6f,
                 primary,
-                SynergyGoldColor,
+                AccentGoldColor,
                 speed: 6.4f,
                 size: 0.34f, GroundFxPalette.Gold);
 
@@ -1336,67 +1310,6 @@ namespace ProjectB.Visuals
             }
 
             audioManager?.PlaySfx(SfxType.ComboMilestone, volumeScale: 0.85f, randomizePitch: false);
-        }
-
-        private void OnSynergyReactionVfx(SynergyReactionVfxEvent evt)
-        {
-            float worldScale = ComputeWorldSfxScale(evt.Position, 0.35f);
-            switch (evt.ReactionType)
-            {
-                case SynergyReactionVfxType.ToxicInfernoIgnite:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.35f, Mathf.Max(1.5f, evt.Radius), FireballPrimaryColor, XpSparkColor, 5.4f, 0.32f);
-                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.65f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.SteamBlastNova:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(2f, evt.Radius), SteamWhiteColor, FrostPrimaryColor, 6.2f, 0.34f, GroundFxPalette.Ice);
-                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.65f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.ThunderstormShatter:
-                    EmitBurst(evt.Position + Vector3.up * 0.6f, FrostPrimaryColor, 12, 4.8f, 0.24f);
-                    audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.6f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.AegisPhalanxWave:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(1.4f, evt.Radius), SynergyGoldColor, ShieldUltColor, 4.8f, 0.26f, GroundFxPalette.Gold);
-                    audioManager?.PlaySfx(SfxType.CritHit, volumeScale: 0.55f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.CataclysmShards:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.6f, evt.Radius), SynergyPurpleColor, SoulNovaPrimaryColor, 5.8f, 0.3f, GroundFxPalette.Arcane);
-                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.65f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.DragonBurn:
-                    EmitBurst(evt.Position + Vector3.up * 0.2f, FireballPrimaryColor, 6, 3.2f, 0.2f);
-                    break;
-
-                case SynergyReactionVfxType.ShatterNova:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), FrostPrimaryColor, SteamWhiteColor, 6.4f, 0.3f, GroundFxPalette.Ice);
-                    audioManager?.PlaySfx(SfxType.IceShatter, volumeScale: 0.7f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.RicochetBarrage:
-                    EmitBurst(evt.Position + Vector3.up * 0.6f, SynergyGoldColor, 10, 4.6f, 0.2f);
-                    audioManager?.PlaySfx(SfxType.CritHit, volumeScale: 0.5f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.SolarEclipse:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.5f, Mathf.Max(2f, evt.Radius), SynergyPurpleColor, FireballSecondaryColor, 5.0f, 0.3f, GroundFxPalette.Arcane);
-                    audioManager?.PlaySfx(SfxType.SynergyFanfare, volumeScale: 0.5f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.PhantomLegion:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.7f, Mathf.Max(1.5f, evt.Radius), FireballPrimaryColor, DecoyShadowColor, 6.0f, 0.3f);
-                    audioManager?.PlaySfx(SfxType.Explosion, volumeScale: 0.6f * worldScale, randomizePitch: true);
-                    break;
-
-                case SynergyReactionVfxType.BladeStormVolley:
-                    EmitExplosionRing(evt.Position + Vector3.up * 0.6f, Mathf.Max(1.5f, evt.Radius), ShieldUltColor, SteamWhiteColor, 4.8f, 0.22f, GroundFxPalette.Ice);
-                    audioManager?.PlaySfx(SfxType.ArrowWhoosh, volumeScale: 0.55f * worldScale, randomizePitch: true);
-                    break;
-            }
         }
 
         private void OnChallengeShrine(ChallengeShrineEvent evt)
@@ -1441,7 +1354,7 @@ namespace ProjectB.Visuals
                         evt.Position + Vector3.up * 0.8f,
                         3.6f,
                         ShrineCompleteColor,
-                        SynergyGoldColor,
+                        AccentGoldColor,
                         speed: 6.8f,
                         size: 0.38f, GroundFxPalette.Gold);
                     if (textPopupPool != null)

@@ -19,7 +19,6 @@ namespace ProjectB.UI
         private TMP_Text maxBadge;
         private TMP_Text description;
         private TMP_Text stats;
-        private TMP_Text synergies;
         private Button close;
         private Selectable previousFocus;
         private readonly List<string> values = new List<string>(5);
@@ -85,15 +84,6 @@ namespace ProjectB.UI
             }
             stats.text = values.Count == 0 ? string.Empty :
                 "<nobr>" + string.Join("</nobr>   ·   <nobr>", values) + "</nobr>";
-
-            values.Clear();
-            foreach (var synergy in hero.ActiveSynergies)
-            {
-                if (synergy != null && synergy.requiredAbilityIds.Contains(data.id))
-                    values.Add(Loc.Name(synergy));
-            }
-            synergies.text = values.Count == 0 ? string.Empty :
-                Loc.Format("ui.ability_detail.synergies", string.Join("  ·  ", values));
 
             transform.SetAsLastSibling();
             gameObject.SetActive(true);
@@ -207,7 +197,6 @@ namespace ProjectB.UI
 
             description = AddText("Description", card, 32, UiTextStyle.Body, theme.textPrimary);
             stats = AddText("Current values", card, 29, UiTextStyle.Caption, theme.textPrimary);
-            synergies = AddText("Active synergies", card, 29, UiTextStyle.Caption, theme.gold);
         }
 
         private void OnRectTransformDimensionsChange()
@@ -225,7 +214,6 @@ namespace ProjectB.UI
             float y = 132;
             PlaceText(description, width, ref y);
             PlaceText(stats, width, ref y);
-            PlaceText(synergies, width, ref y);
             card.sizeDelta = new Vector2(width, y + 28);
         }
 

@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
 using ProjectB.Combat;
@@ -10,9 +9,6 @@ namespace ProjectB.Abilities
 {
     public class AbilityProjectile : MonoBehaviour
     {
-        private const float TURRET_OVERCHARGE_RADIUS = 2.4f;
-        private static readonly Collider[] pierceBuffer = new Collider[16];
-
         protected IObjectPool<AbilityProjectile> pool;
         protected Transform target;
         protected IDamageable targetDamageable;
@@ -26,17 +22,8 @@ namespace ProjectB.Abilities
         protected float spawnTime;
         protected const float MAX_LIFETIME = 8f;
 
-        protected bool canOverchargeFromTurrets;
-        protected bool isOvercharged;
-        private float overchargedVisualScale;
-        protected int remainingPierces;
-        protected bool piercingLinearFlight;
         protected Vector3 lastMoveDir = Vector3.forward;
         private AbilityVisualScale visualSize;
-        private readonly HashSet<EntityId> piercedIds = new HashSet<EntityId>(8);
-
-        public bool IsOvercharged => isOvercharged;
-        public int RemainingPierces => remainingPierces;
 
         public virtual void Initialize(
             float damage,
@@ -60,30 +47,20 @@ namespace ProjectB.Abilities
 
             this.runStatistics = null;
             this.sourceId = null;
-            this.canOverchargeFromTurrets = false;
-            this.isOvercharged = false;
-            this.overchargedVisualScale = 1f;
-            this.remainingPierces = 0;
-            this.piercingLinearFlight = false;
             this.lastMoveDir = target != null
                 ? (target.position - transform.position).normalized
                 : transform.forward;
             if (this.lastMoveDir.sqrMagnitude < 0.0001f) this.lastMoveDir = Vector3.forward;
-            this.piercedIds.Clear();
         }
 
         public void ConfigureCombatContext(
             RunStatistics runStatistics,
             string sourceId,
-            bool canOverchargeFromTurrets = false,
-            float visualScale = 1f,
-            float overchargedVisualScale = 1f)
+            float visualScale = 1f)
         {
             this.runStatistics = runStatistics;
             this.sourceId = sourceId;
-            this.canOverchargeFromTurrets = canOverchargeFromTurrets;
             SetVisualSize(visualScale);
-            this.overchargedVisualScale = overchargedVisualScale;
         }
 
         protected void SetVisualSize(float scale) => visualSize.Apply(transform, Mathf.Max(0.5f, scale));
@@ -100,17 +77,6 @@ namespace ProjectB.Abilities
             if (Time.time > spawnTime + MAX_LIFETIME)
             {
                 ReturnToPool();
-                return;
-            }
-
-            if (canOverchargeFromTurrets && !isOvercharged)
-            {
-                TryOverchargeNearTurret();
-            }
-
-            if (piercingLinearFlight)
-            {
-                StepPiercingFlight(dt);
                 return;
             }
 
@@ -139,65 +105,6 @@ namespace ProjectB.Abilities
             transform.rotation = Quaternion.LookRotation(lastMoveDir);
         }
 
-        private void TryOverchargeNearTurret()
-        {
-            IReadOnlyList<LaserTurret> turrets = LaserTurret.ActiveTurrets;
-            if (turrets == null || turrets.Count == 0) return;
-
-            float maxSqr = TURRET_OVERCHARGE_RADIUS * TURRET_OVERCHARGE_RADIUS;
-            Vector3 pos = transform.position;
-
-            for (int i = 0; i < turrets.Count; i++)
-            {
-                LaserTurret turret = turrets[i];
-                if (turret == null || !turret.gameObject.activeInHierarchy) continue;
-
-                Vector3 diff = turret.transform.position - pos;
-                diff.y = 0f;
-                if (diff.sqrMagnitude <= maxSqr)
-                {
-                    isOvercharged = true;
-                    remainingPierces += 2;
-                    speed *= 1.25f;
-                    visualSize.Apply(transform, overchargedVisualScale);
-                    return;
-                }
-            }
-        }
-
-        private void StepPiercingFlight(float dt)
-        {
-            transform.position += lastMoveDir * (speed * dt);
-            transform.rotation = Quaternion.LookRotation(lastMoveDir);
-
-            int hits = Physics.OverlapSphereNonAlloc(transform.position, 0.7f, pierceBuffer, enemyLayer);
-            for (int i = 0; i < hits; i++)
-            {
-                if (remainingPierces <= 0) break;
-
-                Collider col = pierceBuffer[i];
-                if (col == null) continue;
-                if (!col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
-
-                EntityId id = col.gameObject.GetEntityId();
-                if (!piercedIds.Add(id)) continue;
-
-                int finalDamage = RollHitDamage(damage, out bool isCrit);
-                int dealt = DealDamage(damageable, finalDamage, isCrit, transform.position - lastMoveDir * 2f, isAoE: false);
-                if (damageable is EnemyBase && dealt > 0)
-                {
-                    runStatistics?.RecordDamage(SynergyIds.OverchargedGrid, dealt);
-                }
-
-                remainingPierces--;
-                if (remainingPierces <= 0)
-                {
-                    ReturnToPool();
-                    return;
-                }
-            }
-        }
-
         protected virtual void HitTarget()
         {
             if (targetDamageable != null && !targetDamageable.IsDead)
@@ -208,16 +115,6 @@ namespace ProjectB.Abilities
                 {
                     runStatistics?.RecordDamage(sourceId, dealt);
                 }
-            }
-
-            if (isOvercharged && remainingPierces > 0)
-            {
-                if (target != null)
-                {
-                    piercedIds.Add(target.gameObject.GetEntityId());
-                }
-                piercingLinearFlight = true;
-                return;
             }
 
             ReturnToPool();

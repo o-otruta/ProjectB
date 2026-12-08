@@ -11,7 +11,7 @@ using ProjectB.Player;
 
 namespace ProjectB.Tests.EditMode
 {
-    public class PassivesSynergiesSecretsTests
+    public class PassivesAndSecretsTests
     {
         private readonly List<Object> created = new List<Object>();
 
@@ -62,59 +62,6 @@ namespace ProjectB.Tests.EditMode
 
             Assert.AreEqual(1.25f, stats.GlobalDamageMultiplier, 0.001f);
             Assert.AreEqual(35f, stats.Armor, 0.001f);
-        }
-
-        [Test]
-        public void Synergy_AutoActivatesWhenBothRequiredAbilitiesEquipped_AndDoesNotAppearInLevelUpCards()
-        {
-            var stats = new HeroRuntimeStats();
-            var bus = new GameEventBus();
-            var heroGo = Track(new GameObject("TestHero"));
-            var heroAbilities = heroGo.AddComponent<HeroAbilities>();
-            heroAbilities.Construct(stats, bus, null, null);
-
-            var ab1 = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
-            ab1.id = "Fireball";
-            ab1.effectType = PassiveEffectType.DamagePercent;
-            ab1.baseValue = 5f;
-
-            var ab2 = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
-            ab2.id = "IceAura";
-            ab2.effectType = PassiveEffectType.ArmorFlat;
-            ab2.baseValue = 5f;
-
-            var synergy = Track(ScriptableObject.CreateInstance<SynergyData>());
-            synergy.id = "steam_blast";
-            synergy.synergyName = "Steam Blast";
-            synergy.requiredAbilityIds = new List<string> { "Fireball", "IceAura" };
-
-            heroAbilities.SetAvailableSynergies(new List<SynergyData> { synergy });
-
-            var applier = new UpgradeApplier(null, stats, heroAbilities, bus);
-            var mgrGo = Track(new GameObject("TestUpgradeMgr"));
-            var mgr = mgrGo.AddComponent<UpgradeManager>();
-            var emptyCatalog = Track(ScriptableObject.CreateInstance<CardCatalog>());
-            mgr.SetCardCatalog(emptyCatalog);
-            mgr.synergies = new List<SynergyData> { synergy };
-            mgr.Construct(null, null, null, heroAbilities, applier, null);
-            mgr.InitializeRunPool();
-
-            // Neither ability equipped -> synergy inactive and not offered as a LevelUp card
-            Assert.IsFalse(heroAbilities.HasSynergy("steam_blast"));
-            Assert.AreEqual(0, mgr.GetRandomCards(5).Count);
-
-            // Only 1 ability equipped -> still inactive
-            heroAbilities.AddAbility(ab1);
-            Assert.IsFalse(heroAbilities.HasSynergy("steam_blast"));
-            Assert.AreEqual(0, mgr.GetRandomCards(5).Count);
-
-            // Both abilities equipped -> synergy auto-activates with zero level inflation or flat stat-pack
-            heroAbilities.AddAbility(ab2);
-            Assert.IsTrue(heroAbilities.HasSynergy("steam_blast"));
-            Assert.AreEqual(1, heroAbilities.GetAbilityLevel("Fireball"));
-            Assert.AreEqual(1, heroAbilities.GetAbilityLevel("IceAura"));
-            Assert.AreEqual(1.05f, stats.GlobalDamageMultiplier, 0.001f);
-            Assert.AreEqual(0, mgr.GetRandomCards(5).Count);
         }
 
         [Test]

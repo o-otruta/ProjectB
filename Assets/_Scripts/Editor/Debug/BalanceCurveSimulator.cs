@@ -457,8 +457,8 @@ namespace ProjectB.EditorScripts
                 ("Run 1 Fresh (3 active Lv 2, 0% meta)", 110f, 55f),
                 ("Early Meta (3 active Lv 5, 20% meta)", 385f, 180f),
                 ("Mid Meta (3-4 active Lv 10 Overdrive, 40% meta)", 950f, 420f),
-                ("Late-Mid (6 active Lv 10 + Synergies, 65% meta)", 2400f, 1050f),
-                ("Endgame (6 active Lv 20 Awakened + Synergies, 100% meta)", 7500f, 3500f)
+                ("Late-Mid (6 active Lv 10 + Reactions, 65% meta)", 2400f, 1050f),
+                ("Endgame (6 active Lv 20 Awakened + Reactions, 100% meta)", 7500f, 3500f)
             };
 
             var entries = new BuildDpsWallEntry[specs.Length];

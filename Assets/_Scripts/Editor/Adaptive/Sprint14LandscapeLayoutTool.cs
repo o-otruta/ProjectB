@@ -442,7 +442,7 @@ namespace ProjectB.EditorScripts
             // The action column must fit the longest localized label (UK «НАЛАШТУВАННЯ» + icon at the Large token).
             right.GetComponent<LayoutElement>().minWidth = PAUSE_ACTIONS_MIN_WIDTH;
 
-            ReparentIfDirectChild(window, left, "Summary", "BuildHeader", "BuildGrid", "SynergySection");
+            ReparentIfDirectChild(window, left, "Summary", "BuildHeader", "BuildGrid");
             ReparentIfDirectChild(window, right, "ResumeButton", "SettingsButton", "QuitToMenuButton");
 
             Transform title = window.Find("Title");

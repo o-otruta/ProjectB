@@ -32,15 +32,14 @@ namespace ProjectB.Core.BalanceBot
         [Range(0f, 1f)] public float customLeveledFraction = 0.5f;
         [Range(0, 3)] public int customBonusActiveSlots;
         [Range(0, 3)] public int customBonusPassiveSlots;
-        [Tooltip("Key / synergy stars bought (level 1).")]
+        [Tooltip("Key stars bought (level 1).")]
         public List<string> customUnlockedTalentIds = new List<string>();
         public List<string> customUnlockedAbilityIds = new List<string>();
 
-        /// <summary>Mid profile (Sprint 21.6): first slot pair, Max level 5 and the first four synergies.</summary>
+        /// <summary>Mid profile (Sprint 21.6): first slot pair and Max level 5.</summary>
         public static readonly string[] MidKeyStarIds =
         {
-            "abl_active_1", "abl_passive_1", "abl_cap_5",
-            "syn_blade_storm", "syn_aegis_phalanx", "syn_steam_blast", "syn_thunder_storm"
+            "abl_active_1", "abl_passive_1", "abl_cap_5"
         };
 
         public string ResolvedProfileId => !string.IsNullOrEmpty(profileId) ? profileId : tier.ToString();

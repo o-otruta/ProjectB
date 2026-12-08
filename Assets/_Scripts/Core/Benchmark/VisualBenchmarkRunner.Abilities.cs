@@ -88,8 +88,7 @@ namespace ProjectB.Core.Benchmark
                 fireTimer?.SetValue(ability, float.MaxValue);
                 if (level == 30)
                 {
-                    GrantUpTo("AreaTome", settings.SynergyPassiveLevel);
-                    if (ability is FireballAbility) heroAbilities.TryActivateSynergyById(SynergyIds.SteamBlast);
+                    GrantUpTo("AreaTome", settings.ReactionPassiveLevel);
                 }
                 if (level > 1) yield return WaitGameSeconds(0.85f);
 

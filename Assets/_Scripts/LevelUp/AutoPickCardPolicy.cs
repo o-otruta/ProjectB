@@ -12,8 +12,6 @@ namespace ProjectB.LevelUp
             float score = (int)card.rarity * rarityWeight;
             if (card is AbilityCardData ability && ability.abilityData != null)
             {
-                if (hero != null && hero.WouldCompleteUnlockedSynergy(ability.abilityData.id))
-                    score += rules != null ? rules.autoPickSynergyBonus : RunRulesConfig.DEFAULT_AUTO_PICK_SYNERGY_BONUS;
                 if (card.rarity >= CardRarity.Rare)
                     score += rules != null ? rules.autoPickNewRareBonus : RunRulesConfig.DEFAULT_AUTO_PICK_NEW_RARE_BONUS;
             }

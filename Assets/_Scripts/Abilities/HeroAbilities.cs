@@ -19,13 +19,8 @@ namespace ProjectB.Abilities
         public const int MAX_ACTIVE_SLOTS = AbilitySlotService.MAX_ACTIVE_SLOTS;
         public const int MAX_PASSIVE_SLOTS = AbilitySlotService.MAX_PASSIVE_SLOTS;
 
-        [Header("Reactive Synergies")]
-        [SerializeField] private List<SynergyData> availableSynergies = new List<SynergyData>();
-
         private readonly List<ActiveAbility> activeAbilities = new List<ActiveAbility>();
         private readonly List<PassiveAbility> passiveAbilities = new List<PassiveAbility>();
-        private readonly HashSet<string> activeSynergyIds = new HashSet<string>(StringComparer.Ordinal);
-        private readonly List<SynergyData> activeSynergies = new List<SynergyData>(8);
 
         private HeroRuntimeStats runtimeStats;
         private HeroHealth heroHealth;
@@ -33,16 +28,11 @@ namespace ProjectB.Abilities
         private AchievementManager achievementManager;
         private AbilitySlotService abilitySlotService;
         private RunStatistics runStatistics;
-        private ISynergyUnlockProvider synergyUnlockProvider;
-        private bool hasExplicitSynergyList;
-        private SynergyCatalog cachedCatalogFallback;
         private RunRulesConfig runRulesConfig;
         private int levelCapOverride;
 
         public IReadOnlyList<ActiveAbility> ActiveAbilities => activeAbilities;
         public IReadOnlyList<PassiveAbility> PassiveAbilities => passiveAbilities;
-        public IReadOnlyList<SynergyData> ActiveSynergies => activeSynergies;
-        public int ActiveSynergyCount => activeSynergyIds.Count;
         public int TotalAbilitiesCount => activeAbilities.Count + passiveAbilities.Count;
         public int UnlockedActiveSlots => abilitySlotService != null ? abilitySlotService.MaxActiveSlots : DEFAULT_ACTIVE_SLOTS;
         public int UnlockedPassiveSlots => abilitySlotService != null ? abilitySlotService.MaxPassiveSlots : DEFAULT_PASSIVE_SLOTS;
@@ -63,7 +53,6 @@ namespace ProjectB.Abilities
         }
 
         public event Action OnAbilitiesUpdated;
-        public event Action<SynergyData> OnSynergyActivated;
 
         private GroundFxSystem groundFx;
         private AbilityVisualConfig abilityVisualConfig;
@@ -77,7 +66,6 @@ namespace ProjectB.Abilities
             HeroHealth heroHealth = null,
             AbilitySlotService abilitySlotService = null,
             RunStatistics runStatistics = null,
-            ISynergyUnlockProvider synergyUnlockProvider = null,
             RunRulesConfig runRulesConfig = null,
             GroundFxSystem groundFx = null,
             AbilityVisualConfig abilityVisualConfig = null,
@@ -94,7 +82,6 @@ namespace ProjectB.Abilities
             this.heroHealth = heroHealth != null ? heroHealth : GetComponent<HeroHealth>();
             this.abilitySlotService = abilitySlotService;
             this.runStatistics = runStatistics;
-            this.synergyUnlockProvider = synergyUnlockProvider;
             this.runRulesConfig = runRulesConfig;
             this.groundFx = groundFx;
             this.abilityVisualConfig = abilityVisualConfig;
@@ -138,49 +125,6 @@ namespace ProjectB.Abilities
         {
             int level = GetAbilityLevel(id);
             return level > 0 && level >= MaxAbilityLevel;
-        }
-
-        public void SetSynergyUnlockProvider(ISynergyUnlockProvider provider)
-        {
-            synergyUnlockProvider = provider;
-            EvaluateAutoSynergies();
-        }
-
-        public void SetAvailableSynergies(IReadOnlyList<SynergyData> synergies)
-        {
-            hasExplicitSynergyList = true;
-            if (availableSynergies == null)
-            {
-                availableSynergies = new List<SynergyData>();
-            }
-            else
-            {
-                availableSynergies.Clear();
-            }
-
-            if (synergies != null)
-            {
-                for (int i = 0; i < synergies.Count; i++)
-                {
-                    if (synergies[i] != null && !availableSynergies.Contains(synergies[i]))
-                    {
-                        availableSynergies.Add(synergies[i]);
-                    }
-                }
-            }
-
-            EvaluateAutoSynergies();
-        }
-
-        public bool IsSynergyUnlocked(string synergyId)
-        {
-            if (string.IsNullOrEmpty(synergyId)) return false;
-            return synergyUnlockProvider == null || synergyUnlockProvider.IsSynergyUnlocked(synergyId);
-        }
-
-        public bool HasSynergy(string synergyId)
-        {
-            return !string.IsNullOrEmpty(synergyId) && activeSynergyIds.Contains(synergyId);
         }
 
         public T GetActiveAbility<T>() where T : ActiveAbility
@@ -260,136 +204,9 @@ namespace ProjectB.Abilities
                     achievementManager?.OnAbilitiesCollectedInRun(TotalAbilitiesCount);
                 }
                 eventBus?.Publish(new AbilityUnlockedEvent(data.id, data.type));
-                EvaluateAutoSynergies();
             }
 
             return added;
-        }
-
-        public void EvaluateAutoSynergies()
-        {
-            IReadOnlyList<SynergyData> candidates = ResolveSynergyPool();
-            if (candidates == null || candidates.Count == 0) return;
-
-            for (int i = 0; i < candidates.Count; i++)
-            {
-                SynergyData syn = candidates[i];
-                if (syn == null || string.IsNullOrEmpty(syn.id)) continue;
-                if (activeSynergyIds.Contains(syn.id)) continue;
-                if (!IsSynergyUnlocked(syn.id)) continue;
-                if (!AreRequiredAbilitiesEquipped(syn)) continue;
-
-                ActivateSynergyInternal(syn, syn.id, syn.synergyName);
-            }
-        }
-
-        public bool TryActivateSynergyById(string synergyId, string fallbackDisplayName = null)
-        {
-            if (string.IsNullOrEmpty(synergyId)) return false;
-            if (activeSynergyIds.Contains(synergyId)) return false;
-            if (!IsSynergyUnlocked(synergyId)) return false;
-
-            SynergyData matched = FindSynergyInPool(synergyId);
-            string displayName = matched != null && !string.IsNullOrEmpty(matched.synergyName)
-                ? matched.synergyName
-                : (!string.IsNullOrEmpty(fallbackDisplayName) ? fallbackDisplayName : synergyId);
-
-            ActivateSynergyInternal(matched, synergyId, displayName);
-            return true;
-        }
-
-        private void ActivateSynergyInternal(SynergyData syn, string synergyId, string displayName)
-        {
-            activeSynergyIds.Add(synergyId);
-            if (syn != null && !activeSynergies.Contains(syn))
-            {
-                activeSynergies.Add(syn);
-            }
-
-            for (int i = 0; i < activeAbilities.Count; i++)
-            {
-                if (activeAbilities[i] != null)
-                {
-                    activeAbilities[i].OnSynergyActivated(synergyId);
-                }
-            }
-
-            if (syn != null)
-            {
-                OnSynergyActivated?.Invoke(syn);
-            }
-
-            string bannerName = !string.IsNullOrEmpty(displayName) ? displayName : synergyId;
-            string formattedBanner = bannerName.StartsWith("SYNERGY:", StringComparison.OrdinalIgnoreCase)
-                ? bannerName.ToUpperInvariant()
-                : $"SYNERGY: {bannerName.ToUpperInvariant()}!";
-            eventBus?.Publish(new SynergyActivatedEvent(synergyId, formattedBanner));
-        }
-
-        internal bool WouldCompleteUnlockedSynergy(string abilityId)
-        {
-            var pool = ResolveSynergyPool();
-            if (pool == null || string.IsNullOrEmpty(abilityId) || HasAbility(abilityId)) return false;
-            foreach (var synergy in pool)
-            {
-                if (synergy == null || synergy.requiredAbilityIds == null ||
-                    !synergy.requiredAbilityIds.Contains(abilityId) || HasSynergy(synergy.id) ||
-                    !IsSynergyUnlocked(synergy.id)) continue;
-                if (AreRequiredAbilitiesEquipped(synergy, abilityId)) return true;
-            }
-            return false;
-        }
-
-        private bool AreRequiredAbilitiesEquipped(SynergyData syn, string additionalAbilityId = null)
-        {
-            if (syn.requiredAbilityIds == null || syn.requiredAbilityIds.Count == 0) return false;
-
-            for (int i = 0; i < syn.requiredAbilityIds.Count; i++)
-            {
-                string reqId = syn.requiredAbilityIds[i];
-                if (string.IsNullOrEmpty(reqId) || (reqId != additionalAbilityId && !HasAbility(reqId)))
-                {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        private IReadOnlyList<SynergyData> ResolveSynergyPool()
-        {
-            if (hasExplicitSynergyList)
-            {
-                return availableSynergies;
-            }
-
-            if (availableSynergies != null && availableSynergies.Count > 0)
-            {
-                return availableSynergies;
-            }
-
-            if (cachedCatalogFallback == null)
-            {
-                cachedCatalogFallback = Resources.Load<SynergyCatalog>("SynergyCatalog");
-            }
-
-            return cachedCatalogFallback != null ? cachedCatalogFallback.synergies : availableSynergies;
-        }
-
-        private SynergyData FindSynergyInPool(string synergyId)
-        {
-            IReadOnlyList<SynergyData> pool = ResolveSynergyPool();
-            if (pool == null) return null;
-
-            for (int i = 0; i < pool.Count; i++)
-            {
-                SynergyData syn = pool[i];
-                if (syn != null && syn.id == synergyId)
-                {
-                    return syn;
-                }
-            }
-
-            return null;
         }
 
         public bool UpgradeAbility(string id, ModifierType type, float value)
@@ -448,7 +265,7 @@ namespace ProjectB.Abilities
             return true;
         }
 
-        /// <summary>Clears all active and passive abilities/synergies cleanly for Attract soft reset.</summary>
+        /// <summary>Clears all active and passive abilities cleanly for Attract soft reset.</summary>
         public void ClearAllForAttract()
         {
             for (int i = 0; i < activeAbilities.Count; i++)
@@ -468,8 +285,6 @@ namespace ProjectB.Abilities
 
             activeAbilities.Clear();
             passiveAbilities.Clear();
-            activeSynergies.Clear();
-            activeSynergyIds.Clear();
             OnAbilitiesChanged();
         }
 
@@ -485,8 +300,6 @@ namespace ProjectB.Abilities
             }
 
             activeAbilities.Clear();
-            activeSynergies.Clear();
-            activeSynergyIds.Clear();
             OnAbilitiesChanged();
         }
 #endif

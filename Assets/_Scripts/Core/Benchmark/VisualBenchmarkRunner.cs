@@ -459,8 +459,7 @@ namespace ProjectB.Core.Benchmark
         {
             heroHealth.SetGodMode(true);
             if (RootServices.TryResolve<SaveManager>(out var saveManager)) saveManager.AddBonusPassiveSlots(2, false);
-            heroAbilities.SetAbilityLevelCapOverride(Mathf.Max(30, settings.SynergyAbilityLevel));
-            heroAbilities.SetSynergyUnlockProvider(null);
+            heroAbilities.SetAbilityLevelCapOverride(Mathf.Max(30, settings.ReactionAbilityLevel));
             for (int i = 0; i < abilityIds.Length; i++)
             {
                 if (!heroAbilities.CanAddActive()) break;
@@ -705,11 +704,12 @@ namespace ProjectB.Core.Benchmark
                     captureAt = Mathf.Min(settings.MeasureSeconds, 0.25f);
                     break;
 
-                case VisualBenchmarkScene.Synergy:
+                case VisualBenchmarkScene.Reactions:
                     Refreeze();
-                    for (int i = 0; i < settings.SynergyUpgradeIds.Length; i++) GrantUpTo(settings.SynergyUpgradeIds[i], settings.SynergyAbilityLevel);
-                    for (int i = 0; i < settings.SynergyPassiveIds.Length; i++) GrantUpTo(settings.SynergyPassiveIds[i], settings.SynergyPassiveLevel);
-                    heroAbilities.EvaluateAutoSynergies();
+                    // The scene shows one elemental build, so the prefilled bot build makes room for it.
+                    heroAbilities.ClearActiveBuildForBenchmark();
+                    for (int i = 0; i < settings.ReactionAbilityIds.Length; i++) GrantUpTo(settings.ReactionAbilityIds[i], settings.ReactionAbilityLevel);
+                    for (int i = 0; i < settings.ReactionPassiveIds.Length; i++) GrantUpTo(settings.ReactionPassiveIds[i], settings.ReactionPassiveLevel);
                     yield return WaitGameSeconds(0.5f);
                     SpawnRing(null, settings.HordeCount, 7f, 13f);
                     SetTopUp(null, settings.HordeTopUp, 8f, 13f, 0.2f, 60);

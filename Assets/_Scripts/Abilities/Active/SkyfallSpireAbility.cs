@@ -7,9 +7,7 @@ using ProjectB.Enemies;
 namespace ProjectB.Abilities
 {
     /// <summary>
-    /// Skyfall Spire (Epic): telegraphs and drops a pillar of fire onto the densest enemy cluster.
-    /// Synergy "Solar Eclipse" (+ Black Hole): 0.3s before impact an eclipse pulse drags enemies into
-    /// the strike point, the strike deals bonus damage and leaves survivors blinded (slowed).
+    /// Skyfall Spire (Epic): telegraphs and drops a pillar of light onto the densest enemy cluster.
     /// </summary>
     public class SkyfallSpireAbility : ActiveAbility
     {
@@ -25,7 +23,6 @@ namespace ProjectB.Abilities
             public bool active;
             public Vector3 position;
             public float timer;
-            public bool eclipseTriggered;
             public int groundHandle;
         }
 
@@ -54,7 +51,6 @@ namespace ProjectB.Abilities
         }
 
         public float EffectiveStrikeRadius => ScaleArea(currentStrikeRadius);
-        public int EclipsePulses { get; private set; }
 
         public override void Initialize(AbilityData data)
         {
@@ -160,7 +156,6 @@ namespace ProjectB.Abilities
                 strikes[i].active = true;
                 strikes[i].position = position;
                 strikes[i].timer = d.telegraphDelay;
-                strikes[i].eclipseTriggered = false;
 
                 float r = EffectiveStrikeRadius;
                 strikes[i].groundHandle = groundFx?.Spawn(new GroundFxRequest(transform, position, r,
@@ -190,12 +185,6 @@ namespace ProjectB.Abilities
 
                 strikes[i].timer -= dt;
 
-                if (!strikes[i].eclipseTriggered && strikes[i].timer <= d.eclipseLeadTime && HasSynergy(SynergyIds.SolarEclipse))
-                {
-                    strikes[i].eclipseTriggered = true;
-                    TriggerEclipsePull(strikes[i].position);
-                }
-
                 if (spireVisuals[i] != null)
                 {
                     float t = 1f - Mathf.Clamp01(strikes[i].timer / Mathf.Max(0.01f, d.telegraphDelay));
@@ -205,7 +194,7 @@ namespace ProjectB.Abilities
 
                 if (strikes[i].timer <= 0f)
                 {
-                    ResolveImpact(strikes[i].position, strikes[i].eclipseTriggered);
+                    ResolveImpact(strikes[i].position);
                     strikes[i].active = false;
                     if (spireVisuals[i] != null) spireVisuals[i].gameObject.SetActive(false);
                     groundFx?.Release(ref strikes[i].groundHandle);
@@ -213,38 +202,14 @@ namespace ProjectB.Abilities
             }
         }
 
-        /// <summary>Solar Eclipse pulse: drags nearby enemies toward the impact point. Returns enemies pulled.</summary>
-        public int TriggerEclipsePull(Vector3 point)
-        {
-            var d = SpireData;
-            if (d == null) return 0;
-
-            float pullRadius = EffectiveStrikeRadius * d.eclipsePullRadiusMultiplier;
-            int found = Physics.OverlapSphereNonAlloc(point, pullRadius, hitBuffer, d.targetLayer);
-            int pulled = 0;
-            for (int i = 0; i < found; i++)
-            {
-                if (hitBuffer[i] == null || !hitBuffer[i].TryGetComponent<EnemyBase>(out var enemy) || enemy.IsDead) continue;
-                Vector3 delta = point - enemy.transform.position;
-                delta.y = 0f;
-                if (delta.sqrMagnitude < 0.04f) continue;
-                enemy.ApplyPull(delta * d.eclipsePullStrength);
-                pulled++;
-            }
-
-            EclipsePulses++;
-            eventBus?.Publish(new SynergyReactionVfxEvent(SynergyReactionVfxType.SolarEclipse, point, pullRadius));
-            return pulled;
-        }
-
         /// <summary>Deals the pillar damage. Returns enemies hit.</summary>
-        public int ResolveImpact(Vector3 point, bool eclipsed)
+        public int ResolveImpact(Vector3 point)
         {
             var d = SpireData;
             if (d == null) return 0;
 
             float radius = EffectiveStrikeRadius;
-            float raw = eclipsed ? currentDamage * d.eclipseDamageMultiplier : currentDamage;
+            float raw = currentDamage;
             int found = Physics.OverlapSphereNonAlloc(point, radius, hitBuffer, d.targetLayer);
             int hitCount = 0;
             for (int i = 0; i < found; i++)
@@ -253,13 +218,8 @@ namespace ProjectB.Abilities
                 if (col == null || !col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
 
                 int dmg = RollScaledDamage(raw, out bool isCrit);
-                DealDamage(damageable, dmg, isCrit, eclipsed ? SynergyIds.SolarEclipse : null, isAoE: true, sourcePosition: point, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
+                DealDamage(damageable, dmg, isCrit, null, isAoE: true, sourcePosition: point, knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
                 hitCount++;
-
-                if (eclipsed && col.TryGetComponent<ISlowable>(out var slowable))
-                {
-                    slowable.ApplySlow(d.eclipseBlindSlow, d.eclipseBlindDuration);
-                }
             }
 
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.SkyfallStrike, point, radius));

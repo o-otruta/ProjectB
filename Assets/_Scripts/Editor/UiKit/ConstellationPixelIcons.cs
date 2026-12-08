@@ -156,13 +156,6 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Rect(7, 4, 8, 11, N);
                 p.Rect(4, 7, 11, 8, N);
             });
-            yield return Coloured("link", p =>
-            {
-                // Two interlocking chain links: cyan behind, gold in front, cyan passes over gold at one crossing.
-                p.Ring(9.9f, 6.1f, 1.5f, 4.1f, C);
-                p.Ring(6.1f, 9.9f, 1.5f, 4.1f, Y);
-                p.Arc(9.9f, 6.1f, 1.5f, 4.1f, 100f, 150f, C);
-            });
 
             // Button glyphs (white, tinted by ThemedButton).
             yield return Mono("ban", p =>

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.RunRulesConfig
   freeRerollsPerRun: 1
   autoPickRarityWeight: 1
-  autoPickSynergyBonus: 40
+  autoPickReactionBonus: 40
   autoPickActiveUpgradeBonus: 25
   autoPickNewRareBonus: 12
   postHitInvulnerabilityDuration: 0.18

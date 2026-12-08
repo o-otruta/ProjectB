@@ -4,7 +4,6 @@ using ProjectB.Visuals;
 using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core;
-using ProjectB.Core.Events;
 using ProjectB.Enemies;
 using ProjectB.Player;
 
@@ -34,7 +33,6 @@ namespace ProjectB.Abilities
 
         public void SetGroundFx(GroundFxSystem system) => groundFx = system;
 
-        public bool IsIgnited { get; private set; }
         public float Radius => radius;
         public float CurrentDamage => damage;
 
@@ -61,7 +59,6 @@ namespace ProjectB.Abilities
             this.damageSourceId = !string.IsNullOrEmpty(damageSourceId) ? damageSourceId : "PoisonAlchemist";
             this.pool = pool;
             this.isReturned = false;
-            this.IsIgnited = false;
 
             if (!activePuddles.Contains(this)) activePuddles.Add(this);
 
@@ -81,47 +78,6 @@ namespace ProjectB.Abilities
         {
             activePuddles.Remove(this);
             groundFx?.Release(ref groundHandle);
-        }
-
-        public int Ignite(float detonationDamage, GameEventBus bus = null, RunStatistics overrideStats = null)
-        {
-            if (IsIgnited || isReturned) return 0;
-
-            IsIgnited = true;
-            damage *= 2f;
-            groundFx?.SetPalette(groundHandle, GroundFxPalette.Fire);
-
-            RunStatistics stats = overrideStats ?? runStatistics;
-            float detonationRadius = radius * 1.15f;
-            int found = Physics.OverlapSphereNonAlloc(transform.position, detonationRadius, hitBuffer, enemyLayer);
-            int hitCount = 0;
-
-            for (int i = 0; i < found; i++)
-            {
-                Collider col = hitBuffer[i];
-                if (col == null) continue;
-                if (!col.TryGetComponent<IDamageable>(out var damageable) || damageable.IsDead) continue;
-
-                bool isCrit = false;
-                int finalDmg = runtimeStats != null
-                    ? runtimeStats.RollDamage(detonationDamage, out isCrit)
-                    : Mathf.Max(1, Mathf.RoundToInt(detonationDamage));
-
-                if (damageable is EnemyBase enemy)
-                {
-                    int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true,
-                        knockbackScale: ProjectB.Data.HitFeelConfig.Default.blastScale);
-                    if (dealt > 0) stats?.RecordDamage(SynergyIds.ToxicInferno, dealt);
-                }
-                else
-                {
-                    damageable.TakeDamage(finalDmg);
-                }
-                hitCount++;
-            }
-
-            bus?.Publish(new SynergyReactionVfxEvent(SynergyReactionVfxType.ToxicInfernoIgnite, transform.position, detonationRadius));
-            return hitCount;
         }
 
         private void Update()
@@ -162,16 +118,7 @@ namespace ProjectB.Abilities
                         int dealt = enemy.TakeDamageFrom(finalDmg, isCrit, transform.position, isAoE: true);
                         if (dealt > 0)
                         {
-                            if (IsIgnited && dealt > 1)
-                            {
-                                int bonusHalf = dealt / 2;
-                                runStatistics?.RecordDamage(damageSourceId, dealt - bonusHalf);
-                                runStatistics?.RecordDamage(SynergyIds.ToxicInferno, bonusHalf);
-                            }
-                            else
-                            {
-                                runStatistics?.RecordDamage(damageSourceId, dealt);
-                            }
+                            runStatistics?.RecordDamage(damageSourceId, dealt);
                         }
                     }
                     else
