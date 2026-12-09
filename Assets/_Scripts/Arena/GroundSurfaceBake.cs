@@ -36,7 +36,7 @@ namespace ProjectB.Arena
         private readonly RenderTexture albedo;
         private readonly RenderTexture normal;
         private readonly RenderTargetSetup[] targets;
-        private readonly int bandRows;
+        private int bandRows;
         private Vector3 view = Vector3.up;
         // Next row of a full bake spread over frames (-1: none). Its origin stays put until it is done.
         private int fullBakeRow = -1;
@@ -73,8 +73,7 @@ namespace ProjectB.Arena
             MipCount = mipCount;
             Step = step;
             TexelMetres = texelMetres;
-            int align = 1 << (mipCount - 1);
-            bandRows = RoundUp(Mathf.CeilToInt(height / (float)Mathf.Max(1, bakeFrames)), align);
+            SetBakeFrames(bakeFrames);
 
             GraphicsFormat albedoFormat = Renderable(GraphicsFormat.R8G8B8A8_SRGB) ? GraphicsFormat.R8G8B8A8_SRGB
                 : GraphicsFormat.R8G8B8A8_UNorm;
@@ -103,7 +102,7 @@ namespace ProjectB.Arena
             int pass = floorSource.FindPass(PassName);
             if (pass < 0) return null;
             mipCount = Mathf.Clamp(mipCount, 1, 4);
-            ComputeLayout(windowMetres, texelsPerMetre, maxTexels, mipCount, stepTexels,
+            ComputeLayout(windowMetres, texelsPerMetre, TexelLimit(maxTexels), mipCount, stepTexels,
                 out int width, out int height, out float texel, out int step);
 
             // The bake draws the grooves path for a floor with relief (the levels that bake draw grooves meanwhile).
@@ -137,6 +136,10 @@ namespace ProjectB.Arena
             height = Mathf.Min(limit, RoundUp(Mathf.CeilToInt(Mathf.Max(0.01f, windowMetres.y) / texel - 1e-4f) + 2 * step, step));
         }
 
+        /// <summary>The texture side limit: the configured one, within what the device can create.</summary>
+        public static int TexelLimit(int maxTexels) =>
+            SystemInfo.maxTextureSize > 0 ? Mathf.Min(maxTexels, SystemInfo.maxTextureSize) : maxTexels;
+
         /// <summary>The window origin (mip-0 texels, a multiple of <paramref name="step"/>) that centres it on a point.</summary>
         public static Vector2Int SnapOrigin(Vector2 centreMetres, float texel, int width, int height, int step) =>
             new Vector2Int(
@@ -161,6 +164,14 @@ namespace ProjectB.Arena
         public bool Fits(Vector2 viewMetres) =>
             viewMetres.x <= (Width - 2 * Step) * TexelMetres && viewMetres.y <= (Height - 2 * Step) * TexelMetres;
 
+        /// <summary>A full bake (the first one, or after a jump or a palette change) is spread over this many frames.</summary>
+        public void SetBakeFrames(int frames)
+        {
+            int align = 1 << (MipCount - 1);
+            bandRows = Mathf.Min(RoundUp(Height, align), RoundUp(Mathf.CeilToInt(Height / (float)Mathf.Max(1, frames)), align));
+        }
+
+        /// <summary>Points the floor shader at these textures (once they are <see cref="Ready"/>).</summary>
         public void Bind()
         {
             Bound = this;
@@ -183,7 +194,6 @@ namespace ProjectB.Arena
         /// </summary>
         public void Track(Vector2 centreMetres, Vector3 toCamera)
         {
-            if (Bound != this) Bind();
             Vector2Int target = SnapOrigin(centreMetres, TexelMetres, Width, Height, Step);
             if (fullBakeRow < 0 && Ready && target != Origin)
             {

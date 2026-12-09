@@ -35,14 +35,20 @@ namespace ProjectB.Data.Platform
                  "levels, where frames run near 30 fps: input is read once a frame there, so 30 steps cost no control, and " +
                  "the hero's Rigidbody interpolates between them. Enemies and projectiles move in Update and do not care.")]
         [Range(0, 60)] public int physicsHz;
+        [Tooltip("No sun shadows (the URP asset's shadow distance goes to 0): the shadow casters are neither culled nor " +
+                 "drawn, about 0.9 ms of the main thread on the weak tablet. Visible (trees, props and the hero lose their " +
+                 "shadows; enemies keep their blob shadows), so only the bottom level. A frame held by the CPU steps here too.")]
+        public bool noShadows;
 
-        public GraphicsLevel(FloorDetail floor, float renderDensity, int lightCap, bool liteEffects, int physicsHz = 0)
+        public GraphicsLevel(FloorDetail floor, float renderDensity, int lightCap, bool liteEffects, int physicsHz = 0,
+            bool noShadows = false)
         {
             this.floor = floor;
             this.renderDensity = renderDensity;
             this.lightCap = lightCap;
             this.liteEffects = liteEffects;
             this.physicsHz = physicsHz;
+            this.noShadows = noShadows;
         }
     }
 
@@ -61,9 +67,11 @@ namespace ProjectB.Data.Platform
         public readonly bool LiteEffects;
         /// <summary>Physics steps per second; 0 keeps the project's fixed timestep.</summary>
         public readonly int PhysicsHz;
+        /// <summary>Sun shadows drawn.</summary>
+        public readonly bool Shadows;
 
         public GraphicsLevelState(FloorDetail floor, float pixelRatio, float renderScale, int lightCap, bool liteEffects,
-            int physicsHz = 0)
+            int physicsHz = 0, bool shadows = true)
         {
             Floor = floor;
             PixelRatio = pixelRatio;
@@ -71,6 +79,7 @@ namespace ProjectB.Data.Platform
             LightCap = lightCap;
             LiteEffects = liteEffects;
             PhysicsHz = physicsHz;
+            Shadows = shadows;
         }
 
         /// <summary>3D pixels relative to a canvas at pixel ratio 1 (what the GPU pays per frame for the scene).</summary>
@@ -79,19 +88,27 @@ namespace ProjectB.Data.Platform
         /// <summary>Same settings: draws the same picture (within rounding of the ratios) at the same physics rate.</summary>
         public bool SameAs(in GraphicsLevelState other) =>
             Floor == other.Floor && LightCap == other.LightCap && LiteEffects == other.LiteEffects &&
-            PhysicsHz == other.PhysicsHz &&
+            PhysicsHz == other.PhysicsHz && Shadows == other.Shadows &&
             Mathf.Abs(PixelRatio - other.PixelRatio) < 0.01f && Mathf.Abs(RenderScale - other.RenderScale) < 0.01f;
 
         /// <summary>Draws fewer pixels than <paramref name="other"/>: the canvas or the 3D got smaller.</summary>
         public bool HasFewerPixelsThan(in GraphicsLevelState other) =>
             PixelRatio < other.PixelRatio - 0.01f || RenderScale < other.RenderScale - 0.01f;
+
+        /// <summary>
+        /// Takes less main-thread work than <paramref name="other"/>: the shadows go off or physics steps less often
+        /// (0 is the project's own rate, the fastest on the ladder).
+        /// </summary>
+        public bool SavesCpuOver(in GraphicsLevelState other) =>
+            (!Shadows && other.Shadows) || (PhysicsHz > 0 && (other.PhysicsHz <= 0 || PhysicsHz < other.PhysicsHz));
     }
 
     /// <summary>
     /// Adaptive graphics quality for weak GPUs (mobile Web first). The ladder goes from the full picture down. Every scene
     /// starts at this device's start level and steps down while gameplay frames stay slower than the target and the frame
-    /// waits for the GPU (a CPU-bound frame gains nothing from fewer pixels). A step that draws fewer pixels but does not
-    /// shorten the frame is undone. Steps in the first <see cref="startWindowSeconds"/> of a scene (a light opening) set
+    /// waits for the GPU (a CPU-bound frame gains nothing from fewer pixels); a frame held by the CPU steps only to a next
+    /// level that keeps the pixels and takes less main-thread work (<see cref="CpuStepDown"/>). A step that draws fewer
+    /// pixels but does not shorten the frame is undone. Steps in the first <see cref="startWindowSeconds"/> of a scene (a light opening) set
     /// the start level; later ones (a crowd, a screen of puddles) last until the next scene, so one heavy fight does not
     /// blur the next run. A scene opening with a lot of headroom steps up once.
     /// Only the 3D resolution changes: the canvas keeps the loader's pixel ratio (above <see cref="maxPixelRatio"/> it is
@@ -125,20 +142,28 @@ namespace ProjectB.Data.Platform
         public bool postAtSceneResolution = true;
 
         [Header("Baked floor (levels with FloorDetail.Baked)")]
-        [Tooltip("Texels per metre of the baked floor at most (the levels that bake draw the 3D at about 20–30 pixels per " +
-                 "metre). Lower when the window would need more than the texture size allows.")]
-        [Range(8f, 64f)] public float bakedFloorTexelsPerMeter = 32f;
-        [Tooltip("Largest side of the baked floor textures (2048 is the size WebGL2 guarantees).")]
-        [Range(256, 4096)] public int bakedFloorMaxTexels = 2048;
+        [Tooltip("Baked texels per 3D pixel at the centre of the view (in the framing the camera plans for: the run zoom, " +
+                 "the boss pullback's full reach in a boss fight). 1 keeps the floor as sharp as the one drawn per pixel.")]
+        [Range(0.5f, 2f)] public float bakedFloorTexelsPerPixel = 1f;
+        [Tooltip("Texels per metre of the baked floor at most (bounds the memory on large high-density screens).")]
+        [Range(8f, 128f)] public float bakedFloorTexelsPerMeter = 64f;
+        [Tooltip("Largest side of the baked floor textures; the device's own limit applies on top (WebGL2 guarantees " +
+                 "2048). Past it the texel grows.")]
+        [Range(256, 4096)] public int bakedFloorMaxTexels = 2560;
         [Tooltip("Mip levels baked (each by the shader at its own texel size): 3 covers the far edge of the view.")]
         [Range(1, 4)] public int bakedFloorMips = 3;
         [Tooltip("The window moves in steps of this many texels: fewer, larger strips to bake as the camera moves.")]
         [Range(4, 64)] public int bakedFloorStepTexels = 16;
-        [Tooltip("Frames a full bake is spread over (the floor draws the grooves path meanwhile).")]
+        [Tooltip("Frames a full bake is spread over when nothing is baked yet or after a jump (the floor draws the " +
+                 "grooves path meanwhile).")]
         [Range(1, 60)] public int bakedFloorBakeFrames = 12;
-        [Tooltip("The window covers the widest view of the camera in this mode (run zoom, boss pullback) times this " +
-                 "(shake and the shockwave FOV kick widen it for a moment).")]
+        [Tooltip("Frames a rebuild at a new texel size is spread over (the previous bake keeps drawing meanwhile).")]
+        [Range(1, 120)] public int bakedFloorRebuildFrames = 24;
+        [Tooltip("The window covers the planned view times this (shake and the shockwave FOV kick widen it for a moment).")]
         [Range(1f, 1.5f)] public float bakedFloorMargin = 1.12f;
+        [Tooltip("The bake is rebuilt when the texel it wants drifts past this ratio (the run zoom, a boss fight, a level " +
+                 "change); the window has this much room for the view to grow meanwhile.")]
+        [Range(1.02f, 1.5f)] public float bakedFloorRebuildRatio = 1.1f;
 
         [Header("Calibration")]
         [Tooltip("Frame rate the ladder aims for during gameplay.")]
@@ -200,7 +225,7 @@ namespace ProjectB.Data.Platform
             float floorScale = Mathf.Clamp(Mathf.Clamp(minRenderDensity, 0.1f, 1f) / canvas, 0.1f, 1f);
             float scale = Mathf.Clamp(level.renderDensity / canvas, floorScale, 1f);
             return new GraphicsLevelState(level.floor, canvas, scale, Mathf.Clamp(level.lightCap, 1, 8), level.liteEffects,
-                Mathf.Max(0, level.physicsHz));
+                Mathf.Max(0, level.physicsHz), !level.noShadows);
         }
 
         /// <summary>The canvas pixel ratio on this device: the loader's, at most <see cref="maxPixelRatio"/>; 1 off the Web.</summary>
@@ -226,6 +251,21 @@ namespace ProjectB.Data.Platform
             return level;
         }
 
+        /// <summary>
+        /// Where a frame held by the CPU steps from <paramref name="from"/>: the next visible level when it takes less
+        /// main-thread work and keeps the pixels (fewer pixels would not shorten a CPU-bound frame); otherwise
+        /// <paramref name="from"/> itself.
+        /// </summary>
+        public int CpuStepDown(int from, float loaderPixelRatio)
+        {
+            int level = Mathf.Clamp(from, 0, Mathf.Max(0, LevelCount - 1));
+            int next = StepDown(level, 1, loaderPixelRatio);
+            if (next == level) return level;
+            GraphicsLevelState current = Resolve(level, loaderPixelRatio);
+            GraphicsLevelState cheaper = Resolve(next, loaderPixelRatio);
+            return !cheaper.HasFewerPixelsThan(current) && cheaper.SavesCpuOver(current) ? next : level;
+        }
+
         /// <summary>No cheaper picture below <paramref name="level"/> on this device.</summary>
         public bool IsBottom(int level, float loaderPixelRatio) => StepDown(level, 1, loaderPixelRatio) == level;
 
@@ -249,21 +289,23 @@ namespace ProjectB.Data.Platform
 
         /// <summary>
         /// Best to cheapest. Puddle effects and the floor get cheaper first (most of the GPU frame in a busy fight on a
-        /// weak GPU, little of the look); then the 3D resolution, then fewer lights with the 3D down to 0.75 of a CSS
-        /// pixel (the author's floor). Below one 3D pixel per CSS pixel only weak devices remain, running near 30 fps:
-        /// physics steps 30 times a second there, and the floor is baked (the stone shapes were a quarter of their frame).
+        /// weak GPU, little of the look: from level 3 the floor is baked, the stone shapes were a quarter of a weak
+        /// device's frame); then the 3D resolution, then fewer lights with the 3D down to 0.75 of a CSS pixel (the
+        /// author's floor). Below one 3D pixel per CSS pixel only weak devices remain, running near 30 fps: physics
+        /// steps 30 times a second there. The bottom level drops the sun shadows too (main-thread work, author's
+        /// decision 09.12.2026).
         /// </summary>
         public static GraphicsLevel[] DefaultLevels() => new[]
         {
             new GraphicsLevel(FloorDetail.Full, 2f, 8, false),
             new GraphicsLevel(FloorDetail.Grooves, 2f, 8, false),
             new GraphicsLevel(FloorDetail.Grooves, 2f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 1.5f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 1.25f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 1f, 8, true),
+            new GraphicsLevel(FloorDetail.Baked, 1.5f, 8, true),
+            new GraphicsLevel(FloorDetail.Baked, 1.25f, 8, true),
+            new GraphicsLevel(FloorDetail.Baked, 1f, 8, true),
             new GraphicsLevel(FloorDetail.Baked, 0.85f, 6, true, 30),
             new GraphicsLevel(FloorDetail.Baked, 0.75f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Baked, 0.75f, 4, true, 30),
+            new GraphicsLevel(FloorDetail.Baked, 0.75f, 4, true, 30, noShadows: true),
         };
 
         public static GraphicsQualityConfig CreateRuntimeDefault()

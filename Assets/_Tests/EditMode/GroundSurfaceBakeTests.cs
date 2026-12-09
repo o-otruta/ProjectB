@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using ProjectB.Arena;
+using ProjectB.Data.Platform;
+using ProjectB.Visuals;
 using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -83,6 +85,44 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void PixelFootprint_IsTheGroundUnderOneCentrePixel()
+        {
+            var go = new GameObject("BakeFootprintCamera");
+            try
+            {
+                Camera camera = go.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 10f;
+                camera.aspect = 16f / 9f;
+                go.transform.SetPositionAndRotation(new Vector3(3f, 30f, -4f), Quaternion.Euler(90f, 0f, 0f));
+                // Straight down, orthographic: the view is 2 * size * aspect metres across.
+                float across = 2f * camera.orthographicSize * camera.aspect;
+                Assert.IsTrue(GroundSurfaceBakeDriver.TryPixelFootprint(camera, 1000f, out float pixel));
+                Assert.AreEqual(across / 1000f, pixel, 1e-4f);
+                Assert.IsTrue(GroundSurfaceBakeDriver.TryGroundView(camera, out Rect view));
+                Assert.AreEqual(across, view.width, 1e-3f);
+                Assert.AreEqual(new Vector2(3f, -4f).x, view.center.x, 1e-3f);
+
+                // Tilted perspective, like the game camera: a centre pixel is finer than the view's widest edge suggests.
+                camera.orthographic = false;
+                camera.fieldOfView = 32f;
+                go.transform.SetPositionAndRotation(new Vector3(0f, 20f, -12f), Quaternion.LookRotation(new Vector3(0f, -20f, 12f)));
+                Assert.IsTrue(GroundSurfaceBakeDriver.TryGroundView(camera, out view));
+                Assert.IsTrue(GroundSurfaceBakeDriver.TryPixelFootprint(camera, 960f, out pixel));
+                Assert.Less(pixel, view.width / 960f);
+                Assert.IsTrue(GroundSurfaceBakeDriver.TryPixelFootprint(camera, 1920f, out float half));
+                Assert.AreEqual(pixel * 0.5f, half, pixel * 0.01f, "twice the pixels, half the footprint");
+
+                go.transform.rotation = Quaternion.Euler(-10f, 0f, 0f);
+                Assert.IsFalse(GroundSurfaceBakeDriver.TryPixelFootprint(camera, 960f, out _), "looking above the ground");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
         public void StripUpdates_MatchAFullBakeAtTheSamePlace()
         {
             Shader shader = Shader.Find("ProjectB/ArenaGround");
@@ -134,6 +174,19 @@ namespace ProjectB.Tests.EditMode
                 moved.Track(centre + new Vector2(moved.Width * moved.TexelMetres * 2f, 0f), toCamera);
                 Assert.AreEqual(2, moved.FullBakes);
                 Assert.IsTrue(moved.Ready);
+                Assert.IsNull(GroundSurfaceBake.Bound, "tracking never binds: the driver binds a bake once it is ready");
+
+                // A full bake spread over frames (a rebuild runs behind the bound bake over more of them).
+                moved.SetBakeFrames(3);
+                moved.Invalidate();
+                for (int frame = 1; frame <= 3; frame++)
+                {
+                    Assert.IsFalse(moved.Ready, $"frame {frame} of 3");
+                    moved.Track(centre, toCamera);
+                }
+                Assert.IsTrue(moved.Ready, "ready after the last band");
+                moved.Bind();
+                Assert.AreSame(moved, GroundSurfaceBake.Bound);
             }
             finally
             {
@@ -143,6 +196,88 @@ namespace ProjectB.Tests.EditMode
                 Object.DestroyImmediate(source);
             }
             Assert.IsNull(GroundSurfaceBake.Bound, "released bakes unbind");
+        }
+
+        [Test]
+        public void Driver_RebuildsBehindTheBoundBake_WhenTheCameraBacksOut()
+        {
+            Shader shader = Shader.Find("ProjectB/ArenaGround");
+            Assert.IsNotNull(shader);
+            var source = new Material(shader);
+            source.SetFloat("_GroundRelief", 1f);
+            source.EnableKeyword("_GROUND_RELIEF");
+            GraphicsQualityConfig config = GraphicsQualityConfig.CreateRuntimeDefault();
+            config.bakedFloorMaxTexels = 4096;
+            config.bakedFloorBakeFrames = 2;
+            config.bakedFloorRebuildFrames = 4;
+            var service = new GraphicsQualityService(config);
+            var target = new RenderTexture(480, 270, 16);
+            var cameraObject = new GameObject("BakeDriverCamera") { tag = "MainCamera" };
+            var floor = new GameObject("BakeDriverFloor");
+            bool async = UnityEditor.ShaderUtil.allowAsyncCompilation;
+            UnityEditor.ShaderUtil.allowAsyncCompilation = false;
+            try
+            {
+                Camera camera = cameraObject.AddComponent<Camera>();
+                camera.targetTexture = target;
+                camera.fieldOfView = 32f;
+                var offset = new Vector3(0f, 20f, -12f);
+                cameraObject.transform.SetPositionAndRotation(offset, Quaternion.LookRotation(-offset));
+
+                int baked = 0;
+                while (config.GetLevel(baked).floor != FloorDetail.Baked) baked++;
+                service.SetLevel(baked, persist: false);
+                var renderer = floor.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = service.GetFloorMaterial(source);
+                var driver = floor.AddComponent<GroundSurfaceBakeDriver>();
+                driver.Init(source, renderer, service, camera);
+
+                for (int i = 0; i < config.bakedFloorBakeFrames; i++) driver.Tick();
+                GroundSurfaceBake first = driver.Bake;
+                Assert.IsNotNull(first);
+                Assert.IsTrue(service.FloorBakeReady, "ready after the first full bake");
+                Assert.AreSame(first, GroundSurfaceBake.Bound);
+                Assert.AreEqual(driver.WantedTexel, first.TexelMetres, first.TexelMetres * 0.02f, "a texel per 3D pixel");
+
+                // Backing out 15 %: the wanted texel drifts past the rebuild ratio, the view still fits the window.
+                cameraObject.transform.position = offset * 1.15f;
+                driver.Tick();
+                Assert.IsNotNull(driver.NextBake, "a rebuild at the new texel starts");
+                Assert.AreSame(first, driver.Bake);
+                Assert.AreSame(first, GroundSurfaceBake.Bound, "the current bake keeps drawing meanwhile");
+                Assert.IsTrue(service.FloorBakeReady);
+                for (int i = 1; i < config.bakedFloorRebuildFrames; i++) driver.Tick();
+                Assert.IsNull(driver.NextBake);
+                Assert.AreEqual(1, driver.Rebuilds);
+                Assert.AreNotSame(first, driver.Bake);
+                Assert.AreSame(driver.Bake, GroundSurfaceBake.Bound);
+                Assert.Greater(driver.Bake.TexelMetres, first.TexelMetres * 1.1f);
+                Assert.IsTrue(service.FloorBakeReady);
+
+                // Steady: no more rebuilds.
+                for (int i = 0; i < 5; i++) driver.Tick();
+                Assert.AreEqual(1, driver.Rebuilds);
+                Assert.IsNull(driver.NextBake);
+
+                // A level that draws the floor per pixel releases the bake.
+                service.SetLevel(0, persist: false);
+                driver.Tick();
+                Assert.IsNull(driver.Bake);
+                Assert.IsNull(GroundSurfaceBake.Bound);
+                Assert.IsFalse(service.FloorBakeReady);
+            }
+            finally
+            {
+                UnityEditor.ShaderUtil.allowAsyncCompilation = async;
+                Object.DestroyImmediate(floor);
+                Object.DestroyImmediate(cameraObject);
+                service.Dispose();
+                target.Release();
+                Object.DestroyImmediate(target);
+                Object.DestroyImmediate(config);
+                Object.DestroyImmediate(source);
+            }
+            Assert.IsNull(GroundSurfaceBake.Bound);
         }
 
         private static byte[] Read(RenderTexture texture, int mip)

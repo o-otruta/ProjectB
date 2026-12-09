@@ -99,14 +99,13 @@ namespace ProjectB.Core
 
         private float CameraDistanceScale => runZoomScale * (1f + currentPullback) * (1f - deathFocus);
 
-        /// <summary>The dolly on the full framing now (run zoom × boss pullback × death focus): the ground in view scales by it.</summary>
-        public float FramingScale => CameraDistanceScale;
-
         /// <summary>
-        /// The widest dolly of this camera's mode: the attract fight's distance, or the full framing of a run with the
-        /// boss pullback on top.
+        /// The framing the camera plans for now over the one it shows: the run zoom with the boss pullback's full reach
+        /// while a boss is framed, and without the death focus. The ground in view scales by it; it moves only with the
+        /// slow run zoom and when a boss fight starts or ends, not with the pullback following the boss.
         /// </summary>
-        public float MaxFramingScale => IsAttractMode ? Mathf.Max(1f, RunZoomTarget(0f)) : 1f + MaxBossPullback;
+        public float PlannedFramingRatio =>
+            (reserveBossSpawnBounds ? 1f + MaxBossPullback : 1f) / Mathf.Max(0.1f, (1f + currentPullback) * (1f - deathFocus));
 
         private void ApplyOrthoSize()
         {

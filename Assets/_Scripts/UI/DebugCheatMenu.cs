@@ -940,7 +940,7 @@ namespace ProjectB.UI
             string dpr = q.LoaderPixelRatio > 0f ? $"dpr {s.PixelRatio:0.##} of {q.LoaderPixelRatio:0.##}" : "dpr native";
             return $"Ladder level {q.Level}/{q.LevelCount - 1} ({(q.AutoCalibrate ? "auto" : "manual")}), start level {q.StartLevel}\n" +
                    $"scale {s.RenderScale:0.##} | {dpr} | lights {s.LightCap} | {s.Floor}{(s.LiteEffects ? "+lite" : "")} | " +
-                   $"phys {ProjectB.Visuals.GraphicsQualityService.PhysicsRate:0} Hz\n" +
+                   $"phys {ProjectB.Visuals.GraphicsQualityService.PhysicsRate:0} Hz{(s.Shadows ? "" : " | no shadows")}\n" +
                    $"last: {q.LastVerdict}, frame {q.LastFrameMs:0.0} ms, CPU {q.LastCpuMs:0.0} ms";
         }
 

@@ -297,7 +297,9 @@ namespace ProjectB.Tests.EditMode
                 // 0 is the project's fixed timestep: once a level slows physics down, the cheaper ones never speed it up.
                 if (a.physicsHz > 0)
                     Assert.That(b.physicsHz, Is.InRange(1, a.physicsHz), $"level {i} physics rate");
-                Assert.IsTrue(b.floor != a.floor || b.renderDensity < a.renderDensity || b.lightCap < a.lightCap || b.liteEffects != a.liteEffects || b.physicsHz != a.physicsHz,
+                Assert.IsTrue(b.noShadows || !a.noShadows, $"level {i} brings the shadows back");
+                Assert.IsTrue(b.floor != a.floor || b.renderDensity < a.renderDensity || b.lightCap < a.lightCap ||
+                              b.liteEffects != a.liteEffects || b.physicsHz != a.physicsHz || b.noShadows != a.noShadows,
                     $"level {i} saves nothing");
             }
         }
@@ -369,6 +371,97 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void Ladder_DropsTheShadowsOnlyAtTheBottom()
+        {
+            int last = config.LevelCount - 1;
+            for (int i = 0; i < last; i++)
+            {
+                Assert.IsFalse(config.GetLevel(i).noShadows, $"level {i} keeps the shadows");
+                Assert.IsTrue(config.Resolve(i, 1.5f).Shadows);
+            }
+            Assert.IsTrue(config.GetLevel(last).noShadows, "the bottom level drops them");
+            Assert.IsFalse(config.Resolve(last, 1.5f).Shadows);
+            Assert.IsFalse(config.Resolve(last, 1.5f).SameAs(config.Resolve(last - 1, 1.5f)));
+        }
+
+        [Test]
+        public void Ladder_CpuBoundFrames_StepOnlyToALevelThatSavesCpuAndKeepsThePixels()
+        {
+            int last = config.LevelCount - 1;
+            foreach (float ratio in new[] { 0f, 1f, 1.5f, 2f })
+            {
+                for (int level = 0; level <= last; level++)
+                {
+                    int target = config.CpuStepDown(level, ratio);
+                    if (target == level) continue;
+                    Assert.AreEqual(config.StepDown(level, 1, ratio), target, $"ratio {ratio}: level {level} steps one visible level");
+                    GraphicsLevelState from = config.Resolve(level, ratio);
+                    GraphicsLevelState to = config.Resolve(target, ratio);
+                    Assert.IsFalse(to.HasFewerPixelsThan(from), $"ratio {ratio}: level {level} keeps the pixels");
+                    Assert.IsTrue(to.SavesCpuOver(from), $"ratio {ratio}: level {level} saves main-thread work");
+                }
+                // The 3D is at its floor on the two bottom levels: the CPU step drops the shadows there.
+                Assert.AreEqual(last, config.CpuStepDown(last - 1, ratio), $"ratio {ratio}");
+                Assert.AreEqual(last, config.CpuStepDown(last, ratio), "the bottom stays");
+                // The top of the ladder takes the same main-thread work on every level the CPU could step to.
+                Assert.AreEqual(0, config.CpuStepDown(0, ratio), $"ratio {ratio}: the top holds");
+            }
+            // A step that lowers the 3D (and the physics rate) is the GPU's to take, not the CPU's.
+            int slower = 0;
+            while (config.GetLevel(slower).physicsHz == 0) slower++;
+            Assert.AreEqual(slower - 1, config.CpuStepDown(slower - 1, 1.5f));
+
+            GraphicsLevelState shadows = new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 30);
+            GraphicsLevelState none = new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 30, shadows: false);
+            Assert.IsTrue(none.SavesCpuOver(shadows));
+            Assert.IsFalse(shadows.SavesCpuOver(none));
+            Assert.IsTrue(new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 30).SavesCpuOver(
+                new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 0)), "30 Hz under the project's 50");
+            Assert.IsFalse(new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 4, true, 30).SavesCpuOver(shadows),
+                "fewer lights are GPU work");
+        }
+
+        [Test]
+        public void Service_CpuBoundFramesAtTheFloorOfThe3D_DropTheShadows_AndDisposeRestoresThem()
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (asset == null) Assert.Ignore("no URP asset in this quality level");
+            float distanceBefore = asset.shadowDistance;
+            float scaleBefore = asset.renderScale;
+            Assert.Greater(distanceBefore, 0f, "the project draws sun shadows");
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                int last = service.LevelCount - 1;
+                service.SetLevel(last - 1, persist: false);
+                Assert.AreEqual(distanceBefore, asset.shadowDistance, 1e-4f);
+                // 45 ms with 42 ms of main-thread work: fewer pixels would not help, no shadows does.
+                for (int i = 0; i < 40 && service.Level == last - 1; i++) service.HandleFrame(45f, 42f, running: true);
+                Assert.AreEqual(CalibrationVerdict.CpuBound, service.LastVerdict);
+                Assert.AreEqual(last, service.Level);
+                Assert.IsFalse(service.CurrentState.Shadows);
+                Assert.AreEqual(0f, asset.shadowDistance, "no shadow casters culled or drawn");
+                // Not undone although it draws the same pixels and the frame stays slow.
+                for (int i = 0; i < 80; i++) service.HandleFrame(45f, 42f, running: true);
+                Assert.AreEqual(last, service.Level);
+
+                service.SetLevel(0, persist: false);
+                Assert.AreEqual(distanceBefore, asset.shadowDistance, 1e-4f, "a better level draws them again");
+                // At the top a CPU-bound frame holds: the next level takes the same main-thread work.
+                for (int i = 0; i < 80; i++) service.HandleFrame(45f, 42f, running: true);
+                Assert.AreEqual(0, service.Level);
+                service.SetLevel(last, persist: false);
+                Assert.AreEqual(0f, asset.shadowDistance);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+            Assert.AreEqual(distanceBefore, asset.shadowDistance, 1e-6f, "Dispose restores the shared URP asset");
+            Assert.AreEqual(scaleBefore, asset.renderScale, 1e-6f);
+        }
+
+        [Test]
         public void Ladder_CanvasKeepsTheLoadersPixelRatio_AtEveryLevel()
         {
             foreach (float loader in new[] { 0.75f, 1f, 1.5f, 2f, 2.625f, 3f })
@@ -409,14 +502,21 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(config.GetLevel(lite).liteEffects);
             Assert.IsFalse(config.GetLevel(lite - 1).liteEffects);
 
+            // On every screen the baked floor comes next: the same 3D, a cheaper floor.
+            int baked = lite + 1;
+            Assert.AreEqual(FloorDetail.Baked, config.GetLevel(baked).floor);
+            foreach (float ratio in new[] { 1f, 1.5f, 2f })
+                Assert.AreEqual(baked, config.StepDown(lite, 1, ratio), $"ratio {ratio}");
+            Assert.AreEqual(1f, config.Resolve(baked, 1.5f).RenderScale, 1e-4f, "density 1.5 is the tablet's canvas");
+
             // Pixel ratio 1 (most desktops): the density steps above 1 change nothing there.
-            int next1 = config.StepDown(lite, 1, 1f);
+            int next1 = config.StepDown(baked, 1, 1f);
             Assert.Less(config.Resolve(next1, 1f).RenderScale, 1f, "the next visible step on a ratio-1 screen lowers the 3D");
-            for (int i = lite + 1; i < next1; i++)
-                Assert.IsTrue(config.Resolve(i, 1f).SameAs(config.Resolve(lite, 1f)), $"level {i} was skipped but differs");
+            for (int i = baked + 1; i < next1; i++)
+                Assert.IsTrue(config.Resolve(i, 1f).SameAs(config.Resolve(baked, 1f)), $"level {i} was skipped but differs");
 
             // Pixel ratio 1.5 (the weak tablet): density 1.5 is the canvas already; 1.25 is the first smaller 3D.
-            int next15 = config.StepDown(lite, 1, 1.5f);
+            int next15 = config.StepDown(baked, 1, 1.5f);
             GraphicsLevelState s15 = config.Resolve(next15, 1.5f);
             Assert.AreEqual(1.5f, s15.PixelRatio, 1e-4f);
             Assert.AreEqual(1.25f / 1.5f, s15.RenderScale, 1e-3f);
@@ -511,10 +611,15 @@ namespace ProjectB.Tests.EditMode
             var service = new GraphicsQualityService(config) { AutoCalibrate = true };
             try
             {
+                // From the baked floor every step down draws fewer pixels (the steps above make effects or the floor
+                // cheaper, and those are never undone).
+                int start = FirstLevelWith(config, FloorDetail.Baked);
+                service.SetLevel(start, persist: false);
                 // GPU-bound by the numbers (60 ms against 20 ms of work), but the frame does not care about pixels.
-                for (int i = 0; i < 40 && service.Level == 0; i++) service.HandleFrame(60f, 20f, running: true);
+                for (int i = 0; i < 40 && service.Level == start; i++) service.HandleFrame(60f, 20f, running: true);
                 int stepped = service.Level;
-                Assert.Greater(stepped, 0);
+                Assert.Greater(stepped, start);
+                Assert.IsTrue(service.CurrentState.HasFewerPixelsThan(config.Resolve(start, service.LoaderPixelRatio)));
                 for (int i = 0; i < 80 && service.Level == stepped; i++) service.HandleFrame(60f, 20f, running: true);
                 Assert.Less(service.Level, stepped, "a step that did not shorten the frame is undone");
                 int held = service.Level;
@@ -703,7 +808,8 @@ namespace ProjectB.Tests.EditMode
                 GraphicsLevel b = loaded.levels[i];
                 Assert.IsTrue(a.floor == b.floor && Mathf.Approximately(a.renderDensity, b.renderDensity) &&
                               a.lightCap == b.lightCap &&
-                              a.liteEffects == b.liteEffects && a.physicsHz == b.physicsHz, $"level {i} differs from DefaultLevels");
+                              a.liteEffects == b.liteEffects && a.physicsHz == b.physicsHz && a.noShadows == b.noShadows,
+                    $"level {i} differs from DefaultLevels");
             }
         }
 
@@ -785,19 +891,24 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Ladder_BakesTheFloor_OnlyOnTheWeakDeviceLevels()
+        public void Ladder_DrawsTheFloorPerPixelOnTop_AndBakesItBelow()
         {
             int first = FirstLevelWith(config, FloorDetail.Baked);
+            Assert.Greater(first, 0, "the best level draws the floor per pixel");
             for (int i = 0; i < config.LevelCount; i++)
             {
                 GraphicsLevel level = config.GetLevel(i);
                 if (i >= first) Assert.AreEqual(FloorDetail.Baked, level.floor, $"level {i}: baking never stops lower down");
-                // Devices still drawing the 3D at the canvas resolution draw the floor per pixel.
-                if (level.renderDensity >= 1f) Assert.AreNotEqual(FloorDetail.Baked, level.floor, $"level {i}");
+                // Strong devices drawing the 3D at the full density keep the floor drawn per pixel.
+                if (level.renderDensity >= 2f) Assert.AreNotEqual(FloorDetail.Baked, level.floor, $"level {i}");
             }
             Assert.AreEqual(FloorDetail.Baked, config.GetLevel(config.LevelCount - 1).floor);
             Assert.That(config.bakedFloorMips, Is.InRange(1, 4));
-            Assert.LessOrEqual(config.bakedFloorMaxTexels, 2048, "WebGL2 guarantees 2048");
+            Assert.GreaterOrEqual(config.bakedFloorTexelsPerPixel, 1f, "as sharp as the floor drawn per pixel");
+            Assert.LessOrEqual(config.bakedFloorMaxTexels, 4096, "the device limit applies on top (WebGL2 guarantees 2048)");
+            Assert.Greater(config.bakedFloorRebuildRatio, 1f, "a rebuild needs a real drift, or it would repeat every frame");
+            Assert.GreaterOrEqual(config.bakedFloorRebuildFrames, config.bakedFloorBakeFrames,
+                "a rebuild runs behind the current bake: it may take longer and cost less per frame");
         }
 
         [Test]

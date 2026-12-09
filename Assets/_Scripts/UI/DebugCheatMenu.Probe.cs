@@ -422,13 +422,16 @@ namespace ProjectB.UI
             string mode = a != null && a.Length > 1 ? a[1] : string.Empty;
             if (mode == "rebake") bake.Invalidate();
             Rect view = driver.LastView;
+            GroundSurfaceBake next = driver.NextBake;
             return string.Format(CultureInfo.InvariantCulture,
-                "bake {0}x{1} mips {2} texel {3:0.000} m ({4:0.0}/m) window {5:0.0}x{6:0.0} m, view {7:0.0}x{8:0.0} m, " +
-                "{9:0.0} MB, ready {10}, full bakes {11}, texels {12}; {13}",
+                "bake {0}x{1} mips {2} texel {3:0.000} m ({4:0.0}/m, wanted {14:0.000}) window {5:0.0}x{6:0.0} m, " +
+                "view {7:0.0}x{8:0.0} m, {9:0.0} MB, ready {10}, full bakes {11}, texels {12}, rebuilds {15}{16}; {13}",
                 bake.Width, bake.Height, bake.MipCount, bake.TexelMetres, 1f / bake.TexelMetres,
                 bake.Width * bake.TexelMetres, bake.Height * bake.TexelMetres, view.width, view.height,
                 bake.BytesUsed / (1024f * 1024f), bake.Ready, bake.FullBakes, bake.TexelsBaked,
-                driver.TrackTimeReport(mode == "reset"));
+                driver.TrackTimeReport(mode == "reset"), driver.WantedTexel, driver.Rebuilds,
+                next != null ? string.Format(CultureInfo.InvariantCulture, ", next {0}x{1} texel {2:0.000} m",
+                    next.Width, next.Height, next.TexelMetres) : string.Empty);
         }
 
         private static void StopGraphicsCalibration()
@@ -453,13 +456,13 @@ namespace ProjectB.UI
             GraphicsLevelState s = q.CurrentState;
             return string.Format(CultureInfo.InvariantCulture,
                 "level {0}/{1} ({2}, dpr {3:0.##} of loader {4:0.##}, scale {5:0.##}, lights {6}, lite fx {7}, " +
-                "physics {18:0} Hz), auto {8}, " +
+                "physics {18:0} Hz, shadows {19}), auto {8}, " +
                 "last {9} (frames {10:0.0} ms, CPU {11:0.0} ms, refresh {12:0.0} ms), hold {13} at {14:0.0} ms, " +
                 "start level {15}, scene {16:0} s, run {17}",
                 q.Level, q.LevelCount - 1, s.Floor, s.PixelRatio, q.LoaderPixelRatio, s.RenderScale, s.LightCap,
                 s.LiteEffects ? 1 : 0, q.AutoCalibrate, q.LastVerdict, q.LastFrameMs, q.LastCpuMs,
                 q.RefreshMs, q.HoldLevel, q.HoldMs, q.StartLevel, q.SceneSeconds, q.InRun ? 1 : 0,
-                GraphicsQualityService.PhysicsRate);
+                GraphicsQualityService.PhysicsRate, s.Shadows ? 1 : 0);
         }
 
         private void StopProbeCpu()

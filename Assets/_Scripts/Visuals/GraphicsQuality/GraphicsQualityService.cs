@@ -46,8 +46,10 @@ namespace ProjectB.Visuals
         private Material floorSource;
         private Material floorCopy;
         private bool floorBakeReady;
+        // The URP asset the levels change (render scale, shadow distance) and its own values, written back in Dispose.
         private UniversalRenderPipelineAsset scaledAsset;
         private float assetBaseScale = 1f;
+        private float assetBaseShadowDistance;
         // The project's fixed timestep, kept from the first change: in the Editor Time.fixedDeltaTime is the TimeManager
         // setting, so Dispose writes it back.
         private bool fixedStepOwned;
@@ -247,8 +249,7 @@ namespace ProjectB.Visuals
             SceneManager.sceneLoaded -= OnSceneLoaded;
             SceneManager.activeSceneChanged -= OnActiveSceneChanged;
             // URP assets are shared project assets: in the Editor a changed render scale would outlive Play Mode.
-            if (scaledAsset != null) scaledAsset.renderScale = assetBaseScale;
-            scaledAsset = null;
+            ReleaseAsset();
             if (fixedStepOwned) Time.fixedDeltaTime = WholeRateStep(baseFixedDeltaTime);
             fixedStepOwned = false;
             LocalLightService.LightCap = LocalLightService.MaxLights;
@@ -359,6 +360,25 @@ namespace ProjectB.Visuals
                 return;
             }
             if (verdict == CalibrationVerdict.StepDown) StepDown(steps);
+            else if (verdict == CalibrationVerdict.CpuBound) StepDownForCpu();
+        }
+
+        /// <summary>
+        /// Frames slower than the target and held by the CPU: fewer pixels would not help, a next level that takes less
+        /// main-thread work (no shadows, physics less often) and keeps the pixels does.
+        /// </summary>
+        private void StepDownForCpu()
+        {
+            float frameMs = calibrator.LastFrameMs;
+            if (Level == holdLevel && frameMs < holdMs * config.retryAfterSlowdown) return;
+            int target = config.CpuStepDown(Level, LoaderPixelRatio);
+            if (target == Level) return;
+            bool persist = InStartWindow;
+            ProjectB.Core.DevLog.Log($"[GraphicsQuality] frames {frameMs:0.0} ms held by the CPU ({calibrator.LastCpuMs:0.0} ms) " +
+                                     $"→ level {Level} → {target}{(persist ? ", start level" : "")} at {sceneSeconds:0} s");
+            stepFrom = Level;
+            ChangeLevel(target, persist);
+            calibrator.BeginStepCheck(false);
         }
 
         private void StepDown(int steps)
@@ -421,6 +441,7 @@ namespace ProjectB.Visuals
             ApplyFloor();
             ApplyPixelRatio(state.PixelRatio);
             ApplyRenderScale(state.RenderScale);
+            ApplyShadows(state.Shadows);
             LocalLightService.LightCap = Mathf.Min(LocalLightService.MaxLights, Mathf.Max(1, state.LightCap));
             if (state.LiteEffects) Shader.EnableKeyword(LiteEffectsKeyword);
             else Shader.DisableKeyword(LiteEffectsKeyword);
@@ -479,15 +500,41 @@ namespace ProjectB.Visuals
 
         private void ApplyRenderScale(float scale)
         {
+            UniversalRenderPipelineAsset asset = OwnAsset();
+            if (asset != null) asset.renderScale = Mathf.Clamp(assetBaseScale * scale, 0.1f, 2f);
+        }
+
+        /// <summary>
+        /// Sun shadows on or off. Off is the asset's shadow distance at 0: URP then neither culls nor draws shadow casters
+        /// and binds its empty shadow map with neutral parameters (the camera's own Render Shadows toggle takes the same
+        /// path), so the shader variants with shadows keep working although the build strips the ones without.
+        /// </summary>
+        private void ApplyShadows(bool on)
+        {
+            UniversalRenderPipelineAsset asset = OwnAsset();
+            if (asset != null) asset.shadowDistance = on ? assetBaseShadowDistance : 0f;
+        }
+
+        /// <summary>The active URP asset, its own values kept on first use (another asset after a quality switch).</summary>
+        private UniversalRenderPipelineAsset OwnAsset()
+        {
             var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-            if (asset == null) return;
-            if (scaledAsset != asset)
+            if (asset == null || asset == scaledAsset) return asset;
+            ReleaseAsset();
+            scaledAsset = asset;
+            assetBaseScale = asset.renderScale;
+            assetBaseShadowDistance = asset.shadowDistance;
+            return asset;
+        }
+
+        private void ReleaseAsset()
+        {
+            if (scaledAsset != null)
             {
-                if (scaledAsset != null) scaledAsset.renderScale = assetBaseScale;
-                scaledAsset = asset;
-                assetBaseScale = asset.renderScale;
+                scaledAsset.renderScale = assetBaseScale;
+                scaledAsset.shadowDistance = assetBaseShadowDistance;
             }
-            asset.renderScale = Mathf.Clamp(assetBaseScale * scale, 0.1f, 2f);
+            scaledAsset = null;
         }
 
         private void DestroyFloorCopy()
