@@ -22,7 +22,7 @@ namespace ProjectB.UI
     /// Automatically disabled in Release builds (only active in Unity Editor and Development Builds).
     /// Toggle via on-screen "DEV" button (bottom-left) or F1 key.
     /// </summary>
-    public class DebugCheatMenu : MonoBehaviour
+    public partial class DebugCheatMenu : MonoBehaviour
     {
         private WaveManager waveManager;
         private HeroHealth heroHealth;
@@ -135,6 +135,7 @@ namespace ProjectB.UI
         private void Start()
         {
             BuildOverlayUI();
+            RegisterProbe();
         }
 
         private void Update()
@@ -143,6 +144,8 @@ namespace ProjectB.UI
             {
                 ToggleMenu();
             }
+
+            TickProbe();
 
             fpsFrames++;
             float fpsElapsed = Time.unscaledTime - fpsWindowStart;
@@ -176,6 +179,7 @@ namespace ProjectB.UI
         private void OnDestroy()
         {
             graphicsToggles.RestoreAll();
+            StopProbeCpu();
             if (Mathf.Abs(timeSpeedScale - 1f) > 0.01f && gameManager != null && gameManager.CurrentState == GameState.Playing)
             {
                 gameManager.SetGameplaySpeed(1f);
