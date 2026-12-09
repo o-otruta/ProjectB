@@ -1163,7 +1163,7 @@ namespace ProjectB.Enemies
             IObjectPool<EnemyBase> pool = enemyPools[selectedType];
 
             EnemyBase enemy = pool.Get();
-            enemy.transform.position = ClampToArena(spawnPos);
+            enemy.PlaceAt(ClampToArena(spawnPos));
 
             ConfigureSpecializedEnemy(enemy);
             enemy.SetRuntimeModifiers(ResolveEnemyModifiers());
@@ -1365,7 +1365,7 @@ namespace ProjectB.Enemies
 
             IObjectPool<EnemyBase> pool = bossPools[bossData];
             EnemyBase enemy = pool.Get();
-            enemy.transform.position = ClampToArena(position);
+            enemy.PlaceAt(ClampToArena(position));
 
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier, applyMutatorHp: false);
             enemy.SetRuntimeModifiers(ResolveEnemyModifiers());
@@ -1431,7 +1431,7 @@ namespace ProjectB.Enemies
                 }
                 resolvedPos = GetValidOffscreenPositionAlongDirection(heroPos, dir, extraMargin: 0f, bandWidthOverride: 2.0f);
             }
-            minion.transform.position = resolvedPos;
+            minion.PlaceAt(resolvedPos);
 
             ConfigureSpecializedEnemy(minion);
             minion.SetRuntimeModifiers(ResolveEnemyModifiers());

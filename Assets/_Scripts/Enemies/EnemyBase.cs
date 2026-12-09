@@ -34,6 +34,8 @@ namespace ProjectB.Enemies
         private const float BODY_CONTACT_ATTACK_SLACK = 0.1f;
         private Collider bodyCollider;
         private bool bodyColliderCached;
+        private Rigidbody physicsBody;
+        private bool physicsBodyCached;
         private Transform heroBodyTransform;
         private Collider heroBodyCollider;
         private ISlowable heroSlowable;
@@ -1317,9 +1319,27 @@ namespace ProjectB.Enemies
         public virtual void Teleport(Vector3 newPosition)
         {
             if (!isAlive) return;
-            transform.position = newPosition;
+            PlaceAt(newPosition);
             currentMoveDir = Vector3.zero;
             nextCheckTime = 0f;
+        }
+
+        /// <summary>
+        /// Jumps the enemy and its physics body to <paramref name="position"/> in one go (spawn from the pool,
+        /// teleport). Physics.autoSyncTransforms is off, so moving only the transform leaves the collider at the old
+        /// spot (the pool's creation point or the last death spot) until the next physics step, and Update-time
+        /// queries (Knight sweep, auto-aim) hit an enemy that is far away (21.15). Small per-frame steps can keep
+        /// moving the transform: the next step syncs them.
+        /// </summary>
+        public void PlaceAt(Vector3 position)
+        {
+            transform.position = position;
+            if (!physicsBodyCached)
+            {
+                physicsBodyCached = true;
+                physicsBody = GetComponent<Rigidbody>();
+            }
+            if (physicsBody != null) physicsBody.position = position;
         }
 
         protected void ReturnToPool()
