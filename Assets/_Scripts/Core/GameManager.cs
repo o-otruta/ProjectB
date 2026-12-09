@@ -57,6 +57,7 @@ namespace ProjectB.Core
         private HeroDeathSequence deathSequence;
         private System.Action cachedPresentGameOver;
         private int presentedWave;
+        private float gameplaySpeed = 1f;
 
         public void Construct(
             HeroHealth heroHealth, 
@@ -134,18 +135,21 @@ namespace ProjectB.Core
 
         public void SetGameplaySpeed(float scale)
         {
+            // Kept for state changes when there is no HitStopService (attract mode), as HitStopService keeps its own.
+            gameplaySpeed = Mathf.Max(0.01f, scale);
             if (gameplayTime != null) gameplayTime.SetGameplayScale(scale);
-            else if (currentState == GameState.Playing) Time.timeScale = scale;
+            else if (currentState == GameState.Playing) Time.timeScale = gameplaySpeed;
         }
 
         private void ApplyGameStateTime()
         {
             if (gameplayTime != null) gameplayTime.GameStateChanged();
-            else Time.timeScale = currentState == GameState.Playing ? 1f : 0f;
+            else Time.timeScale = currentState == GameState.Playing ? gameplaySpeed : 0f;
         }
 
         private void ResetTimeForSceneExit()
         {
+            gameplaySpeed = 1f;
             if (gameplayTime != null) gameplayTime.ResetForSceneExit();
             else Time.timeScale = 1f;
         }

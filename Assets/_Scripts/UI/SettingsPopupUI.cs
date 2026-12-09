@@ -48,6 +48,8 @@ namespace ProjectB.UI
         private HitFeelOptions hitFeelOptions;
         private MenuBackgroundSettings menuBackgroundSettings;
         private Action cachedLanguageChanged;
+        private Action<MenuBackgroundMode> cachedBackgroundChanged;
+        private MenuBackgroundSettings subscribedBackgroundSettings;
 
         public bool IsOpen => popupPanel != null && popupPanel.activeSelf;
         public event Action OnClosed;
@@ -66,13 +68,18 @@ namespace ProjectB.UI
             MenuBackgroundSettings menuBackgroundSettings = null)
         {
             UnsubscribeLanguage();
+            UnsubscribeBackground();
             this.audioManager = audioManager;
             this.localization = localization;
             this.inputModeService = inputModeService;
             this.damageNumberSettings = damageNumberSettings;
             this.hitFeelOptions = hitFeelOptions;
             this.menuBackgroundSettings = menuBackgroundSettings;
-            if (isActiveAndEnabled) SubscribeLanguage();
+            if (isActiveAndEnabled)
+            {
+                SubscribeLanguage();
+                SubscribeBackground();
+            }
         }
 
         private void Awake()
@@ -99,6 +106,7 @@ namespace ProjectB.UI
         private void OnEnable()
         {
             SubscribeLanguage();
+            SubscribeBackground();
             RefreshLanguageButtons();
             RefreshDamageNumberButtons();
             RefreshShakeButtons();
@@ -108,11 +116,13 @@ namespace ProjectB.UI
         private void OnDisable()
         {
             UnsubscribeLanguage();
+            UnsubscribeBackground();
         }
 
         private void OnDestroy()
         {
             UnsubscribeLanguage();
+            UnsubscribeBackground();
             if (musicSlider != null) musicSlider.onValueChanged.RemoveListener(OnMusicSliderChanged);
             if (sfxSlider != null) sfxSlider.onValueChanged.RemoveListener(OnSfxSliderChanged);
             if (closeButton != null) closeButton.onClick.RemoveListener(Hide);
@@ -267,7 +277,8 @@ namespace ProjectB.UI
         public void RefreshBackgroundButtons()
         {
             if (menuBackgroundRow == null) return;
-            MenuBackgroundMode mode = ActiveMenuBackgroundSettings.Mode;
+            // The background the menu shows: after a fallback on a slow device this is Static, and Live is the way back.
+            MenuBackgroundMode mode = ActiveMenuBackgroundSettings.EffectiveMode;
             if (menuBackgroundValueText != null)
             {
                 menuBackgroundValueText.text = mode == MenuBackgroundMode.Static
@@ -285,6 +296,23 @@ namespace ProjectB.UI
                 ActiveLocalization.LanguageChanged -= cachedLanguageChanged;
             }
         }
+
+        private void SubscribeBackground()
+        {
+            UnsubscribeBackground();
+            cachedBackgroundChanged ??= HandleBackgroundChanged;
+            subscribedBackgroundSettings = ActiveMenuBackgroundSettings;
+            subscribedBackgroundSettings.Changed += cachedBackgroundChanged;
+        }
+
+        private void UnsubscribeBackground()
+        {
+            if (subscribedBackgroundSettings == null) return;
+            subscribedBackgroundSettings.Changed -= cachedBackgroundChanged;
+            subscribedBackgroundSettings = null;
+        }
+
+        private void HandleBackgroundChanged(MenuBackgroundMode shown) => RefreshBackgroundButtons();
 
         private void OnMusicSliderChanged(float value)
         {

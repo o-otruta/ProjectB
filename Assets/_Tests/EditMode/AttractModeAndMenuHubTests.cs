@@ -10,6 +10,7 @@ using UnityEngine.UI;
 using ProjectB.Core;
 using ProjectB.Data;
 using ProjectB.Data.Platform;
+using ProjectB.Enemies;
 using ProjectB.Meta;
 using ProjectB.UI;
 
@@ -93,6 +94,150 @@ namespace ProjectB.Tests.EditMode
             var bg2 = new MenuBackgroundSettings(save2);
             Assert.AreEqual(MenuBackgroundMode.Static, bg2.Mode);
             Assert.AreEqual(MenuBackgroundMode.Live, MenuBackgroundSettings.Sanitize(999));
+        }
+
+        [Test]
+        public void MenuBackgroundSettings_SlowDevice_StepsDownToCalmFightThenBackdrop_ForTheSessionOnly()
+        {
+            var storage = new InMemorySaveStorage();
+            using var save = new SaveManager(storage);
+            var bg = new MenuBackgroundSettings(save);
+            var shown = new List<MenuBackgroundMode>();
+            bg.Changed += shown.Add;
+
+            Assert.IsTrue(bg.CanStepDown);
+            bg.ReportLiveTooSlow();
+            Assert.IsTrue(bg.IsLiveCalm, "First step: the live fight turns calm");
+            Assert.AreEqual(MenuBackgroundMode.Live, bg.EffectiveMode, "A calm fight is still the live background");
+            Assert.IsEmpty(shown, "The background does not change for a calm fight");
+            Assert.IsTrue(bg.CanStepDown, "The calm fight is checked once more");
+
+            bg.ReportLiveTooSlow();
+            Assert.AreEqual(MenuBackgroundMode.Static, bg.EffectiveMode, "Second step: even the calm fight was too slow");
+            Assert.AreEqual(MenuBackgroundMode.Live, bg.Mode, "The player's setting stays Live");
+            Assert.IsTrue(bg.IsAutoStatic);
+            Assert.IsFalse(bg.CanStepDown);
+            CollectionAssert.AreEqual(new[] { MenuBackgroundMode.Static }, shown);
+            Assert.AreEqual((int)MenuBackgroundMode.Live, save.GetMenuBackgroundMode(), "Steps are not saved");
+
+            // Settings show Static after the fallback, so picking Live is a visible choice that brings the fight back.
+            bg.SetMode(MenuBackgroundMode.Live);
+            Assert.AreEqual(MenuBackgroundMode.Live, bg.EffectiveMode);
+            Assert.IsTrue(bg.IsLiveCalm, "The device is still slow: the fight comes back calm");
+            Assert.IsFalse(bg.CanStepDown, "After picking Live the menu never falls back to the backdrop this session");
+            CollectionAssert.AreEqual(new[] { MenuBackgroundMode.Static, MenuBackgroundMode.Live }, shown);
+            bg.ReportLiveTooSlow();
+            Assert.AreEqual(MenuBackgroundMode.Live, bg.EffectiveMode);
+
+            using var nextSessionSave = new SaveManager(storage);
+            var nextSession = new MenuBackgroundSettings(nextSessionSave);
+            Assert.AreEqual(MenuBackgroundMode.Live, nextSession.EffectiveMode);
+            Assert.IsFalse(nextSession.IsLiveCalm, "Next session the full fight is tried again");
+            Assert.IsTrue(nextSession.CanStepDown);
+
+            nextSession.SetMode(MenuBackgroundMode.Static);
+            Assert.IsFalse(nextSession.CanStepDown, "A Static setting needs no frame check");
+            nextSession.ReportLiveTooSlow();
+            Assert.IsFalse(nextSession.IsLiveCalm);
+        }
+
+        [Test]
+        public void AttractCalmPace_LowersPopulation_AndGameSpeedSurvivesStateChanges()
+        {
+            var cfg = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
+            var ctx = new RunLaunchContext();
+            ctx.SetAttract(null, 1);
+            var director = new SpawnDirector(null, null, null, null, null, ctx, cfg);
+            float full = director.EvaluateTargetAliveForState(1f, cfg.attractWave);
+            director.AttractPopulationScale = cfg.calmPopulationScale;
+            float calm = director.EvaluateTargetAliveForState(1f, cfg.attractWave);
+            Assert.AreEqual(full * cfg.calmPopulationScale, calm, 0.01f, "The calm fight keeps fewer enemies alive");
+
+            // Attract has no HitStopService: the GameManager itself keeps the slow motion through a state change.
+            float timeScaleBefore = Time.timeScale;
+            var go = Track(new GameObject("GameManager_CalmPace"));
+            var game = go.AddComponent<GameManager>();
+            try
+            {
+                game.SetGameplaySpeed(cfg.calmTimeScale);
+                Assert.AreEqual(cfg.calmTimeScale, Time.timeScale, 0.001f);
+                Assert.IsTrue(game.PauseGame());
+                Assert.AreEqual(0f, Time.timeScale);
+                Assert.IsTrue(game.ResumeGame());
+                Assert.AreEqual(cfg.calmTimeScale, Time.timeScale, 0.001f, "Resume must not drop the calm slow motion");
+            }
+            finally
+            {
+                Time.timeScale = timeScaleBefore;
+            }
+        }
+
+        [Test]
+        public void AttractFrameGuard_SkipsWarmupAndSpikes_GivesOneVerdict()
+        {
+            var guard = new AttractFrameGuard();
+
+            // 30 fps after the warm-up passes a 40 ms threshold; the first frames and a load hitch do not count.
+            guard.Begin(warmupSeconds: 2f, windowSeconds: 3f, thresholdMs: 40f);
+            for (int i = 0; i < 10; i++) Assert.AreEqual(AttractFrameVerdict.Pending, guard.Observe(0.2f), "Warm-up of slow first frames");
+            Assert.AreEqual(AttractFrameVerdict.Pending, guard.Observe(1.2f), "A 1.2 s hitch is skipped");
+            AttractFrameVerdict verdict = AttractFrameVerdict.Pending;
+            for (int i = 0; i < 400 && verdict == AttractFrameVerdict.Pending; i++) verdict = guard.Observe(1f / 30f);
+            Assert.AreEqual(AttractFrameVerdict.FastEnough, verdict);
+            Assert.AreEqual(1000f / 30f, guard.AverageMs, 0.5f);
+            Assert.AreEqual(AttractFrameVerdict.FastEnough, guard.Observe(0.2f), "One verdict per fight: later slow frames do not change it");
+
+            // 20 fps is too slow.
+            guard.Begin(warmupSeconds: 0.5f, windowSeconds: 3f, thresholdMs: 40f);
+            verdict = AttractFrameVerdict.Pending;
+            for (int i = 0; i < 400 && verdict == AttractFrameVerdict.Pending; i++) verdict = guard.Observe(0.05f);
+            Assert.AreEqual(AttractFrameVerdict.TooSlow, verdict);
+        }
+
+        [Test]
+        public void AttractModeConfig_SlowDeviceSteps_KeepTheFightLiveUnlessItIsUnplayable()
+        {
+            var cfg = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
+            Assert.IsNotNull(cfg);
+            // A slow device first gets a calm live fight; the still backdrop is only for a calm fight below 15 fps.
+            Assert.GreaterOrEqual(cfg.perfCalmAvgFrameMs, 33.4f, "A device holding 30 fps keeps the full fight");
+            Assert.GreaterOrEqual(cfg.perfStaticAvgFrameMs, 66f, "The backdrop only below 15 fps of the calm fight");
+            Assert.Less(cfg.calmTimeScale, 1f, "The calm fight plays in slow motion");
+            Assert.Less(cfg.calmPopulationScale, 1f, "The calm fight keeps fewer enemies alive");
+            Assert.GreaterOrEqual(cfg.perfWarmupSeconds, 1.5f, "Warm-up must cover the first shader compiles of the fight");
+            Assert.IsNotNull(cfg.staticFallbackSprite);
+            Assert.LessOrEqual(cfg.staticBackdropPan, (cfg.staticBackdropZoomMin - 1f) * 0.5f + 1e-4f,
+                "The drift must stay inside the zoom margin, or the backdrop edge shows");
+            Assert.Greater(cfg.staticBackdropDim, 0f, "Without a tint the backdrop reads as a frozen fight");
+        }
+
+        [Test]
+        public void MainMenuScene_StaticBackdrop_HasDriftViewOnItsOwnCanvas_BehindTheHub()
+        {
+            Scene loaded = SceneManager.GetSceneByPath(MainMenuPath);
+            bool openedHere = !loaded.isLoaded;
+            Scene scene = openedHere ? EditorSceneManager.OpenScene(MainMenuPath, OpenSceneMode.Additive) : loaded;
+            try
+            {
+                MenuAttractHost host = null;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    host ??= root.GetComponentInChildren<MenuAttractHost>(true);
+                }
+                Assert.IsNotNull(host, "MenuAttractHost missing");
+                var image = new SerializedObject(host).FindProperty("staticBackdropImage").objectReferenceValue as Image;
+                Assert.IsNotNull(image, "MenuAttractHost.staticBackdropImage");
+                Assert.IsNotNull(image.GetComponent<MenuStaticBackdropView>(), "Backdrop tint and drift");
+                Assert.IsNotNull(image.GetComponent<AspectRatioFitter>(), "Envelope fit");
+                Canvas nested = image.GetComponent<Canvas>();
+                Assert.IsNotNull(nested, "The drifting backdrop needs its own canvas, or it rebatches the hub every frame");
+                Assert.IsFalse(nested.overrideSorting, "Nested canvas keeps hierarchy order: behind the hub");
+                Assert.AreEqual(0, image.transform.GetSiblingIndex(), "Backdrop is the first child of the menu canvas");
+            }
+            finally
+            {
+                if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
         [Test]

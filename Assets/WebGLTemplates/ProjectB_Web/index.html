@@ -18,11 +18,11 @@
       -webkit-user-select: none;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
+    /* inset: 0 alone fits the visible viewport. 100vh is the viewport without the mobile browser toolbar, so on
+       Android Chrome the bottom of the canvas went under the toolbar. */
     #unity-container {
       position: fixed;
       inset: 0;
-      width: 100vw;
-      height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;

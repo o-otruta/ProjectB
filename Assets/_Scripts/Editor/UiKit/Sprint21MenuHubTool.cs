@@ -191,8 +191,10 @@ namespace ProjectB.EditorScripts.UiKit
                 ? cfg.staticFallbackSprite
                 : AssetDatabase.LoadAssetAtPath<Sprite>("Assets/_UI/MenuStaticBackdrop.png");
 
-            // 1. Static pre-rendered backdrop image behind everything.
-            var staticGo = Go("StaticBackdrop", canvasTransform, typeof(Image), typeof(AspectRatioFitter));
+            // 1. Static pre-rendered backdrop image behind everything. MenuStaticBackdropView tints it and lets it drift
+            //    slowly (so it never reads as a frozen fight); its own nested Canvas keeps the drift from rebatching the hub.
+            var staticGo = Go("StaticBackdrop", canvasTransform, typeof(Image), typeof(AspectRatioFitter),
+                typeof(Canvas), typeof(MenuStaticBackdropView));
             Stretch(Rt(staticGo));
             var staticImg = staticGo.GetComponent<Image>();
             staticImg.sprite = staticSprite;

@@ -12,14 +12,13 @@ namespace ProjectB.UI
 {
     /// <summary>
     /// Hosts the additive live <c>Gameplay</c> attract battle behind the main-menu hub (Sprint 21.4b),
-    /// manages the static pre-rendered fallback backdrop, monitors rolling frame time for auto-fallback,
-    /// and forwards live hero switches & soft-reset fade transitions.
+    /// manages the static pre-rendered fallback backdrop, checks the fight's frame time after it appears
+    /// (<see cref="AttractFrameGuard"/>; a slow device steps down for the session through
+    /// <see cref="MenuBackgroundSettings.ReportLiveTooSlow"/>: calm fight first, backdrop only if even that is too slow),
+    /// and forwards live hero switches & soft-reset fades.
     /// </summary>
     public sealed class MenuAttractHost : MonoBehaviour
     {
-        private const string MOBILE_LOW_QUALITY_NAME = "Mobile Low";
-        private const float SPIKE_IGNORE_DT_SECONDS = 0.25f;
-
         [SerializeField] private Camera fallbackCamera;
         [SerializeField] private Image staticBackdropImage;
         [SerializeField] private CanvasGroup fadeVeilGroup;
@@ -39,9 +38,7 @@ namespace ProjectB.UI
         private bool transitioningToRun;
         private bool subscribed;
 
-        private float warmupRemaining;
-        private float perfSampleElapsed;
-        private int perfFrameCount;
+        private readonly AttractFrameGuard frameGuard = new AttractFrameGuard();
 
         private Action<MenuBackgroundMode> cachedBackgroundChangedHandler;
         private Action<HeroData> cachedHeroChangedHandler;
@@ -49,6 +46,8 @@ namespace ProjectB.UI
 
         public bool IsAttractLoaded => attractScene.IsValid() && attractScene.isLoaded;
         public bool IsUsingStaticBackdrop { get; private set; }
+
+        private MenuBackgroundSettings ActiveBackgroundSettings => backgroundSettings ?? MenuBackgroundSettings.Current;
 
         [Inject]
         public void Construct(
@@ -81,6 +80,11 @@ namespace ProjectB.UI
                 attractConfig = AttractModeConfig.CreateRuntimeDefault();
             }
 
+            if (staticBackdropImage != null && staticBackdropImage.TryGetComponent(out MenuStaticBackdropView backdropView))
+            {
+                backdropView.Configure(attractConfig);
+            }
+
             EnsureDelegatesInitialized();
         }
 
@@ -95,7 +99,7 @@ namespace ProjectB.UI
         {
             Subscribe();
 
-            if (ShouldUseStaticOnStartup())
+            if (ActiveBackgroundSettings.EffectiveMode == MenuBackgroundMode.Static)
             {
                 desiredMode = MenuBackgroundMode.Static;
                 ActivateStaticBackdropImmediate();
@@ -141,40 +145,39 @@ namespace ProjectB.UI
 
         private void Update()
         {
-            if (transitioningToRun || !IsAttractLoaded || IsUsingStaticBackdrop || isLoadingAttract || isUnloadingAttract)
+            // Frames under a fade (soft reset, the switch to the calm fight) are not the fight's usual frames.
+            if (transitioningToRun || !IsAttractLoaded || IsUsingStaticBackdrop || isLoadingAttract || isUnloadingAttract ||
+                isFadingReset)
             {
                 return;
             }
 
-            float dt = Time.unscaledDeltaTime;
-            if (dt <= 0f || dt > SPIKE_IGNORE_DT_SECONDS)
+            // One check per step: the live fight, then (if it turned calm) the calm fight.
+            if (frameGuard.Verdict != AttractFrameVerdict.Pending) return;
+            MenuBackgroundSettings bg = ActiveBackgroundSettings;
+            if (!bg.CanStepDown) return;
+            // A hidden tab gets throttled frames that say nothing about the device.
+            if (WebBrowserBridge.IsPageHidden()) return;
+
+            if (frameGuard.Observe(Time.unscaledDeltaTime) == AttractFrameVerdict.TooSlow)
             {
-                return;
+                bool wasCalm = bg.IsLiveCalm;
+                DevLog.Log($"[MenuAttractHost] Attract avg frame {frameGuard.AverageMs:F1} ms; " +
+                           (wasCalm ? "static backdrop" : "calm live fight") + " for this session.");
+                bg.ReportLiveTooSlow();
+                // Calm now: the attract fight resets itself behind a fade; measure the calm fight once more.
+                if (!wasCalm && bg.IsLiveCalm && bg.CanStepDown) BeginFrameCheck();
             }
+        }
 
-            if (warmupRemaining > 0f)
-            {
-                warmupRemaining -= dt;
-                return;
-            }
-
-            perfSampleElapsed += dt;
-            perfFrameCount++;
-
-            float window = attractConfig != null ? Mathf.Max(0.5f, attractConfig.perfSampleWindowSeconds) : 3.0f;
-            if (perfSampleElapsed >= window)
-            {
-                float avgMs = (perfSampleElapsed / Mathf.Max(1, perfFrameCount)) * 1000f;
-                perfSampleElapsed = 0f;
-                perfFrameCount = 0;
-
-                float threshold = attractConfig != null ? Mathf.Max(10f, attractConfig.perfFallbackAvgFrameMs) : 25.0f;
-                if (avgMs > threshold)
-                {
-                    DevLog.Log($"[MenuAttractHost] Attract avg frame {avgMs:F1}ms > {threshold:F1}ms; switching to static backdrop.");
-                    StartTransitionTo(MenuBackgroundMode.Static);
-                }
-            }
+        private void BeginFrameCheck()
+        {
+            bool calm = ActiveBackgroundSettings.IsLiveCalm;
+            float thresholdMs = calm ? attractConfig.perfStaticAvgFrameMs : attractConfig.perfCalmAvgFrameMs;
+            frameGuard.Begin(
+                attractConfig.perfWarmupSeconds,
+                Mathf.Max(0.5f, attractConfig.perfSampleWindowSeconds),
+                Mathf.Max(10f, thresholdMs));
         }
 
         /// <summary>
@@ -200,7 +203,7 @@ namespace ProjectB.UI
             EnsureDelegatesInitialized();
             subscribed = true;
 
-            MenuBackgroundSettings bg = backgroundSettings ?? MenuBackgroundSettings.Current;
+            MenuBackgroundSettings bg = ActiveBackgroundSettings;
             if (bg != null && cachedBackgroundChangedHandler != null)
             {
                 bg.Changed -= cachedBackgroundChangedHandler;
@@ -224,7 +227,7 @@ namespace ProjectB.UI
             if (!subscribed) return;
             subscribed = false;
 
-            MenuBackgroundSettings bg = backgroundSettings ?? MenuBackgroundSettings.Current;
+            MenuBackgroundSettings bg = ActiveBackgroundSettings;
             if (bg != null && cachedBackgroundChangedHandler != null)
             {
                 bg.Changed -= cachedBackgroundChangedHandler;
@@ -239,24 +242,6 @@ namespace ProjectB.UI
             {
                 launchContext.UnbindAttractFadeHost(cachedFadeRequestHandler);
             }
-        }
-
-        private bool ShouldUseStaticOnStartup()
-        {
-            MenuBackgroundSettings bg = backgroundSettings ?? MenuBackgroundSettings.Current;
-            if (bg != null && bg.Mode == MenuBackgroundMode.Static)
-            {
-                return true;
-            }
-            return IsMobileLowQuality();
-        }
-
-        private static bool IsMobileLowQuality()
-        {
-            string[] names = QualitySettings.names;
-            int idx = QualitySettings.GetQualityLevel();
-            return names != null && idx >= 0 && idx < names.Length &&
-                   string.Equals(names[idx], MOBILE_LOW_QUALITY_NAME, StringComparison.OrdinalIgnoreCase);
         }
 
         private void HandleBackgroundModeChanged(MenuBackgroundMode newMode)
@@ -382,9 +367,7 @@ namespace ProjectB.UI
                 attractScene = loaded;
                 SceneManager.SetActiveScene(attractScene);
                 ApplyStaticBackdropVisual(visible: false);
-                warmupRemaining = attractConfig != null ? attractConfig.perfWarmupSeconds : 0.5f;
-                perfSampleElapsed = 0f;
-                perfFrameCount = 0;
+                BeginFrameCheck();
 
                 float fadeSec = attractConfig != null ? Mathf.Max(0.05f, attractConfig.fadeDurationSeconds) : 0.45f;
                 yield return FadeVeil(1f, 0f, fadeSec);

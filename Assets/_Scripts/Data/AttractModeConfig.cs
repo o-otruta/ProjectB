@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Serialization;
 
 namespace ProjectB.Data
 {
@@ -39,12 +40,33 @@ namespace ProjectB.Data
         [Header("Soft Cycle & Performance Guard")]
         [Min(15f)] public float cycleDurationSeconds = 105f;
         [Range(0.1f, 2f)] public float fadeDurationSeconds = 0.45f;
-        [Min(0.1f)] public float perfWarmupSeconds = 0.5f;
+        [Tooltip("Seconds of the live fight skipped before a frame check: the first shader compiles and pool fills.")]
+        [Min(0.1f)] public float perfWarmupSeconds = 2f;
+        [Tooltip("Length of a frame check, run once after the live fight appears (and once more after it turns calm).")]
         [Min(0.5f)] public float perfSampleWindowSeconds = 3.0f;
-        [Min(10f)] public float perfFallbackAvgFrameMs = 25.0f;
+        [Tooltip("Average frame above which the live fight turns calm for the session (slow motion, fewer enemies). " +
+                 "34 ms: the device cannot hold 30 fps on a 60 Hz screen.")]
+        [FormerlySerializedAs("perfFallbackAvgFrameMs")]
+        [Min(10f)] public float perfCalmAvgFrameMs = 34f;
+        [Tooltip("Average frame of the calm fight above which the menu shows the static backdrop for the session. 66 ms = 15 fps.")]
+        [Min(10f)] public float perfStaticAvgFrameMs = 66f;
+
+        [Header("Calm Live Fight (slow devices)")]
+        [Tooltip("Game speed of the calm fight: slow motion costs less simulation per frame and reads as a deliberate menu backdrop.")]
+        [Range(0.2f, 1f)] public float calmTimeScale = 0.6f;
+        [Tooltip("Share of targetAlivePlateau the calm fight keeps alive: fewer enemies to tick, push and draw.")]
+        [Range(0.2f, 1f)] public float calmPopulationScale = 0.5f;
 
         [Header("Static Fallback Backdrop")]
         public Sprite staticFallbackSprite;
+        [Tooltip("How far the backdrop is tinted toward UiTheme.background, so it reads as a backdrop, not a frozen fight.")]
+        [Range(0f, 1f)] public float staticBackdropDim = 0.4f;
+        [Tooltip("Slow zoom of the backdrop: scale goes min → max → min over one drift period. Min must leave room for the pan.")]
+        [Range(1f, 1.3f)] public float staticBackdropZoomMin = 1.06f;
+        [Range(1f, 1.3f)] public float staticBackdropZoomMax = 1.12f;
+        [Tooltip("Sideways drift of the backdrop, share of its size (at most half the zoom margin, so edges never show).")]
+        [Range(0f, 0.1f)] public float staticBackdropPan = 0.02f;
+        [Min(5f)] public float staticBackdropDriftPeriodSeconds = 40f;
 
         public static AttractModeConfig CreateRuntimeDefault()
         {
@@ -60,6 +82,9 @@ namespace ProjectB.Data
             targetAliveMax = Mathf.Max(targetAliveMin, targetAliveMax);
             targetAlivePlateau = Mathf.Clamp(targetAlivePlateau, targetAliveMin, targetAliveMax);
             presetAbilityLevel = Mathf.Clamp(presetAbilityLevel, 1, 20);
+            perfStaticAvgFrameMs = Mathf.Max(perfCalmAvgFrameMs, perfStaticAvgFrameMs);
+            staticBackdropZoomMax = Mathf.Max(staticBackdropZoomMin, staticBackdropZoomMax);
+            staticBackdropPan = Mathf.Min(staticBackdropPan, (staticBackdropZoomMin - 1f) * 0.5f);
         }
     }
 }

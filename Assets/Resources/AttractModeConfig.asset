@@ -28,7 +28,15 @@ MonoBehaviour:
   presetAbilityLevel: 7
   cycleDurationSeconds: 105
   fadeDurationSeconds: 0.45
-  perfWarmupSeconds: 0.5
+  perfWarmupSeconds: 2
   perfSampleWindowSeconds: 3
-  perfFallbackAvgFrameMs: 25
+  perfCalmAvgFrameMs: 34
+  perfStaticAvgFrameMs: 66
+  calmTimeScale: 0.6
+  calmPopulationScale: 0.5
   staticFallbackSprite: {fileID: 21300000, guid: da9e1836de7414842ac71ab98bf603c6, type: 3}
+  staticBackdropDim: 0.4
+  staticBackdropZoomMin: 1.06
+  staticBackdropZoomMax: 1.12
+  staticBackdropPan: 0.02
+  staticBackdropDriftPeriodSeconds: 40

@@ -54,6 +54,9 @@ namespace ProjectB.Enemies
 
         public float SpawnAccumulator => spawnAccumulator;
         public float CurrentTargetAlive { get; private set; }
+
+        /// <summary>Share of the attract plateau kept alive; the calm menu fight on slow devices lowers it.</summary>
+        public float AttractPopulationScale { get; set; } = 1f;
         public int ActiveStampedeCount => stampedeTracked.Count;
         public int TotalFormationSpawns => totalFormationSpawns;
         public int LastFormationCount => lastFormationCount;
@@ -189,7 +192,7 @@ namespace ProjectB.Enemies
             if (launchContext != null && launchContext.IsAttract)
             {
                 float plateau = attractConfig != null ? attractConfig.targetAlivePlateau : 85f;
-                return Mathf.Clamp(plateau, 10f, Mathf.Max(1, maxActive));
+                return Mathf.Clamp(plateau * AttractPopulationScale, 10f, Mathf.Max(1, maxActive));
             }
 
             WaveConfig cfg = waveManager != null ? waveManager.Config : null;

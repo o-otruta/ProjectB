@@ -17,6 +17,8 @@ namespace ProjectB.Core.Attract
     /// Orchestrates an isolated background attract fight in the main menu (Sprint 21.4b):
     /// mutes gameplay SFX, equips preset showcased abilities (excluding BlackHole),
     /// supports live hero swapping, and performs a soft arena reset every ~90-120s.
+    /// On a slow device (<see cref="MenuBackgroundSettings.IsLiveCalm"/>) the fight plays calm: slow motion and fewer
+    /// enemies, switched behind the soft-reset fade.
     /// </summary>
     public sealed class AttractSessionController : IStartable, ITickable, IDisposable
     {
@@ -35,6 +37,9 @@ namespace ProjectB.Core.Attract
         private readonly CardCatalog cardCatalog;
         private readonly AudioManager audioManager;
         private readonly SelectedHeroService selectedHeroService;
+        private readonly MenuBackgroundSettings backgroundSettings;
+        private readonly GameManager gameManager;
+        private readonly SpawnDirector spawnDirector;
 
         private readonly Action<HeroData> cachedSwitchHeroHandler;
         private readonly Action cachedSoftResetAction;
@@ -43,6 +48,9 @@ namespace ProjectB.Core.Attract
         private bool isResetting;
         private bool started;
         private bool disposed;
+        private bool calmApplied;
+
+        public bool IsCalm => calmApplied;
 
         [Inject]
         public AttractSessionController(
@@ -60,7 +68,10 @@ namespace ProjectB.Core.Attract
             AttractModeConfig config = null,
             CardCatalog cardCatalog = null,
             AudioManager audioManager = null,
-            SelectedHeroService selectedHeroService = null)
+            SelectedHeroService selectedHeroService = null,
+            MenuBackgroundSettings backgroundSettings = null,
+            GameManager gameManager = null,
+            SpawnDirector spawnDirector = null)
         {
             this.launchContext = launchContext;
             this.pilot = pilot;
@@ -77,6 +88,9 @@ namespace ProjectB.Core.Attract
             this.cardCatalog = cardCatalog;
             this.audioManager = audioManager;
             this.selectedHeroService = selectedHeroService;
+            this.backgroundSettings = backgroundSettings;
+            this.gameManager = gameManager;
+            this.spawnDirector = spawnDirector;
 
             cachedSwitchHeroHandler = SwitchHero;
             cachedSoftResetAction = PerformSoftReset;
@@ -95,12 +109,27 @@ namespace ProjectB.Core.Attract
             EquipPresetAbilities();
             launchContext.BindAttractSession(cachedSwitchHeroHandler);
             cameraController?.RefreshFromScreen(force: true);
+            // A later menu visit in the same session starts calm at once (no fade needed: nothing was shown yet).
+            if (WantsCalm) ApplyPace(calm: true);
         }
+
+        private bool WantsCalm => backgroundSettings != null && backgroundSettings.IsLiveCalm;
 
         public void Tick()
         {
             if (!started || disposed || isResetting || launchContext == null || !launchContext.IsAttract) return;
             if (Time.deltaTime <= 0f) return;
+
+            if (WantsCalm != calmApplied)
+            {
+                // The menu found the fight too slow: calm it and reset the arena behind the fade, so the surplus
+                // enemies go at once and the slow motion starts on a fresh fight.
+                ApplyPace(WantsCalm);
+                isResetting = true;
+                cycleTimer = 0f;
+                launchContext.RequestAttractFade(cachedSoftResetAction);
+                return;
+            }
 
             cycleTimer += Time.deltaTime;
             float interval = config != null ? Mathf.Max(15f, config.cycleDurationSeconds) : 105f;
@@ -173,6 +202,20 @@ namespace ProjectB.Core.Attract
             disposed = true;
             launchContext?.UnbindAttractSession(cachedSwitchHeroHandler);
             audioManager?.SetGameplaySfxMultiplier(1f);
+            if (calmApplied)
+            {
+                // The menu and the next scene run at normal speed; the GameManager may already be gone on unload.
+                calmApplied = false;
+                if (gameManager != null) gameManager.SetGameplaySpeed(1f);
+                else Time.timeScale = 1f;
+            }
+        }
+
+        private void ApplyPace(bool calm)
+        {
+            calmApplied = calm;
+            gameManager?.SetGameplaySpeed(calm ? config.calmTimeScale : 1f);
+            if (spawnDirector != null) spawnDirector.AttractPopulationScale = calm ? config.calmPopulationScale : 1f;
         }
 
         private void EquipPresetAbilities()
