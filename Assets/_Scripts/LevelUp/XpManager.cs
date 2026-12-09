@@ -19,6 +19,9 @@ namespace ProjectB.LevelUp
         private Transform poolContainer;
         private Material fallbackMaterial;
         private int pickupsLayer;
+        private PickupInstancer instancer;
+        private readonly Plane[] frustumPlanes = new Plane[6];
+        private Camera cachedCamera;
 
         private readonly List<XpCrystal> activeCrystals = new List<XpCrystal>(320);
         private readonly List<XpCrystal> magnetizeBuffer = new List<XpCrystal>(256);
@@ -64,12 +67,15 @@ namespace ProjectB.LevelUp
             fallbackMaterial.enableInstancing = true;
             if (Application.isPlaying) Destroy(tempPrimitive);
             else DestroyImmediate(tempPrimitive);
+            // Play mode only: edit-mode tests and tools keep ordinary renderers on the crystals.
+            if (Application.isPlaying) instancer = PickupInstancer.FromPrefab(xpCrystalPrefab);
 
             xpPool = new ObjectPool<XpCrystal>(
                 createFunc: () => {
                     GameObject go;
                     if (xpCrystalPrefab != null) {
                         go = Instantiate(xpCrystalPrefab, poolContainer);
+                        if (instancer != null) PickupInstancer.TakeOver(go);
                     } else {
                         // Fallback: green diamond (cube rotated)
                         go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -282,8 +288,32 @@ namespace ProjectB.LevelUp
             magnetizeBuffer.Clear();
         }
 
+        /// <summary>
+        /// Draws the active crystals instanced from their cached positions and merge sizes (PickupInstancer): their
+        /// renderers are off, a dense fight would otherwise cull and draw a few hundred of them one by one.
+        /// </summary>
+        private void LateUpdate()
+        {
+            if (instancer == null || activeCrystals.Count == 0) return;
+            if (cachedCamera == null || !cachedCamera.isActiveAndEnabled)
+            {
+                cachedCamera = Camera.main;
+                if (cachedCamera == null) return;
+            }
+            GeometryUtility.CalculateFrustumPlanes(cachedCamera, frustumPlanes);
+            instancer.Begin(frustumPlanes);
+            for (int i = 0; i < activeCrystals.Count; i++)
+            {
+                XpCrystal pickup = activeCrystals[i];
+                if (pickup != null) instancer.Add(pickup.CachedPosition, pickup.SizeMultiplier);
+            }
+            instancer.Submit();
+        }
+
         private void OnDestroy()
         {
+            instancer?.Dispose();
+            instancer = null;
             if (poolContainer != null)
             {
                 if (Application.isPlaying) Destroy(poolContainer.gameObject);

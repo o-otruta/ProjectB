@@ -13,6 +13,7 @@ namespace ProjectB.LevelUp
         private Vector3 baseScale = Vector3.one;
         private bool hasBaseScale;
         private int mergeCount;
+        private float sizeMultiplier = 1f;
         
         private bool isMagnetized;
         internal Vector3 CachedPosition;
@@ -21,6 +22,8 @@ namespace ProjectB.LevelUp
         public int XpAmount => xpAmount;
         public int MergeCount => mergeCount;
         public bool IsMagnetized => isMagnetized;
+        /// <summary>Size relative to the prefab (merged pickups grow); the instanced drawing scales by it.</summary>
+        public float SizeMultiplier => sizeMultiplier;
         public float CurrentMagnetSpeed => magnetSpeed;
 
         public void Initialize(Transform hero, int amount, IObjectPool<XpCrystal> crystalPool, HeroExperience heroExp = null)
@@ -32,6 +35,7 @@ namespace ProjectB.LevelUp
             }
             transform.localScale = baseScale;
             mergeCount = 0;
+            sizeMultiplier = 1f;
 
             heroTarget = hero;
             heroExperience = heroExp != null ? heroExp : (hero != null ? hero.GetComponent<HeroExperience>() : null);
@@ -53,7 +57,8 @@ namespace ProjectB.LevelUp
 
             xpAmount += additionalAmount;
             mergeCount++;
-            transform.localScale = baseScale * Mathf.Max(1f, scaleMultiplier);
+            sizeMultiplier = Mathf.Max(1f, scaleMultiplier);
+            transform.localScale = baseScale * sizeMultiplier;
         }
 
         private void Update()
