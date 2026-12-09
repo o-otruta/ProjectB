@@ -139,7 +139,7 @@ $PY tools/webcheck/phone_probe.py cmd freeze 0                  # сцена с�
 ### Плотная сцена одной командой (`dense_bench.sh`)
 ```bash
 tools/webcheck/dense_bench.sh Builds/Web_probe17_rel Builds/webcheck/dense_X            # волна 34, 200 врагов, бот, автолесенка
-GFX=10 BOT=0 WAVE=30 ENEMIES=180 LEVEL=10 tools/webcheck/dense_bench.sh <сборка> <папка>  # прежняя постановка: герой стоит, уровень 10
+GFX=8 BOT=0 WAVE=30 ENEMIES=180 LEVEL=10 tools/webcheck/dense_bench.sh <сборка> <папка>  # прежняя постановка: герой стоит, нижний уровень лесенки (8)
 PLAN=Builds/webcheck/plans/dense_gpu_l10.json tools/webcheck/dense_bench.sh <сборка> <папка>  # после замеров — части по плану
 ```
 - Скрипт сам поднимает сервер, открывает сборку, жмёт PLAY в хабе, ставит сцену, закрывает окно LevelUp и меряет 5 окон по 10 с. В конце он возвращает переключатели и останавливает игру (`blank`).
