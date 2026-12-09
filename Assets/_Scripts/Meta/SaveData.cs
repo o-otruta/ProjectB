@@ -56,8 +56,6 @@ namespace ProjectB.Meta
         public int damageNumberMode = 1;
         public int screenShakeMode;
         public bool autoPickCards;
-        // Sprint 21.4: фон меню (0 = Live, 1 = Static)
-        public int menuBackgroundMode;
 
         // --- Реклама и IAP ---
         public int rewardedAdsWatchedToday;

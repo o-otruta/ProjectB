@@ -21216,10 +21216,6 @@ MonoBehaviour:
   screenShakeFullButton: {fileID: 1700000036}
   screenShakeReducedButton: {fileID: 1700000048}
   screenShakeOffButton: {fileID: 1700000060}
-  menuBackgroundRow: {fileID: 0}
-  menuBackgroundValueText: {fileID: 0}
-  menuBackgroundLiveButton: {fileID: 0}
-  menuBackgroundStaticButton: {fileID: 0}
   backgroundButton: {fileID: 971458090}
 --- !u!1 &896336013
 GameObject:

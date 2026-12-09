@@ -17,7 +17,7 @@ namespace ProjectB.Core.Attract
     /// Orchestrates an isolated background attract fight in the main menu (Sprint 21.4b):
     /// mutes gameplay SFX, equips preset showcased abilities (excluding BlackHole),
     /// supports live hero swapping, and performs a soft arena reset every ~90-120s.
-    /// On a slow device (<see cref="MenuBackgroundSettings.IsLiveCalm"/>) the fight plays calm: slow motion and fewer
+    /// On a slow device (<see cref="MenuBackgroundState.IsLiveCalm"/>) the fight plays calm: slow motion and fewer
     /// enemies, switched behind the soft-reset fade.
     /// </summary>
     public sealed class AttractSessionController : IStartable, ITickable, IDisposable
@@ -37,7 +37,7 @@ namespace ProjectB.Core.Attract
         private readonly CardCatalog cardCatalog;
         private readonly AudioManager audioManager;
         private readonly SelectedHeroService selectedHeroService;
-        private readonly MenuBackgroundSettings backgroundSettings;
+        private readonly MenuBackgroundState backgroundState;
         private readonly GameManager gameManager;
         private readonly SpawnDirector spawnDirector;
 
@@ -69,7 +69,7 @@ namespace ProjectB.Core.Attract
             CardCatalog cardCatalog = null,
             AudioManager audioManager = null,
             SelectedHeroService selectedHeroService = null,
-            MenuBackgroundSettings backgroundSettings = null,
+            MenuBackgroundState backgroundState = null,
             GameManager gameManager = null,
             SpawnDirector spawnDirector = null)
         {
@@ -88,7 +88,7 @@ namespace ProjectB.Core.Attract
             this.cardCatalog = cardCatalog;
             this.audioManager = audioManager;
             this.selectedHeroService = selectedHeroService;
-            this.backgroundSettings = backgroundSettings;
+            this.backgroundState = backgroundState;
             this.gameManager = gameManager;
             this.spawnDirector = spawnDirector;
 
@@ -113,7 +113,7 @@ namespace ProjectB.Core.Attract
             if (WantsCalm) ApplyPace(calm: true);
         }
 
-        private bool WantsCalm => backgroundSettings != null && backgroundSettings.IsLiveCalm;
+        private bool WantsCalm => backgroundState != null && backgroundState.IsLiveCalm;
 
         public void Tick()
         {

@@ -27,14 +27,13 @@ namespace ProjectB.Tests.PlayMode
             hadOriginalSave = PlayerPrefs.HasKey(SaveManager.SAVE_KEY);
             originalSaveJson = hadOriginalSave ? PlayerPrefs.GetString(SaveManager.SAVE_KEY) : null;
 
-            // Prepare a non-first-run save in Live mode with 2+ unlocked heroes.
+            // Prepare a non-first-run save with 2+ unlocked heroes.
             var data = new SaveData();
             data.totalRuns = 3;
             data.ftueMenuFlowCompleted = true;
             data.ftueShardHintShown = true;
             data.coins = 250;
             data.bossShards = 2;
-            data.menuBackgroundMode = (int)MenuBackgroundMode.Live;
             if (!data.unlockedHeroIds.Contains("mage")) data.unlockedHeroIds.Add("mage");
             if (!data.unlockedHeroIds.Contains("ranger")) data.unlockedHeroIds.Add("ranger");
             PlayerPrefs.SetString(SaveManager.SAVE_KEY, JsonUtility.ToJson(data));
@@ -130,7 +129,7 @@ namespace ProjectB.Tests.PlayMode
         }
 
         [UnityTest]
-        public IEnumerator AttractMode_LiveHeroSwitch_And_StaticLiveToggle_WorkCleanly()
+        public IEnumerator AttractMode_LiveHeroSwitch_And_SlowDeviceFallback_WorkCleanly()
         {
             yield return LoadBootAndWaitMenuAttract();
 
@@ -147,21 +146,28 @@ namespace ProjectB.Tests.PlayMode
             string secondHeroId = hh.ActiveHeroData != null ? hh.ActiveHeroData.id : string.Empty;
             Assert.AreNotEqual(firstHeroId, secondHeroId, "HeroHealth in live Attract fight should swap immediately on hero switch");
 
-            // Toggle Static -> unloads Gameplay cleanly
-            MenuBackgroundSettings bg = MenuBackgroundSettings.Current;
-            bg.SetMode(MenuBackgroundMode.Static, persist: false);
-            float deadline = Time.realtimeSinceStartup + 4f;
-            while (host.IsAttractLoaded && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.IsFalse(host.IsAttractLoaded, "Switching to Static must unload additive Gameplay");
-            Assert.IsTrue(host.IsUsingStaticBackdrop);
-            Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
-
-            // Toggle back Live -> loads Gameplay additively again
-            bg.SetMode(MenuBackgroundMode.Live, persist: false);
-            deadline = Time.realtimeSinceStartup + 8f;
-            while (!host.IsAttractLoaded && Time.realtimeSinceStartup < deadline) yield return null;
-            Assert.IsTrue(host.IsAttractLoaded, "Switching back to Live must reload additive Gameplay");
-            Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
+            // A device too slow even for the calm fight -> the static backdrop unloads Gameplay cleanly. The host gets a
+            // state of its own, so the root one (shared by the next tests) keeps the live fight.
+            Assert.IsTrue(RootServices.TryResolve<MenuBackgroundState>(out var rootState));
+            RootServices.TryResolve<RunLaunchContext>(out var launchCtx);
+            RootServices.TryResolve<SelectedHeroService>(out var heroService);
+            RootServices.TryResolve<AudioManager>(out var audio);
+            var slowDevice = new MenuBackgroundState();
+            try
+            {
+                host.Construct(launchCtx, slowDevice, heroService, audio);
+                slowDevice.ReportLiveTooSlow();
+                slowDevice.ReportLiveTooSlow();
+                float deadline = Time.realtimeSinceStartup + 4f;
+                while (host.IsAttractLoaded && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.IsFalse(host.IsAttractLoaded, "Falling back to Static must unload additive Gameplay");
+                Assert.IsTrue(host.IsUsingStaticBackdrop);
+                Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
+            }
+            finally
+            {
+                MenuBackgroundState.SetCurrent(rootState);
+            }
         }
 
         [UnityTest]

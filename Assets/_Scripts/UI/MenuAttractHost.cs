@@ -14,7 +14,7 @@ namespace ProjectB.UI
     /// Hosts the additive live <c>Gameplay</c> attract battle behind the main-menu hub (Sprint 21.4b),
     /// manages the static pre-rendered fallback backdrop, checks the fight's frame time after it appears
     /// (<see cref="AttractFrameGuard"/>; a slow device steps down for the session through
-    /// <see cref="MenuBackgroundSettings.ReportLiveTooSlow"/>: calm fight first, backdrop only if even that is too slow),
+    /// <see cref="MenuBackgroundState.ReportLiveTooSlow"/>: calm fight first, backdrop only if even that is too slow),
     /// and forwards live hero switches & soft-reset fades.
     /// </summary>
     public sealed class MenuAttractHost : MonoBehaviour
@@ -24,7 +24,7 @@ namespace ProjectB.UI
         [SerializeField] private CanvasGroup fadeVeilGroup;
 
         private RunLaunchContext launchContext;
-        private MenuBackgroundSettings backgroundSettings;
+        private MenuBackgroundState backgroundState;
         private SelectedHeroService selectedHeroService;
         private AudioManager audioManager;
         private AttractModeConfig attractConfig;
@@ -47,18 +47,18 @@ namespace ProjectB.UI
         public bool IsAttractLoaded => attractScene.IsValid() && attractScene.isLoaded;
         public bool IsUsingStaticBackdrop { get; private set; }
 
-        private MenuBackgroundSettings ActiveBackgroundSettings => backgroundSettings ?? MenuBackgroundSettings.Current;
+        private MenuBackgroundState ActiveBackgroundState => backgroundState ?? MenuBackgroundState.Current;
 
         [Inject]
         public void Construct(
             RunLaunchContext launchContext = null,
-            MenuBackgroundSettings backgroundSettings = null,
+            MenuBackgroundState backgroundState = null,
             SelectedHeroService selectedHeroService = null,
             AudioManager audioManager = null)
         {
             Unsubscribe();
             this.launchContext = launchContext;
-            this.backgroundSettings = backgroundSettings;
+            this.backgroundState = backgroundState;
             this.selectedHeroService = selectedHeroService;
             this.audioManager = audioManager;
             if (isActiveAndEnabled && !transitioningToRun)
@@ -99,7 +99,7 @@ namespace ProjectB.UI
         {
             Subscribe();
 
-            if (ActiveBackgroundSettings.EffectiveMode == MenuBackgroundMode.Static)
+            if (ActiveBackgroundState.EffectiveMode == MenuBackgroundMode.Static)
             {
                 desiredMode = MenuBackgroundMode.Static;
                 ActivateStaticBackdropImmediate();
@@ -154,7 +154,7 @@ namespace ProjectB.UI
 
             // One check per step: the live fight, then (if it turned calm) the calm fight.
             if (frameGuard.Verdict != AttractFrameVerdict.Pending) return;
-            MenuBackgroundSettings bg = ActiveBackgroundSettings;
+            MenuBackgroundState bg = ActiveBackgroundState;
             if (!bg.CanStepDown) return;
             // A hidden tab gets throttled frames that say nothing about the device.
             if (WebBrowserBridge.IsPageHidden()) return;
@@ -172,7 +172,7 @@ namespace ProjectB.UI
 
         private void BeginFrameCheck()
         {
-            bool calm = ActiveBackgroundSettings.IsLiveCalm;
+            bool calm = ActiveBackgroundState.IsLiveCalm;
             float thresholdMs = calm ? attractConfig.perfStaticAvgFrameMs : attractConfig.perfCalmAvgFrameMs;
             frameGuard.Begin(
                 attractConfig.perfWarmupSeconds,
@@ -203,7 +203,7 @@ namespace ProjectB.UI
             EnsureDelegatesInitialized();
             subscribed = true;
 
-            MenuBackgroundSettings bg = ActiveBackgroundSettings;
+            MenuBackgroundState bg = ActiveBackgroundState;
             if (bg != null && cachedBackgroundChangedHandler != null)
             {
                 bg.Changed -= cachedBackgroundChangedHandler;
@@ -227,7 +227,7 @@ namespace ProjectB.UI
             if (!subscribed) return;
             subscribed = false;
 
-            MenuBackgroundSettings bg = ActiveBackgroundSettings;
+            MenuBackgroundState bg = ActiveBackgroundState;
             if (bg != null && cachedBackgroundChangedHandler != null)
             {
                 bg.Changed -= cachedBackgroundChangedHandler;

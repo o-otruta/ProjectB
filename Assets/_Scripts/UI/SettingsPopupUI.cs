@@ -34,11 +34,6 @@ namespace ProjectB.UI
         [SerializeField] private ThemedButton screenShakeFullButton;
         [SerializeField] private ThemedButton screenShakeReducedButton;
         [SerializeField] private ThemedButton screenShakeOffButton;
-        [Tooltip("Sprint 21.4: MainMenu background Live / Static toggle row.")]
-        [SerializeField] private GameObject menuBackgroundRow;
-        [SerializeField] private TMP_Text menuBackgroundValueText;
-        [SerializeField] private ThemedButton menuBackgroundLiveButton;
-        [SerializeField] private ThemedButton menuBackgroundStaticButton;
         [SerializeField] private Button backgroundButton;
 
         private AudioManager audioManager;
@@ -46,17 +41,13 @@ namespace ProjectB.UI
         private InputModeService inputModeService;
         private DamageNumberSettings damageNumberSettings;
         private HitFeelOptions hitFeelOptions;
-        private MenuBackgroundSettings menuBackgroundSettings;
         private Action cachedLanguageChanged;
-        private Action<MenuBackgroundMode> cachedBackgroundChanged;
-        private MenuBackgroundSettings subscribedBackgroundSettings;
 
         public bool IsOpen => popupPanel != null && popupPanel.activeSelf;
         public event Action OnClosed;
 
         private LocalizationService ActiveLocalization => localization ?? LocalizationService.Current;
         private DamageNumberSettings ActiveDamageNumberSettings => damageNumberSettings ?? DamageNumberSettings.Current;
-        private MenuBackgroundSettings ActiveMenuBackgroundSettings => menuBackgroundSettings ?? MenuBackgroundSettings.Current;
 
         [Inject]
         public void Construct(
@@ -64,22 +55,15 @@ namespace ProjectB.UI
             LocalizationService localization = null,
             InputModeService inputModeService = null,
             DamageNumberSettings damageNumberSettings = null,
-            HitFeelOptions hitFeelOptions = null,
-            MenuBackgroundSettings menuBackgroundSettings = null)
+            HitFeelOptions hitFeelOptions = null)
         {
             UnsubscribeLanguage();
-            UnsubscribeBackground();
             this.audioManager = audioManager;
             this.localization = localization;
             this.inputModeService = inputModeService;
             this.damageNumberSettings = damageNumberSettings;
             this.hitFeelOptions = hitFeelOptions;
-            this.menuBackgroundSettings = menuBackgroundSettings;
-            if (isActiveAndEnabled)
-            {
-                SubscribeLanguage();
-                SubscribeBackground();
-            }
+            if (isActiveAndEnabled) SubscribeLanguage();
         }
 
         private void Awake()
@@ -97,8 +81,6 @@ namespace ProjectB.UI
             if (screenShakeFullButton != null && screenShakeFullButton.Button != null) screenShakeFullButton.Button.onClick.AddListener(SelectShakeFull);
             if (screenShakeReducedButton != null && screenShakeReducedButton.Button != null) screenShakeReducedButton.Button.onClick.AddListener(SelectShakeReduced);
             if (screenShakeOffButton != null && screenShakeOffButton.Button != null) screenShakeOffButton.Button.onClick.AddListener(SelectShakeOff);
-            if (menuBackgroundLiveButton != null && menuBackgroundLiveButton.Button != null) menuBackgroundLiveButton.Button.onClick.AddListener(SelectBackgroundLive);
-            if (menuBackgroundStaticButton != null && menuBackgroundStaticButton.Button != null) menuBackgroundStaticButton.Button.onClick.AddListener(SelectBackgroundStatic);
 
             if (popupPanel != null) popupPanel.SetActive(false);
         }
@@ -106,23 +88,19 @@ namespace ProjectB.UI
         private void OnEnable()
         {
             SubscribeLanguage();
-            SubscribeBackground();
             RefreshLanguageButtons();
             RefreshDamageNumberButtons();
             RefreshShakeButtons();
-            RefreshBackgroundButtons();
         }
 
         private void OnDisable()
         {
             UnsubscribeLanguage();
-            UnsubscribeBackground();
         }
 
         private void OnDestroy()
         {
             UnsubscribeLanguage();
-            UnsubscribeBackground();
             if (musicSlider != null) musicSlider.onValueChanged.RemoveListener(OnMusicSliderChanged);
             if (sfxSlider != null) sfxSlider.onValueChanged.RemoveListener(OnSfxSliderChanged);
             if (closeButton != null) closeButton.onClick.RemoveListener(Hide);
@@ -136,8 +114,6 @@ namespace ProjectB.UI
             if (screenShakeFullButton != null) screenShakeFullButton.Button.onClick.RemoveListener(SelectShakeFull);
             if (screenShakeReducedButton != null) screenShakeReducedButton.Button.onClick.RemoveListener(SelectShakeReduced);
             if (screenShakeOffButton != null) screenShakeOffButton.Button.onClick.RemoveListener(SelectShakeOff);
-            if (menuBackgroundLiveButton != null && menuBackgroundLiveButton.Button != null) menuBackgroundLiveButton.Button.onClick.RemoveListener(SelectBackgroundLive);
-            if (menuBackgroundStaticButton != null && menuBackgroundStaticButton.Button != null) menuBackgroundStaticButton.Button.onClick.RemoveListener(SelectBackgroundStatic);
         }
 
         public void Show()
@@ -153,7 +129,6 @@ namespace ProjectB.UI
             RefreshLanguageButtons();
             RefreshDamageNumberButtons();
             RefreshShakeButtons();
-            RefreshBackgroundButtons();
             UiFocusHelper.SetFirstSelected(musicSlider != null ? (Selectable)musicSlider : closeButton, inputModeService);
         }
 
@@ -261,32 +236,6 @@ namespace ProjectB.UI
             RefreshLanguageButtons();
             RefreshDamageNumberButtons();
             RefreshShakeButtons();
-            RefreshBackgroundButtons();
-        }
-
-        public void SelectBackgroundLive() => SelectBackgroundMode(MenuBackgroundMode.Live);
-        public void SelectBackgroundStatic() => SelectBackgroundMode(MenuBackgroundMode.Static);
-
-        public void SelectBackgroundMode(MenuBackgroundMode mode)
-        {
-            audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            ActiveMenuBackgroundSettings.SetMode(mode);
-            RefreshBackgroundButtons();
-        }
-
-        public void RefreshBackgroundButtons()
-        {
-            if (menuBackgroundRow == null) return;
-            // The background the menu shows: after a fallback on a slow device this is Static, and Live is the way back.
-            MenuBackgroundMode mode = ActiveMenuBackgroundSettings.EffectiveMode;
-            if (menuBackgroundValueText != null)
-            {
-                menuBackgroundValueText.text = mode == MenuBackgroundMode.Static
-                    ? Loc.Get("ui.settings.menu_background_static", "Static")
-                    : Loc.Get("ui.settings.menu_background_live", "Live");
-            }
-            if (menuBackgroundLiveButton != null) menuBackgroundLiveButton.SetStyle(mode == MenuBackgroundMode.Live ? ButtonStyle.Accent : ButtonStyle.Secondary);
-            if (menuBackgroundStaticButton != null) menuBackgroundStaticButton.SetStyle(mode == MenuBackgroundMode.Static ? ButtonStyle.Accent : ButtonStyle.Secondary);
         }
 
         private void UnsubscribeLanguage()
@@ -296,23 +245,6 @@ namespace ProjectB.UI
                 ActiveLocalization.LanguageChanged -= cachedLanguageChanged;
             }
         }
-
-        private void SubscribeBackground()
-        {
-            UnsubscribeBackground();
-            cachedBackgroundChanged ??= HandleBackgroundChanged;
-            subscribedBackgroundSettings = ActiveMenuBackgroundSettings;
-            subscribedBackgroundSettings.Changed += cachedBackgroundChanged;
-        }
-
-        private void UnsubscribeBackground()
-        {
-            if (subscribedBackgroundSettings == null) return;
-            subscribedBackgroundSettings.Changed -= cachedBackgroundChanged;
-            subscribedBackgroundSettings = null;
-        }
-
-        private void HandleBackgroundChanged(MenuBackgroundMode shown) => RefreshBackgroundButtons();
 
         private void OnMusicSliderChanged(float value)
         {

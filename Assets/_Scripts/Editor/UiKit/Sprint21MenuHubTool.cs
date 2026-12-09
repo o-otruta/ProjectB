@@ -108,8 +108,8 @@ namespace ProjectB.EditorScripts.UiKit
             Button achievementsBack = RestyleOverlayWithHeader(safe.Find("AchievementsPanel"), "AchievementsBackButton", "ui.menu.back", "Back");
             RestyleAchievementsGrid(safe.Find("AchievementsPanel"));
 
-            // Add Live / Static toggle & un-squish SettingsPopupUI + restore theme surface on DailyBonusPopup window.
-            AddSettingsBackgroundRow(safe.Find("SettingsPopup"));
+            // Un-squish SettingsPopupUI + restore theme surface on DailyBonusPopup window.
+            LayoutSettingsPopup(safe.Find("SettingsPopup"));
             RestorePopupWindowSurface(safe.Find("DailyBonusPopup/PopupPanel/Window"));
 
             // Enforce sibling layering order inside SafeAreaRoot:
@@ -1441,11 +1441,10 @@ namespace ProjectB.EditorScripts.UiKit
             GetOrAdd<ThemedGraphic>(window.gameObject).Configure(UiColor.Surface, 1f, UiSprite.Panel);
         }
 
-        private static void AddSettingsBackgroundRow(Transform settingsPopupT)
+        private static void LayoutSettingsPopup(Transform settingsPopupT)
         {
             if (settingsPopupT == null) return;
-            var settingsUi = settingsPopupT.GetComponent<SettingsPopupUI>();
-            if (settingsUi == null) return;
+            if (!settingsPopupT.TryGetComponent<SettingsPopupUI>(out _)) return;
 
             Transform window = settingsPopupT.Find("PopupPanel/Window");
             Transform rows = window != null ? window.Find("Rows") : null;
@@ -1453,8 +1452,9 @@ namespace ProjectB.EditorScripts.UiKit
 
             RestorePopupWindowSurface(window);
 
-            var winPresetPortrait = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 1180f));
-            var winPresetLandscape = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 1030f));
+            // Five rows (music, sound, language, damage numbers, screen shake) between the title and DONE.
+            var winPresetPortrait = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(900f, 1064f));
+            var winPresetLandscape = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(960f, 914f));
             Presets(Rt(window), winPresetPortrait, winPresetLandscape);
 
             var rowsRt = Rt(rows);
@@ -1554,75 +1554,6 @@ namespace ProjectB.EditorScripts.UiKit
                     }
                 }
             }
-
-            DestroyImmediateIfFound(rows, "MenuBackgroundRow");
-
-            var rowGo = Go("MenuBackgroundRow", rows, typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            var vl = rowGo.GetComponent<VerticalLayoutGroup>();
-            vl.spacing = 8f;
-            vl.childControlWidth = true;
-            vl.childControlHeight = true;
-            vl.childForceExpandWidth = true;
-            vl.childForceExpandHeight = false;
-            rowGo.GetComponent<LayoutElement>().preferredHeight = 104f;
-
-            var headerGo = Go("Header", rowGo.transform, typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            headerGo.GetComponent<LayoutElement>().preferredHeight = 40f;
-            var hHl = headerGo.GetComponent<HorizontalLayoutGroup>();
-            hHl.childControlWidth = true;
-            hHl.childControlHeight = true;
-
-            var labelGo = Go("Label", headerGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LocalizedText), typeof(LayoutElement));
-            labelGo.GetComponent<LayoutElement>().flexibleWidth = 1f;
-            var labelTmp = labelGo.GetComponent<TextMeshProUGUI>();
-            labelTmp.text = "Menu Background";
-            labelTmp.alignment = TextAlignmentOptions.MidlineLeft;
-            labelTmp.fontSize = 32f;
-            // Same typography as the other settings rows (Music, Language…): Body label, gold Number value.
-            labelGo.GetComponent<ThemedText>().Configure(UiTextStyle.Body, 32f / Theme.bodySize, setSize: true);
-            labelGo.GetComponent<ThemedGraphic>().Configure(UiColor.TextPrimary);
-            labelGo.GetComponent<LocalizedText>().SetKey("ui.settings.menu_background", applyImmediately: false);
-
-            var valGo = Go("Value", headerGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
-            valGo.GetComponent<LayoutElement>().preferredWidth = 220f;
-            var valTmp = valGo.GetComponent<TextMeshProUGUI>();
-            valTmp.text = "Live";
-            valTmp.alignment = TextAlignmentOptions.MidlineRight;
-            valTmp.fontSize = 32f;
-            valGo.GetComponent<ThemedText>().Configure(UiTextStyle.Number, 32f / Theme.numberSize, setSize: true);
-            valGo.GetComponent<ThemedGraphic>().Configure(UiColor.Gold);
-
-            var btnsRow = Go("Buttons", rowGo.transform, typeof(HorizontalLayoutGroup), typeof(LayoutElement));
-            btnsRow.GetComponent<LayoutElement>().preferredHeight = 56f;
-            var bHl = btnsRow.GetComponent<HorizontalLayoutGroup>();
-            bHl.spacing = 12f;
-            bHl.childControlWidth = true;
-            bHl.childControlHeight = true;
-            bHl.childForceExpandWidth = true;
-            bHl.childForceExpandHeight = true;
-
-            ThemedButton liveBtn = BuildSegmentedPillToggle(btnsRow.transform, "LiveButton", "Live", "ui.settings.menu_background_live", ButtonStyle.Accent);
-            ThemedButton staticBtn = BuildSegmentedPillToggle(btnsRow.transform, "StaticButton", "Static", "ui.settings.menu_background_static", ButtonStyle.Secondary);
-
-            var so = new SerializedObject(settingsUi);
-            so.FindProperty("menuBackgroundRow").objectReferenceValue = rowGo;
-            so.FindProperty("menuBackgroundValueText").objectReferenceValue = valTmp;
-            so.FindProperty("menuBackgroundLiveButton").objectReferenceValue = liveBtn;
-            so.FindProperty("menuBackgroundStaticButton").objectReferenceValue = staticBtn;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            EditorUtility.SetDirty(settingsUi);
-        }
-
-        private static ThemedButton BuildSegmentedPillToggle(Transform parent, string name, string fallback, string locKey, ButtonStyle style)
-        {
-            ThemedButton tb = Btn(parent, name, fallback, style, null, 0f, UiTextStyle.Button, 0.75f, ButtonSound.Click);
-            if (tb.Label != null)
-            {
-                GetOrAdd<LocalizedText>(tb.Label.gameObject).SetKey(locKey, applyImmediately: false);
-            }
-            ConfigureSegmentedPillButton(tb.transform);
-            tb.SetStyle(style);
-            return tb;
         }
 
         private static void ConfigureSegmentedPillButton(Transform btnT)

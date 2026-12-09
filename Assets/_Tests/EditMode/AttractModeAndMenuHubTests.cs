@@ -79,32 +79,14 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MenuBackgroundSettings_PersistsModeInSaveData()
+        public void MenuBackgroundState_SlowDevice_StepsDownToCalmFightThenBackdrop_ForTheSessionOnly()
         {
-            var storage = new InMemorySaveStorage();
-            using var save1 = new SaveManager(storage);
-            var bg1 = new MenuBackgroundSettings(save1);
-            Assert.AreEqual(MenuBackgroundMode.Live, bg1.Mode);
-
-            bg1.SetMode(MenuBackgroundMode.Static);
-            Assert.AreEqual(MenuBackgroundMode.Static, bg1.Mode);
-            Assert.AreEqual((int)MenuBackgroundMode.Static, save1.GetMenuBackgroundMode());
-
-            using var save2 = new SaveManager(storage);
-            var bg2 = new MenuBackgroundSettings(save2);
-            Assert.AreEqual(MenuBackgroundMode.Static, bg2.Mode);
-            Assert.AreEqual(MenuBackgroundMode.Live, MenuBackgroundSettings.Sanitize(999));
-        }
-
-        [Test]
-        public void MenuBackgroundSettings_SlowDevice_StepsDownToCalmFightThenBackdrop_ForTheSessionOnly()
-        {
-            var storage = new InMemorySaveStorage();
-            using var save = new SaveManager(storage);
-            var bg = new MenuBackgroundSettings(save);
+            var bg = new MenuBackgroundState();
+            Assert.AreSame(bg, MenuBackgroundState.Current);
             var shown = new List<MenuBackgroundMode>();
             bg.Changed += shown.Add;
 
+            Assert.AreEqual(MenuBackgroundMode.Live, bg.EffectiveMode, "The menu starts with the live fight");
             Assert.IsTrue(bg.CanStepDown);
             bg.ReportLiveTooSlow();
             Assert.IsTrue(bg.IsLiveCalm, "First step: the live fight turns calm");
@@ -114,31 +96,48 @@ namespace ProjectB.Tests.EditMode
 
             bg.ReportLiveTooSlow();
             Assert.AreEqual(MenuBackgroundMode.Static, bg.EffectiveMode, "Second step: even the calm fight was too slow");
-            Assert.AreEqual(MenuBackgroundMode.Live, bg.Mode, "The player's setting stays Live");
             Assert.IsTrue(bg.IsAutoStatic);
             Assert.IsFalse(bg.CanStepDown);
             CollectionAssert.AreEqual(new[] { MenuBackgroundMode.Static }, shown);
-            Assert.AreEqual((int)MenuBackgroundMode.Live, save.GetMenuBackgroundMode(), "Steps are not saved");
-
-            // Settings show Static after the fallback, so picking Live is a visible choice that brings the fight back.
-            bg.SetMode(MenuBackgroundMode.Live);
-            Assert.AreEqual(MenuBackgroundMode.Live, bg.EffectiveMode);
-            Assert.IsTrue(bg.IsLiveCalm, "The device is still slow: the fight comes back calm");
-            Assert.IsFalse(bg.CanStepDown, "After picking Live the menu never falls back to the backdrop this session");
-            CollectionAssert.AreEqual(new[] { MenuBackgroundMode.Static, MenuBackgroundMode.Live }, shown);
             bg.ReportLiveTooSlow();
-            Assert.AreEqual(MenuBackgroundMode.Live, bg.EffectiveMode);
+            CollectionAssert.AreEqual(new[] { MenuBackgroundMode.Static }, shown, "No step past the backdrop");
 
-            using var nextSessionSave = new SaveManager(storage);
-            var nextSession = new MenuBackgroundSettings(nextSessionSave);
+            // Nothing is saved: the next session (a new root scope) tries the full fight again.
+            var nextSession = new MenuBackgroundState();
             Assert.AreEqual(MenuBackgroundMode.Live, nextSession.EffectiveMode);
             Assert.IsFalse(nextSession.IsLiveCalm, "Next session the full fight is tried again");
             Assert.IsTrue(nextSession.CanStepDown);
+            MenuBackgroundState.SetCurrent(null);
+        }
 
-            nextSession.SetMode(MenuBackgroundMode.Static);
-            Assert.IsFalse(nextSession.CanStepDown, "A Static setting needs no frame check");
-            nextSession.ReportLiveTooSlow();
-            Assert.IsFalse(nextSession.IsLiveCalm);
+        [Test]
+        public void MenuSettings_HaveNoMenuBackgroundSwitch()
+        {
+            Assert.IsNull(typeof(SettingsPopupUI).GetField("menuBackgroundRow",
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic),
+                "The Live / Static switch was removed from the settings (author, 09.12.2026)");
+            Assert.IsNull(typeof(SaveData).GetField("menuBackgroundMode"), "The background is not a saved setting");
+
+            Scene loaded = SceneManager.GetSceneByPath(MainMenuPath);
+            bool openedHere = !loaded.isLoaded;
+            Scene scene = openedHere ? EditorSceneManager.OpenScene(MainMenuPath, OpenSceneMode.Additive) : loaded;
+            try
+            {
+                SettingsPopupUI settings = null;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    settings ??= root.GetComponentInChildren<SettingsPopupUI>(true);
+                }
+                Assert.IsNotNull(settings, "MainMenu SettingsPopupUI missing");
+                foreach (Transform t in settings.GetComponentsInChildren<Transform>(true))
+                {
+                    Assert.AreNotEqual("MenuBackgroundRow", t.name, "The settings window has no menu background row");
+                }
+            }
+            finally
+            {
+                if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
         }
 
         [Test]
