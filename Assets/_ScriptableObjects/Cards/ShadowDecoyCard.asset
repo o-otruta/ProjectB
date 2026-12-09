@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e7c7b0988a3f9044a16edc4c06d9a5d, type: 3}
   m_Name: ShadowDecoyCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
-  cardName: +Shadow Decoy
+  cardName: Shadow Decoy
   description: A taunting hologram that explodes with its puddle's element.
   nameKey: card.ability.shadow_decoy_card.name
   descriptionKey: card.ability.shadow_decoy_card.desc

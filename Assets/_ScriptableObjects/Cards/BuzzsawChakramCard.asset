@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e7c7b0988a3f9044a16edc4c06d9a5d, type: 3}
   m_Name: BuzzsawChakramCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
-  cardName: +Buzzsaw Chakram
+  cardName: Buzzsaw Chakram
   description: A ricocheting disc that takes the element of puddles on its path.
   nameKey: card.ability.buzzsaw_chakram_card.name
   descriptionKey: card.ability.buzzsaw_chakram_card.desc

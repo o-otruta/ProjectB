@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: PoisonFlaskMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Poison Flask: +4 Tick Damage'
+  cardName: 'Poison Flask: +3.5 Tick Damage'
   description: Increases poison puddle tick damage by 3.5.
   nameKey: card.mod.poison_flask_mod_damage.name
   descriptionKey: card.mod.poison_flask_mod_damage.desc

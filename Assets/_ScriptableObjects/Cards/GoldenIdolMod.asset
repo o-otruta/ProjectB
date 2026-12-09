@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: GoldenIdolMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Golden Idol: +20% Coin Gain'
+  cardName: 'Golden Idol: +15% Coin Gain'
   description: Increases coin gain by an extra +15%.
   nameKey: card.mod.golden_idol_mod.name
   descriptionKey: card.mod.golden_idol_mod.desc

@@ -31,6 +31,10 @@ namespace ProjectB.Abilities
         private float expireTime;
         private bool isReturned;
         private AbilityVisualScale visualSize;
+
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         private readonly HashSet<EntityId> hitIds = new HashSet<EntityId>(8);
 
         public int RemainingPierces => remainingPierces;

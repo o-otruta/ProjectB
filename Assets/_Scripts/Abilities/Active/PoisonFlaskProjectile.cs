@@ -12,6 +12,10 @@ namespace ProjectB.Abilities
         private float elapsed;
         private bool isReturned;
         private AbilityVisualScale visualSize;
+
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         private Action<Vector3> onLanded;
         private IObjectPool<PoisonFlaskProjectile> pool;
 

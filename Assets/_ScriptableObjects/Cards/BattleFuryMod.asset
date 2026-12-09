@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: BattleFuryMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Battle Fury: +10% Damage'
+  cardName: 'Battle Fury: +7% Damage'
   description: Further increases all damage by +7%.
   nameKey: card.mod.battle_fury_mod.name
   descriptionKey: card.mod.battle_fury_mod.desc

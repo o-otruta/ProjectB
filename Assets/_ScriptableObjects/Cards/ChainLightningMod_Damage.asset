@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: ChainLightningMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Chain Lightning: +6 Damage'
+  cardName: 'Chain Lightning: +5 Damage'
   description: Increases lightning bolt damage by 5.
   nameKey: card.mod.chain_lightning_mod_damage.name
   descriptionKey: card.mod.chain_lightning_mod_damage.desc

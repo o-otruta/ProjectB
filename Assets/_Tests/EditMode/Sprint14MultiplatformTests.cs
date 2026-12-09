@@ -163,16 +163,17 @@ namespace ProjectB.Tests.EditMode
             service.UpdateMetrics(1080, 1920, portraitSafe);
             service.UpdateMetrics(1920, 1080, landscapeSafe); // warm-up
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 200; i++)
             {
                 service.UpdateMetrics(1920, 1080, landscapeSafe); // unchanged → early out
                 service.UpdateMetrics(1080, 1920, portraitSafe);
                 service.UpdateMetrics(1920, 1080, landscapeSafe);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-            Assert.AreEqual(0, allocated, "LayoutModeService must not allocate while polling or flipping modes.");
+            Assert.AreEqual(0, allocated, $"LayoutModeService must not allocate while polling or flipping modes (allocated {allocated} times).");
             Assert.Greater(counter, 0);
         }
 
@@ -523,14 +524,17 @@ namespace ProjectB.Tests.EditMode
             Vector2 warm = moveService.Direction;
             Assert.AreEqual(Vector2.zero, warm);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            bool directionValid = true; // asserted after the measured loop
+            GcAllocs.Begin();
             for (int i = 0; i < 500; i++)
             {
                 Vector2 d = moveService.Direction;
-                if (d.sqrMagnitude < 0f) Assert.Fail();
+                if (d.sqrMagnitude < 0f) directionValid = false;
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0L, allocated, "MoveInputService.Direction must allocate 0 bytes");
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.IsTrue(directionValid);
+            Assert.AreEqual(0, allocated, $"MoveInputService.Direction must not allocate (allocated {allocated} times)");
         }
 
         [Test]
@@ -1253,14 +1257,17 @@ namespace ProjectB.Tests.EditMode
             Vector3 probeDir = new Vector3(1f, 0f, 0.5f).normalized;
             _ = ctrl.GetOffscreenSpawnDistance(probeDir);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            bool distancesPositive = true; // asserted after the measured loop
+            GcAllocs.Begin();
             for (int i = 0; i < 500; i++)
             {
                 float d = ctrl.GetOffscreenSpawnDistance(probeDir);
-                if (d <= 0f) Assert.Fail();
+                if (d <= 0f) distancesPositive = false;
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0L, allocated, "GetOffscreenSpawnDistance must allocate 0 bytes");
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.IsTrue(distancesPositive, "GetOffscreenSpawnDistance must stay positive");
+            Assert.AreEqual(0, allocated, $"GetOffscreenSpawnDistance must not allocate (allocated {allocated} times)");
         }
 
         [Test]

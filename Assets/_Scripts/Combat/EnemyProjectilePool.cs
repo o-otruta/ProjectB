@@ -45,12 +45,21 @@ namespace ProjectB.Combat
                 return existing;
             }
 
+            IObjectPool<EnemyProjectile> pool = CreatePool(weaponData);
+            _pools[weaponData] = pool;
+            return pool;
+        }
+
+        // Separate from GetOrCreatePool on purpose: a lambda that captures a parameter makes the compiler allocate its
+        // closure at method entry, so in the lookup method every enemy shot would allocate one.
+        private IObjectPool<EnemyProjectile> CreatePool(WeaponData weaponData)
+        {
             if (_rootContainer == null)
             {
                 _rootContainer = new GameObject("EnemyProjectilesContainer").transform;
             }
 
-            IObjectPool<EnemyProjectile> pool = new ObjectPool<EnemyProjectile>(
+            return new ObjectPool<EnemyProjectile>(
                 createFunc: () => CreateProjectile(weaponData),
                 actionOnGet: p =>
                 {
@@ -81,9 +90,6 @@ namespace ProjectB.Combat
                 defaultCapacity: 16,
                 maxSize: 200
             );
-
-            _pools[weaponData] = pool;
-            return pool;
         }
 
         private void RemoveActiveProjectile(EnemyProjectile p)

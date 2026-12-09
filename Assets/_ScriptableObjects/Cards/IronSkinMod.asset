@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: IronSkinMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Iron Skin: +15 Armor'
+  cardName: 'Iron Skin: +10 Armor'
   description: Further increases Armor by +10.
   nameKey: card.mod.iron_skin_mod.name
   descriptionKey: card.mod.iron_skin_mod.desc

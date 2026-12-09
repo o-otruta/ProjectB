@@ -26,6 +26,10 @@ namespace ProjectB.Abilities
         private float expireTime;
         private bool isReturned;
         private AbilityVisualScale visualSize;
+
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         // Sprint 21.7d: the disc takes the element of puddles it flies through and keeps it on every ricochet.
         private ProjectB.Elements.ElementalSystem elemental;
         private ProjectB.Elements.Element element;

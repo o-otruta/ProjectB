@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: CriticalLensMod_Multiplier
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Sniper Lens: +0.25x Crit Damage'
+  cardName: 'Sniper Lens: +0.2x Crit Damage'
   description: Increases Critical Damage multiplier by +0.2x.
   nameKey: card.mod.critical_lens_mod_multiplier.name
   descriptionKey: card.mod.critical_lens_mod_multiplier.desc

@@ -1018,14 +1018,17 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("1 WAVE", statusGo.GetComponent<TextMeshProUGUI>().text);
 
             MethodInfo refreshMethod = typeof(WaveEventBannerUI).GetMethod("RefreshStatusText", BindingFlags.Instance | BindingFlags.NonPublic);
-            refreshMethod.Invoke(banner, null); // warmup
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            // A bound delegate keeps reflection plumbing (MethodInfo.Invoke) out of the measured loop.
+            var refreshStatus = (Action)Delegate.CreateDelegate(typeof(Action), banner, refreshMethod);
+            refreshStatus(); // warmup
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 64; i++)
             {
-                refreshMethod.Invoke(banner, null);
+                refreshStatus();
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0L, allocated, "WaveEventBannerUI mutator status refresh must be Zero-GC");
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, allocated, $"WaveEventBannerUI mutator status refresh must be Zero-GC (allocated {allocated} times)");
 
             evtMgr.EndCurrentMutator(completed: true);
             Assert.IsFalse(contentGo.activeSelf);

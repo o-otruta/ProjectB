@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e7c7b0988a3f9044a16edc4c06d9a5d, type: 3}
   m_Name: AreaTomeCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
-  cardName: +Area Tome
+  cardName: Area Tome
   description: +12% global radius / area.
   nameKey: card.ability.area_tome_card.name
   descriptionKey: card.ability.area_tome_card.desc

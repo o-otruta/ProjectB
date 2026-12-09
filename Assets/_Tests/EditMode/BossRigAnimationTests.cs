@@ -141,12 +141,14 @@ namespace ProjectB.Tests.EditMode
             var rig = demon.Rig;
             Assert.IsNotNull(rig);
 
-            // Warm up every channel once.
+            // Warm up every channel once, including the first footstep (about 0.8 s in): the first publish of its event
+            // makes Mono create the event's type object once.
             rig.SetWindup(true);
             rig.PlayCast();
-            for (int i = 0; i < 30; i++) { go.transform.position += Vector3.forward * 0.05f; demon.TickRig(Dt); }
+            for (int i = 0; i < 120; i++) { go.transform.position += Vector3.forward * 0.05f; demon.TickRig(Dt); }
 
-            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 600; i++)
             {
                 if (i == 100) rig.PlayStrike();
@@ -155,8 +157,8 @@ namespace ProjectB.Tests.EditMode
                 go.transform.position += Vector3.forward * 0.05f;
                 demon.TickRig(Dt);
             }
-            long allocated = System.GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0, allocated, "Boss rig tick must not allocate");
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, allocated, $"Boss rig tick must not allocate (allocated {allocated} times)");
         }
 
         [Test]

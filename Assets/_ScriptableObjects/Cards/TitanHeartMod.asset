@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: TitanHeartMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Titan Heart: +1.5 HP/s'
+  cardName: 'Titan Heart: +1 HP/s'
   description: Increases health regeneration by +1.0 HP/s.
   nameKey: card.mod.titan_heart_mod.name
   descriptionKey: card.mod.titan_heart_mod.desc

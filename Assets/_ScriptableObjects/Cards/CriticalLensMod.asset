@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: CriticalLensMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Sniper Lens: +8% Crit Chance'
+  cardName: 'Sniper Lens: +6% Crit Chance'
   description: Increases Critical Hit Chance by +6%.
   nameKey: card.mod.critical_lens_mod.name
   descriptionKey: card.mod.critical_lens_mod.desc

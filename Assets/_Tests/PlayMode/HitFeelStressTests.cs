@@ -82,12 +82,14 @@ namespace ProjectB.Tests.PlayMode
                 using var debrisTime = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.Debris", 1);
                 using var marksTime = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, "HitFeel.GroundMarks", 1);
                 var times = new long[Frames];
-                long bytes = 0;
+                Assert.That(GcAllocs.CanCount(), Is.True, "The GC.Alloc recorder must see allocations");
+                int allocations = 0;
                 for (int frame = 0; frame < Frames; frame++)
                 {
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    // One counting window per frame: the GC.Alloc recorder must not span a yield.
+                    GcAllocs.Begin();
                     Step(frame, config, data, root.transform, bus, enemies, positions, marks, debris, stop, cam, controller, cameraTick);
-                    bytes += GC.GetAllocatedBytesForCurrentThread() - before;
+                    allocations += GcAllocs.End();
                     yield return null;
                     times[frame] = knockbackTime.LastValue + squashTime.LastValue + debrisTime.LastValue + marksTime.LastValue;
                 }
@@ -95,8 +97,8 @@ namespace ProjectB.Tests.PlayMode
                 Assert.That(knockbackTime.Valid && squashTime.Valid && debrisTime.Valid && marksTime.Valid);
                 Array.Sort(times);
                 double p95 = times[569] / 1_000_000.0;
-                Debug.Log(FormattableString.Invariant($"HitFeel 300 enemies / 600 ticks: {bytes} B, marker p95 = {p95:F3} ms"));
-                Assert.That(bytes, Is.Zero);
+                Debug.Log(FormattableString.Invariant($"HitFeel 300 enemies / 600 ticks: {allocations} allocations, marker p95 = {p95:F3} ms"));
+                Assert.That(allocations, Is.Zero, "Hit feel must not allocate across the combat ticks");
                 Assert.That(p95, Is.GreaterThan(0));
             }
             finally

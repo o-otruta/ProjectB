@@ -465,15 +465,16 @@ namespace ProjectB.Tests.EditMode
             for (int i = 0; i < 6; i++) wm.DespawnTrackedEnemy(toDespawn[i]);
             director.TickWithDeltaTime(1f / 60f);
 
-            long beforeAlloc = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int f = 0; f < 60; f++)
             {
                 director.TickWithDeltaTime(1f / 60f);
             }
-            long afterAlloc = GC.GetAllocatedBytesForCurrentThread();
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-            Assert.AreEqual(0L, afterAlloc - beforeAlloc,
-                $"SpawnDirector.TickWithDeltaTime allocated {afterAlloc - beforeAlloc} B over 60 steady frames");
+            Assert.AreEqual(0, allocations,
+                $"SpawnDirector.TickWithDeltaTime allocated {allocations} times over 60 steady frames");
         }
     }
 }

@@ -20,6 +20,10 @@ namespace ProjectB.Abilities
         private Vector3 groundPosition;
         private Transform visual;
         private AbilityVisualScale visualSize;
+
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         // Sprint 21.7d: a decoy standing in a puddle glows in its element (it will explode with it).
         private ElementTint tint;
 

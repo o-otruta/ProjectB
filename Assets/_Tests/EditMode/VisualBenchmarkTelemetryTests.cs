@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -78,10 +77,11 @@ namespace ProjectB.Tests.EditMode
             var sampler = new HordeDensitySampler();
             sampler.ResetRun();
             sampler.AddSample(0, 1, false);
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int s = 1; s < 600; s++) sampler.AddSample(s, s % 300, (s & 1) == 0);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0L, allocated);
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, allocated, $"HordeDensitySampler.AddSample allocated {allocated} times");
         }
 
         [Test]

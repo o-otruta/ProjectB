@@ -159,11 +159,12 @@ namespace ProjectB.Tests.EditMode
             Kill(SpawnBoss("DemonLord"));
             for (int i = 0; i < 10; i++) tickDeath(1f / 60f);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.That(GcAllocs.CanCount(), Is.True, "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 600; i++) tickDeath(1f / 60f);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-            Assert.That(allocated, Is.Zero);
+            Assert.That(allocated, Is.Zero, $"Boss death ticks allocated {allocated} times");
             Assert.That(VisibleProxies(), Is.GreaterThan(0));
         }
 

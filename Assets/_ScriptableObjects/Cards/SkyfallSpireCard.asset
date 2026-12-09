@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e7c7b0988a3f9044a16edc4c06d9a5d, type: 3}
   m_Name: SkyfallSpireCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
-  cardName: +Skyfall Spire
+  cardName: Skyfall Spire
   description: 'A pillar of light: shocks, blinds, electrifies water.'
   nameKey: card.ability.skyfall_spire_card.name
   descriptionKey: card.ability.skyfall_spire_card.desc

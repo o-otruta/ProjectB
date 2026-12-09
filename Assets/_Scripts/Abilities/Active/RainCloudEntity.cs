@@ -17,6 +17,10 @@ namespace ProjectB.Abilities
         private Transform visual;
         private ParticleSystem rain;
         private AbilityVisualScale visualSize;
+
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         private float height;
         private float baseRate = -1f;
         private float phase;

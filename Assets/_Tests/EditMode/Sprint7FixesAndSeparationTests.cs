@@ -215,10 +215,11 @@ namespace ProjectB.Tests.EditMode
             Assert.Greater(movedWarmup, 0);
 
             // Zero-GC verification in steady state
-            long gcBefore = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             separation.Step(enemyList, obstacleMask);
-            long gcAfter = GC.GetAllocatedBytesForCurrentThread();
-            Assert.AreEqual(0L, gcAfter - gcBefore, "EnemySeparationSystem.Step must allocate 0 bytes");
+            int stepAllocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, stepAllocations, $"EnemySeparationSystem.Step must not allocate (allocated {stepAllocations} times)");
 
             // Step a few times so stacked enemies fully spread out
             for (int step = 0; step < 8; step++)
@@ -252,12 +253,12 @@ namespace ProjectB.Tests.EditMode
             }
 
             waveMgr.RunSeparationStep(); // warmup
-            long waveGc0 = GC.GetAllocatedBytesForCurrentThread();
+            GcAllocs.Begin();
             int waveMoved = waveMgr.RunSeparationStep();
-            long waveGc1 = GC.GetAllocatedBytesForCurrentThread();
+            int waveAllocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
             Assert.Greater(waveMoved, 0);
-            Assert.AreEqual(0L, waveGc1 - waveGc0, "WaveManager.RunSeparationStep must allocate 0 bytes");
+            Assert.AreEqual(0, waveAllocations, $"WaveManager.RunSeparationStep must not allocate (allocated {waveAllocations} times)");
         }
 
         [Test]

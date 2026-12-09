@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
@@ -547,7 +546,8 @@ namespace ProjectB.Tests.EditMode
 
             for (int f = 0; f < 60; f++) Frame(f, 2); // warm-up (JIT, first-use paths)
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             int hits = 0;
             for (int f = 0; f < 600; f++)
             {
@@ -555,10 +555,10 @@ namespace ProjectB.Tests.EditMode
                 hits += perFrame;
                 Frame(f, perFrame);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
             Assert.AreEqual(1000, hits);
-            Assert.AreEqual(0L, allocated, $"Damage-number flow allocated {allocated} B");
+            Assert.AreEqual(0, allocated, $"Damage-number flow allocated {allocated} times");
             Assert.LessOrEqual(model.Count, 30);
         }
 
@@ -629,9 +629,11 @@ namespace ProjectB.Tests.EditMode
             len = BossHealthBarUI.WriteDamageSummary(buf, 1000000);
             Assert.AreEqual("-1 000 000", new string(buf, 0, len));
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 1000; i++) BossHealthBarUI.WriteDamageSummary(buf, i * 997L);
-            Assert.AreEqual(0L, GC.GetAllocatedBytesForCurrentThread() - before);
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, allocations, $"Boss damage summary allocated {allocations} times");
         }
 
         [Test]

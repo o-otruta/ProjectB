@@ -292,14 +292,15 @@ namespace ProjectB.Tests.EditMode
                     string _ = service.Get("ui.settings.title");
                     string __ = service.FormatInt("ui.hud.wave_title", 42);
 
-                    long before = GC.GetAllocatedBytesForCurrentThread();
+                    Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+                    GcAllocs.Begin();
                     for (int i = 0; i < 64; i++)
                     {
                         _ = service.Get("ui.settings.title");
                         __ = service.FormatInt("ui.hud.wave_title", 42);
                     }
-                    long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-                    Assert.AreEqual(0L, allocated, "Steady-state localization Get/FormatInt must not allocate.");
+                    int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+                    Assert.AreEqual(0, allocated, $"Steady-state localization Get/FormatInt must not allocate (allocated {allocated} times).");
                 }
                 finally
                 {

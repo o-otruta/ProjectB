@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: LaserTurretMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Laser Turret: +5 DPS'
+  cardName: 'Laser Turret: +7 DPS'
   description: Increases Laser Turret DPS by 7.
   nameKey: card.mod.laser_turret_mod_damage.name
   descriptionKey: card.mod.laser_turret_mod_damage.desc

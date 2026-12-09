@@ -24,6 +24,9 @@
   - Текст падений консоль не выводит. Прогон через `TestRunnerApi` с обработчиком `ICallbacks`, который пишет `FullName`, `Message` и `StackTrace` упавших тестов в файл, укладывается в 15 с.
 - **PlayMode-стресс:** `unity command "test run" --mode playmode --async-tests true --filter "ProjectB.Tests.PlayMode.Sprint19PerfStressTests.Population_300_Reactions" --include-explicit true`. Статус — `"test status"`. Результат — `%USERPROFILE%\AppData\LocalLow\Windbag\Starlit Horde\TestResults.xml`.
 - **Нулевые аллокации** проверять через `GcAllocs` (`Assets/_Tests/EditMode/GcAllocs.cs`, копия в PlayMode): `Assert.IsTrue(GcAllocs.CanCount())` → `GcAllocs.Begin()` → проверяемый код → `int allocations = GcAllocs.End();` и только потом `Assert`. `GC.GetAllocatedBytesForCurrentThread()` в Mono всегда возвращает 0.
+  - Окно `Begin` … `End` — в пределах одного кадра, без `yield` внутри; в PlayMode суммировать по кадрам.
+  - TMP в редакторе делает 2 аллокации на каждую запись текста (в сборке их нет): считать изменения текста и ждать ровно `GcAllocs.EditorAllocationsPerTextSet` на каждое, как в `Sprint13UiTests.HudUpdates_HpXpCoins_AreZeroGc`.
+  - Прогрев должен пройти все ветки один раз: первое обращение к `Transform` объекта и первая публикация события нового типа выделяют память один раз. В EditMode `Time.time` стоит — снаряды сами в пул не вернутся.
 - **Новые тесты** класть в системные наборы (`SurfaceSystemTests`, `GraphicsQualityTests`), а не в наборы по спринтам.
 
 ## Web

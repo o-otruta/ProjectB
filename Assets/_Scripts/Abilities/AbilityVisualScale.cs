@@ -8,13 +8,23 @@ namespace ProjectB.Abilities
         private Transform visual;
         private Vector3 baseScale;
 
+        /// <summary>
+        /// Resolves the visual child once. Call it from <c>Awake</c>: the first managed access to a Transform allocates its
+        /// wrapper, and a pooled instance should pay that while its pool is built, not on its first spawn in a fight.
+        /// </summary>
+        public void Bind(Transform root)
+        {
+            if (visual != null || root == null) return;
+            visual = root.Find("Visuals");
+            if (visual != null) baseScale = visual.localScale;
+        }
+
         public void Apply(Transform root, float multiplier)
         {
             if (visual == null)
             {
-                visual = root.Find("Visuals");
+                Bind(root);
                 if (visual == null) return;
-                baseScale = visual.localScale;
             }
             visual.localScale = baseScale * multiplier;
         }

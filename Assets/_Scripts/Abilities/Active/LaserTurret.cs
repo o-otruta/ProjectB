@@ -39,6 +39,9 @@ namespace ProjectB.Abilities
         private bool isReturned;
         private AbilityVisualScale visualSize;
 
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         private const float TARGET_SCAN_INTERVAL = 0.2f;
 
         private float spawnTime;

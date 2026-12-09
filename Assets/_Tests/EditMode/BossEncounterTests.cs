@@ -243,9 +243,11 @@ namespace ProjectB.Tests.EditMode
             Spawn(Vector3.right * 100f);
             tick(config.entryTimeout + 0.01f);
             for (int i = 0; i < 30; i++) Step();
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.That(GcAllocs.CanCount(), Is.True, "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 600; i++) Step();
-            Assert.That(GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.That(allocations, Is.Zero, $"Encounter, framing and compass ticks allocated {allocations} times");
         }
 
         [TestCase("PC_Renderer")]

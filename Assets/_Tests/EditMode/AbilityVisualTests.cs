@@ -156,11 +156,12 @@ namespace ProjectB.Tests.EditMode
                 var spiral = owner.transform.GetChild(0);
                 tornado.StepSimulation(0.01f);
                 float startZ = owner.transform.position.z;
-                long before = GC.GetAllocatedBytesForCurrentThread();
+                Assert.That(GcAllocs.CanCount(), Is.True, "The GC.Alloc recorder must see allocations");
+                GcAllocs.Begin();
                 for (int i = 0; i < 600; i++)
                     tornado.StepSimulation(0.01f);
-                long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
-                Assert.That(bytes, Is.Zero);
+                int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+                Assert.That(allocations, Is.Zero, $"Tornado step allocated {allocations} times");
                 Assert.That(owner.transform.position.z, Is.GreaterThan(startZ));
                 Assert.That(spiral.localPosition, Is.EqualTo(Vector3.zero));
                 Assert.That(spiral.localScale.x, Is.EqualTo(expectedWidth).Within(0.0001f));

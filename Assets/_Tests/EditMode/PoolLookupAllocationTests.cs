@@ -1,0 +1,81 @@
+using System;
+using System.Reflection;
+using NUnit.Framework;
+using ProjectB.Combat;
+using ProjectB.Data.Combat;
+using ProjectB.Data.Enemies;
+using ProjectB.Enemies;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Pool;
+using Object = UnityEngine.Object;
+
+namespace ProjectB.Tests.EditMode
+{
+    /// <summary>
+    /// Pool lookups run on every spawn and every enemy shot, so they must not allocate (21.13). A lambda that captures a
+    /// parameter makes the compiler allocate its closure at method entry, before the "pool already exists" return: the
+    /// enemy pools allocated about 20 closures per spawn this way (one per schedule entry and boss), and the enemy
+    /// projectile pool one per shot.
+    /// </summary>
+    public class PoolLookupAllocationTests
+    {
+        private const string WaveConfigPath = "Assets/_ScriptableObjects/WaveConfig.asset";
+        private const string EnemyWeaponPath = "Assets/_ScriptableObjects/Weapons/EnemyShooterWeaponData.asset";
+
+        [Test]
+        public void WaveManager_EnsurePoolsInitialized_WithExistingPools_DoesNotAllocate()
+        {
+            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>(WaveConfigPath);
+            Assert.IsNotNull(config, WaveConfigPath);
+            Assert.Greater(config.enemySchedule.Count, 5, "The real schedule: one pool lookup per entry on every spawn");
+
+            var go = new GameObject("PoolLookupWaveManager", typeof(WaveManager));
+            var manager = go.GetComponent<WaveManager>();
+            FieldInfo configField = typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo containerField = typeof(WaveManager).GetField("enemyContainer", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(configField, "WaveManager.waveConfig");
+            Assert.IsNotNull(containerField, "WaveManager.enemyContainer");
+            configField.SetValue(manager, config);
+            try
+            {
+                manager.EnsurePoolsInitialized(); // builds every pool once
+
+                Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+                GcAllocs.Begin();
+                for (int i = 0; i < 100; i++) manager.EnsurePoolsInitialized();
+                int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+
+                Assert.AreEqual(0, allocations, $"100 pool checks of a spawn allocated {allocations} times");
+            }
+            finally
+            {
+                var container = containerField.GetValue(manager) as Transform;
+                if (container != null) Object.DestroyImmediate(container.gameObject);
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void EnemyProjectilePool_LookupOfExistingPool_DoesNotAllocate()
+        {
+            var weapon = AssetDatabase.LoadAssetAtPath<WeaponData>(EnemyWeaponPath);
+            Assert.IsNotNull(weapon, EnemyWeaponPath);
+            using var projectiles = new EnemyProjectilePool();
+            projectiles.Prewarm(weapon, 2);
+
+            MethodInfo lookup = typeof(EnemyProjectilePool).GetMethod("GetOrCreatePool", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(lookup, "EnemyProjectilePool.GetOrCreatePool");
+            var getPool = (Func<WeaponData, IObjectPool<EnemyProjectile>>)Delegate.CreateDelegate(
+                typeof(Func<WeaponData, IObjectPool<EnemyProjectile>>), projectiles, lookup);
+            getPool(weapon);
+
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
+            for (int i = 0; i < 100; i++) getPool(weapon);
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+
+            Assert.AreEqual(0, allocations, $"100 pool lookups of enemy shots allocated {allocations} times");
+        }
+    }
+}

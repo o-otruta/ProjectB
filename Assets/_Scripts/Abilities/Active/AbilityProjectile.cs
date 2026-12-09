@@ -37,6 +37,9 @@ namespace ProjectB.Abilities
         protected Vector3 lastMoveDir = Vector3.forward;
         private AbilityVisualScale visualSize;
 
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         public virtual void Initialize(
             float damage,
             float speed,

@@ -35,6 +35,10 @@ namespace ProjectB.EditorScripts
 
         private static MethodInfo audioUtilUpdateMethod;
 
+        // Counts managed allocations through the profiler's GC.Alloc marker, as the tests' GcAllocs helper does:
+        // the per-thread allocated-bytes counter of System.GC always returns 0 in Unity's Mono.
+        private static UnityEngine.Profiling.Recorder gcAllocRecorder;
+
         private AuditionSet selectedSet = AuditionSet.Active;
         private float sfxVolume = SaveData.DEFAULT_SFX_VOLUME;
         private float musicVolume = SaveData.DEFAULT_MUSIC_VOLUME;
@@ -62,7 +66,7 @@ namespace ProjectB.EditorScripts
         private int statDroppedVoices;
         private int statPeakVoices;
         private int statLastLadderStep;
-        private long statGcBytes;
+        private int statGcAllocs;
         private string lastSingleInfo = "—";
         private Vector2 scrollPos;
 
@@ -321,7 +325,7 @@ namespace ProjectB.EditorScripts
                 $"Очередь: req={statRequested} | played={statPlayed} | stolen={statStolen} | dropInterval={statDroppedInterval} | dropVoices={statDroppedVoices}",
                 EditorStyles.miniLabel);
             EditorGUILayout.LabelField(
-                $"Пик голосов: {statPeakVoices} | XP лесенка: +{statLastLadderStep} ст | GC.Alloc за прогон: {statGcBytes} B | Последний клик: {lastSingleInfo}",
+                $"Пик голосов: {statPeakVoices} | XP лесенка: +{statLastLadderStep} ст | GC.Alloc за прогон: {statGcAllocs} аллокаций | Последний клик: {lastSingleInfo}",
                 EditorStyles.miniLabel);
             EditorGUILayout.EndVertical();
 
@@ -432,7 +436,7 @@ namespace ProjectB.EditorScripts
             statDroppedInterval = 0;
             statDroppedVoices = 0;
             statPeakVoices = 0;
-            statGcBytes = 0;
+            statGcAllocs = 0;
             Repaint();
         }
 
@@ -454,10 +458,10 @@ namespace ProjectB.EditorScripts
             if (playBackgroundMusic || isQueueRunning || previewAudio.ActiveVoiceCount > 0)
             {
                 audioUtilUpdateMethod?.Invoke(null, null);
-                long gcBefore = GC.GetAllocatedBytesForCurrentThread();
+                BeginGcAllocCount();
                 previewAudio.Tick(dt);
-                long gcAfter = GC.GetAllocatedBytesForCurrentThread();
-                if (isQueueRunning && gcAfter > gcBefore) statGcBytes += (gcAfter - gcBefore);
+                int tickAllocs = EndGcAllocCount();
+                if (isQueueRunning) statGcAllocs += tickAllocs;
             }
 
             if (!isQueueRunning) return;
@@ -469,10 +473,9 @@ namespace ProjectB.EditorScripts
                 ScheduledSfxEvent scheduled = queue[queueCursor++];
                 statRequested++;
 
-                long b0 = GC.GetAllocatedBytesForCurrentThread();
+                BeginGcAllocCount();
                 SfxPlayResult res = previewAudio.PlaySfxDetailed(scheduled.Type, 1f, randomizePitch: true);
-                long b1 = GC.GetAllocatedBytesForCurrentThread();
-                if (b1 > b0) statGcBytes += (b1 - b0);
+                statGcAllocs += EndGcAllocCount();
 
                 switch (res.Outcome)
                 {
@@ -496,6 +499,24 @@ namespace ProjectB.EditorScripts
             {
                 Repaint();
             }
+        }
+
+        private static void BeginGcAllocCount()
+        {
+            gcAllocRecorder ??= UnityEngine.Profiling.Recorder.Get("GC.Alloc");
+            // Disabling flushes what the recorder saw before, so the count starts from zero.
+            gcAllocRecorder.enabled = false;
+            gcAllocRecorder.FilterToCurrentThread();
+            gcAllocRecorder.enabled = true;
+        }
+
+        /// <summary>Number of managed allocations on this thread since <see cref="BeginGcAllocCount"/> (not bytes).</summary>
+        private static int EndGcAllocCount()
+        {
+            gcAllocRecorder.enabled = false;
+            int count = gcAllocRecorder.sampleBlockCount;
+            gcAllocRecorder.CollectFromAllThreads();
+            return count;
         }
     }
 }

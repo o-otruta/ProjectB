@@ -19,6 +19,9 @@ namespace ProjectB.Abilities
         private Transform visualRoot;
         private AbilityVisualScale visualSize;
 
+        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
+        private void Awake() => visualSize.Bind(transform);
+
         public void Initialize(
             Transform hero,
             Vector3 offset,

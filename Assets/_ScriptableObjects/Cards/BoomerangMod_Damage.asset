@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: BoomerangMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Boomerang: +5 Damage'
+  cardName: 'Boomerang: +4 Damage'
   description: Increases Boomerang damage by 4.
   nameKey: card.mod.boomerang_mod_damage.name
   descriptionKey: card.mod.boomerang_mod_damage.desc

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: ChronoTomeMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Chrono Tome: +8% CDR'
+  cardName: 'Chrono Tome: +6% CDR'
   description: Reduces active ability cooldowns by an extra 6%.
   nameKey: card.mod.chrono_tome_mod.name
   descriptionKey: card.mod.chrono_tome_mod.desc

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
@@ -360,7 +359,8 @@ namespace ProjectB.Tests.EditMode
             coinMgr.MagnetizeAll(28f);
 
             // Measure GC of MagnetizeAll + flight ticks across all 250 active pickups
-            long beforeBytes = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             int xpMag = xpMgr.MagnetizeAll(28f);
             int coinMag = coinMgr.MagnetizeAll(28f);
             for (int i = 0; i < crystals.Count; i++)
@@ -371,11 +371,11 @@ namespace ProjectB.Tests.EditMode
             {
                 coins[i].Tick(0.016f);
             }
-            long allocatedBytes = GC.GetAllocatedBytesForCurrentThread() - beforeBytes;
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
             Assert.AreEqual(150, xpMag);
             Assert.AreEqual(100, coinMag);
-            Assert.AreEqual(0L, allocatedBytes, "MagnetizeAll and 250 pickup flight ticks must allocate 0 bytes of GC");
+            Assert.AreEqual(0, allocations, $"MagnetizeAll and 250 pickup flight ticks must not allocate (allocated {allocations} times)");
 
             // Step until all 250 pickups reach the hero and return to pool
             for (int step = 0; step < 60; step++)
@@ -534,13 +534,26 @@ namespace ProjectB.Tests.EditMode
                 // Warmup pass: execute all 6 active abilities + enemy ticks + VFX damage number recycling once
                 StepWave40CombatTick(activeEnemyList, heroAbilities, vfx);
                 Physics.SyncTransforms();
+                // Dragon flames live 1.6 s and are back in their pool long before the next volley of a fight; the frozen
+                // editor clock never expires them, so the measured volley would take never-used instances instead.
+                foreach (DragonFlameProjectile flame in UnityEngine.Object.FindObjectsByType<DragonFlameProjectile>(FindObjectsInactive.Exclude))
+                    flame.ReturnToPool();
 
                 // Measure Zero-GC steady-state combat tick with 120 active enemies and 6 active skills
-                long gcBefore = GC.GetAllocatedBytesForCurrentThread();
-                StepWave40CombatTick(activeEnemyList, heroAbilities, vfx);
-                long gcAllocated = GC.GetAllocatedBytesForCurrentThread() - gcBefore;
+                Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+                var phaseAllocations = new int[2 + heroAbilities.ActiveAbilities.Count];
+                StepWave40CombatTick(activeEnemyList, heroAbilities, vfx, phaseAllocations);
+                int gcAllocations = 0;
+                foreach (int count in phaseAllocations) gcAllocations += count;
 
-                Assert.AreEqual(0L, gcAllocated, $"Expected 0 bytes of GC allocation in Wave 40 steady-state combat tick, but allocated {gcAllocated} bytes");
+                if (gcAllocations != 0)
+                {
+                    var phases = new System.Text.StringBuilder($"enemies {phaseAllocations[0]}");
+                    for (int i = 0; i < heroAbilities.ActiveAbilities.Count; i++)
+                        phases.Append($", {heroAbilities.ActiveAbilities[i].GetType().Name} {phaseAllocations[1 + i]}");
+                    phases.Append($", damage numbers {phaseAllocations[phaseAllocations.Length - 1]}");
+                    Assert.Fail($"Expected no GC allocations in Wave 40 steady-state combat tick, but allocated {gcAllocations} times ({phases})");
+                }
 
                 // Measure Frame Timing across 60 simulated combat frames with 120 active enemies + 6 active skills
                 var sw = Stopwatch.StartNew();
@@ -571,11 +584,23 @@ namespace ProjectB.Tests.EditMode
             int len0 = HpBarUI.WriteRatioToBuffer(buf, 200, 200);
             hpTmp.SetCharArray(buf, 0, len0);
 
-            long b0 = GC.GetAllocatedBytesForCurrentThread();
+            // Warm the caches once: static initializers and the per-language label tables are filled on first use.
+            WaveHudUI.GetCachedWaveText(42);
+            XpBarUI.GetCachedLevelText(18);
+            UltimateButtonUI.GetCachedTenthsText(24);
+            UltimateButtonUI.GetCachedSecondsText(19);
+            DamageNumberItem.GetCachedNumberText(1850);
+            DamageNumberItem.GetCachedCritNumberText(2240);
+            DamageNumberItem.GetCachedHealText(70);
+
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            int textSets = 0;
+            GcAllocs.Begin();
             for (int hp = 199; hp >= 150; hp--)
             {
                 int len = HpBarUI.WriteRatioToBuffer(buf, hp, 200);
                 hpTmp.SetCharArray(buf, 0, len);
+                textSets++;
             }
             string waveStr = WaveHudUI.GetCachedWaveText(42);
             string lvlStr = XpBarUI.GetCachedLevelText(18);
@@ -584,9 +609,11 @@ namespace ProjectB.Tests.EditMode
             string coinStr = DamageNumberItem.GetCachedNumberText(1850);
             string critStr = DamageNumberItem.GetCachedCritNumberText(2240);
             string healStr = DamageNumberItem.GetCachedHealText(70);
-            long b1 = GC.GetAllocatedBytesForCurrentThread();
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-            Assert.AreEqual(0L, b1 - b0, "HUD cached string lookups and SetCharArray updates must allocate 0 bytes");
+            // Only TMP's editor-only inspector copy of each new text; players allocate nothing here.
+            int expected = textSets * GcAllocs.EditorAllocationsPerTextSet;
+            Assert.AreEqual(expected, allocations, $"HUD cached string lookups and SetCharArray updates must not allocate (allocated {allocations} times, {expected} of them TMP's editor copy of {textSets} texts)");
             Assert.AreEqual("Wave 42", waveStr);
             Assert.AreEqual("Lv 18", lvlStr);
             Assert.AreEqual("2.4s", tenthsStr);
@@ -596,11 +623,18 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("+70 HP", healStr);
         }
 
+        /// <summary>
+        /// One combat frame. With <paramref name="phaseAllocations"/> (length 2 + active abilities) every phase is counted
+        /// on its own: [0] enemy ticks, [1..n] each active ability, [n+1] damage numbers.
+        /// </summary>
         private static void StepWave40CombatTick(
             List<EnemyBase> enemies,
             HeroAbilities heroAbilities,
-            VfxFeedbackManager vfx)
+            VfxFeedbackManager vfx,
+            int[] phaseAllocations = null)
         {
+            bool measure = phaseAllocations != null;
+            if (measure) GcAllocs.Begin();
             for (int i = 0; i < enemies.Count; i++)
             {
                 EnemyBase e = enemies[i];
@@ -609,10 +643,12 @@ namespace ProjectB.Tests.EditMode
                     e.SimulateFrameTick();
                 }
             }
+            if (measure) phaseAllocations[0] = GcAllocs.End();
 
             var actives = heroAbilities.ActiveAbilities;
             for (int i = 0; i < actives.Count; i++)
             {
+                if (measure) GcAllocs.Begin();
                 ActiveAbility ability = actives[i];
                 if (ability is ChainLightningAbility chain)
                 {
@@ -634,9 +670,12 @@ namespace ProjectB.Tests.EditMode
                 {
                     ability.SimulateFrameTick();
                 }
+                if (measure) phaseAllocations[1 + i] = GcAllocs.End();
             }
 
+            if (measure) GcAllocs.Begin();
             vfx.TickDamageNumbers(0.016f);
+            if (measure) phaseAllocations[1 + actives.Count] = GcAllocs.End();
         }
 
         private static void ConfigureHeroUltimate(HeroUltimate ult, HeroData heroData, GameObject shieldVisual)

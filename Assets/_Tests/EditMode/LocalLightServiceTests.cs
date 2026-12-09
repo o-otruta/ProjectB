@@ -214,9 +214,11 @@ namespace ProjectB.Tests.EditMode
             service = new LocalLightService(() => preset, hero, source, radius);
             for (int i = 0; i < 10; i++) service.Refresh();
 
-            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            Assert.That(GcAllocs.CanCount(), Is.True, "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 300; i++) service.Refresh();
-            Assert.That(System.GC.GetAllocatedBytesForCurrentThread() - before, Is.Zero);
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.That(allocations, Is.Zero, $"LocalLightService.Refresh allocated {allocations} times");
         }
 
         [Test]

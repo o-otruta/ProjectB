@@ -408,29 +408,14 @@ namespace ProjectB.Enemies
             temp.Clear();
         }
 
+        // Every spawn passes through these checks. The pool is built in a separate method on purpose: a lambda that
+        // captures a parameter makes the compiler allocate its closure at method entry, before the early return.
         private void EnsureEnemyPool(EnemyData enemyData)
         {
             if (enemyData == null) return;
             enemyPools ??= new Dictionary<EnemyData, IObjectPool<EnemyBase>>();
             if (enemyPools.ContainsKey(enemyData)) return;
-
-            var pool = new ObjectPool<EnemyBase>(
-                createFunc: () => CreateEnemyInstance(enemyData),
-                actionOnGet: e => e.gameObject.SetActive(true),
-                actionOnRelease: e => e.gameObject.SetActive(false),
-                actionOnDestroy: e =>
-                {
-                    if (e != null)
-                    {
-                        if (Application.isPlaying) Destroy(e.gameObject);
-                        else DestroyImmediate(e.gameObject);
-                    }
-                },
-                collectionCheck: false,
-                defaultCapacity: 30,
-                maxSize: 300
-            );
-            enemyPools.Add(enemyData, pool);
+            enemyPools.Add(enemyData, CreatePool(enemyData, defaultCapacity: 30, maxSize: 300));
         }
 
         private void EnsureBossPool(BossData bossData)
@@ -438,9 +423,13 @@ namespace ProjectB.Enemies
             if (bossData == null) return;
             bossPools ??= new Dictionary<BossData, IObjectPool<EnemyBase>>();
             if (bossPools.ContainsKey(bossData)) return;
+            bossPools.Add(bossData, CreatePool(bossData, defaultCapacity: 1, maxSize: 4));
+        }
 
-            var pool = new ObjectPool<EnemyBase>(
-                createFunc: () => CreateEnemyInstance(bossData),
+        private IObjectPool<EnemyBase> CreatePool(EnemyData data, int defaultCapacity, int maxSize)
+        {
+            return new ObjectPool<EnemyBase>(
+                createFunc: () => CreateEnemyInstance(data),
                 actionOnGet: e => e.gameObject.SetActive(true),
                 actionOnRelease: e => e.gameObject.SetActive(false),
                 actionOnDestroy: e =>
@@ -452,10 +441,9 @@ namespace ProjectB.Enemies
                     }
                 },
                 collectionCheck: false,
-                defaultCapacity: 1,
-                maxSize: 4
+                defaultCapacity: defaultCapacity,
+                maxSize: maxSize
             );
-            bossPools.Add(bossData, pool);
         }
 
         private EnemyBase CreateEnemyInstance(EnemyData data)

@@ -772,17 +772,27 @@ namespace ProjectB.Tests.EditMode
                 UiFormat.WriteGrouped(buffer, 0, 14702 + i);
             }
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            var barText = label.GetComponent<TextMeshProUGUI>();
+            var amountText = coinText.GetComponent<TextMeshProUGUI>();
+            string lastBar = barText.text, lastAmount = amountText.text;
+            int allocated = 0, textChanges = 0;
             for (int i = 0; i < 200; i++)
             {
+                GcAllocs.Begin();
                 bar.SetValue(180 - (i % 90), 200);
                 coins.SetValue(2000 + i * 7, animate: false);
                 UiFormat.WriteGrouped(buffer, 0, 10000 + i);
                 UiFormat.WriteClock(buffer, 0, i);
-            }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+                allocated += GcAllocs.End(); // read before anything else: the text reads below allocate in the editor
 
-            Assert.AreEqual(0, allocated, "HP / XP / coin HUD updates must not allocate");
+                if (barText.text != lastBar) { textChanges++; lastBar = barText.text; }
+                if (amountText.text != lastAmount) { textChanges++; lastAmount = amountText.text; }
+            }
+
+            // Only TMP's editor-only inspector copy of each new text; players allocate nothing here.
+            int expected = textChanges * GcAllocs.EditorAllocationsPerTextSet;
+            Assert.AreEqual(expected, allocated, $"HP / XP / coin HUD updates must not allocate (allocated {allocated} times, {expected} of them TMP's editor copy of {textChanges} new texts)");
             Assert.AreEqual(161f / 200f, bar.Normalized, 1e-4f, "last SetValue(161, 200) drives the fill");
         }
 
@@ -926,11 +936,27 @@ namespace ProjectB.Tests.EditMode
             startMethod.Invoke(ui, new object[] { 2, time, Enum.ToObject(formatType, 1), 125, 0f, 0.5f, 0.15f, null, null, true });
             startMethod.Invoke(ui, new object[] { 3, combo, Enum.ToObject(formatType, 2), 18, 0f, 0.5f, 0.15f, null, null, true });
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 12; i++) tick(0.02f); // t = 0.24 / 0.50 = 0.48
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            var counters = new TMP_Text[] { wave, kills, time, combo };
+            var lastTexts = new string[counters.Length];
+            for (int c = 0; c < counters.Length; c++) lastTexts[c] = counters[c].text;
+            int allocated = 0, textChanges = 0;
+            for (int i = 0; i < 12; i++) // t = 0.24 / 0.50 = 0.48
+            {
+                GcAllocs.Begin();
+                tick(0.02f);
+                allocated += GcAllocs.End(); // read before anything else: the text reads below allocate in the editor
+                for (int c = 0; c < counters.Length; c++)
+                {
+                    if (counters[c].text == lastTexts[c]) continue;
+                    textChanges++;
+                    lastTexts[c] = counters[c].text;
+                }
+            }
 
-            Assert.AreEqual(0, allocated, "GameOverUI counter tick must be Zero-GC");
+            // Only TMP's editor-only inspector copy of each new text; players allocate nothing here.
+            int expected = textChanges * GcAllocs.EditorAllocationsPerTextSet;
+            Assert.AreEqual(expected, allocated, $"GameOverUI counter tick must be Zero-GC (allocated {allocated} times, {expected} of them TMP's editor copy of {textChanges} new texts)");
             Assert.IsTrue(ui.IsCounting);
             Assert.AreNotEqual("0", kills.text);
             Assert.AreNotEqual("1\u00A0234", kills.text);

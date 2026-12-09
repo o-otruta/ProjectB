@@ -112,19 +112,20 @@ namespace ProjectB.Tests.PlayMode
                 eventBus.Publish(new HeroDamagedEvent(1, heroHealth.CurrentHp, heroHealth.MaxHp, "TestSlime"));
                 yield return null;
 
-                // Measure exact managed GC bytes allocated by BalanceBotBrain + MoveInputService + RunTelemetry event handlers
-                long gcBefore = GC.GetAllocatedBytesForCurrentThread();
+                // Count managed allocations by BalanceBotBrain + MoveInputService + RunTelemetry event handlers.
+                // The window stays inside one frame: the GC.Alloc recorder must not span a yield.
+                Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+                GcAllocs.Begin();
                 for (int i = 0; i < 60; i++)
                 {
                     brain.StepDecision(0.1f);
                     _ = moveInput.Direction;
                     eventBus.Publish(new HeroDamagedEvent(1, heroHealth.CurrentHp, heroHealth.MaxHp, "TestSlime"));
                 }
-                long gcAfter = GC.GetAllocatedBytesForCurrentThread();
-                long botAndTelemetryGcBytes = gcAfter - gcBefore;
+                int botAndTelemetryAllocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-                Assert.AreEqual(0L, botAndTelemetryGcBytes, $"60 ticks of BalanceBotBrain + MoveInputService + RunTelemetry must allocate 0 B, got {botAndTelemetryGcBytes} B");
-                DevLog.Log($"[BalanceBotVerification] Zero-GC verified: 60 decision+input+telemetry ticks allocated {botAndTelemetryGcBytes} B");
+                Assert.AreEqual(0, botAndTelemetryAllocations, $"60 ticks of BalanceBotBrain + MoveInputService + RunTelemetry must not allocate, got {botAndTelemetryAllocations} allocations");
+                DevLog.Log($"[BalanceBotVerification] Zero-GC verified: 60 decision+input+telemetry ticks allocated {botAndTelemetryAllocations} times");
 
                 // Force a level-up and pick a card, then end the run to verify all 3 CSVs
                 heroExp.ForceLevelUp();

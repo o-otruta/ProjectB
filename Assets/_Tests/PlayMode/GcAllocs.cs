@@ -9,6 +9,14 @@ namespace ProjectB.Tests.PlayMode
     /// </summary>
     internal static class GcAllocs
     {
+        /// <summary>
+        /// Allocations of one TMP text change in the editor only: <c>TMP_Text.SetText</c> / <c>SetCharArray</c> mirror the
+        /// new text into a string for the inspector under <c>UNITY_EDITOR</c> (<c>m_text = InternalTextBackingArrayToString()</c>:
+        /// a char[] and a string). Players skip it, so an editor test of a TMP update expects exactly this many allocations
+        /// per text change: anything above is a real allocation, and so is a redundant update with the same text.
+        /// </summary>
+        public const int EditorAllocationsPerTextSet = 2;
+
         private static Recorder recorder;
         private static object sink;
 

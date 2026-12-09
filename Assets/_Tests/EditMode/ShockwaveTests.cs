@@ -246,15 +246,16 @@ namespace ProjectB.Tests.EditMode
             service.PrepareAndUpload(camera);
             service.Clear();
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 600; i++)
             {
                 if (i % 30 == 0) service.Spawn(ShockwaveSource.Barrel, Vector3.zero, 4f);
                 service.Tick(0.016f);
                 service.PrepareAndUpload(camera);
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0, allocated);
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, allocated, $"Shockwave hot loop allocated {allocated} times");
         }
 
         [Test]

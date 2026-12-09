@@ -342,12 +342,14 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(64f, bannerRt.sizeDelta.y, 0.01f);
 
             banner.TickBanner(0.016f, 0.016f); // warmup
-            long before = System.GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 64; i++)
             {
                 banner.TickBanner(0.016f, 0.016f);
             }
-            Assert.AreEqual(0L, System.GC.GetAllocatedBytesForCurrentThread() - before, "TickBanner must be Zero-GC");
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, allocations, $"TickBanner must be Zero-GC (allocated {allocations} times)");
         }
 
         [Test]

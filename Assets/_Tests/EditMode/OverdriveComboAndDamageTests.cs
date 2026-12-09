@@ -215,11 +215,12 @@ namespace ProjectB.Tests.EditMode
             combo.RegisterKill();
             combo.Tick(0.016f);
 
-            long gc0 = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             combo.RegisterKill();
             combo.Tick(0.016f);
-            long gc1 = GC.GetAllocatedBytesForCurrentThread();
-            Assert.AreEqual(0L, gc1 - gc0, "RunComboTracker steady-state RegisterKill/Tick must allocate 0 bytes");
+            int comboAllocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, comboAllocations, $"RunComboTracker steady-state RegisterKill/Tick must not allocate (allocated {comboAllocations} times)");
 
             // Reach 15 (+10%), 30 (+15%), 50 (+20%), 100 (+30%)
             for (int i = combo.CurrentCombo; i < 15; i++) combo.RegisterKill();
@@ -302,15 +303,16 @@ namespace ProjectB.Tests.EditMode
             runStats.RecordDamage("PoisonAlchemist", 100);
             runStats.RecordDamage(DamageSourceIds.Barrel, 100);
 
-            long gc0 = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 25; i++)
             {
                 runStats.RecordDamage(DamageSourceIds.Weapon, 20);
                 runStats.RecordDamage("Fireball", 40);
                 runStats.RecordDamage("PoisonAlchemist", 60);
             }
-            long gc1 = GC.GetAllocatedBytesForCurrentThread();
-            Assert.AreEqual(0L, gc1 - gc0, "RunDamageTracker.RecordDamage must allocate 0 bytes in steady state");
+            int damageAllocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, damageAllocations, $"RunDamageTracker.RecordDamage must not allocate in steady state (allocated {damageAllocations} times)");
 
             var results = new List<DamageSourceEntry>(8);
             runStats.GetTopDamageSources(results, 6);

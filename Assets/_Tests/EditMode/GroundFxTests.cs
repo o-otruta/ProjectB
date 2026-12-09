@@ -1,4 +1,3 @@
-using System;
 using System.Reflection;
 using NUnit.Framework;
 using ProjectB.Abilities;
@@ -102,7 +101,8 @@ namespace ProjectB.Tests.EditMode
             fx.Tick(0.016f);
             fx.Release(warm);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 500; i++)
             {
                 int handle = fx.Spawn(request);
@@ -116,9 +116,9 @@ namespace ProjectB.Tests.EditMode
                 fx.Update(persistent, new Vector3(i, 0f, 0f), 9f);
                 fx.Tick(0.016f);
             }
-            long bytes = GC.GetAllocatedBytesForCurrentThread() - before;
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-            Assert.AreEqual(0, bytes);
+            Assert.AreEqual(0, allocations, $"Ground FX spawn, update, release and ticks allocated {allocations} times");
             Assert.AreEqual(1, fx.ActiveCount);
         }
 

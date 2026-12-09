@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: FireballMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Fireball: +5 Damage'
+  cardName: 'Fireball: +4 Damage'
   description: Increases Fireball damage by 4.
   nameKey: card.mod.fireball_mod_damage.name
   descriptionKey: card.mod.fireball_mod_damage.desc

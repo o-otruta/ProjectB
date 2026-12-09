@@ -412,7 +412,8 @@ namespace ProjectB.Tests.EditMode
             audio.Tick(0.016f);
             audio.AdvanceManualTimeForTesting(1.0f);
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
             for (int i = 0; i < 60; i++)
             {
                 audio.AdvanceManualTimeForTesting(0.05f);
@@ -422,9 +423,9 @@ namespace ProjectB.Tests.EditMode
                 if (i % 2 == 0) audio.PlaySfxDetailed(SfxType.XpPickup, 1f, true);
                 audio.Tick(0.05f);
             }
-            long after = GC.GetAllocatedBytesForCurrentThread();
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-            Assert.AreEqual(0L, after - before, "Combat audio mixing must allocate 0 bytes on managed heap.");
+            Assert.AreEqual(0, allocations, $"Combat audio mixing must not allocate on the managed heap (allocated {allocations} times).");
         }
     }
 }
