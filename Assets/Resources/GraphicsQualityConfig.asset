@@ -91,6 +91,6 @@ MonoBehaviour:
   pauseResetSeconds: 0.5
   maxFrameMs: 400
   startWindowSeconds: 30
-  upHeadroom: 0.6
+  upHeadroomRefreshes: 1
   sceneChangeCpu: 0.25
   calibrateInEditor: 0

@@ -3,7 +3,7 @@
 #
 # Usage: tools/webcheck/dense_bench.sh <build folder> <out dir>
 #
-# Serves the build on 8125, opens it in the device's build tab, starts a run from the hub (the save must already
+# Serves the build on PORT, opens it in the device's build tab, starts a run from the hub (the save must already
 # have a finished run; a fresh save starts the FTUE run instead), waits out the quality ladder's start window,
 # stages the dense scene and measures live frames. The build needs the probe: a release+probe or Development build.
 #
@@ -16,6 +16,10 @@
 #   RUNS [5]       live windows of 10 s
 #   PLAN []        a phone_probe.py parts plan (JSON) to run after the live windows, in the same scene
 #   STOP [1]       1: restore the probe toggles and blank the build tab at the end (the device cools down)
+#   PORT [8125]    local server port (the device needs adb reverse tcp:PORT tcp:PORT); a port another server
+#                  already holds serves that server's build instead, so the script stops when the port is taken
+#   PLAY_TAP [197 197]   CSS px of PLAY in the hub: the default is the landscape hub at 1280x760; the portrait hub
+#                  of a Galaxy S10 (411x771) has it at 205 729
 #   PHONE_CDP_PORT [9334]
 #
 # The start window matters: steps the ladder takes in the first 30 s of a run become the device's start level, so
@@ -24,7 +28,7 @@ set -u
 cd "$(dirname "$0")/../.."
 BUILD="$1"; OUT="$2"
 WAVE="${WAVE:-34}"; ENEMIES="${ENEMIES:-200}"; LEVEL="${LEVEL:-5}"; BOT="${BOT:-1}"; GFX="${GFX:-auto}"
-RUNS="${RUNS:-5}"; PLAN="${PLAN:-}"; STOP="${STOP:-1}"
+RUNS="${RUNS:-5}"; PLAN="${PLAN:-}"; STOP="${STOP:-1}"; PORT="${PORT:-8125}"; PLAY_TAP="${PLAY_TAP:-197 197}"
 if [ "$GFX" = "auto" ]; then WARM="${WARM:-50}"; else WARM="${WARM:-25}"; fi
 export PYTHONIOENCODING=utf-8 PHONE_CDP_PORT="${PHONE_CDP_PORT:-9334}"
 PY="${PY:-$HOME/Documents/VSEKit/.venv/Scripts/python.exe}"
@@ -32,29 +36,35 @@ probe() { "$PY" tools/webcheck/phone_probe.py cmd "$@"; }
 cdp() { "$PY" tools/webcheck/phone_cdp.py "$@"; }
 mkdir -p "$OUT"
 
-"$PY" tools/webcheck/serve_br.py "$BUILD" 8125 > "$OUT/server.log" 2>&1 &
+if curl -s -o /dev/null http://127.0.0.1:$PORT/; then echo "port $PORT is taken by another server: stop it or set PORT"; exit 1; fi
+"$PY" tools/webcheck/serve_br.py "$BUILD" "$PORT" > "$OUT/server.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null' EXIT
-until curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8125/ | grep -q 200; do sleep 1; done
-cdp load http://localhost:8125/ "$OUT" 2>&1 | head -1
+until curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:$PORT/ | grep -q 200; do sleep 1; done
+cdp load "http://localhost:$PORT/" "$OUT" 2>&1 | head -1
 sleep 4
 
-# The hub: PLAY (CSS px of the landscape hub at 1280x760).
+# The hub: PLAY (PLAY_TAP). A run restored from its checkpoint already has the probe.
 for i in 1 2 3 4 5 6 7 8; do
-  case "$(probe status 2>&1)" in *missing*) cdp tap 197 197 >/dev/null; sleep 4;; *) break;; esac
+  case "$(probe status 2>&1)" in *missing*) cdp tap $PLAY_TAP >/dev/null; sleep 4;; *) break;; esac
 done
 probe "god 1" >/dev/null
+# Some phones (Galaxy S10) blur the page whenever a debugger detaches, and every probe command detaches: without
+# this the run pauses after each command. "resume" undoes a pause that came before.
+probe "autopause 0" >/dev/null
+probe resume >/dev/null
 echo "run started: $(probe gfx | cut -c1-110)"
 sleep 32
 if [ "$GFX" != "auto" ]; then probe "gfx auto 0" >/dev/null; probe "gfx level $GFX" >/dev/null; fi
 
 "$PY" tools/webcheck/phone_probe.py stage "$OUT/dense" "$WAVE" "$ENEMIES" "$LEVEL" 2>&1 | tail -1 | cut -c1-80
 [ "$BOT" = "1" ] && probe "bot 1" >/dev/null
-# A LevelUp left open stops the clock (auto-pick is on after staging, but one modal can already be up).
+# A LevelUp left open stops the clock (auto-pick is on after staging, but one modal can already be up); the probe
+# picks a card, so the layout of the orientation does not matter.
 for k in 1 2 3 4 5 6; do
   ts=$(probe status | "$PY" -c "import sys,json; print(json.loads(sys.stdin.read())['timeScale'])")
   [ "$ts" != "0" ] && break
-  cdp tap 284 400 >/dev/null; sleep 2.5
+  probe pick >/dev/null; probe resume >/dev/null; sleep 2.5
 done
 sleep "$WARM"
 

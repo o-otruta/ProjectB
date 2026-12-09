@@ -96,6 +96,8 @@ namespace ProjectB.Core
             {
                 // Mouse-hold movement feeds MoveInputService; the attract bot steers through SetOverride (21.14).
                 builder.RegisterEntryPoint<PointerHoldMoveInput>(Lifetime.Scoped).AsSelf();
+                // A run that starts in a hidden tab gets no blur or visibilitychange: pause it by polling (21.9).
+                builder.RegisterEntryPoint<HiddenPageRunGuard>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();

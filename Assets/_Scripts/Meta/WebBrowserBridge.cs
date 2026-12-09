@@ -35,6 +35,12 @@ namespace ProjectB.Meta
 
         [DllImport("__Internal")]
         private static extern int ProjectB_IsPageHidden();
+
+        [DllImport("__Internal")]
+        private static extern int ProjectB_StartVsyncClock();
+
+        [DllImport("__Internal")]
+        private static extern int ProjectB_ReadVsyncIntervals(float[] buffer, int max);
 #endif
 #if UNITY_WEBGL && !UNITY_EDITOR && DEVELOPMENT_BUILD
         [DllImport("__Internal")]
@@ -121,6 +127,33 @@ namespace ProjectB.Meta
             return ProjectB_IsPageHidden() != 0;
 #else
             return false;
+#endif
+        }
+
+        /// <summary>
+        /// Starts the page's display refresh clock: the intervals between requestAnimationFrame timestamps, which start
+        /// on a vsync and so stay whole multiples of the refresh even when the main thread is busy (the wall clock
+        /// inside a frame does not). True when it runs (WebGL player only).
+        /// </summary>
+        public static bool StartVsyncClock()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return ProjectB_StartVsyncClock() != 0;
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>
+        /// Copies the vsync clock's intervals (ms) since the last call into <paramref name="buffer"/>, oldest first, and
+        /// returns how many. No allocation; 0 outside WebGL.
+        /// </summary>
+        public static int ReadVsyncIntervals(float[] buffer)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return buffer == null || buffer.Length == 0 ? 0 : ProjectB_ReadVsyncIntervals(buffer, buffer.Length);
+#else
+            return 0;
 #endif
         }
 

@@ -41,16 +41,30 @@ namespace ProjectB.Visuals
         private const float EarlyFactor = 2.5f;
         private const int EarlyFrames = 6;
         private const float EarlySeconds = 0.75f;
-        // Display refresh bounds (144 Hz .. 60 Hz). Until a short frame is seen, assume 60 Hz: the cautious guess.
+        // Display refresh bounds (144 Hz .. 60 Hz). Until frames say otherwise, assume 60 Hz: the cautious guess.
         private const float MinRefreshMs = 6.9f;
-        private const float MaxRefreshMs = 16.7f;
+        private const float MaxRefreshMs = 1000f / 60f;
+        // Refresh rates of real displays, lowest first: the lowest one whose period explains the frames wins.
+        private static readonly float[] DisplayRates = { 60f, 72f, 75f, 90f, 100f, 120f, 144f };
+        // Recent frame intervals (paused frames too) the refresh is estimated from.
+        private const int RefreshSamples = 240;
+        private const float RefreshSampleMaxMs = 60f;
+        // Share of the recent frames a display rate must explain (a vsync multiple within the jitter) to be taken, and
+        // how far below the best fit a lower rate may stay and still win (every 30 Hz multiple fits 60, 90 and 120 Hz).
+        private const float RefreshFitShare = 0.75f;
+        private const float RefreshFitTie = 0.03f;
+        private static readonly float[] rateFit = new float[DisplayRates.Length];
 
         private readonly float[] intervals = new float[Capacity];
         private readonly float[] cpu = new float[Capacity];
         private int count;
         private float sampledSeconds;
         private float settleRemaining;
-        private float shortestIntervalMs = float.MaxValue;
+        private readonly float[] refreshIntervals = new float[RefreshSamples];
+        private int refreshCount;
+        private int refreshNext;
+        private bool refreshDirty;
+        private float refreshMs = MaxRefreshMs;
         private bool checkPending;
         private bool checkFewerPixels;
 
@@ -67,10 +81,25 @@ namespace ProjectB.Visuals
         public float StepCheckBaselineCpuMs { get; private set; }
 
         /// <summary>
-        /// One display refresh, ms, estimated from the shortest frame interval seen (any frame, paused ones too):
-        /// frames start on a vsync, so a frame bound by its own work can be up to one refresh longer than the work.
+        /// One display refresh, ms. Frames start on a vsync, so every interval is a whole number of refreshes give or take
+        /// the timer's jitter: the estimate is the period of the lowest real display rate that explains most of the
+        /// recent intervals (paused frames too). A 90 Hz screen running 33.3 and 44.4 ms frames gives 11.1 ms, and one
+        /// late frame followed by an early one (14 + 8 ms) no longer reads as 120 Hz. Intervals that fit no rate (a
+        /// variable-refresh screen, no vsync) fall back to their low end. A frame bound by its own work can run up to
+        /// one refresh past it; one refresh is also the headroom a step up needs.
         /// </summary>
-        public float RefreshMs => Mathf.Clamp(shortestIntervalMs, MinRefreshMs, MaxRefreshMs);
+        public float RefreshMs
+        {
+            get
+            {
+                if (refreshDirty)
+                {
+                    refreshMs = EstimateRefresh(refreshIntervals, refreshCount);
+                    refreshDirty = false;
+                }
+                return refreshMs;
+            }
+        }
 
         /// <summary>Drops the window and ignores the next <paramref name="settleSeconds"/> of frames. A step check stays.</summary>
         public void Reset(float settleSeconds)
@@ -102,8 +131,55 @@ namespace ProjectB.Visuals
         /// <summary>Every measured frame, paused or not: feeds the display refresh estimate.</summary>
         public void ObserveInterval(float intervalMs)
         {
-            // Below ~4 ms it is a double callback or a timer glitch, not a refresh.
-            if (intervalMs > 4f && intervalMs < shortestIntervalMs) shortestIntervalMs = intervalMs;
+            // Below ~4 ms it is a double callback or a timer glitch; long frames (loading, a throttled tab) say nothing.
+            if (intervalMs <= 4f || intervalMs > RefreshSampleMaxMs) return;
+            refreshIntervals[refreshNext] = intervalMs;
+            refreshNext = (refreshNext + 1) % RefreshSamples;
+            if (refreshCount < RefreshSamples) refreshCount++;
+            refreshDirty = true;
+        }
+
+        /// <summary>
+        /// The refresh period the intervals show: the display rate whose whole multiples hold the most of them within
+        /// the jitter (at least <see cref="RefreshFitShare"/>), the lowest such rate on a near tie, because 30 Hz frames
+        /// fit 60, 90 and 120 Hz alike and the longer period is the cautious answer. Intervals that fit no rate give
+        /// their 10th percentile, clamped to 144–60 Hz. No allocation.
+        /// </summary>
+        public static float EstimateRefresh(float[] intervals, int count)
+        {
+            if (intervals == null || count <= 0) return MaxRefreshMs;
+            float best = 0f;
+            for (int r = 0; r < DisplayRates.Length; r++)
+            {
+                float period = 1000f / DisplayRates[r];
+                float tolerance = Mathf.Clamp(period * 0.09f, 0.7f, 1.3f);
+                int fit = 0;
+                for (int i = 0; i < count; i++)
+                {
+                    float multiple = Mathf.Max(1f, Mathf.Round(intervals[i] / period));
+                    if (Mathf.Abs(intervals[i] - multiple * period) <= tolerance) fit++;
+                }
+                rateFit[r] = fit / (float)count;
+                best = Mathf.Max(best, rateFit[r]);
+            }
+            if (best >= RefreshFitShare)
+            {
+                for (int r = 0; r < DisplayRates.Length; r++)
+                {
+                    if (rateFit[r] >= best - RefreshFitTie) return 1000f / DisplayRates[r];
+                }
+            }
+            return Mathf.Clamp(LowPercentile(intervals, count, 0.1f), MinRefreshMs, MaxRefreshMs);
+        }
+
+        private static readonly float[] percentileScratch = new float[RefreshSamples];
+
+        private static float LowPercentile(float[] values, int count, float share)
+        {
+            int n = Mathf.Min(count, percentileScratch.Length);
+            Array.Copy(values, percentileScratch, n);
+            Array.Sort(percentileScratch, 0, n);
+            return percentileScratch[Mathf.Clamp(Mathf.FloorToInt(n * share), 0, n - 1)];
         }
 
         /// <summary>

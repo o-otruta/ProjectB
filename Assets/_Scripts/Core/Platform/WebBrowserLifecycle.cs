@@ -54,7 +54,10 @@ namespace ProjectB.Core
             GameManager gm = explicitGameManager != null
                 ? explicitGameManager
                 : (Application.isPlaying ? UnityEngine.Object.FindAnyObjectByType<GameManager>() : null);
-            gm?.HandleApplicationBackgrounded();
+            if (gm == null) return;
+            if (gm.CurrentState == GameState.Playing)
+                ProjectB.Core.DevLog.Log("[WebBrowserLifecycle] The page lost focus or was hidden (blur / visibilitychange / pagehide): pausing.");
+            gm.HandleApplicationBackgrounded();
         }
 
         internal void PollUnlockInput()

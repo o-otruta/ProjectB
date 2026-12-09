@@ -30,7 +30,7 @@ namespace ProjectB.Tests.EditMode
             config.retryAfterSlowdown = 1.2f;
             config.pauseResetSeconds = 0.5f;
             config.startWindowSeconds = 30f;
-            config.upHeadroom = 0.6f;
+            config.upHeadroomRefreshes = 1f;
             config.sceneChangeCpu = 0.25f;
         }
 
@@ -121,7 +121,7 @@ namespace ProjectB.Tests.EditMode
             var calibrator = new GraphicsTierCalibrator();
             // A 90 Hz screen: frames start every 11.1 ms, so 31 ms of work plus the browser's share lands on 44.4 ms.
             calibrator.ObserveInterval(11.1f);
-            Assert.AreEqual(11.1f, calibrator.RefreshMs, 1e-4f);
+            Assert.AreEqual(11.11f, calibrator.RefreshMs, 0.01f);
             Assert.AreEqual(CalibrationVerdict.CpuBound, Feed(calibrator, config, 44.4f, 31f, 200, out _));
             // Two more refreshes past the work is the GPU.
             Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 66.6f, 31f, 200, out _));
@@ -131,11 +131,52 @@ namespace ProjectB.Tests.EditMode
         public void Calibrator_RefreshEstimate_StaysWithinRealDisplayRates()
         {
             var calibrator = new GraphicsTierCalibrator();
-            Assert.AreEqual(16.7f, calibrator.RefreshMs, 1e-4f, "until a short frame is seen it assumes 60 Hz");
+            Assert.AreEqual(16.67f, calibrator.RefreshMs, 0.01f, "until frames say otherwise it assumes 60 Hz");
             calibrator.ObserveInterval(2f);
-            Assert.AreEqual(16.7f, calibrator.RefreshMs, 1e-4f, "a double callback is not a refresh");
+            Assert.AreEqual(16.67f, calibrator.RefreshMs, 0.01f, "a double callback is not a refresh");
             calibrator.ObserveInterval(5f);
             Assert.AreEqual(6.9f, calibrator.RefreshMs, 1e-4f, "never shorter than 144 Hz");
+        }
+
+        [Test]
+        public void Calibrator_RefreshEstimate_IgnoresALateFrameFollowedByAnEarlyOne()
+        {
+            // The tablet's 90 Hz screen read as 8 ms (shortest frame): one frame came late and the next early.
+            var calibrator = new GraphicsTierCalibrator();
+            for (int i = 0; i < 200; i++)
+            {
+                float jitter = (i % 5 - 2) * 0.3f;
+                calibrator.ObserveInterval(i % 50 == 10 ? 14.2f : i % 50 == 11 ? 8.0f : 11.11f + jitter);
+            }
+            Assert.AreEqual(11.11f, calibrator.RefreshMs, 0.01f);
+        }
+
+        [Test]
+        public void Calibrator_RefreshEstimate_ReadsThePeriodFromSlowVsyncFrames()
+        {
+            // A 90 Hz screen and a game near 30 fps: frames of three and four refreshes only, never one.
+            var ninety = new GraphicsTierCalibrator();
+            for (int i = 0; i < 120; i++) ninety.ObserveInterval(i % 3 == 0 ? 44.44f : 33.33f);
+            Assert.AreEqual(11.11f, ninety.RefreshMs, 0.01f);
+
+            // A 60 Hz screen: 16.7 and 33.3 ms frames also fit 120 Hz; the longer period is the cautious answer.
+            var sixty = new GraphicsTierCalibrator();
+            for (int i = 0; i < 120; i++) sixty.ObserveInterval(i % 2 == 0 ? 16.67f : 33.33f);
+            Assert.AreEqual(16.67f, sixty.RefreshMs, 0.01f);
+
+            var hundredTwenty = new GraphicsTierCalibrator();
+            for (int i = 0; i < 120; i++) hundredTwenty.ObserveInterval(i % 2 == 0 ? 25f : 33.33f);
+            Assert.AreEqual(8.33f, hundredTwenty.RefreshMs, 0.01f);
+        }
+
+        [Test]
+        public void Calibrator_RefreshEstimate_WithoutVsync_FallsBackToTheShortFrames()
+        {
+            // A variable-refresh screen: intervals fit no rate, so their low end (clamped to 144..60 Hz) stands in.
+            var calibrator = new GraphicsTierCalibrator();
+            for (int i = 0; i < 200; i++) calibrator.ObserveInterval(9.3f + (i * 7 % 23) * 0.37f);
+            Assert.Greater(calibrator.RefreshMs, 9f);
+            Assert.Less(calibrator.RefreshMs, 11.5f);
         }
 
         [Test]
@@ -724,7 +765,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Service_StepUpThatIsTooSlow_StepsDownAgain()
+        public void Service_StepUpThatIsTooSlow_GoesBack_AndIsNotTriedAgain()
         {
             var service = new GraphicsQualityService(config) { AutoCalibrate = true };
             try
@@ -736,14 +777,76 @@ namespace ProjectB.Tests.EditMode
                 int up = service.Level;
                 Assert.Less(up, last);
 
-                // The better picture is too much for this GPU: back down, and the start level stays where it was.
+                // The better picture is too much for this GPU: straight back, the start level stays where it was.
                 for (int i = 0; i < 200 && service.Level == up; i++) service.HandleFrame(60f, 5f, running: true);
-                Assert.Greater(service.Level, up);
+                Assert.AreEqual(last, service.Level, "back to the level the step started from");
                 Assert.AreEqual(last, service.StartLevel);
-                // No second try in this scene, even with fast frames again.
-                int after = service.Level;
+                Assert.AreEqual(up, service.FailedUpLevel);
+
+                // No second try, in this scene or the next ones, even with fast frames again.
                 for (int i = 0; i < 300; i++) service.HandleFrame(15f, 5f, running: true);
-                Assert.AreEqual(after, service.Level);
+                Assert.AreEqual(last, service.Level);
+                service.BeginScene(run: true);
+                for (int i = 0; i < 300; i++) service.HandleFrame(15f, 5f, running: true);
+                Assert.AreEqual(last, service.Level, "the failed level is remembered across scenes");
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_StepsUpWithOneRefreshOfHeadroom_OnA90HzScreen()
+        {
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                int last = service.LevelCount - 1;
+                service.SetLevel(last, persist: true);
+                service.BeginScene(run: true);
+                // 30 fps target on 90 Hz: 33.3 ms frames have no refresh to spare, no step up.
+                for (int i = 0; i < 300; i++) service.HandleFrame(i % 10 == 0 ? 11.11f : 33.33f, 10f, running: true);
+                Assert.AreEqual(last, service.Level);
+                Assert.AreEqual(11.11f, service.RefreshMs, 0.01f);
+
+                // 22.2 ms frames leave one refresh: a step up (the old 60 % bound, 20 ms, never allowed it).
+                service.BeginScene(run: true);
+                for (int i = 0; i < 300 && service.Level == last; i++) service.HandleFrame(22.22f, 10f, running: true);
+                Assert.AreEqual(config.StepUp(last, 0f), service.Level);
+                Assert.IsTrue(service.HasHeadroomForStepUp(22.22f));
+                Assert.IsFalse(service.HasHeadroomForStepUp(33.33f));
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_ColdStartDrop_ClimbsBackToTheOpeningLevel_AndNoFurther()
+        {
+            config.startWindowSeconds = 60f;
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                const int opening = 2;
+                service.SetLevel(opening, persist: true);
+                service.BeginScene(run: true);
+
+                // A first visit: the GPU process compiles shaders, a few frames a second, the ladder drops far.
+                for (int i = 0; i < 100 && service.Level == opening; i++) service.HandleFrame(160f, 20f, running: true);
+                int dropped = service.Level;
+                Assert.Greater(config.StepUp(dropped, 0f), opening,
+                    "the cold start drops more than one step (otherwise one step up would do)");
+
+                // Compiled: fast frames. The opening climbs back step by step, each confirmed before the next.
+                int ups = 0;
+                service.LevelChanged += _ => ups++;
+                for (int i = 0; i < 5000 && service.InStartWindow; i++) service.HandleFrame(15f, 5f, running: true);
+                Assert.AreEqual(opening, service.Level, "back to the level the scene opened at");
+                Assert.AreEqual(opening, service.StartLevel, "every confirmed step moves the start level");
+                Assert.Greater(ups, 1, "more than the one step up a normal opening gets");
             }
             finally
             {

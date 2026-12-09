@@ -99,6 +99,47 @@ mergeInto(LibraryManager.library, {
         }
     },
 
+    // Display refresh clock: a requestAnimationFrame loop keeps the intervals between frame timestamps. Every callback
+    // of a frame gets the same timestamp, the start of the vsync the frame began on, so the intervals are whole
+    // multiples of the refresh even while the main thread is busy; the wall clock inside the frame is not (a game
+    // whose frames take 18-25 ms on a 90 Hz screen sees anything from 16 to 31 ms there). A hidden tab runs no
+    // callbacks, so it adds nothing. Returns 1 once the loop runs.
+    ProjectB_StartVsyncClock: function() {
+        try {
+            if (window.__projectbVsyncClock) return 1;
+            var clock = { last: 0, ring: new Float32Array(64), write: 0, read: 0 };
+            window.__projectbVsyncClock = clock;
+            var tick = function(stamp) {
+                if (clock.last > 0) {
+                    clock.ring[clock.write & 63] = stamp - clock.last;
+                    clock.write++;
+                }
+                clock.last = stamp;
+                window.requestAnimationFrame(tick);
+            };
+            window.requestAnimationFrame(tick);
+            return 1;
+        } catch (err) {
+            return 0;
+        }
+    },
+
+    // Copies the intervals since the last call (up to max, oldest first; older ones past the ring's 64 are dropped)
+    // into the float buffer and returns how many.
+    ProjectB_ReadVsyncIntervals: function(bufferPtr, max) {
+        var clock = window.__projectbVsyncClock;
+        if (!clock) return 0;
+        if (clock.write - clock.read > 64) clock.read = clock.write - 64;
+        var n = 0;
+        var base = bufferPtr >> 2;
+        while (clock.read < clock.write && n < max) {
+            HEAPF32[base + n] = clock.ring[clock.read & 63];
+            clock.read++;
+            n++;
+        }
+        return n;
+    },
+
     // 1 when the primary pointer is a finger and there is no fine pointer (mouse, touchpad) at all: a phone, or a
     // tablet without a mouse. Touchscreen laptops have a fine pointer, so they stay on keyboard and mouse.
     ProjectB_IsTouchPrimary: function() {

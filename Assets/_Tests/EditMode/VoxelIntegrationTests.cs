@@ -66,7 +66,9 @@ namespace ProjectB.Tests.EditMode
                 "Knight_Mat", "Mage_Mat", "Mage_Glow_Mat", "Goblin_Mat",
                 "Golem_Mat", "Golem_Glow_Mat", "Necromancer_Mat", "Necromancer_Glow_Mat",
                 // Sprint 11: pickups use VoxelLit for the _PICKUP_MOTION bob & spin
-                "XpCrystal_Glow_Mat", "CoinPickup_Mat", "CoinPickup_Glow_Mat"
+                "XpCrystal_Glow_Mat", "CoinPickup_Mat", "CoinPickup_Glow_Mat",
+                // 21.9: the fireball left URP Lit (eight of them cost a frame step on the weak tablet)
+                "FireballProjectile_Mat", "FireballProjectile_Glow_Mat"
             };
 
             foreach (string matName in ExpectedMaterialAssets)
@@ -173,16 +175,27 @@ namespace ProjectB.Tests.EditMode
                 var instMr = instance.transform.Find("Visuals").GetComponentInChildren<MeshRenderer>(true);
                 Assert.IsFalse(instMr.HasPropertyBlock(), $"{path} should clear tint on Initialize");
 
-                enemy.TakeDamage(1);
-                Assert.IsTrue(instMr.HasPropertyBlock(), $"{path} should apply hit-flash MaterialPropertyBlock on TakeDamage");
-
-                if (!enemy.IsBoss)
+                if (enemy.IsBoss)
                 {
+                    enemy.TakeDamage(1);
+                    Assert.IsTrue(instMr.HasPropertyBlock(), $"{path} should apply hit-flash MaterialPropertyBlock on TakeDamage");
+                }
+                else
+                {
+                    // 21.9: regular enemies keep the SRP Batcher: their look goes into per-enemy material copies.
+                    var look = instance.GetComponent<EnemyLookMaterials>();
+                    Assert.IsNotNull(look, $"{path} should bind per-enemy look materials");
+                    for (int c = 0; c < look.CopyCount; c++) spawned.Add(look.GetCopy(c));
+                    Material lookMat = instMr.sharedMaterial;
+                    Assert.AreEqual(0f, lookMat.GetFloat("_HitFlash"), 0.001f, $"{path} should clear tint on Initialize");
+
+                    enemy.TakeDamage(1);
+                    Assert.IsFalse(instMr.HasPropertyBlock(), $"{path} hit flash must not add a property block");
+                    Assert.Greater(lookMat.GetFloat("_HitFlash"), 0.5f, $"{path} should apply hit flash on TakeDamage");
+
                     enemy.MakeElite();
                     Assert.IsTrue(enemy.IsElite, $"{path} failed MakeElite");
-                    var pb = new MaterialPropertyBlock();
-                    instMr.GetPropertyBlock(pb);
-                    Color tinted = pb.GetColor("_BaseColor");
+                    Color tinted = lookMat.GetColor("_BaseColor");
                     Assert.Greater(tinted.b, 0.5f, $"{path} elite tint _BaseColor missing");
                 }
             }

@@ -197,9 +197,11 @@ namespace ProjectB.Data.Platform
         [Tooltip("Gameplay seconds at the start of a scene whose steps become this device's start level (the opening of " +
                  "a run is light); steps after it last until the next scene loads.")]
         [Range(5f, 120f)] public float startWindowSeconds = 30f;
-        [Tooltip("In the start window, a frame at or below this share of the target allows one step up per scene " +
-                 "(a level saved after a slow start or a busy moment comes back).")]
-        [Range(0.3f, 0.9f)] public float upHeadroom = 0.6f;
+        [Tooltip("In the start window, a frame this many display refreshes under the target allows one step up per scene " +
+                 "(a level saved after a slow start or a busy moment comes back); after a cold-start drop below the opening " +
+                 "level the scene climbs back step by step. Frames are vsync-rounded, so one refresh is the smallest real " +
+                 "headroom: 22.2 ms frames on a 90 Hz screen with a 30 fps target.")]
+        [Range(0.5f, 3f)] public float upHeadroomRefreshes = 1f;
         [Tooltip("A step check needs comparable scenes: when the CPU work moved by more than this share between the " +
                  "windows before and after the step, the scene changed (a crowd came or went) and the step is kept.")]
         [Range(0.05f, 1f)] public float sceneChangeCpu = 0.25f;

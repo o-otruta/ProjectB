@@ -13,26 +13,32 @@ Only the build's tab (localhost / 127.0.0.1) is used; the device's other tabs ar
 open a tab ("Could not create a Tab", e.g. behind its sign-in screen), open the address with an Android intent.
 
 Usage:
-    python tools/webcheck/phone_cdp.py load <url> <out dir> [--dpr X] [--fresh]
+    python tools/webcheck/phone_cdp.py load <url> <out dir> [--dpr X] [--fresh] [--nocache]
                                                                      open the build with the frame and console hooks
-                                                                     (reloads its tab, or opens a new one: other tabs
-                                                                     are left alone), wait for the loader, screenshot.
+                                                                     (reloads the build's tab on any local port, or
+                                                                     opens a new one: other tabs are left alone; brings
+                                                                     it to the front, a tab behind another gets about
+                                                                     one frame a second), wait for the loader, screenshot.
                                                                      --dpr: emulate window.devicePixelRatio X while it
                                                                      loads (CrazyGames sets 1 or the native ratio); the
                                                                      template reads it once, so the canvas keeps it after
                                                                      the script exits. --fresh: clear the build's storage
-                                                                     first (always the first run, FTUE)
+                                                                     first (always the first run, FTUE); --nocache: load
+                                                                     past the HTTP cache (cold entry), other sites'
+                                                                     cache untouched
     python tools/webcheck/phone_cdp.py shot <out dir> <name> [n] [gap s]
     python tools/webcheck/phone_cdp.py tap <x> <y>                  CSS px of the page
     python tools/webcheck/phone_cdp.py drag <x0> <y0> <dx> <dy> <seconds> <out dir> <tag>
                                                                      hold a touch drag (the joystick), screenshots while held
     python tools/webcheck/phone_cdp.py frames <seconds>             Unity frames over the next N seconds
-    python tools/webcheck/phone_cdp.py log                          console warnings, errors and quality ladder steps since load
+    python tools/webcheck/phone_cdp.py log                          console warnings, errors, quality ladder steps and auto-pauses since load
     python tools/webcheck/phone_cdp.py info                         viewport, canvas, DPR, GPU
     python tools/webcheck/phone_cdp.py blank                        stop the build: its tab goes to about:blank (load reuses it)
     python tools/webcheck/phone_cdp.py trace [seconds] [out.json]   Chrome trace: how busy the build's main thread and
                                                                      the GPU process threads are, and on what (only these
-                                                                     two processes are kept; others are dropped unread)
+                                                                     two processes are kept; others are dropped unread);
+                                                                     long_tasks: the longest main-thread tasks (45 ms+),
+                                                                     what ran inside and what the GPU process did meanwhile
 
 - A new address (another port) has its own storage, so the build opens the first run at once (FTUE).
 - Frames are counted like check_webgl.py: a requestAnimationFrame / setTimeout callback that issues WebGL draws
@@ -78,10 +84,13 @@ HOOK_JS = r"""
     const o = console[k].bind(console);
     console[k] = (...a) => { try { log.push({ t: stamp(), k, m: a.map(String).join(' ').slice(0, 400) }); } catch (e) {} return o(...a); };
   }
-  // Quality ladder decisions (DevLog in probe builds) are kept too: the log shows when and why the level changed.
+  // Quality ladder decisions and auto-pauses (DevLog in probe builds) are kept too: the log shows when and why the
+  // level changed or the run paused.
   const info = console.log.bind(console);
   console.log = (...a) => { try { const m = a.map(String).join(' ');
-    if (m.indexOf('[GraphicsQuality]') >= 0) log.push({ t: stamp(), k: 'gfx', m: m.slice(0, 400) }); } catch (e) {} return info(...a); };
+    if (m.indexOf('[GraphicsQuality]') >= 0) log.push({ t: stamp(), k: 'gfx', m: m.slice(0, 400) });
+    else if (m.indexOf('[WebBrowserLifecycle]') >= 0 || m.indexOf('[HiddenPageRunGuard]') >= 0)
+      log.push({ t: stamp(), k: 'pause', m: m.slice(0, 400) }); } catch (e) {} return info(...a); };
   window.addEventListener('error', e => log.push({ t: stamp(), k: 'pageerror', m: String(e.message).slice(0, 400) }));
 })();
 """
@@ -120,9 +129,10 @@ def origin(url):
 async def pick_page(browser, load_url=None):
     pages = [pg for ctx in browser.contexts for pg in ctx.pages]
     if load_url:
-        # The build's own tab if it is open; otherwise a new tab, so the user's tabs are left alone.
+        # The build's own tab if it is open (any local port: a new port must not leave the old build running in a
+        # tab of its own); otherwise a new tab, so the user's tabs are left alone.
         for pg in pages:
-            if pg.url.startswith(origin(load_url)) or pg.url == BLANK_URL:
+            if pg.url.startswith(origin(load_url)) or pg.url.startswith(LOCAL_ORIGINS) or pg.url == BLANK_URL:
                 return pg
         try:
             return await browser.contexts[0].new_page()
@@ -162,9 +172,16 @@ async def main():
         if cmd == 'load':
             url, out, flags = args[0], args[1], args[2:]
             os.makedirs(out, exist_ok=True)
+            # A reused or new tab can sit behind another one: Chrome then gives the build about one frame a second,
+            # and under the debugger the page still answers visibilityState "visible" and hasFocus() true.
+            await page.bring_to_front()
             await cdp.send('Page.enable')
             if '--fresh' in flags:
                 await cdp.send('Storage.clearDataForOrigin', {'origin': origin(url), 'storageTypes': 'all'})
+            if '--nocache' in flags:
+                # Cold entry: this page loads past the HTTP cache; the browser's cache for other sites stays as it is.
+                await cdp.send('Network.enable')
+                await cdp.send('Network.setCacheDisabled', {'cacheDisabled': True})
             if '--dpr' in flags:
                 ratio = float(flags[flags.index('--dpr') + 1])
                 await cdp.send('Emulation.setDeviceMetricsOverride',
@@ -253,6 +270,10 @@ async def main():
             sys.exit(__doc__)
 
 
+TASK_NAMES = ('ThreadControllerImpl::RunTask', 'RunTask')
+# Main-thread tasks listed one by one: the longest few, from this length up.
+LONG_TASKS = 12
+LONG_TASK_MIN_US = 45000
 TRACE_CATEGORIES = ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'gpu', 'v8', 'cc', 'viz',
                     '__metadata']
 
@@ -291,13 +312,34 @@ async def trace_summary(cdp, page, seconds):
     span = [e['ts'] for e in events if e.get('ph') in ('X', 'B', 'E', 'I', 'i') and 'ts' in e]
     window_us = (max(span) - min(span)) if span else seconds * 1e6
 
-    def thread_report(pid, wanted):
+    def thread_events(pid, wanted):
         tids = [tid for (p, tid), name in threads.items() if p == pid and name == wanted]
         if not tids:
             return None
-        tid = tids[0]
-        mine = [e for e in events if e.get('pid') == pid and e.get('tid') == tid and e.get('ph') == 'X' and 'dur' in e]
-        busy = sum(e['dur'] for e in mine if e.get('name') in ('ThreadControllerImpl::RunTask', 'RunTask'))
+        return [e for e in events if e.get('pid') == pid and e.get('tid') == tids[0] and e.get('ph') == 'X' and 'dur' in e]
+
+    def tasks_of(mine):
+        # RunTask and ThreadControllerImpl::RunTask nest: merge them into one list of top-level tasks.
+        spans = sorted((e['ts'], e['ts'] + e['dur']) for e in mine if e.get('name') in TASK_NAMES)
+        merged = []
+        for start, end in spans:
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        return merged
+
+    def inner_top(mine, start, end, count):
+        totals = {}
+        for e in mine:
+            if e['ts'] >= start and e['ts'] + e['dur'] <= end and e.get('name') not in TASK_NAMES:
+                totals[e['name']] = totals.get(e['name'], 0.0) + e['dur']
+        return [[name, round(t / 1000.0, 1)] for name, t in sorted(totals.items(), key=lambda kv: -kv[1])[:count]]
+
+    def thread_report(mine):
+        if mine is None:
+            return None
+        busy = sum(end - start for start, end in tasks_of(mine))
         totals = {}
         for e in mine:
             row = totals.setdefault(e['name'], [0.0, 0])
@@ -307,12 +349,28 @@ async def trace_summary(cdp, page, seconds):
         return {'busy_pct': round(100.0 * busy / window_us, 1),
                 'top_ms_per_s': [[name, round(t / 1000.0 / (window_us / 1e6), 2), n] for name, (t, n) in top]}
 
+    renderer_main = thread_events(renderer_pid, 'CrRendererMain')
+    gpu_main = thread_events(gpu_pid, 'CrGpuMain')
+    # The longest main-thread tasks (hitches): what ran inside, and what the GPU process main thread did meanwhile
+    # (a WebGL call that needs an answer, such as a shader link status, waits for it).
+    long_tasks = []
+    if renderer_main:
+        t0 = min(e['ts'] for e in renderer_main)
+        tasks = sorted(tasks_of(renderer_main), key=lambda se: -(se[1] - se[0]))[:LONG_TASKS]
+        for start, end in sorted(tasks):
+            if end - start < LONG_TASK_MIN_US:
+                continue
+            long_tasks.append({'at_s': round((start - t0) / 1e6, 2), 'ms': round((end - start) / 1000.0, 1),
+                               'inside': inner_top(renderer_main, start, end, 8),
+                               'gpu_main': inner_top(gpu_main, start, end, 6) if gpu_main else None})
+
     frames = sum(1 for e in events if e.get('pid') == renderer_pid and e.get('name') == 'FireAnimationFrame')
     return {'seconds': round(window_us / 1e6, 2), 'animation_frames_per_s': round(frames / (window_us / 1e6), 1),
             'renderer_found': renderer_pid is not None, 'gpu_found': gpu_pid is not None,
-            'renderer_main': thread_report(renderer_pid, 'CrRendererMain'),
-            'gpu_main': thread_report(gpu_pid, 'CrGpuMain'),
-            'gpu_viz': thread_report(gpu_pid, 'VizCompositorThread')}
+            'renderer_main': thread_report(renderer_main),
+            'gpu_main': thread_report(gpu_main),
+            'gpu_viz': thread_report(thread_events(gpu_pid, 'VizCompositorThread')),
+            'long_tasks': long_tasks}
 
 
 if __name__ == '__main__':

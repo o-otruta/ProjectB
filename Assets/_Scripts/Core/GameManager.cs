@@ -216,13 +216,25 @@ namespace ProjectB.Core
                 return;
             }
 
-            if (currentState == GameState.Playing)
+            if (currentState == GameState.Playing && !KeepRunningInBackground)
             {
                 PauseGame();
             }
 
             CheckpointRunProgress();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>
+        /// DEV device probe ("autopause 0"): the run keeps going when the page loses focus or is hidden. On a Galaxy S10
+        /// every debugger (CDP) that detaches blurs the page, so each probe command would pause a measured run. The
+        /// checkpoint is still written.
+        /// </summary>
+        public static bool DebugKeepRunningInBackground;
+        private static bool KeepRunningInBackground => DebugKeepRunningInBackground;
+#else
+        private static bool KeepRunningInBackground => false;
+#endif
 
         public void CheckpointRunProgress()
         {

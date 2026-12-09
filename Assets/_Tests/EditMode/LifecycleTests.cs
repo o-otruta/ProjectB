@@ -159,6 +159,72 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void HiddenPageRunGuard_RunStartsInAHiddenTab_PausesOnTheFirstFrame_AndChecksAgainAfterResume()
+        {
+            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig(1);
+            try
+            {
+                bool hidden = true;
+                float now = 10f;
+                var guard = new HiddenPageRunGuard(gm, () => hidden, () => now);
+
+                guard.Tick();
+                Assert.AreEqual(GameState.Paused, gm.CurrentState, "A run that starts in a hidden tab must pause at once");
+                Assert.AreEqual(0f, Time.timeScale, 0.001f);
+                Assert.IsTrue(pauseUi.IsPanelOpen);
+                Assert.AreEqual(1, guard.PauseCount);
+
+                // Paused: the guard stays quiet even though the page is still hidden.
+                now += 5f;
+                guard.Tick();
+                Assert.AreEqual(1, guard.PauseCount);
+
+                // The player comes back and resumes: a visible page keeps the run going.
+                hidden = false;
+                pauseUi.OnResumeClicked();
+                guard.Tick();
+                Assert.AreEqual(GameState.Playing, gm.CurrentState);
+
+                // Hidden again without an event: caught on the next check, not earlier.
+                hidden = true;
+                now += HiddenPageRunGuard.CheckIntervalSeconds * 0.5f;
+                guard.Tick();
+                Assert.AreEqual(GameState.Playing, gm.CurrentState, "The guard polls at its interval, not every frame");
+                now += HiddenPageRunGuard.CheckIntervalSeconds;
+                guard.Tick();
+                Assert.AreEqual(GameState.Paused, gm.CurrentState);
+                Assert.AreEqual(2, guard.PauseCount);
+            }
+            finally
+            {
+                saveManager.Dispose();
+            }
+        }
+
+        [Test]
+        public void HiddenPageRunGuard_VisiblePage_LeavesTheRunAlone()
+        {
+            var (gm, _, _, _, saveManager, _) = CreateRunRig(1);
+            try
+            {
+                float now = 0f;
+                var guard = new HiddenPageRunGuard(gm, () => false, () => now);
+                for (int i = 0; i < 20; i++)
+                {
+                    guard.Tick();
+                    now += 0.3f;
+                }
+
+                Assert.AreEqual(GameState.Playing, gm.CurrentState);
+                Assert.AreEqual(0, guard.PauseCount);
+            }
+            finally
+            {
+                saveManager.Dispose();
+            }
+        }
+
+        [Test]
         public void ApplicationBackgrounded_InLevelUpAndGameOver_DoesNotChangeState()
         {
             var (gm, heroHealth, _, runStats, saveManager, pauseUi) = CreateRunRig(6);

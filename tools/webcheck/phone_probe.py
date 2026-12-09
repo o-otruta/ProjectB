@@ -55,7 +55,10 @@ DEFAULT_PARTS = [
     {'name': 'silhouette off', 'set': ['silhouette 0'], 'undo': ['silhouette 1']},
     {'name': 'lights 4', 'set': ['lights 4'], 'undo': ['lights 8']},
     {'name': 'lights 0', 'set': ['lights 0'], 'undo': ['lights 8']},
-    {'name': 'HUD off', 'set': ['hud 0'], 'undo': ['hud 1']},
+    # 'hud 0' alone keeps the root canvas with the DEV button, which is the HUD itself: 'all' hides the HUD too.
+    {'name': 'HUD off', 'set': ['hud 0 all'], 'undo': ['hud 1']},
+    {'name': 'world text off', 'set': ['popups 0'], 'undo': ['popups 1']},
+    {'name': 'enemies not drawn', 'set': ['enemies 0'], 'undo': ['enemies 1']},
     {'name': 'render scale 0.75', 'set': ['scale 0.75'], 'undo': ['scale 1']},
 ]
 

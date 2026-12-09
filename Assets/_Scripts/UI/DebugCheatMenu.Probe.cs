@@ -7,6 +7,7 @@ using ProjectB.Abilities;
 using ProjectB.Arena;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
+using ProjectB.Core;
 using ProjectB.Data.Platform;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -28,15 +29,16 @@ namespace ProjectB.UI
     {
         private const string ProbeHelp =
             "status | stage <wave> <ids,csv> <level> | wave <n> | waves frozen|live | ring <count> <rMin> <rMax> | " +
-            "topup <target> <rMin> <rMax> | clear | grant <id> <level> | god 0|1 | freeze 0|1 | ult | " +
+            "topup <target> <rMin> <rMax> | clear | grant <id> <level> | god 0|1 | autopause 0|1 | resume | pick | " +
+            "freeze 0|1 | ult | " +
             "dpr <x> | scale <x> | floor full|grooves|norelief|flat | floorlast 0|1 | floorkw <KEYWORD> 0|1 | " +
             "shadows 0|1 | shadowres <n> | " +
             "shadowdist <m> | decor 0|1 | post 0|1 | post3d 0|1 | hdr 0|1 | outline 0|1 | silhouette 0|1 | lights <n> | " +
             "bloom 0|1 | bloomquarter 0|1 | bloomiter <n> | bloomhq 0|1 | hide 0|1 <shader name> | shaders | " +
-            "meshes [shader] [top] | hidemesh 0|1 <name part> | decorstats | statics [0|1|old|new] | pickups 0|1|old | " +
+            "meshes [shader] [top] | hidemesh 0|1 <name part> | decorstats | pickups 0|1|old | popups 0|1 | enemies 0|1 | " +
             "hud 0|1 [all] | bot 0|1 | " +
             "litefx 0|1 | gfx | gfx level <n> [persist] | gfx auto 0|1 | floorinfo | floorbake [rebake|reset] | " +
-            "cpu start [frames] [markers,csv | @categories,csv] | cpu read [top] | cpu list <filter> | restore";
+            "cpu start [frames] [markers,csv | @categories,csv] | cpu read [top] | cpu spike [n] [min ms] | cpu list <filter> | restore";
 
         // Main-thread split for "cpu start" without a list: the whole frame, player-loop phases, the project's markers.
         private static readonly string[] ProbeCpuMarkers =
@@ -58,6 +60,14 @@ namespace ProjectB.UI
         private float probeTopUpMax;
         private float probeNextTopUp;
         private int probeMixCursor;
+        private bool probeEnemiesHidden;
+        private float probeNextEnemyHide;
+        private bool probePopupsHidden;
+        private DamageNumberMode probePopupsMode;
+        private bool probeKeepsRunning;
+#if !UNITY_EDITOR
+        private bool probeOriginalRunInBackground;
+#endif
         private ProfilerRecorder[] probeCpuRecorders;
         private string[] probeCpuNames;
         private ProjectB.Core.BalanceBot.BalanceBotBrain probeBot;
@@ -82,6 +92,12 @@ namespace ProjectB.UI
 
         private void TickProbe()
         {
+            // New spawns come in drawn: "enemies 0" hides them as they arrive (every 0.25 s of real time).
+            if (probeEnemiesHidden && Time.unscaledTime >= probeNextEnemyHide)
+            {
+                probeNextEnemyHide = Time.unscaledTime + 0.25f;
+                SetProbeEnemiesDrawn(false);
+            }
             if (probeTopUpTarget <= 0 || waveManager == null || Time.time < probeNextTopUp) return;
             probeNextTopUp = Time.time + 0.5f;
             int missing = probeTopUpTarget - waveManager.EnemiesAlive;
@@ -119,6 +135,15 @@ namespace ProjectB.UI
                 case "clear": ClearAllMobs(); return "ok";
                 case "grant": return Granter.GrantUpTo(a.Length > 1 ? a[1] : string.Empty, ProbeInt(a, 2, 1)) ? "ok" : "not granted";
                 case "god": heroHealth?.SetGodMode(ProbeBool(a)); return "ok";
+                // Some phones blur the page whenever a debugger detaches: "autopause 0" keeps a measured run going.
+                case "autopause": SetProbeKeepRunning(!ProbeBool(a)); return "ok";
+                case "resume": return gameManager != null && gameManager.ResumeGame() ? "ok" : "not paused";
+                case "pick":
+                {
+                    // An open LevelUp stops the clock; taps would need the layout of each orientation.
+                    var cards = FindAnyObjectByType<CardSelectionUI>();
+                    return cards != null && cards.IsActive && cards.SelectCardForAutomation(0) ? "ok" : "no card offer";
+                }
                 case "freeze":
                 {
                     // Gameplay speed stops at 0.01, where puddles still burn out over a few minutes; time 0 keeps every
@@ -200,22 +225,6 @@ namespace ProjectB.UI
                         decor.TotalInstanceCount, decor.PrimaryInstanceCount, decor.PropInstanceCount,
                         decor.SeamInstanceCount, decor.enabled);
                 }
-                // "statics" prints the instanced obstacles; "statics 0|1" hides / shows them (renderers stay off). "statics
-                // old" gives the obstacles their own renderers back (the path before instancing, for an A/B in one scene);
-                // "statics new" instances them again.
-                case "statics":
-                {
-                    var statics = FindAnyObjectByType<ProjectB.Arena.StaticMeshInstancer>();
-                    if (statics == null) return "no static instancer";
-                    string mode = a.Length > 1 ? a[1].ToLowerInvariant() : string.Empty;
-                    if (mode == "old") statics.Clear();
-                    else if (mode == "new") ProbeRebuildStatics(statics);
-                    else if (mode.Length > 0) statics.enabled = ProbeBool(a);
-                    return string.Format(CultureInfo.InvariantCulture,
-                        "renderers {0}, parts {1}, slots {2}, visible {3}, calls {4}, enabled {5}",
-                        statics.RendererCount, statics.InstanceCount, statics.SlotCount, statics.LastVisibleInstances,
-                        statics.LastDrawCalls, statics.enabled);
-                }
                 // "pickups 0" stops drawing XP crystals and coins (instanced, their renderers are off); "pickups 1" back;
                 // "pickups old" draws them with their own renderers again (the path before instancing, for an A/B).
                 case "pickups":
@@ -224,7 +233,16 @@ namespace ProjectB.UI
                     PickupInstancer.DebugHidden = old || !ProbeBool(a);
                     return ProbePickupRenderers(old);
                 }
-                // "hud 0" keeps the canvas with the DEV button; "hud 0 all" hides it too (the probe needs no button).
+                // "popups 0" hides the world text: event popups and reaction labels (their canvas) and the damage numbers.
+                case "popups":
+                    return SetProbePopups(ProbeBool(a));
+                // "enemies 0" stops drawing the enemies (forceRenderingOff, new spawns too): the most that cheaper enemy
+                // drawing could save. Their logic, hits and colliders keep running.
+                case "enemies":
+                    probeEnemiesHidden = !ProbeBool(a);
+                    return "drawn renderers changed " + SetProbeEnemiesDrawn(!probeEnemiesHidden);
+                // "hud 0" keeps the root canvas with the DEV button, and that canvas is the HUD itself: it hides only the
+                // other overlays (popups, joystick). "hud 0 all" hides the HUD too (the probe needs no button).
                 case "hud":
                     g.SetHud(ProbeBool(a), a.Length > 2 && a[2] == "all" ? null : GetComponentInParent<Canvas>());
                     return "ok";
@@ -232,13 +250,14 @@ namespace ProjectB.UI
                 case "cpu": return ProbeCpu(a);
                 case "restore":
                     probeTopUpTarget = 0;
+                    SetProbeKeepRunning(false);
                     ProbeBot(false);
                     g.RestoreAll();
-                    var shownStatics = FindAnyObjectByType<ProjectB.Arena.StaticMeshInstancer>();
-                    if (shownStatics != null && shownStatics.RendererCount == 0) ProbeRebuildStatics(shownStatics);
-                    else if (shownStatics != null) shownStatics.enabled = true;
                     PickupInstancer.DebugHidden = false;
                     ProbePickupRenderers(false);
+                    SetProbePopups(true);
+                    probeEnemiesHidden = false;
+                    SetProbeEnemiesDrawn(true);
                     return "ok";
                 default: return "unknown command; " + ProbeHelp;
             }
@@ -317,6 +336,7 @@ namespace ProjectB.UI
                     (missing.Length > 0 ? "; not found: " + missing : string.Empty);
             }
             if (probeCpuRecorders == null) return "not recording: cpu start first";
+            if (mode == "spike") return ProbeCpuSpikes(ProbeInt(a, 2, 3), ProbeFloat(a, 3, 1f));
 
             var rows = new List<KeyValuePair<double, string>>();
             var samples = new List<ProfilerRecorderSample>();
@@ -351,6 +371,48 @@ namespace ProjectB.UI
             {
                 if (rows[i].Key <= 0.0 && i > 0) break;
                 text.Append(rows[i].Value).Append('\n');
+            }
+            return text.ToString();
+        }
+
+        /// <summary>
+        /// "cpu spike [n] [min ms]": the n longest frames of the first recorded marker (Main Thread by default) and, for
+        /// each, every marker that took at least min ms in that same frame. Recorders start together and keep one sample
+        /// per frame, so samples line up counted from the newest; a lone 100 ms frame shows what it was spent on.
+        /// </summary>
+        private string ProbeCpuSpikes(int count, float minMs)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var all = new List<ProfilerRecorderSample>[probeCpuRecorders.Length];
+            for (int r = 0; r < probeCpuRecorders.Length; r++)
+            {
+                all[r] = new List<ProfilerRecorderSample>();
+                probeCpuRecorders[r].CopyTo(all[r]);
+            }
+            List<ProfilerRecorderSample> lead = all[0];
+            if (lead.Count == 0) return "no frames yet";
+            var order = new List<int>(lead.Count);
+            for (int i = 0; i < lead.Count; i++) order.Add(i);
+            order.Sort((x, y) => lead[y].Value.CompareTo(lead[x].Value));
+            var text = new StringBuilder();
+            text.AppendFormat(inv, "{0} frames; {1} p50 {2:0.0} ms\n", lead.Count, probeCpuNames[0],
+                lead[order[order.Count / 2]].Value / 1_000_000.0);
+            for (int k = 0; k < count && k < order.Count; k++)
+            {
+                int index = order[k];
+                int fromEnd = lead.Count - 1 - index;
+                text.AppendFormat(inv, "#{0} frame -{1}: {2:0.0} ms |", k + 1, fromEnd, lead[index].Value / 1_000_000.0);
+                var parts = new List<KeyValuePair<double, string>>();
+                for (int r = 1; r < all.Length; r++)
+                {
+                    int at = all[r].Count - 1 - fromEnd;
+                    if (at < 0) continue;
+                    double ms = all[r][at].Value / 1_000_000.0;
+                    if (ms >= minMs) parts.Add(new KeyValuePair<double, string>(ms, probeCpuNames[r]));
+                }
+                parts.Sort((x, y) => y.Key.CompareTo(x.Key));
+                for (int p = 0; p < parts.Count; p++) text.AppendFormat(inv, " {0} {1:0.0};", parts[p].Value, parts[p].Key);
+                text.Append('\n');
             }
             return text.ToString();
         }
@@ -542,11 +604,57 @@ namespace ProjectB.UI
 
         private static bool ProbeBool(string[] a) => a.Length > 1 && (a[1] == "1" || a[1] == "on" || a[1] == "true");
 
-        private static void ProbeRebuildStatics(ProjectB.Arena.StaticMeshInstancer statics)
+        // A blurred page is not paused by the game, and the player keeps running too: with Run In Background off,
+        // Unity does not keep running content whose page lost focus. The editor writes Application.runInBackground
+        // into the project settings, so it is left alone there.
+        private void SetProbeKeepRunning(bool keep)
         {
-            var arena = FindAnyObjectByType<ProjectB.Arena.ArenaGenerator>();
-            if (arena != null) arena.RebuildStaticInstancing();
-            statics.enabled = true;
+#if !UNITY_EDITOR
+            if (keep && !probeKeepsRunning) probeOriginalRunInBackground = Application.runInBackground;
+            if (keep) Application.runInBackground = true;
+            else if (probeKeepsRunning) Application.runInBackground = probeOriginalRunInBackground;
+#endif
+            probeKeepsRunning = keep;
+            GameManager.DebugKeepRunningInBackground = keep;
+        }
+
+        private string SetProbePopups(bool on)
+        {
+            var vfx = FindAnyObjectByType<VfxFeedbackManager>();
+            Transform popups = vfx != null ? vfx.transform.Find("TextPopupCanvas") : null;
+            if (popups != null) popups.gameObject.SetActive(on);
+            DamageNumberSettings numbers = DamageNumberSettings.Current;
+            if (!on && !probePopupsHidden)
+            {
+                probePopupsMode = numbers.Mode;
+                numbers.SetMode(DamageNumberMode.Off, persist: false);
+            }
+            else if (on && probePopupsHidden)
+            {
+                numbers.SetMode(probePopupsMode, persist: false);
+            }
+            probePopupsHidden = !on;
+            return string.Format(CultureInfo.InvariantCulture, "popup canvas {0}, damage numbers {1}",
+                popups != null ? (on ? "on" : "off") : "missing", numbers.Mode);
+        }
+
+        private static int SetProbeEnemiesDrawn(bool drawn)
+        {
+            int changed = 0;
+            var enemies = FindObjectsByType<ProjectB.Enemies.EnemyBase>(FindObjectsSortMode.None);
+            for (int i = 0; i < enemies.Length; i++)
+            {
+                Renderer[] renderers = enemies[i].GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    if (renderers[r].forceRenderingOff == drawn)
+                    {
+                        renderers[r].forceRenderingOff = !drawn;
+                        changed++;
+                    }
+                }
+            }
+            return changed;
         }
 
         /// <summary>Turns the renderers of the active XP crystals and coins on (the path before instancing) or off.</summary>
