@@ -444,6 +444,49 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void CoinCounter_RunningCountWaitsForTheInterval_ResetShowsAtOnce()
+        {
+            var go = Track(new GameObject("Coins", typeof(RectTransform)));
+            var text = go.AddComponent<TextMeshProUGUI>();
+            var counter = go.AddComponent<CoinHudUI>();
+            counter.EditorSetup(text);
+            var stats = new RunStatistics();
+            counter.Construct(stats);
+            var lateUpdate = typeof(CoinHudUI).GetMethod("LateUpdate", BindingFlags.Instance | BindingFlags.NonPublic);
+
+            stats.AddCoin(3);
+            lateUpdate.Invoke(counter, null);
+            Assert.AreEqual("3", text.text, "the first value shows at once");
+            stats.AddCoin(5);
+            lateUpdate.Invoke(counter, null);
+            Assert.AreEqual("3", text.text, "a magnet burst waits for the rewrite interval");
+            stats.Reset();
+            lateUpdate.Invoke(counter, null);
+            Assert.AreEqual("0", text.text, "a new run's zero is not held back");
+            Assert.AreEqual(KillCounterHudUI.MinRewriteInterval, CoinHudUI.MinRewriteInterval, "the counters row keeps one pace");
+        }
+
+        [Test]
+        public void CountPacer_RisingValuesWaitForTheInterval_FirstAndDropsShowAtOnce()
+        {
+            var pacer = new UiCountPacer();
+            Assert.IsFalse(pacer.HasShown);
+            Assert.IsTrue(pacer.ShouldWrite(2, 10f, 0.1f), "the first value");
+            Assert.IsFalse(pacer.ShouldWrite(2, 10.5f, 0.1f), "the same value is never rewritten");
+            Assert.IsFalse(pacer.ShouldWrite(3, 10.05f, 0.1f), "a climb inside the interval waits");
+            Assert.IsFalse(pacer.ShouldWrite(4, 10.09f, 0.1f));
+            Assert.AreEqual(2, pacer.Shown);
+            Assert.IsTrue(pacer.ShouldWrite(4, 10.1f, 0.1f), "the latest value once the interval passes");
+            Assert.AreEqual(4, pacer.Shown);
+            Assert.IsTrue(pacer.ShouldWrite(0, 10.11f, 0.1f), "a drop (new run, broken combo) shows at once");
+            Assert.IsFalse(pacer.ShouldWrite(2, 10.15f, 0.1f), "and the climb after it is paced again");
+            pacer.Clear();
+            Assert.IsTrue(pacer.ShouldWrite(2, 10.15f, 0.1f), "a cleared pacer writes at once");
+            Assert.That(ComboHudUI.MinComboRewriteInterval, Is.InRange(0.05f, 0.15f),
+                "the combo still visibly counts up (a dense fight kills some 20 enemies a second)");
+        }
+
+        [Test]
         public void Fades_RunOnTheRendererAlpha_ColoursStayOpaque_SoNoTextIsLaidOutAgain()
         {
             Canvas canvas = CreateCanvas();

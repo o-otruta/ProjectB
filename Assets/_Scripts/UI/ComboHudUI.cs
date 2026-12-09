@@ -35,7 +35,14 @@ namespace ProjectB.UI
         [SerializeField, Min(0.1f)] private float blinkRateStart = 1.5f;
         [SerializeField, Min(0.1f)] private float blinkRateEnd = 4f;
 
+        /// <summary>
+        /// Seconds (unscaled) between rewrites of a climbing count: in a dense fight the combo grows by a kill every
+        /// frame or two, and each rewrite lays the label out again. The punch still answers every kill.
+        /// </summary>
+        public const float MinComboRewriteInterval = 0.1f;
+
         private RunComboTracker comboTracker;
+        private UiCountPacer comboPacer;
         private bool isSubscribed;
         private float blinkPhase;
         private float punchScale = 1f;
@@ -147,6 +154,8 @@ namespace ProjectB.UI
             if (combo == 0 && lastDisplayedCombo >= 2 && rootContainer != null && fadeGroup != null)
             {
                 resetRemaining = resetDuration;
+                // The fade shows the final count, even if the paced label had not caught up with it yet.
+                WriteComboLabel(lastDisplayedCombo, force: true);
                 lastDisplayedCombo = 0;
                 SetTimer(0f);
                 fadeGroup.alpha = 1f;
@@ -174,6 +183,7 @@ namespace ProjectB.UI
                 return;
             }
 
+            WriteComboLabel(comboTracker.CurrentCombo, force: false);
             float time = comboTracker.NormalizedRemainingTime;
             SetTimer(time);
             UpdateExpiryBlink(time);
@@ -242,11 +252,8 @@ namespace ProjectB.UI
             Color tierColor = GetTierColor(tier);
             if (timerFill != null) timerFill.color = tierColor;
 
-            if (comboText != null && combo != lastDisplayedCombo)
-            {
-                lastDisplayedCombo = combo;
-                comboText.text = GetCachedComboLabel(combo);
-            }
+            lastDisplayedCombo = combo;
+            WriteComboLabel(combo, force: false);
             if (comboText != null)
             {
                 comboText.color = tierColor;
@@ -269,6 +276,15 @@ namespace ProjectB.UI
             float time = comboTracker.NormalizedRemainingTime;
             SetTimer(time);
             UpdateExpiryBlink(time);
+        }
+
+        /// <summary>The count label, paced by <see cref="MinComboRewriteInterval"/> while it climbs (Update catches up).</summary>
+        private void WriteComboLabel(int combo, bool force)
+        {
+            if (comboText == null || combo < 2) return;
+            if (force) comboPacer.Clear();
+            if (comboPacer.ShouldWrite(combo, Time.unscaledTime, MinComboRewriteInterval))
+                comboText.text = GetCachedComboLabel(combo);
         }
 
         private static Color GetTierColor(int tier)

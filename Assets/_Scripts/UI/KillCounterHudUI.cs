@@ -19,8 +19,7 @@ namespace ProjectB.UI
         public const float MinRewriteInterval = 0.2f;
 
         private readonly char[] buffer = new char[16];
-        private int lastDisplayed = int.MinValue;
-        private float nextRewriteTime;
+        private UiCountPacer pacer;
 
         [Inject]
         public void Construct(RunStatistics runStatistics)
@@ -38,12 +37,8 @@ namespace ProjectB.UI
         private void LateUpdate()
         {
             int kills = runStatistics != null ? runStatistics.EnemiesKilled : 0;
-            if (kills == lastDisplayed || killsText == null) return;
-            float now = Time.unscaledTime;
             // The first value and a reset to zero (new run) show at once; a running count catches up every 0.2 s.
-            if (lastDisplayed != int.MinValue && kills > lastDisplayed && now < nextRewriteTime) return;
-            nextRewriteTime = now + MinRewriteInterval;
-            lastDisplayed = kills;
+            if (killsText == null || !pacer.ShouldWrite(kills, Time.unscaledTime, MinRewriteInterval)) return;
             int len = UiFormat.WriteGrouped(buffer, 0, kills);
             killsText.SetCharArray(buffer, 0, len);
         }

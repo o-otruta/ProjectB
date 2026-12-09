@@ -2,86 +2,52 @@ using UnityEngine;
 using TMPro;
 using VContainer;
 using ProjectB.Core;
-using ProjectB.Core.Events;
 
 namespace ProjectB.UI
 {
+    /// <summary>
+    /// Coin counter pill of the top HUD row, next to the kill counter and paced like it: polls one int per frame, and a
+    /// running count is rewritten at most <see cref="MinRewriteInterval"/> apart. The magnet pulls coins in bursts of
+    /// several a frame; each rewrite lays the text out again and re-batches the counters row. Zero-GC.
+    /// </summary>
     public class CoinHudUI : MonoBehaviour
     {
         [SerializeField] private TextMeshProUGUI coinsText;
 
+        /// <summary>Seconds (unscaled) between text rewrites; the last count always shows once the interval passes.</summary>
+        public const float MinRewriteInterval = KillCounterHudUI.MinRewriteInterval;
+
         private RunStatistics runStatistics;
-        private GameEventBus eventBus;
-        private bool isSubscribed;
-        private int lastDisplayedCoins = int.MinValue;
+        private UiCountPacer pacer;
         private readonly char[] buffer = new char[16];
 
         [Inject]
-        public void Construct(RunStatistics runStatistics, GameEventBus eventBus)
+        public void Construct(RunStatistics runStatistics)
         {
             this.runStatistics = runStatistics;
-            this.eventBus = eventBus;
-            if (isActiveAndEnabled)
-            {
-                Subscribe();
-            }
         }
 
         private void Start()
         {
-            // Every pickup rewrites the count: the counters row shares one nested canvas with the kill counter.
+            // The counters row (kills and coins) shares one nested canvas: a rewrite re-batches two pills, not the HUD.
             UiCanvasIsolation.IsolateRow(gameObject);
-            Subscribe();
         }
 
-        private void OnEnable()
+        private void LateUpdate()
         {
-            Subscribe();
+            int coins = runStatistics != null ? runStatistics.CoinsEarned : 0;
+            // The first value and a drop (new run) show at once; a running count catches up every interval.
+            if (coinsText == null || !pacer.ShouldWrite(coins, Time.unscaledTime, MinRewriteInterval)) return;
+            // Same digit grouping as the kill counter next to it ("1 912").
+            int len = UiFormat.WriteGrouped(buffer, 0, coins);
+            coinsText.SetCharArray(buffer, 0, len);
         }
 
-        private void OnDisable()
+#if UNITY_EDITOR
+        public void EditorSetup(TextMeshProUGUI text)
         {
-            Unsubscribe();
+            coinsText = text;
         }
-
-        private void Subscribe()
-        {
-            if (eventBus != null && !isSubscribed)
-            {
-                eventBus.Subscribe<CoinCollectedEvent>(OnCoinCollected);
-                isSubscribed = true;
-            }
-
-            RefreshDisplay();
-        }
-
-        private void Unsubscribe()
-        {
-            if (eventBus != null && isSubscribed)
-            {
-                eventBus.Unsubscribe<CoinCollectedEvent>(OnCoinCollected);
-                isSubscribed = false;
-            }
-        }
-
-        private void OnCoinCollected(CoinCollectedEvent _)
-        {
-            RefreshDisplay();
-        }
-
-        private void RefreshDisplay()
-        {
-            if (coinsText != null)
-            {
-                int coins = runStatistics != null ? runStatistics.CoinsEarned : 0;
-                if (coins != lastDisplayedCoins)
-                {
-                    lastDisplayedCoins = coins;
-                    // Same digit grouping as the kill counter next to it ("1 912"), Zero-GC.
-                    int len = UiFormat.WriteGrouped(buffer, 0, coins);
-                    coinsText.SetCharArray(buffer, 0, len);
-                }
-            }
-        }
+#endif
     }
 }
