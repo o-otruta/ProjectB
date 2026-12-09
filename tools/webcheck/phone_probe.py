@@ -1,0 +1,232 @@
+"""Measure what each part of the picture costs on a phone or tablet: a DEV Web build exposes
+window.projectBProbe("command") (DebugCheatMenu.Probe.cs); this script stages a scene through it, freezes it, and
+measures Unity frames with every graphics part switched off in turn.
+
+Setup as for phone_cdp.py (adb forward / reverse, serve_br.py with a Development build, PHONE_CDP_PORT); open the
+build with phone_cdp.py load first, so the frame hooks are installed and the run has started.
+
+Usage:
+    python tools/webcheck/phone_probe.py cmd "<probe command>"      one command, prints the reply ("help" lists them)
+    python tools/webcheck/phone_probe.py stage <out dir> [wave] [enemies] [level]
+                                                                     god mode, auto-pick, a reaction build, the wave,
+                                                                     a ring of enemies kept topped up; screenshot
+    python tools/webcheck/phone_probe.py parts <out dir> [seconds] [parts|floor|tier|plan.json]
+                                                                     freeze the scene, then base / part off / base...
+                                                                     (each step is compared with the mean of the two
+                                                                     baselines around it, so slow thermal drift cancels
+                                                                     out); results.json + a screenshot per step
+    python tools/webcheck/phone_probe.py live <out dir> [seconds]   unfrozen dense scene, current settings
+
+A plan is a list of {"name", "set": [commands], "undo": [commands]} steps; without one the built-in list of parts is
+measured. Frames come from the hooks phone_cdp.py installs: fps = frames / seconds and the interval percentiles
+(a GPU-bound frame shows up in the interval, not in main_thread_ms).
+"""
+import asyncio
+import base64
+import json
+import os
+import sys
+import time
+
+from playwright.async_api import async_playwright
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from phone_cdp import CDP_URL, FRAMES_JS, VISIBLE_CANVAS_JS, pick_page  # noqa: E402
+
+# The reaction build the Visual Benchmark uses: puddles, clouds, chains and statuses on screen at once.
+STAGE_ABILITIES = 'RainCloud,ChainLightning,Fireball,PoisonAlchemist,TarFlask,GlacialShatter,AreaTome'
+
+# Each part off on its own (undo puts it back). Names are what the report shows.
+DEFAULT_PARTS = [
+    {'name': 'post off', 'set': ['post 0'], 'undo': ['post 1']},
+    {'name': 'bloom off', 'set': ['bloom 0'], 'undo': ['bloom 1']},
+    {'name': 'bloom quarter', 'set': ['bloomquarter 1'], 'undo': ['bloomquarter 0']},
+    {'name': 'bloom 3 iterations', 'set': ['bloomiter 3'], 'undo': ['restore-bloom']},
+    {'name': 'bloom HQ off', 'set': ['bloomhq 0'], 'undo': ['restore-bloom']},
+    {'name': 'HDR off', 'set': ['hdr 0'], 'undo': ['hdr 1']},
+    {'name': 'shadows off', 'set': ['shadows 0'], 'undo': ['shadows 1']},
+    {'name': 'shadow map 512', 'set': ['shadowres 512'], 'undo': ['restore-shadowres']},
+    {'name': 'shadow distance 30 m', 'set': ['shadowdist 30'], 'undo': ['restore-shadowdist']},
+    {'name': 'floor no relief', 'set': ['floor norelief'], 'undo': ['floor full']},
+    {'name': 'floor flat', 'set': ['floor flat'], 'undo': ['floor full']},
+    {'name': 'floor drawn last', 'set': ['floorlast 1'], 'undo': ['floorlast 0']},
+    {'name': 'decor off', 'set': ['decor 0'], 'undo': ['decor 1']},
+    {'name': 'outline off', 'set': ['outline 0'], 'undo': ['outline 1']},
+    {'name': 'silhouette off', 'set': ['silhouette 0'], 'undo': ['silhouette 1']},
+    {'name': 'lights 4', 'set': ['lights 4'], 'undo': ['lights 8']},
+    {'name': 'lights 0', 'set': ['lights 0'], 'undo': ['lights 8']},
+    {'name': 'HUD off', 'set': ['hud 0'], 'undo': ['hud 1']},
+    {'name': 'render scale 0.75', 'set': ['scale 0.75'], 'undo': ['scale 1']},
+]
+
+# Everything drawn with one shader hidden: what that kind of object costs in this scene.
+HIDE_SHADERS = [
+    ('puddles and clouds', 'ProjectB/ElementSurface'),
+    ('ground effects', 'ProjectB/GroundFX'),
+    ('ground marks', 'ProjectB/GroundMark'),
+    ('element glow particles', 'ProjectB/ElementGlowParticle'),
+    ('URP particles', 'Universal Render Pipeline/Particles/Unlit'),
+    ('URP Lit objects', 'Universal Render Pipeline/Lit'),
+    ('depth prepass objects', 'ProjectB/DepthPrepass'),
+    ('voxel models', 'ProjectB/VoxelLit'),
+    ('floor', 'ProjectB/ArenaGround'),
+]
+DEFAULT_PARTS += [{'name': name + ' hidden', 'set': ['hide 1 ' + shader], 'undo': ['hide 0 ' + shader]}
+                  for name, shader in HIDE_SHADERS]
+
+# Floor relief variants against the full trace.
+FLOOR_PLAN = [{'name': 'floor ' + mode, 'set': ['floor ' + mode], 'undo': ['floor full']}
+              for mode in ('grooves', 'norelief', 'flat')]
+
+# Light-tier candidates: several switches at once.
+TIER_PLAN = [
+    {'name': 'grooves floor', 'set': ['floor grooves'], 'undo': ['floor full']},
+    {'name': 'grooves + scale 0.85', 'set': ['floor grooves', 'scale 0.85'], 'undo': ['floor full', 'scale 1']},
+    {'name': 'grooves + scale 0.75', 'set': ['floor grooves', 'scale 0.75'], 'undo': ['floor full', 'scale 1']},
+    {'name': 'grooves + scale 0.75 + lights 4 + bloom quarter',
+     'set': ['floor grooves', 'scale 0.75', 'lights 4', 'bloomquarter 1'],
+     'undo': ['floor full', 'scale 1', 'lights 8', 'bloomquarter 0']},
+]
+PLANS = {'parts': DEFAULT_PARTS, 'floor': FLOOR_PLAN, 'tier': TIER_PLAN}
+
+
+async def probe(page, command):
+    reply = await page.evaluate('(c) => window.projectBProbe ? window.projectBProbe(c) : null', command)
+    if reply is None:
+        sys.exit('window.projectBProbe is missing: open a Development build and wait for the run to start')
+    return reply
+
+
+async def screenshot(cdp, page, path):
+    r = await page.evaluate(VISIBLE_CANVAS_JS)
+    shot = await cdp.send('Page.captureScreenshot', {
+        'format': 'jpeg', 'quality': 88,
+        'clip': {'x': r['x'], 'y': r['y'], 'width': r['w'], 'height': r['h'], 'scale': 1}})
+    with open(path, 'wb') as f:
+        f.write(base64.b64decode(shot['data']))
+
+
+async def frames(page, seconds):
+    return await page.evaluate(FRAMES_JS, float(seconds))
+
+
+def slug(name):
+    return ''.join(c if c.isalnum() else '_' for c in name).strip('_').lower()
+
+
+class Restorer:
+    """Remembers the starting values the 'restore-*' undo commands put back."""
+
+    def __init__(self, status):
+        graphics = status.get('graphics', '')
+        self.status = status
+        self.graphics = graphics
+
+    async def run(self, page, command):
+        if command == 'restore-bloom':
+            # bloomiter / bloomhq change the volume's runtime copy; restore everything bloom-related at once.
+            for c in ('bloomiter 6', 'bloomhq 1', 'bloomquarter 0', 'bloom 1'):
+                await probe(page, c)
+            return
+        if command == 'restore-shadowres':
+            await probe(page, 'shadowres 1024')
+            return
+        if command == 'restore-shadowdist':
+            await probe(page, 'shadowdist 56')
+            return
+        await probe(page, command)
+
+
+async def measure_parts(page, cdp, out, seconds, plan):
+    os.makedirs(out, exist_ok=True)
+    await probe(page, 'freeze 1')
+    await probe(page, 'topup 0')  # a top-up mid-measurement would change the scene
+    await asyncio.sleep(2)
+    status = json.loads(await probe(page, 'status'))
+    restorer = Restorer(status)
+    print('status:', json.dumps(status, ensure_ascii=False))
+    results = {'status': status, 'seconds': seconds, 'steps': []}
+    await screenshot(cdp, page, os.path.join(out, '00_baseline.jpg'))
+    # base, part off, base, next part off, base...: each part is compared with the mean of the baselines measured
+    # right before and right after it, so slow drift (heat, a scene still settling) cancels out.
+    base_before = await frames(page, seconds)
+    for i, step in enumerate(plan, 1):
+        for c in step['set']:
+            await restorer.run(page, c)
+        await asyncio.sleep(1.5)
+        off = await frames(page, seconds)
+        await screenshot(cdp, page, os.path.join(out, f'{i:02d}_{slug(step["name"])}.jpg'))
+        for c in step.get('undo', []):
+            await restorer.run(page, c)
+        await asyncio.sleep(1.5)
+        base_after = await frames(page, seconds)
+        fps = [base_before['fps'], base_after['fps']]
+        b_ms = sum(1000.0 / v for v in fps) / 2 if all(fps) else None
+        o_ms = 1000.0 / off['fps'] if off['fps'] else None
+        delta = round(b_ms - o_ms, 2) if b_ms and o_ms else None
+        row = {'name': step['name'], 'base_before': base_before, 'off': off, 'base_after': base_after,
+               'base_ms': round(b_ms, 2) if b_ms else None, 'off_ms': round(o_ms, 2) if o_ms else None,
+               'saves_ms': delta, 'saves_pct': round(100 * delta / b_ms, 1) if delta is not None else None}
+        results['steps'].append(row)
+        print(f'{step["name"]:<34} base {fps[0]:>5}/{fps[1]:<5} fps ({row["base_ms"]} ms)  '
+              f'off {off["fps"]:>5} fps ({row["off_ms"]} ms)  saves {delta} ms ({row["saves_pct"]}%)', flush=True)
+        with open(os.path.join(out, 'results.json'), 'w', encoding='utf-8') as f:
+            json.dump(results, f, ensure_ascii=False, indent=1)
+        base_before = base_after
+    # The scene stays frozen for follow-up measurements: "cmd freeze 0" lets it run again.
+    return results
+
+
+async def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    cmd, args = sys.argv[1], sys.argv[2:]
+    async with async_playwright() as p:
+        browser = await p.chromium.connect_over_cdp(CDP_URL)
+        page = await pick_page(browser)
+        cdp = await page.context.new_cdp_session(page)
+
+        if cmd == 'cmd':
+            print(await probe(page, ' '.join(args)))
+
+        elif cmd == 'stage':
+            out = args[0]
+            wave = int(args[1]) if len(args) > 1 else 30
+            enemies = int(args[2]) if len(args) > 2 else 180
+            level = int(args[3]) if len(args) > 3 else 10
+            os.makedirs(out, exist_ok=True)
+            print(await probe(page, f'stage {wave} {STAGE_ABILITIES} {level}'))
+            await probe(page, 'waves frozen')
+            await probe(page, f'ring {enemies} 7 15')
+            await probe(page, f'topup {enemies} 8 16')
+            # Let the build fire for a while so puddles, clouds and statuses fill the screen.
+            await asyncio.sleep(12)
+            print(await probe(page, 'status'))
+            await screenshot(cdp, page, os.path.join(out, 'staged.jpg'))
+
+        elif cmd == 'parts':
+            out = args[0]
+            seconds = float(args[1]) if len(args) > 1 else 6.0
+            plan = DEFAULT_PARTS
+            if len(args) > 2 and args[2] in PLANS:
+                plan = PLANS[args[2]]
+            elif len(args) > 2:
+                with open(args[2], encoding='utf-8') as f:
+                    plan = json.load(f)
+            await measure_parts(page, cdp, out, seconds, plan)
+
+        elif cmd == 'live':
+            out = args[0]
+            seconds = float(args[1]) if len(args) > 1 else 10.0
+            os.makedirs(out, exist_ok=True)
+            result = await frames(page, seconds)
+            status = await probe(page, 'status')
+            await screenshot(cdp, page, os.path.join(out, f'live_{int(time.time())}.jpg'))
+            print(json.dumps({'frames': result, 'status': json.loads(status)}, ensure_ascii=False))
+
+        else:
+            sys.exit(__doc__)
+
+
+if __name__ == '__main__':
+    asyncio.run(main())

@@ -27,8 +27,12 @@ Usage:
     python tools/webcheck/phone_cdp.py drag <x0> <y0> <dx> <dy> <seconds> <out dir> <tag>
                                                                      hold a touch drag (the joystick), screenshots while held
     python tools/webcheck/phone_cdp.py frames <seconds>             Unity frames over the next N seconds
-    python tools/webcheck/phone_cdp.py log                          console warnings and errors since load
+    python tools/webcheck/phone_cdp.py log                          console warnings, errors and quality ladder steps since load
     python tools/webcheck/phone_cdp.py info                         viewport, canvas, DPR, GPU
+    python tools/webcheck/phone_cdp.py blank                        stop the build: its tab goes to about:blank (load reuses it)
+    python tools/webcheck/phone_cdp.py trace [seconds] [out.json]   Chrome trace: how busy the build's main thread and
+                                                                     the GPU process threads are, and on what (only these
+                                                                     two processes are kept; others are dropped unread)
 
 - A new address (another port) has its own storage, so the build opens the first run at once (FTUE).
 - Frames are counted like check_webgl.py: a requestAnimationFrame / setTimeout callback that issues WebGL draws
@@ -46,6 +50,9 @@ from playwright.async_api import async_playwright
 
 CDP_URL = 'http://127.0.0.1:' + os.environ.get('PHONE_CDP_PORT', '9333')
 LOCAL_ORIGINS = ('http://localhost:', 'http://127.0.0.1:')
+# Where the 'blank' command parks the build's tab; 'load' takes that tab again (Chrome on Android refuses new tabs
+# over CDP).
+BLANK_URL = 'about:blank#projectb-build'
 
 HOOK_JS = r"""
 (() => {
@@ -71,6 +78,10 @@ HOOK_JS = r"""
     const o = console[k].bind(console);
     console[k] = (...a) => { try { log.push({ t: stamp(), k, m: a.map(String).join(' ').slice(0, 400) }); } catch (e) {} return o(...a); };
   }
+  // Quality ladder decisions (DevLog in probe builds) are kept too: the log shows when and why the level changed.
+  const info = console.log.bind(console);
+  console.log = (...a) => { try { const m = a.map(String).join(' ');
+    if (m.indexOf('[GraphicsQuality]') >= 0) log.push({ t: stamp(), k: 'gfx', m: m.slice(0, 400) }); } catch (e) {} return info(...a); };
   window.addEventListener('error', e => log.push({ t: stamp(), k: 'pageerror', m: String(e.message).slice(0, 400) }));
 })();
 """
@@ -111,7 +122,7 @@ async def pick_page(browser, load_url=None):
     if load_url:
         # The build's own tab if it is open; otherwise a new tab, so the user's tabs are left alone.
         for pg in pages:
-            if pg.url.startswith(origin(load_url)):
+            if pg.url.startswith(origin(load_url)) or pg.url == BLANK_URL:
                 return pg
         try:
             return await browser.contexts[0].new_page()
@@ -223,8 +234,86 @@ async def main():
         elif cmd == 'info':
             print(json.dumps(await page.evaluate(INFO_JS)))
 
+        elif cmd == 'blank':
+            # Only the build's tab (pick_page): the game stops rendering and the device cools down between runs.
+            await page.goto(BLANK_URL)
+            print('build tab is blank')
+
+        elif cmd == 'trace':
+            seconds = float(args[0]) if args else 3.0
+            summary = await trace_summary(cdp, page, seconds)
+            text = json.dumps(summary, indent=1)
+            if len(args) > 1:
+                os.makedirs(os.path.dirname(os.path.abspath(args[1])), exist_ok=True)
+                with open(args[1], 'w', encoding='utf-8') as f:
+                    f.write(text)
+            print(text)
+
         else:
             sys.exit(__doc__)
 
 
-asyncio.run(main())
+TRACE_CATEGORIES = ['toplevel', 'devtools.timeline', 'disabled-by-default-devtools.timeline', 'gpu', 'v8', 'cc', 'viz',
+                    '__metadata']
+
+
+async def trace_summary(cdp, page, seconds):
+    """Chrome trace of the build's renderer and the GPU process: how busy each main thread is and on what.
+
+    The trace is browser-wide, so events of every other process are dropped as they arrive, unread: only the build's
+    renderer (found by its localhost frame) and the GPU process are kept. Nothing else is summarised or written.
+    """
+    collected, done = [], asyncio.Event()
+    cdp.on('Tracing.dataCollected', lambda e: collected.extend(e.get('value', [])))
+    cdp.on('Tracing.tracingComplete', lambda e: done.set())
+    await cdp.send('Tracing.start', {'transferMode': 'ReportEvents',
+                                     'traceConfig': {'includedCategories': TRACE_CATEGORIES, 'recordMode': 'recordContinuously'}})
+    await asyncio.sleep(seconds)
+    await cdp.send('Tracing.end')
+    await asyncio.wait_for(done.wait(), 60)
+
+    renderer_pid, gpu_pid = None, None
+    for e in collected:
+        if e.get('name') == 'TracingStartedInBrowser':
+            for frame in (e.get('args', {}).get('data', {}) or {}).get('frames', []) or []:
+                if str(frame.get('url', '')).startswith(LOCAL_ORIGINS):
+                    renderer_pid = frame.get('processId')
+        elif e.get('ph') == 'M' and e.get('name') == 'process_name' and e.get('args', {}).get('name') == 'GPU Process':
+            gpu_pid = e.get('pid')
+    keep = {renderer_pid, gpu_pid} - {None}
+    events = [e for e in collected if e.get('pid') in keep]
+    collected.clear()
+
+    threads = {}
+    for e in events:
+        if e.get('ph') == 'M' and e.get('name') == 'thread_name':
+            threads[(e['pid'], e['tid'])] = e.get('args', {}).get('name', '')
+    span = [e['ts'] for e in events if e.get('ph') in ('X', 'B', 'E', 'I', 'i') and 'ts' in e]
+    window_us = (max(span) - min(span)) if span else seconds * 1e6
+
+    def thread_report(pid, wanted):
+        tids = [tid for (p, tid), name in threads.items() if p == pid and name == wanted]
+        if not tids:
+            return None
+        tid = tids[0]
+        mine = [e for e in events if e.get('pid') == pid and e.get('tid') == tid and e.get('ph') == 'X' and 'dur' in e]
+        busy = sum(e['dur'] for e in mine if e.get('name') in ('ThreadControllerImpl::RunTask', 'RunTask'))
+        totals = {}
+        for e in mine:
+            row = totals.setdefault(e['name'], [0.0, 0])
+            row[0] += e['dur']
+            row[1] += 1
+        top = sorted(totals.items(), key=lambda kv: -kv[1][0])[:30]
+        return {'busy_pct': round(100.0 * busy / window_us, 1),
+                'top_ms_per_s': [[name, round(t / 1000.0 / (window_us / 1e6), 2), n] for name, (t, n) in top]}
+
+    frames = sum(1 for e in events if e.get('pid') == renderer_pid and e.get('name') == 'FireAnimationFrame')
+    return {'seconds': round(window_us / 1e6, 2), 'animation_frames_per_s': round(frames / (window_us / 1e6), 1),
+            'renderer_found': renderer_pid is not None, 'gpu_found': gpu_pid is not None,
+            'renderer_main': thread_report(renderer_pid, 'CrRendererMain'),
+            'gpu_main': thread_report(gpu_pid, 'CrGpuMain'),
+            'gpu_viz': thread_report(gpu_pid, 'VizCompositorThread')}
+
+
+if __name__ == '__main__':
+    asyncio.run(main())

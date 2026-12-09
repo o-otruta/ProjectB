@@ -121,3 +121,6 @@ AUDIT.md
 
 # BalanceBot reports
 /BalanceReports/
+
+# Python bytecode of the tools
+__pycache__/
