@@ -46,6 +46,10 @@
   - Draw calls шумят на 20–50 % между прогонами — сравнивать p50.
   - Смотреть сами кадры, не только числа.
 - **BalanceBot:** окно `ProjectB/Debug/Balance Bot` или `[Explicit]` PlayMode-тест (env `BALANCE_BOT_*`) → `BalanceReports/<дата>/summary.md`. Спавн не детерминирован по seed: сравнивать медианы 12+ забегов.
+- **Кадры читаемости UI:** `[Explicit]` PlayMode-тест `UiReadabilityFramesTests.CaptureAllScreens` снимает все экраны меню и забега при 800×450, 907×510, 1216×684, 1280×720, 1920×1080 и в портрете 1080×1920 на сейве в памяти.
+  - Запуск: `unity command "test run" --mode playmode --async-tests --include-explicit true --filter ProjectB.Tests.PlayMode.UiReadabilityFramesTests.CaptureAllScreens --timeout 1200`. Без `--include-explicit` тест не выбирается, синхронно PlayMode-тесты не запускаются. Прогон идёт около 4 минут и готов, когда появился `Logs/UiReadability/<label>/summary.txt`.
+  - Кадры — в `Screenshots/Sprint21/21_12/<label>/`, в `summary.txt` — экранные тексты мельче 10 px с путём в иерархии, в остальных `.txt` — все тексты кадра.
+  - Настройки — ключи EditorPrefs: `ProjectB.UiReadabilityLabel` (папка, по умолчанию `current`), `ProjectB.UiReadabilityLanguage` (`ru`, `uk`; пусто — текущий язык), `ProjectB.UiReadabilitySizes` (например, `800x450,907x510`; пусто — все размеры).
 
 ## Скриншоты и отчёты
 - В git — только итоговые кадры «до / после» пункта (`Screenshots/Sprint<N>/<label>/`). Промежуточные итерации не коммитить.

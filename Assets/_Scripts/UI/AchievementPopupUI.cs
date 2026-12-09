@@ -223,13 +223,17 @@ namespace ProjectB.UI
 
         private void ApplyTextStyle(bool compact)
         {
+            // Compact landscape strip: title a step above the readability floor, subtitle on it (plan 21.12).
+            UiTheme theme = UiTheme.Current;
+            float floor = theme != null ? theme.minTextSize : 24f;
+            float compactTitleMax = theme != null ? theme.ReadableSize(theme.captionSize * 1.25f) : 30f;
             if (titleText != null)
             {
                 if (compact)
                 {
                     titleText.enableAutoSizing = true;
-                    titleText.fontSizeMin = 16f;
-                    titleText.fontSizeMax = 24f;
+                    titleText.fontSizeMin = floor;
+                    titleText.fontSizeMax = compactTitleMax;
                     titleText.textWrappingMode = TextWrappingModes.NoWrap;
                     titleText.overflowMode = TextOverflowModes.Ellipsis;
                 }
@@ -248,9 +252,8 @@ namespace ProjectB.UI
             {
                 if (compact)
                 {
-                    subtitleText.enableAutoSizing = true;
-                    subtitleText.fontSizeMin = 13f;
-                    subtitleText.fontSizeMax = 18f;
+                    subtitleText.enableAutoSizing = false;
+                    subtitleText.fontSize = floor;
                     subtitleText.textWrappingMode = TextWrappingModes.NoWrap;
                     subtitleText.overflowMode = TextOverflowModes.Ellipsis;
                 }

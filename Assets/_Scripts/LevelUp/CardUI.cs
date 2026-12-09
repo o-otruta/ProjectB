@@ -46,6 +46,9 @@ namespace ProjectB.LevelUp
         [SerializeField] private Image iconInnerImage;
         [SerializeField] private Image activePipGlow;
 
+        /// <summary>Gap between the rarity label and the level badge / NEW sticker in the band (21.12).</summary>
+        private const float BAND_LABEL_GAP = 6f;
+
         private static readonly string[] RarityKeys = { "ui.rarity.common", "ui.rarity.rare", "ui.rarity.epic", "ui.rarity.legendary" };
         private static readonly string[] RarityFallbacks = { "Common", "Rare", "Epic", "Legendary" };
         private static readonly System.Text.StringBuilder HighlightBuilder = new System.Text.StringBuilder(256);
@@ -63,6 +66,8 @@ namespace ProjectB.LevelUp
         private bool buttonChecked;
         private bool shineActive;
         private float shineTime;
+        private float headerRightReserve;
+        private bool bandFitDirty;
 
         public bool IsInteractable => isInteractable;
         public CardData CurrentData => currentData;
@@ -229,6 +234,84 @@ namespace ProjectB.LevelUp
             shineActive = shine != null && data.rarity == CardRarity.Legendary && isInteractable;
             if (shine != null) shine.gameObject.SetActive(shineActive);
             shineTime = 0f;
+            ApplyHeaderLayout();
+        }
+
+        /// <summary>
+        /// Plan 21.12: width at the right end of the rarity band covered by an overlay (the Banish button), measured from
+        /// the card's right edge; 0 = nothing. The level badge and the NEW sticker step left of it, the rarity label
+        /// gives them the room.
+        /// </summary>
+        public void SetHeaderRightReserve(float reserve)
+        {
+            reserve = Mathf.Max(0f, reserve);
+            if (Mathf.Approximately(reserve, headerRightReserve)) return;
+            headerRightReserve = reserve;
+            ApplyHeaderLayout();
+        }
+
+        /// <summary>True when the rarity label wraps to a second line because one line does not fit at the text floor.</summary>
+        public bool IsBandLabelWrapped => tagText != null && tagText.textWrappingMode != TextWrappingModes.NoWrap;
+
+        private void ApplyHeaderLayout()
+        {
+            if (!rarityBand) return;
+            // How far from the card's right edge the visible badge content reaches; the label box ends before it.
+            float occupied = 0f;
+            if (levelBadgeObject != null && levelBadgeObject.activeSelf)
+            {
+                var badge = (RectTransform)levelBadgeObject.transform;
+                CardHeaderFit.KeepClearOfRight(badge, headerRightReserve);
+                occupied = Mathf.Max(occupied, CardHeaderFit.LeftEdgeFromRight(badge, levelBadgeText));
+            }
+            if (newTag != null && newTag.activeSelf)
+            {
+                var sticker = (RectTransform)newTag.transform;
+                // The sticker may tuck its padded end under the button (it sits beneath it); its word stays clear.
+                float padding = newTagText != null ? CardHeaderFit.RightPadding(newTagText.rectTransform) : 0f;
+                CardHeaderFit.KeepClearOfRight(sticker, headerRightReserve - padding);
+                occupied = Mathf.Max(occupied, CardHeaderFit.LeftEdgeFromRight(sticker));
+            }
+            if (tagText != null)
+            {
+                float authoredInset = -tagText.rectTransform.offsetMax.x;
+                float extra = occupied > 0f ? Mathf.Max(0f, occupied + BAND_LABEL_GAP - authoredInset) : 0f;
+                Vector4 margin = tagText.margin;
+                if (!Mathf.Approximately(margin.z, extra))
+                {
+                    margin.z = extra;
+                    tagText.margin = margin;
+                }
+            }
+            FitBandLabel();
+        }
+
+        /// <summary>
+        /// One line while it fits at the text floor, otherwise two lines at the floor or above — never an ellipsis or a
+        /// size below <see cref="UiTheme.minTextSize"/> (long Russian / Ukrainian rarity labels).
+        /// </summary>
+        private void FitBandLabel()
+        {
+            bandFitDirty = false;
+            if (tagText == null) return;
+            UiTheme theme = UiTheme.Current;
+            float floor = theme != null ? theme.minTextSize : tagText.fontSizeMin;
+            TextWrappingModes mode = CardHeaderFit.NeedsSecondLine(tagText, floor)
+                ? TextWrappingModes.Normal
+                : TextWrappingModes.NoWrap;
+            if (tagText.textWrappingMode != mode) tagText.textWrappingMode = mode;
+        }
+
+        private void OnRectTransformDimensionsChange()
+        {
+            // The card may get its final width from the layout after Setup (first LevelUp, rotation): fit again then.
+            // Not inside the layout pass itself: the label's wrapping change would ask for another layout rebuild.
+            if (rarityBand && tagText != null) bandFitDirty = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (bandFitDirty) FitBandLabel();
         }
 
         /// <summary>The "Reactions: …" line under the description, empty when the card has none (21.7e).</summary>

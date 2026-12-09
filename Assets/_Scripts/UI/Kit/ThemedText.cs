@@ -90,18 +90,44 @@ namespace ProjectB.UI
                 text.fontSharedMaterial = targetMat;
             }
 
-            if (!applySize) return;
-            float size = theme.GetFontSize(style) * sizeScale;
+            float floor = IsScreenText(text) ? theme.minTextSize : 0f;
+            if (applySize)
+            {
+                float size = Mathf.Max(theme.GetFontSize(style) * sizeScale, floor);
+                if (text.enableAutoSizing)
+                {
+                    if (!Mathf.Approximately(text.fontSizeMax, size)) text.fontSizeMax = size;
+                    float minSize = Mathf.Max(Mathf.Min(text.fontSizeMin, size * 0.6f), floor);
+                    if (!Mathf.Approximately(text.fontSizeMin, minSize)) text.fontSizeMin = minSize;
+                }
+                else
+                {
+                    if (!Mathf.Approximately(text.fontSize, size)) text.fontSize = size;
+                }
+                return;
+            }
+
+            // Size owned by the caller: only the readability floor applies.
             if (text.enableAutoSizing)
             {
-                if (!Mathf.Approximately(text.fontSizeMax, size)) text.fontSizeMax = size;
-                float minSize = Mathf.Min(text.fontSizeMin, size * 0.6f);
-                if (!Mathf.Approximately(text.fontSizeMin, minSize)) text.fontSizeMin = minSize;
+                if (text.fontSizeMax < floor) text.fontSizeMax = floor;
+                if (text.fontSizeMin < floor) text.fontSizeMin = floor;
             }
-            else
+            else if (text.fontSize < floor)
             {
-                if (!Mathf.Approximately(text.fontSize, size)) text.fontSize = size;
+                text.fontSize = floor;
             }
+        }
+
+        /// <summary>
+        /// UI text outside a world-space canvas: the readability floor (<see cref="UiTheme.minTextSize"/>) is in canvas
+        /// reference units and means nothing in world units. Prefab assets without a canvas count as screen UI.
+        /// </summary>
+        private static bool IsScreenText(TMP_Text text)
+        {
+            if (!(text is TextMeshProUGUI)) return false;
+            Canvas canvas = text.GetComponentInParent<Canvas>(true);
+            return canvas == null || canvas.rootCanvas.renderMode != RenderMode.WorldSpace;
         }
     }
 }

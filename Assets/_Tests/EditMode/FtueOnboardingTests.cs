@@ -160,14 +160,17 @@ namespace ProjectB.Tests.EditMode
                 _ = loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT);
             }
 
-            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            bool allFound = true; // asserted after the measured loop: NUnit constraints allocate
+            GcAllocs.Begin();
             for (int i = 0; i < 200; i++)
             {
                 string val = loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT);
-                Assert.IsNotNull(val);
+                allFound &= val != null;
             }
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
-            Assert.AreEqual(0, allocated, "LocalizationService.Get must not allocate on cached lookup");
+            int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.IsTrue(allFound);
+            Assert.AreEqual(0, allocated, $"LocalizationService.Get must not allocate on cached lookup (allocated {allocated} times)");
         }
 
         [Test]
@@ -487,7 +490,15 @@ namespace ProjectB.Tests.EditMode
             constBackGo.transform.SetParent(menuGo.transform, false);
             var constBack = constBackGo.GetComponent<Button>();
 
+            // Settings popup: only its panel matters for the hub (IsPopupOpen).
+            var settingsGo = Track(new GameObject("Settings", typeof(RectTransform), typeof(SettingsPopupUI)));
+            var settingsPanel = new GameObject("PopupPanel", typeof(RectTransform));
+            settingsPanel.transform.SetParent(settingsGo.transform, false);
+            settingsPanel.SetActive(false);
+            SetPrivate(settingsGo.GetComponent<SettingsPopupUI>(), "popupPanel", settingsPanel);
+
             var menu = menuGo.GetComponent<MainMenuUI>();
+            SetPrivate(menu, "settingsPopupUI", settingsGo.GetComponent<SettingsPopupUI>());
             SetPrivate(menu, "constellationButton", constBtn);
             SetPrivate(menu, "constellationShardBadge", constBadge);
             SetPrivate(menu, "playButton", playBtn);
@@ -520,6 +531,15 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(hintRoot.activeSelf);
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT), hintTxt.text);
             Assert.AreEqual(1, talents.GetAffordableCount());
+
+            // The bubble never sits on top of an open popup (21.4 note at 907×510) and comes back when it closes.
+            settingsPanel.SetActive(true);
+            menu.RefreshFtueGuide();
+            Assert.IsFalse(hintRoot.activeSelf, "FTUE bubble hides under the open Settings popup");
+            Assert.IsFalse(glow.activeSelf);
+            settingsPanel.SetActive(false);
+            menu.RefreshFtueGuide();
+            Assert.IsTrue(hintRoot.activeSelf, "FTUE bubble returns when Settings closes");
 
             // Step 2: inside the map the step is "buy the cheapest star".
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("ConstellationTreeUI reference is missing"));

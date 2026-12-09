@@ -1,0 +1,467 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using System.Text;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using ProjectB.Abilities;
+using ProjectB.Arena;
+using ProjectB.Core;
+using ProjectB.Core.BalanceBot;
+using ProjectB.Data;
+using ProjectB.Elements;
+using ProjectB.Enemies;
+using ProjectB.LevelUp;
+using ProjectB.Meta;
+using ProjectB.Player;
+using ProjectB.UI;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using VContainer;
+using Object = UnityEngine.Object;
+
+namespace ProjectB.Tests.PlayMode
+{
+    /// <summary>
+    /// Plan 21.12 acceptance frames: every menu and run screen at the CrazyGames iframe sizes (DPR 1) and in portrait,
+    /// with a log of every screen-space text and its size in physical pixels. The QA bar is 10 px at 800×450.
+    /// Explicit: switches the Game view size and writes PNGs to <c>Screenshots/Sprint21/21_12/&lt;label&gt;/</c> and logs to
+    /// <c>Logs/UiReadability/&lt;label&gt;/</c>; the label comes from the EditorPrefs key <see cref="LabelPref"/> ("before" /
+    /// "after"). Plays on an isolated in-memory save (<see cref="BalanceBotSaveIsolationScope"/>).
+    /// </summary>
+    public class UiReadabilityFramesTests
+    {
+        public const string LabelPref = "ProjectB.UiReadabilityLabel";
+        /// <summary>Optional language code for the pass ("ru", "uk"); empty = keep the current one.</summary>
+        public const string LanguagePref = "ProjectB.UiReadabilityLanguage";
+        /// <summary>Optional comma list of sizes ("800x450,907x510"); empty = every size.</summary>
+        public const string SizesPref = "ProjectB.UiReadabilitySizes";
+        private const float MinReadablePx = 10f;
+        private const string Abilities = "Assets/_ScriptableObjects/Abilities/";
+        private const string Cards = "Assets/_ScriptableObjects/Cards/";
+        private const int Seed = 1900;
+
+        private static readonly Vector2Int[] Sizes =
+        {
+            new Vector2Int(800, 450), new Vector2Int(907, 510), new Vector2Int(1216, 684), new Vector2Int(1280, 720),
+            new Vector2Int(1920, 1080), new Vector2Int(1080, 1920)
+        };
+
+        private static string outputDirectory;
+        private static string logDirectory;
+        /// <summary>Texts below <see cref="MinReadablePx"/> per size: hierarchy path (clone numbers dropped) → line.</summary>
+        private static SortedDictionary<string, string> smallTexts;
+
+        // Six sizes × two scenes take about four minutes; the default 180 s timeout stops it in portrait.
+        [UnityTest, Explicit("Switches the Game view size and writes screenshots; run by hand"), Timeout(600000)]
+        public IEnumerator CaptureAllScreens()
+        {
+            string label = EditorPrefs.GetString(LabelPref, "current");
+            outputDirectory = Path.Combine("Screenshots", "Sprint21", "21_12", label);
+            logDirectory = Path.Combine("Logs", "UiReadability", label);
+            Directory.CreateDirectory(outputDirectory);
+            Directory.CreateDirectory(logDirectory);
+
+            if (!RootServices.TryResolve<SaveManager>(out var save))
+            {
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+                Assert.That(RootServices.TryResolve(out save), Is.True);
+            }
+
+            using var saveIsolation = new BalanceBotSaveIsolationScope(save);
+            RootServices.TryResolve<LocalizationService>(out var localization);
+            SystemLanguage previousLanguage = localization != null ? localization.CurrentLanguage : SystemLanguage.English;
+            string languageCode = EditorPrefs.GetString(LanguagePref, "");
+            if (localization != null && LocalizationService.TryParseLanguageCode(languageCode, out SystemLanguage language))
+                localization.SetLanguage(language, persist: false);
+            RootServices.TryResolve<AudioManager>(out var audio);
+            audio?.SetRequiresUserGestureForTesting(true);
+            var randomState = UnityEngine.Random.state;
+            var summary = new StringBuilder();
+            try
+            {
+                string sizeFilter = EditorPrefs.GetString(SizesPref, "");
+                foreach (Vector2Int size in Sizes)
+                {
+                    if (sizeFilter.Length > 0 && !sizeFilter.Contains($"{size.x}x{size.y}")) continue;
+                    Assert.That(SelectGameViewSize(size.x, size.y), Is.True, $"Game view {size.x}x{size.y}");
+                    yield return WaitFrames(8);
+                    string suffix = $"{size.x}x{size.y}";
+                    smallTexts = new SortedDictionary<string, string>(StringComparer.Ordinal);
+
+                    yield return CaptureMenuFtue(save, suffix);
+                    yield return CaptureMenu(save, suffix);
+                    yield return CaptureRun(save, suffix);
+
+                    summary.AppendLine($"## {suffix}: {smallTexts.Count} texts below {MinReadablePx:0} px");
+                    foreach (string line in smallTexts.Values) summary.AppendLine("  " + line);
+                    summary.AppendLine();
+                }
+            }
+            finally
+            {
+                ArenaGenerator.SetNextRunSeedOverride(null);
+                localization?.SetLanguage(previousLanguage, persist: false);
+                audio?.SetRequiresUserGestureForTesting(false);
+                UnityEngine.Random.state = randomState;
+                SelectGameViewSize(1080, 1920);
+            }
+
+            File.WriteAllText(Path.Combine(logDirectory, "summary.txt"), summary.ToString());
+            Debug.Log("[UiReadability] " + Path.Combine(logDirectory, "summary.txt") + "\n" + summary);
+        }
+
+        // ------------------------------------------------------------------ saves
+
+        private static BalanceBotMetaProfile Profile(BalanceBotMetaTier tier)
+        {
+            var profile = ScriptableObject.CreateInstance<BalanceBotMetaProfile>();
+            profile.tier = tier;
+            profile.profileId = tier.ToString();
+            return profile;
+        }
+
+        private static void PrepareSave(SaveManager save, BalanceBotMetaTier tier, bool menuFtuePending)
+        {
+            BalanceBotMetaProfile profile = Profile(tier);
+            SaveData data = profile.BuildSaveData("knight");
+            Object.Destroy(profile);
+            if (menuFtuePending)
+            {
+                // Right after the first death: the hub points at the Constellation with "Upgrade your hero!".
+                data.totalRuns = 1;
+                data.ftueMenuFlowCompleted = false;
+                data.ftueStarterCoinsGranted = false;
+            }
+            else
+            {
+                data.coins = 4321;
+                data.bossShards = 37;
+            }
+            save.ReplaceDataInMemory(data, saveToActiveStorage: true);
+            save.SetTalentLevel("loot_start_level", 0, saveImmediately: false);
+            // Keeps achievement popups out of the frames.
+            foreach (AchievementData achievement in Resources.LoadAll<AchievementData>("Achievements"))
+                if (!string.IsNullOrEmpty(achievement.id) && !save.Data.completedAchievements.Contains(achievement.id))
+                    save.Data.completedAchievements.Add(achievement.id);
+        }
+
+        // ------------------------------------------------------------------ menu
+
+        private static IEnumerator LoadMenu(Action<MainMenuUI> found)
+        {
+            if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            MainMenuUI menu = null;
+            for (int frame = 0; frame < 240 && menu == null; frame++)
+            {
+                menu = Object.FindAnyObjectByType<MainMenuUI>();
+                yield return null;
+            }
+            Assert.That(menu, Is.Not.Null, "MainMenuUI");
+            yield return WaitRealtime(2.0f);
+            found(menu);
+        }
+
+        private static IEnumerator CaptureMenuFtue(SaveManager save, string suffix)
+        {
+            PrepareSave(save, BalanceBotMetaTier.Fresh, menuFtuePending: true);
+            MainMenuUI menu = null;
+            yield return LoadMenu(m => menu = m);
+            yield return Capture($"menu_ftue_hub_{suffix}.png");
+
+            var settings = MenuSettings(menu);
+            menu.OnSettingsClicked();
+            yield return WaitRealtime(0.6f);
+            Assert.That(settings.IsOpen, Is.True, "Settings");
+            yield return Capture($"menu_ftue_settings_{suffix}.png");
+            settings.Hide();
+            yield return null;
+        }
+
+        private static IEnumerator CaptureMenu(SaveManager save, string suffix)
+        {
+            PrepareSave(save, BalanceBotMetaTier.Mid, menuFtuePending: false);
+            MainMenuUI menu = null;
+            yield return LoadMenu(m => menu = m);
+            yield return Capture($"menu_hub_{suffix}.png");
+
+            var settings = MenuSettings(menu);
+            menu.OnSettingsClicked();
+            yield return WaitRealtime(0.6f);
+            Assert.That(settings.IsOpen, Is.True, "Settings");
+            yield return Capture($"menu_settings_{suffix}.png");
+            settings.Hide();
+            yield return null;
+
+            var daily = Object.FindAnyObjectByType<DailyBonusScreenUI>(FindObjectsInactive.Include);
+            menu.OnBonusClicked();
+            yield return WaitRealtime(0.6f);
+            yield return Capture($"menu_daily_{suffix}.png");
+            daily.Hide();
+            yield return null;
+
+            var tree = Object.FindAnyObjectByType<ConstellationTreeUI>(FindObjectsInactive.Include);
+            menu.OnConstellationClicked();
+            yield return WaitRealtime(1.2f);
+            Assert.That(tree.IsOpen, Is.True, "Constellation");
+            yield return Capture($"constellation_{suffix}.png");
+            tree.FocusNode("def_armor");
+            yield return WaitRealtime(1.0f);
+            yield return Capture($"constellation_detail_{suffix}.png");
+            tree.CloseDetail();
+            tree.ShowBonuses();
+            yield return WaitRealtime(0.6f);
+            yield return Capture($"constellation_bonuses_{suffix}.png");
+            tree.HideBonuses();
+            yield return null;
+
+            var abilities = Object.FindAnyObjectByType<AbilitiesScreenUI>(FindObjectsInactive.Include);
+            menu.OnAbilitiesClicked();
+            yield return WaitRealtime(1.0f);
+            yield return Capture($"menu_abilities_{suffix}.png");
+            abilities.OpenReactionCodex();
+            yield return WaitRealtime(0.5f);
+            yield return Capture($"menu_codex_{suffix}.png");
+            abilities.TryCloseReactionCodex();
+            yield return null;
+
+            menu.OnAchievementsClicked();
+            yield return WaitRealtime(1.0f);
+            yield return Capture($"menu_achievements_{suffix}.png");
+            menu.OnPlayClicked();
+            yield return WaitRealtime(0.5f);
+        }
+
+        // ------------------------------------------------------------------ run
+
+        private static IEnumerator CaptureRun(SaveManager save, string suffix)
+        {
+            PrepareSave(save, BalanceBotMetaTier.Full, menuFtuePending: false);
+            UnityEngine.Random.InitState(Seed);
+            ArenaGenerator.SetNextRunSeedOverride(Seed);
+            if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+            yield return SceneManager.LoadSceneAsync("Gameplay");
+            var game = Object.FindAnyObjectByType<GameManager>();
+            for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+            Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            var stats = scope.Container.Resolve<RunStatistics>();
+            var hero = Object.FindAnyObjectByType<HeroHealth>();
+            hero.SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            var fireball = Load<AbilityData>(Abilities + "FireballData.asset");
+            foreach (string asset in new[] { "FireballData", "ChainLightningData", "RainCloudData", "IceAuraData", "IronSkinData" })
+            {
+                AbilityData data = Load<AbilityData>(Abilities + asset + ".asset");
+                if (heroAbilities.GetActiveAbilityById(data.id) == null) heroAbilities.AddAbility(data);
+            }
+            // A few seconds of a live fight: wave track, combo, coins and kills on the HUD.
+            yield return WaitRealtime(6f);
+            yield return Capture($"run_hud_{suffix}.png");
+
+            // Achievement strip (compact in landscape): shown through the popup's own queue.
+            var achievementPopup = Object.FindAnyObjectByType<AchievementPopupUI>();
+            AchievementData shown = null;
+            foreach (AchievementData achievement in Resources.LoadAll<AchievementData>("Achievements"))
+                if (achievement.id == "reach_wave_10") shown = achievement;
+            if (achievementPopup != null && shown != null)
+            {
+                typeof(AchievementPopupUI).GetMethod("EnqueuePopup", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .Invoke(achievementPopup, new object[] { shown });
+                yield return WaitRealtime(0.8f);
+                yield return Capture($"run_achievement_{suffix}.png");
+                yield return WaitRealtime(3.2f);
+            }
+
+            var cardUI = Object.FindAnyObjectByType<CardSelectionUI>(FindObjectsInactive.Include);
+            Assert.That(game.PauseForLevelUp(), Is.True);
+            cardUI.ShowCards(new List<CardData>
+            {
+                Load<CardData>(Cards + "TarFlaskCard.asset"),
+                Load<CardData>(Cards + "GlacialShatterCard.asset"),
+                Load<CardData>(Cards + "FireballMod_Damage.asset"),
+            }, _ => { });
+            yield return WaitRealtime(1.0f);
+            yield return Capture($"run_levelup_{suffix}.png");
+            cardUI.Hide();
+            game.ResumeFromLevelUp();
+            yield return WaitRealtime(0.3f);
+
+            var pause = Object.FindAnyObjectByType<PauseMenuUI>(FindObjectsInactive.Include);
+            pause.OnPauseClicked();
+            yield return WaitRealtime(0.6f);
+            Assert.That(pause.IsPanelOpen, Is.True);
+            yield return Capture($"run_pause_{suffix}.png");
+
+            pause.OnSettingsClicked();
+            yield return WaitRealtime(0.5f);
+            yield return Capture($"run_pause_settings_{suffix}.png");
+            var settings = Object.FindAnyObjectByType<SettingsPopupUI>(FindObjectsInactive.Include);
+            if (settings != null && settings.IsOpen) settings.Hide();
+            yield return WaitRealtime(0.2f);
+
+            pause.OnReactionsClicked();
+            yield return WaitRealtime(0.4f);
+            yield return Capture($"run_codex_{suffix}.png");
+            pause.HandlePauseOrBackInput();
+            yield return WaitRealtime(0.2f);
+
+            MethodInfo showCard = typeof(PauseMenuUI).GetMethod("ShowAbilityCard", BindingFlags.Instance | BindingFlags.NonPublic,
+                null, new[] { typeof(AbilityData), typeof(UnityEngine.UI.Selectable) }, null);
+            Assert.That(showCard, Is.Not.Null, "PauseMenuUI.ShowAbilityCard");
+            showCard.Invoke(pause, new object[] { fireball, null });
+            yield return WaitRealtime(0.5f);
+            yield return Capture($"run_popup_{suffix}.png");
+            var popup = Object.FindAnyObjectByType<AbilityCardPopup>();
+            if (popup != null) popup.Hide();
+            yield return WaitRealtime(0.2f);
+
+            pause.OnQuitToMenuClicked();
+            yield return WaitRealtime(0.4f);
+            yield return Capture($"run_quit_confirm_{suffix}.png");
+            pause.OnCancelQuitClicked();
+            yield return WaitRealtime(0.2f);
+            pause.OnResumeClicked();
+            yield return WaitRealtime(0.4f);
+
+            stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Explosion), 48200);
+            stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Wildfire), 31400);
+            stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.ThermalShock), 22800);
+            stats.RecordDamage(StatusDamageIds.Burning, 15200);
+            for (int i = 0; i < 12; i++) stats.AddReaction(ReactionId.Explosion);
+            hero.SetGodMode(false);
+            hero.DebugKill("frames");
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while (!game.IsGameOverPresented && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(game.IsGameOverPresented, Is.True, "Game Over panel");
+            yield return WaitRealtime(3.5f);
+            yield return Capture($"run_gameover_{suffix}.png");
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        /// <summary>The attract-mode fight behind the menu brings its own pause settings, so the menu's one goes by field.</summary>
+        private static SettingsPopupUI MenuSettings(MainMenuUI menu)
+        {
+            FieldInfo field = typeof(MainMenuUI).GetField("settingsPopupUI", BindingFlags.Instance | BindingFlags.NonPublic);
+            var settings = field?.GetValue(menu) as SettingsPopupUI;
+            Assert.That(settings, Is.Not.Null, "MainMenuUI.settingsPopupUI");
+            return settings;
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.That(asset, Is.Not.Null, path);
+            return asset;
+        }
+
+        /// <summary>The Editor assembly is not referenced by play mode tests, so the Game view helper goes by name.</summary>
+        private static bool SelectGameViewSize(int width, int height)
+        {
+            Type presets = Type.GetType("ProjectB.EditorScripts.GameViewPresets, ProjectB.Editor");
+            MethodInfo select = presets?.GetMethod("SelectSize", BindingFlags.Public | BindingFlags.Static);
+            return select != null && (bool)select.Invoke(null, new object[] { width, height });
+        }
+
+        private static IEnumerator WaitFrames(int frames)
+        {
+            for (int i = 0; i < frames; i++) yield return null;
+        }
+
+        private static IEnumerator WaitRealtime(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end) yield return null;
+        }
+
+        private static IEnumerator Capture(string fileName)
+        {
+            yield return new WaitForEndOfFrame();
+            Texture2D texture = ScreenCapture.CaptureScreenshotAsTexture();
+            File.WriteAllBytes(Path.Combine(outputDirectory, fileName), texture.EncodeToPNG());
+            Object.Destroy(texture);
+            LogTexts(fileName);
+        }
+
+        private static readonly Regex SizeTag = new Regex(@"<size=(\d+)%>", RegexOptions.CultureInvariant);
+        private static readonly Regex Tags = new Regex("<[^>]+>", RegexOptions.CultureInvariant);
+        private static readonly Regex CloneIndex = new Regex(@"\(Clone\)|_\d+\b|\(\d+\)", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Every visible screen-space text of the frame in physical pixels (font size × canvas scale; a &lt;size=N%&gt;
+        /// part counts at its own size), smallest first, in <c>&lt;frame&gt;.txt</c>. Texts below the bar also go to the
+        /// size summary, one line per element (clones folded).
+        /// </summary>
+        private static void LogTexts(string frame)
+        {
+            var sizes = new List<(float px, string line, string key)>();
+            foreach (TMP_Text text in Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None))
+            {
+                if (!text.isActiveAndEnabled || string.IsNullOrWhiteSpace(text.text) || text.canvas == null) continue;
+                Canvas root = text.canvas.rootCanvas;
+                if (root.renderMode == RenderMode.WorldSpace || text.canvasRenderer.cull) continue;
+                if (text.color.a * text.canvasRenderer.GetInheritedAlpha() < 0.05f) continue;
+                if (!IsOnScreen(text.rectTransform)) continue;
+                float factor = 1f;
+                foreach (Match m in SizeTag.Matches(text.text)) factor = Mathf.Min(factor, int.Parse(m.Groups[1].Value) / 100f);
+                // Parent scale counts too: the Constellation map zoom and pop-in animations shrink the glyphs.
+                float rootScale = Mathf.Abs(root.transform.lossyScale.y);
+                float localScale = rootScale > 1e-5f ? Mathf.Abs(text.transform.lossyScale.y) / rootScale : 1f;
+                float px = text.fontSize * root.scaleFactor * localScale * factor;
+                string sample = Tags.Replace(text.text, "").Replace('\n', ' ');
+                if (sample.Length > 40) sample = sample.Substring(0, 40);
+                string path = HierarchyPath(text.transform);
+                sizes.Add((px, $"{px:0.0}px size {text.fontSize * factor:0.#} ×{root.scaleFactor * localScale:0.###} {path} '{sample}'",
+                    CloneIndex.Replace(path, "")));
+            }
+            sizes.Sort((a, b) => a.px.CompareTo(b.px));
+
+            var all = new StringBuilder();
+            foreach (var entry in sizes)
+            {
+                all.AppendLine(entry.line);
+                if (entry.px < MinReadablePx - 0.05f && !smallTexts.ContainsKey(entry.key))
+                    smallTexts[entry.key] = $"{entry.line}  [{frame}]";
+            }
+            File.WriteAllText(Path.Combine(logDirectory, Path.ChangeExtension(frame, ".txt")), all.ToString());
+        }
+
+        private static readonly Vector3[] Corners = new Vector3[4];
+
+        /// <summary>Texts scrolled out of a viewport or parked off screen are not part of the frame.</summary>
+        private static bool IsOnScreen(RectTransform rect)
+        {
+            rect.GetWorldCorners(Corners);
+            Canvas canvas = rect.GetComponentInParent<Canvas>()?.rootCanvas;
+            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
+            Vector2 min = RectTransformUtility.WorldToScreenPoint(cam, Corners[0]);
+            Vector2 max = RectTransformUtility.WorldToScreenPoint(cam, Corners[2]);
+            if (max.x < 0f || max.y < 0f || min.x > Screen.width || min.y > Screen.height) return false;
+            var mask = rect.GetComponentInParent<UnityEngine.UI.RectMask2D>();
+            if (mask == null) return true;
+            mask.rectTransform.GetWorldCorners(Corners);
+            Vector2 maskMin = RectTransformUtility.WorldToScreenPoint(cam, Corners[0]);
+            Vector2 maskMax = RectTransformUtility.WorldToScreenPoint(cam, Corners[2]);
+            return max.x > maskMin.x && max.y > maskMin.y && min.x < maskMax.x && min.y < maskMax.y;
+        }
+
+        private static string HierarchyPath(Transform t)
+        {
+            string path = t.name;
+            for (Transform p = t.parent; p != null && p.parent != null; p = p.parent) path = p.name + "/" + path;
+            return path;
+        }
+    }
+}
+#endif

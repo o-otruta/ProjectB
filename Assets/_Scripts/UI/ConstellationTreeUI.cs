@@ -49,6 +49,8 @@ namespace ProjectB.UI
         /// <summary>Vertical offset that centres an icon on the visible top face of a star of the given height.</summary>
         public static float FaceLift(bool keyShaped, float height) => height * (keyShaped ? SQUIRCLE_FACE_LIFT : CIRCLE_FACE_LIFT);
         private const float LINE_THICKNESS = 6f;
+        /// <summary>Clear space between the star's text and the faded edge of its plate.</summary>
+        private const float LABEL_PLATE_MARGIN = 4f;
         private const int STAR_COUNT = 160;
         /// <summary>Faint sky dot that marks a hidden star.</summary>
         private const float HIDDEN_DOT_SIZE = 12f;
@@ -132,6 +134,8 @@ namespace ProjectB.UI
             public Image icon;
             public TextMeshProUGUI badge;
             public TextMeshProUGUI label;
+            /// <summary>Soft plate in the map colour under the badge and name: links pass behind the text, not through it.</summary>
+            public Image labelPlate;
             public Image dot;
             /// <summary>Glimpsed-star group (halo + bloom + core), toggled as a whole and scaled by the twinkle.</summary>
             public RectTransform fogStar;
@@ -514,6 +518,14 @@ namespace ProjectB.UI
 
             var view = new NodeView { data = node, rect = rt };
 
+            if (theme.softPlateSprite != null)
+            {
+                view.labelPlate = CreateImage("LabelPlate", rt, 0f, theme.softPlateSprite, false);
+                view.labelPlate.type = Image.Type.Sliced;
+                view.labelPlate.color = MapBackgroundColor(theme);
+                view.labelPlate.enabled = false;
+            }
+
             view.dot = CreateImage("HiddenDot", rt, HIDDEN_DOT_SIZE, haloSprite != null ? haloSprite : nodeSprite, false);
             view.dot.color = UiTheme.WithAlpha(theme.textPrimary, HIDDEN_DOT_ALPHA);
             view.dot.enabled = false;
@@ -560,6 +572,41 @@ namespace ProjectB.UI
             view.button = button;
 
             nodeViews[node.id] = view;
+        }
+
+        /// <summary>Colour of the map viewport behind the stars, so label plates blend into it.</summary>
+        private Color MapBackgroundColor(UiTheme theme)
+        {
+            Graphic viewport = content != null && content.parent != null ? content.parent.GetComponent<Graphic>() : null;
+            Color color = viewport != null ? viewport.color : theme.background;
+            color.a = 1f;
+            return color;
+        }
+
+        /// <summary>
+        /// Fits the plate around the badge and the (wrapped) name below the star. The plate's fade
+        /// (<see cref="UiTheme.softPlateSprite"/>) starts past the text, so links stop short of the glyphs.
+        /// </summary>
+        private static void FitLabelPlate(NodeView view)
+        {
+            if (view.labelPlate == null) return;
+            RectTransform labelRect = view.label.rectTransform;
+            Vector2 labelSize = view.label.GetPreferredValues(view.label.text, labelRect.sizeDelta.x, 0f);
+            float width = Mathf.Min(labelSize.x, labelRect.sizeDelta.x);
+            float top = labelRect.anchoredPosition.y;
+            if (view.badge != null)
+            {
+                RectTransform badgeRect = view.badge.rectTransform;
+                width = Mathf.Max(width, Mathf.Min(view.badge.GetPreferredValues(view.badge.text).x, badgeRect.sizeDelta.x));
+                top = badgeRect.anchoredPosition.y + view.badge.fontSize * 0.5f;
+            }
+            float bottom = labelRect.anchoredPosition.y - labelSize.y;
+            Sprite sprite = view.labelPlate.sprite;
+            float fade = sprite != null ? sprite.border.x : 0f;
+            float pad = fade + LABEL_PLATE_MARGIN;
+            RectTransform plate = view.labelPlate.rectTransform;
+            plate.anchoredPosition = new Vector2(0f, (top + bottom) * 0.5f);
+            plate.sizeDelta = new Vector2(width + pad * 2f, top - bottom + pad * 2f);
         }
 
         private static Image CreateImage(string name, RectTransform parent, float size, Sprite sprite, bool raycast)
@@ -676,6 +723,7 @@ namespace ProjectB.UI
             view.glow.enabled = revealed;
             view.label.enabled = revealed;
             if (view.badge != null) view.badge.enabled = revealed;
+            if (view.labelPlate != null) view.labelPlate.enabled = revealed;
             // Only revealed stars take clicks: the ring is the star's only raycast target and is off otherwise.
             if (view.button != null) view.button.interactable = revealed;
             if (!revealed)
@@ -708,6 +756,7 @@ namespace ProjectB.UI
                 view.icon.color = ColoredIcons ? theme.white : theme.textDark;
                 view.glow.color = UiTheme.WithAlpha(theme.white, 0.35f);
                 view.label.color = theme.textPrimary;
+                FitLabelPlate(view);
                 return;
             }
 
@@ -771,6 +820,7 @@ namespace ProjectB.UI
             }
 
             view.label.color = locked ? theme.textDisabled : theme.textPrimary;
+            FitLabelPlate(view);
         }
 
         private string BuildShardBadge(int cost)

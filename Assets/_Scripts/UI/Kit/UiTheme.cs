@@ -224,7 +224,14 @@ namespace ProjectB.UI
         public float captionSize = 24f;
         public float numberSize = 40f;
         public float buttonSize = 40f;
-        public float microSize = 20f;
+        public float microSize = 24f;
+        /// <summary>
+        /// Smallest screen text in reference units. The landscape canvas is 1920×1080 matched by the short side, so the
+        /// 800×450 CrazyGames iframe draws it at ×0.417: 24 units = 10 physical px, the portal's QA bar at DPR 1.
+        /// <see cref="ThemedText"/> never renders below it; code-built texts use <see cref="ReadableSize"/>.
+        /// </summary>
+        [Tooltip("Smallest screen text (reference units). 24 = 10 px in the 800×450 iframe.")]
+        public float minTextSize = 24f;
 
         [Header("Spacing & shape")]
         public float gridUnit = 8f;
@@ -264,6 +271,8 @@ namespace ProjectB.UI
         public Sprite pipSprite;
         [Tooltip("Speech-bubble tail (points down) for onboarding hint bubbles.")]
         public Sprite pointerSprite;
+        [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
+        public Sprite softPlateSprite;
         public Material surfaceMaterial;
         public Material buttonMaterial;
         [Tooltip("ProjectB/UI/Channel: UI/Default plus per-frame fill and tint values (UiChannelImage) for HUD images that animate every frame (cooldowns, the ultimate charge ring, Overdrive glows), shared with their neighbours so they still batch. A running cooldown or a pulse never re-batches the HUD canvas.")]
@@ -474,6 +483,9 @@ namespace ProjectB.UI
                 default: return bodySize;
             }
         }
+
+        /// <summary><paramref name="size"/> raised to <see cref="minTextSize"/> (screen-space texts only).</summary>
+        public float ReadableSize(float size) => Mathf.Max(size, minTextSize);
 
         public TMP_FontAsset GetFont(UiTextStyle style)
         {

@@ -277,10 +277,11 @@ namespace ProjectB.EditorScripts.UiKit
             if (bandText != null)
             {
                 bandText.alignment = TextAlignmentOptions.MidlineLeft;
+                // One line while it fits at the text floor; CardUI wraps it to a second line otherwise (21.12).
                 bandText.textWrappingMode = TextWrappingModes.NoWrap;
                 bandText.overflowMode = TextOverflowModes.Ellipsis;
                 bandText.enableAutoSizing = true;
-                bandText.fontSizeMin = 13f;
+                bandText.fontSizeMin = Theme.minTextSize;
                 bandText.fontSizeMax = Theme.captionSize * 1.25f;
                 GetOrAdd<ThemedText>(bandText.gameObject).Configure(UiTextStyle.Caption, 1.25f, true, true);
                 Presets(Rt(bandText), Inset(28f, 246f, 0f, 4f), Inset(18f, 192f, 0f, 4f));
@@ -300,7 +301,7 @@ namespace ProjectB.EditorScripts.UiKit
                     badgeText.alignment = TextAlignmentOptions.MidlineRight;
                     badgeText.textWrappingMode = TextWrappingModes.NoWrap;
                     badgeText.enableAutoSizing = true;
-                    badgeText.fontSizeMin = 15f;
+                    badgeText.fontSizeMin = Theme.minTextSize;
                     badgeText.fontSizeMax = Theme.captionSize * 1.25f;
                     GetOrAdd<ThemedText>(badgeText.gameObject).Configure(UiTextStyle.Caption, 1.25f, true, true);
                     Stretch(Rt(badgeText), 0f, 2f, 0f, 0f);
@@ -502,7 +503,7 @@ namespace ProjectB.EditorScripts.UiKit
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             text.enableAutoSizing = true;
-            text.fontSizeMin = 16f;
+            text.fontSizeMin = Theme.minTextSize;
             text.fontSizeMax = 26f;
             tag.gameObject.AddComponent<PulseUI>().EditorSetup(0.07f, 4.2f);
             tag.gameObject.SetActive(false);
@@ -554,7 +555,8 @@ namespace ProjectB.EditorScripts.UiKit
             RectTransform passives = SlotGroup(slotsRow.transform, "Passives");
 
             var ui = bar.gameObject.AddComponent<LevelUpBuildBarUI>();
-            ui.EditorSetup(AssetDatabase.LoadAssetAtPath<AbilityHudSlotUI>(HUD_SLOT_PREFAB), actives, passives, BUILD_SLOT_SIZE);
+            ui.EditorSetup(AssetDatabase.LoadAssetAtPath<AbilityHudSlotUI>(HUD_SLOT_PREFAB), actives, passives, BUILD_SLOT_SIZE,
+                label.gameObject);
             return ui;
         }
 

@@ -18,7 +18,9 @@ namespace ProjectB.UI
 {
     public class GameOverUI : MonoBehaviour
     {
-        private const float BREAKDOWN_ROW_HEIGHT = 80f;
+        /// <summary>Two text lines at the readability floor (name + share, damage + DPS) above the share bar (plan 21.12).</summary>
+        private const float BREAKDOWN_ROW_HEIGHT = 104f;
+        private const float BREAKDOWN_SHARE_WIDTH = 76f;
         private const float BREAKDOWN_ROW_SPACING = 6f;
         private const float REACTION_SUMMARY_HEIGHT = 50f;
 
@@ -910,7 +912,7 @@ namespace ProjectB.UI
                 var initTmp = initGo.GetComponent<TextMeshProUGUI>();
                 if (sharedFont != null) initTmp.font = sharedFont;
                 initTmp.text = AbilityHudSlotUI.GetInitials(displayName);
-                initTmp.fontSize = 18f;
+                initTmp.fontSize = theme.minTextSize;
                 initTmp.fontStyle = FontStyles.Bold;
                 initTmp.alignment = TextAlignmentOptions.Center;
                 initTmp.color = barColor;
@@ -926,56 +928,74 @@ namespace ProjectB.UI
             contentRt.offsetMin = new Vector2(66f, 29f);
             contentRt.offsetMax = new Vector2(-16f, -9f);
 
-            // Top Left: Name
+            float textSize = theme.minTextSize;
+
+            // Line 1: name (left) and share of the run's damage (right).
             var nameGo = new GameObject("Name", typeof(RectTransform), typeof(TextMeshProUGUI));
             nameGo.transform.SetParent(contentGo.transform, false);
             var nameRt = (RectTransform)nameGo.transform;
-            nameRt.anchorMin = new Vector2(0f, 0.40f);
-            nameRt.anchorMax = new Vector2(0.56f, 1f);
+            // Text boxes are a full line tall and may overlap: TMP drops a line that does not fit its box (Ellipsis).
+            nameRt.anchorMin = new Vector2(0f, 0.52f);
+            nameRt.anchorMax = new Vector2(1f, 1f);
             nameRt.offsetMin = Vector2.zero;
-            nameRt.offsetMax = Vector2.zero;
+            nameRt.offsetMax = new Vector2(-BREAKDOWN_SHARE_WIDTH, 0f);
             var nameTmp = nameGo.GetComponent<TextMeshProUGUI>();
             if (sharedFont != null) nameTmp.font = sharedFont;
             nameTmp.text = displayName;
-            nameTmp.fontSize = 20f;
+            nameTmp.fontSize = textSize;
             nameTmp.fontStyle = FontStyles.Bold;
             nameTmp.alignment = TextAlignmentOptions.MidlineLeft;
             nameTmp.color = theme.textPrimary;
-            nameTmp.enableAutoSizing = true;
-            nameTmp.fontSizeMin = 14f;
-            nameTmp.fontSizeMax = 20f;
+            nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            nameTmp.overflowMode = TextOverflowModes.Ellipsis;
             nameTmp.raycastTarget = false;
 
-            // Top Right: Damage, DPS, Share%
+            int pct = Mathf.RoundToInt(entry.Share * 100f);
+            var shareGo = new GameObject("Share", typeof(RectTransform), typeof(TextMeshProUGUI));
+            shareGo.transform.SetParent(contentGo.transform, false);
+            var shareRt = (RectTransform)shareGo.transform;
+            shareRt.anchorMin = new Vector2(1f, 0.52f);
+            shareRt.anchorMax = new Vector2(1f, 1f);
+            shareRt.pivot = new Vector2(1f, 0.5f);
+            shareRt.offsetMin = new Vector2(-BREAKDOWN_SHARE_WIDTH, 0f);
+            shareRt.offsetMax = Vector2.zero;
+            var shareTmp = shareGo.GetComponent<TextMeshProUGUI>();
+            if (sharedFont != null) shareTmp.font = sharedFont;
+            shareTmp.text = $"{pct}%";
+            shareTmp.fontSize = textSize;
+            shareTmp.fontStyle = FontStyles.Bold;
+            shareTmp.alignment = TextAlignmentOptions.MidlineRight;
+            shareTmp.color = theme.textPrimary;
+            shareTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            shareTmp.raycastTarget = false;
+
+            // Line 2: total damage and DPS.
             var statsGo = new GameObject("Stats", typeof(RectTransform), typeof(TextMeshProUGUI));
             statsGo.transform.SetParent(contentGo.transform, false);
             var statsRt = (RectTransform)statsGo.transform;
-            statsRt.anchorMin = new Vector2(0.56f, 0.40f);
-            statsRt.anchorMax = new Vector2(1f, 1f);
+            statsRt.anchorMin = new Vector2(0f, 0.14f);
+            statsRt.anchorMax = new Vector2(1f, 0.6f);
             statsRt.offsetMin = Vector2.zero;
             statsRt.offsetMax = Vector2.zero;
             var statsTmp = statsGo.GetComponent<TextMeshProUGUI>();
             if (sharedFont != null) statsTmp.font = sharedFont;
-            int pct = Mathf.RoundToInt(entry.Share * 100f);
             string dmgStr = RewardDisplayFormatter.FormatCompactNumber(entry.TotalDamage);
             string dpsStr = RewardDisplayFormatter.FormatCompactNumber(Mathf.RoundToInt(entry.Dps));
             string dpsUnit = Loc.Get("ui.unit.per_second", "/s");
-            statsTmp.text = $"{dmgStr}  •  {dpsStr}{dpsUnit}  ({pct}%)";
-            statsTmp.fontSize = 19f;
-            statsTmp.fontStyle = FontStyles.Bold;
-            statsTmp.alignment = TextAlignmentOptions.MidlineRight;
+            statsTmp.text = $"{dmgStr}  •  {dpsStr}{dpsUnit}";
+            statsTmp.fontSize = textSize;
+            statsTmp.alignment = TextAlignmentOptions.MidlineLeft;
             statsTmp.color = theme.textSecondary;
-            statsTmp.enableAutoSizing = true;
-            statsTmp.fontSizeMin = 13f;
-            statsTmp.fontSizeMax = 19f;
+            statsTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            statsTmp.overflowMode = TextOverflowModes.Ellipsis;
             statsTmp.raycastTarget = false;
 
             // Bottom Share Bar
             var barBgGo = new GameObject("BarBg", typeof(RectTransform), typeof(Image));
             barBgGo.transform.SetParent(contentGo.transform, false);
             var barBgRt = (RectTransform)barBgGo.transform;
-            barBgRt.anchorMin = new Vector2(0f, 0.04f);
-            barBgRt.anchorMax = new Vector2(1f, 0.32f);
+            barBgRt.anchorMin = new Vector2(0f, 0f);
+            barBgRt.anchorMax = new Vector2(1f, 0.12f);
             barBgRt.offsetMin = Vector2.zero;
             barBgRt.offsetMax = Vector2.zero;
             var barBgImg = barBgGo.GetComponent<Image>();
@@ -1108,13 +1128,12 @@ namespace ProjectB.UI
             tmp.text = string.IsNullOrEmpty(rewardStr)
                 ? $"<b>{achTitle}</b>"
                 : $"<b>{achTitle}</b>  <color=#{ColorUtility.ToHtmlStringRGB(theme.gold)}>({rewardStr})</color>";
-            tmp.fontSize = 22f;
+            tmp.fontSize = theme.minTextSize;
             tmp.alignment = TextAlignmentOptions.MidlineLeft;
             tmp.color = theme.textPrimary;
             if (theme.bodyFont != null) tmp.font = theme.bodyFont;
-            tmp.enableAutoSizing = true;
-            tmp.fontSizeMin = 15f;
-            tmp.fontSizeMax = 22f;
+            tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
             tmp.raycastTarget = false;
 
             return row;

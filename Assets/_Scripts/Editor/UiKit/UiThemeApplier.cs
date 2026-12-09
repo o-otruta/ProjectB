@@ -36,6 +36,9 @@ namespace ProjectB.EditorScripts.UiKit
             foreach (string path in ScenePaths)
             {
                 Scene scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Single);
+                // Opening a scene in Single mode can unload the theme asset; a destroyed reference compares equal to null
+                // and every ApplyTheme(theme) would silently skip. Load it again for each scene.
+                if (theme == null) theme = AssetDatabase.LoadAssetAtPath<UiTheme>(THEME_PATH);
                 ApplyToScene(scene, theme);
                 EditorSceneManager.SaveScene(scene);
                 scenes++;
@@ -79,6 +82,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.menuBgSprite = UiKitGenerator.LoadFrame("kit_menu_bg");
             theme.pipSprite = UiKitGenerator.LoadFrame("kit_pip");
             theme.pointerSprite = UiKitGenerator.LoadFrame("kit_pointer");
+            theme.softPlateSprite = UiKitGenerator.LoadFrame("kit_soft_plate");
             theme.surfaceMaterial = UiKitGenerator.EnsureSurfaceMaterial();
             theme.buttonMaterial = UiKitGenerator.EnsureButtonMaterial();
 
@@ -229,6 +233,7 @@ namespace ProjectB.EditorScripts.UiKit
             foreach (var t in root.GetComponentsInChildren<CurrencyLabel>(true)) { t.ApplyTheme(theme); EditorUtility.SetDirty(t); }
             foreach (var t in root.GetComponentsInChildren<BadgeUI>(true)) { t.ApplyTheme(theme); EditorUtility.SetDirty(t); }
             foreach (var t in root.GetComponentsInChildren<ProgressBarUI>(true)) { t.ApplyTheme(theme); EditorUtility.SetDirty(t); }
+            foreach (var t in root.GetComponentsInChildren<KeyHintBadgeUI>(true)) { t.ApplyTheme(); EditorUtility.SetDirty(t); }
 
             // Any remaining LiberationSans text (scripts that build rows at runtime keep their own) → theme fonts.
             foreach (var text in root.GetComponentsInChildren<TMP_Text>(true))

@@ -9,6 +9,8 @@ namespace ProjectB.UI
     /// <summary>
     /// Small keyboard-shortcut pill shown only when <see cref="InputModeService.Mode"/> is <see cref="InputMode.KeyboardMouse"/>
     /// (Sprint 14.3). Zero-GC: uses a cached delegate for <see cref="InputModeService.InputModeChanged"/>.
+    /// The key name is drawn at <see cref="UiTheme.minTextSize"/> and the pill grows from the host's pivot corner to fit it
+    /// ("SPACE", layout-specific names), so the host keeps only the anchor (plan 21.12).
     /// </summary>
     [DisallowMultipleComponent]
     public class KeyHintBadgeUI : MonoBehaviour
@@ -17,6 +19,10 @@ namespace ProjectB.UI
         [SerializeField] private Image backgroundImage;
         [SerializeField] private TMP_Text keyText;
         [SerializeField] private string keyLabel;
+
+        /// <summary>Horizontal / vertical padding around the key name, reference units.</summary>
+        public const float PAD_X = 10f;
+        public const float PAD_Y = 6f;
 
         private InputModeService inputModeService;
         private Action<InputMode> cachedInputModeHandler;
@@ -146,7 +152,12 @@ namespace ProjectB.UI
                 else if (theme.bodyFont != null) keyText.font = theme.bodyFont;
                 keyText.color = theme.textPrimary;
                 keyText.raycastTarget = false;
+                keyText.enableAutoSizing = false;
+                keyText.fontSize = theme.minTextSize;
+                keyText.textWrappingMode = TextWrappingModes.NoWrap;
+                keyText.alignment = TextAlignmentOptions.Center;
             }
+            FitToLabel();
         }
 
         private void SyncLabel()
@@ -155,7 +166,39 @@ namespace ProjectB.UI
             {
                 keyText.text = keyLabel;
             }
+            FitToLabel();
         }
+
+        /// <summary>Pill = key name + padding, never narrower than tall; anchored at the host's pivot corner.</summary>
+        private void FitToLabel()
+        {
+            if (keyText == null || backgroundImage == null) return;
+            var pill = backgroundImage.rectTransform;
+            var host = transform as RectTransform;
+            if (host == null || pill == host || pill.parent != host) return;
+
+            string label = string.IsNullOrEmpty(keyLabel) ? keyText.text : keyLabel;
+            float height = keyText.fontSize + PAD_Y * 2f;
+            float width = Mathf.Max(height, keyText.GetPreferredValues(label ?? string.Empty).x + PAD_X * 2f);
+            Vector2 corner = host.pivot;
+            pill.anchorMin = corner;
+            pill.anchorMax = corner;
+            pill.pivot = corner;
+            pill.anchoredPosition = Vector2.zero;
+            pill.sizeDelta = new Vector2(Mathf.Ceil(width), height);
+
+            if (keyText.rectTransform != pill && keyText.rectTransform.parent == pill)
+            {
+                var textRect = keyText.rectTransform;
+                textRect.anchorMin = Vector2.zero;
+                textRect.anchorMax = Vector2.one;
+                textRect.offsetMin = Vector2.zero;
+                textRect.offsetMax = Vector2.zero;
+            }
+        }
+
+        /// <summary>Size of the pill drawn for the current key (tests, layout checks).</summary>
+        public Vector2 PillSize => backgroundImage != null ? backgroundImage.rectTransform.sizeDelta : Vector2.zero;
 
         private void Subscribe()
         {

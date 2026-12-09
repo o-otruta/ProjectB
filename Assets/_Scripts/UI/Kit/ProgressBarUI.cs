@@ -65,7 +65,18 @@ namespace ProjectB.UI
             if (theme == null) return;
             if (fillImage != null) fillImage.color = theme.GetColor(fillColor);
             if (ghostImage != null) ghostImage.color = UiTheme.WithAlpha(theme.ghost, 0.85f);
-            if (invertedLabel != null) invertedLabel.color = theme.GetColor(invertedLabelColor);
+            if (invertedLabel != null)
+            {
+                invertedLabel.color = theme.GetColor(invertedLabelColor);
+                // The inverted copy must stay glyph-for-glyph on top of the label (themed size, readability floor).
+                if (label != null)
+                {
+                    invertedLabel.enableAutoSizing = label.enableAutoSizing;
+                    invertedLabel.fontSizeMin = label.fontSizeMin;
+                    invertedLabel.fontSizeMax = label.fontSizeMax;
+                    invertedLabel.fontSize = label.fontSize;
+                }
+            }
         }
 
         /// <summary>Writes the label (and its inverted copy) without allocations.</summary>

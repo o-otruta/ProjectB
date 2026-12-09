@@ -129,6 +129,17 @@ namespace ProjectB.EditorScripts.UiKit
             public const float BottomFadeStart = 0.40f;
         }
 
+        /// <summary>
+        /// <c>kit_soft_plate</c>: flat centre with a smoothstep fade to transparent on every side, 9-sliced so the fade keeps
+        /// its width at any size. Tinted with the colour behind it, it knocks out map lines under labels without a visible
+        /// edge (Constellation star labels, plan 21.12). <see cref="Fade"/> = fade width in pixels and reference units.
+        /// </summary>
+        public static class SoftPlateSpec
+        {
+            public const int Size = 64;
+            public const int Fade = 24;
+        }
+
         private const int ICON_SCALE = 8;
         private static readonly string[] InlineSpriteIcons =
         {
@@ -181,7 +192,12 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_pointer", width = 64, height = 52, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_left", width = 128, height = 8, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_top", width = 8, height = 128, border = Vector4.zero },
-            new FrameSpec { name = "kit_grad_bottom", width = 8, height = 128, border = Vector4.zero }
+            new FrameSpec { name = "kit_grad_bottom", width = 8, height = 128, border = Vector4.zero },
+            new FrameSpec
+            {
+                name = "kit_soft_plate", width = SoftPlateSpec.Size, height = SoftPlateSpec.Size,
+                border = new Vector4(SoftPlateSpec.Fade, SoftPlateSpec.Fade, SoftPlateSpec.Fade, SoftPlateSpec.Fade)
+            }
         };
 
         /// <summary>Writes and imports one frame of <see cref="Frames"/> (the folder-packed atlas picks it up).</summary>
@@ -431,6 +447,7 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_grad_left": FillScrimGradientLeft(buf, w, h); break;
                 case "kit_grad_top": FillScrimGradientTop(buf, w, h); break;
                 case "kit_grad_bottom": FillScrimGradientBottom(buf, w, h); break;
+                case "kit_soft_plate": FillSoftPlate(buf, w, h, SoftPlateSpec.Fade); break;
             }
             return buf;
         }
@@ -440,6 +457,18 @@ namespace ProjectB.EditorScripts.UiKit
         {
             float u = Mathf.Clamp01((t - fadeStart) / Mathf.Max(0.01f, 1f - fadeStart));
             return ScrimSpec.MaxAlpha * (1f - u * u * (3f - 2f * u));
+        }
+
+        private static void FillSoftPlate(Color32[] buf, int w, int h, float fade)
+        {
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float ex = Mathf.Clamp01(Mathf.Min(x + 0.5f, w - x - 0.5f) / fade);
+                float ey = Mathf.Clamp01(Mathf.Min(y + 0.5f, h - y - 0.5f) / fade);
+                float a = ex * ex * (3f - 2f * ex) * (ey * ey * (3f - 2f * ey));
+                buf[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255f));
+            }
         }
 
         private static void FillScrimGradientLeft(Color32[] buf, int w, int h)

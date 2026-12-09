@@ -112,11 +112,14 @@ namespace ProjectB.Editor
 
         };
 
-        /// <summary>Branch label centres in mockup units (Y down).</summary>
+        /// <summary>
+        /// Branch label centres in mockup units (Y down). Defense sits above-left of its stars: at the default zoom in
+        /// landscape the old spot (-400, 175) fell under the zoom buttons (plan 21.12).
+        /// </summary>
         public static readonly (TalentBranch branch, Vector2 position)[] BranchLabels =
         {
             (TalentBranch.Attack, new Vector2(-365, -300)),
-            (TalentBranch.Defense, new Vector2(-400, 175)),
+            (TalentBranch.Defense, new Vector2(-320, 50)),
             (TalentBranch.Loot, new Vector2(360, -60)),
             (TalentBranch.Abilities, new Vector2(-130, -420)),
         };

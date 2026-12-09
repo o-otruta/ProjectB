@@ -68,6 +68,11 @@ namespace ProjectB.LevelUp
         // Sprint 21.6d: Constellation "Banish" — built once at runtime, one small Danger button per card + counter.
         private const float BANISH_BUTTON_SIZE = 72f;
         private const float BANISH_ICON_SIZE = 40f;
+        private const float BANISH_BUTTON_INSET = 14f;
+        private const float BANISH_HEADER_GAP = 4f;
+
+        /// <summary>Width of the rarity band hidden under the Banish button, from the card's right edge, plus a gap.</summary>
+        public static float BanishHeaderReserve => BANISH_BUTTON_INSET + BANISH_BUTTON_SIZE * 0.5f + BANISH_HEADER_GAP;
         private ThemedButton[] banishButtons;
         private TMP_Text banishCounterText;
         private bool isAnimatingCards;
@@ -947,7 +952,7 @@ namespace ProjectB.LevelUp
             rt.SetParent(parent, false);
             rt.anchorMin = rt.anchorMax = new Vector2(1f, 1f);
             rt.pivot = new Vector2(0.5f, 0.5f);
-            rt.anchoredPosition = new Vector2(-14f, -14f);
+            rt.anchoredPosition = new Vector2(-BANISH_BUTTON_INSET, -BANISH_BUTTON_INSET);
             rt.sizeDelta = new Vector2(BANISH_BUTTON_SIZE, BANISH_BUTTON_SIZE);
             go.GetComponent<LayoutElement>().ignoreLayout = true;
             var face = go.GetComponent<Image>();
@@ -991,6 +996,8 @@ namespace ProjectB.LevelUp
                 bool slotVisible = show && i < count && cardSlots[i] != null && cardSlots[i].gameObject.activeSelf;
                 if (b.gameObject.activeSelf != slotVisible) b.gameObject.SetActive(slotVisible);
                 if (slotVisible) b.transform.SetAsLastSibling();
+                // 21.12: the level badge and the NEW sticker step out from under the button.
+                if (cardSlots[i] != null) cardSlots[i].SetHeaderRightReserve(slotVisible ? BanishHeaderReserve : 0f);
             }
 
             if (banishCounterText == null) return;

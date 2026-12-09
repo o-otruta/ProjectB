@@ -410,7 +410,7 @@ LevelUp → 1 из 3 карточек → новая способность / м
 - `ProjectB/VoxelLit`: белый хит-флеш (`_HitFlash` через MaterialPropertyBlock), rim-подсветка элит и боссов (`_RimColor`), затемнение у основания (`_HeightAO`), оттенок статуса (`_StatusTint`), 8 слотов локального света. Без цикла дополнительных источников URP и без локальных массивов с переменным индексом — иначе ломается рендер на Samsung S10 (Mali).
 - Пост-обработка `ProjectB_PostFX`: Tonemapping Neutral, Bloom только для эмиссии (порог 1,1), цветокоррекция пресета света. В `Grading_Dusk` холодные тени, тёплые света и тёмно-синяя виньетка.
 - Иконки: карточки — пиксель-арт `16×16`, иконки UI-кита и Созвездия — процедурный пиксель-арт `UiKitGenerator` / `ConstellationPixelIcons`.
-- UI: `UiTheme` (`Resources/UiTheme.asset`), шрифты Russo One + Rubik (OFL, с кириллицей), процедурный 9-slice кит `Assets/_UI/Kit/`. Правила — `AGENTS.md` §4.
+- UI: `UiTheme` (`Resources/UiTheme.asset`), шрифты Russo One + Rubik (OFL, с кириллицей), процедурный 9-slice кит `Assets/_UI/Kit/`. Экранный текст не мельче 10 px при 800×450 (`UiTheme.minTextSize`, 21.12). Правила — `AGENTS.md` §4.
 - Цель — 60 к/с на средних устройствах, ровные 25–30 к/с на слабых (лесенка качества, 6).
 
 ### 7.4 Цветовой язык наземных эффектов

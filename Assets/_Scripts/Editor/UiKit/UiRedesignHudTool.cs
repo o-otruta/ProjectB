@@ -22,6 +22,9 @@ namespace ProjectB.EditorScripts.UiKit
         public const int TRACK_NODES = 5;
         public const float NODE_SIZE = 48f;
         public const float BOSS_NODE_SIZE = 52f;
+        public const float LEVEL_BADGE_SIZE = 40f;
+        /// <summary>H2 × 0.56 = 24.6: the "WAVE" caption sits just above the readability floor.</summary>
+        public const float WAVE_CAPTION_SCALE = 0.56f;
         public const float LEVEL_TAG_WIDTH = 118f;
 
         // Portrait top layout: row 1 = pause / timer / coins+kills, row 2 = XP bar, row 3 = wave track.
@@ -249,7 +252,7 @@ namespace ProjectB.EditorScripts.UiKit
             track.enabled = false;
             track.material = null;
 
-            var caption = Txt(track.transform, "Caption", "WAVE", UiTextStyle.H2, UiColor.TextPrimary, TextAlignmentOptions.MidlineRight, true, 0.52f);
+            var caption = Txt(track.transform, "Caption", "WAVE", UiTextStyle.H2, UiColor.TextPrimary, TextAlignmentOptions.MidlineRight, true, WAVE_CAPTION_SCALE);
             caption.textWrappingMode = TextWrappingModes.NoWrap;
             caption.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.hud.wave_upper_prefix", true);
 
@@ -271,7 +274,7 @@ namespace ProjectB.EditorScripts.UiKit
                 }
                 else
                 {
-                    var label = Txt(node.transform, "Text", (i + 1).ToString(), UiTextStyle.Micro, UiColor.TextSecondary, TextAlignmentOptions.Center, false, 1.1f);
+                    var label = Txt(node.transform, "Text", (i + 1).ToString(), UiTextStyle.Micro, UiColor.TextSecondary, TextAlignmentOptions.Center, false, 1f);
                     Stretch(Rt(label), 0f, 8f, 0f, 0f);
                     label.textWrappingMode = TextWrappingModes.NoWrap;
                     labels[i] = label;
@@ -344,7 +347,7 @@ namespace ProjectB.EditorScripts.UiKit
             if (caption != null)
             {
                 ThemedText capTt = GetOrAdd<ThemedText>(caption.gameObject);
-                capTt.Configure(UiTextStyle.H2, 0.52f);
+                capTt.Configure(UiTextStyle.H2, WAVE_CAPTION_SCALE);
                 EditorUtility.SetDirty(capTt);
 
                 if (caption.TryGetComponent(out LayoutElement capLe))
@@ -358,7 +361,7 @@ namespace ProjectB.EditorScripts.UiKit
                     capTmp.alignment = TextAlignmentOptions.MidlineRight;
                     capTmp.textWrappingMode = TextWrappingModes.NoWrap;
                     capTmp.enableAutoSizing = false;
-                    capTmp.fontSize = Theme.h2Size * 0.52f;
+                    capTmp.fontSize = Theme.ReadableSize(Theme.h2Size * WAVE_CAPTION_SCALE);
                     capTmp.margin = new Vector4(0f, 0f, 4f, 5f);
                     EditorUtility.SetDirty(capTmp);
                 }
@@ -573,11 +576,11 @@ namespace ProjectB.EditorScripts.UiKit
                 {
                     bonusTmp.textWrappingMode = TextWrappingModes.NoWrap;
                     bonusTmp.enableAutoSizing = true;
-                    bonusTmp.fontSizeMin = 13f;
-                    bonusTmp.fontSizeMax = Theme.microSize;
+                    bonusTmp.fontSizeMin = Theme.minTextSize;
+                    bonusTmp.fontSizeMax = Theme.ReadableSize(Theme.microSize);
                 }
                 Rt(bonusText).anchoredPosition = new Vector2(0f, -72f);
-                Rt(bonusText).sizeDelta = new Vector2(-24f, 28f);
+                Rt(bonusText).sizeDelta = new Vector2(-24f, 34f);
             }
             Transform timerBg = content.Find("TimerBarBg");
             if (timerBg != null)
@@ -790,11 +793,12 @@ namespace ProjectB.EditorScripts.UiKit
                         badgeImg.material = Theme.surfaceMaterial;
                         badgeImg.color = Theme.gold;
                     }
-                    Place(Rt(badge), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-4f, 4f), new Vector2(34f, 34f));
+                    // 40 units: two digits at the readability floor (UiTheme.minTextSize, plan 21.12).
+                    Place(Rt(badge), new Vector2(1f, 0f), new Vector2(0.5f, 0.5f), new Vector2(-4f, 4f), new Vector2(LEVEL_BADGE_SIZE, LEVEL_BADGE_SIZE));
                     Transform text = badge.Find("Text");
                     if (text != null && text.TryGetComponent(out TMP_Text tmp))
                     {
-                        GetOrAdd<ThemedText>(text.gameObject).Configure(UiTextStyle.Caption, 0.85f);
+                        GetOrAdd<ThemedText>(text.gameObject).Configure(UiTextStyle.Caption, 1f);
                         if (Theme.bodyBoldFont != null)
                         {
                             tmp.font = Theme.bodyBoldFont;

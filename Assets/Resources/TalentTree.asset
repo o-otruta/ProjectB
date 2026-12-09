@@ -53,7 +53,7 @@ MonoBehaviour:
   - branch: 1
     position: {x: -803, y: 660}
   - branch: 2
-    position: {x: -880, y: -385}
+    position: {x: -704, y: -110}
   - branch: 3
     position: {x: 792, y: 132}
   - branch: 4

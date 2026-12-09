@@ -258,7 +258,28 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, ui.VisibleBranchLabelCount, "Branch title waits for its nearest star");
             Assert.AreEqual(new Vector2(400f, 300f), ui.RevealedExtent, "Hidden stars do not widen the map");
 
+            // Plan 21.12: a revealed star's badge and name sit on a soft plate under the star, so links pass behind the
+            // text instead of showing through the gaps between letters.
+            Transform nodeA = host.transform.Find("Nodes/Node_a");
+            var plateA = nodeA.Find("LabelPlate").GetComponent<Image>();
+            Assert.IsTrue(plateA.enabled);
+            Assert.AreEqual(0, plateA.transform.GetSiblingIndex(), "Plate draws under the star's own glow and ring");
+            Assert.AreEqual(UiTheme.Current.softPlateSprite, plateA.sprite);
+            Assert.IsFalse(plateA.raycastTarget);
+            var labelA = nodeA.Find("Label").GetComponent<TextMeshProUGUI>();
+            var badgeA = nodeA.Find("Badge").GetComponent<TextMeshProUGUI>();
+            RectTransform plateRect = plateA.rectTransform;
+            float fade = plateA.sprite.border.x;
+            float plateTop = plateRect.anchoredPosition.y + plateRect.sizeDelta.y * 0.5f - fade;
+            float plateBottom = plateRect.anchoredPosition.y - plateRect.sizeDelta.y * 0.5f + fade;
+            float labelBottom = labelA.rectTransform.anchoredPosition.y - labelA.GetPreferredValues(labelA.text, labelA.rectTransform.sizeDelta.x, 0f).y;
+            Assert.GreaterOrEqual(plateTop, badgeA.rectTransform.anchoredPosition.y + badgeA.fontSize * 0.5f - 0.01f, "Opaque part covers the badge");
+            Assert.LessOrEqual(plateBottom, labelBottom + 0.01f, "Opaque part covers the name");
+            Assert.GreaterOrEqual(plateRect.sizeDelta.x - fade * 2f, labelA.GetPreferredValues(labelA.text, labelA.rectTransform.sizeDelta.x, 0f).x - 0.01f);
+
             Transform nodeD = host.transform.Find("Nodes/Node_d");
+            Assert.IsFalse(nodeD.Find("LabelPlate").GetComponent<Image>().enabled, "No name, no plate");
+            Assert.IsFalse(host.transform.Find("Nodes/Node_c/LabelPlate").GetComponent<Image>().enabled);
             Assert.IsTrue(nodeD.Find("HiddenDot").GetComponent<Image>().enabled, "Hidden star is a sky dot");
             Assert.IsFalse(nodeD.Find("Face").GetComponent<Image>().enabled);
             Assert.IsFalse(nodeD.Find("Label").GetComponent<TextMeshProUGUI>().enabled);
