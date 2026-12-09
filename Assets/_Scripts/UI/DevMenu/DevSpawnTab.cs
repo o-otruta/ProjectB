@@ -1,0 +1,184 @@
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+using System;
+using System.Collections.Generic;
+using System.Text;
+using ProjectB.Data.Enemies;
+using UnityEngine;
+
+namespace ProjectB.UI.DevMenu
+{
+    /// <summary>
+    /// Spawning by hand: any enemy type (bosses, the schedule, summons, event enemies) next to the hero, with count,
+    /// elite and the wave whose HP / damage scaling they get; arena objects and secrets.
+    /// </summary>
+    public sealed class DevSpawnTab : IDevMenuTab
+    {
+        private readonly DevMenuContext c;
+        private readonly List<EnemyData> types = new List<EnemyData>();
+        private readonly List<string> labels = new List<string>();
+        private DevMenuBuilder list;
+        private Transform listRoot;
+        private int count = 1;
+        private bool elite;
+        private string notice;
+
+        public DevSpawnTab(DevMenuContext context) => c = context;
+
+        public string Title => "Spawn";
+
+        public void Build(DevMenuBuilder b)
+        {
+            b.Text(StatusLine, DevMenuStyle.Status);
+
+            b.Section("Options");
+            b.Toggle("Test mode", () => c.TestMode, on =>
+            {
+                c.SetTestMode(on);
+                notice = null;
+            });
+            b.Button("Clear mobs", () =>
+            {
+                c.ClearAllMobs();
+                notice = null;
+            }, DevMenuStyle.Neutral);
+            b.Button(() => $"Count: x{count}", () => count = count == 1 ? 3 : count == 3 ? 5 : count == 5 ? 10 : 1);
+            b.Toggle("Elite", () => elite, on => elite = on);
+
+            b.Section("Scaling wave");
+            ScaleButton(b, "W-5", -5);
+            ScaleButton(b, "W-1", -1);
+            ScaleButton(b, "W+1", 1);
+            ScaleButton(b, "W+5", 5);
+            b.Button("W25", () => SetScalingWave(25), DevMenuStyle.Boss);
+
+            b.Section("Arena");
+            b.Button("Barrel", () => Close(() => c.Arena?.SpawnBarrelNearHero(4.5f)), DevMenuStyle.Fire);
+            b.Button("Vacuum Magnet", () => Close(() => c.Magnets?.SpawnNearHero(3.5f)), DevMenuStyle.Frost);
+            b.Button("Shrine", () => Close(() => c.Arena?.SpawnShrineNearHero(5.5f)), DevMenuStyle.Magic);
+            b.Button("All 3 secrets", () => Close(() => c.Secrets?.SpawnAllSecretsNearHero(5f)), DevMenuStyle.Magic);
+
+            b.Section("Enemies");
+            listRoot = b.Group("EnemyList");
+            list = b.Into(listRoot, 3);
+            Rebuild();
+        }
+
+        public void OnShown()
+        {
+            notice = null;
+            if (types.Count == 0) Rebuild();
+        }
+
+        private void Close(Action action)
+        {
+            action();
+            c.CloseMenu();
+        }
+
+        private void ScaleButton(DevMenuBuilder b, string label, int delta) =>
+            b.Button(label, () => SetScalingWave((c.Waves != null ? c.Waves.CurrentWave : 1) + delta), DevMenuStyle.Action);
+
+        /// <summary>Changes the current wave (HP / damage scaling of spawned enemies); clears the map like any jump.</summary>
+        private void SetScalingWave(int wave)
+        {
+            if (c.Waves == null) return;
+            c.Waves.JumpToWave(Mathf.Max(1, wave));
+            if (c.TestMode) c.HideBossBar();
+            notice = c.TestMode ? null : "Waves are running: turn on Test mode to stop spawns";
+        }
+
+        private string StatusLine()
+        {
+            if (!string.IsNullOrEmpty(notice)) return "<color=#FF9966>" + notice + "</color>";
+            int wave = c.Waves != null ? c.Waves.CurrentWave : 0;
+            return $"W{wave} scaling  |  {(c.TestMode ? "test mode: waves stopped" : "waves running")}";
+        }
+
+        private void Rebuild()
+        {
+            if (list == null) return;
+            list.Clear(listRoot);
+            CollectTypes();
+            for (int i = 0; i < types.Count; i++)
+            {
+                EnemyData data = types[i];
+                list.Button(labels[i], () => Spawn(data), data is BossData ? DevMenuStyle.Boss : DevMenuStyle.Neutral);
+            }
+            list.EndRow();
+        }
+
+        private void Spawn(EnemyData data)
+        {
+            if (c.Waves == null || data == null) return;
+            bool boss = data is BossData;
+            int total = boss ? 1 : count;
+            int spawned = 0;
+            for (int i = 0; i < total; i++)
+            {
+                if (c.Waves.DebugSpawnEnemyNearHero(data, 6f + i * 0.6f, elite && !boss) != null) spawned++;
+            }
+            notice = spawned > 0 ? null : "Spawn failed (enemy limit reached?)";
+        }
+
+        private void CollectTypes()
+        {
+            types.Clear();
+            labels.Clear();
+            WaveConfig config = c.Waves != null ? c.Waves.Config : null;
+            if (config == null) return;
+
+            if (config.bosses != null)
+            {
+                for (int i = 0; i < config.bosses.Count; i++)
+                {
+                    BossData boss = config.bosses[i];
+                    if (boss != null) Add(boss, $"BOSS {boss.bossDisplayName} W{config.bossInterval * (i + 1)}");
+                }
+            }
+            if (config.enemySchedule != null)
+            {
+                for (int i = 0; i < config.enemySchedule.Count; i++)
+                {
+                    EnemyWaveEntry entry = config.enemySchedule[i];
+                    if (entry != null && entry.enemy != null) Add(entry.enemy, $"{Pretty(entry.enemy)} W{entry.minWave}");
+                }
+            }
+
+            // Summons and special spawns outside the regular schedule.
+            int scheduled = types.Count;
+            for (int i = 0; i < scheduled; i++)
+            {
+                EnemyData data = types[i];
+                if (data is SummonerEnemyData summoner) Add(summoner.minionData, $"{Pretty(summoner.minionData)} (summon)");
+                else if (data is SplitterEnemyData splitter) Add(splitter.splitChildData, $"{Pretty(splitter.splitChildData)} (split)");
+                else if (data is BossData boss) Add(boss.minionData, $"{Pretty(boss.minionData)} (boss summon)");
+            }
+            Add(config.goldGoblinData, "Gold Goblin (event)");
+            Add(config.swarmRushEnemyData, $"{Pretty(config.swarmRushEnemyData)} (swarm)");
+            Add(config.corridorHordeEnemyData, $"{Pretty(config.corridorHordeEnemyData)} (corridor)");
+        }
+
+        private void Add(EnemyData data, string label)
+        {
+            if (data == null || types.Contains(data)) return;
+            types.Add(data);
+            labels.Add(label);
+        }
+
+        private static string Pretty(EnemyData data)
+        {
+            if (data == null) return string.Empty;
+            string raw = data.name;
+            if (raw.EndsWith("Data", StringComparison.Ordinal)) raw = raw.Substring(0, raw.Length - 4);
+            var sb = new StringBuilder(raw.Length + 4);
+            for (int i = 0; i < raw.Length; i++)
+            {
+                char ch = raw[i];
+                if (i > 0 && char.IsUpper(ch) && !char.IsUpper(raw[i - 1])) sb.Append(' ');
+                sb.Append(ch == '_' ? ' ' : ch);
+            }
+            return sb.ToString();
+        }
+    }
+}
+#endif

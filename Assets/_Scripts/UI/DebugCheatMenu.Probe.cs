@@ -10,6 +10,7 @@ using ProjectB.Data.Enemies;
 using ProjectB.Data.Platform;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
+using ProjectB.UI.DevMenu;
 using ProjectB.Visuals;
 using Unity.Profiling;
 using Unity.Profiling.LowLevel.Unsafe;
@@ -116,7 +117,7 @@ namespace ProjectB.UI
                     probeNextTopUp = 0f;
                     return "ok";
                 case "clear": ClearAllMobs(); return "ok";
-                case "grant": return ProbeGrantUpTo(a.Length > 1 ? a[1] : string.Empty, ProbeInt(a, 2, 1)) ? "ok" : "not granted";
+                case "grant": return Granter.GrantUpTo(a.Length > 1 ? a[1] : string.Empty, ProbeInt(a, 2, 1)) ? "ok" : "not granted";
                 case "god": heroHealth?.SetGodMode(ProbeBool(a)); return "ok";
                 case "freeze":
                 {
@@ -134,13 +135,13 @@ namespace ProjectB.UI
                     return "ok";
 
                 case "dpr": g.SetPixelRatio(ProbeFloat(a, 1, 0f)); return "ok";
-                case "scale": StopGraphicsCalibration(); g.SetRenderScale(ProbeFloat(a, 1, 1f)); return "ok";
+                case "scale": DevGraphicsTab.StopCalibration(); g.SetRenderScale(ProbeFloat(a, 1, 1f)); return "ok";
                 case "gfx": return ProbeGraphicsQuality(a);
                 case "floorinfo": return ProbeFloorInfo();
                 case "floorbake": return ProbeFloorBake(a);
                 case "floor":
                 {
-                    StopGraphicsCalibration();
+                    DevGraphicsTab.StopCalibration();
                     string mode = a.Length > 1 ? a[1].ToLowerInvariant() : "full";
                     g.SetFloorMode(mode == "flat" ? GraphicsDebugToggles.FloorMode.Flat
                         : mode == "norelief" ? GraphicsDebugToggles.FloorMode.NoRelief
@@ -168,7 +169,7 @@ namespace ProjectB.UI
                 case "lights": g.SetLightCap(ProbeInt(a, 1, LocalLightService.MaxLights)); return "ok";
                 case "litefx":
                     // Cheap puddles and ground effects on their own, for A/B against the full ones.
-                    StopGraphicsCalibration();
+                    DevGraphicsTab.StopCalibration();
                     if (ProbeBool(a)) Shader.EnableKeyword(GraphicsQualityService.LiteEffectsKeyword);
                     else Shader.DisableKeyword(GraphicsQualityService.LiteEffectsKeyword);
                     return "ok";
@@ -392,7 +393,6 @@ namespace ProjectB.UI
             return "ok";
         }
 
-        /// <summary>Manual graphics settings in a measurement: the adaptive ladder must not move them meanwhile.</summary>
         /// <summary>The material the arena floor draws with and its relief keywords, next to the quality level.</summary>
         private static string ProbeFloorInfo()
         {
@@ -432,11 +432,6 @@ namespace ProjectB.UI
                 driver.TrackTimeReport(mode == "reset"), driver.WantedTexel, driver.Rebuilds,
                 next != null ? string.Format(CultureInfo.InvariantCulture, ", next {0}x{1} texel {2:0.000} m",
                     next.Width, next.Height, next.TexelMetres) : string.Empty);
-        }
-
-        private static void StopGraphicsCalibration()
-        {
-            if (GraphicsQualityService.Current != null) GraphicsQualityService.Current.AutoCalibrate = false;
         }
 
         private static string ProbeGraphicsQuality(string[] a)
@@ -485,26 +480,7 @@ namespace ProjectB.UI
                 saveManager.AddBonusPassiveSlots(2, false);
             }
             heroAbilities?.SetAbilityLevelCapOverride(Mathf.Max(30, level));
-            for (int i = 0; i < abilityIds.Length; i++) ProbeGrantUpTo(abilityIds[i].Trim(), level);
-        }
-
-        private bool ProbeGrantUpTo(string id, int level)
-        {
-            if (string.IsNullOrEmpty(id) || heroAbilities == null) return false;
-            if (cachedCards.Count == 0) CollectAbilityCards();
-            AbilityCardData card = null;
-            for (int i = 0; i < cachedCards.Count; i++)
-            {
-                if (string.Equals(cachedCards[i].abilityData.id, id, StringComparison.OrdinalIgnoreCase)) { card = cachedCards[i]; break; }
-            }
-            if (card == null) return false;
-            for (int guard = 0; guard < 80 && heroAbilities.GetAbilityLevel(card.abilityData.id) < level; guard++)
-            {
-                int before = heroAbilities.GetAbilityLevel(card.abilityData.id);
-                GrantOrUpgradeAbility(card);
-                if (heroAbilities.GetAbilityLevel(card.abilityData.id) == before) break;
-            }
-            return heroAbilities.HasAbility(card.abilityData.id);
+            for (int i = 0; i < abilityIds.Length; i++) Granter.GrantUpTo(abilityIds[i].Trim(), level);
         }
 
         /// <summary>Regular enemies of the current wave's schedule, spawned around the hero at rMin..rMax.</summary>
@@ -532,7 +508,7 @@ namespace ProjectB.UI
             sb.Append(",\"wavesFrozen\":").Append(waveManager != null && waveManager.IsWaveFrozen ? "true" : "false");
             sb.Append(",\"alive\":").Append(waveManager != null ? waveManager.EnemiesAlive : 0);
             sb.Append(",\"timeScale\":").Append(Time.timeScale.ToString("0.###", inv));
-            sb.Append(",\"fps\":").Append(fpsValue.ToString("0.#", inv));
+            sb.Append(",\"fps\":").Append(Context.Fps.ToString("0.#", inv));
             sb.Append(",\"screen\":\"").Append(Screen.width).Append('x').Append(Screen.height).Append('"');
             sb.Append(",\"dpr\":").Append(WebBrowserBridge.GetDevicePixelRatio().ToString("0.###", inv));
             sb.Append(",\"loaderDpr\":").Append(WebBrowserBridge.GetLoaderDevicePixelRatio().ToString("0.###", inv));

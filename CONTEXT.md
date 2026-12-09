@@ -385,7 +385,7 @@ LevelUp → 1 из 3 карточек → новая способность / м
 - **HUD без лишних перестроек:** счётчики монет и убийств опрашиваются с паузой 0,2 с, подпись комбо пишется не чаще раза в 0,1 с (`UiCountPacer`).
 - **Attract mode** (`AttractSessionController`, `AttractPilot`, `AttractModeConfig`): живой бой за меню без влияния на сейв, ачивки и статистику; SFX приглушены (`attractModeSfxMultiplier = 0`). `MenuAttractHost` мерит бой после 2 с прогрева: если средний кадр дольше 34 мс (не держит 30 к/с), до конца сессии бой идёт спокойно — замедление ×0,6 и вдвое меньше врагов. Если и спокойный бой ниже 15 к/с, вместо него затемнённый пререндеренный кадр с медленным наездом (`MenuStaticBackdropView`). Ступени живут до конца сессии (`MenuBackgroundState`), в сейв не пишутся; настройки фона меню нет.
 - **Камера** (`CameraController`, `CameraConfig`): обзор по короткой стороне экрана, кольцо спавна от проекции кадра, динамический зум по ходу забега, кадрирование босса (7.5).
-- **Инструменты разработки** (только `UNITY_EDITOR || DEVELOPMENT_BUILD`): `DebugCheatMenu` (DEV-меню), `RunTelemetry` (CSV по волнам, забегам и картам), `BalanceBot` (бот-игрок с мета-профилями Fresh / Mid / Full), Visual Benchmark (постановочные сцены с фиксированным seed). Как запускать — [workflow.md](./Docs/workflow.md).
+- **Инструменты разработки** (только `UNITY_EDITOR || DEVELOPMENT_BUILD`): `DebugCheatMenu` (DEV-меню: вкладки Run / Hero / Abilities / Spawn / Elements / Meta / Graphics с прокруткой, F1), `RunTelemetry` (CSV по волнам, забегам и картам), `BalanceBot` (бот-игрок с мета-профилями Fresh / Mid / Full), Visual Benchmark (постановочные сцены с фиксированным seed). Как запускать — [workflow.md](./Docs/workflow.md).
 
 ---
 
