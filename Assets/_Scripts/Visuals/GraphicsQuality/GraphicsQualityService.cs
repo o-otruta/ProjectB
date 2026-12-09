@@ -14,7 +14,8 @@ namespace ProjectB.Visuals
     /// <summary>
     /// Adaptive graphics quality (root singleton). Applies a level of <see cref="GraphicsQualityConfig"/> as it lands on
     /// this device (<see cref="GraphicsLevelState"/>): the floor shader path (a runtime copy of the floor material
-    /// switches keywords, so the asset never changes), the canvas pixel ratio on Web (only ever lowered from the
+    /// switches keywords, so the asset never changes; the lowest levels draw it from a bake once
+    /// <see cref="FloorBakeReady"/>), the canvas pixel ratio on Web (only ever lowered from the
     /// loader's), the URP render scale of the 3D camera, the local light cap, the cheap-effects shader keyword and the
     /// physics rate (the fixed timestep; the project's own value at the levels that do not set one).
     /// During gameplay it watches frame times and steps down while frames are slower than the target and wait
@@ -33,6 +34,7 @@ namespace ProjectB.Visuals
 
         private const string ReliefKeyword = "_GROUND_RELIEF";
         private const string GroovesKeyword = "_GROUND_GROOVES";
+        public const string BakedKeyword = "_GROUND_BAKED";
         private const string ReliefProperty = "_GroundRelief";
 
         private readonly GraphicsQualityConfig config;
@@ -43,6 +45,7 @@ namespace ProjectB.Visuals
 
         private Material floorSource;
         private Material floorCopy;
+        private bool floorBakeReady;
         private UniversalRenderPipelineAsset scaledAsset;
         private float assetBaseScale = 1f;
         // The project's fixed timestep, kept from the first change: in the Editor Time.fixedDeltaTime is the TimeManager
@@ -125,6 +128,28 @@ namespace ProjectB.Visuals
 
         public event Action<int> LevelChanged;
 
+        /// <summary>The floor material drawn now: the runtime copy <see cref="GetFloorMaterial"/> made (null before).</summary>
+        public Material FloorMaterial => floorCopy;
+
+        /// <summary>The level wants the floor baked (the floor's GroundSurfaceBakeDriver keeps the bake around the camera).</summary>
+        public bool WantsBakedFloor => CurrentState.Floor == FloorDetail.Baked;
+
+        /// <summary>
+        /// The floor bake holds the whole view (the driver sets this): the floor draws from it. False keeps the grooves
+        /// path, while the first bake is spread over frames or the level does not bake. Off the baked levels it is false.
+        /// </summary>
+        public bool FloorBakeReady
+        {
+            get => floorBakeReady;
+            set
+            {
+                bool ready = value && WantsBakedFloor;
+                if (ready == floorBakeReady) return;
+                floorBakeReady = ready;
+                ApplyFloor();
+            }
+        }
+
         public void Start()
         {
             // VContainer runs the entry points of a container built in edit mode (EditMode DI tests) on the next player
@@ -153,6 +178,7 @@ namespace ProjectB.Visuals
             SceneManager.activeSceneChanged += OnActiveSceneChanged;
             RefreshInRun();
             calibrator.Reset(config.settleSeconds);
+            PostAtSceneResolution.Enabled = config.postAtSceneResolution;
             Apply();
         }
 
@@ -228,6 +254,8 @@ namespace ProjectB.Visuals
             LocalLightService.LightCap = LocalLightService.MaxLights;
             // Global keywords outlive Play Mode in the Editor too.
             Shader.DisableKeyword(LiteEffectsKeyword);
+            // A static render callback: only the started service turned it on.
+            if (started) PostAtSceneResolution.Enabled = false;
             DestroyFloorCopy();
             if (Current == this) Current = null;
         }
@@ -388,6 +416,8 @@ namespace ProjectB.Visuals
             GraphicsLevelState state = config.Resolve(Level, LoaderPixelRatio);
             CurrentState = state;
             atBottom = config.IsBottom(Level, LoaderPixelRatio);
+            // A bake made for an earlier stay on a baked level is gone (the driver releases it off those levels).
+            if (!WantsBakedFloor) floorBakeReady = false;
             ApplyFloor();
             ApplyPixelRatio(state.PixelRatio);
             ApplyRenderScale(state.RenderScale);
@@ -430,9 +460,12 @@ namespace ProjectB.Visuals
             bool relief = floorSource.HasProperty(ReliefProperty)
                 ? floorSource.GetFloat(ReliefProperty) > 0.5f
                 : floorSource.IsKeywordEnabled(ReliefKeyword);
-            bool grooves = relief && CurrentState.Floor == FloorDetail.Grooves;
-            SetKeyword(floorCopy, ReliefKeyword, relief && !grooves);
+            // A baked level draws the grooves path until its bake is ready (the bake itself is the grooves look).
+            bool baked = WantsBakedFloor && floorBakeReady;
+            bool grooves = relief && !baked && CurrentState.Floor != FloorDetail.Full;
+            SetKeyword(floorCopy, ReliefKeyword, relief && !grooves && !baked);
             SetKeyword(floorCopy, GroovesKeyword, grooves);
+            SetKeyword(floorCopy, BakedKeyword, baked);
         }
 
         private void ApplyPixelRatio(float ratio)

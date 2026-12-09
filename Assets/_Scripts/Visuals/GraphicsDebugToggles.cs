@@ -24,6 +24,7 @@ namespace ProjectB.Visuals
         private const string ReliefKeyword = "_GROUND_RELIEF";
         private const string FlatKeyword = "_GROUND_FLAT";
         private const string GroovesKeyword = "_GROUND_GROOVES";
+        private const string BakedKeyword = "_GROUND_BAKED";
         // Last opaque before AlphaTest (2450): everything already drawn rejects floor pixels by early-Z.
         private const int FloorLastQueue = 2400;
 
@@ -159,6 +160,8 @@ namespace ProjectB.Visuals
             SetKeyword(floorClone, ReliefKeyword, floorMode == FloorMode.Full && originalRelief);
             SetKeyword(floorClone, GroovesKeyword, floorMode == FloorMode.Grooves && originalRelief);
             SetKeyword(floorClone, FlatKeyword, floorMode == FloorMode.Flat);
+            // The copy may come from the baked floor: these modes draw it per pixel.
+            SetKeyword(floorClone, BakedKeyword, false);
         }
 
         /// <summary>One local keyword of the floor material copy: shader experiment variants for measurements.</summary>

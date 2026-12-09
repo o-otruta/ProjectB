@@ -96,7 +96,11 @@ namespace ProjectB.Visuals
             Shader.SetGlobalColor(GroundPatchId, Opaque(preset.groundPatch));
             Shader.SetGlobalColor(GroundPathId, Opaque(preset.groundPath));
             Shader.SetGlobalColor(GroundMossId, Opaque(preset.groundMoss));
+            GroundPaletteVersion++;
         }
+
+        /// <summary>Bumped whenever the floor palette globals change (a baked floor bakes again).</summary>
+        public static int GroundPaletteVersion { get; private set; }
 
         // SetGlobalColor passes values through unconverted; the shader works in linear space.
         private static Color Opaque(Color color)

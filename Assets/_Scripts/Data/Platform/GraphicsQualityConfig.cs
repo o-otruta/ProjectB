@@ -10,6 +10,11 @@ namespace ProjectB.Data.Platform
         Full = 0,
         /// <summary>Grooves and stone walls without parallax (_GROUND_GROOVES): nearly the same look at under half the cost.</summary>
         Grooves = 1,
+        /// <summary>
+        /// The grooves look baked into a world-space texture around the camera (_GROUND_BAKED, GroundSurfaceBake): the
+        /// floor pass only samples and lights it. Grooves until the first bake is ready.
+        /// </summary>
+        Baked = 2,
     }
 
     /// <summary>One step of the graphics ladder: what the picture keeps at this level.</summary>
@@ -111,6 +116,29 @@ namespace ProjectB.Data.Platform
         [Tooltip("The loader's devicePixelRatio is lowered to this when higher, never raised (CrazyGames already gives 1 on " +
                  "iOS and low-memory Android). The same at every level: text above ratio 2 looks no sharper on a phone.")]
         [Range(1f, 4f)] public float maxPixelRatio = 2f;
+
+        [Header("Post-processing")]
+        [Tooltip("Below render scale 1, run bloom, grading, tonemapping and vignette at the 3D resolution and upscale " +
+                 "after them (one bilinear copy) instead of once per screen pixel. Looks the same; about 2 ms of a busy " +
+                 "frame on the weak tablet at pixel ratio 1.5 and render scale 0.5. The UI is drawn at the screen's " +
+                 "resolution either way.")]
+        public bool postAtSceneResolution = true;
+
+        [Header("Baked floor (levels with FloorDetail.Baked)")]
+        [Tooltip("Texels per metre of the baked floor at most (the levels that bake draw the 3D at about 20–30 pixels per " +
+                 "metre). Lower when the window would need more than the texture size allows.")]
+        [Range(8f, 64f)] public float bakedFloorTexelsPerMeter = 32f;
+        [Tooltip("Largest side of the baked floor textures (2048 is the size WebGL2 guarantees).")]
+        [Range(256, 4096)] public int bakedFloorMaxTexels = 2048;
+        [Tooltip("Mip levels baked (each by the shader at its own texel size): 3 covers the far edge of the view.")]
+        [Range(1, 4)] public int bakedFloorMips = 3;
+        [Tooltip("The window moves in steps of this many texels: fewer, larger strips to bake as the camera moves.")]
+        [Range(4, 64)] public int bakedFloorStepTexels = 16;
+        [Tooltip("Frames a full bake is spread over (the floor draws the grooves path meanwhile).")]
+        [Range(1, 60)] public int bakedFloorBakeFrames = 12;
+        [Tooltip("The window covers the widest view of the camera in this mode (run zoom, boss pullback) times this " +
+                 "(shake and the shockwave FOV kick widen it for a moment).")]
+        [Range(1f, 1.5f)] public float bakedFloorMargin = 1.12f;
 
         [Header("Calibration")]
         [Tooltip("Frame rate the ladder aims for during gameplay.")]
@@ -223,7 +251,7 @@ namespace ProjectB.Data.Platform
         /// Best to cheapest. Puddle effects and the floor get cheaper first (most of the GPU frame in a busy fight on a
         /// weak GPU, little of the look); then the 3D resolution, then fewer lights with the 3D down to 0.75 of a CSS
         /// pixel (the author's floor). Below one 3D pixel per CSS pixel only weak devices remain, running near 30 fps:
-        /// physics steps 30 times a second there.
+        /// physics steps 30 times a second there, and the floor is baked (the stone shapes were a quarter of their frame).
         /// </summary>
         public static GraphicsLevel[] DefaultLevels() => new[]
         {
@@ -233,9 +261,9 @@ namespace ProjectB.Data.Platform
             new GraphicsLevel(FloorDetail.Grooves, 1.5f, 8, true),
             new GraphicsLevel(FloorDetail.Grooves, 1.25f, 8, true),
             new GraphicsLevel(FloorDetail.Grooves, 1f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 0.85f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 4, true, 30),
+            new GraphicsLevel(FloorDetail.Baked, 0.85f, 6, true, 30),
+            new GraphicsLevel(FloorDetail.Baked, 0.75f, 6, true, 30),
+            new GraphicsLevel(FloorDetail.Baked, 0.75f, 4, true, 30),
         };
 
         public static GraphicsQualityConfig CreateRuntimeDefault()

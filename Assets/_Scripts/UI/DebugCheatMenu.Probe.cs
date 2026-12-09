@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 using ProjectB.Abilities;
+using ProjectB.Arena;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
 using ProjectB.Data.Platform;
@@ -33,7 +34,7 @@ namespace ProjectB.UI
             "bloom 0|1 | bloomquarter 0|1 | bloomiter <n> | bloomhq 0|1 | hide 0|1 <shader name> | shaders | " +
             "meshes [shader] [top] | hidemesh 0|1 <name part> | decorstats | statics [0|1|old|new] | pickups 0|1|old | " +
             "hud 0|1 [all] | bot 0|1 | " +
-            "litefx 0|1 | gfx | gfx level <n> [persist] | gfx auto 0|1 | floorinfo | " +
+            "litefx 0|1 | gfx | gfx level <n> [persist] | gfx auto 0|1 | floorinfo | floorbake [rebake|reset] | " +
             "cpu start [frames] [markers,csv | @categories,csv] | cpu read [top] | cpu list <filter> | restore";
 
         // Main-thread split for "cpu start" without a list: the whole frame, player-loop phases, the project's markers.
@@ -136,6 +137,7 @@ namespace ProjectB.UI
                 case "scale": StopGraphicsCalibration(); g.SetRenderScale(ProbeFloat(a, 1, 1f)); return "ok";
                 case "gfx": return ProbeGraphicsQuality(a);
                 case "floorinfo": return ProbeFloorInfo();
+                case "floorbake": return ProbeFloorBake(a);
                 case "floor":
                 {
                     StopGraphicsCalibration();
@@ -404,8 +406,29 @@ namespace ProjectB.UI
                     .Append(string.Join(",", m.shaderKeywords)).Append("] queue ").Append(m.renderQueue).Append("; ");
             }
             GraphicsQualityService q = GraphicsQualityService.Current;
-            if (q != null) sb.Append("service level ").Append(q.Level).Append(' ').Append(q.CurrentState.Floor);
+            if (q != null)
+                sb.Append("service level ").Append(q.Level).Append(' ').Append(q.CurrentState.Floor)
+                    .Append(q.FloorBakeReady ? " (bake ready); " : "; ");
+            sb.Append(ProbeFloorBake(null));
             return sb.Length > 0 ? sb.ToString() : "no floor";
+        }
+
+        /// <summary>The floor bake's size, state and work so far; "rebake" bakes the whole window again.</summary>
+        private static string ProbeFloorBake(string[] a)
+        {
+            GroundSurfaceBakeDriver driver = GroundSurfaceBakeDriver.Active;
+            GroundSurfaceBake bake = driver != null ? driver.Bake : null;
+            if (bake == null) return driver != null ? "no bake (level does not bake)" : "no bake driver";
+            string mode = a != null && a.Length > 1 ? a[1] : string.Empty;
+            if (mode == "rebake") bake.Invalidate();
+            Rect view = driver.LastView;
+            return string.Format(CultureInfo.InvariantCulture,
+                "bake {0}x{1} mips {2} texel {3:0.000} m ({4:0.0}/m) window {5:0.0}x{6:0.0} m, view {7:0.0}x{8:0.0} m, " +
+                "{9:0.0} MB, ready {10}, full bakes {11}, texels {12}; {13}",
+                bake.Width, bake.Height, bake.MipCount, bake.TexelMetres, 1f / bake.TexelMetres,
+                bake.Width * bake.TexelMetres, bake.Height * bake.TexelMetres, view.width, view.height,
+                bake.BytesUsed / (1024f * 1024f), bake.Ready, bake.FullBakes, bake.TexelsBaked,
+                driver.TrackTimeReport(mode == "reset"));
         }
 
         private static void StopGraphicsCalibration()

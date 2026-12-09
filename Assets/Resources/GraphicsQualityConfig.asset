@@ -43,23 +43,30 @@ MonoBehaviour:
     lightCap: 8
     liteEffects: 1
     physicsHz: 0
-  - floor: 1
+  - floor: 2
     renderDensity: 0.85
     lightCap: 6
     liteEffects: 1
     physicsHz: 30
-  - floor: 1
+  - floor: 2
     renderDensity: 0.75
     lightCap: 6
     liteEffects: 1
     physicsHz: 30
-  - floor: 1
+  - floor: 2
     renderDensity: 0.75
     lightCap: 4
     liteEffects: 1
     physicsHz: 30
   minRenderDensity: 0.75
   maxPixelRatio: 2
+  postAtSceneResolution: 1
+  bakedFloorTexelsPerMeter: 32
+  bakedFloorMaxTexels: 2048
+  bakedFloorMips: 3
+  bakedFloorStepTexels: 16
+  bakedFloorBakeFrames: 12
+  bakedFloorMargin: 1.12
   targetFps: 30
   slowFactor: 1.05
   gpuBoundFactor: 1.15

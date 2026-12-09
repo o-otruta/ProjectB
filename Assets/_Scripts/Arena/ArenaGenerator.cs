@@ -352,6 +352,9 @@ namespace ProjectB.Arena
                     renderer.sharedMaterial = _graphicsQuality != null
                         ? _graphicsQuality.GetFloorMaterial(_floorMaterial)
                         : _floorMaterial;
+                    // The lowest levels draw the floor from a bake around the camera (edit-mode arenas never bake).
+                    if (_graphicsQuality != null && Application.isPlaying)
+                        floor.AddComponent<GroundSurfaceBakeDriver>().Init(_floorMaterial, renderer, _graphicsQuality);
                 }
                 else
                 {

@@ -4,6 +4,8 @@
 // Mobile Web perf: everything that depends only on the tile (path, lawn moss, stone tilt, patches, the 8x8 moss
 // cap mask) is baked once per arena by the BakeCells / BakeMoss passes (GroundCellMap.cs) into one texel per tile,
 // so the per-pixel pass and every relief-trace step read it with a texel fetch instead of recomputing noise.
+// The lowest graphics levels go further: the whole surface (BakeSurface pass, GroundSurfaceBake.cs) is baked into a
+// world-space ring texture around the camera, and the floor pass only samples and lights it (_GROUND_BAKED).
 Shader "ProjectB/ArenaGround"
 {
     Properties
@@ -93,6 +95,15 @@ Shader "ProjectB/ArenaGround"
         TEXTURE2D(_GroundCells2); // r patch mask, g large-scale value
         TEXTURE2D(_GroundMossLo); // 8x8 moss cap mask rows 0-3, one byte (bit x = sub-voxel x) per channel
         TEXTURE2D(_GroundMossHi); // rows 4-7
+
+        // Baked floor (GroundSurfaceBake, weak-GPU graphics levels): the surface below worked out once per texel of a
+        // world-space ring texture around the camera. xy = 1 / window size (m): uv = positionWS.xz * xy wraps with it.
+        float4 _GroundBakeUV;
+        TEXTURE2D(_GroundBakeAlbedo); // rgb albedo (sRGB texture), a = height, GROUND_BAKE_MIN_Y + a * GROUND_BAKE_RANGE_Y
+        SAMPLER(sampler_GroundBakeAlbedo);
+        TEXTURE2D(_GroundBakeNormal); // rg = normal xz * 0.5 + 0.5
+        #define GROUND_BAKE_MIN_Y (-0.32)
+        #define GROUND_BAKE_RANGE_Y 0.36
 
         float Hash21(float2 p)
         {
@@ -370,14 +381,13 @@ Shader "ProjectB/ArenaGround"
             return true;
         }
 
-        void TraceRelief(float3 planeWS, float tile, float2 grid, float maxSlope,
+        void TraceRelief(float3 toView, float tile, float2 grid, float maxSlope,
             float2 firstSlope, float firstTopHeight, float firstStoneSize, float firstStoneRadius,
             float firstCellBottom, CellData firstData,
             inout GroundSurface surface, inout float2 topSlope, inout float halfSize, inout float radius)
         {
             if (surface.relief < 0.01h || _GrooveWidth < 0.001) return;
 
-            float3 toView = GetWorldSpaceViewDir(planeWS);
             float2 ray = -toView.xz / max(toView.y, 0.01) / tile;
             float startHeight = surface.relief * 0.028 + maxSlope * tile * 0.71;
             float bottom = _GrooveDepth * max(0.35, surface.relief);
@@ -482,7 +492,11 @@ Shader "ProjectB/ArenaGround"
         }
         #endif
 
-        void SampleGround(float3 positionWS, out GroundSurface surface)
+        // The surface at a point of the floor plane. pixelWidth: the footprint of one sample in tiles (detail fades as it
+        // grows); distanceFade: relief left at this distance from the camera; toView: from the point towards the camera
+        // (any length). The floor pass gets these from the screen (SampleGround), the bake from its texel and the camera.
+        void SampleGroundAt(float3 positionWS, float2 pixelWidth, float distanceFade, float3 toView,
+            out GroundSurface surface)
         {
             float tile = max(0.05, _TileSize);
             float2 grid = positionWS.xz / tile;
@@ -491,15 +505,12 @@ Shader "ProjectB/ArenaGround"
             surface.cell = GridCell(grid);
             float2 cellOrigin = CellOrigin(surface.cell);
             surface.tileUV = grid - cellOrigin;
-            // Derivatives of the undisplaced plane stay continuous across a cell boundary.
-            surface.pixelWidth = max(fwidth(grid), 1e-4);
+            surface.pixelWidth = pixelWidth;
             CellData cellData = LoadCell(surface.cell);
             surface.path = cellData.path;
             surface.normalWS = half3(0.0h, 1.0h, 0.0h);
             float wMax = max(surface.pixelWidth.x, surface.pixelWidth.y);
             float screenFade = 1.0 - smoothstep(0.035, 0.16, wMax);
-            float distanceFade = 1.0 - smoothstep(_ReliefFade.x, max(_ReliefFade.x + 0.01, _ReliefFade.y),
-                distance(GetCameraPositionWS(), positionWS));
             surface.relief = screenFade * distanceFade;
             float maxSlope = tan(radians(_TopTilt)) * surface.relief;
             half detailLod = saturate(1.6h - (half)(wMax * 8.0) * 1.6h);
@@ -519,7 +530,7 @@ Shader "ProjectB/ArenaGround"
             #if defined(_GROUND_RELIEF)
             if (surface.relief >= 0.01h && _GrooveWidth >= 0.001)
             {
-                TraceRelief(positionWS, tile, grid, maxSlope, topSlope, topHeight, halfSize, radius,
+                TraceRelief(toView, tile, grid, maxSlope, topSlope, topHeight, halfSize, radius,
                     cellBottom, cellData, surface, topSlope, halfSize, radius);
                 if (halfSize == 0.0) return;
             }
@@ -535,7 +546,6 @@ Shader "ProjectB/ArenaGround"
             // rest is the groove bottom. Same groove colours and wall normals as the traced relief, for one edge test.
             if (surface.relief >= 0.01h && _GrooveWidth >= 0.001 && edge < 0.0)
             {
-                float3 toView = GetWorldSpaceViewDir(positionWS);
                 float2 viewH = -toView.xz * rsqrt(max(dot(toView.xz, toView.xz), 1e-6));
                 float travelPerDepth = length(toView.xz) / max(toView.y, 0.01);
                 float facing = dot(outward, viewH);
@@ -661,6 +671,15 @@ Shader "ProjectB/ArenaGround"
             surface.normalWS = normalize(half3(tilt.x, 1.0h, tilt.y));
         }
 
+        void SampleGround(float3 positionWS, out GroundSurface surface)
+        {
+            // Derivatives of the undisplaced plane stay continuous across a cell boundary.
+            float2 pixelWidth = max(fwidth(positionWS.xz / max(0.05, _TileSize)), 1e-4);
+            float distanceFade = 1.0 - smoothstep(_ReliefFade.x, max(_ReliefFade.x + 0.01, _ReliefFade.y),
+                distance(GetCameraPositionWS(), positionWS));
+            SampleGroundAt(positionWS, pixelWidth, distanceFade, GetWorldSpaceViewDir(positionWS), surface);
+        }
+
         half3 GroundAlbedo(GroundSurface surface)
         {
             // Fallback palette until a lighting preset has set the globals (alpha 0 = unset).
@@ -750,7 +769,8 @@ Shader "ProjectB/ArenaGround"
             // Relief: _GROUND_RELIEF full trace; _GROUND_GROOVES grooves and stone walls without parallax (weak GPUs,
             // chosen at runtime by the graphics tier); none = flat stones with bevels only.
             // _GROUND_FLAT: DEV-menu measurement variant (GraphicsDebugToggles) — same lighting, no procedural surface.
-            #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_GROOVES _GROUND_FLAT
+            // _GROUND_BAKED: the surface comes from the GroundSurfaceBake ring texture (lowest graphics levels).
+            #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_GROOVES _GROUND_FLAT _GROUND_BAKED
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -790,6 +810,15 @@ Shader "ProjectB/ArenaGround"
                 surface.positionWS = input.positionWS;
                 surface.normalWS = half3(0.0h, 1.0h, 0.0h);
                 half3 albedo = _GroundBase.a > 0.5h ? _GroundBase.rgb : half3(0.13h, 0.27h, 0.07h);
+                #elif defined(_GROUND_BAKED)
+                surface = (GroundSurface)0;
+                float2 bakeUV = input.positionWS.xz * _GroundBakeUV.xy;
+                half4 baked = SAMPLE_TEXTURE2D(_GroundBakeAlbedo, sampler_GroundBakeAlbedo, bakeUV);
+                half2 bakedNormal = SAMPLE_TEXTURE2D(_GroundBakeNormal, sampler_GroundBakeAlbedo, bakeUV).rg * 2.0h - 1.0h;
+                surface.positionWS = input.positionWS;
+                surface.positionWS.y += GROUND_BAKE_MIN_Y + baked.a * GROUND_BAKE_RANGE_Y;
+                surface.normalWS = half3(bakedNormal.x, sqrt(saturate(1.0h - dot(bakedNormal, bakedNormal))), bakedNormal.y);
+                half3 albedo = baked.rgb;
                 #else
                 SampleGround(input.positionWS, surface);
                 half3 albedo = GroundAlbedo(surface);
@@ -994,6 +1023,59 @@ Shader "ProjectB/ArenaGround"
                     o.hi = float4(MossRow(cell, 4.0, mossAmount), MossRow(cell, 5.0, mossAmount),
                                   MossRow(cell, 6.0, mossAmount), MossRow(cell, 7.0, mossAmount));
                 }
+                return o;
+            }
+            ENDHLSL
+        }
+
+        // Weak-GPU levels (GroundSurfaceBake): the surface as the floor pass works it out, baked into the world-space
+        // ring texture one mip level and one rect per draw (strips entering the window as the camera moves). Each mip
+        // samples at its own texel size, so the procedural detail fades with it as it does with pixel size on screen.
+        Pass
+        {
+            Name "BakeSurface"
+            Tags { "LightMode" = "ProjectBGroundBake" }
+            ZTest Always ZWrite Off Cull Off
+
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex BakeRectVertex
+            #pragma fragment BakeSurfaceFragment
+            #pragma multi_compile_local_fragment _ _GROUND_GROOVES
+
+            float4 _GroundBakeRect;   // texels of the target mip: xy min corner, zw max corner
+            float4 _GroundBakeTarget; // xy target mip size in texels, zw its inverse
+            float4 _GroundBakeWindow; // xy world texel at the window's min corner (this mip), z texel size (m), w in tiles
+            float4 _GroundBakeView;   // xyz from the ground towards the camera
+
+            float4 BakeRectVertex(uint vertexID : SV_VertexID) : SV_POSITION
+            {
+                // Two triangles over the rect: (0,0) (1,0) (0,1), (0,1) (1,0) (1,1).
+                float2 corner = float2(vertexID == 1 || vertexID == 4 || vertexID == 5,
+                                       vertexID == 2 || vertexID == 3 || vertexID == 5);
+                float2 texel = lerp(_GroundBakeRect.xy, _GroundBakeRect.zw, corner);
+                // Row 0 is the target's first row on every API, as for positionCS.xy below and for uv.y = 0.
+                return ComputeClipSpacePosition(texel * _GroundBakeTarget.zw, UNITY_NEAR_CLIP_VALUE);
+            }
+
+            struct SurfaceTargets
+            {
+                half4 albedo : SV_Target0;
+                half4 normal : SV_Target1;
+            };
+
+            SurfaceTargets BakeSurfaceFragment(float4 positionCS : SV_POSITION)
+            {
+                // The world texel this ring texel holds: the one inside the window [origin, origin + size).
+                float2 rel = floor(positionCS.xy) - _GroundBakeWindow.xy;
+                float2 world = _GroundBakeWindow.xy + rel - _GroundBakeTarget.xy * floor((rel + 0.5) * _GroundBakeTarget.zw);
+                float3 positionWS = float3((world.x + 0.5) * _GroundBakeWindow.z, 0.0, (world.y + 0.5) * _GroundBakeWindow.z);
+                GroundSurface surface;
+                SampleGroundAt(positionWS, _GroundBakeWindow.ww, 1.0, _GroundBakeView.xyz, surface);
+                SurfaceTargets o;
+                o.albedo = half4(GroundAlbedo(surface),
+                    (half)saturate((surface.positionWS.y - GROUND_BAKE_MIN_Y) / GROUND_BAKE_RANGE_Y));
+                o.normal = half4(surface.normalWS.xz * 0.5h + 0.5h, 0.0h, 1.0h);
                 return o;
             }
             ENDHLSL

@@ -689,6 +689,10 @@ namespace ProjectB.Tests.EditMode
             AssertLadderOnlyGetsCheaper(loaded.levels);
             Assert.LessOrEqual(loaded.maxPixelRatio, 2f, "the pixel ratio cap only ever lowers the loader's value");
             Assert.GreaterOrEqual(loaded.minRenderDensity, 0.75f, "the author's floor for the 3D resolution");
+            Assert.IsTrue(loaded.postAtSceneResolution, "post-processing at the 3D resolution (same look, ~2 ms on the tablet)");
+            GraphicsQualityConfig fresh = GraphicsQualityConfig.CreateRuntimeDefault();
+            Assert.IsTrue(fresh.postAtSceneResolution, "the code default matches the asset");
+            Object.DestroyImmediate(fresh);
 
             // The asset and the code defaults (runtime fallback, tests) describe the same ladder.
             GraphicsLevel[] defaults = GraphicsQualityConfig.DefaultLevels();
@@ -727,7 +731,33 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(copy, service.GetFloorMaterial(source), "one copy per source, updated in place");
                 Assert.IsTrue(source.IsKeywordEnabled("_GROUND_RELIEF"), "the floor asset keeps its keywords");
                 Assert.IsFalse(source.IsKeywordEnabled("_GROUND_GROOVES"));
+                Assert.IsFalse(service.WantsBakedFloor);
+                service.FloorBakeReady = true;
+                Assert.IsFalse(service.FloorBakeReady, "a level that does not bake ignores a ready bake");
+                Assert.IsFalse(copy.IsKeywordEnabled(GraphicsQualityService.BakedKeyword));
 
+                // A baked level draws the grooves until its bake holds the view, then only samples the bake.
+                int baked = FirstLevelWith(config, FloorDetail.Baked);
+                service.SetLevel(baked, persist: false);
+                Assert.IsTrue(service.WantsBakedFloor);
+                Assert.IsTrue(copy.IsKeywordEnabled("_GROUND_GROOVES"), "grooves until the bake is ready");
+                Assert.IsFalse(copy.IsKeywordEnabled(GraphicsQualityService.BakedKeyword));
+                service.FloorBakeReady = true;
+                Assert.IsTrue(copy.IsKeywordEnabled(GraphicsQualityService.BakedKeyword));
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_GROOVES"));
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_RELIEF"));
+                service.FloorBakeReady = false;
+                Assert.IsTrue(copy.IsKeywordEnabled("_GROUND_GROOVES"), "back to grooves while the bake is redone");
+                service.FloorBakeReady = true;
+                service.SetLevel(1, persist: false);
+                Assert.IsFalse(service.FloorBakeReady, "leaving the baked levels forgets the bake");
+                Assert.IsFalse(copy.IsKeywordEnabled(GraphicsQualityService.BakedKeyword));
+                Assert.IsTrue(copy.IsKeywordEnabled("_GROUND_GROOVES"));
+                service.SetLevel(baked, persist: false);
+                Assert.IsFalse(copy.IsKeywordEnabled(GraphicsQualityService.BakedKeyword),
+                    "coming back waits for a new bake");
+
+                service.SetLevel(1, persist: false);
                 Assert.IsFalse(Shader.IsKeywordEnabled(GraphicsQualityService.LiteEffectsKeyword));
                 int last = service.LevelCount - 1;
                 service.SetLevel(last, persist: false);
@@ -746,6 +776,30 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(Shader.IsKeywordEnabled(GraphicsQualityService.LiteEffectsKeyword), "Dispose clears the global keyword");
         }
 
+        private static int FirstLevelWith(GraphicsQualityConfig config, FloorDetail floor)
+        {
+            for (int i = 0; i < config.LevelCount; i++)
+                if (config.GetLevel(i).floor == floor) return i;
+            Assert.Fail($"no {floor} level in the ladder");
+            return -1;
+        }
+
+        [Test]
+        public void Ladder_BakesTheFloor_OnlyOnTheWeakDeviceLevels()
+        {
+            int first = FirstLevelWith(config, FloorDetail.Baked);
+            for (int i = 0; i < config.LevelCount; i++)
+            {
+                GraphicsLevel level = config.GetLevel(i);
+                if (i >= first) Assert.AreEqual(FloorDetail.Baked, level.floor, $"level {i}: baking never stops lower down");
+                // Devices still drawing the 3D at the canvas resolution draw the floor per pixel.
+                if (level.renderDensity >= 1f) Assert.AreNotEqual(FloorDetail.Baked, level.floor, $"level {i}");
+            }
+            Assert.AreEqual(FloorDetail.Baked, config.GetLevel(config.LevelCount - 1).floor);
+            Assert.That(config.bakedFloorMips, Is.InRange(1, 4));
+            Assert.LessOrEqual(config.bakedFloorMaxTexels, 2048, "WebGL2 guarantees 2048");
+        }
+
         [Test]
         public void FloorCopy_WithoutRelief_StaysFlatAtEveryLevel()
         {
@@ -759,6 +813,12 @@ namespace ProjectB.Tests.EditMode
                 service.SetLevel(2, persist: false);
                 Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_RELIEF"));
                 Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_GROOVES"));
+                // A floor without relief still bakes (bevels, moss caps, pebbles), never through the grooves path.
+                service.SetLevel(FirstLevelWith(config, FloorDetail.Baked), persist: false);
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_GROOVES"));
+                service.FloorBakeReady = true;
+                Assert.IsTrue(copy.IsKeywordEnabled(GraphicsQualityService.BakedKeyword));
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_RELIEF"));
             }
             finally
             {

@@ -99,6 +99,15 @@ namespace ProjectB.Core
 
         private float CameraDistanceScale => runZoomScale * (1f + currentPullback) * (1f - deathFocus);
 
+        /// <summary>The dolly on the full framing now (run zoom × boss pullback × death focus): the ground in view scales by it.</summary>
+        public float FramingScale => CameraDistanceScale;
+
+        /// <summary>
+        /// The widest dolly of this camera's mode: the attract fight's distance, or the full framing of a run with the
+        /// boss pullback on top.
+        /// </summary>
+        public float MaxFramingScale => IsAttractMode ? Mathf.Max(1f, RunZoomTarget(0f)) : 1f + MaxBossPullback;
+
         private void ApplyOrthoSize()
         {
             cam.orthographicSize = CalculateOrthoSize(CachedAspect, ResolveConfig()) * CameraDistanceScale;
