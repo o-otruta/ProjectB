@@ -75,6 +75,9 @@ namespace ProjectB.UI
 
         private void Awake()
         {
+            // Timer bar, punch and expiry blink run every frame of a combo: a nested canvas keeps them from
+            // re-batching the whole HUD.
+            UiCanvasIsolation.Isolate(gameObject);
             if (rootContainer != null)
             {
                 rootContainer.SetActive(false);

@@ -134,6 +134,7 @@ MonoBehaviour:
   pointerSprite: {fileID: 21300000, guid: c3868ebfea06b9a4694226f315020c6e, type: 3}
   surfaceMaterial: {fileID: 2100000, guid: e9b1f5b31ab0e994a8dab66ac2ac4197, type: 2}
   buttonMaterial: {fileID: 2100000, guid: 078979a12c6786d43bcbffb1a3925c61, type: 2}
+  channelMaterial: {fileID: 2100000, guid: 8014200473825c74e84c6ccbf62c88f4, type: 2}
   iconCoin: {fileID: 21300000, guid: e3fa1a4e170f02049a98ffc822aff0de, type: 3}
   iconShard: {fileID: 21300000, guid: 46a4d2f13c7caac449242f4e5b24f938, type: 3}
   iconAd: {fileID: 21300000, guid: 1fe7f9043bce78b478e605437e367464, type: 3}

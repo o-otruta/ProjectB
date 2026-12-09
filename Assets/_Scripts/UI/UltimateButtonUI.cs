@@ -32,6 +32,7 @@ namespace ProjectB.UI
         [SerializeField] private bool showChargePercent;
 
         private HeroUltimate heroUltimate;
+        private UiChannelImage ringFill;
         private int lastDisplayedState = -1; // 0 = ready, 1 = active, 2 = cooldown
         private int lastDisplayedValue = int.MinValue;
         private bool wasReady;
@@ -137,8 +138,26 @@ namespace ProjectB.UI
         private void Start()
         {
             cachedReadyLabel = Loc.Get("ui.hud.ready", "READY");
+            // The charge ring moves every frame of a cooldown and the ready glow pulses every frame: the ring is cut by
+            // the Channel shader (its plain neighbours share the material and still batch with it) and the glow, which
+            // also scales, gets its own canvas, so neither re-batches the whole HUD. The status text (charge percent,
+            // tenths while active) changes several times a second and gets its own canvas too.
+            UiChannelImage.ShareMaterial(transform);
+            if (showChargePercent && chargeRingImage != null)
+            {
+                ringFill = UiChannelImage.For(chargeRingImage);
+                if (!ringFill.Bind()) ringFill = null;
+            }
+            UiCanvasIsolation.Isolate(readyGlow);
+            if (statusText != null) UiCanvasIsolation.Isolate(statusText.gameObject);
             InitializeVisuals();
             RefreshVisuals(force: true);
+        }
+
+        private void SetRingFill(float fraction)
+        {
+            if (ringFill != null && ringFill.IsRadial) ringFill.Fraction = fraction;
+            else chargeRingImage.fillAmount = fraction;
         }
 
         private void OnDestroy()
@@ -205,7 +224,7 @@ namespace ProjectB.UI
                 float ratio = Mathf.Clamp01(heroUltimate.ActiveRemaining / heroUltimate.ActiveDuration);
                 if (showChargePercent && chargeRingImage != null)
                 {
-                    chargeRingImage.fillAmount = ratio;
+                    SetRingFill(ratio);
                     if (lastDisplayedState != 1) chargeRingImage.color = UiTheme.Current.gold;
                 }
                 if (cooldownFillImage != null)
@@ -245,7 +264,7 @@ namespace ProjectB.UI
                     float charge = 1f - ratio;
                     if (chargeRingImage != null)
                     {
-                        chargeRingImage.fillAmount = charge;
+                        SetRingFill(charge);
                         if (lastDisplayedState != 2) chargeRingImage.color = UiTheme.Current.gold;
                     }
                     if (cooldownFillImage != null && cooldownFillImage.gameObject.activeSelf)
@@ -299,7 +318,7 @@ namespace ProjectB.UI
                 bool ready = heroUltimate.IsReady;
                 if (showChargePercent && chargeRingImage != null)
                 {
-                    chargeRingImage.fillAmount = ready ? 1f : 0f;
+                    SetRingFill(ready ? 1f : 0f);
                     chargeRingImage.color = UiTheme.Current.gold;
                 }
 

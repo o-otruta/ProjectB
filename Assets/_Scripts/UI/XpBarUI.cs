@@ -107,6 +107,8 @@ namespace ProjectB.UI
 
         private void Start()
         {
+            // XP pickups refill the bar many times a second in a dense fight; a nested canvas keeps that local.
+            UiCanvasIsolation.Isolate(gameObject);
             Subscribe();
         }
 

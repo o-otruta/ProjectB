@@ -161,6 +161,8 @@ namespace ProjectB.Visuals
             {
                 textMesh.text = displayText;
                 textMesh.color = baseColor;
+                // The fade runs on the renderer alpha (see Tick); a pooled item may still hold the last one.
+                ProjectB.UI.UiAlpha.SetText(textMesh, 1f);
             }
 
             UpdateScreenPosition();
@@ -190,9 +192,8 @@ namespace ProjectB.Visuals
 
             if (textMesh != null)
             {
-                Color c = baseColor;
-                c.a = t > 0.55f ? Mathf.Lerp(1f, 0f, (t - 0.55f) / 0.45f) : 1f;
-                textMesh.color = c;
+                // Renderer alpha, not textMesh.color: a colour change makes TextMeshPro lay the text out again.
+                ProjectB.UI.UiAlpha.SetText(textMesh, t > 0.55f ? Mathf.Lerp(1f, 0f, (t - 0.55f) / 0.45f) : 1f);
             }
 
             UpdateScreenPosition();

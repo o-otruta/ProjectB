@@ -136,6 +136,8 @@ namespace ProjectB.UI
                     graphics[i].raycastTarget = false;
                 }
             }
+            // The event bar shrinks every frame while an event runs.
+            UiCanvasIsolation.Isolate(gameObject);
             Hide();
         }
 
@@ -589,7 +591,8 @@ namespace ProjectB.UI
             }
             if (progressFillImage != null)
             {
-                progressFillImage.fillAmount = waveEventManager.NormalizedRemainingTime;
+                // The timer drains every frame; pixel steps rebuild the bar only when its edge visibly moves.
+                UiFill.SetPixelStep(progressFillImage, waveEventManager.NormalizedRemainingTime);
             }
         }
 

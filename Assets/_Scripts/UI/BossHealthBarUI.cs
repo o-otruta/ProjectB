@@ -57,6 +57,8 @@ namespace ProjectB.UI
 
         private void Awake()
         {
+            // HP fill, ghost trail and the damage summary punch change every frame of a boss fight.
+            UiCanvasIsolation.Isolate(gameObject);
             EnsureSummaryText();
             Hide();
         }

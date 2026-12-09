@@ -251,6 +251,8 @@ namespace ProjectB.EditorScripts
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
+            // New ability or ultimate icons must join the HUD atlas, or each becomes its own HUD draw call.
+            ProjectB.EditorScripts.UiKit.HudIconAtlasBuilder.Build();
             Debug.Log($"[VoxelIconGenerator] Generated {spriteCache.Count} voxel sprites and assigned icons to all ScriptableObjects.");
         }
 

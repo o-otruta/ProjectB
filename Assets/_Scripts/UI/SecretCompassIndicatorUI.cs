@@ -304,6 +304,8 @@ namespace ProjectB.UI
             }
 
             HideAllSlots(force: true);
+            // Arrows slide along the screen edge every frame while targets are off screen.
+            UiCanvasIsolation.Isolate(gameObject);
         }
 
         private void OnEnable()

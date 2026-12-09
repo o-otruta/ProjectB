@@ -81,6 +81,7 @@ namespace ProjectB.Tests.EditMode
             var ability = new GameObject("Fireball").AddComponent<FireballAbility>();
             created.Add(ability.gameObject);
             var overlay = (Image)GetPrivate(slot, "cooldownOverlay");
+            // Authored as a radial fill from the top, counterclockwise: the shrinking overlay reveals the icon clockwise.
             Assert.IsNotNull(overlay.sprite);
             Assert.AreEqual(Image.Type.Filled, overlay.type);
             Assert.AreEqual(Image.FillMethod.Radial360, overlay.fillMethod);
@@ -92,24 +93,97 @@ namespace ProjectB.Tests.EditMode
             var startCooldown = typeof(ActiveAbility).GetMethod("StartCooldown", privateInstance);
             var nextActivationTime = typeof(ActiveAbility).GetField("nextActivationTime", privateInstance);
             var lateUpdate = typeof(AbilityHudSlotUI).GetMethod("LateUpdate", privateInstance);
+            int channelsBefore = UiChannels.InUse;
             startCooldown.Invoke(ability, new object[] { 4f });
             slot.SetAbility(data, 1, ability);
             Assert.IsTrue(overlay.enabled);
-            Assert.AreEqual(1f, overlay.fillAmount, 0.001f);
+            var fill = overlay.GetComponent<UiChannelImage>();
+            Assert.IsNotNull(fill);
+            Assert.IsTrue(fill.IsRadial, "a running cooldown is cut by the Channel shader, not by rebuilding the mesh");
+            Assert.AreEqual(channelsBefore + 1, UiChannels.InUse, "level 1: only the cooldown holds a channel");
+            Assert.AreSame(UiTheme.Current.channelMaterial, overlay.material, "one shared material, so the slot still batches");
+            Assert.AreEqual(Image.Type.Simple, overlay.type);
+            Assert.AreEqual(1f, slot.CooldownOverlayFraction, 0.001f);
 
             nextActivationTime.SetValue(ability, Time.time + 2f);
             lateUpdate.Invoke(slot, null);
-            Assert.AreEqual(0.5f, overlay.fillAmount, 0.001f);
+            Assert.AreEqual(0.5f, slot.CooldownOverlayFraction, 0.001f);
+            Assert.AreEqual(0.5f, UiChannels.GetFill(fill.Channel), 0.001f);
 
             nextActivationTime.SetValue(ability, Time.time);
             lateUpdate.Invoke(slot, null);
-            Assert.IsFalse(overlay.enabled);
+            Assert.AreEqual(0f, slot.CooldownOverlayFraction, 0.001f);
+            Assert.IsTrue(overlay.enabled, "the shader draws nothing at 0; toggling the image would re-batch the canvas");
 
             startCooldown.Invoke(ability, new object[] { 4f });
             lateUpdate.Invoke(slot, null);
-            Assert.IsTrue(overlay.enabled);
+            Assert.AreEqual(1f, slot.CooldownOverlayFraction, 0.001f);
             slot.SetEmpty(AbilityType.Active);
             Assert.IsFalse(overlay.enabled);
+            Assert.IsFalse(fill.IsBound);
+            Assert.AreEqual(channelsBefore, UiChannels.InUse, "an empty slot gives its channel back");
+            Assert.AreEqual(Image.Type.Filled, overlay.type, "unbinding restores the authored fill");
+            Assert.AreEqual((int)Image.Origin360.Top, overlay.fillOrigin);
+            Assert.IsFalse(overlay.fillClockwise);
+        }
+
+        private static void AssertColor(Color expected, Color actual, string message = null)
+        {
+            Assert.AreEqual(expected.r, actual.r, 1e-4f, message);
+            Assert.AreEqual(expected.g, actual.g, 1e-4f, message);
+            Assert.AreEqual(expected.b, actual.b, 1e-4f, message);
+            Assert.AreEqual(expected.a, actual.a, 1e-4f, message);
+        }
+
+        [Test]
+        public void AbilityHudSlot_OverdriveGlowAndIridescentFrame_AnimateThroughChannelTints()
+        {
+            const BindingFlags privateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+            var prefab = AssetDatabase.LoadAssetAtPath<AbilityHudSlotUI>("Assets/_Prefabs/UI/AbilityHudSlot.prefab");
+            var data = AssetDatabase.LoadAssetAtPath<FireballAbilityData>("Assets/_ScriptableObjects/Abilities/FireballData.asset");
+            var slot = Object.Instantiate(prefab);
+            created.Add(slot.gameObject);
+            var glow = (Image)GetPrivate(slot, "glowImage");
+            var border = (Image)GetPrivate(slot, "borderImage");
+            var lateUpdate = typeof(AbilityHudSlotUI).GetMethod("LateUpdate", privateInstance);
+            var animTime = typeof(AbilityHudSlotUI).GetField("animTime", privateInstance);
+            UiTheme theme = UiTheme.Current;
+            Color rarity = theme.GetRarityColor(data.rarity);
+            int before = UiChannels.InUse;
+
+            slot.SetAbility(data, 20);
+            Assert.AreEqual(2, slot.OverdriveTier);
+            Assert.IsTrue(glow.gameObject.activeSelf);
+            Assert.AreEqual(before + 1, UiChannels.InUse, "tier 2: the glow holds a channel, the gold frame does not");
+            Assert.AreSame(theme.channelMaterial, glow.material);
+            Assert.AreEqual(1f, glow.color.a, "the glow image stays opaque; its pulse lives in the channel tint");
+            Assert.AreEqual(0.6f, slot.GlowAlpha, 1e-4f);
+            AssertColor(theme.GetOverdriveColor(2, rarity), slot.FrameColor);
+
+            lateUpdate.Invoke(slot, null);
+            float t = (float)animTime.GetValue(slot);
+            Assert.AreEqual(0.35f + 0.35f * (Mathf.Sin(t * 4f) + 1f) * 0.5f, slot.GlowAlpha, 1e-4f);
+            Assert.AreEqual(1f, glow.color.a, "the pulse never rewrites the vertex colour");
+
+            slot.SetAbility(data, 30);
+            Assert.AreEqual(3, slot.OverdriveTier);
+            Assert.AreEqual(before + 2, UiChannels.InUse, "tier 3: the iridescent frame takes a channel too");
+            Assert.AreSame(theme.channelMaterial, border.material);
+            AssertColor(Color.white, border.color, "the frame colour lives in the channel tint");
+            AssertColor(theme.GetOverdriveColor(3, rarity), slot.FrameColor);
+
+            animTime.SetValue(slot, 1f);
+            lateUpdate.Invoke(slot, null);
+            t = (float)animTime.GetValue(slot);
+            Color.RGBToHSV(theme.overdriveTier3, out float h, out float s, out float v);
+            AssertColor(Color.HSVToRGB(Mathf.Repeat(h + t * 0.25f, 1f), s, v), slot.FrameColor);
+            AssertColor(Color.white, border.color, "the hue cycle never rewrites the vertex colour");
+
+            slot.SetAbility(data, 1);
+            Assert.AreEqual(0, slot.OverdriveTier);
+            Assert.IsFalse(glow.gameObject.activeSelf);
+            Assert.AreEqual(before, UiChannels.InUse, "below tier 2 both channels go back");
+            AssertColor(theme.GetOverdriveColor(0, rarity), border.color);
         }
 
         [Test]

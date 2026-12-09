@@ -5,7 +5,8 @@ namespace ProjectB.UI
 {
     /// <summary>
     /// Idle "breathing" pulse for call-to-action elements (START, today's daily reward, ready ultimate):
-    /// scale and/or glow alpha oscillate on unscaled time. Zero-GC, no allocations.
+    /// scale and/or glow alpha oscillate on unscaled time. Zero-GC, no allocations. The glow pulses through its
+    /// renderer alpha (<see cref="UiAlpha"/>) with its colour kept opaque, so the pulse rebuilds no mesh.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PulseUI : MonoBehaviour
@@ -42,9 +43,9 @@ namespace ProjectB.UI
             if (scaleAmplitude > 0f) transform.localScale = restScale * (1f + scaleAmplitude * k);
             if (glow != null)
             {
-                Color c = glow.color;
-                c.a = Mathf.Lerp(glowAlphaRange.x, glowAlphaRange.y, k);
-                glow.color = c;
+                // Someone may set the glow colour meanwhile; the pulse used to overwrite its alpha, now it owns it.
+                UiAlpha.MakeColorOpaque(glow);
+                UiAlpha.Set(glow, Mathf.Lerp(glowAlphaRange.x, glowAlphaRange.y, k));
             }
         }
 

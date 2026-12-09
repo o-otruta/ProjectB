@@ -72,6 +72,8 @@ namespace ProjectB.UI
         private void ShowNext()
         {
             CardData card = pending.Dequeue();
+            // Animates while shown; a nested canvas keeps it from re-batching the whole HUD.
+            UiCanvasIsolation.Isolate(gameObject);
             gameObject.SetActive(true);
             current = pool.Get();
             current.Icon.sprite = card.icon != null ? card.icon : UiTheme.Current.iconStar;

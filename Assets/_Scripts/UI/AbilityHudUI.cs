@@ -201,7 +201,13 @@ namespace ProjectB.UI
             if (chip == null) return;
             bool show = hideLockedSlots && lockedCount > 0;
             if (chip.activeSelf != show) chip.SetActive(show);
-            if (show) chip.transform.SetAsLastSibling();
+            if (show)
+            {
+                // After the sockets on screen: first in hierarchy when the row is laid out backwards.
+                var group = chip.transform.parent != null ? chip.transform.parent.GetComponent<HorizontalOrVerticalLayoutGroup>() : null;
+                if (group != null && group.reverseArrangement) chip.transform.SetAsFirstSibling();
+                else chip.transform.SetAsLastSibling();
+            }
             if (!show || text == null) return;
             chipBuffer[0] = '+';
             int len = UiFormat.WriteInt(chipBuffer, 1, lockedCount);
@@ -243,6 +249,7 @@ namespace ProjectB.UI
         {
             if (slotPrefab == null || container == null) return;
 
+            bool drawnBackwards = DrawRowBackwards(container);
             while (pool.Count < required)
             {
                 var slot = Instantiate(slotPrefab, container);
@@ -250,9 +257,26 @@ namespace ProjectB.UI
                 {
                     rt.sizeDelta = new Vector2(slotSize, slotSize);
                 }
+                if (drawnBackwards) slot.transform.SetAsFirstSibling();
                 slot.gameObject.SetActive(false);
                 pool.Add(slot);
             }
+        }
+
+        /// <summary>
+        /// A row whose layout group can lay its children out in reverse keeps its sockets in reverse hierarchy order,
+        /// so the last socket draws first and the player still sees them in order. Each socket's level badge hangs a
+        /// few pixels over the next socket; drawn in plain order that overlap pushed every later socket one batch layer
+        /// deeper, and a row of six cost about forty draw calls. Drawn backwards, a badge lands on a socket already in
+        /// the same layer, and the whole HUD draws the sockets in one call per layer (backgrounds, icons, overlays and
+        /// frames, badges, digits).
+        /// </summary>
+        private static bool DrawRowBackwards(Transform container)
+        {
+            var group = container.GetComponent<HorizontalOrVerticalLayoutGroup>();
+            if (group == null) return false;
+            group.reverseArrangement = true;
+            return true;
         }
     }
 }

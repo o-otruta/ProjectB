@@ -82,6 +82,8 @@ namespace ProjectB.UI
 
         private void Start()
         {
+            // Hits and the ghost trail animate the bar; a nested canvas keeps that from re-batching the whole HUD.
+            UiCanvasIsolation.Isolate(gameObject);
             Subscribe();
         }
 

@@ -266,6 +266,8 @@ namespace ProjectB.UI
         public Sprite pointerSprite;
         public Material surfaceMaterial;
         public Material buttonMaterial;
+        [Tooltip("ProjectB/UI/Channel: UI/Default plus per-frame fill and tint values (UiChannelImage) for HUD images that animate every frame (cooldowns, the ultimate charge ring, Overdrive glows), shared with their neighbours so they still batch. A running cooldown or a pulse never re-batches the HUD canvas.")]
+        public Material channelMaterial;
 
         [Header("Icons")]
         public Sprite iconCoin;

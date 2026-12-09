@@ -75,7 +75,6 @@ namespace ProjectB.Visuals
             public RectTransform Rect;
             public TextMeshProUGUI Text;
             public Vector3 Start;
-            public Color Color;
             public float Elapsed;
             public bool Active;
         }
@@ -135,7 +134,6 @@ namespace ProjectB.Visuals
 
             ReactionLook look = config.GetLook(reaction);
             label.Start = start;
-            label.Color = look.color;
             label.Elapsed = 0f;
             label.Active = true;
             label.Text.text = GetText(reaction, staggered);
@@ -189,9 +187,8 @@ namespace ProjectB.Visuals
                 : Mathf.Lerp(1.12f, 1f, Mathf.Clamp01((label.Elapsed - popTime) / popTime));
             label.Rect.localScale = new Vector3(scale, scale, 1f);
 
-            Color c = label.Color;
-            c.a = t > 0.65f ? Mathf.Lerp(1f, 0f, (t - 0.65f) / 0.35f) : 1f;
-            label.Text.color = c;
+            // Renderer alpha, not Text.color: a colour change makes TextMeshPro lay the label out again every frame.
+            ProjectB.UI.UiAlpha.SetText(label.Text, t > 0.65f ? Mathf.Lerp(1f, 0f, (t - 0.65f) / 0.35f) : 1f);
 
             if (camera == null) return;
             Vector3 screen = camera.WorldToScreenPoint(world);

@@ -29,6 +29,8 @@ namespace ProjectB.UI
 
         private void Start()
         {
+            // Every pickup rewrites the count: the counters row shares one nested canvas with the kill counter.
+            UiCanvasIsolation.IsolateRow(gameObject);
             Subscribe();
         }
 

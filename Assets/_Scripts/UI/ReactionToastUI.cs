@@ -106,6 +106,8 @@ namespace ProjectB.UI
             titleLabel.text = Loc.Get("ui.reaction.new_title", "NEW REACTION");
             nameLabel.text = ReactionHints.Name(Current);
             nameLabel.color = look.color;
+            // Animates while shown; a nested canvas keeps it from re-batching the whole HUD.
+            UiCanvasIsolation.Isolate(gameObject);
             gameObject.SetActive(true);
         }
 
