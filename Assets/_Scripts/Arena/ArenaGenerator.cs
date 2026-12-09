@@ -26,7 +26,9 @@ namespace ProjectB.Arena
         private System.Random _rng;
         private ArenaDecorationRenderer _decorationRenderer;
         private ArenaBorderRenderer _borderRenderer;
+        private StaticMeshInstancer _staticInstancer;
         private Material _fallbackFloorMaterial;
+        private GraphicsQualityService _graphicsQuality;
         private GroundCellMap _groundCells;
         private Material _fallbackWallMaterial;
 
@@ -71,6 +73,8 @@ namespace ProjectB.Arena
         public ChallengeShrine ActiveShrine { get; private set; }
         public ArenaDecorationRenderer DecorationRenderer => _decorationRenderer;
         public ArenaBorderRenderer BorderRenderer => _borderRenderer;
+        /// <summary>Draws the obstacles, lanterns and braziers instanced in play mode (their renderers are off).</summary>
+        public StaticMeshInstancer StaticInstancer => _staticInstancer;
 
         [Inject]
         public void Construct(
@@ -83,8 +87,10 @@ namespace ProjectB.Arena
             HeroRuntimeStats runtimeStats = null,
             BarrelConfig barrelConfig = null,
             RunLaunchContext launchContext = null,
-            AttractModeConfig attractConfig = null)
+            AttractModeConfig attractConfig = null,
+            GraphicsQualityService graphicsQuality = null)
         {
+            _graphicsQuality = graphicsQuality;
             _runtimeStats = runtimeStats;
             _barrelConfig = barrelConfig;
             _resolver = resolver;
@@ -203,7 +209,29 @@ namespace ProjectB.Arena
             BakeGroundOcclusion();
             GenerateInteractables();
             GenerateBorderScenery();
+            InstanceStaticObstacles();
         }
+
+        /// <summary>
+        /// Obstacles, lanterns and braziers never move: draw them instanced instead of ~225 renderers that the weak
+        /// Web devices cull and draw one by one (StaticMeshInstancer). Last, so nothing above reads their renderers.
+        /// </summary>
+        private void InstanceStaticObstacles()
+        {
+            // Edit-mode arenas (tests, tools) keep their renderers and gain no component in the scene.
+            if (!Application.isPlaying) return;
+            if (_staticInstancer == null)
+            {
+                _staticInstancer = GetComponent<StaticMeshInstancer>();
+                if (_staticInstancer == null) _staticInstancer = gameObject.AddComponent<StaticMeshInstancer>();
+            }
+            _staticInstancer.Build(_spawnedObstacles);
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>DEV probe: "statics old" gives the renderers back (Clear); this hands them to the instancer again.</summary>
+        public void RebuildStaticInstancing() => InstanceStaticObstacles();
+#endif
 
         private void BakeGroundOcclusion()
         {
@@ -248,6 +276,11 @@ namespace ProjectB.Arena
             if (_borderRenderer != null)
             {
                 _borderRenderer.Clear();
+            }
+
+            if (_staticInstancer != null)
+            {
+                _staticInstancer.Clear();
             }
 
             for (int i = transform.childCount - 1; i >= 0; i--)
@@ -314,7 +347,11 @@ namespace ProjectB.Arena
             {
                 if (_floorMaterial != null)
                 {
-                    renderer.sharedMaterial = _floorMaterial;
+                    // Weak GPUs draw the floor through a cheaper relief path: the quality service owns a copy that
+                    // switches keywords with the graphics level.
+                    renderer.sharedMaterial = _graphicsQuality != null
+                        ? _graphicsQuality.GetFloorMaterial(_floorMaterial)
+                        : _floorMaterial;
                 }
                 else
                 {

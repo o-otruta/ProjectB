@@ -6,7 +6,9 @@ namespace ProjectB.Arena
 {
     /// <summary>
     /// Renders large counts of static arena decorations (e.g., voxel grass) via chunk-culled GPU Instancing
-    /// without instantiating thousands of GameObjects. Zero GC allocations in Update.
+    /// without instantiating thousands of GameObjects. Zero GC allocations in Update. Chunks are culled one by one,
+    /// then the instances of each mesh part from all visible chunks go out in one instanced call: a chunk holds only a
+    /// few props of each kind, and on weak Web devices every call costs far more than the matrices it carries.
     /// </summary>
     public class ArenaDecorationRenderer : MonoBehaviour
     {
@@ -41,9 +43,8 @@ namespace ProjectB.Arena
 
         private class ChunkBatch
         {
-            public Mesh Mesh;
-            public int SubMeshIndex;
-            public RenderParams RenderParams;
+            // Index of the mesh part in the slot arrays below: its mesh, material and merge buffer.
+            public int Slot;
             public Matrix4x4[] Matrices;
             public byte Kind;
             public bool IsRootPart;
@@ -56,11 +57,22 @@ namespace ProjectB.Arena
         }
 
         private readonly List<Chunk> _chunks = new List<Chunk>();
+        // Per mesh part (slot): the template draw settings and a buffer the visible chunks' matrices are merged into.
+        private RenderParams[] _slotParams = System.Array.Empty<RenderParams>();
+        private Mesh[] _slotMeshes = System.Array.Empty<Mesh>();
+        private int[] _slotSubMeshes = System.Array.Empty<int>();
+        private Matrix4x4[][] _slotBuffers = System.Array.Empty<Matrix4x4[]>();
+        private int[] _slotCounts = System.Array.Empty<int>();
+        private Bounds[] _slotBounds = System.Array.Empty<Bounds>();
         private readonly List<Material> _ownedMaterials = new List<Material>();
         private readonly Plane[] _frustumPlanes = new Plane[6];
         private Camera _cachedCamera;
 
         public int TotalInstanceCount { get; private set; }
+        /// <summary>Last frame: chunks in view, instanced draw calls and instances submitted (device probe stats).</summary>
+        public int LastVisibleChunks { get; private set; }
+        public int LastDrawCalls { get; private set; }
+        public int LastDrawnInstances { get; private set; }
         public int PrimaryInstanceCount { get; private set; }
         public int PropInstanceCount { get; private set; }
         public int SeamInstanceCount { get; private set; }
@@ -553,8 +565,6 @@ namespace ProjectB.Arena
             }
 
             // 3. Finalize compact chunk arrays for zero-GC rendering
-            int layer = gameObject.layer;
-            ShadowCastingMode shadowMode = _castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
 
             for (int cellIdx = 0; cellIdx < totalCells; cellIdx++)
             {
@@ -572,19 +582,9 @@ namespace ProjectB.Arena
                     if (list == null || list.Count == 0) continue;
 
                     MeshPart part = allParts[slot];
-                    var renderParams = new RenderParams(part.Material)
-                    {
-                        layer = layer,
-                        shadowCastingMode = shadowMode,
-                        receiveShadows = _receiveShadows,
-                        worldBounds = bounds
-                    };
-
                     chunkBatches.Add(new ChunkBatch
                     {
-                        Mesh = part.Mesh,
-                        SubMeshIndex = part.SubMeshIndex,
-                        RenderParams = renderParams,
+                        Slot = slot,
                         Matrices = list.ToArray(),
                         Kind = part.Kind,
                         IsRootPart = part.IsRootPart
@@ -600,6 +600,8 @@ namespace ProjectB.Arena
                     });
                 }
             }
+
+            BuildSlotBuffers(totalPartSlots, allParts);
 
             PrimaryInstanceCount = placedPrimary;
             PropInstanceCount = actualProps;
@@ -686,6 +688,9 @@ namespace ProjectB.Arena
             }
 
             GeometryUtility.CalculateFrustumPlanes(_cachedCamera, _frustumPlanes);
+            int visibleChunks = 0, drawCalls = 0, drawnInstances = 0;
+            int slots = _slotCounts.Length;
+            for (int s = 0; s < slots; s++) _slotCounts[s] = 0;
 
             for (int c = 0; c < _chunks.Count; c++)
             {
@@ -694,28 +699,75 @@ namespace ProjectB.Arena
                 {
                     continue;
                 }
+                visibleChunks++;
 
                 ChunkBatch[] batches = chunk.Batches;
                 for (int b = 0; b < batches.Length; b++)
                 {
                     ChunkBatch batch = batches[b];
+                    int slot = batch.Slot;
                     Matrix4x4[] matrices = batch.Matrices;
-                    int total = matrices.Length;
-                    int offset = 0;
-
-                    while (offset < total)
-                    {
-                        int drawCount = Mathf.Min(MAX_INSTANCES_PER_DRAW, total - offset);
-                        Graphics.RenderMeshInstanced(
-                            batch.RenderParams,
-                            batch.Mesh,
-                            batch.SubMeshIndex,
-                            matrices,
-                            drawCount,
-                            offset);
-                        offset += drawCount;
-                    }
+                    int start = _slotCounts[slot];
+                    System.Array.Copy(matrices, 0, _slotBuffers[slot], start, matrices.Length);
+                    _slotCounts[slot] = start + matrices.Length;
+                    if (start == 0) _slotBounds[slot] = chunk.Bounds;
+                    else _slotBounds[slot].Encapsulate(chunk.Bounds);
                 }
+            }
+
+            for (int s = 0; s < slots; s++)
+            {
+                int total = _slotCounts[s];
+                if (total == 0) continue;
+                RenderParams renderParams = _slotParams[s];
+                renderParams.worldBounds = _slotBounds[s];
+                Matrix4x4[] matrices = _slotBuffers[s];
+                int offset = 0;
+                while (offset < total)
+                {
+                    int drawCount = Mathf.Min(MAX_INSTANCES_PER_DRAW, total - offset);
+                    Graphics.RenderMeshInstanced(renderParams, _slotMeshes[s], _slotSubMeshes[s], matrices, drawCount, offset);
+                    offset += drawCount;
+                    drawCalls++;
+                    drawnInstances += drawCount;
+                }
+            }
+
+            LastVisibleChunks = visibleChunks;
+            LastDrawCalls = drawCalls;
+            LastDrawnInstances = drawnInstances;
+        }
+
+        /// <summary>One merge buffer per mesh part, as large as all its instances in the arena (no growth later).</summary>
+        private void BuildSlotBuffers(int slotCount, List<MeshPart> parts)
+        {
+            int layer = gameObject.layer;
+            ShadowCastingMode shadowMode = _castShadows ? ShadowCastingMode.On : ShadowCastingMode.Off;
+            var totals = new int[slotCount];
+            for (int c = 0; c < _chunks.Count; c++)
+            {
+                ChunkBatch[] batches = _chunks[c].Batches;
+                for (int b = 0; b < batches.Length; b++) totals[batches[b].Slot] += batches[b].Matrices.Length;
+            }
+
+            _slotParams = new RenderParams[slotCount];
+            _slotMeshes = new Mesh[slotCount];
+            _slotSubMeshes = new int[slotCount];
+            _slotBuffers = new Matrix4x4[slotCount][];
+            _slotCounts = new int[slotCount];
+            _slotBounds = new Bounds[slotCount];
+            for (int slot = 0; slot < slotCount; slot++)
+            {
+                MeshPart part = parts[slot];
+                _slotParams[slot] = new RenderParams(part.Material)
+                {
+                    layer = layer,
+                    shadowCastingMode = shadowMode,
+                    receiveShadows = _receiveShadows
+                };
+                _slotMeshes[slot] = part.Mesh;
+                _slotSubMeshes[slot] = part.SubMeshIndex;
+                _slotBuffers[slot] = totals[slot] > 0 ? new Matrix4x4[totals[slot]] : System.Array.Empty<Matrix4x4>();
             }
         }
 
@@ -723,6 +775,12 @@ namespace ProjectB.Arena
         {
             GrassPatchOffset = null;
             _chunks.Clear();
+            _slotParams = System.Array.Empty<RenderParams>();
+            _slotMeshes = System.Array.Empty<Mesh>();
+            _slotSubMeshes = System.Array.Empty<int>();
+            _slotBuffers = System.Array.Empty<Matrix4x4[]>();
+            _slotCounts = System.Array.Empty<int>();
+            _slotBounds = System.Array.Empty<Bounds>();
             TotalInstanceCount = 0;
             PrimaryInstanceCount = 0;
             PropInstanceCount = 0;
