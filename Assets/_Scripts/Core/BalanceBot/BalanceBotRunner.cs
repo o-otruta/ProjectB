@@ -508,7 +508,7 @@ namespace ProjectB.Core.BalanceBot
             RunTelemetrySession.EndBatchSession();
 
             Time.captureDeltaTime = 0f;
-            Application.targetFrameRate = 60;
+            Application.targetFrameRate = FrameRatePolicy.DefaultTargetFrameRate;
             if (hasCapturedVSync)
             {
                 QualitySettings.vSyncCount = originalVSyncCount;

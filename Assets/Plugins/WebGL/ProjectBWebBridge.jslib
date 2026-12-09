@@ -57,11 +57,13 @@ mergeInto(LibraryManager.library, {
         } catch (err) {}
     },
 
-    // DEV graphics toggle: canvas backbuffer = CSS size x Module.devicePixelRatio (read by the player every frame).
-    // ratio <= 0 restores the template default (min(window DPR, 2)).
+    // Canvas backbuffer = CSS size x Module.devicePixelRatio (read by the player every frame). The loader's own value
+    // (our template, or the CrazyGames loader: 1 on iOS and low-memory Android, else the native ratio) is kept on the
+    // first call, and ratio <= 0 restores it.
     ProjectB_SetDevicePixelRatio: function(ratio) {
         try {
-            Module.devicePixelRatio = ratio > 0 ? ratio : Math.min(window.devicePixelRatio || 1, 2);
+            if (Module.__projectbLoaderDpr === undefined) Module.__projectbLoaderDpr = Module.devicePixelRatio || window.devicePixelRatio || 1;
+            Module.devicePixelRatio = ratio > 0 ? ratio : Module.__projectbLoaderDpr;
         } catch (err) {}
     },
 
@@ -73,15 +75,55 @@ mergeInto(LibraryManager.library, {
         }
     },
 
+    // The pixel ratio the loader set, before any change from the game.
+    ProjectB_GetLoaderDevicePixelRatio: function() {
+        try {
+            if (Module.__projectbLoaderDpr === undefined) Module.__projectbLoaderDpr = Module.devicePixelRatio || window.devicePixelRatio || 1;
+            return Module.__projectbLoaderDpr;
+        } catch (err) {
+            return 1;
+        }
+    },
+
     ProjectB_GetWindowDevicePixelRatio: function() {
         return window.devicePixelRatio || 1;
     },
 
+    // 1 when the primary pointer is a finger and there is no fine pointer (mouse, touchpad) at all: a phone, or a
+    // tablet without a mouse. Touchscreen laptops have a fine pointer, so they stay on keyboard and mouse.
+    ProjectB_IsTouchPrimary: function() {
+        try {
+            return window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches ? 1 : 0;
+        } catch (err) {
+            return 0;
+        }
+    },
+
+    // Writes /idbfs (PlayerPrefs) to IndexedDB. Unity 6 queues these writes itself (IDBFS.queuePersist: one at a time,
+    // one more if the data changed meanwhile). A direct FS.syncfs would run next to the previous one and log
+    // "2 FS.syncfs operations in flight at once" as a console error.
     ProjectB_FlushStorage: function() {
         try {
-            if (typeof FS !== "undefined" && FS.syncfs) {
+            if (typeof IDBFS !== "undefined" && IDBFS.queuePersist && Module.__unityIdbfsMount) {
+                IDBFS.queuePersist(Module.__unityIdbfsMount.mount);
+            } else if (typeof FS !== "undefined" && FS.syncfs && !FS.syncFSRequests) {
                 FS.syncfs(false, function(err) {});
             }
         } catch (err) {}
+    },
+
+    // DEV device probe: window.projectBProbe("command args") runs DebugCheatMenu.ProbeCommand and returns its reply
+    // (SendMessage is synchronous). Used over CDP by tools/webcheck/phone_probe.py.
+    ProjectB_RegisterProbe: function(gameObjectNamePtr) {
+        var goName = UTF8ToString(gameObjectNamePtr);
+        window.projectBProbe = function(command) {
+            window.__projectbProbeReply = null;
+            SendMessage(goName, "ProbeCommand", String(command));
+            return window.__projectbProbeReply;
+        };
+    },
+
+    ProjectB_ProbeReply: function(replyPtr) {
+        window.__projectbProbeReply = UTF8ToString(replyPtr);
     }
 });

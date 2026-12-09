@@ -26,6 +26,19 @@ namespace ProjectB.Meta
 
         [DllImport("__Internal")]
         private static extern float ProjectB_GetWindowDevicePixelRatio();
+
+        [DllImport("__Internal")]
+        private static extern float ProjectB_GetLoaderDevicePixelRatio();
+
+        [DllImport("__Internal")]
+        private static extern int ProjectB_IsTouchPrimary();
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR && DEVELOPMENT_BUILD
+        [DllImport("__Internal")]
+        private static extern void ProjectB_RegisterProbe(string gameObjectName);
+
+        [DllImport("__Internal")]
+        private static extern void ProjectB_ProbeReply(string reply);
 #endif
 
         /// <summary>True when the canvas pixel ratio can be changed at runtime (WebGL player only).</summary>
@@ -41,7 +54,7 @@ namespace ProjectB.Meta
             }
         }
 
-        /// <summary>Sets the canvas backbuffer pixel ratio; ratio &lt;= 0 restores the template default.</summary>
+        /// <summary>Sets the canvas backbuffer pixel ratio; ratio &lt;= 0 restores the loader's own value.</summary>
         public static void SetDevicePixelRatio(float ratio)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -66,6 +79,48 @@ namespace ProjectB.Meta
             return ProjectB_GetWindowDevicePixelRatio();
 #else
             return 1f;
+#endif
+        }
+
+        /// <summary>
+        /// Pixel ratio the page's loader set before any change from the game: our template, or the CrazyGames loader
+        /// (1 on iOS and low-memory Android, else the native ratio). 1 outside WebGL.
+        /// </summary>
+        public static float GetLoaderDevicePixelRatio()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return ProjectB_GetLoaderDevicePixelRatio();
+#else
+            return 1f;
+#endif
+        }
+
+        /// <summary>
+        /// True in a browser whose primary pointer is a finger with no mouse or touchpad at all (a phone, or a tablet
+        /// without a mouse). Touchscreen laptops report a fine pointer and stay false. False outside WebGL.
+        /// </summary>
+        public static bool IsTouchPrimaryDevice()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return ProjectB_IsTouchPrimary() != 0;
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>DEV device probe: exposes window.projectBProbe(command) that calls ProbeCommand on this object.</summary>
+        public static void RegisterProbe(string gameObjectName)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR && DEVELOPMENT_BUILD
+            ProjectB_RegisterProbe(gameObjectName);
+#endif
+        }
+
+        /// <summary>DEV device probe: the value window.projectBProbe returns for the current command.</summary>
+        public static void ProbeReply(string reply)
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR && DEVELOPMENT_BUILD
+            ProjectB_ProbeReply(reply);
 #endif
         }
 

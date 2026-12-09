@@ -62,10 +62,20 @@ namespace ProjectB.Core
             }
         }
 
-        public static InputMode DetectInitialMode()
+        public static InputMode DetectInitialMode() =>
+            DetectInitialMode(Application.isMobilePlatform, ProjectB.Meta.WebBrowserBridge.IsTouchPrimaryDevice(),
+                Touchscreen.current != null, Mouse.current != null, Keyboard.current != null);
+
+        /// <summary>
+        /// Mode before the first input. Browsers always report a keyboard and a mouse, and Chrome on tablets sends a
+        /// desktop user agent, so a web page asks the browser instead: <paramref name="touchPrimaryBrowser"/> means the
+        /// primary pointer is a finger and there is no mouse or touchpad. Touchscreen laptops stay on keyboard and mouse.
+        /// </summary>
+        public static InputMode DetectInitialMode(bool isMobilePlatform, bool touchPrimaryBrowser, bool hasTouchscreen,
+            bool hasMouse, bool hasKeyboard)
         {
-            if (Application.isMobilePlatform) return InputMode.Touch;
-            if (Touchscreen.current != null && Mouse.current == null && Keyboard.current == null) return InputMode.Touch;
+            if (isMobilePlatform || touchPrimaryBrowser) return InputMode.Touch;
+            if (hasTouchscreen && !hasMouse && !hasKeyboard) return InputMode.Touch;
             return InputMode.KeyboardMouse;
         }
 

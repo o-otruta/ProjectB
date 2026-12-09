@@ -123,9 +123,7 @@ namespace ProjectB.Core
 
         private void Awake()
         {
-            Application.targetFrameRate = 60;
-            // На мобилках vSync часто мешает targetFrameRate, поэтому отключаем его
-            QualitySettings.vSyncCount = 0;
+            FrameRatePolicy.Apply();
             GameplayShaderWarmup.WarmUpIfNeeded();
             // WebGL: compile combat/VFX shader programs on the first frames (under the loading overlay), not mid-fight.
             FirstDrawPrewarmer.RunIfNeeded();

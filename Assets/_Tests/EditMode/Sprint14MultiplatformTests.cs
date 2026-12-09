@@ -420,6 +420,18 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(InputMode.KeyboardMouse, service.Mode);
         }
 
+        [Test]
+        public void InputModeService_InitialMode_TouchOnlyBrowserStartsInTouch()
+        {
+            // Chrome on a tablet: desktop user agent, keyboard and mouse devices always present, finger as the only pointer.
+            Assert.AreEqual(InputMode.Touch, InputModeService.DetectInitialMode(false, true, true, true, true));
+            // Touchscreen laptop: the browser reports a fine pointer, so keyboard hints stay.
+            Assert.AreEqual(InputMode.KeyboardMouse, InputModeService.DetectInitialMode(false, false, true, true, true));
+            Assert.AreEqual(InputMode.KeyboardMouse, InputModeService.DetectInitialMode(false, false, false, true, true));
+            Assert.AreEqual(InputMode.Touch, InputModeService.DetectInitialMode(true, false, false, true, true));
+            Assert.AreEqual(InputMode.Touch, InputModeService.DetectInitialMode(false, false, true, false, false));
+        }
+
         // ───────────────────────── 14.3 Multi-Input ─────────────────────────
 
         [Test]
