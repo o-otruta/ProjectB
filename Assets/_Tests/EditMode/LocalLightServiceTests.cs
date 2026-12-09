@@ -35,6 +35,7 @@ namespace ProjectB.Tests.EditMode
             for (int i = objects.Count - 1; i >= 0; i--) if (objects[i] != null) Object.DestroyImmediate(objects[i]);
             objects.Clear();
             Shader.SetGlobalFloat(CountId, 0f);
+            LocalLightService.LightCap = LocalLightService.MaxLights;
         }
 
         [Test]
@@ -136,6 +137,28 @@ namespace ProjectB.Tests.EditMode
             Shader.GetGlobalVectorArray(PositionsId, buffer);
             for (int i = 1; i < LocalLightService.MaxLights; i++)
                 Assert.That(buffer[i].x, Is.EqualTo(4f + 3f * (i - 1)).Within(1e-3f), $"slot {i} holds the {i}-th nearest");
+        }
+
+        [Test]
+        public void LightCap_KeepsTheHeroAndNearestLights()
+        {
+            LightingPreset preset = CreatePreset(intensity: 1f, range: 6f, height: 2f);
+            preset.arenaLightScale = 1f;
+            var lights = new List<ArenaLightSource>();
+            for (int i = 0; i < 6; i++) lights.Add(CreateArenaLight(new Vector3(4f + 3f * i, 0f, -2f), range: 6f));
+            service = new LocalLightService(() => preset, hero, () => lights, () => 60f);
+
+            LocalLightService.LightCap = 3;
+            service.Refresh();
+
+            Assert.That(service.ActiveCount, Is.EqualTo(3));
+            Assert.That(Shader.GetGlobalFloat(CountId), Is.EqualTo(3f));
+            Shader.GetGlobalVectorArray(PositionsId, buffer);
+            Assert.That(buffer[0].y, Is.EqualTo(hero.position.y + 2f).Within(1e-3f), "slot 0 is still the hero light");
+            Assert.That(buffer[1].x, Is.EqualTo(4f).Within(1e-3f), "then the nearest lantern");
+
+            LocalLightService.LightCap = 99;
+            Assert.That(LocalLightService.LightCap, Is.EqualTo(LocalLightService.MaxLights), "clamped to the shader array");
         }
 
         [Test]

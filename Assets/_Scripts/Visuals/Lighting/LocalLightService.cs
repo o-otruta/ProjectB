@@ -34,6 +34,18 @@ namespace ProjectB.Visuals
         private readonly ArenaLightSource[] picked = new ArenaLightSource[MaxLights];
         private readonly float[] pickedDistSq = new float[MaxLights];
 
+        private static int lightCap = MaxLights;
+
+        /// <summary>
+        /// Most lights the shaders get, 0..<see cref="MaxLights"/> (graphics quality, DEV probe). Lights are written in
+        /// priority order (hero, boss, effect lights, nearest lanterns), so a lower cap drops the far ones first.
+        /// </summary>
+        public static int LightCap
+        {
+            get => lightCap;
+            set => lightCap = Mathf.Clamp(value, 0, MaxLights);
+        }
+
         /// <summary>Lights written to the shader globals on the last refresh.</summary>
         public int ActiveCount { get; private set; }
 
@@ -110,6 +122,7 @@ namespace ProjectB.Visuals
             if (preset != null && hero != null && preset.arenaLightScale > 0f && arenaLights != null)
                 count = WriteArenaLights(count, preset.arenaLightScale);
 
+            if (count > lightCap) count = lightCap;
             ActiveCount = count;
             Shader.SetGlobalVectorArray(PositionsId, positions);
             Shader.SetGlobalVectorArray(ColorsId, colors);

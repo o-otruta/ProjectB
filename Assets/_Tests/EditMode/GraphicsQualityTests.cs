@@ -1,0 +1,653 @@
+using NUnit.Framework;
+using ProjectB.Data.Platform;
+using ProjectB.Visuals;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace ProjectB.Tests.EditMode
+{
+    /// <summary>
+    /// Adaptive graphics quality for weak GPUs: the calibration verdicts and step checks, the ladder as it lands on
+    /// devices with different pixel ratios, hit-stops versus pauses, the start level of a scene and the floor copy.
+    /// </summary>
+    public sealed class GraphicsQualityTests
+    {
+        private GraphicsQualityConfig config;
+
+        [SetUp]
+        public void SetUp()
+        {
+            config = GraphicsQualityConfig.CreateRuntimeDefault();
+            config.targetFps = 30f;
+            config.slowFactor = 1.05f;
+            config.gpuBoundFactor = 1.15f;
+            config.windowSeconds = 1f;
+            config.settleSeconds = 0f;
+            config.minFrames = 10;
+            config.maxStepsPerDecision = 4;
+            config.minStepGain = 0.07f;
+            config.retryAfterSlowdown = 1.2f;
+            config.pauseResetSeconds = 0.5f;
+            config.startWindowSeconds = 30f;
+            config.upHeadroom = 0.6f;
+            config.sceneChangeCpu = 0.25f;
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            if (config != null) Object.DestroyImmediate(config);
+            LocalLightService.LightCap = LocalLightService.MaxLights;
+            Shader.DisableKeyword(GraphicsQualityService.LiteEffectsKeyword);
+        }
+
+        private static CalibrationVerdict Feed(GraphicsTierCalibrator calibrator, GraphicsQualityConfig config,
+            float intervalMs, float cpuMs, int frames, out int steps)
+        {
+            steps = 0;
+            CalibrationVerdict verdict = CalibrationVerdict.Sampling;
+            for (int i = 0; i < frames && verdict == CalibrationVerdict.Sampling; i++)
+                verdict = calibrator.AddFrame(intervalMs, cpuMs, config, out steps);
+            return verdict;
+        }
+
+        [Test]
+        public void Calibrator_FramesAtTarget_KeepTheLevel()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            Assert.AreEqual(CalibrationVerdict.FastEnough, Feed(calibrator, config, 34f, 20f, 200, out int steps));
+            Assert.AreEqual(0, steps);
+        }
+
+        [Test]
+        public void Calibrator_SlowCpuBoundFrames_DoNotStepDown()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            // The CPU work fills the interval: fewer pixels would not make the frame shorter.
+            Assert.AreEqual(CalibrationVerdict.CpuBound, Feed(calibrator, config, 45f, 42f, 200, out int steps));
+            Assert.AreEqual(0, steps);
+        }
+
+        [Test]
+        public void Calibrator_SlowGpuBoundFrames_StepDownMoreTheSlowerTheyAre()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 40f, 15f, 200, out int small));
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 55f, 15f, 200, out int medium));
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 300f, 15f, 200, out int huge));
+            Assert.AreEqual(1, small);
+            Assert.Greater(medium, small);
+            Assert.AreEqual(config.maxStepsPerDecision, huge, "one decision never skips more than the configured levels");
+        }
+
+        [Test]
+        public void Calibrator_CpuSlowerThanTarget_AimsAtWhatTheCpuAllows()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            // GPU-bound at 75 ms, but the CPU alone needs 45 ms: two steps towards ~47 ms, not four towards 33 ms.
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 75f, 45f, 200, out int steps));
+            Assert.AreEqual(2, steps);
+        }
+
+        [Test]
+        public void Calibrator_SettleTimeAndWindow_GateTheDecision()
+        {
+            config.settleSeconds = 1f;
+            config.windowSeconds = 2f;
+            var calibrator = new GraphicsTierCalibrator();
+            calibrator.Reset(config.settleSeconds);
+            // 60 ms frames: about 17 settle (1 s), then about 34 fill the 2 s window.
+            Assert.AreEqual(CalibrationVerdict.Sampling, Feed(calibrator, config, 60f, 10f, 40, out _));
+            CalibrationVerdict verdict = Feed(calibrator, config, 60f, 10f, 20, out int steps);
+            Assert.AreEqual(CalibrationVerdict.StepDown, verdict);
+            Assert.Greater(steps, 0);
+        }
+
+        [Test]
+        public void Calibrator_FarTooSlowFrames_DecideBeforeTheWindowIsFull()
+        {
+            config.windowSeconds = 3f;
+            config.minFrames = 15;
+            var calibrator = new GraphicsTierCalibrator();
+            // A 5 fps start on a weak GPU is what a new player sees: it must not last a whole 3 s window.
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 200f, 20f, 8, out int steps));
+            Assert.AreEqual(config.maxStepsPerDecision, steps);
+        }
+
+        [Test]
+        public void Calibrator_VsyncRoundedCpuBoundFrames_AreNotTakenForGpuBound()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            // A 90 Hz screen: frames start every 11.1 ms, so 31 ms of work plus the browser's share lands on 44.4 ms.
+            calibrator.ObserveInterval(11.1f);
+            Assert.AreEqual(11.1f, calibrator.RefreshMs, 1e-4f);
+            Assert.AreEqual(CalibrationVerdict.CpuBound, Feed(calibrator, config, 44.4f, 31f, 200, out _));
+            // Two more refreshes past the work is the GPU.
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 66.6f, 31f, 200, out _));
+        }
+
+        [Test]
+        public void Calibrator_RefreshEstimate_StaysWithinRealDisplayRates()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            Assert.AreEqual(16.7f, calibrator.RefreshMs, 1e-4f, "until a short frame is seen it assumes 60 Hz");
+            calibrator.ObserveInterval(2f);
+            Assert.AreEqual(16.7f, calibrator.RefreshMs, 1e-4f, "a double callback is not a refresh");
+            calibrator.ObserveInterval(5f);
+            Assert.AreEqual(6.9f, calibrator.RefreshMs, 1e-4f, "never shorter than 144 Hz");
+        }
+
+        [Test]
+        public void Calibrator_StepThatDrawsFewerPixelsButDoesNotHelp_IsUndone()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 100f, 20f, 200, out _));
+            calibrator.BeginStepCheck(fewerPixels: true);
+            calibrator.Reset(0f);
+            Assert.IsTrue(calibrator.StepCheckPending);
+            Assert.AreEqual(100f, calibrator.StepCheckBaselineMs, 1e-4f);
+            Assert.AreEqual(CalibrationVerdict.Revert, Feed(calibrator, config, 97f, 20f, 200, out int steps));
+            Assert.AreEqual(0, steps);
+            Assert.IsFalse(calibrator.StepCheckPending);
+        }
+
+        [Test]
+        public void Calibrator_StepThatShortensTheFrame_IsKept_AndTheLadderGoesOn()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            Feed(calibrator, config, 100f, 20f, 200, out _);
+            calibrator.BeginStepCheck(fewerPixels: true);
+            calibrator.Reset(0f);
+            // 100 -> 60 ms paid off; still slow and GPU-bound, so the next step follows at once.
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 60f, 20f, 200, out int steps));
+            Assert.Greater(steps, 0);
+            Assert.IsFalse(calibrator.StepCheckPending);
+        }
+
+        [Test]
+        public void Calibrator_CheaperEffectsWithoutGain_AreKept()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            Feed(calibrator, config, 100f, 20f, 200, out _);
+            // Cheaper puddles gain nothing while no puddle is on screen: no reason to undo them.
+            calibrator.BeginStepCheck(fewerPixels: false);
+            calibrator.Reset(0f);
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 99f, 20f, 200, out _));
+        }
+
+        [Test]
+        public void Calibrator_StepCheckAcrossASceneChange_KeepsTheStep()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            calibrator.ObserveInterval(11.1f);
+            Assert.AreEqual(CalibrationVerdict.StepDown, Feed(calibrator, config, 43f, 14f, 200, out _));
+            calibrator.BeginStepCheck(fewerPixels: true);
+            // A crowd arrives together with the step: the frame stays as long, but the CPU work shows another scene.
+            CalibrationVerdict verdict = Feed(calibrator, config, 45f, 24f, 200, out _);
+            Assert.AreNotEqual(CalibrationVerdict.Revert, verdict);
+            Assert.AreEqual(CalibrationVerdict.StepDown, verdict, "the heavier scene is still GPU-bound: the ladder goes on");
+        }
+
+        [Test]
+        public void Calibrator_RareHitches_DoNotStepDown()
+        {
+            config.windowSeconds = 3f;
+            var calibrator = new GraphicsTierCalibrator();
+            CalibrationVerdict verdict = CalibrationVerdict.Sampling;
+            for (int i = 0; i < 400 && verdict == CalibrationVerdict.Sampling; i++)
+            {
+                // A shader compile or a GC pause now and then (2 of ~80 frames) must not drag a 30 fps game down a level.
+                float interval = i % 40 == 39 ? 400f : 33.3f;
+                verdict = calibrator.AddFrame(interval, 20f, config, out _);
+            }
+            Assert.AreEqual(CalibrationVerdict.FastEnough, verdict);
+            Assert.AreEqual(33.3f, calibrator.LastFrameMs, 0.05f, "the hitches are left out of the frame");
+        }
+
+        [Test]
+        public void Calibrator_VsyncSplitFrames_CountAtTheRateThePlayerSees()
+        {
+            // A 90 Hz screen and a GPU just over the budget: every fourth frame misses its refresh and lasts 44.4 ms.
+            // The median says 33.3 ms (30 fps); the player sees 27.7 fps.
+            var calibrator = new GraphicsTierCalibrator();
+            calibrator.ObserveInterval(11.1f);
+            CalibrationVerdict verdict = CalibrationVerdict.Sampling;
+            int steps = 0;
+            for (int i = 0; i < 400 && verdict == CalibrationVerdict.Sampling; i++)
+                verdict = calibrator.AddFrame(i % 4 == 3 ? 44.4f : 33.3f, 15f, config, out steps);
+            Assert.AreEqual(CalibrationVerdict.StepDown, verdict);
+            Assert.AreEqual(1, steps);
+            Assert.Greater(calibrator.LastFrameMs, 35f);
+
+            // Only a frame in twenty misses: 29.5 fps, within the target.
+            var fine = new GraphicsTierCalibrator();
+            fine.ObserveInterval(11.1f);
+            verdict = CalibrationVerdict.Sampling;
+            for (int i = 0; i < 400 && verdict == CalibrationVerdict.Sampling; i++)
+                verdict = fine.AddFrame(i % 20 == 19 ? 44.4f : 33.3f, 15f, config, out _);
+            Assert.AreEqual(CalibrationVerdict.FastEnough, verdict);
+        }
+
+        [Test]
+        public void Calibrator_StepThatBringsTheFramesToTheTarget_IsKept_ThoughVsyncCapsTheGain()
+        {
+            var calibrator = new GraphicsTierCalibrator();
+            calibrator.ObserveInterval(11.1f);
+            CalibrationVerdict verdict = CalibrationVerdict.Sampling;
+            for (int i = 0; i < 400 && verdict == CalibrationVerdict.Sampling; i++)
+                verdict = calibrator.AddFrame(i % 4 == 3 ? 44.4f : 33.3f, 15f, config, out _);
+            Assert.AreEqual(CalibrationVerdict.StepDown, verdict);
+            float before = calibrator.LastFrameMs;
+            calibrator.BeginStepCheck(fewerPixels: true);
+            calibrator.Reset(0f);
+            // Every frame makes its refresh now: 33.3 ms is as short as a 30 fps frame gets, under the 7% gain.
+            Assert.Greater(33.3f, before * (1f - config.minStepGain));
+            Assert.AreEqual(CalibrationVerdict.FastEnough, Feed(calibrator, config, 33.3f, 15f, 400, out _));
+        }
+
+        [Test]
+        public void Median_HandlesOddAndEvenCounts()
+        {
+            Assert.AreEqual(2f, GraphicsTierCalibrator.Median(new[] { 3f, 1f, 2f }, 3));
+            Assert.AreEqual(2.5f, GraphicsTierCalibrator.Median(new[] { 4f, 1f, 3f, 2f }, 4));
+            Assert.AreEqual(0f, GraphicsTierCalibrator.Median(new float[4], 0));
+        }
+
+        [Test]
+        public void TrimmedMean_LeavesOutTheLargestShare()
+        {
+            var values = new float[40];
+            for (int i = 0; i < values.Length; i++) values[i] = i < 38 ? 10f : 1000f;
+            Assert.AreEqual(10f, GraphicsTierCalibrator.TrimmedMean(values, 40, 0.05f), 1e-4f, "2 of 40 left out");
+            Assert.AreEqual(4f, GraphicsTierCalibrator.TrimmedMean(new[] { 3f, 5f, 4f }, 3, 0.05f), 1e-4f,
+                "5% of 3 rounds down to none");
+            Assert.AreEqual(1f, GraphicsTierCalibrator.TrimmedMean(new[] { 9f, 1f }, 2, 1f), 1e-4f, "at least one value stays");
+            Assert.AreEqual(0f, GraphicsTierCalibrator.TrimmedMean(new float[4], 0, 0.05f));
+        }
+
+        [Test]
+        public void DefaultLadder_StartsFullAndOnlyGetsCheaper()
+        {
+            AssertLadderOnlyGetsCheaper(GraphicsQualityConfig.DefaultLevels());
+        }
+
+        private static void AssertLadderOnlyGetsCheaper(GraphicsLevel[] levels)
+        {
+            Assert.GreaterOrEqual(levels.Length, 8);
+            Assert.AreEqual(FloorDetail.Full, levels[0].floor);
+            Assert.GreaterOrEqual(levels[0].renderDensity, 2f, "level 0 draws the 3D at the canvas resolution up to ratio 2");
+            Assert.GreaterOrEqual(levels[0].pixelRatioCap, 2f, "level 0 keeps the loader's pixel ratio up to 2");
+            Assert.AreEqual(LocalLightService.MaxLights, levels[0].lightCap);
+            Assert.IsFalse(levels[0].liteEffects);
+            for (int i = 1; i < levels.Length; i++)
+            {
+                GraphicsLevel a = levels[i - 1];
+                GraphicsLevel b = levels[i];
+                Assert.GreaterOrEqual((int)b.floor, (int)a.floor, $"level {i} floor");
+                Assert.LessOrEqual(b.renderDensity, a.renderDensity, $"level {i} render density");
+                Assert.LessOrEqual(b.pixelRatioCap, a.pixelRatioCap, $"level {i} pixel ratio cap");
+                Assert.LessOrEqual(b.lightCap, a.lightCap, $"level {i} light cap");
+                Assert.IsTrue(b.liteEffects || !a.liteEffects, $"level {i} brings back the full effects");
+                Assert.IsTrue(b.floor != a.floor || b.renderDensity < a.renderDensity || b.pixelRatioCap < a.pixelRatioCap ||
+                              b.lightCap < a.lightCap || b.liteEffects != a.liteEffects, $"level {i} saves nothing");
+            }
+        }
+
+        [Test]
+        public void Ladder_PixelRatio_IsOnlyEverLowered()
+        {
+            foreach (float loader in new[] { 0.75f, 1f, 1.5f, 2f, 2.625f, 3f })
+            {
+                for (int i = 0; i < config.LevelCount; i++)
+                {
+                    GraphicsLevelState state = config.Resolve(i, loader);
+                    Assert.LessOrEqual(state.PixelRatio, loader + 1e-4f, $"loader {loader}, level {i}");
+                    Assert.LessOrEqual(state.PixelRatio, config.maxPixelRatio + 1e-4f, $"loader {loader}, level {i}");
+                    Assert.That(state.RenderScale, Is.InRange(GraphicsQualityConfig.MinRenderScale, 1f));
+                }
+            }
+            // Other platforms have no canvas pixel ratio: everything is relative to the native framebuffer.
+            Assert.AreEqual(1f, config.Resolve(0, 0f).PixelRatio);
+            Assert.AreEqual(2f, config.Resolve(0, 2.625f).PixelRatio, 1e-4f, "CrazyGames gives an S10 2.625; level 0 draws at 2");
+        }
+
+        [Test]
+        public void Ladder_StepUp_LandsWhereSteppingDownWould()
+        {
+            foreach (float loader in new[] { 0f, 1f, 1.5f, 2f, 2.625f })
+            {
+                // The levels this device can tell apart, top down.
+                var visible = new System.Collections.Generic.List<int> { 0 };
+                while (!config.IsBottom(visible[visible.Count - 1], loader))
+                    visible.Add(config.StepDown(visible[visible.Count - 1], 1, loader));
+                for (int i = 1; i < visible.Count; i++)
+                    Assert.AreEqual(visible[i - 1], config.StepUp(visible[i], loader), $"loader {loader}: up from level {visible[i]}");
+                Assert.AreEqual(0, config.StepUp(0, loader), "the top has nothing above it");
+            }
+        }
+
+        [Test]
+        public void Ladder_SkipsLevelsThatDrawTheSamePictureOnThisDevice()
+        {
+            const int lite = 2;
+            Assert.IsTrue(config.GetLevel(lite).liteEffects);
+            Assert.IsFalse(config.GetLevel(lite - 1).liteEffects);
+
+            // Pixel ratio 1 (most desktops): the density steps above 1 change nothing there.
+            int next1 = config.StepDown(lite, 1, 1f);
+            Assert.Less(config.Resolve(next1, 1f).RenderScale, 1f, "the next visible step on a ratio-1 screen lowers the 3D");
+            for (int i = lite + 1; i < next1; i++)
+                Assert.IsTrue(config.Resolve(i, 1f).SameAs(config.Resolve(lite, 1f)), $"level {i} was skipped but differs");
+
+            // Pixel ratio 1.5 (the weak tablet): density 1.5 is the canvas already; 1.25 is the first smaller 3D.
+            int next15 = config.StepDown(lite, 1, 1.5f);
+            GraphicsLevelState s15 = config.Resolve(next15, 1.5f);
+            Assert.AreEqual(1.5f, s15.PixelRatio, 1e-4f);
+            Assert.AreEqual(1.25f / 1.5f, s15.RenderScale, 1e-3f);
+            GraphicsLevelState canvas1 = config.Resolve(config.StepDown(next15, 1, 1.5f), 1.5f);
+            Assert.AreEqual(1f, canvas1.PixelRatio, 1e-4f, "then the canvas goes to ratio 1, the 3D back to the full canvas");
+            Assert.AreEqual(1f, canvas1.RenderScale, 1e-4f);
+            Assert.IsTrue(canvas1.HasFewerPixelsThan(s15));
+
+            // Pixel ratio 2: every density step is visible.
+            Assert.AreEqual(lite + 1, config.StepDown(lite, 1, 2f));
+            Assert.AreEqual(0.75f, config.Resolve(lite + 1, 2f).RenderScale, 1e-4f);
+
+            int last = config.LevelCount - 1;
+            Assert.IsTrue(config.IsBottom(last, 1.5f));
+            Assert.AreEqual(last, config.StepDown(last, 3, 1.5f));
+            Assert.IsFalse(config.IsBottom(0, 1f));
+        }
+
+        [Test]
+        public void Service_HitStopsKeepTheWindow_APauseRestartsIt()
+        {
+            config.windowSeconds = 1f;
+            config.minFrames = 10;
+            config.settleSeconds = 0f;
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                // 50 ms GPU-bound frames, a 4-frame hit-stop after every fifth: the 1 s window still fills.
+                for (int i = 0; i < 24; i++)
+                {
+                    service.HandleFrame(50f, 10f, running: true);
+                    if (i % 5 == 4)
+                        for (int h = 0; h < 4; h++) service.HandleFrame(50f, 10f, running: false);
+                }
+                Assert.Greater(service.Level, 0, "hit-stops must not restart the window in a busy fight");
+            }
+            finally
+            {
+                service.Dispose();
+            }
+
+            var paused = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                for (int i = 0; i < 12; i++) paused.HandleFrame(50f, 10f, running: true);
+                // A one-second stop (pause menu, LevelUp): the frames after it start a new window.
+                for (int i = 0; i < 20; i++) paused.HandleFrame(50f, 10f, running: false);
+                for (int i = 0; i < 12; i++) paused.HandleFrame(50f, 10f, running: true);
+                Assert.AreEqual(0, paused.Level);
+            }
+            finally
+            {
+                paused.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_StepWithFewerPixelsThatDoesNotHelp_IsUndone_AndHeld()
+        {
+            config.windowSeconds = 1f;
+            config.minFrames = 10;
+            config.settleSeconds = 0f;
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                // GPU-bound by the numbers (60 ms against 20 ms of work), but the frame does not care about pixels.
+                for (int i = 0; i < 40 && service.Level == 0; i++) service.HandleFrame(60f, 20f, running: true);
+                int stepped = service.Level;
+                Assert.Greater(stepped, 0);
+                for (int i = 0; i < 80 && service.Level == stepped; i++) service.HandleFrame(60f, 20f, running: true);
+                Assert.Less(service.Level, stepped, "a step that did not shorten the frame is undone");
+                int held = service.Level;
+                Assert.AreEqual(held, service.HoldLevel);
+                Assert.AreEqual(60f, service.HoldMs, 1e-3f);
+
+                // The same frames: the ladder stays put.
+                for (int i = 0; i < 80; i++) service.HandleFrame(60f, 20f, running: true);
+                Assert.AreEqual(held, service.Level);
+                // Clearly heavier frames: it tries again.
+                for (int i = 0; i < 40 && service.Level == held; i++) service.HandleFrame(80f, 20f, running: true);
+                Assert.Greater(service.Level, held);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_StepsInTheOpening_SetTheStartLevel()
+        {
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                for (int i = 0; i < 40 && service.Level == 0; i++) service.HandleFrame(60f, 10f, running: true);
+                int stepped = service.Level;
+                Assert.Greater(stepped, 0);
+                Assert.IsTrue(service.InStartWindow);
+                Assert.AreEqual(stepped, service.StartLevel, "a step in the opening of a scene is where the next scenes start");
+                // The step shortened the frame: kept.
+                for (int i = 0; i < 60; i++) service.HandleFrame(34f, 10f, running: true);
+                Assert.AreEqual(stepped, service.Level);
+
+                service.BeginScene(run: true);
+                Assert.AreEqual(stepped, service.Level);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_StepsLaterInAScene_LastUntilTheNextScene()
+        {
+            config.startWindowSeconds = 2f;
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                // A light opening at the target: nothing to change.
+                for (int i = 0; i < 100; i++) service.HandleFrame(30f, 10f, running: true);
+                Assert.AreEqual(0, service.Level);
+                Assert.IsFalse(service.InStartWindow);
+
+                // A crowd later in the scene: steps down, the start level stays.
+                for (int i = 0; i < 40 && service.Level == 0; i++) service.HandleFrame(60f, 10f, running: true);
+                Assert.Greater(service.Level, 0);
+                Assert.AreEqual(0, service.StartLevel, "a heavy fight must not blur the next run");
+
+                service.BeginScene(run: true);
+                Assert.AreEqual(0, service.Level, "the next scene starts at the start level again");
+                Assert.AreEqual(0f, service.SceneSeconds);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_OpeningWithHeadroom_StepsUpOnce_AndTheStartLevelFollows()
+        {
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                int last = service.LevelCount - 1;
+                service.SetLevel(last, persist: true);
+                service.BeginScene(run: true);
+                Assert.AreEqual(last, service.StartLevel);
+
+                // Frames far under the target (a level saved after a slow start or a busy moment).
+                for (int i = 0; i < 200 && service.Level == last; i++) service.HandleFrame(15f, 5f, running: true);
+                int up = service.Level;
+                Assert.AreEqual(config.StepUp(last, 0f), up);
+                Assert.AreEqual(last, service.StartLevel, "a step up becomes the start level only once frames confirm it");
+
+                for (int i = 0; i < 300; i++) service.HandleFrame(15f, 5f, running: true);
+                Assert.AreEqual(up, service.Level, "one step up per scene");
+                Assert.AreEqual(up, service.StartLevel);
+
+                // The next scene may climb one more.
+                service.BeginScene(run: true);
+                Assert.AreEqual(up, service.Level);
+                for (int i = 0; i < 200 && service.Level == up; i++) service.HandleFrame(15f, 5f, running: true);
+                Assert.AreEqual(config.StepUp(up, 0f), service.Level);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_StepUpThatIsTooSlow_StepsDownAgain()
+        {
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                int last = service.LevelCount - 1;
+                service.SetLevel(last, persist: true);
+                service.BeginScene(run: true);
+                for (int i = 0; i < 200 && service.Level == last; i++) service.HandleFrame(15f, 5f, running: true);
+                int up = service.Level;
+                Assert.Less(up, last);
+
+                // The better picture is too much for this GPU: back down, and the start level stays where it was.
+                for (int i = 0; i < 200 && service.Level == up; i++) service.HandleFrame(60f, 5f, running: true);
+                Assert.Greater(service.Level, up);
+                Assert.AreEqual(last, service.StartLevel);
+                // No second try in this scene, even with fast frames again.
+                int after = service.Level;
+                for (int i = 0; i < 300; i++) service.HandleFrame(15f, 5f, running: true);
+                Assert.AreEqual(after, service.Level);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_MenuFrames_NeitherStepUpNorMoveTheStartLevel()
+        {
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                // A heavy attract fight behind the menu: steps down for this scene only.
+                service.BeginScene(run: false);
+                Assert.IsFalse(service.InRun);
+                Assert.IsFalse(service.InStartWindow, "the menu has no start window");
+                for (int i = 0; i < 40 && service.Level == 0; i++) service.HandleFrame(60f, 10f, running: true);
+                Assert.Greater(service.Level, 0);
+                Assert.AreEqual(0, service.StartLevel, "a menu fight must not blur the next run");
+                service.BeginScene(run: true);
+                Assert.AreEqual(0, service.Level, "the run starts at the start level");
+
+                // A light menu page over the scene: lots of headroom, but no step up.
+                int last = service.LevelCount - 1;
+                service.SetLevel(last, persist: true);
+                service.BeginScene(run: false);
+                for (int i = 0; i < 300; i++) service.HandleFrame(11f, 4f, running: true);
+                Assert.AreEqual(last, service.Level, "menu frames say little about a run: no step up");
+                Assert.AreEqual(last, service.StartLevel);
+
+                // The same frames in a run do step up.
+                service.BeginScene(run: true);
+                for (int i = 0; i < 200 && service.Level == last; i++) service.HandleFrame(11f, 4f, running: true);
+                Assert.Less(service.Level, last);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+        }
+
+        [Test]
+        public void ResourcesConfig_LoadsWithTheLadder()
+        {
+            var loaded = Resources.Load<GraphicsQualityConfig>(GraphicsQualityConfig.RESOURCE_PATH);
+            Assert.IsNotNull(loaded, "Resources/GraphicsQualityConfig.asset");
+            AssertLadderOnlyGetsCheaper(loaded.levels);
+            Assert.LessOrEqual(loaded.maxPixelRatio, 2f, "the pixel ratio cap only ever lowers the loader's value");
+        }
+
+        [Test]
+        public void FloorCopy_FollowsTheLevel_AndLeavesTheAssetAlone()
+        {
+            Shader shader = Shader.Find("ProjectB/ArenaGround");
+            Assert.IsNotNull(shader);
+            var source = new Material(shader);
+            source.SetFloat("_GroundRelief", 1f);
+            source.EnableKeyword("_GROUND_RELIEF");
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            float scaleBefore = asset != null ? asset.renderScale : 1f;
+            var service = new GraphicsQualityService(config);
+            try
+            {
+                Material copy = service.GetFloorMaterial(source);
+                Assert.AreNotSame(source, copy);
+                Assert.IsTrue(copy.IsKeywordEnabled("_GROUND_RELIEF"));
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_GROOVES"));
+
+                service.SetLevel(1, persist: false);
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_RELIEF"));
+                Assert.IsTrue(copy.IsKeywordEnabled("_GROUND_GROOVES"));
+                Assert.AreSame(copy, service.GetFloorMaterial(source), "one copy per source, updated in place");
+                Assert.IsTrue(source.IsKeywordEnabled("_GROUND_RELIEF"), "the floor asset keeps its keywords");
+                Assert.IsFalse(source.IsKeywordEnabled("_GROUND_GROOVES"));
+
+                Assert.IsFalse(Shader.IsKeywordEnabled(GraphicsQualityService.LiteEffectsKeyword));
+                int last = service.LevelCount - 1;
+                service.SetLevel(last, persist: false);
+                Assert.AreEqual(config.GetLevel(last).lightCap, LocalLightService.LightCap);
+                Assert.IsTrue(Shader.IsKeywordEnabled(GraphicsQualityService.LiteEffectsKeyword), "cheap effects at the bottom");
+                if (asset != null)
+                    Assert.AreEqual(scaleBefore * config.Resolve(last, 0f).RenderScale, asset.renderScale, 1e-4f);
+            }
+            finally
+            {
+                service.Dispose();
+                Object.DestroyImmediate(source);
+            }
+            if (asset != null) Assert.AreEqual(scaleBefore, asset.renderScale, 1e-6f, "Dispose restores the shared URP asset");
+            Assert.AreEqual(LocalLightService.MaxLights, LocalLightService.LightCap);
+            Assert.IsFalse(Shader.IsKeywordEnabled(GraphicsQualityService.LiteEffectsKeyword), "Dispose clears the global keyword");
+        }
+
+        [Test]
+        public void FloorCopy_WithoutRelief_StaysFlatAtEveryLevel()
+        {
+            var source = new Material(Shader.Find("ProjectB/ArenaGround"));
+            source.SetFloat("_GroundRelief", 0f);
+            source.DisableKeyword("_GROUND_RELIEF");
+            var service = new GraphicsQualityService(config);
+            try
+            {
+                Material copy = service.GetFloorMaterial(source);
+                service.SetLevel(2, persist: false);
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_RELIEF"));
+                Assert.IsFalse(copy.IsKeywordEnabled("_GROUND_GROOVES"));
+            }
+            finally
+            {
+                service.Dispose();
+                Object.DestroyImmediate(source);
+            }
+        }
+    }
+}

@@ -27,6 +27,8 @@ Shader "ProjectB/GroundFX"
             #pragma fragment Frag
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            // Cheap graphics levels (GraphicsQualityService): soft puddles and clouds take one noise layer, not two.
+            #pragma multi_compile _ PROJECTB_FX_LITE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
@@ -165,7 +167,11 @@ Shader "ProjectB/GroundFX"
                 if (softPuddle)
                 {
                     puddleNoise = ValueNoise(input.worldXZ / max(0.01, style.x * 3.0) + state.z * 0.37);
+                #if defined(PROJECTB_FX_LITE)
+                    fine = puddleNoise;
+                #else
                     fine = ValueNoise(input.worldXZ / max(0.01, style.x * 1.2) + 7.3 + state.z);
+                #endif
                     sdf += puddleNoise * min(style.x * 1.3, radius * 0.25);
                 }
                 else if (motion == 1.0)

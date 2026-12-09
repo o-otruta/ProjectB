@@ -73,6 +73,12 @@ namespace ProjectB.EditorScripts
             new[] { "FOG_LINEAR", "INSTANCING_ON" }
         };
 
+        /// <summary>Cheap-effects keyword of the low graphics levels (GraphicsQualityService).</summary>
+        private const string LiteEffectsKeyword = GraphicsQualityService.LiteEffectsKeyword;
+
+        // GroundFX also has the cheap variants of the low graphics levels.
+        private static readonly string[][] GroundFxKeywordSets = WithLiteVariants(CustomGroundKeywordSets);
+
         // 21.7g: one variant family per surface kind (shader_feature_local). Surface materials are not instanced
         // (SurfaceVisuals sets each puddle through a property block), so no INSTANCING_ON variants.
         private static readonly string[] ElementSurfaceKinds =
@@ -99,7 +105,21 @@ namespace ProjectB.EditorScripts
                 sets.Add(new[] { kind });
                 sets.Add(new[] { kind, "FOG_LINEAR" });
             }
-            return sets.ToArray();
+            return WithLiteVariants(sets.ToArray());
+        }
+
+        /// <summary>Each set as it is, then each set with the cheap-effects keyword.</summary>
+        private static string[][] WithLiteVariants(string[][] sets)
+        {
+            var result = new List<string[]>(sets);
+            foreach (string[] set in sets)
+            {
+                var lite = new string[set.Length + 1];
+                Array.Copy(set, lite, set.Length);
+                lite[set.Length] = LiteEffectsKeyword;
+                result.Add(lite);
+            }
+            return result.ToArray();
         }
 
         [MenuItem("ProjectB/Rendering/Rebuild Shader Warmup Collection")]
@@ -138,7 +158,8 @@ namespace ProjectB.EditorScripts
 
                 string[][] sets = TargetShaders[i] switch
                 {
-                    "ProjectB/IceAuraGround" or "ProjectB/GroundFX" or "ProjectB/GroundMark" => CustomGroundKeywordSets,
+                    "ProjectB/IceAuraGround" or "ProjectB/GroundMark" => CustomGroundKeywordSets,
+                    "ProjectB/GroundFX" => GroundFxKeywordSets,
                     "ProjectB/DamageNumberSDF" or "Hidden/ProjectB/ExplosionShockwave" => NoKeywords,
                     "ProjectB/ElementSurface" => ElementSurfaceKeywordSets,
                     "ProjectB/ElementGlowParticle" => ElementGlowKeywordSets,

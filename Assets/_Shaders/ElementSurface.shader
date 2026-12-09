@@ -10,6 +10,9 @@ Shader "ProjectB/ElementSurface"
     // Enemy surfaces shift towards crimson and get a pulsing red outline (red = danger, CONTEXT §7).
     // Soft edge (_Edge, from SurfaceVisualConfig): instead of a crisp border with a light rim the puddle fades out over a
     // band of _Edge.x metres centred on its border, in uneven patches, so it soaks into the ground; 0 keeps the crisp edge.
+    // PROJECTB_FX_LITE (global, set by GraphicsQualityService on the cheap graphics levels): the same shapes, edges and
+    // main patterns at about half the work per pixel. No local light pools, no moon glints (tar keeps a cheap sheen),
+    // one noise layer where there were two, no fire embers, no forks on the bolts of live current.
     Properties
     {
         [NoScaleOffset] _NoiseTex ("Noise (RG: fbm, B: cell point distance, A: cell border distance)", 2D) = "gray" {}
@@ -54,6 +57,7 @@ Shader "ProjectB/ElementSurface"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma shader_feature_local _KIND_FIRE _KIND_POISON _KIND_WATER _KIND_ELECTRIC _KIND_TAR _KIND_ICE
+            #pragma multi_compile _ PROJECTB_FX_LITE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "ProjectBLocalLights.hlsl"
 
@@ -150,7 +154,16 @@ Shader "ProjectB/ElementSurface"
 
             float Hash1(float n)
             {
+            #if defined(PROJECTB_FX_LITE)
+                // Sine-free (Dave Hoskins): the bolts call this a few dozen times per pixel, and sin is a slow
+                // transcendental on mobile GPUs. Other random numbers, the same kind of bolts.
+                n = frac(n * 0.1031);
+                n *= n + 33.33;
+                n *= n + n;
+                return frac(n);
+            #else
                 return frac(sin(n * 12.9898) * 43758.5453);
+            #endif
             }
 
             // Normal of a gently rolling liquid: finite differences of the smooth noise read from a coarse mip, so
@@ -294,6 +307,7 @@ Shader "ProjectB/ElementSurface"
                 core = max(core, saturate(1.9 * taper * bright - dpx + 0.5));
                 glow = max(glow, exp2(-dpx * 0.32) * bright * taper);
 
+            #if !defined(PROJECTB_FX_LITE)
                 float4 f = Hash4(cell + roll * float2(5.13, 11.71) + 3.3);
                 if (f.x < 0.65)
                 {
@@ -314,6 +328,7 @@ Shader "ProjectB/ElementSurface"
                     core = max(core, saturate(1.5 * forkTaper * bright - dfpx + 0.5) * step(0.05, forkTaper));
                     glow = max(glow, exp2(-dfpx * 0.38) * bright * forkTaper);
                 }
+            #endif
             }
 
             #define MERGE(name) \
@@ -380,8 +395,12 @@ Shader "ProjectB/ElementSurface"
                     // deep) and the wobble keeps only its base octave (~1.1 m) at about half strength. The light rim
                     // spreads over the inner half of the band and keeps only its share.
                     float wobbleSoft = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, wobbleUv, 4.0).r;
+                #if defined(PROJECTB_FX_LITE)
+                    float soak = 0.5;
+                #else
                     float soak = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex,
                         p * (0.06 / max(feather, 0.5)) + float2(0.71, 0.29), 3.0).g;
+                #endif
                     e = d + (wobbleSoft - 0.5) * _Pattern.z * 0.6 + (soak - 0.5) * feather * 0.5;
                     float x = saturate(0.5 - e / feather);
                     inside = x * x * (3.0 - 2.0 * x);
@@ -415,7 +434,12 @@ Shader "ProjectB/ElementSurface"
                 float2 fq = float2(q.x, q.y * 0.55);
                 float2 warp = NOISE(fq * 0.55 + float2(0.0, -t * 0.06 * speed)).rg - 0.5;
                 float n1 = NOISE(fq * 1.2 + warp * 0.8 + float2(0.0, -t * 0.32 * speed)).r;
+            #if defined(PROJECTB_FX_LITE)
+                // The second channel of the slow warp stands in for the fast fine layer.
+                float n2 = warp.y + 0.5;
+            #else
                 float n2 = NOISE(fq * 2.8 + warp * 1.4 + float2(0.53, -t * 0.8 * speed)).g;
+            #endif
                 float heat = n1 * 0.68 + n2 * 0.32 + (depth - 0.45) * 0.14;
                 // The burning front: a line inside a crisp edge, a broad glow (the rim's share) in a soft one.
                 float front = exp2(-abs(e + 0.13 + 0.3 * feather) * 13.0 / (1.0 + 2.5 * feather))
@@ -433,11 +457,15 @@ Shader "ProjectB/ElementSurface"
                 glow = lerp(glow, _Bright.rgb, b2);
                 glow = lerp(glow, _Accent.rgb, b3);
                 glow = lerp(glow, _Rim.rgb, b4);
+            #if defined(PROJECTB_FX_LITE)
+                float ember = 0.0;
+            #else
                 float2 cq = q * _Features.x + float2(0.0, -t * 0.15 * speed);
                 float cells = NOISE(cq).b;
                 float twinkle = NOISE(cq * 0.43 + float2(t * 0.8, -t * 0.5)).g;
                 float ember = (1.0 - smoothstep(_Features.w, _Features.w + 0.06, cells)) * smoothstep(0.5, 0.78, twinkle)
                     * (1.0 - b1);
+            #endif
                 emission = glow + _Accent.rgb * ember * _Features.z;
                 alpha = max(alpha, saturate(b1 + ember) * 0.92);
 
@@ -451,9 +479,11 @@ Shader "ProjectB/ElementSurface"
                 float inner = smoothstep(0.05, 0.3, depth);
                 // A faint glow of its own plus luminous streaks: toxic, readable at night.
                 emission = _Accent.rgb * (0.05 + smoothstep(0.78, 0.94, swirl) * 0.3) * inner;
+            #if !defined(PROJECTB_FX_LITE)
                 float height;
                 float3 normal = LiquidNormal(q * 0.9 + warp * 0.6 + float2(-t * 0.03, t * 0.02) * speed, _Gloss.z, height);
                 emission += _Bright.rgb * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+            #endif
                 float dome, bubbleEdge, popRing, glint;
                 Bubbles(p, _Features.x, _Features.y, _Features.z, _Features.w, t, dome, bubbleEdge, popRing, glint);
                 float deep = smoothstep(0.12, 0.4, depth);
@@ -470,15 +500,21 @@ Shader "ProjectB/ElementSurface"
                 float2 causticBend = (SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex,
                     q * 0.6 + t * float2(0.012, -0.009) * speed, 3.0).rg - 0.5) * 0.06;
                 float4 cn1 = NOISE(q + causticBend + t * float2(0.022, 0.016) * speed);
-                float4 cn2 = NOISE(q * 1.43 + causticBend * 1.3 + float2(0.41, 0.17) - t * float2(0.018, 0.027) * speed);
                 float w1 = BORDER_GRAD * _Pattern.x * pxM;
-                float w2 = BORDER_GRAD * _Pattern.x * 1.43 * pxM;
                 float junction1 = lerp(0.45, 1.25, smoothstep(0.45, 0.9, cn1.b));
+            #if defined(PROJECTB_FX_LITE)
+                // One web, a little brighter, still in patches.
+                float caustic = (1.0 - smoothstep(w1 * 0.5, w1 * 2.0 + 0.025, cn1.a)) * 0.8 * junction1;
+                caustic *= smoothstep(0.42, 0.78, NOISE(q * 0.45 + t * float2(-0.010, 0.012) * speed).g) * 0.7;
+            #else
+                float4 cn2 = NOISE(q * 1.43 + causticBend * 1.3 + float2(0.41, 0.17) - t * float2(0.018, 0.027) * speed);
+                float w2 = BORDER_GRAD * _Pattern.x * 1.43 * pxM;
                 float junction2 = lerp(0.45, 1.25, smoothstep(0.45, 0.9, cn2.b));
                 float caustic = (1.0 - smoothstep(w1 * 0.5, w1 * 2.0 + 0.025, cn1.a)) * 0.65 * junction1
                     + (1.0 - smoothstep(w2 * 0.5, w2 * 2.0 + 0.02, cn2.a)) * 0.3 * junction2;
                 caustic *= smoothstep(0.42, 0.78, NOISE(q * 0.45 + t * float2(-0.010, 0.012) * speed).g)
                     * lerp(0.35, 1.0, NOISE(q * 1.7 + 0.29).r);
+            #endif
             #if defined(_KIND_ELECTRIC)
                 // Under live current the bolts carry the look; a busy web of caustics would compete with them.
                 caustic *= 0.35;
@@ -487,6 +523,9 @@ Shader "ProjectB/ElementSurface"
                 alpha = lerp(_Mid.a, _Deep.a, depth);
                 float inner = smoothstep(0.08, 0.35, depth);
                 color += _Bright.rgb * caustic * 0.26 * inner;
+            #if defined(PROJECTB_FX_LITE)
+                emission = 0.0;
+            #else
                 float height;
                 float3 normal = LiquidNormal(q * 0.8 + t * float2(0.025, -0.02) * speed, _Gloss.z, height);
             #if defined(_KIND_ELECTRIC)
@@ -496,6 +535,7 @@ Shader "ProjectB/ElementSurface"
                 float3 glintColor = _Accent.rgb;
             #endif
                 emission = glintColor * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+            #endif
                 float ripple = Ripples(p, _Features.x, _Features.y, _Features.z, t);
                 emission += _Bright.rgb * ripple * 0.35 * inner;
                 emission += _Rim.rgb * rim * _Rim.a;
@@ -535,11 +575,22 @@ Shader "ProjectB/ElementSurface"
                 float2 warp = NOISE(q * 0.5 + t * float2(0.008, 0.005) * speed).rg - 0.5;
                 color = _Deep.rgb;
                 alpha = _Deep.a;
-                float height;
-                float3 normal = LiquidNormal(q * 0.75 + warp * 0.8 + float2(t * 0.010, -t * 0.007) * speed, _Gloss.z, height);
                 float inner = smoothstep(0.05, 0.3, depth);
+                float2 tarUv = q * 0.75 + warp * 0.8 + float2(t * 0.010, -t * 0.007) * speed;
+            #if defined(PROJECTB_FX_LITE)
+                // Tar has no other highlight, so it keeps a cheap sheen: the swells that rise towards the moon, from
+                // two coarse samples instead of a normal and a glint.
+                float height = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, tarUv, 2.0).r;
+                float towardsMoon = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, tarUv - float2(0.035, 0.05), 2.0).r;
+                float sheen = saturate((height - towardsMoon) * _Gloss.z * 3.0 - 0.25);
+                color += _Mid.rgb * smoothstep(0.55, 0.9, height) * 0.3;
+                emission = _Bright.rgb * sheen * sheen * _Gloss.x * 0.8 * inner;
+            #else
+                float height;
+                float3 normal = LiquidNormal(tarUv, _Gloss.z, height);
                 color += _Mid.rgb * smoothstep(0.55, 0.9, height) * 0.3;
                 emission = _Bright.rgb * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+            #endif
                 float dome, bubbleEdge, popRing, glint;
                 Bubbles(p, _Features.x, _Features.y, _Features.z, _Features.w, t, dome, bubbleEdge, popRing, glint);
                 float deep = smoothstep(0.15, 0.45, depth);
@@ -554,15 +605,21 @@ Shader "ProjectB/ElementSurface"
                 // sparkles. The bend comes from a coarse mip, so it never folds the lines.
                 float2 iceBend = (SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex, q * 0.7 + 2.9, 3.0).rg - 0.5) * 0.06;
                 float cr1 = NOISE(q * 0.75 + iceBend + float2(0.13, 0.71)).a;
-                float cr2 = NOISE(q * 2.1 + iceBend * 2.0 + float2(0.57, 0.29)).a;
                 float pw1 = BORDER_GRAD * _Pattern.x * 0.75 * pxM;
-                float pw2 = BORDER_GRAD * _Pattern.x * 2.1 * pxM;
                 float crackMask = smoothstep(0.42, 0.68, NOISE(q * 0.5 + 3.7).g);
                 float mainCrack = (1.0 - smoothstep(pw1 * 0.8, pw1 * 2.0 + 0.008, cr1)) * crackMask;
+            #if defined(PROJECTB_FX_LITE)
+                // Long cracks only; the frost grain comes from the crack field instead of its own layer.
+                float crack = mainCrack;
+                float frost = 0.35 + 0.3 * cr1;
+            #else
+                float cr2 = NOISE(q * 2.1 + iceBend * 2.0 + float2(0.57, 0.29)).a;
+                float pw2 = BORDER_GRAD * _Pattern.x * 2.1 * pxM;
                 float nearCrack = 1.0 - smoothstep(0.05, 0.3, cr1);
                 float branchCrack = (1.0 - smoothstep(pw2 * 0.5, pw2 * 1.4, cr2)) * crackMask * nearCrack * 0.6;
                 float crack = saturate(mainCrack + branchCrack);
                 float frost = NOISE(q * 3.0).r;
+            #endif
                 color = lerp(_Mid.rgb, _Deep.rgb, depth * 0.7) * (0.9 + 0.2 * frost);
                 alpha = lerp(_Mid.a, _Deep.a, depth);
                 color = lerp(color, _Bright.rgb, crack * 0.85);
@@ -570,9 +627,13 @@ Shader "ProjectB/ElementSurface"
                 color = lerp(color, _Rim.rgb, frostEdge);
                 alpha = max(alpha, frostEdge * _Rim.a);
                 float inner = smoothstep(0.05, 0.3, depth);
+            #if defined(PROJECTB_FX_LITE)
+                emission = 0.0;
+            #else
                 float height;
                 float3 normal = LiquidNormal(q * 0.7 + 1.3, _Gloss.z, height);
                 emission = _Accent.rgb * Glint(normal, viewDir, _Gloss.y) * _Gloss.x * inner;
+            #endif
                 emission += _Accent.rgb * Sparkles(p, _Features.x, _Features.y, _Features.z, t) * inner;
                 emission += _Rim.rgb * flash * rim;
             #endif
@@ -583,8 +644,12 @@ Shader "ProjectB/ElementSurface"
                 emission *= crimson;
 
                 // Nearby light pools (hero light, lanterns, burning ground) brighten the liquid, not its glow.
+            #if defined(PROJECTB_FX_LITE)
+                float3 litColor = color;
+            #else
                 half3 local = PBLocalLights(float3(p.x, 0.05, p.y), half3(0.0h, 1.0h, 0.0h));
                 float3 litColor = color * (1.0 + (float3)local * _Shading.z);
+            #endif
                 alpha = saturate(alpha);
                 float3 premul = (litColor * alpha + emission) * inside;
                 alpha *= inside;

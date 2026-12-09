@@ -1,0 +1,430 @@
+using System;
+using ProjectB.Core;
+using ProjectB.Data.Platform;
+using ProjectB.Meta;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.SceneManagement;
+using VContainer;
+using VContainer.Unity;
+
+namespace ProjectB.Visuals
+{
+    /// <summary>
+    /// Adaptive graphics quality (root singleton). Applies a level of <see cref="GraphicsQualityConfig"/> as it lands on
+    /// this device (<see cref="GraphicsLevelState"/>): the floor shader path (a runtime copy of the floor material
+    /// switches keywords, so the asset never changes), the canvas pixel ratio on Web (only ever lowered from the
+    /// loader's), the URP render scale of the 3D camera, the local light cap and the cheap-effects shader keyword.
+    /// During gameplay it watches frame times and steps down while frames are slower than the target and wait
+    /// for the GPU; a step that draws fewer pixels without shortening the frame is undone and the ladder holds there.
+    /// Every scene starts at the device's start level. Steps in the first seconds of a run (a light opening) move the
+    /// start level and are saved; later steps answer a crowd or a screen of effects and last until the next scene. A run
+    /// opening with a lot of headroom steps up once, and the start level follows once the frames confirm it. Menu frames
+    /// (pages over the scene, the attract fight) say little about a run: there the ladder only steps down, for the scene.
+    /// </summary>
+    public sealed class GraphicsQualityService : IStartable, IDisposable
+    {
+        /// <summary>Saved start level of this device.</summary>
+        public const string LevelPrefsKey = "gfx.level.v2";
+        /// <summary>Global shader keyword of the cheap puddles and ground effects (ElementSurface, GroundFX).</summary>
+        public const string LiteEffectsKeyword = "PROJECTB_FX_LITE";
+
+        private const string ReliefKeyword = "_GROUND_RELIEF";
+        private const string GroovesKeyword = "_GROUND_GROOVES";
+        private const string ReliefProperty = "_GroundRelief";
+
+        private readonly GraphicsQualityConfig config;
+        private readonly RunLaunchContext launchContext;
+        private readonly GraphicsTierCalibrator calibrator = new GraphicsTierCalibrator();
+        private FrameTimingSampler sampler;
+        private Action<float, float> onFrame;
+
+        private Material floorSource;
+        private Material floorCopy;
+        private UniversalRenderPipelineAsset scaledAsset;
+        private float assetBaseScale = 1f;
+        private bool started;
+        private bool autoCalibrate;
+        private bool atBottom;
+        private float stoppedSeconds;
+        // Gameplay seconds since the scene loaded: steps inside the start window of a run set the start level.
+        private float sceneSeconds;
+        // A real run is on screen (not the menu, its pages or its attract fight). Tests have no scenes: always a run.
+        private bool inRun = true;
+        private int startLevel;
+        // One step up per scene opening; the start level follows it once the next window is fast enough.
+        private bool upTried;
+        private bool upPending;
+        // The level the step under check came from (-1: none), and where a step that did not pay off was undone (both
+        // for the current scene only).
+        private int stepFrom = -1;
+        private int holdLevel = -1;
+        private float holdMs;
+
+        public GraphicsQualityService(GraphicsQualityConfig config) : this(config, null)
+        {
+        }
+
+        [Inject]
+        public GraphicsQualityService(GraphicsQualityConfig config, RunLaunchContext launchContext)
+        {
+            this.config = config != null ? config : GraphicsQualityConfig.CreateRuntimeDefault();
+            this.launchContext = launchContext;
+            CurrentState = this.config.Resolve(0, 0f);
+        }
+
+        /// <summary>The app-wide instance once the root scope has started it (for code outside the DI graph).</summary>
+        public static GraphicsQualityService Current { get; private set; }
+
+        public GraphicsQualityConfig Config => config;
+        public int Level { get; private set; }
+        public int LevelCount => config.LevelCount;
+        public GraphicsLevel CurrentLevel => config.GetLevel(Level);
+        /// <summary>The current level as it lands on this device (pixel ratio, render scale, ...).</summary>
+        public GraphicsLevelState CurrentState { get; private set; }
+
+        /// <summary>Calibration on: off in the Editor by default, and while the DEV probe or menu sets levels by hand.</summary>
+        public bool AutoCalibrate
+        {
+            get => autoCalibrate;
+            set
+            {
+                if (value == autoCalibrate) return;
+                autoCalibrate = value;
+                calibrator.Reset(config.settleSeconds);
+                calibrator.CancelStepCheck();
+                stepFrom = -1;
+            }
+        }
+
+        public CalibrationVerdict LastVerdict => calibrator.LastVerdict;
+        public float LastFrameMs => calibrator.LastFrameMs;
+        public float LastCpuMs => calibrator.LastCpuMs;
+        public float RefreshMs => calibrator.RefreshMs;
+        /// <summary>Level where a step down did not shorten the frame (-1: none), and the frame then, ms.</summary>
+        public int HoldLevel => holdLevel;
+        public float HoldMs => holdMs;
+        /// <summary>Pixel ratio the loader gave and the one in use after the caps (Web; 0 elsewhere).</summary>
+        public float LoaderPixelRatio { get; private set; }
+        public float PixelRatio { get; private set; }
+
+        /// <summary>Level every scene starts at on this device (saved).</summary>
+        public int StartLevel => startLevel;
+        /// <summary>Gameplay seconds since the scene loaded (pauses excluded).</summary>
+        public float SceneSeconds => sceneSeconds;
+        /// <summary>A real run is on screen (its frames can move the start level).</summary>
+        public bool InRun => inRun;
+        /// <summary>Steps now still move the start level: the opening of a run.</summary>
+        public bool InStartWindow => inRun && sceneSeconds <= config.startWindowSeconds;
+
+        public event Action<int> LevelChanged;
+
+        public void Start()
+        {
+            if (started) return;
+            started = true;
+            Current = this;
+
+            if (WebBrowserBridge.SupportsDevicePixelRatio)
+            {
+                LoaderPixelRatio = WebBrowserBridge.GetLoaderDevicePixelRatio();
+                PixelRatio = LoaderPixelRatio;
+            }
+            autoCalibrate = !Application.isEditor || config.calibrateInEditor;
+            // The Editor keeps the full picture unless calibration is on there: a level saved by a DEV test would blur it.
+            int saved = autoCalibrate ? PlayerPrefs.GetInt(LevelPrefsKey, 0) : 0;
+            Level = Mathf.Clamp(saved, 0, Mathf.Max(0, LevelCount - 1));
+            startLevel = Level;
+            sceneSeconds = 0f;
+
+            sampler = FrameTimingSampler.Create();
+            onFrame = OnFrameMeasured;
+            sampler.FrameMeasured += onFrame;
+            SceneManager.sceneLoaded += OnSceneLoaded;
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+            RefreshInRun();
+            calibrator.Reset(config.settleSeconds);
+            Apply();
+        }
+
+        /// <summary>
+        /// The floor material to draw with: a runtime copy of <paramref name="source"/> whose relief keywords follow the
+        /// level. One copy per source; later level changes update it in place.
+        /// </summary>
+        public Material GetFloorMaterial(Material source)
+        {
+            if (source == null) return null;
+            if (floorSource != source || floorCopy == null)
+            {
+                DestroyFloorCopy();
+                floorSource = source;
+                floorCopy = new Material(source) { name = source.name + " (Quality)", hideFlags = HideFlags.DontSave };
+            }
+            ApplyFloor();
+            return floorCopy;
+        }
+
+        /// <summary>
+        /// Goes to <paramref name="level"/> at once; <paramref name="persist"/> also makes it the start level (saved for
+        /// the next scenes and sessions).
+        /// </summary>
+        public void SetLevel(int level, bool persist)
+        {
+            calibrator.CancelStepCheck();
+            stepFrom = -1;
+            upPending = false;
+            ChangeLevel(level, persist);
+        }
+
+        /// <summary>
+        /// A scene loaded (the service calls this itself; tests call it directly): back to the start level, a fresh
+        /// window and start window, and the holds of the last scene are gone. <paramref name="run"/>: a real run (only
+        /// its frames move the start level or step up), not a menu.
+        /// </summary>
+        public void BeginScene(bool run)
+        {
+            inRun = run;
+            BeginScene();
+        }
+
+        private void BeginScene()
+        {
+            calibrator.Reset(config.settleSeconds);
+            // Another scene is not comparable with the frames before the step.
+            calibrator.CancelStepCheck();
+            stepFrom = -1;
+            upTried = false;
+            upPending = false;
+            sceneSeconds = 0f;
+            holdLevel = -1;
+            holdMs = 0f;
+            if (autoCalibrate && Level != startLevel) ChangeLevel(startLevel, persist: false);
+        }
+
+        public void Dispose()
+        {
+            if (sampler != null)
+            {
+                sampler.FrameMeasured -= onFrame;
+                DestroySafe(sampler.gameObject);
+                sampler = null;
+            }
+            SceneManager.sceneLoaded -= OnSceneLoaded;
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
+            // URP assets are shared project assets: in the Editor a changed render scale would outlive Play Mode.
+            if (scaledAsset != null) scaledAsset.renderScale = assetBaseScale;
+            scaledAsset = null;
+            LocalLightService.LightCap = LocalLightService.MaxLights;
+            // Global keywords outlive Play Mode in the Editor too.
+            Shader.DisableKeyword(LiteEffectsKeyword);
+            DestroyFloorCopy();
+            if (Current == this) Current = null;
+        }
+
+        private void ChangeLevel(int level, bool persist)
+        {
+            int clamped = Mathf.Clamp(level, 0, Mathf.Max(0, LevelCount - 1));
+            if (persist) SaveStartLevel(clamped);
+            calibrator.Reset(config.settleSeconds);
+            if (clamped == Level) return;
+            Level = clamped;
+            Apply();
+            LevelChanged?.Invoke(Level);
+        }
+
+        private void SaveStartLevel(int level)
+        {
+            if (level == startLevel) return;
+            startLevel = level;
+            // Only the started app-wide service saves (a service built in a test never touches PlayerPrefs).
+            if (!started) return;
+            PlayerPrefs.SetInt(LevelPrefsKey, level);
+            PlayerPrefs.Save();
+        }
+
+        private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            RefreshInRun();
+            BeginScene();
+        }
+
+        private void OnActiveSceneChanged(Scene previous, Scene next) => RefreshInRun();
+
+        private void RefreshInRun()
+        {
+            // The menu loads Gameplay additively for its attract fight and makes it the active scene; only a run started
+            // from Play (or the first run from Boot) has Gameplay active outside attract mode.
+            inRun = (launchContext == null || !launchContext.IsAttract) &&
+                    SceneManager.GetActiveScene().name == BootRouter.GAMEPLAY_SCENE;
+        }
+
+        private void OnFrameMeasured(float intervalMs, float cpuMs) =>
+            HandleFrame(intervalMs, cpuMs, Time.timeScale > 0.05f && Application.isFocused);
+
+        /// <summary>
+        /// One measured frame (the sampler calls this every frame; tests call it directly). <paramref name="running"/>:
+        /// game time flows and the page has focus.
+        /// </summary>
+        public void HandleFrame(float intervalMs, float cpuMs, bool running)
+        {
+            calibrator.ObserveInterval(intervalMs);
+            // Only running gameplay counts: pause, LevelUp and hit-stop hold time at 0, and their frames differ. A
+            // hit-stop is short and frequent in a busy fight, so it keeps the window; a real stop restarts it.
+            if (!running)
+            {
+                stoppedSeconds += intervalMs * 0.001f;
+                return;
+            }
+            if (stoppedSeconds > config.pauseResetSeconds) calibrator.Reset(config.settleSeconds);
+            stoppedSeconds = 0f;
+            sceneSeconds += intervalMs * 0.001f;
+            if (!autoCalibrate) return;
+            // At the bottom only a pending check or a possible step up at the scene opening still needs decisions.
+            if (atBottom && !calibrator.StepCheckPending && !upPending && !CanStepUp) return;
+
+            CalibrationVerdict verdict = calibrator.AddFrame(intervalMs, cpuMs, config, out int steps);
+            if (verdict == CalibrationVerdict.Sampling) return;
+            if (verdict == CalibrationVerdict.Revert)
+            {
+                RevertStep();
+                return;
+            }
+            if (stepFrom >= 0)
+            {
+                // The step under check paid off (or only made effects cheaper): a hold at its origin is over.
+                if (stepFrom == holdLevel) ClearHold();
+                stepFrom = -1;
+            }
+            if (upPending)
+            {
+                // The first window after a step up decides: fast enough makes it the start level, too slow steps down.
+                upPending = false;
+                if (verdict == CalibrationVerdict.FastEnough) SaveStartLevel(Level);
+            }
+            if (verdict == CalibrationVerdict.FastEnough && CanStepUp &&
+                calibrator.LastFrameMs <= 1000f / Mathf.Max(1f, config.targetFps) * config.upHeadroom)
+            {
+                StepUp();
+                return;
+            }
+            if (verdict == CalibrationVerdict.StepDown) StepDown(steps);
+        }
+
+        private void StepDown(int steps)
+        {
+            float frameMs = calibrator.LastFrameMs;
+            // A step from here did not shorten the frame before: wait until frames are clearly slower than then.
+            if (Level == holdLevel && frameMs < holdMs * config.retryAfterSlowdown) return;
+            int target = config.StepDown(Level, steps, LoaderPixelRatio);
+            if (target == Level) return;
+            GraphicsLevelState before = CurrentState;
+            bool persist = InStartWindow;
+            ProjectB.Core.DevLog.Log($"[GraphicsQuality] frames {frameMs:0.0} ms (CPU {calibrator.LastCpuMs:0.0} ms) " +
+                                     $"→ level {Level} → {target}{(persist ? ", start level" : "")} at {sceneSeconds:0} s");
+            stepFrom = Level;
+            ChangeLevel(target, persist);
+            calibrator.BeginStepCheck(CurrentState.HasFewerPixelsThan(before));
+        }
+
+        /// <summary>One step up is possible: still in this scene's opening, not tried yet, not at the top.</summary>
+        private bool CanStepUp => !upTried && InStartWindow && config.StepUp(Level, LoaderPixelRatio) != Level;
+
+        private void StepUp()
+        {
+            int target = config.StepUp(Level, LoaderPixelRatio);
+            upTried = true;
+            ProjectB.Core.DevLog.Log($"[GraphicsQuality] frames {calibrator.LastFrameMs:0.0} ms (CPU " +
+                                     $"{calibrator.LastCpuMs:0.0} ms) → level {Level} → {target} (up) at {sceneSeconds:0} s");
+            stepFrom = -1;
+            // Not saved yet: the next window confirms it (fast enough) or steps down again.
+            upPending = true;
+            ChangeLevel(target, persist: false);
+        }
+
+        private void RevertStep()
+        {
+            if (stepFrom < 0) return;
+            int back = stepFrom;
+            stepFrom = -1;
+            holdLevel = back;
+            holdMs = calibrator.StepCheckBaselineMs;
+            bool persist = InStartWindow;
+            ProjectB.Core.DevLog.Log($"[GraphicsQuality] level {Level} drew fewer pixels but frames stayed at " +
+                                     $"{calibrator.LastFrameMs:0.0} ms (were {holdMs:0.0} ms) → back to level {back}, hold");
+            ChangeLevel(back, persist);
+        }
+
+        private void ClearHold()
+        {
+            holdLevel = -1;
+            holdMs = 0f;
+        }
+
+        private void Apply()
+        {
+            GraphicsLevelState state = config.Resolve(Level, LoaderPixelRatio);
+            CurrentState = state;
+            atBottom = config.IsBottom(Level, LoaderPixelRatio);
+            ApplyFloor();
+            ApplyPixelRatio(state.PixelRatio);
+            ApplyRenderScale(state.RenderScale);
+            LocalLightService.LightCap = Mathf.Min(LocalLightService.MaxLights, Mathf.Max(1, state.LightCap));
+            if (state.LiteEffects) Shader.EnableKeyword(LiteEffectsKeyword);
+            else Shader.DisableKeyword(LiteEffectsKeyword);
+        }
+
+        private void ApplyFloor()
+        {
+            if (floorCopy == null || floorSource == null) return;
+            // The asset decides whether the floor has relief at all; the level only picks the cheaper path for it.
+            bool relief = floorSource.HasProperty(ReliefProperty)
+                ? floorSource.GetFloat(ReliefProperty) > 0.5f
+                : floorSource.IsKeywordEnabled(ReliefKeyword);
+            bool grooves = relief && CurrentState.Floor == FloorDetail.Grooves;
+            SetKeyword(floorCopy, ReliefKeyword, relief && !grooves);
+            SetKeyword(floorCopy, GroovesKeyword, grooves);
+        }
+
+        private void ApplyPixelRatio(float ratio)
+        {
+            if (!WebBrowserBridge.SupportsDevicePixelRatio || LoaderPixelRatio <= 0f) return;
+            // Always written (it is one JS property): the DEV menu may have changed it behind the service's back.
+            // At the loader's own value, 0 hands it back exactly.
+            WebBrowserBridge.SetDevicePixelRatio(ratio >= LoaderPixelRatio - 0.001f ? 0f : ratio);
+            PixelRatio = ratio;
+        }
+
+        private void ApplyRenderScale(float scale)
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (asset == null) return;
+            if (scaledAsset != asset)
+            {
+                if (scaledAsset != null) scaledAsset.renderScale = assetBaseScale;
+                scaledAsset = asset;
+                assetBaseScale = asset.renderScale;
+            }
+            asset.renderScale = Mathf.Clamp(assetBaseScale * scale, 0.1f, 2f);
+        }
+
+        private void DestroyFloorCopy()
+        {
+            if (floorCopy != null) DestroySafe(floorCopy);
+            floorCopy = null;
+            floorSource = null;
+        }
+
+        private static void DestroySafe(UnityEngine.Object obj)
+        {
+            if (Application.isPlaying) UnityEngine.Object.Destroy(obj);
+            else UnityEngine.Object.DestroyImmediate(obj);
+        }
+
+        private static void SetKeyword(Material material, string keyword, bool on)
+        {
+            if (on) material.EnableKeyword(keyword);
+            else material.DisableKeyword(keyword);
+        }
+    }
+}

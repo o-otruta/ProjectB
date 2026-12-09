@@ -226,7 +226,15 @@ ShaderVariantCollection:
         passType: 13
       - keywords: FOG_LINEAR INSTANCING_ON
         passType: 13
+      - keywords: FOG_LINEAR INSTANCING_ON PROJECTB_FX_LITE
+        passType: 13
+      - keywords: FOG_LINEAR PROJECTB_FX_LITE
+        passType: 13
       - keywords: INSTANCING_ON
+        passType: 13
+      - keywords: INSTANCING_ON PROJECTB_FX_LITE
+        passType: 13
+      - keywords: PROJECTB_FX_LITE
         passType: 13
   - first: {fileID: 4800000, guid: 7efe6d638e4690d478465e89cfb58a4e, type: 3}
     second:
@@ -272,6 +280,18 @@ ShaderVariantCollection:
   - first: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
     second:
       variants:
+      - keywords: FOG_LINEAR PROJECTB_FX_LITE _KIND_ELECTRIC
+        passType: 13
+      - keywords: FOG_LINEAR PROJECTB_FX_LITE _KIND_FIRE
+        passType: 13
+      - keywords: FOG_LINEAR PROJECTB_FX_LITE _KIND_ICE
+        passType: 13
+      - keywords: FOG_LINEAR PROJECTB_FX_LITE _KIND_POISON
+        passType: 13
+      - keywords: FOG_LINEAR PROJECTB_FX_LITE _KIND_TAR
+        passType: 13
+      - keywords: FOG_LINEAR PROJECTB_FX_LITE _KIND_WATER
+        passType: 13
       - keywords: FOG_LINEAR _KIND_ELECTRIC
         passType: 13
       - keywords: FOG_LINEAR _KIND_FIRE
@@ -283,6 +303,18 @@ ShaderVariantCollection:
       - keywords: FOG_LINEAR _KIND_TAR
         passType: 13
       - keywords: FOG_LINEAR _KIND_WATER
+        passType: 13
+      - keywords: PROJECTB_FX_LITE _KIND_ELECTRIC
+        passType: 13
+      - keywords: PROJECTB_FX_LITE _KIND_FIRE
+        passType: 13
+      - keywords: PROJECTB_FX_LITE _KIND_ICE
+        passType: 13
+      - keywords: PROJECTB_FX_LITE _KIND_POISON
+        passType: 13
+      - keywords: PROJECTB_FX_LITE _KIND_TAR
+        passType: 13
+      - keywords: PROJECTB_FX_LITE _KIND_WATER
         passType: 13
       - keywords: _KIND_ELECTRIC
         passType: 13

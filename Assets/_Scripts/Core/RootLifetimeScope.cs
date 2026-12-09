@@ -12,8 +12,7 @@ namespace ProjectB.Core
     {
         protected override void Awake()
         {
-            Application.targetFrameRate = 60;
-            QualitySettings.vSyncCount = 0;
+            FrameRatePolicy.Apply();
             GameplayShaderWarmup.WarmUpIfNeeded();
             base.Awake();
             DontDestroyOnLoad(gameObject);
@@ -57,6 +56,12 @@ namespace ProjectB.Core
             CameraConfig cameraConfig = Resources.Load<CameraConfig>(CameraConfig.RESOURCE_PATH);
             if (cameraConfig == null) cameraConfig = CameraConfig.CreateRuntimeDefault();
             builder.RegisterInstance(cameraConfig);
+
+            // Adaptive graphics quality for weak GPUs: floor path, render scale and light cap by frame times.
+            GraphicsQualityConfig graphicsQualityConfig = Resources.Load<GraphicsQualityConfig>(GraphicsQualityConfig.RESOURCE_PATH);
+            if (graphicsQualityConfig == null) graphicsQualityConfig = GraphicsQualityConfig.CreateRuntimeDefault();
+            builder.RegisterInstance(graphicsQualityConfig);
+            builder.RegisterEntryPoint<ProjectB.Visuals.GraphicsQualityService>().AsSelf();
 
             // Eagerly construct LocalizationService first so Current is bound to SaveManager before any UI reads or subscribes.
             builder.RegisterBuildCallback(container =>
