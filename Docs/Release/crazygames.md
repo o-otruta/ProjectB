@@ -46,7 +46,8 @@
 | PEGI 12, оригинальные ассеты | ✅ | Свои воксельные модели и шрифты под OFL; звуки — [CREDITS](../../Assets/_Audio/CREDITS.md) |
 | Без прокрутки страницы, `user-select: none` | ✅ | `ProjectBWebBridge.jslib`: `preventDefault` на Space и стрелках |
 | `Esc` и `Ctrl+W` не нужны (рекомендация) | ✅ | Основная клавиша паузы в подсказках — `P` |
-| Раскладки клавиатуры (AZERTY) | ✅ | Input System привязан к физическим клавишам |
+| Раскладки клавиатуры (AZERTY) | ✅ / ⚠️ | Управление привязано к физическим клавишам; подсказки пишут «WASD» и на AZERTY → 21.16 |
+| Короткое обучение по Quality guidelines | ⚠️ | Текстовые пузыри вместо подсказки картинкой → 21.16 |
 | Новый игрок попадает в геймплей за 1 клик | ✅ | `Boot` сразу открывает первый забег |
 | Финальное название | ✅ | `productName: Starlit Horde` |
 | 3 обложки и 2 превью-видео | ❌ | 14.5.2 |
@@ -91,6 +92,21 @@
   - Игроков с блокировщиком рекламы не наказывать.
 - **Язык и тип устройства** брать из SDK (`locale`, `deviceType`).
 - **Сохранения после выхода:** с первой публикации на портале сейвы мигрируются (`SaveManager.Migrate`), правило «без миграции» снимается.
+
+## Обучение новых игроков
+Выжимка раздела Onboarding из [Quality guidelines](https://docs.crazygames.com/requirements/quality/) (рекомендации, не обязательные требования; локальная копия у автора — `Downloads/CG`):
+- новый игрок сразу попадает в простую фазу обучения, и она идёт внутри игры;
+- объяснять только ядро, чтобы начать играть, а не каждую функцию;
+- обучение можно пропустить;
+- картинки вместо текста; управление показывать оверлеем клавиатуры или жестом мыши;
+- понятный интерфейс: кнопки ясно подписаны, их размер не подталкивает к рекламе или другому действию, у кнопок нет задержек, которые путают игрока;
+- раскладки клавиатуры: на AZERTY движение — ZQSD; не опираться на `Esc` (выход из полного экрана) и `Ctrl/Cmd + W` (закрывает вкладку).
+
+Так делают большинство игр портала — жест «Drag to move» и клавиши «Keys to move» в первые секунды:
+
+![Подсказка управления в начале игры на CrazyGames](img/cg_onboarding_reference.png)
+
+Работа — пункт 21.16 [плана](../../IMPLEMENTATION_PLAN.md).
 
 ## Источники
 - [requirements/intro](https://docs.crazygames.com/requirements/intro/), [technical](https://docs.crazygames.com/requirements/technical/), [gameplay](https://docs.crazygames.com/requirements/gameplay/), [ads](https://docs.crazygames.com/requirements/ads/), [quality](https://docs.crazygames.com/requirements/quality/), [game-covers](https://docs.crazygames.com/requirements/game-covers/)
