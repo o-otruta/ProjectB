@@ -284,7 +284,6 @@ namespace ProjectB.Tests.EditMode
             Assert.GreaterOrEqual(levels.Length, 8);
             Assert.AreEqual(FloorDetail.Full, levels[0].floor);
             Assert.GreaterOrEqual(levels[0].renderDensity, 2f, "level 0 draws the 3D at the canvas resolution up to ratio 2");
-            Assert.GreaterOrEqual(levels[0].pixelRatioCap, 2f, "level 0 keeps the loader's pixel ratio up to 2");
             Assert.AreEqual(LocalLightService.MaxLights, levels[0].lightCap);
             Assert.IsFalse(levels[0].liteEffects);
             for (int i = 1; i < levels.Length; i++)
@@ -293,30 +292,36 @@ namespace ProjectB.Tests.EditMode
                 GraphicsLevel b = levels[i];
                 Assert.GreaterOrEqual((int)b.floor, (int)a.floor, $"level {i} floor");
                 Assert.LessOrEqual(b.renderDensity, a.renderDensity, $"level {i} render density");
-                Assert.LessOrEqual(b.pixelRatioCap, a.pixelRatioCap, $"level {i} pixel ratio cap");
                 Assert.LessOrEqual(b.lightCap, a.lightCap, $"level {i} light cap");
                 Assert.IsTrue(b.liteEffects || !a.liteEffects, $"level {i} brings back the full effects");
                 // 0 is the project's fixed timestep: once a level slows physics down, the cheaper ones never speed it up.
                 if (a.physicsHz > 0)
                     Assert.That(b.physicsHz, Is.InRange(1, a.physicsHz), $"level {i} physics rate");
-                Assert.IsTrue(b.floor != a.floor || b.renderDensity < a.renderDensity || b.pixelRatioCap < a.pixelRatioCap ||
-                              b.lightCap < a.lightCap || b.liteEffects != a.liteEffects || b.physicsHz != a.physicsHz,
+                Assert.IsTrue(b.floor != a.floor || b.renderDensity < a.renderDensity || b.lightCap < a.lightCap || b.liteEffects != a.liteEffects || b.physicsHz != a.physicsHz,
                     $"level {i} saves nothing");
             }
         }
 
         [Test]
-        public void Ladder_RenderScale_NeverGoesBelowTheAuthorsFloor()
+        public void Ladder_3DDensity_NeverGoesBelowTheAuthorsFloor()
         {
-            Assert.AreEqual(0.75f, config.minRenderScale, 1e-4f, "the author's floor (09.12.2026)");
+            Assert.AreEqual(0.75f, config.minRenderDensity, 1e-4f, "the author's floor (09.12.2026), in 3D pixels per CSS pixel");
             foreach (float loader in new[] { 0f, 0.75f, 1f, 1.5f, 2f, 2.625f, 3f })
             {
                 for (int i = 0; i < config.LevelCount; i++)
-                    Assert.GreaterOrEqual(config.Resolve(i, loader).RenderScale, 0.75f - 1e-4f, $"loader {loader}, level {i}");
+                {
+                    GraphicsLevelState state = config.Resolve(i, loader);
+                    // A canvas below ratio 0.75 already draws the 3D at its full resolution.
+                    float floor = Mathf.Min(0.75f, state.PixelRatio);
+                    Assert.GreaterOrEqual(state.PixelRatio * state.RenderScale, floor - 1e-4f, $"loader {loader}, level {i}");
+                }
             }
+            Assert.AreEqual(0.5f, config.Resolve(config.LevelCount - 1, 1.5f).RenderScale, 1e-4f,
+                "the weak tablet (ratio 1.5) bottoms out at render scale 0.5: the 3D of ratio 1 at scale 0.75");
             // A density below the floor draws at the floor (an edited asset cannot blur the 3D further).
-            config.levels = new[] { new GraphicsLevel(FloorDetail.Grooves, 0.4f, 1f, 4, true) };
+            config.levels = new[] { new GraphicsLevel(FloorDetail.Grooves, 0.4f, 4, true) };
             Assert.AreEqual(0.75f, config.Resolve(0, 1f).RenderScale, 1e-4f);
+            Assert.AreEqual(0.5f, config.Resolve(0, 1.5f).RenderScale, 1e-4f);
         }
 
         [Test]
@@ -364,16 +369,17 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Ladder_PixelRatio_IsOnlyEverLowered()
+        public void Ladder_CanvasKeepsTheLoadersPixelRatio_AtEveryLevel()
         {
             foreach (float loader in new[] { 0.75f, 1f, 1.5f, 2f, 2.625f, 3f })
             {
+                // Only the 3D resolution steps down: the UI keeps the browser's sharpness (author's decision 09.12.2026).
+                float canvas = Mathf.Min(loader, config.maxPixelRatio);
                 for (int i = 0; i < config.LevelCount; i++)
                 {
                     GraphicsLevelState state = config.Resolve(i, loader);
-                    Assert.LessOrEqual(state.PixelRatio, loader + 1e-4f, $"loader {loader}, level {i}");
-                    Assert.LessOrEqual(state.PixelRatio, config.maxPixelRatio + 1e-4f, $"loader {loader}, level {i}");
-                    Assert.That(state.RenderScale, Is.InRange(config.minRenderScale, 1f));
+                    Assert.AreEqual(canvas, state.PixelRatio, 1e-4f, $"loader {loader}, level {i}");
+                    Assert.That(state.RenderScale, Is.InRange(Mathf.Min(1f, config.minRenderDensity / canvas) - 1e-4f, 1f));
                 }
             }
             // Other platforms have no canvas pixel ratio: everything is relative to the native framebuffer.
@@ -414,10 +420,10 @@ namespace ProjectB.Tests.EditMode
             GraphicsLevelState s15 = config.Resolve(next15, 1.5f);
             Assert.AreEqual(1.5f, s15.PixelRatio, 1e-4f);
             Assert.AreEqual(1.25f / 1.5f, s15.RenderScale, 1e-3f);
-            GraphicsLevelState canvas1 = config.Resolve(config.StepDown(next15, 1, 1.5f), 1.5f);
-            Assert.AreEqual(1f, canvas1.PixelRatio, 1e-4f, "then the canvas goes to ratio 1, the 3D back to the full canvas");
-            Assert.AreEqual(1f, canvas1.RenderScale, 1e-4f);
-            Assert.IsTrue(canvas1.HasFewerPixelsThan(s15));
+            GraphicsLevelState density1 = config.Resolve(config.StepDown(next15, 1, 1.5f), 1.5f);
+            Assert.AreEqual(1.5f, density1.PixelRatio, 1e-4f, "the canvas keeps the loader's ratio");
+            Assert.AreEqual(1f / 1.5f, density1.RenderScale, 1e-3f, "then one 3D pixel per CSS pixel");
+            Assert.IsTrue(density1.HasFewerPixelsThan(s15));
 
             // Pixel ratio 2: every density step is visible.
             Assert.AreEqual(lite + 1, config.StepDown(lite, 1, 2f));
@@ -682,7 +688,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(loaded, "Resources/GraphicsQualityConfig.asset");
             AssertLadderOnlyGetsCheaper(loaded.levels);
             Assert.LessOrEqual(loaded.maxPixelRatio, 2f, "the pixel ratio cap only ever lowers the loader's value");
-            Assert.GreaterOrEqual(loaded.minRenderScale, 0.75f, "the author's floor for the 3D resolution");
+            Assert.GreaterOrEqual(loaded.minRenderDensity, 0.75f, "the author's floor for the 3D resolution");
 
             // The asset and the code defaults (runtime fallback, tests) describe the same ladder.
             GraphicsLevel[] defaults = GraphicsQualityConfig.DefaultLevels();
@@ -692,7 +698,7 @@ namespace ProjectB.Tests.EditMode
                 GraphicsLevel a = defaults[i];
                 GraphicsLevel b = loaded.levels[i];
                 Assert.IsTrue(a.floor == b.floor && Mathf.Approximately(a.renderDensity, b.renderDensity) &&
-                              Mathf.Approximately(a.pixelRatioCap, b.pixelRatioCap) && a.lightCap == b.lightCap &&
+                              a.lightCap == b.lightCap &&
                               a.liteEffects == b.liteEffects && a.physicsHz == b.physicsHz, $"level {i} differs from DefaultLevels");
             }
         }

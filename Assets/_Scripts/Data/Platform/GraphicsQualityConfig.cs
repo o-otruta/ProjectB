@@ -18,11 +18,9 @@ namespace ProjectB.Data.Platform
     {
         public FloorDetail floor;
         [Tooltip("3D pixels per CSS pixel. The URP render scale is this over the canvas pixel ratio, clamped to " +
-                 "[minRenderScale, 1]: a density at or above the canvas ratio draws the 3D at the full canvas resolution.")]
+                 "[minRenderDensity / ratio, 1]: a density at or above the canvas ratio draws the 3D at the full canvas " +
+                 "resolution. The canvas itself (and the UI on it) always keeps the loader's pixel ratio.")]
         [Range(0.3f, 3f)] public float renderDensity;
-        [Tooltip("Highest canvas pixel ratio at this level (Web). It lowers the loader's value, never raises it; the UI " +
-                 "is drawn at the canvas ratio, so this is the only switch that also costs text sharpness.")]
-        [Range(0.5f, 3f)] public float pixelRatioCap;
         [Tooltip("Most local lights the shaders loop over (hero, boss, effects, nearest lanterns).")]
         [Range(1, 8)] public int lightCap;
         [Tooltip("Cheaper puddles and ground effects (global keyword PROJECTB_FX_LITE): no local light, glints or second " +
@@ -33,12 +31,10 @@ namespace ProjectB.Data.Platform
                  "the hero's Rigidbody interpolates between them. Enemies and projectiles move in Update and do not care.")]
         [Range(0, 60)] public int physicsHz;
 
-        public GraphicsLevel(FloorDetail floor, float renderDensity, float pixelRatioCap, int lightCap, bool liteEffects,
-            int physicsHz = 0)
+        public GraphicsLevel(FloorDetail floor, float renderDensity, int lightCap, bool liteEffects, int physicsHz = 0)
         {
             this.floor = floor;
             this.renderDensity = renderDensity;
-            this.pixelRatioCap = pixelRatioCap;
             this.lightCap = lightCap;
             this.liteEffects = liteEffects;
             this.physicsHz = physicsHz;
@@ -93,7 +89,9 @@ namespace ProjectB.Data.Platform
     /// shorten the frame is undone. Steps in the first <see cref="startWindowSeconds"/> of a scene (a light opening) set
     /// the start level; later ones (a crowd, a screen of puddles) last until the next scene, so one heavy fight does not
     /// blur the next run. A scene opening with a lot of headroom steps up once.
-    /// The canvas pixel ratio is only ever lowered from the loader's value (<see cref="maxPixelRatio"/> and the level caps).
+    /// Only the 3D resolution changes: the canvas keeps the loader's pixel ratio (above <see cref="maxPixelRatio"/> it is
+    /// lowered once, the same at every level), so UI text stays as sharp as the browser draws it (author's decision
+    /// 09.12.2026: a lower canvas ratio softened every font).
     /// </summary>
     [CreateAssetMenu(fileName = "GraphicsQualityConfig", menuName = "ProjectB/Platform/Graphics Quality Config")]
     public class GraphicsQualityConfig : ScriptableObject
@@ -104,12 +102,14 @@ namespace ProjectB.Data.Platform
                  "draw the same picture on a device (e.g. density steps above its pixel ratio) are skipped there.")]
         public GraphicsLevel[] levels = DefaultLevels();
 
-        [Tooltip("The URP render scale never goes below this at any level (author's floor: the 3D blurs too much below " +
-                 "0.75). Levels whose density would go lower draw at this scale and differ only in their other settings.")]
-        [Range(0.3f, 1f)] public float minRenderScale = 0.75f;
+        [Tooltip("3D pixels per CSS pixel never go below this at any level (author's floor: the 3D blurs too much below " +
+                 "0.75 of a CSS pixel; at pixel ratio 1.5 that is render scale 0.5). Levels whose density would go lower " +
+                 "draw at this density and differ only in their other settings.")]
+        [Range(0.3f, 1f)] public float minRenderDensity = 0.75f;
 
         [Header("Canvas pixel ratio (Web)")]
-        [Tooltip("The loader's devicePixelRatio is lowered to this when higher, never raised (CrazyGames already gives 1 on iOS and low-memory Android).")]
+        [Tooltip("The loader's devicePixelRatio is lowered to this when higher, never raised (CrazyGames already gives 1 on " +
+                 "iOS and low-memory Android). The same at every level: text above ratio 2 looks no sharper on a phone.")]
         [Range(1f, 4f)] public float maxPixelRatio = 2f;
 
         [Header("Calibration")]
@@ -157,7 +157,7 @@ namespace ProjectB.Data.Platform
 
         public GraphicsLevel GetLevel(int index)
         {
-            if (levels == null || levels.Length == 0) return new GraphicsLevel(FloorDetail.Full, 4f, 4f, 8, false);
+            if (levels == null || levels.Length == 0) return new GraphicsLevel(FloorDetail.Full, 4f, 8, false);
             return levels[Mathf.Clamp(index, 0, levels.Length - 1)];
         }
 
@@ -168,13 +168,16 @@ namespace ProjectB.Data.Platform
         public GraphicsLevelState Resolve(int index, float loaderPixelRatio)
         {
             GraphicsLevel level = GetLevel(index);
-            float canvas = loaderPixelRatio > 0f
-                ? Mathf.Min(loaderPixelRatio, Mathf.Min(maxPixelRatio, Mathf.Max(0.5f, level.pixelRatioCap)))
-                : 1f;
-            float scale = Mathf.Clamp(level.renderDensity / canvas, Mathf.Clamp(minRenderScale, 0.1f, 1f), 1f);
+            float canvas = CanvasPixelRatio(loaderPixelRatio);
+            float floorScale = Mathf.Clamp(Mathf.Clamp(minRenderDensity, 0.1f, 1f) / canvas, 0.1f, 1f);
+            float scale = Mathf.Clamp(level.renderDensity / canvas, floorScale, 1f);
             return new GraphicsLevelState(level.floor, canvas, scale, Mathf.Clamp(level.lightCap, 1, 8), level.liteEffects,
                 Mathf.Max(0, level.physicsHz));
         }
+
+        /// <summary>The canvas pixel ratio on this device: the loader's, at most <see cref="maxPixelRatio"/>; 1 off the Web.</summary>
+        public float CanvasPixelRatio(float loaderPixelRatio) =>
+            loaderPixelRatio > 0f ? Mathf.Min(loaderPixelRatio, Mathf.Max(1f, maxPixelRatio)) : 1f;
 
         /// <summary>
         /// The level <paramref name="steps"/> visible steps below <paramref name="from"/> on this device: levels that
@@ -218,21 +221,21 @@ namespace ProjectB.Data.Platform
 
         /// <summary>
         /// Best to cheapest. Puddle effects and the floor get cheaper first (most of the GPU frame in a busy fight on a
-        /// weak GPU, little of the look); then the 3D resolution, then the canvas pixel ratio (it also softens the UI),
-        /// then fewer lights with the 3D down to 0.75 of the canvas (the author's floor). Below the native canvas
-        /// resolution only weak devices remain, running near 30 fps: physics steps 30 times a second there.
+        /// weak GPU, little of the look); then the 3D resolution, then fewer lights with the 3D down to 0.75 of a CSS
+        /// pixel (the author's floor). Below one 3D pixel per CSS pixel only weak devices remain, running near 30 fps:
+        /// physics steps 30 times a second there.
         /// </summary>
         public static GraphicsLevel[] DefaultLevels() => new[]
         {
-            new GraphicsLevel(FloorDetail.Full, 2f, 2f, 8, false),
-            new GraphicsLevel(FloorDetail.Grooves, 2f, 2f, 8, false),
-            new GraphicsLevel(FloorDetail.Grooves, 2f, 2f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 1.5f, 2f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 1.25f, 1.5f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 1f, 1f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 0.85f, 1f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 1f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 1f, 4, true, 30),
+            new GraphicsLevel(FloorDetail.Full, 2f, 8, false),
+            new GraphicsLevel(FloorDetail.Grooves, 2f, 8, false),
+            new GraphicsLevel(FloorDetail.Grooves, 2f, 8, true),
+            new GraphicsLevel(FloorDetail.Grooves, 1.5f, 8, true),
+            new GraphicsLevel(FloorDetail.Grooves, 1.25f, 8, true),
+            new GraphicsLevel(FloorDetail.Grooves, 1f, 8, true),
+            new GraphicsLevel(FloorDetail.Grooves, 0.85f, 6, true, 30),
+            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 6, true, 30),
+            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 4, true, 30),
         };
 
         public static GraphicsQualityConfig CreateRuntimeDefault()

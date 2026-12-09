@@ -29,7 +29,7 @@ namespace ProjectB.UI
             "topup <target> <rMin> <rMax> | clear | grant <id> <level> | god 0|1 | freeze 0|1 | ult | " +
             "dpr <x> | scale <x> | floor full|grooves|norelief|flat | floorlast 0|1 | floorkw <KEYWORD> 0|1 | " +
             "shadows 0|1 | shadowres <n> | " +
-            "shadowdist <m> | decor 0|1 | post 0|1 | hdr 0|1 | outline 0|1 | silhouette 0|1 | lights <n> | " +
+            "shadowdist <m> | decor 0|1 | post 0|1 | post3d 0|1 | hdr 0|1 | outline 0|1 | silhouette 0|1 | lights <n> | " +
             "bloom 0|1 | bloomquarter 0|1 | bloomiter <n> | bloomhq 0|1 | hide 0|1 <shader name> | shaders | " +
             "meshes [shader] [top] | hidemesh 0|1 <name part> | decorstats | statics [0|1|old|new] | pickups 0|1|old | " +
             "hud 0|1 [all] | bot 0|1 | " +
@@ -156,6 +156,10 @@ namespace ProjectB.UI
                 case "shadowdist": g.SetShadowDistance(ProbeFloat(a, 1, 56f)); return "ok";
                 case "decor": g.SetDecor(ProbeBool(a)); return "ok";
                 case "post": g.SetPost(ProbeBool(a)); return "ok";
+                case "post3d":
+                    // Post-processing at the 3D resolution (only while the render scale is below 1).
+                    PostAtSceneResolution.Enabled = ProbeBool(a);
+                    return $"ok, queued in {PostAtSceneResolution.QueuedFrames} frames so far";
                 case "hdr": g.SetHdr(ProbeBool(a)); return "ok";
                 case "outline": g.SetOutline(ProbeBool(a)); return "ok";
                 case "silhouette": g.SetSilhouette(ProbeBool(a)); return "ok";
