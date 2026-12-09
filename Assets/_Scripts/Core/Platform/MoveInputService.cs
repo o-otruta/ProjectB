@@ -6,13 +6,15 @@ using ProjectB.UI;
 namespace ProjectB.Core
 {
     /// <summary>
-    /// Aggregates movement input from WASD / arrow keys / gamepad left stick (<see cref="GameInputService"/>)
-    /// and the on-screen <see cref="VirtualJoystick"/> with radial deadzone and unit-circle clamping (Zero-GC, Sprint 14.3).
+    /// Aggregates movement input from WASD / arrow keys / gamepad left stick (<see cref="GameInputService"/>),
+    /// the on-screen <see cref="VirtualJoystick"/> and mouse-hold movement (<see cref="PointerHoldMoveInput"/>, 21.14)
+    /// with radial deadzone and unit-circle clamping (Zero-GC, Sprint 14.3).
     /// </summary>
     public sealed class MoveInputService
     {
         private readonly GameInputService gameInput;
         private readonly VirtualJoystick virtualJoystick;
+        private readonly PointerHoldMoveInput pointerHold;
         private readonly RunLaunchContext launchContext;
         private readonly float deadzone;
         private Vector2? moveOverride;
@@ -23,10 +25,12 @@ namespace ProjectB.Core
             GameInputService gameInput = null,
             VirtualJoystick virtualJoystick = null,
             InputConfig config = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            PointerHoldMoveInput pointerHold = null)
         {
             this.gameInput = gameInput;
             this.virtualJoystick = virtualJoystick;
+            this.pointerHold = pointerHold;
             this.launchContext = launchContext;
             deadzone = config != null ? Mathf.Clamp(config.moveDeadzone, 0f, 0.5f) : 0.15f;
         }
@@ -37,7 +41,8 @@ namespace ProjectB.Core
                 TryResolve<GameInputService>(resolver),
                 TryResolve<VirtualJoystick>(resolver),
                 TryResolve<InputConfig>(resolver),
-                TryResolve<RunLaunchContext>(resolver))
+                TryResolve<RunLaunchContext>(resolver),
+                TryResolve<PointerHoldMoveInput>(resolver))
         {
         }
 
@@ -67,22 +72,23 @@ namespace ProjectB.Core
 
                 Vector2 actionRaw = gameInput != null ? gameInput.ReadMove() : Vector2.zero;
                 Vector2 joyRaw = virtualJoystick != null ? virtualJoystick.Direction : Vector2.zero;
-                return Aggregate(actionRaw, joyRaw, deadzone);
+                Vector2 pointerRaw = pointerHold != null ? pointerHold.Direction : Vector2.zero;
+                return Aggregate(actionRaw, joyRaw, pointerRaw, deadzone);
             }
         }
 
         public static Vector2 Aggregate(Vector2 actionInput, Vector2 joystickInput, float deadzone)
         {
-            Vector2 actionClean = ApplyDeadzoneAndClamp(actionInput, deadzone);
-            Vector2 joyClean = ClampUnit(joystickInput);
+            return Aggregate(actionInput, joystickInput, Vector2.zero, deadzone);
+        }
 
-            bool hasAction = actionClean.sqrMagnitude > 1e-6f;
-            bool hasJoy = joyClean.sqrMagnitude > 1e-6f;
-
-            if (!hasAction) return joyClean;
-            if (!hasJoy) return actionClean;
-
-            Vector2 combined = actionClean + joyClean;
+        /// <summary>
+        /// Sums the sources (the action input after its deadzone, the joystick and the mouse hold clamped to unit
+        /// length) and clamps the sum to the unit circle: one source passes through unchanged.
+        /// </summary>
+        public static Vector2 Aggregate(Vector2 actionInput, Vector2 joystickInput, Vector2 pointerInput, float deadzone)
+        {
+            Vector2 combined = ApplyDeadzoneAndClamp(actionInput, deadzone) + ClampUnit(joystickInput) + ClampUnit(pointerInput);
             return ClampUnit(combined);
         }
 

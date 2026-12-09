@@ -436,7 +436,7 @@
   "ftue.constellations_hint": "Spend Boss Shards on Constellation stars",
   "ftue.levelup_hint": "Choose an upgrade",
   "ftue.move_hint": "Drag to move — attack is automatic",
-  "ftue.move_hint_keyboard": "WASD or arrows to move — attack is automatic",
+  "ftue.move_hint_keyboard": "Hold the mouse button or WASD to move — attack is automatic",
   "ftue.play_tab_hint": "Ready for the next run?",
   "ftue.shard_hint": "Boss Shard! Spend it on key stars in the Constellation",
   "ftue.ultimate_hint": "Ultimate ready! Tap to unleash",

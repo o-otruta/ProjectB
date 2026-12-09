@@ -99,6 +99,17 @@ namespace ProjectB.UI
             }
         }
 
+        /// <summary>
+        /// True when the screen point is over a filled build slot. Slots stay outside the EventSystem (touch reaches
+        /// the joystick under them), so mouse-hold movement asks here: a click that opens a card must not run the hero.
+        /// </summary>
+        public bool IsPointerOverSlot(Vector2 screenPosition)
+        {
+            return FindSlotAt(screenPosition, activeSlots) != null
+                || FindSlotAt(screenPosition, passiveSlots) != null
+                || FindSlotAt(screenPosition, legacySlots) != null;
+        }
+
         private AbilityHudSlotUI FindSlotAt(Vector2 position, List<AbilityHudSlotUI> slots)
         {
             foreach (var slot in slots)

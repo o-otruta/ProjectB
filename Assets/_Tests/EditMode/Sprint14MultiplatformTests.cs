@@ -536,7 +536,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void VirtualJoystick_HidesOnKeyboardMouse_ShowsOnTouch_AndForcesFloatingInLandscape()
         {
-            var go = Track(new GameObject("Joystick", typeof(RectTransform), typeof(CanvasGroup), typeof(VirtualJoystick)));
+            var go = Track(new GameObject("Joystick", typeof(RectTransform), typeof(CanvasGroup), typeof(InvisibleRaycastTarget), typeof(VirtualJoystick)));
             var bg = new GameObject("Bg", typeof(RectTransform));
             bg.transform.SetParent(go.transform, false);
             var handle = new GameObject("Handle", typeof(RectTransform));
@@ -545,7 +545,6 @@ namespace ProjectB.Tests.EditMode
             var joystick = go.GetComponent<VirtualJoystick>();
             typeof(VirtualJoystick).GetField("background", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(joystick, bg.GetComponent<RectTransform>());
             typeof(VirtualJoystick).GetField("handle", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(joystick, handle.GetComponent<RectTransform>());
-            typeof(VirtualJoystick).GetField("canvasGroup", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(joystick, go.GetComponent<CanvasGroup>());
             typeof(VirtualJoystick).GetField("isFloating", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(joystick, false);
 
             using var inputMode = new InputModeService(InputMode.Touch, listenToInputSystem: false);
@@ -555,27 +554,30 @@ namespace ProjectB.Tests.EditMode
 
             joystick.BindServices(inputMode, layout, inputCfg);
             var cg = go.GetComponent<CanvasGroup>();
+            var zone = go.GetComponent<InvisibleRaycastTarget>();
 
             Assert.IsTrue(joystick.IsVisibleForTouch);
             Assert.IsFalse(joystick.IsFloating, "Portrait with isFloating=false stays fixed");
-            Assert.AreEqual(1f, cg.alpha, 1e-4f);
-            Assert.IsTrue(cg.blocksRaycasts);
+            Assert.IsTrue(zone.raycastTarget);
 
             // Switch to Landscape -> forces floating
             layout.UpdateMetrics(1920, 1080, Full(1920, 1080));
             Assert.IsTrue(joystick.IsFloating, "Landscape touch forces floating joystick");
             Assert.IsFalse(bg.activeSelf, "Floating joystick hides background until touched");
 
-            // Switch to KeyboardMouse -> hidden & blocksRaycasts=false, GO remains active for future touch
+            // Switch to KeyboardMouse -> the zone stops catching raycasts (mouse clicks reach the arena, 21.14),
+            // GO remains active for future touch
             inputMode.RegisterActivity(InputMode.KeyboardMouse, 5.0);
             Assert.IsFalse(joystick.IsVisibleForTouch);
-            Assert.AreEqual(0f, cg.alpha, 1e-4f);
-            Assert.IsFalse(cg.blocksRaycasts);
+            Assert.IsFalse(zone.raycastTarget);
             Assert.IsTrue(go.activeSelf);
 
             // Touch again -> visible
             inputMode.RegisterActivity(InputMode.Touch, 6.0);
             Assert.IsTrue(joystick.IsVisibleForTouch);
+            Assert.IsTrue(zone.raycastTarget);
+
+            // The CanvasGroup belongs to the HUD fade (HudVisibilityController): the joystick never writes to it.
             Assert.AreEqual(1f, cg.alpha, 1e-4f);
             Assert.IsTrue(cg.blocksRaycasts);
         }

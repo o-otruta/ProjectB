@@ -14,5 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Platform.InputConfig
   moveDeadzone: 0.15
   floatingJoystickInLandscape: 1
+  pointerHoldMove: 1
+  pointerMoveDeadZone: 0.015
   buttonHoverScale: 1.04
   cardSelectInputDelay: 0.4

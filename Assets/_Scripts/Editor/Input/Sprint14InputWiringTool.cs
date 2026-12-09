@@ -226,13 +226,11 @@ namespace ProjectB.EditorScripts
                 if (gameOver == null) gameOver = root.GetComponentInChildren<GameOverUI>(true);
             }
 
-            if (joystick != null)
+            if (joystick != null && joystick.GetComponent<CanvasGroup>() == null)
             {
-                CanvasGroup cg = joystick.GetComponent<CanvasGroup>();
-                if (cg == null) cg = joystick.gameObject.AddComponent<CanvasGroup>();
-                var so = new SerializedObject(joystick);
-                so.FindProperty("canvasGroup").objectReferenceValue = cg;
-                so.ApplyModifiedPropertiesWithoutUndo();
+                // The HUD fade (HudVisibilityController) drives this group; the joystick itself toggles only its
+                // raycast target by input mode (21.14).
+                joystick.gameObject.AddComponent<CanvasGroup>();
                 EditorUtility.SetDirty(joystick);
             }
 

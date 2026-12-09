@@ -94,6 +94,8 @@ namespace ProjectB.Core
             }
             else
             {
+                // Mouse-hold movement feeds MoveInputService; the attract bot steers through SetOverride (21.14).
+                builder.RegisterEntryPoint<PointerHoldMoveInput>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();

@@ -16182,7 +16182,7 @@ RectTransform:
   m_Father: {fileID: 2099158789}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 0.5}
+  m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
@@ -16200,7 +16200,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ProjectB.UI.VirtualJoystick
   background: {fileID: 2124456252}
   handle: {fileID: 2083907682}
-  canvasGroup: {fileID: 733281378}
   autoHandleLimit: 1
   handleLimit: 100
   handleRange: 1

@@ -22,6 +22,13 @@ namespace ProjectB.Data.Platform
         [Tooltip("Минимальное отклонение ручки (доля радиуса), ниже которого герой стоит. Защищает от дрожания пальца у центра в режиме полной скорости.")]
         [Range(0f, 0.5f)] public float joystickMinDeflection = 0.12f;
 
+        [Header("Mouse-Hold Movement (21.14)")]
+        [Tooltip("While the left mouse button is held, the hero runs toward the cursor as seen on screen.")]
+        public bool pointerHoldMove = true;
+
+        [Tooltip("Radius around the hero's body centre on screen, as a share of the screen's short side, where the cursor stops the hero instead of steering it. Keep it small: a cursor swept across the hero should only flip the direction.")]
+        [Range(0f, 0.25f)] public float pointerMoveDeadZone = 0.015f;
+
         [Header("UI Hover / Focus")]
         [Range(1f, 1.15f)] public float buttonHoverScale = 1.04f;
 
@@ -41,6 +48,7 @@ namespace ProjectB.Data.Platform
         {
             moveDeadzone = Mathf.Clamp(moveDeadzone, 0f, 0.5f);
             joystickMinDeflection = Mathf.Clamp(joystickMinDeflection, 0f, 0.5f);
+            pointerMoveDeadZone = Mathf.Clamp(pointerMoveDeadZone, 0f, 0.25f);
             buttonHoverScale = Mathf.Clamp(buttonHoverScale, 1f, 1.15f);
             cardSelectInputDelay = Mathf.Clamp(cardSelectInputDelay, 0f, 2f);
         }

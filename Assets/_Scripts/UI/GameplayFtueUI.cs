@@ -583,8 +583,8 @@ namespace ProjectB.UI
             {
                 moveHintText.text = IsKeyboardMode
                     ? (localization != null
-                        ? localization.Get(LocalizationService.KEY_FTUE_MOVE_HINT_KEYBOARD, "WASD or arrows to move — attack is automatic")
-                        : "WASD or arrows to move — attack is automatic")
+                        ? localization.Get(LocalizationService.KEY_FTUE_MOVE_HINT_KEYBOARD, "Hold the mouse button or WASD to move — attack is automatic")
+                        : "Hold the mouse button or WASD to move — attack is automatic")
                     : (localization != null
                         ? localization.Get(LocalizationService.KEY_FTUE_MOVE_HINT, "Drag to move — attack is automatic")
                         : "Drag to move — attack is automatic");

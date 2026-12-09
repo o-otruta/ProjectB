@@ -8,12 +8,18 @@ using ProjectB.Data.Platform;
 
 namespace ProjectB.UI
 {
+    /// <summary>
+    /// Floating touch joystick. Its zone (an <see cref="InvisibleRaycastTarget"/> on this object) covers the whole
+    /// screen under the HUD (21.14); HUD buttons drawn above it take their taps first. Outside Touch mode the zone
+    /// stops catching raycasts, so mouse clicks reach the arena (mouse-hold movement) and the EventSystem does not
+    /// report the pointer as over UI. The CanvasGroup on this object belongs to <see cref="HudVisibilityController"/>
+    /// (modal fade), so the joystick switches only its own raycast target.
+    /// </summary>
     public class VirtualJoystick : MonoBehaviour, IPointerDownHandler, IDragHandler, IPointerUpHandler
     {
         [Header("Components")]
         [SerializeField] private RectTransform background;
         [SerializeField] private RectTransform handle;
-        [SerializeField] private CanvasGroup canvasGroup;
 
         [Header("Limit & Sensitivity Settings")]
         [Tooltip("Автоматически рассчитывать лимит хода ручки из радиуса фона (background.rect.width * 0.5f).")]
@@ -120,7 +126,6 @@ namespace ProjectB.UI
         private void Awake()
         {
             parentCanvas = GetComponentInParent<Canvas>();
-            if (canvasGroup == null) canvasGroup = GetComponent<CanvasGroup>();
             raycastGraphic = GetComponent<Graphic>();
         }
 
@@ -274,16 +279,8 @@ namespace ProjectB.UI
                 ResetJoystick();
             }
 
-            if (canvasGroup != null)
-            {
-                canvasGroup.alpha = visible ? 1f : 0f;
-                canvasGroup.blocksRaycasts = visible;
-                canvasGroup.interactable = visible;
-            }
-            else if (raycastGraphic != null)
-            {
-                raycastGraphic.raycastTarget = visible;
-            }
+            if (raycastGraphic == null) raycastGraphic = GetComponent<Graphic>();
+            if (raycastGraphic != null) raycastGraphic.raycastTarget = visible;
 
             if (background != null)
             {

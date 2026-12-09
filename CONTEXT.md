@@ -23,13 +23,13 @@
 | Архитектура | VContainer 1.19.0 (`RootLifetimeScope` → `MainMenuLifetimeScope` / `GameLifetimeScope`); все балансные и визуальные конфиги — ScriptableObject в `Resources/` (31 ассет), внедряются через DI |
 | Сборки | asmdef: `ProjectB.Data`, `ProjectB.Meta`, `ProjectB.Runtime`, `ProjectB.Editor`, `ProjectB.Tests.EditMode`, `ProjectB.Tests.PlayMode` |
 | UI | uGUI 2.5.0 + TextMeshPro, дизайн-система `UiTheme`, адаптивные компоненты (`LayoutModeService`, `AdaptiveCanvasScaler`, `ResponsiveRect`, `AdaptiveLayoutGroup`) |
-| Управление | Input System 1.19.0: `MoveInputService` объединяет WASD, стрелки, геймпад и виртуальный джойстик; `InputModeService` следит за способом ввода |
+| Управление | Input System 1.19.0: `MoveInputService` складывает WASD, стрелки, геймпад, виртуальный джойстик и бег мышью (`PointerHoldMoveInput`); `InputModeService` следит за способом ввода |
 | Сцены | `Boot` → `MainMenu` → `Gameplay`. Первый забег нового игрока стартует из `Boot` сразу, без меню |
 | Локализация | EN + UK + RU, по 851 ключу: `LocalizationService` (`Resources/Localization/{en,uk,ru}.json`), `LocalizedText`; EN по умолчанию |
 | Звук | 24-голосный микшер без аллокаций (`AudioCatalog`): варианты без повтора, лимиты голосов, приглушение по плотности, кроссфейд музыки |
 | Сохранения | `ISaveStorage` (PlayerPrefs в JSON), `CURRENT_SAVE_VERSION = 3`, чекпоинт забега `runInProgress`. До выхода игры старые сейвы не мигрируем |
 | Реклама | `IAdProvider`: в релизной Web-сборке `NullAdProvider` (кнопки рекламы скрыты), `MockAdProvider` — только в редакторе и dev-сборках. Провайдер SDK CrazyGames — план 14.5.5 |
-| Тесты | Unity Test Framework 1.7.0: 89 файлов EditMode и 10 PlayMode (стресс на 300 врагов, attract mode, BalanceBot) |
+| Тесты | Unity Test Framework 1.7.0: 91 файл EditMode и 10 PlayMode (стресс на 300 врагов, attract mode, BalanceBot) |
 | Разработчик / Bundle ID | Windbag (`com.windbag.starlithorde`) |
 | Ассеты | Blender (`ArtSources/Blender/`) → `.obj` в `Assets/_VoxelModels/`, общие материалы `Base_Mat` + `Glow_Mat` с `enableInstancing: 1` |
 
@@ -91,7 +91,7 @@ LevelUp → 1 из 3 карточек → новая способность / м
 ```
 
 ### 3.1 Управление и жизненный цикл
-- **Движение:** клавиатура (WASD, стрелки), геймпад или плавающий виртуальный джойстик при касании.
+- **Движение:** клавиатура (WASD, стрелки), геймпад, зажатая левая кнопка мыши (герой бежит на курсор, курсор в центре героя останавливает его) или плавающий виртуальный джойстик при касании в любом месте экрана. Нажатие на кнопку HUD или ячейку билда героя не двигает.
 - **Атака и способности — автоматические.** Кнопка ульты (Space на клавиатуре) — активная способность героя с перезарядкой, учитывает CDR.
 - **Пауза:** `P` (основная клавиша в подсказках, в полном экране `Esc` браузер забирает себе) и `Esc`. При скрытии вкладки, потере фокуса и сворачивании в состоянии `Playing` игра сама встаёт на паузу и пишет чекпоинт забега (`SaveData.runInProgress`). Выход в меню из паузы — с подтверждением, монеты и прогресс сохраняются.
 - **Камера:** смещение (0; 20; −12) — около 59° к земле, узкий объектив (FOV × 0,65), упреждение по движению 0,6 м. Подробнее — 7.5.
