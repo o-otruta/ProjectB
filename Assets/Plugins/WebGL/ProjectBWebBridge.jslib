@@ -89,6 +89,16 @@ mergeInto(LibraryManager.library, {
         return window.devicePixelRatio || 1;
     },
 
+    // 1 while the page is not visible. A tab opened in the background never gets the focus, so it never fires blur or
+    // visibilitychange either; the browser still runs it at about one frame a second.
+    ProjectB_IsPageHidden: function() {
+        try {
+            return document.hidden || document.visibilityState === "hidden" ? 1 : 0;
+        } catch (err) {
+            return 0;
+        }
+    },
+
     // 1 when the primary pointer is a finger and there is no fine pointer (mouse, touchpad) at all: a phone, or a
     // tablet without a mouse. Touchscreen laptops have a fine pointer, so they stay on keyboard and mouse.
     ProjectB_IsTouchPrimary: function() {

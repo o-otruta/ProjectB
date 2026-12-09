@@ -18,7 +18,7 @@ namespace ProjectB.Data.Platform
     {
         public FloorDetail floor;
         [Tooltip("3D pixels per CSS pixel. The URP render scale is this over the canvas pixel ratio, clamped to " +
-                 "[0.3, 1]: a density at or above the canvas ratio draws the 3D at the full canvas resolution.")]
+                 "[minRenderScale, 1]: a density at or above the canvas ratio draws the 3D at the full canvas resolution.")]
         [Range(0.3f, 3f)] public float renderDensity;
         [Tooltip("Highest canvas pixel ratio at this level (Web). It lowers the loader's value, never raises it; the UI " +
                  "is drawn at the canvas ratio, so this is the only switch that also costs text sharpness.")]
@@ -28,14 +28,20 @@ namespace ProjectB.Data.Platform
         [Tooltip("Cheaper puddles and ground effects (global keyword PROJECTB_FX_LITE): no local light, glints or second " +
                  "noise layers in puddles, one noise layer in soft ground effects. The main pattern and edges stay.")]
         public bool liteEffects;
+        [Tooltip("Physics steps per second at this level; 0 keeps the project's fixed timestep (50). Only for the weak-device " +
+                 "levels, where frames run near 30 fps: input is read once a frame there, so 30 steps cost no control, and " +
+                 "the hero's Rigidbody interpolates between them. Enemies and projectiles move in Update and do not care.")]
+        [Range(0, 60)] public int physicsHz;
 
-        public GraphicsLevel(FloorDetail floor, float renderDensity, float pixelRatioCap, int lightCap, bool liteEffects)
+        public GraphicsLevel(FloorDetail floor, float renderDensity, float pixelRatioCap, int lightCap, bool liteEffects,
+            int physicsHz = 0)
         {
             this.floor = floor;
             this.renderDensity = renderDensity;
             this.pixelRatioCap = pixelRatioCap;
             this.lightCap = lightCap;
             this.liteEffects = liteEffects;
+            this.physicsHz = physicsHz;
         }
     }
 
@@ -48,26 +54,31 @@ namespace ProjectB.Data.Platform
         public readonly FloorDetail Floor;
         /// <summary>Canvas pixel ratio in use (Web); 1 on other platforms, where it is never changed.</summary>
         public readonly float PixelRatio;
-        /// <summary>Factor on the URP asset's own render scale (0.3..1).</summary>
+        /// <summary>Factor on the URP asset's own render scale (minRenderScale..1).</summary>
         public readonly float RenderScale;
         public readonly int LightCap;
         public readonly bool LiteEffects;
+        /// <summary>Physics steps per second; 0 keeps the project's fixed timestep.</summary>
+        public readonly int PhysicsHz;
 
-        public GraphicsLevelState(FloorDetail floor, float pixelRatio, float renderScale, int lightCap, bool liteEffects)
+        public GraphicsLevelState(FloorDetail floor, float pixelRatio, float renderScale, int lightCap, bool liteEffects,
+            int physicsHz = 0)
         {
             Floor = floor;
             PixelRatio = pixelRatio;
             RenderScale = renderScale;
             LightCap = lightCap;
             LiteEffects = liteEffects;
+            PhysicsHz = physicsHz;
         }
 
         /// <summary>3D pixels relative to a canvas at pixel ratio 1 (what the GPU pays per frame for the scene).</summary>
         public float ScenePixels => PixelRatio * PixelRatio * RenderScale * RenderScale;
 
-        /// <summary>Draws the same picture (within rounding of the ratios).</summary>
+        /// <summary>Same settings: draws the same picture (within rounding of the ratios) at the same physics rate.</summary>
         public bool SameAs(in GraphicsLevelState other) =>
             Floor == other.Floor && LightCap == other.LightCap && LiteEffects == other.LiteEffects &&
+            PhysicsHz == other.PhysicsHz &&
             Mathf.Abs(PixelRatio - other.PixelRatio) < 0.01f && Mathf.Abs(RenderScale - other.RenderScale) < 0.01f;
 
         /// <summary>Draws fewer pixels than <paramref name="other"/>: the canvas or the 3D got smaller.</summary>
@@ -88,11 +99,14 @@ namespace ProjectB.Data.Platform
     public class GraphicsQualityConfig : ScriptableObject
     {
         public const string RESOURCE_PATH = "GraphicsQualityConfig";
-        public const float MinRenderScale = 0.3f;
 
         [Tooltip("Level 0 is the full picture; each next level is cheaper. Ordered from best to cheapest. Levels that " +
                  "draw the same picture on a device (e.g. density steps above its pixel ratio) are skipped there.")]
         public GraphicsLevel[] levels = DefaultLevels();
+
+        [Tooltip("The URP render scale never goes below this at any level (author's floor: the 3D blurs too much below " +
+                 "0.75). Levels whose density would go lower draw at this scale and differ only in their other settings.")]
+        [Range(0.3f, 1f)] public float minRenderScale = 0.75f;
 
         [Header("Canvas pixel ratio (Web)")]
         [Tooltip("The loader's devicePixelRatio is lowered to this when higher, never raised (CrazyGames already gives 1 on iOS and low-memory Android).")]
@@ -123,6 +137,10 @@ namespace ProjectB.Data.Platform
         [Range(1f, 2f)] public float retryAfterSlowdown = 1.2f;
         [Tooltip("Hit-stops and other short freezes keep the window; a longer stop (pause, LevelUp) restarts it.")]
         [Range(0.1f, 5f)] public float pauseResetSeconds = 0.5f;
+        [Tooltip("A longer frame counts as a stop, not as the device's speed: a throttled tab gets a frame every 0.5–6 s " +
+                 "even while the page reports itself visible (seen on a Galaxy S10). The slowest real frames measured are " +
+                 "about 50 ms.")]
+        [Range(100f, 2000f)] public float maxFrameMs = 400f;
         [Tooltip("Gameplay seconds at the start of a scene whose steps become this device's start level (the opening of " +
                  "a run is light); steps after it last until the next scene loads.")]
         [Range(5f, 120f)] public float startWindowSeconds = 30f;
@@ -153,8 +171,9 @@ namespace ProjectB.Data.Platform
             float canvas = loaderPixelRatio > 0f
                 ? Mathf.Min(loaderPixelRatio, Mathf.Min(maxPixelRatio, Mathf.Max(0.5f, level.pixelRatioCap)))
                 : 1f;
-            float scale = Mathf.Clamp(level.renderDensity / canvas, MinRenderScale, 1f);
-            return new GraphicsLevelState(level.floor, canvas, scale, Mathf.Clamp(level.lightCap, 1, 8), level.liteEffects);
+            float scale = Mathf.Clamp(level.renderDensity / canvas, Mathf.Clamp(minRenderScale, 0.1f, 1f), 1f);
+            return new GraphicsLevelState(level.floor, canvas, scale, Mathf.Clamp(level.lightCap, 1, 8), level.liteEffects,
+                Mathf.Max(0, level.physicsHz));
         }
 
         /// <summary>
@@ -200,7 +219,8 @@ namespace ProjectB.Data.Platform
         /// <summary>
         /// Best to cheapest. Puddle effects and the floor get cheaper first (most of the GPU frame in a busy fight on a
         /// weak GPU, little of the look); then the 3D resolution, then the canvas pixel ratio (it also softens the UI),
-        /// then fewer lights with ever lower 3D resolution.
+        /// then fewer lights with the 3D down to 0.75 of the canvas (the author's floor). Below the native canvas
+        /// resolution only weak devices remain, running near 30 fps: physics steps 30 times a second there.
         /// </summary>
         public static GraphicsLevel[] DefaultLevels() => new[]
         {
@@ -210,11 +230,9 @@ namespace ProjectB.Data.Platform
             new GraphicsLevel(FloorDetail.Grooves, 1.5f, 2f, 8, true),
             new GraphicsLevel(FloorDetail.Grooves, 1.25f, 1.5f, 8, true),
             new GraphicsLevel(FloorDetail.Grooves, 1f, 1f, 8, true),
-            new GraphicsLevel(FloorDetail.Grooves, 0.85f, 1f, 6, true),
-            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 1f, 6, true),
-            new GraphicsLevel(FloorDetail.Grooves, 0.67f, 1f, 4, true),
-            new GraphicsLevel(FloorDetail.Grooves, 0.6f, 1f, 4, true),
-            new GraphicsLevel(FloorDetail.Grooves, 0.53f, 1f, 4, true),
+            new GraphicsLevel(FloorDetail.Grooves, 0.85f, 1f, 6, true, 30),
+            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 1f, 6, true, 30),
+            new GraphicsLevel(FloorDetail.Grooves, 0.75f, 1f, 4, true, 30),
         };
 
         public static GraphicsQualityConfig CreateRuntimeDefault()

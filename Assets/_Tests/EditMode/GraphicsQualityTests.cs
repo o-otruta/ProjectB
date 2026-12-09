@@ -272,6 +272,13 @@ namespace ProjectB.Tests.EditMode
             AssertLadderOnlyGetsCheaper(GraphicsQualityConfig.DefaultLevels());
         }
 
+        private static long TimeManagerStepCount()
+        {
+            var settings = new UnityEditor.SerializedObject(
+                UnityEditor.AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TimeManager.asset")[0]);
+            return settings.FindProperty("Fixed Timestep.m_Count").longValue;
+        }
+
         private static void AssertLadderOnlyGetsCheaper(GraphicsLevel[] levels)
         {
             Assert.GreaterOrEqual(levels.Length, 8);
@@ -289,9 +296,71 @@ namespace ProjectB.Tests.EditMode
                 Assert.LessOrEqual(b.pixelRatioCap, a.pixelRatioCap, $"level {i} pixel ratio cap");
                 Assert.LessOrEqual(b.lightCap, a.lightCap, $"level {i} light cap");
                 Assert.IsTrue(b.liteEffects || !a.liteEffects, $"level {i} brings back the full effects");
+                // 0 is the project's fixed timestep: once a level slows physics down, the cheaper ones never speed it up.
+                if (a.physicsHz > 0)
+                    Assert.That(b.physicsHz, Is.InRange(1, a.physicsHz), $"level {i} physics rate");
                 Assert.IsTrue(b.floor != a.floor || b.renderDensity < a.renderDensity || b.pixelRatioCap < a.pixelRatioCap ||
-                              b.lightCap < a.lightCap || b.liteEffects != a.liteEffects, $"level {i} saves nothing");
+                              b.lightCap < a.lightCap || b.liteEffects != a.liteEffects || b.physicsHz != a.physicsHz,
+                    $"level {i} saves nothing");
             }
+        }
+
+        [Test]
+        public void Ladder_RenderScale_NeverGoesBelowTheAuthorsFloor()
+        {
+            Assert.AreEqual(0.75f, config.minRenderScale, 1e-4f, "the author's floor (09.12.2026)");
+            foreach (float loader in new[] { 0f, 0.75f, 1f, 1.5f, 2f, 2.625f, 3f })
+            {
+                for (int i = 0; i < config.LevelCount; i++)
+                    Assert.GreaterOrEqual(config.Resolve(i, loader).RenderScale, 0.75f - 1e-4f, $"loader {loader}, level {i}");
+            }
+            // A density below the floor draws at the floor (an edited asset cannot blur the 3D further).
+            config.levels = new[] { new GraphicsLevel(FloorDetail.Grooves, 0.4f, 1f, 4, true) };
+            Assert.AreEqual(0.75f, config.Resolve(0, 1f).RenderScale, 1e-4f);
+        }
+
+        [Test]
+        public void Ladder_PhysicsSlowsDown_OnlyBelowTheNativeCanvas()
+        {
+            for (int i = 0; i < config.LevelCount; i++)
+            {
+                GraphicsLevel level = config.GetLevel(i);
+                // Levels that still draw the 3D at the canvas resolution or above run on fast enough devices.
+                if (level.renderDensity >= 1f) Assert.AreEqual(0, level.physicsHz, $"level {i}");
+                else Assert.AreEqual(30, level.physicsHz, $"level {i}");
+            }
+            Assert.AreEqual(30, config.Resolve(config.LevelCount - 1, 1.5f).PhysicsHz);
+            Assert.IsFalse(config.Resolve(6, 1f).SameAs(new GraphicsLevelState(FloorDetail.Grooves, 1f, 0.85f, 6, true)),
+                "the physics rate is part of a level's settings");
+        }
+
+        [Test]
+        public void Service_PhysicsRate_FollowsTheLevel_AndDisposeRestoresIt()
+        {
+            float projectStep = Time.fixedDeltaTime;
+            long projectCount = TimeManagerStepCount();
+            var service = new GraphicsQualityService(config);
+            try
+            {
+                service.SetLevel(2, persist: false);
+                Assert.AreEqual(projectStep, Time.fixedDeltaTime, 1e-6f, "levels without a rate keep the project's timestep");
+                service.SetLevel(service.LevelCount - 1, persist: false);
+                Assert.AreEqual(1f / 30f, Time.fixedDeltaTime, 1e-6f);
+                Assert.AreEqual(30f, GraphicsQualityService.PhysicsRate, 1e-3f);
+                service.SetLevel(0, persist: false);
+                Assert.AreEqual(projectStep, Time.fixedDeltaTime, 1e-6f, "a better level brings the project's timestep back");
+                service.SetLevel(service.LevelCount - 1, persist: false);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+            Assert.AreEqual(projectStep, Time.fixedDeltaTime, 1e-6f, "Dispose restores the TimeManager setting");
+            Assert.AreEqual(projectCount, TimeManagerStepCount(), "the stored fraction is exactly the one before (the Editor saves it)");
+            // Writing the read float back would shift the stored fraction by one count each time (and the Editor saves it).
+            Assert.AreEqual(1f / 50f, GraphicsQualityService.WholeRateStep(2822398f / 141120000f));
+            Assert.AreEqual(1f / 50f, GraphicsQualityService.WholeRateStep(2822399f / 141120000f));
+            Assert.AreEqual(0.0173f, GraphicsQualityService.WholeRateStep(0.0173f), "an odd step stays as it is");
         }
 
         [Test]
@@ -304,7 +373,7 @@ namespace ProjectB.Tests.EditMode
                     GraphicsLevelState state = config.Resolve(i, loader);
                     Assert.LessOrEqual(state.PixelRatio, loader + 1e-4f, $"loader {loader}, level {i}");
                     Assert.LessOrEqual(state.PixelRatio, config.maxPixelRatio + 1e-4f, $"loader {loader}, level {i}");
-                    Assert.That(state.RenderScale, Is.InRange(GraphicsQualityConfig.MinRenderScale, 1f));
+                    Assert.That(state.RenderScale, Is.InRange(config.minRenderScale, 1f));
                 }
             }
             // Other platforms have no canvas pixel ratio: everything is relative to the native framebuffer.
@@ -395,6 +464,35 @@ namespace ProjectB.Tests.EditMode
             finally
             {
                 paused.Dispose();
+            }
+        }
+
+        [Test]
+        public void Service_HiddenOrThrottledPage_DoesNotStepDown()
+        {
+            // A background tab gets a frame every 0.5–6 s; on a Galaxy S10 the ladder went 0 → 4 → 8 that way, and the
+            // hidden tab still reported itself visible and focused (a debugger was attached), so long frames count as a stop.
+            float max = config.maxFrameMs;
+            Assert.IsFalse(GraphicsQualityService.CountsForCalibration(1f, true, pageHidden: true, 33f, max));
+            Assert.IsFalse(GraphicsQualityService.CountsForCalibration(1f, focused: false, false, 33f, max));
+            Assert.IsFalse(GraphicsQualityService.CountsForCalibration(0f, true, false, 33f, max));
+            Assert.IsFalse(GraphicsQualityService.CountsForCalibration(1f, true, false, 1010f, max), "throttled frame");
+            Assert.IsTrue(GraphicsQualityService.CountsForCalibration(1f, true, false, 33f, max));
+            Assert.IsTrue(GraphicsQualityService.CountsForCalibration(1f, true, false, 120f, max), "a slow real frame counts");
+
+            config.windowSeconds = 1f;
+            config.minFrames = 5;
+            config.settleSeconds = 0f;
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                for (int i = 0; i < 30; i++)
+                    service.HandleFrame(1010f, 30f, GraphicsQualityService.CountsForCalibration(1f, true, false, 1010f, max));
+                Assert.AreEqual(0, service.Level, "throttled background-tab frames must not move the ladder");
+            }
+            finally
+            {
+                service.Dispose();
             }
         }
 
@@ -584,6 +682,19 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(loaded, "Resources/GraphicsQualityConfig.asset");
             AssertLadderOnlyGetsCheaper(loaded.levels);
             Assert.LessOrEqual(loaded.maxPixelRatio, 2f, "the pixel ratio cap only ever lowers the loader's value");
+            Assert.GreaterOrEqual(loaded.minRenderScale, 0.75f, "the author's floor for the 3D resolution");
+
+            // The asset and the code defaults (runtime fallback, tests) describe the same ladder.
+            GraphicsLevel[] defaults = GraphicsQualityConfig.DefaultLevels();
+            Assert.AreEqual(defaults.Length, loaded.levels.Length, "level count");
+            for (int i = 0; i < defaults.Length; i++)
+            {
+                GraphicsLevel a = defaults[i];
+                GraphicsLevel b = loaded.levels[i];
+                Assert.IsTrue(a.floor == b.floor && Mathf.Approximately(a.renderDensity, b.renderDensity) &&
+                              Mathf.Approximately(a.pixelRatioCap, b.pixelRatioCap) && a.lightCap == b.lightCap &&
+                              a.liteEffects == b.liteEffects && a.physicsHz == b.physicsHz, $"level {i} differs from DefaultLevels");
+            }
         }
 
         [Test]

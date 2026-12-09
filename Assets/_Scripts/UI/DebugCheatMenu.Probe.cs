@@ -425,12 +425,14 @@ namespace ProjectB.UI
             }
             GraphicsLevelState s = q.CurrentState;
             return string.Format(CultureInfo.InvariantCulture,
-                "level {0}/{1} ({2}, dpr {3:0.##} of loader {4:0.##}, scale {5:0.##}, lights {6}, lite fx {7}), auto {8}, " +
+                "level {0}/{1} ({2}, dpr {3:0.##} of loader {4:0.##}, scale {5:0.##}, lights {6}, lite fx {7}, " +
+                "physics {18:0} Hz), auto {8}, " +
                 "last {9} (frames {10:0.0} ms, CPU {11:0.0} ms, refresh {12:0.0} ms), hold {13} at {14:0.0} ms, " +
                 "start level {15}, scene {16:0} s, run {17}",
                 q.Level, q.LevelCount - 1, s.Floor, s.PixelRatio, q.LoaderPixelRatio, s.RenderScale, s.LightCap,
                 s.LiteEffects ? 1 : 0, q.AutoCalibrate, q.LastVerdict, q.LastFrameMs, q.LastCpuMs,
-                q.RefreshMs, q.HoldLevel, q.HoldMs, q.StartLevel, q.SceneSeconds, q.InRun ? 1 : 0);
+                q.RefreshMs, q.HoldLevel, q.HoldMs, q.StartLevel, q.SceneSeconds, q.InRun ? 1 : 0,
+                GraphicsQualityService.PhysicsRate);
         }
 
         private void StopProbeCpu()

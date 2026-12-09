@@ -18,56 +18,56 @@ MonoBehaviour:
     pixelRatioCap: 2
     lightCap: 8
     liteEffects: 0
+    physicsHz: 0
   - floor: 1
     renderDensity: 2
     pixelRatioCap: 2
     lightCap: 8
     liteEffects: 0
+    physicsHz: 0
   - floor: 1
     renderDensity: 2
     pixelRatioCap: 2
     lightCap: 8
     liteEffects: 1
+    physicsHz: 0
   - floor: 1
     renderDensity: 1.5
     pixelRatioCap: 2
     lightCap: 8
     liteEffects: 1
+    physicsHz: 0
   - floor: 1
     renderDensity: 1.25
     pixelRatioCap: 1.5
     lightCap: 8
     liteEffects: 1
+    physicsHz: 0
   - floor: 1
     renderDensity: 1
     pixelRatioCap: 1
     lightCap: 8
     liteEffects: 1
+    physicsHz: 0
   - floor: 1
     renderDensity: 0.85
     pixelRatioCap: 1
     lightCap: 6
     liteEffects: 1
+    physicsHz: 30
   - floor: 1
     renderDensity: 0.75
     pixelRatioCap: 1
     lightCap: 6
     liteEffects: 1
+    physicsHz: 30
   - floor: 1
-    renderDensity: 0.67
+    renderDensity: 0.75
     pixelRatioCap: 1
     lightCap: 4
     liteEffects: 1
-  - floor: 1
-    renderDensity: 0.6
-    pixelRatioCap: 1
-    lightCap: 4
-    liteEffects: 1
-  - floor: 1
-    renderDensity: 0.53
-    pixelRatioCap: 1
-    lightCap: 4
-    liteEffects: 1
+    physicsHz: 30
+  minRenderScale: 0.75
   maxPixelRatio: 2
   targetFps: 30
   slowFactor: 1.05
@@ -79,6 +79,7 @@ MonoBehaviour:
   minStepGain: 0.07
   retryAfterSlowdown: 1.2
   pauseResetSeconds: 0.5
+  maxFrameMs: 400
   startWindowSeconds: 30
   upHeadroom: 0.6
   sceneChangeCpu: 0.25

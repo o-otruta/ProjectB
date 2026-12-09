@@ -32,6 +32,9 @@ namespace ProjectB.Meta
 
         [DllImport("__Internal")]
         private static extern int ProjectB_IsTouchPrimary();
+
+        [DllImport("__Internal")]
+        private static extern int ProjectB_IsPageHidden();
 #endif
 #if UNITY_WEBGL && !UNITY_EDITOR && DEVELOPMENT_BUILD
         [DllImport("__Internal")]
@@ -103,6 +106,19 @@ namespace ProjectB.Meta
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             return ProjectB_IsTouchPrimary() != 0;
+#else
+            return false;
+#endif
+        }
+
+        /// <summary>
+        /// True while the page is not visible (document.hidden). A tab opened in the background never sends blur or
+        /// visibilitychange, yet the browser keeps running it at about one frame a second. False outside WebGL.
+        /// </summary>
+        public static bool IsPageHidden()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            return ProjectB_IsPageHidden() != 0;
 #else
             return false;
 #endif

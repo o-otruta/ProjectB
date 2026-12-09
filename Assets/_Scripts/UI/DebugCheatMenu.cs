@@ -123,6 +123,7 @@ namespace ProjectB.UI
         private readonly ProjectB.Visuals.GraphicsDebugToggles graphicsToggles = new ProjectB.Visuals.GraphicsDebugToggles();
         private GameObject graphicsPanel;
         private TextMeshProUGUI graphicsStatusLabel;
+        private TextMeshProUGUI graphicsLadderLabel;
         private readonly List<(TextMeshProUGUI label, Func<string> text)> graphicsButtonLabels = new List<(TextMeshProUGUI, Func<string>)>();
         private int fpsFrames;
         private float fpsWindowStart;
@@ -837,8 +838,8 @@ namespace ProjectB.UI
             panelRt.anchorMin = new Vector2(0.5f, 0.5f);
             panelRt.anchorMax = new Vector2(0.5f, 0.5f);
             panelRt.pivot = new Vector2(0.5f, 0.5f);
-            panelRt.anchoredPosition = new Vector2(0f, 50f);
-            panelRt.sizeDelta = new Vector2(760f, 760f);
+            panelRt.anchoredPosition = Vector2.zero;
+            panelRt.sizeDelta = new Vector2(760f, 1010f);
             graphicsPanel.GetComponent<Image>().color = new Color(0.05f, 0.06f, 0.09f, 0.93f);
 
             var vlg = graphicsPanel.GetComponent<VerticalLayoutGroup>();
@@ -865,12 +866,24 @@ namespace ProjectB.UI
             graphicsStatusLabel.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, 72f);
 
             graphicsButtonLabels.Clear();
+
+            // Quality ladder: the level, its settings and the last decision; a level set here stops calibration until
+            // "Auto" is on again (the switches below that the ladder also sets stop it too).
+            graphicsLadderLabel = CreateLabel(graphicsPanel.transform, "", 22, new Color(0.75f, 1f, 0.7f, 1f), TextAlignmentOptions.Center);
+            graphicsLadderLabel.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, 96f);
+            var ladderRow1 = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddGraphicsButton(ladderRow1.transform, () => "Level: better (-)", () => StepGraphicsLevel(-1));
+            AddGraphicsButton(ladderRow1.transform, () => "Level: cheaper (+)", () => StepGraphicsLevel(1));
+            var ladderRow2 = CreateRow(graphicsPanel.transform, 72f, 14f);
+            AddGraphicsButton(ladderRow2.transform, GraphicsAutoLabel, ToggleGraphicsAuto);
+            AddGraphicsButton(ladderRow2.transform, GraphicsStartLabel, SaveGraphicsStartLevel);
+
             var t = graphicsToggles;
             var row1 = CreateRow(graphicsPanel.transform, 72f, 14f);
-            AddGraphicsButton(row1.transform, () => t.PixelRatioLabel, t.CyclePixelRatio);
-            AddGraphicsButton(row1.transform, () => t.RenderScaleLabel, t.CycleRenderScale);
+            AddGraphicsButton(row1.transform, () => t.PixelRatioLabel, () => { StopGraphicsCalibration(); t.CyclePixelRatio(); });
+            AddGraphicsButton(row1.transform, () => t.RenderScaleLabel, () => { StopGraphicsCalibration(); t.CycleRenderScale(); });
             var row2 = CreateRow(graphicsPanel.transform, 72f, 14f);
-            AddGraphicsButton(row2.transform, () => t.FloorModeLabel, t.CycleFloorMode);
+            AddGraphicsButton(row2.transform, () => t.FloorModeLabel, () => { StopGraphicsCalibration(); t.CycleFloorMode(); });
             AddGraphicsButton(row2.transform, () => t.FloorQueueLabel, t.ToggleFloorQueue);
             var row3 = CreateRow(graphicsPanel.transform, 72f, 14f);
             AddGraphicsButton(row3.transform, () => t.ShadowsLabel, t.ToggleShadows);
@@ -911,11 +924,61 @@ namespace ProjectB.UI
                 int mobs = waveManager != null ? waveManager.EnemiesAlive : 0;
                 graphicsStatusLabel.text = $"{fpsValue:0} fps | Mobs:{mobs}\n{graphicsToggles.StatusLine}";
             }
+            if (graphicsLadderLabel != null) graphicsLadderLabel.text = GraphicsLadderText();
             for (int i = 0; i < graphicsButtonLabels.Count; i++)
             {
                 var entry = graphicsButtonLabels[i];
                 if (entry.label != null) entry.label.text = entry.text();
             }
+        }
+
+        private static string GraphicsLadderText()
+        {
+            var q = ProjectB.Visuals.GraphicsQualityService.Current;
+            if (q == null) return "Ladder: no service";
+            ProjectB.Data.Platform.GraphicsLevelState s = q.CurrentState;
+            string dpr = q.LoaderPixelRatio > 0f ? $"dpr {s.PixelRatio:0.##} of {q.LoaderPixelRatio:0.##}" : "dpr native";
+            return $"Ladder level {q.Level}/{q.LevelCount - 1} ({(q.AutoCalibrate ? "auto" : "manual")}), start level {q.StartLevel}\n" +
+                   $"scale {s.RenderScale:0.##} | {dpr} | lights {s.LightCap} | {s.Floor}{(s.LiteEffects ? "+lite" : "")} | " +
+                   $"phys {ProjectB.Visuals.GraphicsQualityService.PhysicsRate:0} Hz\n" +
+                   $"last: {q.LastVerdict}, frame {q.LastFrameMs:0.0} ms, CPU {q.LastCpuMs:0.0} ms";
+        }
+
+        /// <summary>One visible step on this device (levels that look the same here are skipped); calibration goes off.</summary>
+        private static void StepGraphicsLevel(int direction)
+        {
+            var q = ProjectB.Visuals.GraphicsQualityService.Current;
+            if (q == null) return;
+            q.AutoCalibrate = false;
+            int level = direction < 0
+                ? q.Config.StepUp(q.Level, q.LoaderPixelRatio)
+                : q.Config.StepDown(q.Level, 1, q.LoaderPixelRatio);
+            q.SetLevel(level, persist: false);
+        }
+
+        private static string GraphicsAutoLabel()
+        {
+            var q = ProjectB.Visuals.GraphicsQualityService.Current;
+            return q == null ? "Auto: -" : q.AutoCalibrate ? "Auto: ON" : "Auto: OFF";
+        }
+
+        private static void ToggleGraphicsAuto()
+        {
+            var q = ProjectB.Visuals.GraphicsQualityService.Current;
+            if (q != null) q.AutoCalibrate = !q.AutoCalibrate;
+        }
+
+        private static string GraphicsStartLabel()
+        {
+            var q = ProjectB.Visuals.GraphicsQualityService.Current;
+            return q == null ? "Save as start: -" : $"Save as start (now {q.StartLevel})";
+        }
+
+        /// <summary>The current level becomes this device's start level (saved, used by every next scene).</summary>
+        private static void SaveGraphicsStartLevel()
+        {
+            var q = ProjectB.Visuals.GraphicsQualityService.Current;
+            if (q != null) q.SetLevel(q.Level, persist: true);
         }
 
         /// <summary>Cycles the landscape FOV override: config → 50° → 44° → 40° (Sprint 19, D2).</summary>

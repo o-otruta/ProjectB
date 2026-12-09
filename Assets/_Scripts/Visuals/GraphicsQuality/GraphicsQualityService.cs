@@ -15,7 +15,8 @@ namespace ProjectB.Visuals
     /// Adaptive graphics quality (root singleton). Applies a level of <see cref="GraphicsQualityConfig"/> as it lands on
     /// this device (<see cref="GraphicsLevelState"/>): the floor shader path (a runtime copy of the floor material
     /// switches keywords, so the asset never changes), the canvas pixel ratio on Web (only ever lowered from the
-    /// loader's), the URP render scale of the 3D camera, the local light cap and the cheap-effects shader keyword.
+    /// loader's), the URP render scale of the 3D camera, the local light cap, the cheap-effects shader keyword and the
+    /// physics rate (the fixed timestep; the project's own value at the levels that do not set one).
     /// During gameplay it watches frame times and steps down while frames are slower than the target and wait
     /// for the GPU; a step that draws fewer pixels without shortening the frame is undone and the ladder holds there.
     /// Every scene starts at the device's start level. Steps in the first seconds of a run (a light opening) move the
@@ -44,6 +45,10 @@ namespace ProjectB.Visuals
         private Material floorCopy;
         private UniversalRenderPipelineAsset scaledAsset;
         private float assetBaseScale = 1f;
+        // The project's fixed timestep, kept from the first change: in the Editor Time.fixedDeltaTime is the TimeManager
+        // setting, so Dispose writes it back.
+        private bool fixedStepOwned;
+        private float baseFixedDeltaTime;
         private bool started;
         private bool autoCalibrate;
         private bool atBottom;
@@ -122,7 +127,10 @@ namespace ProjectB.Visuals
 
         public void Start()
         {
-            if (started) return;
+            // VContainer runs the entry points of a container built in edit mode (EditMode DI tests) on the next player
+            // loop tick, which a player build also runs: outside Play Mode the service leaves the URP asset, Time and
+            // the scene alone (DontDestroyOnLoad would throw there anyway).
+            if (started || !Application.isPlaying) return;
             started = true;
             Current = this;
 
@@ -215,6 +223,8 @@ namespace ProjectB.Visuals
             // URP assets are shared project assets: in the Editor a changed render scale would outlive Play Mode.
             if (scaledAsset != null) scaledAsset.renderScale = assetBaseScale;
             scaledAsset = null;
+            if (fixedStepOwned) Time.fixedDeltaTime = WholeRateStep(baseFixedDeltaTime);
+            fixedStepOwned = false;
             LocalLightService.LightCap = LocalLightService.MaxLights;
             // Global keywords outlive Play Mode in the Editor too.
             Shader.DisableKeyword(LiteEffectsKeyword);
@@ -260,7 +270,19 @@ namespace ProjectB.Visuals
         }
 
         private void OnFrameMeasured(float intervalMs, float cpuMs) =>
-            HandleFrame(intervalMs, cpuMs, Time.timeScale > 0.05f && Application.isFocused);
+            HandleFrame(intervalMs, cpuMs, CountsForCalibration(Time.timeScale, Application.isFocused,
+                WebBrowserBridge.IsPageHidden(), intervalMs, config.maxFrameMs));
+
+        /// <summary>
+        /// Whether a frame says anything about the device: game time flows, the page has focus and is visible, and the
+        /// frame is not a throttled one. A background tab gets a frame every 0.5–6 s; counted, those frames walked the
+        /// ladder to the bottom (and in a run would have saved it as the start level). The visibility flags alone are not
+        /// enough: a tab opened in the background never sends blur or visibilitychange, and on a Galaxy S10 a hidden tab
+        /// under a debugger still reported itself visible and focused.
+        /// </summary>
+        public static bool CountsForCalibration(float timeScale, bool focused, bool pageHidden, float intervalMs,
+                                                float maxFrameMs) =>
+            timeScale > 0.05f && focused && !pageHidden && intervalMs <= maxFrameMs;
 
         /// <summary>
         /// One measured frame (the sampler calls this every frame; tests call it directly). <paramref name="running"/>:
@@ -372,7 +394,34 @@ namespace ProjectB.Visuals
             LocalLightService.LightCap = Mathf.Min(LocalLightService.MaxLights, Mathf.Max(1, state.LightCap));
             if (state.LiteEffects) Shader.EnableKeyword(LiteEffectsKeyword);
             else Shader.DisableKeyword(LiteEffectsKeyword);
+            ApplyPhysicsRate(state.PhysicsHz);
         }
+
+        private void ApplyPhysicsRate(int hz)
+        {
+            if (!fixedStepOwned)
+            {
+                if (hz <= 0) return;
+                baseFixedDeltaTime = Time.fixedDeltaTime;
+                fixedStepOwned = true;
+            }
+            Time.fixedDeltaTime = hz > 0 ? 1f / hz : WholeRateStep(baseFixedDeltaTime);
+        }
+
+        /// <summary>
+        /// The timestep to write back: 1/50 rather than the float read from Time.fixedDeltaTime. Unity keeps the step as a
+        /// fraction, and writing the read value back lands one count lower (0.019999993 → 0.019999986); in the Editor that
+        /// change is saved into ProjectSettings/TimeManager.asset and every restore would shift it again.
+        /// </summary>
+        public static float WholeRateStep(float step)
+        {
+            if (step <= 0f) return step;
+            float hz = Mathf.Round(1f / step);
+            return hz > 0f && Mathf.Abs(1f / hz - step) < 1e-6f ? 1f / hz : step;
+        }
+
+        /// <summary>Physics steps per second now (the fixed timestep as a rate).</summary>
+        public static float PhysicsRate => Time.fixedDeltaTime > 0f ? 1f / Time.fixedDeltaTime : 0f;
 
         private void ApplyFloor()
         {
