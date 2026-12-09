@@ -164,6 +164,7 @@ Shader "ProjectB/ArenaGround"
             half mossFront;
             half mossShadow;
             half capLod;
+            half grooveMoss; // _GROUND_GROOVES only: worked out with the groove
         };
 
         half2 SampleCellMask(float2 cellCenter)
@@ -237,13 +238,29 @@ Shader "ProjectB/ArenaGround"
             return data;
         }
 
-        // Bit sub.x of mask row sub.y (rows are bytes stored as unorm8).
-        bool MossBit(float4 lo, float4 hi, float2 sub)
+        // Row y of the 8x8 cap mask as an integer byte (bit x = sub-voxel x). Rows -1 and 8 match no channel and read 0.
+        uint MossMaskRow(float4 lo, float4 hi, float y)
         {
-            float4 rows = sub.y < 4.0 ? lo : hi;
-            float r = sub.y < 4.0 ? sub.y : sub.y - 4.0;
-            float rowByte = floor(dot(rows, float4(r == 0.0, r == 1.0, r == 2.0, r == 3.0)) * 255.0 + 0.5);
-            return frac(floor(rowByte * exp2(-sub.x)) * 0.5) > 0.25;
+            float4 rows = y < 4.0 ? lo : hi;
+            float r = y < 4.0 ? y : y - 4.0;
+            return (uint)(dot(rows, float4(r == 0.0, r == 1.0, r == 2.0, r == 3.0)) * 255.0 + 0.5);
+        }
+
+        // How mossy a groove is: lawns, prop bases and a slow noise fill it, paths stay bare.
+        half GrooveMossAmount(float2 xz, float2 cell, half grassCoverage, half nearProp, half mossAmount, half path)
+        {
+            half lawnProx = smoothstep(0.0h, max(0.01h, _LawnEdgeStart), grassCoverage);
+            half mossField = (half)(ValueNoise(xz * 0.22 + 61.3) * 0.65 + Hash12(cell + 88.1) * 0.35);
+            return saturate((mossField - 0.42h) * 2.1h + lawnProx * 0.70h + nearProp * 0.75h + mossAmount * 0.95h)
+                * _GrooveMoss * (1.0h - path);
+        }
+
+        // Grooves darken under stone tops; mossy ones turn moss green.
+        half3 GrooveColour(half3 col, half groove, half grooveMoss, half3 patchCol, half3 mossCol)
+        {
+            half3 darkGroove = lerp(col, patchCol, 0.25h) * _GrooveShade;
+            half3 mossyGroove = lerp(mossCol * 0.46h, mossCol * 0.74h, 1.0h - groove * 0.55h);
+            return lerp(col, lerp(darkGroove, mossyGroove, grooveMoss), groove);
         }
 
         void EvaluateCellStone(CellData data, float relief, float maxSlope,
@@ -299,6 +316,20 @@ Shader "ProjectB/ArenaGround"
             float2 axis = float2(useX, 1.0 - useX);
             outward = (len > 1e-5 ? corner / max(len, 1e-5) : axis) * sign(localPos);
             return len + min(max(q.x, q.y), 0.0) - radius;
+        }
+
+        // Groove shade of a stone wall: wall = depth below the stone top / half the groove depth (0 at the top edge).
+        half GrooveFromWall(half wall, float cellBottom)
+        {
+            half scaledWall = wall > 0.0h
+                ? saturate(wall * (half)((_GrooveDepth * 0.5) / max(0.015, min(cellBottom, _GrooveDepth * 0.5))))
+                : 0.0h;
+            return scaledWall > 0.0h ? lerp(0.4h, 1.0h, scaledWall) : 0.0h;
+        }
+
+        half GrooveFromWallDepth(float depth, float cellBottom)
+        {
+            return GrooveFromWall((half)saturate(depth / max(0.001, _GrooveDepth * 0.5)), cellBottom);
         }
 
         #if defined(_GROUND_RELIEF)
@@ -399,10 +430,7 @@ Shader "ProjectB/ArenaGround"
                     surface.mossAmount = mossAmount;
                     surface.isCushion = isCushion ? 1.0h : 0.0h;
                     surface.tileUV = firstGrid + travel * hit - cellOrigin;
-                    half scaledWall = wall > 0.0h
-                        ? saturate(wall * (half)((_GrooveDepth * 0.5) / max(0.015, min(cellBottom, _GrooveDepth * 0.5))))
-                        : 0.0h;
-                    surface.groove = scaledWall > 0.0h ? lerp(0.4h, 1.0h, scaledWall) : 0.0h;
+                    surface.groove = GrooveFromWall(wall, cellBottom);
                     topSlope = slope;
                     halfSize = stoneSize;
                     radius = stoneRadius;
@@ -500,6 +528,37 @@ Shader "ProjectB/ArenaGround"
             float2 f = surface.tileUV;
             float2 outward;
             float edge = -StoneEdge(f - 0.5, halfSize, radius, outward);
+
+            #if defined(_GROUND_GROOVES)
+            // Grooves without parallax (weak GPUs): outside the stone outline, the groove side facing the camera shows
+            // the wall of the stone behind it along the view (this cell's stone, or the next one past the groove), the
+            // rest is the groove bottom. Same groove colours and wall normals as the traced relief, for one edge test.
+            if (surface.relief >= 0.01h && _GrooveWidth >= 0.001 && edge < 0.0)
+            {
+                float3 toView = GetWorldSpaceViewDir(positionWS);
+                float2 viewH = -toView.xz * rsqrt(max(dot(toView.xz, toView.xz), 1e-6));
+                float travelPerDepth = length(toView.xz) / max(toView.y, 0.01);
+                float facing = dot(outward, viewH);
+                float gap = -edge;
+                float behind = facing < 0.0 ? gap : max(0.0, (0.5 - halfSize) * 2.0 - gap);
+                float depth = behind * tile / max(1e-3, abs(facing) * travelPerDepth);
+                surface.groove = 1.0h;
+                surface.normalWS = half3(0.0h, 1.0h, 0.0h);
+                if (depth < cellBottom)
+                {
+                    half2 wallNormal = (half2)(facing < 0.0 ? outward : -outward);
+                    surface.groove = GrooveFromWallDepth(depth, cellBottom);
+                    surface.normalWS = normalize(half3(wallNormal.x, 0.15h, wallNormal.y));
+                }
+                surface.positionWS.y -= min(depth, cellBottom);
+                // Worked out here, while the groove is known, and only applied in GroundAlbedo: worked out there, it
+                // kept enough values alive to cost the Adreno 610 a third of the floor's time.
+                surface.grooveMoss = GrooveMossAmount(positionWS.xz, surface.cell, surface.grassCoverage,
+                    saturate((1.0h - surface.occCell) * 3.0h), surface.mossAmount, surface.path);
+                return;
+            }
+            #endif
+
             if (surface.groove > 0.0h)
             {
                 surface.normalWS = normalize(half3(outward.x, 0.15h, outward.y));
@@ -511,15 +570,24 @@ Shader "ProjectB/ArenaGround"
 
             float2 sub = clamp(floor(f * 8.0), 0.0, 7.0);
             bool hitCushion = surface.isCushion > 0.5h;
-            float4 mossLo = 0.0;
-            float4 mossHi = 0.0;
             bool inCap = false;
+            // The cap bit and its four neighbours come out of the mask right after the fetch, so the two texels die at
+            // once instead of staying alive (8 values) through the bevel code below.
+            bool bitR = false, bitL = false, bitU = false, bitD = false;
             if (surface.mossAmount > 0.04h)
             {
                 int2 mossTexel = CellTexel(surface.cell);
-                mossLo = LOAD_TEXTURE2D(_GroundMossLo, mossTexel);
-                mossHi = LOAD_TEXTURE2D(_GroundMossHi, mossTexel);
-                inCap = hitCushion || MossBit(mossLo, mossHi, sub);
+                float4 mossLo = LOAD_TEXTURE2D(_GroundMossLo, mossTexel);
+                float4 mossHi = LOAD_TEXTURE2D(_GroundMossHi, mossTexel);
+                uint sx = (uint)sub.x;
+                uint rowC = MossMaskRow(mossLo, mossHi, sub.y);
+                uint rowU = MossMaskRow(mossLo, mossHi, sub.y + 1.0);
+                uint rowD = MossMaskRow(mossLo, mossHi, sub.y - 1.0);
+                inCap = hitCushion || ((rowC >> sx) & 1u) != 0u;
+                bitR = ((rowC >> (sx + 1u)) & 1u) != 0u;
+                bitL = sx > 0u && ((rowC >> (sx - 1u)) & 1u) != 0u;
+                bitU = ((rowU >> sx) & 1u) != 0u;
+                bitD = ((rowD >> sx) & 1u) != 0u;
             }
 
             // Coherent 4-shade discrete moss step across 1/8 cells (zero salt-and-pepper noise).
@@ -540,10 +608,10 @@ Shader "ProjectB/ArenaGround"
                 {
                     // Cap lifts slightly and bevels along its blocky edge facing bare stone inside the tile.
                     surface.positionWS.y += 0.015 * surface.relief * surface.capLod;
-                    bool nR = sub.x >= 7.0 || MossBit(mossLo, mossHi, sub + float2(1, 0));
-                    bool nL = sub.x <= 0.0 || MossBit(mossLo, mossHi, sub + float2(-1, 0));
-                    bool nU = sub.y >= 7.0 || MossBit(mossLo, mossHi, sub + float2(0, 1));
-                    bool nD = sub.y <= 0.0 || MossBit(mossLo, mossHi, sub + float2(0, -1));
+                    bool nR = sub.x >= 7.0 || bitR;
+                    bool nL = sub.x <= 0.0 || bitL;
+                    bool nU = sub.y >= 7.0 || bitU;
+                    bool nD = sub.y <= 0.0 || bitD;
                     half rE = !nR ? (half)smoothstep(0.55, 1.0, suv.x) : 0.0h;
                     half lE = !nL ? (half)smoothstep(0.55, 1.0, 1.0 - suv.x) : 0.0h;
                     half uE = !nU ? (half)smoothstep(0.55, 1.0, suv.y) : 0.0h;
@@ -554,15 +622,12 @@ Shader "ProjectB/ArenaGround"
                 }
                 else
                 {
-                    bool tU = sub.y < 7.0 && MossBit(mossLo, mossHi, sub + float2(0, 1));
-                    bool tR = sub.x < 7.0 && MossBit(mossLo, mossHi, sub + float2(1, 0));
-                    bool tL = sub.x > 0.0 && MossBit(mossLo, mossHi, sub + float2(-1, 0));
-                    bool tD = sub.y > 0.0 && MossBit(mossLo, mossHi, sub + float2(0, -1));
+                    // Bare stone next to a cap takes its shadow (bits past the tile edge read 0).
                     half sh = 0.0h;
-                    if (tU) sh = max(sh, (half)smoothstep(0.25, 1.0, suv.y));
-                    if (tR) sh = max(sh, (half)smoothstep(0.45, 1.0, suv.x) * 0.55h);
-                    if (tL) sh = max(sh, (half)smoothstep(0.45, 1.0, 1.0 - suv.x) * 0.55h);
-                    if (tD) sh = max(sh, (half)smoothstep(0.55, 1.0, 1.0 - suv.y) * 0.45h);
+                    if (bitU) sh = max(sh, (half)smoothstep(0.25, 1.0, suv.y));
+                    if (bitR) sh = max(sh, (half)smoothstep(0.45, 1.0, suv.x) * 0.55h);
+                    if (bitL) sh = max(sh, (half)smoothstep(0.45, 1.0, 1.0 - suv.x) * 0.55h);
+                    if (bitD) sh = max(sh, (half)smoothstep(0.55, 1.0, 1.0 - suv.y) * 0.45h);
                     surface.mossShadow = sh;
                 }
             }
@@ -574,15 +639,12 @@ Shader "ProjectB/ArenaGround"
                 float2 cell = surface.cell;
                 if (detail < _DetailChance * 0.6)
                 {
-                    [unroll] for (int k = 0; k < 3; k++)
+                    // Pebbles: one hash per inner sub-voxel (6x6), about 3 a tile like the three hashed positions
+                    // before, without a loop that kept its hashes alive.
+                    if (all(sub >= 1.0) && all(sub <= 6.0) && Hash12(cell * 8.0 + sub + 1.3) < 0.0833)
                     {
-                        float2 pebble = floor(float2(Hash12(cell + k * 7.1 + 1.3),
-                            Hash12(cell + k * 3.7 + 9.1)) * 6.0) + 1.0;
-                        if (all(sub == pebble))
-                        {
-                            surface.pebble = detailLod;
-                            pebbleNormal = (half2)(frac(f * 8.0) * 2.0 - 1.0) * (_BevelNormal * detailLod);
-                        }
+                        surface.pebble = detailLod;
+                        pebbleNormal = (half2)(frac(f * 8.0) * 2.0 - 1.0) * (_BevelNormal * detailLod);
                     }
                 }
                 else
@@ -648,16 +710,15 @@ Shader "ProjectB/ArenaGround"
 
             // Moss-filled grooves darken clearly underneath stone tops & cushion edges.
             half groove = surface.groove * surface.relief;
+            #if defined(_GROUND_GROOVES)
+            col = GrooveColour(col, groove, surface.grooveMoss, patchCol, mossCol);
+            #else
             if (groove > 0.0h)
             {
-                half lawnProx = smoothstep(0.0h, max(0.01h, _LawnEdgeStart), surface.grassCoverage);
-                half mossField = (half)(ValueNoise(xz * 0.22 + 61.3) * 0.65 + Hash12(cell + 88.1) * 0.35);
-                half grooveMoss = saturate((mossField - 0.42h) * 2.1h + lawnProx * 0.70h + nearProp * 0.75h + surface.mossAmount * 0.95h)
-                                * _GrooveMoss * (1.0h - path);
-                half3 darkGroove = lerp(col, patchCol, 0.25h) * _GrooveShade;
-                half3 mossyGroove = lerp(mossCol * 0.46h, mossCol * 0.74h, 1.0h - groove * 0.55h);
-                col = lerp(col, lerp(darkGroove, mossyGroove, grooveMoss), groove);
+                col = GrooveColour(col, groove,
+                    GrooveMossAmount(xz, cell, surface.grassCoverage, nearProp, surface.mossAmount, path), patchCol, mossCol);
             }
+            #endif
 
             // Tile seams fade out at distance / grazing angles.
             float2 seam = min(f, 1.0 - f) / w;
@@ -669,7 +730,8 @@ Shader "ProjectB/ArenaGround"
             {
                 float2 uv = (xz - _GroundOcclusionRect.xy) * _GroundOcclusionRect.zw;
                 half inBounds = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-                half occ = lerp(1.0h, SAMPLE_TEXTURE2D(_GroundOcclusion, sampler_GroundOcclusion, saturate(uv)).r, inBounds);
+                // The map has no mips: LOD 0 reads the same texels without implicit derivatives (cheaper on weak GPUs).
+                half occ = lerp(1.0h, SAMPLE_TEXTURE2D_LOD(_GroundOcclusion, sampler_GroundOcclusion, saturate(uv), 0).r, inBounds);
                 col *= lerp(1.0h, occ, _OcclusionStrength);
             }
             return col;
@@ -685,8 +747,10 @@ Shader "ProjectB/ArenaGround"
             #pragma target 3.5
             #pragma vertex GroundVertex
             #pragma fragment GroundFragment
+            // Relief: _GROUND_RELIEF full trace; _GROUND_GROOVES grooves and stone walls without parallax (weak GPUs,
+            // chosen at runtime by the graphics tier); none = flat stones with bevels only.
             // _GROUND_FLAT: DEV-menu measurement variant (GraphicsDebugToggles) — same lighting, no procedural surface.
-            #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_FLAT
+            #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_GROOVES _GROUND_FLAT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
