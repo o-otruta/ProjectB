@@ -30,7 +30,7 @@ namespace ProjectB.UI
         private const string ProbeHelp =
             "status | stage <wave> <ids,csv> <level> | wave <n> | waves frozen|live | ring <count> <rMin> <rMax> | " +
             "topup <target> <rMin> <rMax> | clear | grant <id> <level> | god 0|1 | autopause 0|1 | resume | pick | " +
-            "freeze 0|1 | ult | " +
+            "freeze 0|1 | ult | hero | " +
             "dpr <x> | scale <x> | floor full|grooves|norelief|flat | floorlast 0|1 | floorkw <KEYWORD> 0|1 | " +
             "shadows 0|1 | shadowres <n> | " +
             "shadowdist <m> | decor 0|1 | post 0|1 | post3d 0|1 | hdr 0|1 | outline 0|1 | silhouette 0|1 | lights <n> | " +
@@ -55,6 +55,7 @@ namespace ProjectB.UI
             "HitFeel.Knockback", "HitFeel.Squash", "HitFeel.Debris", "HitFeel.GroundMarks",
         };
 
+        private MoveInputService probeMoveInput;
         private int probeTopUpTarget;
         private float probeTopUpMin;
         private float probeTopUpMax;
@@ -153,6 +154,7 @@ namespace ProjectB.UI
                     if (on) Time.timeScale = 0f;
                     return "ok";
                 }
+                case "hero": return ProbeHero();
                 case "ult":
                     if (heroUltimate == null) return "no ultimate";
                     heroUltimate.ResetCooldown();
@@ -560,6 +562,31 @@ namespace ProjectB.UI
                 if (waveManager.DebugSpawnEnemyNearHero(entry.enemy, UnityEngine.Random.Range(rMin, rMax)) != null) spawned++;
             }
             return spawned;
+        }
+
+        /// <summary>
+        /// Hero position, combined move input and game state, so a script can tell whether a touch or a mouse hold
+        /// moves the hero and whether releasing it stops him (21.14 checks).
+        /// </summary>
+        private string ProbeHero()
+        {
+            var inv = CultureInfo.InvariantCulture;
+            Vector3 position = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
+            if (probeMoveInput == null)
+            {
+                var scope = FindAnyObjectByType<ProjectB.Core.GameLifetimeScope>();
+                if (scope != null && scope.Container != null)
+                    probeMoveInput = scope.Container.Resolve(typeof(MoveInputService)) as MoveInputService;
+            }
+            Vector2 move = probeMoveInput != null ? probeMoveInput.Direction : Vector2.zero;
+            var sb = new StringBuilder(128);
+            sb.Append("{\"x\":").Append(position.x.ToString("0.###", inv));
+            sb.Append(",\"z\":").Append(position.z.ToString("0.###", inv));
+            sb.Append(",\"moveX\":").Append(move.x.ToString("0.###", inv));
+            sb.Append(",\"moveY\":").Append(move.y.ToString("0.###", inv));
+            sb.Append(",\"state\":\"").Append(gameManager != null ? gameManager.CurrentState.ToString() : "none");
+            sb.Append("\",\"timeScale\":").Append(Time.timeScale.ToString("0.###", inv)).Append('}');
+            return sb.ToString();
         }
 
         private string ProbeStatus()
