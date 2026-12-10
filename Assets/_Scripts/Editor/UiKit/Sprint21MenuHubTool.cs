@@ -113,7 +113,7 @@ namespace ProjectB.EditorScripts.UiKit
             RestorePopupWindowSurface(safe.Find("DailyBonusPopup/PopupPanel/Window"));
 
             // Enforce sibling layering order inside SafeAreaRoot:
-            // OverlayDimBackdrop -> Overlays -> HubRoot -> Popups -> AchievementPopup -> FtueUpgradesHint
+            // OverlayDimBackdrop -> Overlays -> HubRoot -> Popups -> AchievementPopup (the onboarding dim is added at runtime, last)
             OrderSafeAreaChildren(safe, overlayDimGo.transform, hub.hubRoot.transform);
 
             // Configure MenuAttractHost on Canvas and register in MainMenuLifetimeScope.
@@ -1589,15 +1589,6 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static void OrderSafeAreaChildren(Transform safe, Transform overlayDim, Transform hubRoot)
         {
-            DestroyImmediateIfFound(safe, "FtueUpgradesGlow");
-            var glowGo = Go("FtueUpgradesGlow", safe, typeof(Image), typeof(PulseUI));
-            Place(Rt(glowGo), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(180f, 180f));
-            var glowImg = glowGo.GetComponent<Image>();
-            glowImg.sprite = Theme.glowSprite;
-            glowImg.color = Theme.gold;
-            glowImg.raycastTarget = false;
-            glowGo.SetActive(false);
-
             var order = new[]
             {
                 overlayDim,
@@ -1607,9 +1598,7 @@ namespace ProjectB.EditorScripts.UiKit
                 hubRoot,
                 safe.Find("DailyBonusPopup"),
                 safe.Find("SettingsPopup"),
-                safe.Find("AchievementPopup"),
-                glowGo.transform,
-                safe.Find("FtueUpgradesHint")
+                safe.Find("AchievementPopup")
             };
             int idx = 0;
             for (int i = 0; i < order.Length; i++)
@@ -1688,17 +1677,7 @@ namespace ProjectB.EditorScripts.UiKit
             so.FindProperty("dailyBonusScreenUI").objectReferenceValue = FindComponentInScene<DailyBonusScreenUI>(scene);
             so.FindProperty("settingsPopupUI").objectReferenceValue = FindComponentInScene<SettingsPopupUI>(scene);
 
-            Transform ftueGlow = safe.Find("FtueUpgradesGlow");
-            if (ftueGlow != null)
-            {
-                so.FindProperty("ftueUpgradesGlow").objectReferenceValue = ftueGlow.gameObject;
-            }
-            Transform ftueHint = safe.Find("FtueUpgradesHint");
-            if (ftueHint != null)
-            {
-                so.FindProperty("ftueUpgradesHintRoot").objectReferenceValue = ftueHint.gameObject;
-                so.FindProperty("ftueUpgradesHintText").objectReferenceValue = ftueHint.Find("Text")?.GetComponent<TMP_Text>();
-            }
+            so.FindProperty("ftueHost").objectReferenceValue = safe as RectTransform;
 
             so.ApplyModifiedPropertiesWithoutUndo();
             EditorUtility.SetDirty(menu);

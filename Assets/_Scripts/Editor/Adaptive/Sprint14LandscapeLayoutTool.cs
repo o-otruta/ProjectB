@@ -87,11 +87,6 @@ namespace ProjectB.EditorScripts
                 }
             }
 
-            // FTUE Upgrades hint bubble moves beside left Upgrades rail button
-            SetLandscapePreset(safe.Find("FtueUpgradesHint"),
-                new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
-                new Vector2(212f, -148f), new Vector2(380f, 68f));
-
             // Main tab panels occupy right of the 200px rail and below the 120px TopBar
             var landscapePanelPreset = Preset(
                 new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
@@ -384,7 +379,7 @@ namespace ProjectB.EditorScripts
                     }
                 }
 
-                // Top-center WaveHud, bottom-right Ultimate, top notification shade & FTUE hints
+                // Top-center WaveHud, bottom-right Ultimate, top notification shade
                 SetLandscapePreset(hud.Find("WaveHud"),
                     new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                     new Vector2(0f, -8f), new Vector2(380f, 112f));
@@ -397,12 +392,6 @@ namespace ProjectB.EditorScripts
                 SetLandscapePreset(hud.Find("WaveEventBanner"),
                     new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                     new Vector2(0f, -136f), new Vector2(720f, 164f));
-                SetLandscapePreset(hud.Find("FtueMoveHint"),
-                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(0f, 72f), new Vector2(740f, 76f));
-                SetLandscapePreset(hud.Find("FtueUltimateHint"),
-                    new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f),
-                    new Vector2(-44f, 250f), new Vector2(420f, 68f));
             }
 
             SetLandscapePreset(canvas.transform.Find("SafeAreaOverlay/AchievementPopup"),

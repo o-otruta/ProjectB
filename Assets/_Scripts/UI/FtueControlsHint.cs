@@ -15,10 +15,38 @@ namespace ProjectB.UI
     /// know). Built in code under the HUD canvas on the first run only, so no scene object is needed;
     /// <see cref="GameplayFtueUI"/> shows it at the start and hides it on the first move (no "Skip": the run waits for
     /// that move, see <see cref="RunStartGate"/>). Nothing on it catches the pointer: pressing on the hint moves the hero.
-    /// Zero-GC per frame.
+    /// What the player presses lights up on the picture (a key sinks and turns gold, the cursor or hand presses down).
+    /// On the first move the hint leaves in a short beat: the blocks the player did not use fade first, the used one stays
+    /// lit for a moment, then the whole hint sinks and fades. Zero-GC per frame.
     /// </summary>
     public sealed class FtueControlsHint : MonoBehaviour
     {
+        /// <summary>Inputs the picture shows as pressed: the eight key tiles, the cursor or hand, the stick.</summary>
+        [Flags]
+        public enum Press
+        {
+            None = 0,
+            W = 1 << 0,
+            A = 1 << 1,
+            S = 1 << 2,
+            D = 1 << 3,
+            Up = 1 << 4,
+            Left = 1 << 5,
+            Down = 1 << 6,
+            Right = 1 << 7,
+            Pointer = 1 << 8,
+            Stick = 1 << 9,
+            AnyKey = W | A | S | D | Up | Left | Down | Right,
+        }
+
+        public enum Block
+        {
+            Gesture = 0,
+            Or = 1,
+            Keys = 2,
+            Stick = 3,
+        }
+
         /// <summary>Texels per canvas unit of the controls art (ControlsHintArtGenerator draws at this density).</summary>
         public const float ART_PX_PER_UNIT = 2f;
         /// <summary>Half width and half height of the figure-eight, shared with the loop art.</summary>
@@ -44,6 +72,25 @@ namespace ProjectB.UI
         /// <summary>Largest share of the canvas width the hint may take (a narrow window scales it down).</summary>
         private const float MAX_WIDTH_SHARE = 0.94f;
 
+        /// <summary>A pressed key sinks by this much (canvas units) and shrinks like a pressed button.</summary>
+        private const float KEY_PRESS_DROP = 5f;
+        private const float POINTER_PRESS_SCALE = 0.86f;
+        private const float STICK_DEAD_ZONE_SQR = 0.04f;
+
+        /// <summary>Whole exit, seconds of unscaled time.</summary>
+        public const float LEAVE_SECONDS = 1.6f;
+        /// <summary>The blocks the player did not use fade out first.</summary>
+        private const float LEAVE_FOCUS_SECONDS = 0.4f;
+        /// <summary>Then the used block stays lit until this moment, and the whole hint sinks and fades.</summary>
+        private const float LEAVE_HOLD_SECONDS = 0.7f;
+        private const float LEAVE_DROP = 36f;
+        private const float LEAVE_END_SCALE = 0.92f;
+
+        /// <summary>Physical keys under the eight tiles, in <see cref="Press"/> bit order (layout-independent positions).</summary>
+        private static readonly Key[] TileKeys =
+        {
+            Key.W, Key.A, Key.S, Key.D, Key.UpArrow, Key.LeftArrow, Key.DownArrow, Key.RightArrow
+        };
         private static readonly Key[] WasdKeys = { Key.W, Key.A, Key.S, Key.D };
         private static readonly string[] WasdFallback = { "W", "A", "S", "D" };
 
@@ -66,11 +113,32 @@ namespace ProjectB.UI
         private readonly TMP_Text[] wasdLabels = new TMP_Text[4];
         private RectTransform stickBlock;
         private TMP_Text stickCaption;
+        private Image stickImage;
+        private readonly CanvasGroup[] blockGroups = new CanvasGroup[4];
+        private readonly RectTransform[] keyRects = new RectTransform[8];
+        private readonly Image[] keyFaces = new Image[8];
+        private readonly Vector2[] keyRest = new Vector2[8];
         private float loopTime;
         private bool visible;
         private InputMode appliedMode = (InputMode)(-1);
+        private Press shownPress;
+        private bool leaving;
+        private float leaveTime;
+        private float leaveStartAlpha;
+        private int leaveFocus = -1;
+        private float restY;
+        private float fitScale = 1f;
 
         public bool IsVisible => visible;
+        /// <summary>The exit beat after the first move is playing (the hint is no longer <see cref="IsVisible"/>).</summary>
+        public bool IsLeaving => leaving;
+        public Press ShownPress => shownPress;
+        /// <summary>Block the exit keeps in focus: the one the player used, or -1 when no input was seen.</summary>
+        public int LeaveFocus => leaveFocus;
+        public float GetBlockAlpha(Block block) => blockGroups[(int)block] != null ? blockGroups[(int)block].alpha : 0f;
+        /// <summary>Face colour of key tile 0..7 (W A S D, then up, left, down, right).</summary>
+        public Color GetKeyFaceColor(int tile) => tile >= 0 && tile < keyFaces.Length && keyFaces[tile] != null ? keyFaces[tile].color : Color.clear;
+        public Color PointerColor => pointerImage != null ? pointerImage.color : Color.clear;
         public bool IsGestureShown => gestureBlock != null && gestureBlock.gameObject.activeSelf;
         public bool AreKeysShown => keysBlock != null && keysBlock.gameObject.activeSelf;
         public bool IsStickShown => stickBlock != null && stickBlock.gameObject.activeSelf;
@@ -116,32 +184,182 @@ namespace ProjectB.UI
 
         public void Show()
         {
+            if (leaving) FinishLeave();
             visible = true;
             loopTime = 0f;
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             ApplyMode(true);
             RefreshTexts();
+            ApplyPress(Press.None);
             UiTween.Fade(group, 0f, 1f, UiTheme.Current.durationNormal);
         }
 
+        /// <summary>
+        /// Starts the exit beat; the block the player used stays in focus (what is pressed now, or what was last lit).
+        /// </summary>
         public void Hide()
         {
             if (!visible) return;
             visible = false;
-            if (gameObject.activeSelf && group != null)
+            if (group == null || !gameObject.activeInHierarchy)
             {
-                UiTween.Fade(group, group.alpha, 0f, UiTheme.Current.durationFast, 0f, disableOnComplete: true);
+                FinishLeave();
+                return;
             }
+
+            UiTween.Kill(group, complete: false);
+            Press press = ReadPress() | shownPress;
+            ApplyPress(press);
+            leaveFocus = FocusBlockOf(press);
+            leaveStartAlpha = group.alpha;
+            leaveTime = 0f;
+            leaving = true;
         }
 
         private void Update()
         {
+            float dt = Time.unscaledDeltaTime;
+            if (leaving)
+            {
+                ApplyPress(ReadPress());
+                AdvanceLoop(dt);
+                TickLeave(dt);
+                return;
+            }
             if (!visible) return;
             FitWidth(false);
+            ApplyPress(ReadPress());
+            AdvanceLoop(dt);
+        }
+
+        private void AdvanceLoop(float dt)
+        {
             if (pointerRect == null || !gestureBlock.gameObject.activeSelf) return;
-            loopTime += Time.unscaledDeltaTime;
+            loopTime += dt;
             float t = loopTime / LOOP_SECONDS * Mathf.PI * 2f;
             pointerRect.anchoredPosition = LoopPoint(t);
+        }
+
+        /// <summary>
+        /// Advances the exit beat (tests drive it directly): unused blocks fade over <see cref="LEAVE_FOCUS_SECONDS"/>,
+        /// the used one stays lit until <see cref="LEAVE_HOLD_SECONDS"/>, then the hint sinks, shrinks a little and fades.
+        /// </summary>
+        public void TickLeave(float dt)
+        {
+            if (!leaving) return;
+            leaveTime += dt;
+
+            float others = 1f - UiTween.Evaluate(UiEase.OutCubic, Mathf.Clamp01(leaveTime / LEAVE_FOCUS_SECONDS));
+            for (int i = 0; i < blockGroups.Length; i++)
+            {
+                if (blockGroups[i] == null) continue;
+                blockGroups[i].alpha = leaveFocus < 0 || leaveFocus == i ? 1f : others;
+            }
+
+            float exit = Mathf.Clamp01((leaveTime - LEAVE_HOLD_SECONDS) / (LEAVE_SECONDS - LEAVE_HOLD_SECONDS));
+            float sink = UiTween.Evaluate(UiEase.InCubic, exit);
+            group.alpha = leaveStartAlpha * (1f - UiTween.Evaluate(UiEase.InOutSine, exit));
+            rootRect.anchoredPosition = new Vector2(0f, restY - LEAVE_DROP * sink);
+            float scale = fitScale * Mathf.Lerp(1f, LEAVE_END_SCALE, sink);
+            rootRect.localScale = new Vector3(scale, scale, 1f);
+
+            if (leaveTime >= LEAVE_SECONDS) FinishLeave();
+        }
+
+        /// <summary>Restores the resting layout and hides the object, ready for a later <see cref="Show"/>.</summary>
+        private void FinishLeave()
+        {
+            leaving = false;
+            leaveFocus = -1;
+            for (int i = 0; i < blockGroups.Length; i++)
+            {
+                if (blockGroups[i] != null) blockGroups[i].alpha = 1f;
+            }
+            if (rootRect != null)
+            {
+                rootRect.anchoredPosition = new Vector2(0f, restY);
+                rootRect.localScale = new Vector3(fitScale, fitScale, 1f);
+            }
+            ApplyPress(Press.None);
+            if (group != null) group.alpha = 0f;
+            gameObject.SetActive(false);
+        }
+
+        private int FocusBlockOf(Press press)
+        {
+            if ((press & Press.AnyKey) != 0 && keysBlock.gameObject.activeSelf) return (int)Block.Keys;
+            if ((press & Press.Pointer) != 0 && gestureBlock.gameObject.activeSelf) return (int)Block.Gesture;
+            if ((press & Press.Stick) != 0 && stickBlock.gameObject.activeSelf) return (int)Block.Stick;
+            return -1;
+        }
+
+        /// <summary>What the player holds right now, limited to the blocks on screen. Zero-GC.</summary>
+        private Press ReadPress()
+        {
+            Press press = Press.None;
+            if (keysBlock.gameObject.activeSelf)
+            {
+                Keyboard keyboard = Keyboard.current;
+                if (keyboard != null)
+                {
+                    for (int i = 0; i < TileKeys.Length; i++)
+                    {
+                        if (keyboard[TileKeys[i]].isPressed) press |= (Press)(1 << i);
+                    }
+                }
+            }
+            if (gestureBlock.gameObject.activeSelf)
+            {
+                if (appliedMode == InputMode.KeyboardMouse)
+                {
+                    Mouse mouse = Mouse.current;
+                    if (mouse != null && mouse.leftButton.isPressed) press |= Press.Pointer;
+                }
+                else
+                {
+                    Touchscreen touch = Touchscreen.current;
+                    if (touch != null && touch.primaryTouch.press.isPressed) press |= Press.Pointer;
+                }
+            }
+            if (stickBlock.gameObject.activeSelf)
+            {
+                Gamepad pad = Gamepad.current;
+                if (pad != null && (pad.leftStick.ReadValue().sqrMagnitude > STICK_DEAD_ZONE_SQR
+                    || pad.dpad.ReadValue().sqrMagnitude > STICK_DEAD_ZONE_SQR))
+                {
+                    press |= Press.Stick;
+                }
+            }
+            return press;
+        }
+
+        /// <summary>Lights what is pressed: a key tile sinks and turns gold, the cursor or hand presses down, the stick turns gold.</summary>
+        public void ApplyPress(Press press)
+        {
+            if (press == shownPress) return;
+            shownPress = press;
+            UiTheme theme = UiTheme.Current;
+            if (theme == null) return;
+            Color rest = theme.textPrimary, lit = theme.gold;
+
+            for (int i = 0; i < keyFaces.Length; i++)
+            {
+                if (keyFaces[i] == null) continue;
+                bool on = (press & (Press)(1 << i)) != 0;
+                keyFaces[i].color = on ? lit : rest;
+                keyRects[i].anchoredPosition = on ? keyRest[i] + new Vector2(0f, -KEY_PRESS_DROP) : keyRest[i];
+                float scale = on ? theme.pressScale : 1f;
+                keyRects[i].localScale = new Vector3(scale, scale, 1f);
+            }
+
+            bool pointer = (press & Press.Pointer) != 0;
+            if (pointerImage != null)
+            {
+                pointerImage.color = pointer ? lit : rest;
+                float scale = pointer ? POINTER_PRESS_SCALE : 1f;
+                pointerRect.localScale = new Vector3(scale, scale, 1f);
+            }
+            if (stickImage != null) stickImage.color = (press & Press.Stick) != 0 ? lit : rest;
         }
 
         /// <summary>Point of the figure-eight around its centre (canvas units), the curve the loop art is drawn along.</summary>
@@ -165,11 +383,12 @@ namespace ProjectB.UI
             fittedParentSize = parentSize;
             float parentWidth = parentSize.x;
             bool portrait = parentSize.y > parentSize.x;
-            rootRect.anchoredPosition = new Vector2(0f, portrait ? BOTTOM_MARGIN_PORTRAIT : BOTTOM_MARGIN);
+            restY = portrait ? BOTTOM_MARGIN_PORTRAIT : BOTTOM_MARGIN;
+            rootRect.anchoredPosition = new Vector2(0f, restY);
             LayoutRebuilder.ForceRebuildLayoutImmediate(rootRect);
             float width = rootRect.rect.width;
-            float scale = width > 1f && parentWidth > 1f ? Mathf.Min(1f, parentWidth * MAX_WIDTH_SHARE / width) : 1f;
-            rootRect.localScale = new Vector3(scale, scale, 1f);
+            fitScale = width > 1f && parentWidth > 1f ? Mathf.Min(1f, parentWidth * MAX_WIDTH_SHARE / width) : 1f;
+            rootRect.localScale = new Vector3(fitScale, fitScale, 1f);
         }
 
         /// <summary>Hint width as a share of its canvas, after the fit (tests).</summary>
@@ -185,6 +404,8 @@ namespace ProjectB.UI
 
         private void HandleInputModeChanged(InputMode _)
         {
+            // The exit keeps the picture the player answered; a relayout would also undo the sink.
+            if (leaving) return;
             ApplyMode(false);
             RefreshTexts();
         }
@@ -288,7 +509,7 @@ namespace ProjectB.UI
 
         private void BuildGesture(RectTransform row, UiTheme theme)
         {
-            gestureBlock = NewBlock("Gesture", row, GESTURE_WIDTH, GESTURE_HEIGHT + CAPTION_HEIGHT);
+            gestureBlock = NewBlock("Gesture", row, GESTURE_WIDTH, GESTURE_HEIGHT + CAPTION_HEIGHT, Block.Gesture);
             RectTransform area = NewRect("Loop", gestureBlock);
             area.anchorMin = area.anchorMax = new Vector2(0.5f, 1f);
             Image loop = NewImage(area, theme != null ? theme.controlsLoop : null);
@@ -313,7 +534,7 @@ namespace ProjectB.UI
 
         private void BuildOr(RectTransform row)
         {
-            orBlock = NewBlock("Or", row, 96f, GESTURE_HEIGHT + CAPTION_HEIGHT);
+            orBlock = NewBlock("Or", row, 96f, GESTURE_HEIGHT + CAPTION_HEIGHT, Block.Or);
             RectTransform textRect = NewRect("Text", orBlock);
             textRect.anchorMin = new Vector2(0f, 1f);
             textRect.anchorMax = new Vector2(1f, 1f);
@@ -331,7 +552,7 @@ namespace ProjectB.UI
                 : new Vector2(KEY_PITCH_X, KEY_PITCH_Y);
             float clusterWidth = KEY_PITCH_X * 2f + keySize.x;
             float width = clusterWidth * 2f + KEY_CLUSTER_GAP;
-            keysBlock = NewBlock("Keys", row, width, GESTURE_HEIGHT + CAPTION_HEIGHT);
+            keysBlock = NewBlock("Keys", row, width, GESTURE_HEIGHT + CAPTION_HEIGHT, Block.Keys);
 
             float upperY = PICTURE_CENTER_Y + KEY_PITCH_Y * 0.5f;
             float lowerY = PICTURE_CENTER_Y - KEY_PITCH_Y * 0.5f;
@@ -339,31 +560,32 @@ namespace ProjectB.UI
             float leftCenter = -width * 0.5f + clusterWidth * 0.5f;
             float rightCenter = width * 0.5f - clusterWidth * 0.5f;
 
-            wasdLabels[0] = NewKey(keysBlock, theme, new Vector2(leftCenter, upperY), "W", 0f);
-            wasdLabels[1] = NewKey(keysBlock, theme, new Vector2(leftCenter - step, lowerY), "A", 0f);
-            wasdLabels[2] = NewKey(keysBlock, theme, new Vector2(leftCenter, lowerY), "S", 0f);
-            wasdLabels[3] = NewKey(keysBlock, theme, new Vector2(leftCenter + step, lowerY), "D", 0f);
-            NewKey(keysBlock, theme, new Vector2(rightCenter, upperY), null, 90f);
-            NewKey(keysBlock, theme, new Vector2(rightCenter - step, lowerY), null, 180f);
-            NewKey(keysBlock, theme, new Vector2(rightCenter, lowerY), null, 270f);
-            NewKey(keysBlock, theme, new Vector2(rightCenter + step, lowerY), null, 0f);
+            // Tile order follows Press: W A S D, then up, left, down, right.
+            wasdLabels[0] = NewKey(keysBlock, theme, 0, new Vector2(leftCenter, upperY), "W", 0f);
+            wasdLabels[1] = NewKey(keysBlock, theme, 1, new Vector2(leftCenter - step, lowerY), "A", 0f);
+            wasdLabels[2] = NewKey(keysBlock, theme, 2, new Vector2(leftCenter, lowerY), "S", 0f);
+            wasdLabels[3] = NewKey(keysBlock, theme, 3, new Vector2(leftCenter + step, lowerY), "D", 0f);
+            NewKey(keysBlock, theme, 4, new Vector2(rightCenter, upperY), null, 90f);
+            NewKey(keysBlock, theme, 5, new Vector2(rightCenter - step, lowerY), null, 180f);
+            NewKey(keysBlock, theme, 6, new Vector2(rightCenter, lowerY), null, 270f);
+            NewKey(keysBlock, theme, 7, new Vector2(rightCenter + step, lowerY), null, 0f);
 
             keysCaption = NewCaption("Caption", keysBlock);
         }
 
         private void BuildStick(RectTransform row, UiTheme theme)
         {
-            stickBlock = NewBlock("Stick", row, GESTURE_WIDTH, GESTURE_HEIGHT + CAPTION_HEIGHT);
+            stickBlock = NewBlock("Stick", row, GESTURE_WIDTH, GESTURE_HEIGHT + CAPTION_HEIGHT, Block.Stick);
             RectTransform icon = NewRect("Icon", stickBlock);
             icon.anchorMin = icon.anchorMax = new Vector2(0.5f, 1f);
-            Image stick = NewImage(icon, theme != null ? theme.controlsStick : null);
-            if (theme != null) stick.color = theme.textPrimary;
-            FitToSprite(icon, stick.sprite);
+            stickImage = NewImage(icon, theme != null ? theme.controlsStick : null);
+            if (theme != null) stickImage.color = theme.textPrimary;
+            FitToSprite(icon, stickImage.sprite);
             icon.anchoredPosition = new Vector2(0f, PICTURE_CENTER_Y);
             stickCaption = NewCaption("Caption", stickBlock);
         }
 
-        private TMP_Text NewKey(RectTransform parent, UiTheme theme, Vector2 position, string letter, float arrowAngle)
+        private TMP_Text NewKey(RectTransform parent, UiTheme theme, int tile, Vector2 position, string letter, float arrowAngle)
         {
             // The keycap's pivot is the centre of its face: the key is placed by it and the glyph sits on it.
             RectTransform key = NewRect(letter ?? "Arrow", parent);
@@ -372,6 +594,9 @@ namespace ProjectB.UI
             if (theme != null) face.color = theme.textPrimary;
             FitToSprite(key, face.sprite);
             key.anchoredPosition = position;
+            keyRects[tile] = key;
+            keyFaces[tile] = face;
+            keyRest[tile] = position;
             Vector2 faceCentre = key.pivot;
 
             if (letter == null)
@@ -421,12 +646,17 @@ namespace ProjectB.UI
             return text;
         }
 
-        private static RectTransform NewBlock(string name, RectTransform parent, float width, float height)
+        /// <summary>Layout block with its own CanvasGroup, so the exit can fade the blocks the player did not use.</summary>
+        private RectTransform NewBlock(string name, RectTransform parent, float width, float height, Block block)
         {
             RectTransform rect = NewRect(name, parent);
             var layout = rect.gameObject.AddComponent<LayoutElement>();
             layout.preferredWidth = width;
             layout.preferredHeight = height;
+            var blockGroup = rect.gameObject.AddComponent<CanvasGroup>();
+            blockGroup.interactable = false;
+            blockGroup.blocksRaycasts = false;
+            blockGroups[(int)block] = blockGroup;
             return rect;
         }
 

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEngine;
 using ProjectB.UI;
@@ -9,8 +11,8 @@ namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
     /// Smooth vector-style art of the first-run controls picture (plan 21.16, <see cref="FtueControlsHint"/>): the
-    /// figure-eight move path, the mouse cursor, the pointing hand, the gamepad stick, the keyboard keycap and the arrow
-    /// glyph of the arrow keys. Unlike the pixel-art kit icons these are drawn from signed distance fields with
+    /// figure-eight move path, the mouse cursor, the touch hand (Kenney CC0 outline), the gamepad stick, the keyboard
+    /// keycap and the arrow glyph of the arrow keys. Unlike the pixel-art kit icons these are drawn from signed distance fields with
     /// anti-aliased edges, two texels per canvas unit, so they stay crisp from the 800×450 iframe to 4K.
     /// Every sprite is greyscale (white face, near-black edge, soft-black hard shadow) and is coloured at runtime through
     /// <see cref="UiTheme"/>; each sprite's pivot is its hotspot (cursor tip, fingertip, keycap face centre, loop centre).
@@ -46,6 +48,32 @@ namespace ProjectB.EditorScripts.UiKit
             public const float StickBaseLum = 0.30f;
             public const float StickKnobRadius = 29f;
             public const float StickKnobLipLum = 0.72f;
+
+            /// <summary>
+            /// Silhouette of the touch hand (index finger leaning left, like a right hand reaching for the screen):
+            /// Kenney "Input Prompts" touch_finger_one, CC0 (www.kenney.nl). SVG path in its 64-unit box, y down;
+            /// absolute M / L / Q commands only.
+            /// </summary>
+            public const string HandPath =
+                "M36 34.75 L36.8 34.8 Q38.3 33 40.3 33 42.65 32.95 43.65 34.65 44.75 33.75 46.25 33.75 47.75 33.75 " +
+                "48.65 34.95 50.7 37.75 52.4 41.8 54 47.75 51.1 51.55 49.45 53.45 46.95 54.35 L41.7 54.75 Q39.65 54.2 " +
+                "37.8 53.1 34.1 50.85 30.45 50.65 24.95 51 25 47.65 25 46.5 25.7 45.65 26.45 44.95 27.55 44.7 29.05 44.5 " +
+                "30.75 44.7 32.85 44.6 32.4 43 L27.85 30.65 Q27.35 29.35 27.85 28.3 28.25 27.55 29.95 27.15 31.6 26.75 " +
+                "32.5 27.45 L33.7 29.05 36 34.75";
+            /// <summary>SVG point that lands on canvas (0, 0), and canvas units per SVG unit.</summary>
+            public static readonly Vector2 HandPathOrigin = new Vector2(25f, 27f);
+            public const float HandScale = 3.15f;
+            /// <summary>Contact point just inside the fingertip (SVG box): the sprite's pivot, which rides the loop.</summary>
+            public static readonly Vector2 HandTip = new Vector2(30.3f, 28.1f);
+            /// <summary>Creases between the curled fingers (SVG box, pairs of segment ends), so the fist reads at a glance.</summary>
+            public static readonly Vector2[] HandCreases =
+            {
+                new Vector2(37.0f, 35.7f), new Vector2(37.6f, 38.4f),
+                new Vector2(43.55f, 35.5f), new Vector2(43.7f, 38.2f),
+            };
+            /// <summary>Crease width in canvas units (the edge is <see cref="Outline"/>).</summary>
+            public const float HandCreaseWidth = 2.8f;
+            public const int CurveSteps = 10;
         }
 
         private struct ArtDef
@@ -128,28 +156,39 @@ namespace ProjectB.EditorScripts.UiKit
             return canvas;
         }
 
-        /// <summary>Pointing hand (index finger up), drawn as overlapping stickers; the pivot is the fingertip.</summary>
+        /// <summary>
+        /// Touch hand: one silhouette with one edge (Kenney CC0 outline, <see cref="ControlsHintArtSpec.HandPath"/>) and
+        /// short creases between the curled fingers; the pivot is the fingertip.
+        /// </summary>
         private static VectorCanvas DrawHand()
         {
-            // Back to front: palm, the three curled fingers, the raised index, the thumb lying across them.
-            Func<Vector2, float> palm = p => Sdf.RoundedBox(p, new Vector2(13f, -18f), new Vector2(24f, 20f), 16f);
-            Func<Vector2, float> pinky = p => Sdf.Capsule(p, new Vector2(33f, -10f), new Vector2(33f, -2f), 7f);
-            Func<Vector2, float> ring = p => Sdf.Capsule(p, new Vector2(24f, -8f), new Vector2(24f, 3f), 7.5f);
-            Func<Vector2, float> middle = p => Sdf.Capsule(p, new Vector2(14f, -6f), new Vector2(14f, 7f), 8f);
-            Func<Vector2, float> index = p => Sdf.Capsule(p, new Vector2(0f, -8f), new Vector2(0f, 44f), 9.5f);
-            Func<Vector2, float> thumb = p => Sdf.Capsule(p, new Vector2(-14f, -12f), new Vector2(12f, -24f), 8.5f);
-            Func<Vector2, float>[] parts = { palm, pinky, ring, middle, index, thumb };
+            Vector2 HandUnits(Vector2 svg) => new Vector2(
+                (svg.x - ControlsHintArtSpec.HandPathOrigin.x) * ControlsHintArtSpec.HandScale,
+                -(svg.y - ControlsHintArtSpec.HandPathOrigin.y) * ControlsHintArtSpec.HandScale);
 
-            const float tipY = 44f + 9.5f;
-            var canvas = new VectorCanvas(new Rect(-36f, -50f, 88f, 112f), new Vector2(0f, tipY - 4f));
-            float[] union = canvas.Field(p =>
+            Vector2[] outline = SvgPath.Flatten(ControlsHintArtSpec.HandPath, ControlsHintArtSpec.CurveSteps);
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            for (int i = 0; i < outline.Length; i++)
             {
-                float d = float.MaxValue;
-                for (int i = 0; i < parts.Length; i++) d = Mathf.Min(d, parts[i](p));
-                return d;
-            });
-            canvas.Shadow(union);
-            foreach (Func<Vector2, float> part in parts) canvas.StickerLayer(canvas.Field(part), 1f, shadow: false);
+                outline[i] = HandUnits(outline[i]);
+                min = Vector2.Min(min, outline[i]);
+                max = Vector2.Max(max, outline[i]);
+            }
+
+            float pad = ControlsHintArtSpec.Outline + 2f;
+            float shadowPad = -ControlsHintArtSpec.ShadowOffset.y;
+            var bounds = Rect.MinMaxRect(min.x - pad, min.y - pad - shadowPad, max.x + pad, max.y + pad);
+            var canvas = new VectorCanvas(bounds, HandUnits(ControlsHintArtSpec.HandTip));
+            canvas.StickerLayer(canvas.Field(p => Sdf.Polygon(p, outline)), 1f, shadow: true);
+
+            float creaseRadius = ControlsHintArtSpec.HandCreaseWidth * 0.5f;
+            Vector2[] creases = ControlsHintArtSpec.HandCreases;
+            for (int i = 0; i + 1 < creases.Length; i += 2)
+            {
+                Vector2 a = HandUnits(creases[i]), b = HandUnits(creases[i + 1]);
+                canvas.Fill(canvas.Field(p => Sdf.Capsule(p, a, b, creaseRadius)),
+                    ControlsHintArtSpec.OutlineLum, ControlsHintArtSpec.OutlineAlpha);
+            }
             return canvas;
         }
 
@@ -343,6 +382,64 @@ namespace ProjectB.EditorScripts.UiKit
                     if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
                 }
                 return s * Mathf.Sqrt(d);
+            }
+        }
+
+        /// <summary>Flattens an SVG path with absolute M / L / Q commands into a closed polygon (SVG units).</summary>
+        private static class SvgPath
+        {
+            private static readonly Regex Command = new Regex(@"([A-Za-z])([^A-Za-z]*)");
+            private static readonly Regex Number = new Regex(@"-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?");
+
+            public static Vector2[] Flatten(string d, int curveSteps)
+            {
+                var points = new List<Vector2>();
+                Vector2 current = Vector2.zero;
+                foreach (Match command in Command.Matches(d))
+                {
+                    char op = command.Groups[1].Value[0];
+                    MatchCollection numbers = Number.Matches(command.Groups[2].Value);
+                    var values = new float[numbers.Count];
+                    for (int i = 0; i < values.Length; i++) values[i] = float.Parse(numbers[i].Value, CultureInfo.InvariantCulture);
+
+                    switch (op)
+                    {
+                        case 'M':
+                        case 'L':
+                            // Extra pairs after M are implicit line-tos, as in SVG.
+                            for (int i = 0; i + 1 < values.Length; i += 2)
+                            {
+                                current = new Vector2(values[i], values[i + 1]);
+                                Add(points, current);
+                            }
+                            break;
+                        case 'Q':
+                            for (int i = 0; i + 3 < values.Length; i += 4)
+                            {
+                                var control = new Vector2(values[i], values[i + 1]);
+                                var end = new Vector2(values[i + 2], values[i + 3]);
+                                for (int s = 1; s <= curveSteps; s++)
+                                {
+                                    float t = s / (float)curveSteps, u = 1f - t;
+                                    Add(points, u * u * current + 2f * u * t * control + t * t * end);
+                                }
+                                current = end;
+                            }
+                            break;
+                        case 'Z':
+                            break;
+                        default:
+                            throw new ArgumentException($"SVG path command '{op}' is not supported (absolute M, L, Q, Z only).");
+                    }
+                }
+                // The polygon closes itself: a repeated first point would make a zero-length edge.
+                if (points.Count > 1 && (points[points.Count - 1] - points[0]).sqrMagnitude < 1e-8f) points.RemoveAt(points.Count - 1);
+                return points.ToArray();
+            }
+
+            private static void Add(List<Vector2> points, Vector2 p)
+            {
+                if (points.Count == 0 || (points[points.Count - 1] - p).sqrMagnitude > 1e-8f) points.Add(p);
             }
         }
 

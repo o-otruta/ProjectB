@@ -33,7 +33,6 @@ namespace ProjectB.Tests.EditMode
     {
         private const string MainMenuPath = "Assets/_Scenes/MainMenu.unity";
         private const string GameplayPath = "Assets/_Scenes/Gameplay.unity";
-        private const string LiberationPath = "Assets/TextMesh Pro/Resources/Fonts & Materials/LiberationSans SDF.asset";
 
         private readonly List<UnityEngine.Object> created = new List<UnityEngine.Object>();
         private readonly List<SaveManager> saveManagers = new List<SaveManager>();
@@ -330,35 +329,15 @@ namespace ProjectB.Tests.EditMode
             SetPrivate(cardSelection, "selectionPanel", selPanel);
 
             var ftueGo = Track(new GameObject("GameplayFtue", typeof(RectTransform), typeof(GameplayFtueUI)));
-            var moveRoot = new GameObject("MoveHint", typeof(RectTransform), typeof(CanvasGroup));
-            moveRoot.transform.SetParent(ftueGo.transform, false);
-            var moveTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            moveTxt.transform.SetParent(moveRoot.transform, false);
-
-            var lvlRoot = new GameObject("LevelUpHint", typeof(RectTransform), typeof(CanvasGroup));
-            lvlRoot.transform.SetParent(ftueGo.transform, false);
-            var lvlTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            lvlTxt.transform.SetParent(lvlRoot.transform, false);
-
-            var ultRoot = new GameObject("UltimateHint", typeof(RectTransform), typeof(CanvasGroup));
-            ultRoot.transform.SetParent(ftueGo.transform, false);
-            var ultTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            ultTxt.transform.SetParent(ultRoot.transform, false);
+            var hud = new GameObject("SafeAreaHUD", typeof(RectTransform));
+            hud.transform.SetParent(ftueGo.transform, false);
             var ultButton = new GameObject("UltButton", typeof(RectTransform));
-            ultButton.transform.SetParent(ftueGo.transform, false);
+            ultButton.transform.SetParent(hud.transform, false);
             var ultRing = new GameObject("UltRing", typeof(RectTransform));
             ultRing.transform.SetParent(ultButton.transform, false);
 
             var ftue = ftueGo.GetComponent<GameplayFtueUI>();
-            SetPrivate(ftue, "moveHintRoot", moveRoot);
-            SetPrivate(ftue, "moveHintGroup", moveRoot.GetComponent<CanvasGroup>());
-            SetPrivate(ftue, "moveHintText", moveTxt);
-            SetPrivate(ftue, "levelUpHintRoot", lvlRoot);
-            SetPrivate(ftue, "levelUpHintGroup", lvlRoot.GetComponent<CanvasGroup>());
-            SetPrivate(ftue, "levelUpHintText", lvlTxt);
-            SetPrivate(ftue, "ultimateHintRoot", ultRoot);
-            SetPrivate(ftue, "ultimateHintGroup", ultRoot.GetComponent<CanvasGroup>());
-            SetPrivate(ftue, "ultimateHintText", ultTxt);
+            SetPrivate(ftue, "hudHost", hud.transform as RectTransform);
             SetPrivate(ftue, "ultimateHighlightRing", ultRing);
 
             ftue.Construct(sm, loc, null, null, joystick, heroMovement, heroUltimate, cardSelection, bus);
@@ -366,9 +345,10 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(ftue.IsFtueActive);
             Assert.IsTrue(ftue.IsMoveHintVisible);
-            Assert.IsFalse(moveRoot.activeSelf, "The pre-21.16 move pill stays hidden");
             Assert.IsNotNull(ftue.ControlsHint, "The controls picture is built on the first run");
+            Assert.AreSame(hud.transform, ftue.ControlsHint.transform.parent, "Built in the HUD host");
             Assert.IsTrue(ftue.ControlsHint.IsVisible);
+            Assert.IsFalse(ultRing.activeSelf);
             // The picture alone: the controls step has no dim (author, 10.12.2026).
             Assert.AreEqual(0, ftueGo.GetComponentsInChildren<FtueFocusDim>(true).Length, "No spotlight on the controls step");
             Assert.IsTrue(ftue.ControlsHint.IsGestureShown, "Touch (no input mode service): the hand on the loop");
@@ -391,9 +371,9 @@ namespace ProjectB.Tests.EditMode
             bool selected = false;
             cardSelection.ShowCards(new List<CardData> { dummyCard }, _ => selected = true);
             Assert.IsTrue(ftue.IsLevelUpHintVisible);
-            Assert.IsFalse(lvlRoot.activeSelf, "The pre-21.16 LevelUp pill stays hidden");
             FtueFocusDim levelUpDim = ftue.LevelUpDim;
             Assert.IsNotNull(levelUpDim);
+            Assert.AreSame(cardSelection.CardsArea.parent, levelUpDim.transform.parent, "The dim covers the panel holding the cards");
             Assert.IsTrue(levelUpDim.IsVisible);
             Assert.AreSame(cardSelection.CardsArea, levelUpDim.Target, "The cards are in the spotlight");
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_LEVELUP_HINT), levelUpDim.Caption.text);
@@ -408,11 +388,11 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(levelUpDim.IsVisible);
 
             Assert.IsTrue(ftue.IsUltimateHintVisible, "Ultimate hint appears once first LevelUp completes and ultimate is ready");
-            Assert.IsFalse(ultRoot.activeSelf, "The pre-21.16 ultimate pill stays hidden");
             Assert.IsTrue(ultRing.activeSelf);
             // The ring alone: no caption, no dim and no stopped fight (author, 10.12.2026).
-            Assert.AreEqual(1, ftueGo.GetComponentsInChildren<FtueCaption>(true).Length, "Only the LevelUp dim has a caption");
-            Assert.AreEqual(1, ftueGo.GetComponentsInChildren<FtueFocusDim>(true).Length, "Only the LevelUp step has a dim");
+            Assert.AreEqual(0, ftueGo.GetComponentsInChildren<FtueCaption>(true).Length, "No caption in the HUD");
+            Assert.AreEqual(0, ftueGo.GetComponentsInChildren<FtueFocusDim>(true).Length, "No dim in the HUD");
+            Assert.AreEqual(1, cardSelGo.GetComponentsInChildren<FtueFocusDim>(true).Length, "Only the LevelUp step has a dim");
             Assert.IsFalse(levelUpDim.IsVisible);
 
             // Second LevelUp must NOT show LevelUp hint again
@@ -423,7 +403,6 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(heroUltimate.TryActivate());
             Assert.IsTrue(ftue.HasDismissedUltimateHint);
             Assert.IsFalse(ftue.IsUltimateHintVisible);
-            Assert.IsFalse(ultRoot.activeSelf);
             Assert.IsFalse(ultRing.activeSelf);
         }
 
@@ -439,10 +418,12 @@ namespace ProjectB.Tests.EditMode
             heroUltimate.Construct(heroHealth, null, null, bus, new HeroRuntimeStats(), null);
 
             var ftueGo = Track(new GameObject("GameplayFtueEarly", typeof(RectTransform), typeof(GameplayFtueUI)));
-            var ultRoot = new GameObject("UltimateHint", typeof(RectTransform));
-            ultRoot.transform.SetParent(ftueGo.transform, false);
+            var ultButton = new GameObject("UltButton", typeof(RectTransform));
+            ultButton.transform.SetParent(ftueGo.transform, false);
+            var ultRing = new GameObject("UltRing", typeof(RectTransform));
+            ultRing.transform.SetParent(ultButton.transform, false);
             var ftue = ftueGo.GetComponent<GameplayFtueUI>();
-            SetPrivate(ftue, "ultimateHintRoot", ultRoot);
+            SetPrivate(ftue, "ultimateHighlightRing", ultRing);
             ftue.Construct(sm, new LocalizationService(), null, null, null, null, heroUltimate, null, bus);
             ftue.InitializeFtue();
 
@@ -454,7 +435,7 @@ namespace ProjectB.Tests.EditMode
             ftue.TickFtue();
 
             Assert.IsFalse(ftue.IsUltimateHintVisible, "Already-used ultimate must not re-trigger the FTUE hint on wave 2");
-            Assert.IsFalse(ultRoot.activeSelf);
+            Assert.IsFalse(ultRing.activeSelf);
         }
 
         [Test]
@@ -465,16 +446,17 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(sm.IsFirstRun);
 
             var ftueGo = Track(new GameObject("GameplayFtueSecondRun", typeof(RectTransform), typeof(GameplayFtueUI)));
-            var moveRoot = new GameObject("MoveHint", typeof(RectTransform));
-            moveRoot.transform.SetParent(ftueGo.transform, false);
+            var ultRing = new GameObject("UltRing", typeof(RectTransform));
+            ultRing.transform.SetParent(ftueGo.transform, false);
             var ftue = ftueGo.GetComponent<GameplayFtueUI>();
-            SetPrivate(ftue, "moveHintRoot", moveRoot);
+            SetPrivate(ftue, "ultimateHighlightRing", ultRing);
             ftue.Construct(sm, new LocalizationService());
             ftue.InitializeFtue();
 
             Assert.IsFalse(ftue.IsFtueActive);
             Assert.IsFalse(ftue.IsMoveHintVisible);
-            Assert.IsFalse(moveRoot.activeSelf);
+            Assert.IsNull(ftue.ControlsHint, "No controls picture after the first run");
+            Assert.IsFalse(ultRing.activeSelf);
         }
 
         [Test]
@@ -494,12 +476,8 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(80, cheapestCost);
 
             var menuGo = Track(new GameObject("Menu", typeof(RectTransform), typeof(MainMenuUI)));
-            var glow = new GameObject("FtueGlow", typeof(RectTransform));
-            glow.transform.SetParent(menuGo.transform, false);
-            var hintRoot = new GameObject("FtueHint", typeof(RectTransform));
-            hintRoot.transform.SetParent(menuGo.transform, false);
-            var hintTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            hintTxt.transform.SetParent(hintRoot.transform, false);
+            var safeArea = new GameObject("SafeAreaRoot", typeof(RectTransform));
+            safeArea.transform.SetParent(menuGo.transform, false);
 
             var constBtnGo = Track(new GameObject("ConstellationBtn", typeof(RectTransform), typeof(Image), typeof(Button)));
             constBtnGo.transform.SetParent(menuGo.transform, false);
@@ -533,9 +511,7 @@ namespace ProjectB.Tests.EditMode
             SetPrivate(menu, "constellationShardBadge", constBadge);
             SetPrivate(menu, "playButton", playBtn);
             SetPrivate(menu, "constellationBackButton", constBack);
-            SetPrivate(menu, "ftueUpgradesGlow", glow);
-            SetPrivate(menu, "ftueUpgradesHintRoot", hintRoot);
-            SetPrivate(menu, "ftueUpgradesHintText", hintTxt);
+            SetPrivate(menu, "ftueHost", safeArea.transform as RectTransform);
             menu.Construct(sm, bonusManager, null, null, loc, talentTreeManager: talents);
 
             // Before the first run: no onboarding, no free coins.
@@ -543,8 +519,7 @@ namespace ProjectB.Tests.EditMode
             menu.OnPlayClicked();
             Assert.AreEqual(MenuFtueStep.None, menu.FtueStep);
             Assert.AreEqual(0, sm.Data.coins);
-            Assert.IsFalse(glow.activeSelf);
-            Assert.IsFalse(hintRoot.activeSelf);
+            Assert.IsNull(menu.FtueSpotlight, "No onboarding dim before the first run");
 
             // First death with too few coins -> topped up exactly to the cheapest round star, only once.
             sm.RecordRunResult(new RunResult { waveReached = 3, coinsEarned = 10 });
@@ -563,10 +538,9 @@ namespace ProjectB.Tests.EditMode
             FtueFocusDim dim = menu.FtueSpotlight.Dim;
             Assert.IsNotNull(dim, "Menu steps use the onboarding spotlight");
             Assert.IsTrue(dim.IsVisible);
+            Assert.AreSame(safeArea.transform, dim.transform.parent, "The dim is built in the menu safe area");
             Assert.AreSame(constBtn.transform, dim.Target);
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT), menu.FtueSpotlight.Text);
-            Assert.IsFalse(hintRoot.activeSelf, "The pre-21.16 pill stays hidden");
-            Assert.IsFalse(glow.activeSelf);
             Assert.AreEqual(1, talents.GetAffordableCount());
 
             // The spotlight never sits on top of an open popup (21.4 note at 907×510) and comes back when it closes.
@@ -602,8 +576,6 @@ namespace ProjectB.Tests.EditMode
             menu.RefreshFtueGuide();
             Assert.AreEqual(MenuFtueStep.None, menu.FtueStep);
             Assert.IsFalse(dim.IsVisible);
-            Assert.IsFalse(glow.activeSelf);
-            Assert.IsFalse(hintRoot.activeSelf);
             talents.Dispose();
         }
 
@@ -664,14 +636,8 @@ namespace ProjectB.Tests.EditMode
             var ftueGo = Track(new GameObject("GameplayFtueKeyboard", typeof(RectTransform), typeof(GameplayFtueUI)));
             var canvasRect = (RectTransform)ftueGo.transform;
             canvasRect.sizeDelta = new Vector2(1080f, 1920f); // a desktop browser window in portrait
-            var moveRoot = new GameObject("MoveHint", typeof(RectTransform), typeof(CanvasGroup));
-            moveRoot.transform.SetParent(ftueGo.transform, false);
-            var moveTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            moveTxt.transform.SetParent(moveRoot.transform, false);
 
             var ftue = ftueGo.GetComponent<GameplayFtueUI>();
-            SetPrivate(ftue, "moveHintRoot", moveRoot);
-            SetPrivate(ftue, "moveHintText", moveTxt);
             ftue.Construct(sm, loc, inputModeService: inputMode);
             ftue.InitializeFtue();
 
@@ -721,6 +687,78 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(ftue.HasDismissedMoveHint);
             Assert.IsFalse(ftue.IsMoveHintVisible);
             Assert.IsFalse(hint.IsVisible);
+        }
+
+        [Test]
+        public void ControlsHint_LightsWhatIsPressed_AndLeavesInAShortBeat()
+        {
+            SaveManager sm = CreateSaveManager();
+            var loc = new LocalizationService();
+            var inputMode = new InputModeService(InputMode.KeyboardMouse, listenToInputSystem: false);
+
+            var ftueGo = Track(new GameObject("GameplayFtuePress", typeof(RectTransform), typeof(GameplayFtueUI)));
+            ((RectTransform)ftueGo.transform).sizeDelta = new Vector2(1920f, 1080f);
+            var ftue = ftueGo.GetComponent<GameplayFtueUI>();
+            ftue.Construct(sm, loc, inputModeService: inputMode);
+            ftue.InitializeFtue();
+
+            FtueControlsHint hint = ftue.ControlsHint;
+            UiTheme theme = UiTheme.Current;
+            var group = hint.GetComponent<CanvasGroup>();
+            Assert.IsTrue(hint.IsVisible && hint.AreKeysShown);
+
+            // The keys the player holds sink and turn gold; the others stay white.
+            hint.ApplyPress(FtueControlsHint.Press.W | FtueControlsHint.Press.Right);
+            Assert.AreEqual(theme.gold, hint.GetKeyFaceColor(0), "W is lit");
+            Assert.AreEqual(theme.gold, hint.GetKeyFaceColor(7), "The right arrow is lit");
+            for (int i = 1; i < 7; i++) Assert.AreEqual(theme.textPrimary, hint.GetKeyFaceColor(i), $"Tile {i} is not pressed");
+            Assert.AreEqual(theme.textPrimary, hint.PointerColor);
+
+            // Holding the mouse button presses the cursor; released keys go back.
+            hint.ApplyPress(FtueControlsHint.Press.Pointer);
+            Assert.AreEqual(theme.gold, hint.PointerColor);
+            Assert.AreEqual(theme.textPrimary, hint.GetKeyFaceColor(0));
+
+            // Lighting and the exit run every frame: no allocations.
+            // Warm-up: the first change of each graphic registers it for a canvas rebuild once.
+            for (int i = 0; i < 8; i++) hint.ApplyPress((FtueControlsHint.Press)(1 << i));
+            hint.ApplyPress(FtueControlsHint.Press.None);
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
+            for (int i = 0; i < 8; i++) hint.ApplyPress((FtueControlsHint.Press)(1 << i));
+            hint.ApplyPress(FtueControlsHint.Press.None);
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, "Lighting a key must not allocate");
+
+            // First move with D: the exit keeps the keys in focus, fades the cursor and OR first.
+            hint.ApplyPress(FtueControlsHint.Press.D);
+            ftue.DismissMoveHint();
+            Assert.IsFalse(hint.IsVisible);
+            Assert.IsTrue(hint.IsLeaving);
+            Assert.IsTrue(hint.gameObject.activeSelf, "The exit plays before the object hides");
+            Assert.AreEqual((int)FtueControlsHint.Block.Keys, hint.LeaveFocus);
+
+            hint.TickLeave(0.05f); // warm-up, as above
+            GcAllocs.Begin();
+            hint.TickLeave(0.4f);
+            allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, "The exit beat must not allocate");
+            Assert.AreEqual(0f, hint.GetBlockAlpha(FtueControlsHint.Block.Gesture), 0.01f, "The cursor block the player did not use is gone");
+            Assert.AreEqual(0f, hint.GetBlockAlpha(FtueControlsHint.Block.Or), 0.01f);
+            Assert.AreEqual(1f, hint.GetBlockAlpha(FtueControlsHint.Block.Keys), 1e-4f, "The keys stay");
+            Assert.AreEqual(1f, group.alpha, 1e-4f, "The used block holds for a moment before the hint fades");
+            Assert.AreEqual(theme.gold, hint.GetKeyFaceColor(3), "D stays lit");
+
+            hint.TickLeave(0.6f);
+            Assert.Less(group.alpha, 0.9f, "Then the whole hint fades");
+            Assert.Less(hint.transform.localScale.x, 1f, "and shrinks a little as it sinks");
+
+            hint.TickLeave(FtueControlsHint.LEAVE_SECONDS);
+            Assert.IsFalse(hint.IsLeaving);
+            Assert.IsFalse(hint.gameObject.activeSelf);
+            Assert.AreEqual(FtueControlsHint.Press.None, hint.ShownPress);
+            Assert.AreEqual(1f, hint.GetBlockAlpha(FtueControlsHint.Block.Gesture), 1e-4f, "Blocks are restored for a later Show");
+            Assert.AreEqual(1f, hint.transform.localScale.x, 1e-4f);
         }
 
         [Test]
@@ -797,48 +835,6 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FtueHintBubble_UsesLargeText_FitsPillToText_AndAimsPointer()
-        {
-            var parentGo = Track(new GameObject("BubbleParent", typeof(RectTransform)));
-            ((RectTransform)parentGo.transform).sizeDelta = new Vector2(1080f, 1920f);
-            var root = new GameObject("Bubble", typeof(RectTransform), typeof(Image));
-            root.transform.SetParent(parentGo.transform, false);
-            var rect = (RectTransform)root.transform;
-            rect.sizeDelta = new Vector2(380f, 68f);
-            var label = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            label.transform.SetParent(root.transform, false);
-            label.enableAutoSizing = true;
-            label.fontSizeMax = 26f;
-            label.text = "Spend Boss Shards on Constellation stars";
-
-            FtueHintBubble bubble = FtueHintBubble.Ensure(root, label);
-            Assert.IsNotNull(bubble);
-            Assert.IsFalse(label.enableAutoSizing);
-            Assert.GreaterOrEqual(label.fontSize, 44f, "Onboarding text must be large");
-            Assert.Greater(rect.sizeDelta.x, 380f, "Pill grows to fit the text");
-            Assert.LessOrEqual(rect.sizeDelta.x, 1080f);
-            Assert.Greater(rect.sizeDelta.y, label.fontSize, "Pill is taller than one text line");
-            Assert.AreSame(bubble, FtueHintBubble.Ensure(root, label), "Ensure is idempotent");
-
-            Assert.IsNotNull(bubble.Pointer);
-            Assert.IsFalse(bubble.Pointer.gameObject.activeSelf, "No pointer until a side is set");
-            bubble.SetPointer(FtuePointerSide.Down);
-            Assert.IsTrue(bubble.Pointer.gameObject.activeSelf);
-            Assert.Less(bubble.Pointer.anchoredPosition.y, 0f, "Down pointer sits on the bottom edge");
-            Assert.AreEqual(0f, bubble.Pointer.anchoredPosition.x, 0.01f);
-            Assert.IsFalse(bubble.Pointer.GetComponent<Image>().raycastTarget);
-
-            bubble.SetPointerSlide(80f);
-            bubble.SetPointer(FtuePointerSide.Down);
-            Assert.AreEqual(80f, bubble.Pointer.anchoredPosition.x, 0.01f, "Pointer slides towards an off-centre target");
-
-            bubble.SetPointer(FtuePointerSide.Left);
-            Assert.Less(bubble.Pointer.anchoredPosition.x, 0f);
-            bubble.SetPointer(FtuePointerSide.None);
-            Assert.IsFalse(bubble.Pointer.gameObject.activeSelf);
-        }
-
-        [Test]
         public void GameOverUI_FirstRun_KeepsRestart_AndPulsesMenu_WithoutATimer()
         {
             // Details of the dimmed focus step: GameOverFirstRunTests (plan 21.16).
@@ -878,9 +874,20 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Scenes_GameplayAndMainMenu_HaveFtueObjectsWired_WithThemeHygiene()
+        public void Scenes_GameplayAndMainMenu_HaveFtueHostsWired_AndNoLegacyPills()
         {
-            var liberation = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(LiberationPath);
+            // The pre-21.16 pills and the menu glow were deleted after the author approved the new look (10.12.2026).
+            string[] legacy = { "FtueMoveHint", "FtueLevelUpHint", "FtueUltimateHint", "FtueUpgradesGlow", "FtueUpgradesHint" };
+            void AssertNoLegacy(UnityEngine.SceneManagement.Scene scene)
+            {
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                    {
+                        Assert.IsFalse(System.Array.IndexOf(legacy, t.name) >= 0, $"{scene.name}: legacy onboarding pill {t.name}");
+                    }
+                }
+            }
 
             WithScene(GameplayPath, scene =>
             {
@@ -888,53 +895,27 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(1, ftues.Count, "Gameplay.unity must have exactly one GameplayFtueUI");
                 GameplayFtueUI ftue = ftues[0];
 
-                foreach (string field in new[]
-                {
-                    "moveHintRoot", "moveHintGroup", "moveHintText",
-                    "levelUpHintRoot", "levelUpHintGroup", "levelUpHintText",
-                    "ultimateHintRoot", "ultimateHintGroup", "ultimateHintText", "ultimateHighlightRing"
-                })
-                {
-                    Assert.IsNotNull(GetPrivate(ftue, field), $"GameplayFtueUI.{field} must be wired");
-                }
+                var hudHost = (RectTransform)GetPrivate(ftue, "hudHost");
+                Assert.IsNotNull(hudHost, "GameplayFtueUI.hudHost must be wired");
+                Assert.AreEqual("SafeAreaHUD", hudHost.name, "The controls picture lives in the HUD safe area");
 
-                var moveRoot = (GameObject)GetPrivate(ftue, "moveHintRoot");
-                var lvlRoot = (GameObject)GetPrivate(ftue, "levelUpHintRoot");
-                var ultRoot = (GameObject)GetPrivate(ftue, "ultimateHintRoot");
                 var ultRing = (GameObject)GetPrivate(ftue, "ultimateHighlightRing");
-
-                Assert.IsFalse(moveRoot.activeSelf);
-                Assert.IsFalse(lvlRoot.activeSelf);
-                Assert.IsFalse(ultRoot.activeSelf);
+                Assert.IsNotNull(ultRing, "GameplayFtueUI.ultimateHighlightRing must be wired");
                 Assert.IsFalse(ultRing.activeSelf);
-
-                foreach (GameObject go in new[] { moveRoot, lvlRoot, ultRoot, ultRing })
+                foreach (Graphic g in ultRing.GetComponentsInChildren<Graphic>(true))
                 {
-                    foreach (Graphic g in go.GetComponentsInChildren<Graphic>(true))
-                    {
-                        Assert.IsFalse(g.raycastTarget, $"{go.name}/{g.name} must not block raycasts");
-                    }
-                    foreach (TMP_Text t in go.GetComponentsInChildren<TMP_Text>(true))
-                    {
-                        Assert.IsNotNull(t.font);
-                        Assert.AreNotEqual(liberation, t.font);
-                    }
+                    Assert.IsFalse(g.raycastTarget, $"{ultRing.name}/{g.name} must not block raycasts");
                 }
+                AssertNoLegacy(scene);
             });
 
             WithScene(MainMenuPath, scene =>
             {
                 MainMenuUI menu = FindInScene<MainMenuUI>(scene)[0];
-                var glow = (GameObject)GetPrivate(menu, "ftueUpgradesGlow");
-                var hintRoot = (GameObject)GetPrivate(menu, "ftueUpgradesHintRoot");
-                var hintText = (TMP_Text)GetPrivate(menu, "ftueUpgradesHintText");
-
-                Assert.IsNotNull(glow, "MainMenuUI.ftueUpgradesGlow must be wired");
-                Assert.IsNotNull(hintRoot, "MainMenuUI.ftueUpgradesHintRoot must be wired");
-                Assert.IsNotNull(hintText, "MainMenuUI.ftueUpgradesHintText must be wired");
-                Assert.IsFalse(glow.activeSelf);
-                Assert.IsFalse(hintRoot.activeSelf);
-                Assert.AreNotEqual(liberation, hintText.font);
+                var host = (RectTransform)GetPrivate(menu, "ftueHost");
+                Assert.IsNotNull(host, "MainMenuUI.ftueHost must be wired");
+                Assert.AreEqual("SafeAreaRoot", host.name, "The onboarding dim covers every menu page");
+                AssertNoLegacy(scene);
             });
         }
     }

@@ -1,5 +1,4 @@
 using System;
-using TMPro;
 using UnityEngine;
 using VContainer;
 using ProjectB.Core;
@@ -26,23 +25,13 @@ namespace ProjectB.UI
     {
         private const float MOVE_THRESHOLD_SQR = 0.01f;
 
-        // The pills below were the hints before 21.16; the scene objects stay hidden. The move hint's parent hosts the
-        // controls picture, the LevelUp hint's parent hosts the LevelUp spotlight, the ring is the ultimate hint.
-        [Header("Movement Hint")]
-        [SerializeField] private GameObject moveHintRoot;
-        [SerializeField] private CanvasGroup moveHintGroup;
-        [SerializeField] private TMP_Text moveHintText;
+        [Header("Controls Hint")]
+        [Tooltip("The HUD safe area: the controls picture is built here, under the pause and LevelUp panels.")]
+        [SerializeField] private RectTransform hudHost;
         [SerializeField, Min(0.05f)] private float moveDismissDistance = 0.35f;
 
-        [Header("First LevelUp Hint")]
-        [SerializeField] private GameObject levelUpHintRoot;
-        [SerializeField] private CanvasGroup levelUpHintGroup;
-        [SerializeField] private TMP_Text levelUpHintText;
-
         [Header("First Ready Ultimate Hint")]
-        [SerializeField] private GameObject ultimateHintRoot;
-        [SerializeField] private CanvasGroup ultimateHintGroup;
-        [SerializeField] private TMP_Text ultimateHintText;
+        [Tooltip("The pulsing ring inside the ultimate button: the whole hint.")]
         [SerializeField] private GameObject ultimateHighlightRing;
 
         private SaveManager saveManager;
@@ -134,7 +123,7 @@ namespace ProjectB.UI
             if (initialized) return;
             initialized = true;
 
-            HideLegacyHints();
+            if (ultimateHighlightRing != null) ultimateHighlightRing.SetActive(false);
 
             isFtueActive = saveManager != null && saveManager.IsFirstRun;
             if (!isFtueActive) return;
@@ -155,9 +144,7 @@ namespace ProjectB.UI
             ShowMoveHint();
         }
 
-        /// <summary>The HUD panel that held the old move pill, under the pause and LevelUp panels.</summary>
-        private RectTransform HudHost =>
-            (moveHintRoot != null ? moveHintRoot.transform.parent : transform) as RectTransform;
+        private RectTransform HudHost => hudHost != null ? hudHost : transform as RectTransform;
 
         private RectTransform UltimateButton =>
             ultimateHighlightRing != null ? ultimateHighlightRing.transform.parent as RectTransform : null;
@@ -198,7 +185,7 @@ namespace ProjectB.UI
             return delta.sqrMagnitude >= moveDismissDistance * moveDismissDistance;
         }
 
-        /// <summary>The controls picture is built in code next to the old move pill on the first run only.</summary>
+        /// <summary>The controls picture is built in code, on the first run only, above the rest of the HUD.</summary>
         private void EnsureControlsHintBuilt()
         {
             if (controlsHint != null) return;
@@ -206,7 +193,6 @@ namespace ProjectB.UI
             if (host == null) return;
 
             controlsHint = FtueControlsHint.Create(host, inputModeService, localization);
-            if (moveHintRoot != null) controlsHint.transform.SetSiblingIndex(moveHintRoot.transform.GetSiblingIndex() + 1);
         }
 
         private string Text(string key, string fallback)
@@ -251,14 +237,6 @@ namespace ProjectB.UI
             }
         }
 
-        private void HideLegacyHints()
-        {
-            if (moveHintRoot != null) moveHintRoot.SetActive(false);
-            if (levelUpHintRoot != null) levelUpHintRoot.SetActive(false);
-            if (ultimateHintRoot != null) ultimateHintRoot.SetActive(false);
-            if (ultimateHighlightRing != null) ultimateHighlightRing.SetActive(false);
-        }
-
         private void ShowMoveHint()
         {
             if (hasDismissedMoveHint) return;
@@ -282,11 +260,8 @@ namespace ProjectB.UI
             RectTransform cards = cardSelectionUI != null ? cardSelectionUI.CardsArea : null;
             if (cards == null) return;
 
-            if (levelUpDim == null)
-            {
-                Transform hostTransform = levelUpHintRoot != null ? levelUpHintRoot.transform.parent : cards.parent;
-                levelUpDim = FtueFocusDim.Create(hostTransform as RectTransform, localization, inputModeService);
-            }
+            // The dim covers the LevelUp panel's full-screen content that holds the cards, above the title and reroll.
+            if (levelUpDim == null) levelUpDim = FtueFocusDim.Create(cards.parent as RectTransform, localization, inputModeService);
             isShowingLevelUpHint = true;
             levelUpDim?.Show(cards, cachedLevelUpSkippedHandler, Text(LocalizationService.KEY_FTUE_LEVELUP_HINT, "Choose an upgrade"));
         }

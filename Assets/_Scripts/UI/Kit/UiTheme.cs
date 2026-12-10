@@ -269,8 +269,6 @@ namespace ProjectB.UI
         public Sprite ribbonTailSprite;
         public Sprite menuBgSprite;
         public Sprite pipSprite;
-        [Tooltip("Speech-bubble tail (points down) for onboarding hint bubbles.")]
-        public Sprite pointerSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
         public Sprite softPlateSprite;
         public Material surfaceMaterial;
@@ -647,8 +645,7 @@ namespace ProjectB.UI
                 || sprite == barFrameSprite
                 || sprite == barFillSprite
                 || sprite == ribbonTailSprite
-                || sprite == pipSprite
-                || sprite == pointerSprite;
+                || sprite == pipSprite;
         }
 
         public static Color Hex(int rgb, float alpha = 1f)

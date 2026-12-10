@@ -189,7 +189,6 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_ribbon_tail", width = 64, height = 64, border = Vector4.zero },
             new FrameSpec { name = "kit_menu_bg", width = 256, height = 256, border = Vector4.zero },
             new FrameSpec { name = "kit_pip", width = 48, height = 28, border = new Vector4(12, 13, 12, 11) },
-            new FrameSpec { name = "kit_pointer", width = 64, height = 52, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_left", width = 128, height = 8, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_top", width = 8, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_bottom", width = 8, height = 128, border = Vector4.zero },
@@ -443,7 +442,6 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_ribbon_tail": FillRibbonTail(buf, w, h); break;
                 case "kit_menu_bg": FillMenuBg(buf, w, h); break;
                 case "kit_pip": FillSurfaceBlock(buf, w, h, SurfaceKitSpec.Pip); break;
-                case "kit_pointer": FillPointer(buf, w, h, outline: 5.0f); break;
                 case "kit_grad_left": FillScrimGradientLeft(buf, w, h); break;
                 case "kit_grad_top": FillScrimGradientTop(buf, w, h); break;
                 case "kit_grad_bottom": FillScrimGradientBottom(buf, w, h); break;
@@ -637,33 +635,6 @@ namespace ProjectB.EditorScripts.UiKit
                 float outAlpha = Mathf.Max(bodyAlpha, shadowAlpha);
                 float outLum = Mathf.Lerp(0.00f, l, bodyAlpha / Mathf.Max(0.001f, outAlpha));
                 buf[y * w + x] = Lum(outLum, outAlpha);
-            }
-        }
-
-        // Speech-bubble tail pointing down: open top edge (it tucks under a pill's face), toy-surface face luminance
-        // and the same dark outline as kit_pill on the two slanted edges, so it reads as part of the bubble.
-        private static void FillPointer(Color32[] buf, int w, int h, float outline)
-        {
-            const float faceLum = 0.745f;
-            const float outlineLum = 0.05f;
-            float tipX = w * 0.5f, tipY = 1.5f;
-            float topY = h;
-            // Unit outward normals of the left and right slanted edges.
-            Vector2 leftDir = new Vector2(tipX - 0f, tipY - topY).normalized;
-            Vector2 leftNormal = new Vector2(leftDir.y, -leftDir.x);
-            Vector2 rightDir = new Vector2(w - tipX, topY - tipY).normalized;
-            Vector2 rightNormal = new Vector2(rightDir.y, -rightDir.x);
-
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                var p = new Vector2(x + 0.5f, y + 0.5f);
-                float dLeft = Vector2.Dot(p - new Vector2(0f, topY), leftNormal);
-                float dRight = Vector2.Dot(p - new Vector2(w, topY), rightNormal);
-                float d = Mathf.Max(dLeft, dRight);
-                float alpha = Mathf.Clamp01(0.5f - d);
-                if (alpha <= 0f) { buf[y * w + x] = default; continue; }
-                buf[y * w + x] = Lum(d > -outline ? outlineLum : faceLum, alpha);
             }
         }
 

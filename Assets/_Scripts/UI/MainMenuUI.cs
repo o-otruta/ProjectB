@@ -62,11 +62,9 @@ namespace ProjectB.UI
         [SerializeField] private Button abilitiesBackButton;
         [SerializeField] private Button achievementsBackButton;
 
-        // The glow and the pill were the menu hints before 21.16 and stay hidden; the pill's parent hosts the focus dim.
-        [Header("FTUE Pointer")]
-        [SerializeField] private GameObject ftueUpgradesGlow;
-        [SerializeField] private GameObject ftueUpgradesHintRoot;
-        [SerializeField] private TMP_Text ftueUpgradesHintText;
+        [Header("FTUE")]
+        [Tooltip("The menu safe area: the onboarding dim is built here, above every page and popup.")]
+        [SerializeField] private RectTransform ftueHost;
 
         private SaveManager saveManager;
         private DailyBonusManager bonusManager;
@@ -424,14 +422,16 @@ namespace ProjectB.UI
         /// <summary>Re-evaluates onboarding step and moves highlight + bubble onto a visible target.</summary>
         public void RefreshFtueGuide()
         {
-            EnsureFtueSpotlight();
             if (IsPopupOpen())
             {
-                ftueSpotlight.Hide();
+                ftueSpotlight?.Hide();
                 return;
             }
 
             ftueStep = MenuFtueFlow.Evaluate(saveManager, selectedTab, CanAffordFtueStar());
+            // Players past the onboarding never build the spotlight.
+            if (ftueStep == MenuFtueStep.None && ftueSpotlight == null) return;
+            EnsureFtueSpotlight();
 
             switch (ftueStep)
             {
@@ -460,16 +460,13 @@ namespace ProjectB.UI
             }
         }
 
-        /// <summary>The onboarding spotlight over the whole menu; the pre-21.16 glow and pill stay hidden.</summary>
+        /// <summary>The onboarding spotlight over the whole menu.</summary>
         private void EnsureFtueSpotlight()
         {
             if (ftueSpotlight != null) return;
-            if (ftueUpgradesGlow != null) ftueUpgradesGlow.SetActive(false);
-            if (ftueUpgradesHintRoot != null) ftueUpgradesHintRoot.SetActive(false);
-            Transform host = ftueUpgradesHintRoot != null ? ftueUpgradesHintRoot.transform.parent : transform;
+            RectTransform host = ftueHost != null ? ftueHost : transform as RectTransform;
             cachedFtueSkippedHandler ??= SkipFtueFlow;
-            ftueSpotlight = new FtueSpotlight(FtueFocusDim.Create(host as RectTransform, localization, inputModeService),
-                cachedFtueSkippedHandler);
+            ftueSpotlight = new FtueSpotlight(FtueFocusDim.Create(host, localization, inputModeService), cachedFtueSkippedHandler);
         }
 
         /// <summary>A click off the highlighted element (or focus moved away) skips the rest of the menu onboarding.</summary>

@@ -10,6 +10,8 @@
 | `export_build_report.cs` | Выгружает список ассетов последней сборки из `Library/LastBuild.buildreport` в `buildreport_packed.json` рядом со сборкой |
 | `build_size.js` | Распаковывает `*.data.br` и архив `data.unity3d` внутри него, оценивает вклад каждого ассета в размер |
 | `phone_cdp.py` | Управляет сборкой в Chrome на телефоне по CDP: открыть, скриншот, тап, удержание джойстика, кадры Unity, предупреждения и ошибки консоли |
+| `record_first_run.py` | Видео первой минуты нового игрока на ПК: новый профиль Chrome или Edge, окно 907×510 при DPR 1. Сначала бег зажатой мышью по восьмёрке, потом WASD; на LevelUp кликает среднюю карту, затем ульта (Space). Пишет `.webm`, `.mp4` и `timeline.json` |
+| `record_first_run_phone.py` | То же на телефоне в портрете: `adb screenrecord`, хранилище сборки очищено. Движение — настоящие касания (`adb input motionevent`), карта и ульта — касания через DevTools |
 | `phone_probe.py` | Цена частей картинки на телефоне: через пробник DEV-сборки ставит плотную сцену, замораживает её и выключает части по одной (пост, bloom, тени, пол, свет, лужи, модели…) |
 
 ## Что нужно
@@ -41,6 +43,10 @@ $PY tools/webcheck/shader_timing.py http://127.0.0.1:8123/ chrome Builds/webchec
 # 5. Размер: экспорт BuildReport в редакторе, затем разбор data.br.
 unity command eval --file tools/webcheck/export_build_report.cs --timeout 120
 node tools/webcheck/build_size.js Builds/WebGL_X/Build/WebGL_X.data.br --packed Builds/WebGL_X/buildreport_packed.json --folders --out Builds/webcheck/X_size.json
+
+# 6. Первая минута нового игрока на видео (релизная сборка): ПК и телефон (настройка телефона — как для phone_cdp.py).
+$PY tools/webcheck/record_first_run.py http://127.0.0.1:8123/ chrome Builds/webcheck/X_first_run_pc 60
+PHONE_CDP_PORT=9335 $PY tools/webcheck/record_first_run_phone.py http://localhost:8123/ Builds/webcheck/X_first_run_phone 60 --serial <adb serial>
 ```
 
 ## Как читать результаты

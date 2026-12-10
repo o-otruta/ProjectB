@@ -178,15 +178,11 @@ namespace ProjectB.Tests.EditMode
             heroUltimate.Construct(heroHealth, null, null, bus, new HeroRuntimeStats(), null);
 
             RectTransform host = Host();
-            var moveRoot = new GameObject("MoveHint", typeof(RectTransform));
-            moveRoot.transform.SetParent(host, false);
             RectTransform ultButton = Button(host, new Vector2(820f, -400f), new Vector2(160f, 160f));
             var ring = new GameObject("UltRing", typeof(RectTransform));
             ring.transform.SetParent(ultButton, false);
 
             var ftue = host.gameObject.AddComponent<GameplayFtueUI>();
-            typeof(GameplayFtueUI).GetField("moveHintRoot", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
-                .SetValue(ftue, moveRoot);
             typeof(GameplayFtueUI).GetField("ultimateHighlightRing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .SetValue(ftue, ring);
             ftue.Construct(save, new LocalizationService(), game, heroUltimate: heroUltimate, eventBus: bus);

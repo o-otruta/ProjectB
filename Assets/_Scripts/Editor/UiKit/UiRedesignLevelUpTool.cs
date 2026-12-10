@@ -25,8 +25,6 @@ namespace ProjectB.EditorScripts.UiKit
         public const float PIP_WIDTH = 52f;
         public const float PIP_HEIGHT = 24f;
         public const float BUILD_SLOT_SIZE = 72f;
-        /// <summary>Between the build strip (ends at -368) and the cards container (starts around -450).</summary>
-        public const float FTUE_HINT_PORTRAIT_Y = -200f;   // over the subtitle (206..250 px from the top)
         /// <summary>Portrait card body centre relative to the card centre: slightly lower than the 72 px rarity band.</summary>
         public const float BODY_CENTER_Y = -26f;
         /// <summary>Top of the body block (= top of the 174 px icon) relative to the card centre.</summary>
@@ -95,7 +93,6 @@ namespace ProjectB.EditorScripts.UiKit
                 LevelUpBuildBarUI bar = BuildStrip(content);
                 Set(selection, "buildBar", bar);
                 RestyleReroll(selection, content);
-                RelayoutFtueHint(content);
             }
 
             EditorUtility.SetDirty(selection);
@@ -625,38 +622,6 @@ namespace ProjectB.EditorScripts.UiKit
             Set(selection, "rerollFreeBadge", badge.gameObject);
             Set(selection, "rerollFreeBadgeText", badgeText);
             Set(selection, "rerollIcon", icon);
-        }
-
-        /// <summary>
-        /// Portrait: the first-LevelUp FTUE hint covers the subtitle ("Level 2 · choose an upgrade" says the same),
-        /// so no empty gap is reserved for it between the build strip and the cards.
-        /// </summary>
-        private static void RelayoutFtueHint(Transform content)
-        {
-            Transform hint = content.Find("FtueLevelUpHint");
-            if (hint == null) return;
-            var portrait = P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, FTUE_HINT_PORTRAIT_Y), new Vector2(760f, 56f));
-            hint.SetAsLastSibling();
-            // Opaque: it covers the subtitle, so only the scale pulses (no alpha "glow" pulse on the pill itself).
-            var pulse = hint.GetComponent<PulseUI>();
-            if (pulse != null)
-            {
-                Set(pulse, "glow", null);
-                EditorUtility.SetDirty(pulse);
-            }
-            var pill = hint.GetComponent<Image>();
-            if (pill != null)
-            {
-                Color c = pill.color;
-                c.a = 1f;
-                pill.color = c;
-                var themed = pill.GetComponent<ThemedGraphic>();
-                if (themed != null) themed.Configure(themed.Color, 1f, themed.Sprite);
-            }
-            var r = GetOrAdd<ResponsiveRect>(hint.gameObject);
-            r.SetPreset(LayoutMode.Portrait, portrait);
-            portrait.ApplyTo(Rt(hint));
-            EditorUtility.SetDirty(r);
         }
 
         // ------------------------------------------------------------------ presets
