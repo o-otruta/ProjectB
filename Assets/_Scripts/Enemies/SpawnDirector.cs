@@ -315,11 +315,11 @@ namespace ProjectB.Enemies
             }
             else
             {
-                float randA = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+                float randA = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
                 fwdDir = new Vector3(Mathf.Cos(randA), 0f, Mathf.Sin(randA));
             }
 
-            float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            float baseAngle = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
             int generated = SpawnFormationMath.ComputePositions(
                 formationType,
                 heroPos,
@@ -394,7 +394,7 @@ namespace ProjectB.Enemies
 
             float minInterval = Mathf.Max(5f, densityConfig.formationIntervalMin);
             float maxInterval = Mathf.Max(minInterval, densityConfig.formationIntervalMax);
-            nextFormationTimer = UnityEngine.Random.Range(minInterval, maxInterval);
+            nextFormationTimer = waveManager.SpawnRng.Range(minInterval, maxInterval);
 
             float overshootCap = Mathf.Min(waveManager.MaxActiveEnemies, targetAlive + densityConfig.formationMaxOvershoot);
             if (waveManager.EnemiesAlive >= overshootCap || !waveManager.CanSpawnMoreEnemies)
@@ -514,20 +514,20 @@ namespace ProjectB.Enemies
             {
                 float fwdChance = densityConfig != null ? densityConfig.forwardPackChance : 0.35f;
                 float flankChance = densityConfig != null ? densityConfig.flankPackChance : 0.35f;
-                float roll = UnityEngine.Random.value;
+                float roll = waveManager.SpawnRng.Value;
 
                 if (roll < fwdChance)
                 {
                     float baseA = Mathf.Atan2(moveDir.z, moveDir.x);
                     float coneHalf = (waveManager.Config != null ? waveManager.Config.forwardSpawnConeHalfAngle : 55f) * Mathf.Deg2Rad;
-                    float a = baseA + UnityEngine.Random.Range(-coneHalf, coneHalf);
+                    float a = baseA + waveManager.SpawnRng.Range(-coneHalf, coneHalf);
                     return waveManager.GetValidOffscreenPositionAlongDirection(heroPos, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), extraMargin);
                 }
                 if (roll < fwdChance + flankChance)
                 {
                     float baseA = Mathf.Atan2(moveDir.z, moveDir.x);
-                    float side = UnityEngine.Random.value < 0.5f ? -1f : 1f;
-                    float a = baseA + side * UnityEngine.Random.Range(60f, 120f) * Mathf.Deg2Rad;
+                    float side = waveManager.SpawnRng.Value < 0.5f ? -1f : 1f;
+                    float a = baseA + side * waveManager.SpawnRng.Range(60f, 120f) * Mathf.Deg2Rad;
                     return waveManager.GetValidOffscreenPositionAlongDirection(heroPos, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), extraMargin);
                 }
             }
@@ -569,7 +569,7 @@ namespace ProjectB.Enemies
                 float targetShare = Mathf.Clamp01(activeIntroEntry.introSpawnShare);
                 int denom = Mathf.Max(1, waveTotalPicks + 1);
                 float currentShare = waveIntroPicks / (float)denom;
-                if (currentShare < targetShare && UnityEngine.Random.value < Mathf.Clamp01(targetShare + 0.15f))
+                if (currentShare < targetShare && waveManager.SpawnRng.Value < Mathf.Clamp01(targetShare + 0.15f))
                 {
                     packSize = EvaluatePackSize(activeIntroEntry, wave, false);
                     return activeIntroEntry;
@@ -592,7 +592,7 @@ namespace ProjectB.Enemies
             if (densityConfig != null)
             {
                 densityConfig.GetPackSizeRange(entry.enemy.tier, out int min, out int max);
-                return UnityEngine.Random.Range(min, max + 1);
+                return waveManager.SpawnRng.Range(min, max + 1);
             }
 
             return waveManager.Config != null ? waveManager.Config.GetEffectivePackSize(entry, wave) : 1;
@@ -650,7 +650,7 @@ namespace ProjectB.Enemies
                 return null;
             }
 
-            float target = UnityEngine.Random.value * totalWeight;
+            float target = waveManager.SpawnRng.Value * totalWeight;
             float acc = 0f;
             for (int i = 0; i < eligiblePatternsBuffer.Count; i++)
             {
@@ -681,7 +681,7 @@ namespace ProjectB.Enemies
                 return entries[0];
             }
 
-            float target = UnityEngine.Random.value * totalWeight;
+            float target = waveManager.SpawnRng.Value * totalWeight;
             float acc = 0f;
             EnemyWaveEntry last = null;
             for (int i = 0; i < entries.Count; i++)
@@ -786,13 +786,13 @@ namespace ProjectB.Enemies
             stampedeTracked.RemoveAt(last);
         }
 
-        private static float PickRandomFlankAngle(float minDeg, float maxDeg)
+        private float PickRandomFlankAngle(float minDeg, float maxDeg)
         {
             if (maxDeg <= 0.01f) return 0f;
             float safeMin = Mathf.Max(0f, minDeg);
             float safeMax = Mathf.Max(safeMin, maxDeg);
-            float mag = UnityEngine.Random.Range(safeMin, safeMax);
-            return UnityEngine.Random.value < 0.5f ? mag : -mag;
+            float mag = waveManager.SpawnRng.Range(safeMin, safeMax);
+            return waveManager.SpawnRng.Value < 0.5f ? mag : -mag;
         }
 
         private float ResolveOffscreenDistance(Vector3 dirXZ, float extraMargin)

@@ -12,13 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4eb70a6f3c8d47a448a76e6c0e7dd88c, type: 3}
   m_Name: WaveConfig
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.WaveConfig
-  baseEnemyCount: 6
-  enemiesPerWaveMultiplier: 1.2
-  spawnDelay: 0.5
   waveDelay: 2
   spawnRadiusMin: 10
   spawnRadiusMax: 15
-  maxEnemiesPerWave: 50
   hpLinearPerWave: 0.085
   hpQuadraticPerWave: 0.0002
   hpCurveMultiplier:
@@ -189,18 +185,10 @@ MonoBehaviour:
   eliteAmbushCoinReward: 50
   eliteAmbushCoinBurstCount: 10
   ftueWaves:
-  - enemyCount: 4
-    spawnDelay: 0.7
-    hpMultiplier: 0.75
+  - hpMultiplier: 0.75
     damageMultiplier: 0.85
-  - enemyCount: 5
-    spawnDelay: 0.65
-    hpMultiplier: 0.85
+  - hpMultiplier: 0.85
     damageMultiplier: 0.9
-  minSpawnDelay: 0.16
-  spawnDelayReductionPerWave: 0.012
-  enableWaveOverlap: 1
-  waveOverlapThreshold: 0.3
   packSizeScalingStartWave: 20
   packSizeBonusWaveInterval: 20
   maxPackSizeBonus: 2

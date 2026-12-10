@@ -437,6 +437,102 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(afterSwarm + 6, wm.Director.TotalFormationSpawns);
         }
 
+        private List<string> RunSeededSpawn(int seed, int unityRandomNoiseSeed)
+        {
+            var a = CreateTestEnemy("SeedSlimeA");
+            var b = CreateTestEnemy("SeedSlimeB");
+            var c = CreateTestEnemy("SeedSlimeC", EnemyTier.Regular);
+            var cfg = CreateMinimalWaveConfig(a, maxActive: 300);
+            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = b, minWave = 1, spawnWeight = 1f, packSize = 1, triggerIntroWave = false });
+            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = c, minWave = 1, spawnWeight = 1f, packSize = 1, triggerIntroWave = false });
+
+            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 60f), new Keyframe(10f, 60f));
+            density.patterns = new List<SpawnPatternData>();
+
+            var (wm, _, _) = CreateWaveManager(cfg, density);
+            wm.SpawnRng.Reseed(seed);
+            var director = new SpawnDirector(wm, density);
+            director.Initialize();
+
+            // Other systems draw from UnityEngine.Random in between; the spawn stream must not care.
+            UnityEngine.Random.InitState(unityRandomNoiseSeed);
+            for (int i = 0; i < 40; i++)
+            {
+                int noise = UnityEngine.Random.Range(0, 5);
+                for (int n = 0; n < noise; n++) UnityEngine.Random.Range(0f, 1f);
+                director.TickWithDeltaTime(0.1f);
+            }
+
+            var result = new List<string>(wm.EnemiesAlive);
+            foreach (EnemyBase e in wm.ActiveEnemies)
+            {
+                Vector3 p = e.transform.position;
+                result.Add($"{e.EnemyData.name}@{p.x:F2},{p.z:F2}");
+            }
+            result.Sort(StringComparer.Ordinal);
+
+            var buffer = new List<EnemyBase>(wm.ActiveEnemies);
+            for (int i = 0; i < buffer.Count; i++) wm.DespawnTrackedEnemy(buffer[i]);
+            return result;
+        }
+
+        [Test]
+        public void SpawnDirector_SameSpawnSeed_GivesSameSpawn_IndependentOfUnityRandom()
+        {
+            List<string> first = RunSeededSpawn(seed: 4242, unityRandomNoiseSeed: 1);
+            List<string> second = RunSeededSpawn(seed: 4242, unityRandomNoiseSeed: 999);
+            List<string> other = RunSeededSpawn(seed: 7777, unityRandomNoiseSeed: 1);
+
+            Assert.GreaterOrEqual(first.Count, 40, "The director must reach most of the 60 target in 4 s");
+            CollectionAssert.AreEqual(first, second, "One spawn seed must give the same enemies at the same points");
+            CollectionAssert.AreNotEqual(first, other, "Another seed must give another spawn");
+            Assert.AreEqual(SpawnRandom.DeriveSeed(123), SpawnRandom.DeriveSeed(123));
+            Assert.AreNotEqual(123, SpawnRandom.DeriveSeed(123), "The spawn stream must differ from the arena stream of the same seed");
+        }
+
+        [Test]
+        public void IntroWave_SpawnsAboutHalfNewEnemy()
+        {
+            var old = CreateTestEnemy("IntroOldSlime");
+            var debut = CreateTestEnemy("IntroDebutSkeleton");
+            var cfg = CreateMinimalWaveConfig(old, maxActive: 300);
+            cfg.enemySchedule.Add(new EnemyWaveEntry
+            {
+                enemy = debut,
+                minWave = 3,
+                // Small regular weight, as one type among many in the real schedule: the share comes from the intro rule.
+                spawnWeight = 0.2f,
+                packSize = 1,
+                triggerIntroWave = true,
+                introSpawnShare = 0.5f
+            });
+
+            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 200f), new Keyframe(10f, 200f));
+            density.fodderPackMin = 1;
+            density.fodderPackMax = 1;
+            density.patterns = new List<SpawnPatternData>();
+
+            var (wm, _, _) = CreateWaveManager(cfg, density);
+            SetPrivate(wm, "currentWave", 3);
+            wm.BeginCurrentWavePhase();
+            wm.SpawnRng.Reseed(2110);
+            var director = new SpawnDirector(wm, density);
+            director.Initialize();
+
+            for (int i = 0; i < 60 && wm.EnemiesAlive < 200; i++) director.TickWithDeltaTime(0.1f);
+
+            int debutCount = 0;
+            foreach (EnemyBase e in wm.ActiveEnemies)
+            {
+                if (e.EnemyData == debut) debutCount++;
+            }
+            Assert.GreaterOrEqual(wm.EnemiesAlive, 150);
+            float share = debutCount / (float)wm.EnemiesAlive;
+            Assert.AreEqual(0.5f, share, 0.1f, $"Debut wave must spawn ~50 % of the new enemy, got {share:P0} of {wm.EnemiesAlive}");
+        }
+
         [Test]
         public void SpawnDirector_Tick_ZeroGcAllocations_InSteadyCombat()
         {

@@ -180,13 +180,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(waveConfig);
             Assert.AreEqual(2, waveConfig.FtueWaveCount, "WaveConfig.asset must define 2 FTUE waves");
 
-            Assert.AreEqual(4, waveConfig.ftueWaves[0].enemyCount);
-            Assert.AreEqual(0.7f, waveConfig.ftueWaves[0].spawnDelay, 1e-4f);
             Assert.AreEqual(0.75f, waveConfig.ftueWaves[0].hpMultiplier, 1e-4f);
             Assert.AreEqual(0.85f, waveConfig.ftueWaves[0].damageMultiplier, 1e-4f);
 
-            Assert.AreEqual(5, waveConfig.ftueWaves[1].enemyCount);
-            Assert.AreEqual(0.65f, waveConfig.ftueWaves[1].spawnDelay, 1e-4f);
             Assert.AreEqual(0.85f, waveConfig.ftueWaves[1].hpMultiplier, 1e-4f);
             Assert.AreEqual(0.90f, waveConfig.ftueWaves[1].damageMultiplier, 1e-4f);
         }
@@ -202,11 +198,6 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(assetConfig.IsFtueProtectedWave(3, isFtueRun: true));
             Assert.IsFalse(assetConfig.IsFtueProtectedWave(1, isFtueRun: false));
 
-            Assert.AreEqual(4, assetConfig.GetWaveEnemyCount(1, isFtueRun: true));
-            Assert.AreEqual(5, assetConfig.GetWaveEnemyCount(2, isFtueRun: true));
-            Assert.AreEqual(assetConfig.GetWaveEnemyCount(3, isFtueRun: false), assetConfig.GetWaveEnemyCount(3, isFtueRun: true));
-
-            Assert.AreEqual(6, assetConfig.GetWaveEnemyCount(1, isFtueRun: false));
             Assert.AreEqual(0.75f, assetConfig.GetHpDifficultyMultiplier(1, isFtueRun: true), 1e-4f);
             Assert.AreEqual(1.00f, assetConfig.GetHpDifficultyMultiplier(1, isFtueRun: false), 1e-4f);
             Assert.Less(assetConfig.GetHpDifficultyMultiplier(2, isFtueRun: true), assetConfig.GetHpDifficultyMultiplier(2, isFtueRun: false));

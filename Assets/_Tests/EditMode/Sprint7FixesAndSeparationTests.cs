@@ -298,46 +298,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNull(config.GetIntroEntryForWave(1));
             Assert.IsNull(config.GetIntroEntryForWave(5));
             Assert.IsNull(config.GetIntroEntryForWave(10));
-
-            // Simulate Wave 3 (Bat intro, packSize 1)
-            SimulateAndAssertIntroShare(config, wave: 3, totalEnemies: 20, expectedIntroEnemy: batEntry.enemy);
-
-            // Simulate Wave 6 (Skeleton intro, packSize 4)
-            SimulateAndAssertIntroShare(config, wave: 6, totalEnemies: 24, expectedIntroEnemy: skeletonEntry.enemy);
-        }
-
-        private static void SimulateAndAssertIntroShare(WaveConfig config, int wave, int totalEnemies, EnemyData expectedIntroEnemy)
-        {
-            EnemyWaveEntry introEntry = config.GetIntroEntryForWave(wave);
-            Assert.IsNotNull(introEntry);
-            int introRemaining = Mathf.RoundToInt(totalEnemies * introEntry.introSpawnShare);
-            int spawnedTotal = 0;
-            int spawnedIntro = 0;
-
-            var rng = new System.Random(1337 + wave);
-            while (spawnedTotal < totalEnemies)
-            {
-                EnemyWaveEntry picked = WaveManager.SelectEntryForWaveSpawn(
-                    config,
-                    wave,
-                    totalEnemies - spawnedTotal,
-                    introEntry,
-                    ref introRemaining,
-                    (float)rng.NextDouble(),
-                    (float)rng.NextDouble(),
-                    out int packCount);
-
-                Assert.IsNotNull(picked);
-                spawnedTotal += packCount;
-                if (picked.enemy == expectedIntroEnemy)
-                {
-                    spawnedIntro += packCount;
-                }
-            }
-
-            Assert.AreEqual(totalEnemies, spawnedTotal);
-            float actualShare = (float)spawnedIntro / spawnedTotal;
-            Assert.AreEqual(0.5f, actualShare, 0.05f, $"Intro wave {wave} must spawn ~50% {expectedIntroEnemy.name}");
+            // The ~50 % debut share itself is checked on the real spawner: SpawnDirectorTests.IntroWave_SpawnsAboutHalfNewEnemy.
         }
 
         [Test]

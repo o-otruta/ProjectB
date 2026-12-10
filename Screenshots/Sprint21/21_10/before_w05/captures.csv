@@ -1,0 +1,3 @@
+variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
+landscape_fovcfg,NaturalW34,32.50,1920,1080,15,14,121.27,148.76,,,,landscape_fovcfg/01_natural_w34.png
+portrait,NaturalW34,39.00,1080,1920,12,12,185.67,230.80,,,,portrait/01_natural_w34.png

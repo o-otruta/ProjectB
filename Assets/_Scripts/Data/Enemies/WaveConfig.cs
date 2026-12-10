@@ -47,14 +47,6 @@ namespace ProjectB.Data.Enemies
     [Serializable]
     public class FtueWaveOverride
     {
-        [Min(1)]
-        [Tooltip("Number of enemies in this FTUE wave")]
-        public int enemyCount = 4;
-
-        [Min(0.05f)]
-        [Tooltip("Pause between enemy spawns in this FTUE wave")]
-        public float spawnDelay = 0.7f;
-
         [Min(0.1f)]
         [Tooltip("Enemy HP multiplier for this FTUE wave")]
         public float hpMultiplier = 0.75f;
@@ -67,16 +59,7 @@ namespace ProjectB.Data.Enemies
     [CreateAssetMenu(fileName = "WaveConfig", menuName = "ProjectB/Data/Enemies/WaveConfig")]
     public class WaveConfig : ScriptableObject
     {
-        [Tooltip("Количество врагов в 1-й волне")]
-        public int baseEnemyCount = 10;
-        
-        [Tooltip("Множитель количества врагов с каждой волной")]
-        public float enemiesPerWaveMultiplier = 1.2f;
-        
-        [Tooltip("Пауза между спавном каждого врага в волне")]
-        public float spawnDelay = 0.5f; 
-        
-        [Tooltip("Пауза между волнами (секунды)")]
+        [Tooltip("Задержка перед первой волной забега, если больше 10 с; иначе берётся DensityCurveConfig.initialStartDelay. Волны идут без пауз")]
         public float waveDelay = 3f;
         
         [Tooltip("Мин. радиус спавна вокруг героя")]
@@ -84,9 +67,6 @@ namespace ProjectB.Data.Enemies
         
         [Tooltip("Макс. радиус спавна вокруг героя")]
         public float spawnRadiusMax = 20f;
-        
-        [Tooltip("Максимальное количество врагов в одной волне (потолок)")]
-        public int maxEnemiesPerWave = 50;
 
         [Header("Difficulty Scaling Curves")]
         [Min(0f)]
@@ -301,22 +281,7 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Optional lighter wave overrides applied on waves 1..N during a player's first run (totalRuns == 0)")]
         public List<FtueWaveOverride> ftueWaves = new List<FtueWaveOverride>();
 
-        [Header("Density Scaling & Wave Overlap (Sprint 16.1)")]
-        [Min(0.05f)]
-        [Tooltip("Minimum pause between spawns once wave size saturates at maxEnemiesPerWave")]
-        public float minSpawnDelay = 0.16f;
-
-        [Min(0f)]
-        [Tooltip("Reduction applied to spawnDelay per wave after reaching maxEnemiesPerWave")]
-        public float spawnDelayReductionPerWave = 0.012f;
-
-        [Tooltip("Start the next saturated wave early once alive enemies drop to <= waveOverlapThreshold of spawned count")]
-        public bool enableWaveOverlap = true;
-
-        [Range(0f, 0.75f)]
-        [Tooltip("Fraction of current wave spawned enemies remaining that allows the next wave to start early")]
-        public float waveOverlapThreshold = 0.30f;
-
+        [Header("Pack Size Scaling (Sprint 16.1)")]
         [Min(1)]
         [Tooltip("First wave on which packSize-scaled entries begin gaining bonus enemies per pack")]
         public int packSizeScalingStartWave = 20;
@@ -413,82 +378,6 @@ namespace ProjectB.Data.Enemies
         public bool IsFtueProtectedWave(int wave, bool isFtueRun)
         {
             return isFtueRun && TryGetFtueWave(wave, out _);
-        }
-
-        public int GetWaveEnemyCount(int wave, bool isFtueRun)
-        {
-            if (isFtueRun && TryGetFtueWave(wave, out FtueWaveOverride ftue))
-            {
-                int cap = maxEnemiesPerWave > 0 ? maxEnemiesPerWave : int.MaxValue;
-                return Mathf.Clamp(ftue.enemyCount, 1, cap);
-            }
-            int w = Mathf.Max(0, wave - 1);
-            int count = Mathf.RoundToInt(baseEnemyCount * Mathf.Pow(enemiesPerWaveMultiplier, w));
-            return maxEnemiesPerWave > 0 ? Mathf.Min(count, maxEnemiesPerWave) : Mathf.Max(1, count);
-        }
-
-        public int GetDensitySaturationWave()
-        {
-            if (maxEnemiesPerWave <= 0) return int.MaxValue;
-            if (baseEnemyCount >= maxEnemiesPerWave) return 1;
-            if (enemiesPerWaveMultiplier <= 1.0001f) return int.MaxValue;
-
-            for (int wave = 1; wave <= 200; wave++)
-            {
-                int w = wave - 1;
-                int count = Mathf.RoundToInt(baseEnemyCount * Mathf.Pow(enemiesPerWaveMultiplier, w));
-                if (count >= maxEnemiesPerWave)
-                {
-                    return wave;
-                }
-            }
-
-            return int.MaxValue;
-        }
-
-        public bool IsWaveSaturated(int wave, bool isFtueRun)
-        {
-            if (isFtueRun || maxEnemiesPerWave <= 0 || wave <= 0) return false;
-            return wave >= GetDensitySaturationWave();
-        }
-
-        public float GetWaveSpawnDelay(int wave, bool isFtueRun)
-        {
-            if (isFtueRun && TryGetFtueWave(wave, out FtueWaveOverride ftue))
-            {
-                return Mathf.Max(0.05f, ftue.spawnDelay);
-            }
-
-            float baseDelay = Mathf.Max(0.05f, spawnDelay);
-            if (isFtueRun || spawnDelayReductionPerWave <= 0f)
-            {
-                return baseDelay;
-            }
-
-            int satWave = GetDensitySaturationWave();
-            if (wave <= satWave)
-            {
-                return baseDelay;
-            }
-
-            float floorDelay = Mathf.Min(baseDelay, Mathf.Max(0.05f, minSpawnDelay));
-            float reduced = baseDelay - (wave - satWave) * spawnDelayReductionPerWave;
-            return Mathf.Max(floorDelay, reduced);
-        }
-
-        public int GetOverlapAliveThreshold(int wave, int spawnedInWave, bool isFtueRun, bool isBossWave)
-        {
-            if (!enableWaveOverlap || isBossWave || isFtueRun || waveOverlapThreshold <= 0f || spawnedInWave <= 0)
-            {
-                return 0;
-            }
-
-            if (!IsWaveSaturated(wave, isFtueRun))
-            {
-                return 0;
-            }
-
-            return Mathf.FloorToInt(spawnedInWave * Mathf.Clamp01(waveOverlapThreshold));
         }
 
         public int GetEffectivePackSize(EnemyWaveEntry entry, int wave)

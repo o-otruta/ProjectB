@@ -87,6 +87,21 @@ namespace ProjectB.EditorScripts
         private const float SLAYER_ACHIEVEMENT_COINS = 200f;
         private const float DAILY_BONUS_COINS_PER_HOUR = 300f;
         private const float BOSS_TARGET_FIGHT_SECONDS = 40f;
+        private const float BOSS_WAVE_SECONDS = 25f;
+        private const int TARGET_ALIVE_SAMPLES_PER_WAVE = 8;
+
+        /// <summary>
+        /// Kill rate model (21.10): SpawnDirector keeps the alive population near
+        /// <see cref="DensityCurveConfig.EvaluateTargetAlive"/>, and kills per second grow slower than the crowd:
+        /// kills/s = KILLS_PER_SECOND_AT_REFERENCE_ALIVE x (alive / REFERENCE_ALIVE) ^ KILL_RATE_DENSITY_EXPONENT.
+        /// Calibrated on BalanceBot telemetry of Knight Random + Elemental, Fresh / Mid / Full, before and after the 21.10
+        /// density curve (BalanceReports/sprint21_10_before, sprint21_10_after1; 675 non-boss, non-event waves): halving the
+        /// crowd cuts kills by ~0.55-0.70 in the same waves (elasticity 0.6-0.95), so a linear turnover overstated the drop.
+        /// </summary>
+        private const float KILLS_PER_SECOND_AT_REFERENCE_ALIVE = 11f;
+        private const float REFERENCE_ALIVE = 100f;
+        private const float KILL_RATE_DENSITY_EXPONENT = 0.75f;
+        private const string KILL_MODEL_LABEL = "Kills/s = 11 x (alive/100)^0.75";
 
         private static readonly string[] TabLabels =
         {
@@ -192,6 +207,11 @@ namespace ProjectB.EditorScripts
             return AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
         }
 
+        public static DensityCurveConfig LoadDefaultDensityConfig()
+        {
+            return Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
+        }
+
         public static void GetDefaultXpCurveParameters(out int baseXp, out float xpExponent)
         {
             baseXp = 9;
@@ -231,10 +251,33 @@ namespace ProjectB.EditorScripts
             }
 
             int[] sampleWaves = (waves != null && waves.Length > 0) ? waves : DefaultSampleWaves;
+            int maxSampleWave = 1;
+            for (int i = 0; i < sampleWaves.Length; i++)
+            {
+                maxSampleWave = Mathf.Max(maxSampleWave, sampleWaves[i]);
+            }
+
+            DensityCurveConfig density = LoadDefaultDensityConfig();
+            GetDefaultXpCurveParameters(out int baseXp, out float xpExp);
+            List<WaveSimRow> rows = SimulateWavesDetailed(config, maxSampleWave, 1f, 1f, false, 0f, baseXp, xpExp);
+
             var sb = new StringBuilder(2048);
             sb.AppendLine("=== ProjectB Balance Curve Simulation ===");
+            if (density != null)
+            {
+                sb.AppendLine(
+                    $"Density: TargetAlive 1m={density.EvaluateTargetAlive(1f):F0} / 3m={density.EvaluateTargetAlive(3f):F0} / " +
+                    $"5m={density.EvaluateTargetAlive(5f):F0} / 10m={density.EvaluateTargetAlive(10f):F0} (cap {config.maxActiveEnemies}), " +
+                    $"Phase W1={density.EvaluateWavePhaseDuration(1, false):F1}s / W25={density.EvaluateWavePhaseDuration(25, false):F1}s / " +
+                    $"W50={density.EvaluateWavePhaseDuration(50, false):F1}s, {KILL_MODEL_LABEL}");
+            }
+            else
+            {
+                sb.AppendLine(
+                    $"Density: {DensityCurveConfig.DEFAULT_RESOURCE_PATH} not found, SpawnDirector fallback target (12 + 24/min, max 230), " +
+                    $"{KILL_MODEL_LABEL}");
+            }
             sb.AppendLine(
-                $"BaseCount={config.baseEnemyCount}, Mult={config.enemiesPerWaveMultiplier:F2}, MaxWave={config.maxEnemiesPerWave}, " +
                 $"HpLinear={config.hpLinearPerWave:F3}, HpQuad={config.hpQuadraticPerWave:F4}, " +
                 $"DmgLinear={config.damageLinearPerWave:F3}, MaxDmgMult={config.maxDamageMultiplier:F2}, " +
                 $"CoinLinear={config.coinLinearPerWave:F3}, MaxCoinMult={config.maxCoinMultiplier:F2}");
@@ -246,17 +289,17 @@ namespace ProjectB.EditorScripts
                 float hpMult = config.GetHpDifficultyMultiplier(wave);
                 float dmgMult = config.GetDamageDifficultyMultiplier(wave);
                 float coinMult = config.GetCoinMultiplier(wave);
-                float effSpawnDelay = config.GetWaveSpawnDelay(wave, false);
                 float elitePct = config.GetEliteChanceForWave(wave) * 100f;
-                int enemyCount = Mathf.Min(
-                    Mathf.RoundToInt(config.baseEnemyCount * Mathf.Pow(config.enemiesPerWaveMultiplier, wave - 1)),
-                    config.maxEnemiesPerWave);
+                WaveSimRow row = wave <= rows.Count ? rows[wave - 1] : default;
+                int startSeconds = Mathf.RoundToInt(row.StartSeconds);
 
                 bool isBoss = config.bosses != null && config.bosses.Count > 0 && WaveManager.IsBossWave(wave, config.bossInterval);
                 bool isMiniBoss = WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval);
                 EnemyWaveEntry intro = config.GetIntroEntryForWave(wave);
 
-                sb.Append($"Wave {wave,3} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | Count {enemyCount,2} | Delay {effSpawnDelay:F2}s | Elite {elitePct,2:F0}%");
+                sb.Append(
+                    $"Wave {wave,3} | t {startSeconds / 60,2}:{startSeconds % 60:00} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | " +
+                    $"Alive {row.AvgTargetAlive,3:F0} | Kills {row.Kills,4:F0} | Phase {row.DurationSeconds,4:F1}s | Elite {elitePct,2:F0}%");
                 if (intro != null && intro.enemy != null)
                 {
                     sb.Append($" | INTRO: {intro.enemy.name} ({Mathf.RoundToInt(intro.introSpawnShare * 100f)}%)");
@@ -528,7 +571,7 @@ namespace ProjectB.EditorScripts
 
             int post30Waves = 0;
             int post30LevelUps = 0;
-            float minSecPerLu = float.MaxValue;
+            float post30Seconds = 0f;
 
             for (int i = 0; i < rows.Count; i++)
             {
@@ -536,15 +579,43 @@ namespace ProjectB.EditorScripts
                 if (row.Wave < 30 || row.IsBoss) continue;
                 post30Waves++;
                 post30LevelUps += row.LevelUps;
-                if (row.LevelUps > 0)
+                post30Seconds += row.DurationSeconds;
+            }
+
+            // Shortest real gap between two level-ups on W30+. Wave phases are shorter than 15 s late in the run,
+            // so "phase length / level-ups in the phase" would cap at the phase length; time each level-up instead:
+            // a regular wave's XP arrives evenly over its phase, a boss wave pays out when the boss dies.
+            float minSecPerLu = float.MaxValue;
+            int level = 1;
+            float xpBuffer = 0f;
+            float lastLevelUpSeconds = -1f;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                WaveSimRow row = rows[i];
+                float gain = row.XpGained;
+                float consumed = 0f;
+                int xpForLevel = HeroExperience.CalculateXPForLevel(level, baseXp, xpExponent);
+                while (xpBuffer + gain - consumed >= xpForLevel)
                 {
-                    float secPerLu = row.DurationSeconds / row.LevelUps;
-                    if (secPerLu < minSecPerLu) minSecPerLu = secPerLu;
+                    consumed += xpForLevel - xpBuffer;
+                    xpBuffer = 0f;
+                    level++;
+                    float levelUpSeconds = row.IsBoss || gain <= 0f
+                        ? row.StartSeconds + row.DurationSeconds
+                        : row.StartSeconds + row.DurationSeconds * Mathf.Clamp01(consumed / gain);
+                    if (lastLevelUpSeconds >= 0f && row.Wave >= 30 && !row.IsBoss)
+                    {
+                        minSecPerLu = Mathf.Min(minSecPerLu, levelUpSeconds - lastLevelUpSeconds);
+                    }
+                    lastLevelUpSeconds = levelUpSeconds;
+                    xpForLevel = HeroExperience.CalculateXPForLevel(level, baseXp, xpExponent);
                 }
+                xpBuffer = Mathf.Max(0f, xpBuffer + gain - consumed);
             }
 
             float avgLuPerWave = post30Waves > 0 ? (float)post30LevelUps / post30Waves : 0f;
-            float avgSecPerLu = avgLuPerWave > 0f ? 32f / avgLuPerWave : 999f;
+            // Wave phases are timed by DensityCurveConfig (13-19 s), so use the simulated seconds, not a fixed wave length.
+            float avgSecPerLu = post30LevelUps > 0 ? post30Seconds / post30LevelUps : 999f;
             if (minSecPerLu == float.MaxValue) minSecPerLu = 999f;
 
             return new XpSimulationSummary
@@ -649,6 +720,10 @@ namespace ProjectB.EditorScripts
             public float TotalHp;
             public float RequiredAoeDps;
             public float DurationSeconds;
+            public float StartSeconds;
+            public float AvgTargetAlive;
+            public float Kills;
+            public float XpGained;
             public int HeroLevel;
             public int LevelUps;
             public float CumulativeCoins;
@@ -777,30 +852,36 @@ namespace ProjectB.EditorScripts
             int baseXp,
             float xpExponent)
         {
-            var rows = new List<WaveSimRow>(maxWave);
+            var rows = new List<WaveSimRow>(Mathf.Max(0, maxWave));
             if (config == null || maxWave <= 0) return rows;
+
+            DensityCurveConfig density = LoadDefaultDensityConfig();
 
             float cumCoins = 0f;
             float cumShards = 0f;
+            float runSeconds = 0f;
             int level = 1;
             float xpBuffer = 0f;
 
             float avgEliteHpMult = (config.eliteHpMultiplier + config.juggernautHpMultiplier + config.hasteAuraHpMultiplier) / 3f;
             float eventInterval = Mathf.Max(1f, (config.minWavesBetweenEvents + config.maxWavesBetweenEvents) * 0.5f);
+            bool hasBosses = config.bosses != null && config.bosses.Count > 0;
 
             for (int wave = 1; wave <= maxWave; wave++)
             {
-                bool hasBosses = config.bosses != null && config.bosses.Count > 0;
                 bool isBoss = hasBosses && WaveManager.IsBossWave(wave, config.bossInterval);
                 bool isMiniBoss = WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval);
 
                 float hpMult = config.GetHpDifficultyMultiplier(wave);
                 float coinMult = config.GetCoinMultiplier(wave);
 
+                float waveStartSeconds = runSeconds;
                 float waveHp;
                 float waveXp;
                 float waveCoins;
                 float waveDuration;
+                float avgTargetAlive = 0f;
+                float kills;
 
                 if (isBoss)
                 {
@@ -815,68 +896,39 @@ namespace ProjectB.EditorScripts
                     // Matches probabilistic rounding in EnemyDeathHandler: E[coins] = bossCoin * coinMult
                     waveCoins = Mathf.Max(1, config.bossCoinBurstCount) * (bossCoin * coinMult);
                     cumShards += config.bossShardReward;
-                    waveDuration = 25f;
+                    waveDuration = BOSS_WAVE_SECONDS;
+                    kills = 1f;
                 }
                 else
                 {
-                    int count = Mathf.Min(
-                        Mathf.RoundToInt(config.baseEnemyCount * Mathf.Pow(config.enemiesPerWaveMultiplier, wave - 1)),
-                        config.maxEnemiesPerWave);
+                    waveDuration = EvaluateWavePhaseSeconds(config, density, wave);
+                    avgTargetAlive = AverageTargetAlive(config, density, waveStartSeconds, waveDuration);
+                    kills = EstimateKillsPerSecond(avgTargetAlive) * waveDuration;
 
-                    float totalWeight = 0f;
-                    float weightedHp = 0f;
-                    float weightedXp = 0f;
-                    float weightedCoinChanceValue = 0f;
-                    float weightedCoinDrop = 0f;
-
-                    if (config.enemySchedule != null)
-                    {
-                        for (int i = 0; i < config.enemySchedule.Count; i++)
-                        {
-                            EnemyWaveEntry entry = config.enemySchedule[i];
-                            if (entry == null || !entry.IsEligibleForWave(wave)) continue;
-                            float w = entry.spawnWeight;
-                            totalWeight += w;
-                            weightedHp += w * entry.enemy.hp;
-                            weightedXp += w * entry.enemy.xpDrop;
-                            // Probabilistic rounding expectation: E[drop] = coinDrop * coinMult
-                            float scaledDrop = entry.enemy.coinDrop > 0 ? entry.enemy.coinDrop * coinMult : 0f;
-                            weightedCoinChanceValue += w * entry.enemy.coinDropChance * scaledDrop;
-                            weightedCoinDrop += w * scaledDrop;
-                        }
-                    }
-
-                    float avgHp = totalWeight > 0f ? weightedHp / totalWeight : 20f;
-                    float avgXp = totalWeight > 0f ? weightedXp / totalWeight : 2f;
-                    float avgCoinExpected = totalWeight > 0f ? weightedCoinChanceValue / totalWeight : 0.25f;
-                    float avgCoinDrop = totalWeight > 0f ? weightedCoinDrop / totalWeight : 1f;
-
+                    WaveKillProfile profile = BuildKillProfile(config, density, wave, coinMult);
                     float eliteChance = config.GetEliteChanceForWave(wave);
                     float effectiveHpMult = hpMult * (1f - eliteChance + eliteChance * avgEliteHpMult);
 
-                    waveHp = count * avgHp * effectiveHpMult;
-                    waveXp = count * avgXp;
-                    waveCoins = count * avgCoinExpected;
+                    // HP the build must chew through to keep up with the turnover.
+                    waveHp = kills * profile.AvgHp * effectiveHpMult;
+                    waveXp = kills * profile.XpPerKill;
+                    waveCoins = kills * profile.CoinsPerKill;
 
                     if (isMiniBoss)
                     {
-                        waveHp += avgHp * hpMult * config.miniBossHpMultiplier;
-                        waveXp += config.miniBossXpBurstCount * avgXp;
-                        waveCoins += config.miniBossCoinBurstCount * avgCoinDrop;
+                        // Mini-bosses skip tier drop scaling: burst count x full xpDrop / coinDrop (EnemyDeathHandler).
+                        waveHp += profile.MiniBossBaseHp * hpMult * config.miniBossHpMultiplier;
+                        waveXp += config.miniBossXpBurstCount * profile.MiniBossXpPerCrystal;
+                        waveCoins += config.miniBossCoinBurstCount * profile.MiniBossCoinsPerDrop;
                         cumShards += config.miniBossShardReward;
                     }
-
-                    float effSpawnDelay = config.GetWaveSpawnDelay(wave, false);
-                    float overlapFactor = config.IsWaveSaturated(wave, false) && config.enableWaveOverlap
-                        ? 1f - Mathf.Clamp01(config.waveOverlapThreshold) * 0.5f
-                        : 1f;
-                    float activeCombatTime = Mathf.Min(config.maxWaveDuration, Mathf.Max(12f, (count * effSpawnDelay + 8f) * overlapFactor));
-                    waveDuration = activeCombatTime + config.waveDelay;
 
                     if (includeEvents && config.waveEventsEnabled && wave >= config.firstWaveEventWave && !isMiniBoss)
                     {
                         float swarmAvgCount = (config.swarmRushMinCount + config.swarmRushMaxCount) * 0.5f;
-                        float swarmCoins = swarmAvgCount * 0.22f * coinMult;
+                        GetEnemyDropsPerKill(config.swarmRushEnemyData, density, wave, coinMult, profile,
+                            out float swarmXpPerKill, out float swarmCoinsPerKill);
+                        float swarmCoins = swarmAvgCount * swarmCoinsPerKill;
                         float goblinCoins = config.goldGoblinData != null
                             ? (config.goldGoblinData.deathCoinMin + config.goldGoblinData.deathCoinMax) * 0.4f
                             : 45f;
@@ -884,7 +936,7 @@ namespace ProjectB.EditorScripts
                         float ambushCoins = config.eliteAmbushCoinReward;
 
                         float avgEventCoins = (swarmCoins + goblinCoins + bloodMoonExtraCoins + ambushCoins) * 0.25f;
-                        float avgEventXp = (swarmAvgCount * 2f + 8f + waveXp * Mathf.Max(0f, config.bloodMoonXpMultiplier - 1f) + 12f) * 0.25f;
+                        float avgEventXp = (swarmAvgCount * swarmXpPerKill + 8f + waveXp * Mathf.Max(0f, config.bloodMoonXpMultiplier - 1f) + 12f) * 0.25f;
 
                         waveCoins += avgEventCoins / eventInterval;
                         waveXp += avgEventXp / eventInterval;
@@ -896,6 +948,8 @@ namespace ProjectB.EditorScripts
                         cumShards += config.shrineShardReward * shrineClearRate;
                     }
                 }
+
+                runSeconds += waveDuration;
 
                 float finalWaveCoins = waveCoins * coinBonusMult * COIN_PICKUP_EFFICIENCY;
                 float finalWaveXp = waveXp * xpMult * XP_PICKUP_EFFICIENCY;
@@ -911,14 +965,17 @@ namespace ProjectB.EditorScripts
                     levelUps++;
                 }
 
-                float combatSec = isBoss ? waveDuration : Mathf.Max(1f, waveDuration - config.waveDelay);
                 rows.Add(new WaveSimRow
                 {
                     Wave = wave,
                     IsBoss = isBoss,
                     TotalHp = waveHp,
-                    RequiredAoeDps = waveHp / combatSec,
+                    RequiredAoeDps = waveHp / Mathf.Max(1f, waveDuration),
                     DurationSeconds = waveDuration,
+                    StartSeconds = waveStartSeconds,
+                    AvgTargetAlive = avgTargetAlive,
+                    Kills = kills,
+                    XpGained = finalWaveXp,
                     HeroLevel = level,
                     LevelUps = levelUps,
                     CumulativeCoins = cumCoins,
@@ -927,6 +984,143 @@ namespace ProjectB.EditorScripts
             }
 
             return rows;
+        }
+
+        /// <summary>Per-kill averages for one wave, weighted by the SpawnDirector enemy mix.</summary>
+        private struct WaveKillProfile
+        {
+            public float AvgHp;
+            public float XpPerKill;
+            public float CoinsPerKill;
+            public float MiniBossBaseHp;
+            public float MiniBossXpPerCrystal;
+            public float MiniBossCoinsPerDrop;
+        }
+
+        /// <summary>Average kills per second for a crowd of <paramref name="alive"/> enemies (see the kill rate model above).</summary>
+        private static float EstimateKillsPerSecond(float alive)
+        {
+            if (alive <= 0f) return 0f;
+            return KILLS_PER_SECOND_AT_REFERENCE_ALIVE * Mathf.Pow(alive / REFERENCE_ALIVE, KILL_RATE_DENSITY_EXPONENT);
+        }
+
+        /// <summary>Mirrors <c>WaveManager.GetCurrentWavePhaseDuration</c> for a regular (non-FTUE) wave.</summary>
+        private static float EvaluateWavePhaseSeconds(WaveConfig config, DensityCurveConfig density, int wave)
+        {
+            if (density != null) return density.EvaluateWavePhaseDuration(wave, false);
+            return config.maxWaveDuration > 0f ? config.maxWaveDuration : 18f;
+        }
+
+        /// <summary>Mean SpawnDirector target over the wave; play time drives the curve, the global cap clamps it.</summary>
+        private static float AverageTargetAlive(WaveConfig config, DensityCurveConfig density, float startSeconds, float durationSeconds)
+        {
+            float cap = Mathf.Max(1, config.maxActiveEnemies);
+            float sum = 0f;
+            for (int i = 0; i < TARGET_ALIVE_SAMPLES_PER_WAVE; i++)
+            {
+                float minutes = (startSeconds + durationSeconds * (i + 0.5f) / TARGET_ALIVE_SAMPLES_PER_WAVE) / 60f;
+                // Same fallback as SpawnDirector.EvaluateTargetAliveForState when no DensityCurveConfig is bound.
+                float target = density != null
+                    ? density.EvaluateTargetAlive(minutes)
+                    : Mathf.Clamp(12f + minutes * 24f, 12f, 230f);
+                sum += Mathf.Clamp(target, 0f, cap);
+            }
+            return sum / TARGET_ALIVE_SAMPLES_PER_WAVE;
+        }
+
+        /// <summary>
+        /// Share of spawned enemies per schedule entry: SpawnDirector picks packs by spawnWeight x tier weight,
+        /// and each pick spawns a tier-sized pack.
+        /// </summary>
+        private static float GetEnemyShareWeight(WaveConfig config, DensityCurveConfig density, EnemyWaveEntry entry, int wave)
+        {
+            float pickWeight = Mathf.Max(0f, entry.spawnWeight);
+            if (density == null)
+            {
+                return pickWeight * config.GetEffectivePackSize(entry, wave);
+            }
+
+            density.GetPackSizeRange(entry.enemy.tier, out int packMin, out int packMax);
+            return pickWeight * density.GetSpawnWeightMultiplier(entry.enemy.tier) * (packMin + packMax) * 0.5f;
+        }
+
+        private static WaveKillProfile BuildKillProfile(WaveConfig config, DensityCurveConfig density, int wave, float coinMult)
+        {
+            float shareSum = 0f;
+            float hpSum = 0f;
+            float xpSum = 0f;
+            float coinSum = 0f;
+            float miniWeightSum = 0f;
+            float miniHpSum = 0f;
+            float miniXpSum = 0f;
+            float miniCoinSum = 0f;
+
+            if (config.enemySchedule != null)
+            {
+                for (int i = 0; i < config.enemySchedule.Count; i++)
+                {
+                    EnemyWaveEntry entry = config.enemySchedule[i];
+                    if (entry == null || !entry.IsEligibleForWave(wave)) continue;
+
+                    EnemyData enemy = entry.enemy;
+                    bool tierScaled = density != null && !enemy.bypassTierScaling;
+                    float share = GetEnemyShareWeight(config, density, entry, wave);
+                    float hp = enemy.hp * (tierScaled ? density.GetHpMultiplier(enemy.tier) : 1f);
+                    GetEnemyDropsPerKill(enemy, density, wave, coinMult, default, out float xpPerKill, out float coinsPerKill);
+
+                    shareSum += share;
+                    hpSum += share * hp;
+                    xpSum += share * xpPerKill;
+                    coinSum += share * coinsPerKill;
+
+                    // WaveConfig.SelectMiniBossEnemyForWave: raw spawnWeight, exploders excluded.
+                    if (enemy is ExploderEnemyData) continue;
+                    float w = Mathf.Max(0f, entry.spawnWeight);
+                    miniWeightSum += w;
+                    miniHpSum += w * enemy.hp;
+                    miniXpSum += w * Mathf.Max(0, enemy.xpDrop);
+                    miniCoinSum += w * (enemy.coinDrop > 0 ? enemy.coinDrop * coinMult : 0f);
+                }
+            }
+
+            return new WaveKillProfile
+            {
+                AvgHp = shareSum > 0f ? hpSum / shareSum : 20f,
+                XpPerKill = shareSum > 0f ? xpSum / shareSum : 0.5f,
+                CoinsPerKill = shareSum > 0f ? coinSum / shareSum : 0.07f,
+                MiniBossBaseHp = miniWeightSum > 0f ? miniHpSum / miniWeightSum : 20f,
+                MiniBossXpPerCrystal = miniWeightSum > 0f ? miniXpSum / miniWeightSum : 2f,
+                MiniBossCoinsPerDrop = miniWeightSum > 0f ? miniCoinSum / miniWeightSum : coinMult
+            };
+        }
+
+        /// <summary>
+        /// Expected drops of one regular kill, as in <c>EnemyDeathHandler</c>: XP = xpDrop x tier XP multiplier;
+        /// coins = clamp01(coinDropChance x tier coin-chance multiplier) x coinDrop x wave coin multiplier.
+        /// Falls back to <paramref name="fallback"/> when <paramref name="enemy"/> is missing.
+        /// </summary>
+        private static void GetEnemyDropsPerKill(
+            EnemyData enemy,
+            DensityCurveConfig density,
+            int wave,
+            float coinMult,
+            WaveKillProfile fallback,
+            out float xpPerKill,
+            out float coinsPerKill)
+        {
+            if (enemy == null)
+            {
+                xpPerKill = fallback.XpPerKill;
+                coinsPerKill = fallback.CoinsPerKill;
+                return;
+            }
+
+            bool tierScaled = density != null && !enemy.bypassTierScaling;
+            float tierXpMult = tierScaled ? density.GetXpMultiplier(enemy.tier, wave) : 1f;
+            float tierCoinChanceMult = tierScaled ? density.GetCoinChanceMultiplier(enemy.tier, wave) : 1f;
+            xpPerKill = Mathf.Max(0, enemy.xpDrop) * tierXpMult;
+            float coinChance = Mathf.Clamp01(enemy.coinDropChance * tierCoinChanceMult);
+            coinsPerKill = enemy.coinDrop > 0 ? coinChance * enemy.coinDrop * coinMult : 0f;
         }
     }
 }

@@ -110,14 +110,6 @@ namespace ProjectB.Tests.EditMode
         private WaveConfig CreateMinimalWaveConfig(EnemyData enemy)
         {
             var cfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
-            cfg.baseEnemyCount = 6;
-            cfg.enemiesPerWaveMultiplier = 1.2f;
-            cfg.maxEnemiesPerWave = 50;
-            cfg.spawnDelay = 0.5f;
-            cfg.minSpawnDelay = 0.16f;
-            cfg.spawnDelayReductionPerWave = 0.012f;
-            cfg.enableWaveOverlap = true;
-            cfg.waveOverlapThreshold = 0.30f;
             cfg.packSizeScalingStartWave = 20;
             cfg.packSizeBonusWaveInterval = 20;
             cfg.maxPackSizeBonus = 2;
@@ -149,31 +141,13 @@ namespace ProjectB.Tests.EditMode
             return cfg;
         }
 
-        // --- Sprint 16.1: Density Scaling, Wave Overlap & Corridor Horde ---
+        // --- Sprint 16.1: Pack Scaling & Corridor Horde ---
 
         [Test]
-        public void WaveConfig_DensityScaling_SpawnDelayRampsAfterSaturation_AndOverlapThresholdApplies()
+        public void WaveConfig_PackScaling_AppliesOnlyToFlaggedEntries()
         {
             var assetCfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(assetCfg);
-
-            int satWave = assetCfg.GetDensitySaturationWave();
-            Assert.That(satWave, Is.InRange(12, 16), "6 * 1.2^(W-1) saturates at 50 around W13");
-            Assert.IsFalse(assetCfg.IsWaveSaturated(satWave - 1, isFtueRun: false));
-            Assert.IsTrue(assetCfg.IsWaveSaturated(satWave, isFtueRun: false));
-            Assert.IsFalse(assetCfg.IsWaveSaturated(satWave, isFtueRun: true));
-
-            Assert.AreEqual(assetCfg.spawnDelay, assetCfg.GetWaveSpawnDelay(satWave, false), 0.0001f);
-            float w25Delay = assetCfg.GetWaveSpawnDelay(25, false);
-            float w60Delay = assetCfg.GetWaveSpawnDelay(60, false);
-            Assert.Less(w25Delay, assetCfg.spawnDelay);
-            Assert.AreEqual(assetCfg.minSpawnDelay, w60Delay, 0.0001f);
-
-            // Overlap threshold is 0 before saturation, on FTUE, or on Boss waves, and 30% on saturated regular waves
-            Assert.AreEqual(0, assetCfg.GetOverlapAliveThreshold(satWave - 1, 45, isFtueRun: false, isBossWave: false));
-            Assert.AreEqual(0, assetCfg.GetOverlapAliveThreshold(25, 50, isFtueRun: false, isBossWave: true));
-            Assert.AreEqual(0, assetCfg.GetOverlapAliveThreshold(25, 50, isFtueRun: true, isBossWave: false));
-            Assert.AreEqual(15, assetCfg.GetOverlapAliveThreshold(25, 50, isFtueRun: false, isBossWave: false));
 
             // Pack scaling applies only to flagged entries
             var scaledEntry = new EnemyWaveEntry { packSize = 2, scalePackSizeWithWave = true };
@@ -186,7 +160,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveManager_SaturatedWave_AdvancesEarlyWhenAliveDropsToOverlapThreshold()
+        public void WaveManager_TimerPhase_IgnoresDespawns_AndAdvancesWithSurvivorsAfterPhaseDuration()
         {
             var dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
             dummyEnemy.hp = 100;
@@ -194,8 +168,6 @@ namespace ProjectB.Tests.EditMode
             dummyEnemy.contactDamage = 5;
 
             var cfg = CreateMinimalWaveConfig(dummyEnemy);
-            cfg.baseEnemyCount = 10;
-            cfg.maxEnemiesPerWave = 10; // saturates immediately at W1
 
             var (_, heroHealth, _, bus) = CreateHero();
             int completedEvents = 0;
@@ -890,9 +862,6 @@ namespace ProjectB.Tests.EditMode
             enemyData.contactDamage = 5;
 
             var cfg = CreateMinimalWaveConfig(enemyData);
-            cfg.baseEnemyCount = 10;
-            cfg.enemiesPerWaveMultiplier = 1f;
-            cfg.maxEnemiesPerWave = 50;
             cfg.maxActiveEnemies = 16; // test global cap enforcement under x2 count (10 * 2 = 20 -> capped to 16)
             cfg.hpLinearPerWave = 0f;
             cfg.hpQuadraticPerWave = 0f;

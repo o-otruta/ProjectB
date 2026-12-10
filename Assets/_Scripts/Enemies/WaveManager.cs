@@ -45,6 +45,7 @@ namespace ProjectB.Enemies
         private EnemyTickSystem fallbackEnemyTick;
         private bool hasScopedSpawnDirector;
         private SpawnDirector spawnDirector;
+        private readonly SpawnRandom spawnRandom = new SpawnRandom();
         private int activeSummonedCount;
         private int totalEnemiesSpawned;
         private readonly List<EnemyBase> enemyIterationBuffer = new List<EnemyBase>(256);
@@ -94,9 +95,6 @@ namespace ProjectB.Enemies
         public bool CanSpawnMoreEnemies => activeEnemies.Count < MaxActiveEnemies;
         public int PendingWaveEnemies { get; private set; }
         public int CurrentWaveSpawnedCount => currentWaveSpawnedCount;
-        public int CurrentWaveOverlapThreshold => waveConfig != null
-            ? waveConfig.GetOverlapAliveThreshold(currentWave, currentWaveSpawnedCount, isFtueRun, currentWaveIsBoss)
-            : 0;
         public IReadOnlyCollection<EnemyBase> ActiveEnemies => activeEnemies;
         public IReadOnlyList<FrostSlowZone> ActiveFrostZones => activeFrostZones;
         /// <summary>Sprint 21.7c: the run's element system (surfaces, clouds, reactions); null in bare tests.</summary>
@@ -104,6 +102,8 @@ namespace ProjectB.Enemies
         public WaveConfig Config => waveConfig;
         public DensityCurveConfig DensityConfig => densityConfig;
         public SpawnDirector Director => spawnDirector ??= new SpawnDirector(this, densityConfig);
+        /// <summary>21.10: the run's seeded spawn stream (enemy picks, packs, formations, spawn points, elites, summons).</summary>
+        public SpawnRandom SpawnRng => spawnRandom;
         public bool IsCurrentWaveBoss => currentWaveIsBoss;
         public bool HasWavePhaseStarted => wavePhaseStarted;
         public bool IsHeroDead => heroHealth != null && heroHealth.IsDead;
@@ -610,6 +610,7 @@ namespace ProjectB.Enemies
         {
             if (waveConfig == null) return;
 
+            EnsureSpawnRandomSeeded();
             wavePhaseStarted = true;
             waveStartDelayRemaining = 0f;
             wavePhaseElapsed = 0f;
@@ -643,6 +644,17 @@ namespace ProjectB.Enemies
                     SpawnMiniBoss();
                     miniBossSpawnedForCurrentWave = true;
                 }
+            }
+        }
+
+        /// <summary>Seeds the spawn stream from the run (arena) seed once, when the first wave phase begins.</summary>
+        private void EnsureSpawnRandomSeeded()
+        {
+            if (spawnRandom.IsSeeded) return;
+            int runSeed = arenaGenerator != null ? arenaGenerator.CurrentSeed : 0;
+            if (runSeed != 0)
+            {
+                spawnRandom.Reseed(SpawnRandom.DeriveSeed(runSeed));
             }
         }
 
@@ -803,8 +815,8 @@ namespace ProjectB.Enemies
         {
             for (int attempt = 0; attempt < 10; attempt++)
             {
-                float angle = Random.Range(0f, Mathf.PI * 2f);
-                float radius = Random.Range(minRad, maxRad);
+                float angle = spawnRandom.Range(0f, Mathf.PI * 2f);
+                float radius = spawnRandom.Range(minRad, maxRad);
                 Vector3 candidate = ClampToArena(center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius);
 
                 if (!IsPositionBlocked(candidate))
@@ -813,7 +825,7 @@ namespace ProjectB.Enemies
                 }
             }
 
-            float fallbackAngle = Random.Range(0f, Mathf.PI * 2f);
+            float fallbackAngle = spawnRandom.Range(0f, Mathf.PI * 2f);
             float safeMinRad = Mathf.Max(0f, minRad);
             Vector3 ringOffset = new Vector3(Mathf.Cos(fallbackAngle), 0f, Mathf.Sin(fallbackAngle)) * safeMinRad;
             return ClampToArena(center + ringOffset);
@@ -878,12 +890,12 @@ namespace ProjectB.Enemies
 
             for (int attempt = 0; attempt < 10; attempt++)
             {
-                float jitter = attempt == 0 ? 0f : Random.Range(-0.15f, 0.15f);
+                float jitter = attempt == 0 ? 0f : spawnRandom.Range(-0.15f, 0.15f);
                 float angle = baseAngle + jitter;
                 Vector3 attemptDir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                 float attemptMin = attempt == 0 ? minRad : GetOffscreenSpawnDistance(attemptDir, extraMargin);
                 float attemptMax = attemptMin + Mathf.Max(0f, bandWidth);
-                float radius = Random.Range(attemptMin, attemptMax);
+                float radius = spawnRandom.Range(attemptMin, attemptMax);
                 Vector3 candidate = ClampToArena(center + attemptDir * radius);
 
                 if (!IsPositionBlocked(candidate))
@@ -913,7 +925,7 @@ namespace ProjectB.Enemies
         public Vector3 GetWaveSpawnPosition(float extraMargin = 0f)
         {
             float chance = waveConfig != null ? waveConfig.forwardSpawnChance : 0f;
-            if (chance > 0f && Random.value < chance && TryGetHeroMoveDirection(out Vector3 heroDir))
+            if (chance > 0f && spawnRandom.Value < chance && TryGetHeroMoveDirection(out Vector3 heroDir))
             {
                 return GetForwardSpawnPosition(heroDir, extraMargin);
             }
@@ -926,7 +938,7 @@ namespace ProjectB.Enemies
             Vector3 center = heroTarget != null ? heroTarget.position : Vector3.zero;
             float halfAngle = (waveConfig != null ? waveConfig.forwardSpawnConeHalfAngle : 60f) * Mathf.Deg2Rad;
             float baseAngle = Mathf.Atan2(heroDir.z, heroDir.x);
-            float angle = baseAngle + Random.Range(-halfAngle, halfAngle);
+            float angle = baseAngle + spawnRandom.Range(-halfAngle, halfAngle);
             Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
             return GetValidOffscreenPositionAlongDirection(center, dir, extraMargin);
         }
@@ -939,10 +951,10 @@ namespace ProjectB.Enemies
                 float bandWidth = cameraController.Config.spawnBandWidth;
                 for (int attempt = 0; attempt < 10; attempt++)
                 {
-                    float angle = Random.Range(0f, Mathf.PI * 2f);
+                    float angle = spawnRandom.Range(0f, Mathf.PI * 2f);
                     Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
                     float minRad = cameraController.GetOffscreenSpawnDistance(dir, extraMargin);
-                    float radius = Random.Range(minRad, minRad + bandWidth);
+                    float radius = spawnRandom.Range(minRad, minRad + bandWidth);
                     Vector3 candidate = ClampToArena(center + dir * radius);
 
                     if (!IsPositionBlocked(candidate))
@@ -951,7 +963,7 @@ namespace ProjectB.Enemies
                     }
                 }
 
-                float fallbackAngle = Random.Range(0f, Mathf.PI * 2f);
+                float fallbackAngle = spawnRandom.Range(0f, Mathf.PI * 2f);
                 Vector3 fallbackDir = new Vector3(Mathf.Cos(fallbackAngle), 0f, Mathf.Sin(fallbackAngle));
                 float safeMinRad = cameraController.GetOffscreenSpawnDistance(fallbackDir, extraMargin);
                 return ClampToArena(center + fallbackDir * safeMinRad);
@@ -960,61 +972,6 @@ namespace ProjectB.Enemies
             float legacyMin = (waveConfig != null ? waveConfig.spawnRadiusMin : 10f) + Mathf.Max(0f, extraMargin);
             float legacyMax = (waveConfig != null ? waveConfig.spawnRadiusMax : 15f) + Mathf.Max(0f, extraMargin);
             return GetValidPositionNear(center, legacyMin, legacyMax);
-        }
-
-        public static EnemyWaveEntry SelectEntryForWaveSpawn(
-            WaveConfig config,
-            int wave,
-            int remainingInWave,
-            EnemyWaveEntry introEntry,
-            ref int introRemaining,
-            float introChoiceRoll,
-            float weightedRoll,
-            out int packCount)
-        {
-            if (config == null || remainingInWave <= 0)
-            {
-                packCount = 1;
-                return null;
-            }
-
-            if (introEntry != null && introRemaining > 0)
-            {
-                float introProb = introRemaining >= remainingInWave
-                    ? 1f
-                    : (float)introRemaining / Mathf.Max(1, remainingInWave);
-
-                if (introChoiceRoll < introProb)
-                {
-                    int effectiveIntroPack = config.GetEffectivePackSize(introEntry, wave);
-                    packCount = Mathf.Clamp(effectiveIntroPack, 1, Mathf.Min(remainingInWave, introRemaining));
-                    introRemaining -= packCount;
-                    return introEntry;
-                }
-            }
-
-            EnemyWaveEntry selected = introEntry != null
-                ? config.SelectEnemyEntryForWave(wave, weightedRoll, excludeEntry: introEntry)
-                : config.SelectEnemyEntryForWave(wave, weightedRoll);
-
-            if (selected == null || selected.enemy == null)
-            {
-                packCount = 1;
-                return null;
-            }
-
-            int maxRegularPack = introRemaining > 0
-                ? Mathf.Max(1, remainingInWave - introRemaining)
-                : Mathf.Max(1, remainingInWave);
-            int effectiveSelectedPack = config.GetEffectivePackSize(selected, wave);
-            packCount = Mathf.Clamp(effectiveSelectedPack, 1, maxRegularPack);
-
-            if (ReferenceEquals(selected, introEntry) && introRemaining > 0)
-            {
-                introRemaining = Mathf.Max(0, introRemaining - packCount);
-            }
-
-            return selected;
         }
 
         private void GetWaveDifficultyMultipliers(out float hpMult, out float dmgMult, bool applyMutatorHp = true)
@@ -1077,9 +1034,9 @@ namespace ProjectB.Enemies
             {
                 float eliteMult = ResolveEnemyModifiers().MutatorEliteChanceMultiplier;
                 float chance = Mathf.Clamp01(waveConfig.GetEliteChanceForWave(currentWave) * eliteMult);
-                if (Random.value < chance)
+                if (spawnRandom.Value < chance)
                 {
-                    enemy.MakeElite(PickEliteArchetype(Random.value), waveConfig);
+                    enemy.MakeElite(PickEliteArchetype(spawnRandom.Value), waveConfig);
                 }
             }
 
@@ -1308,7 +1265,7 @@ namespace ProjectB.Enemies
         {
             if (waveConfig == null || !CanSpawnMoreEnemies) return;
 
-            EnemyData selectedType = waveConfig.SelectMiniBossEnemyForWave(currentWave, Random.value);
+            EnemyData selectedType = waveConfig.SelectMiniBossEnemyForWave(currentWave, spawnRandom.Value);
             if (selectedType == null) return;
 
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
@@ -1326,14 +1283,14 @@ namespace ProjectB.Enemies
         {
             if (waveConfig == null) return null;
 
-            EnemyData selectedType = waveConfig.SelectMiniBossEnemyForWave(currentWave, Random.value);
+            EnemyData selectedType = waveConfig.SelectMiniBossEnemyForWave(currentWave, spawnRandom.Value);
             if (selectedType == null) return null;
 
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             EnemyBase enemy = SpawnEnemyInstance(selectedType, position, hpMultiplier, damageMultiplier);
             if (enemy != null)
             {
-                EliteArchetype archetype = overrideArchetype ?? PickEliteArchetype(Random.value);
+                EliteArchetype archetype = overrideArchetype ?? PickEliteArchetype(spawnRandom.Value);
                 enemy.MakeElite(archetype, waveConfig);
             }
             return enemy;
@@ -1414,7 +1371,7 @@ namespace ProjectB.Enemies
                 dir.y = 0f;
                 if (dir.sqrMagnitude <= 0.01f)
                 {
-                    float a = Random.Range(0f, Mathf.PI * 2f);
+                    float a = spawnRandom.Range(0f, Mathf.PI * 2f);
                     dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 }
                 resolvedPos = GetValidOffscreenPositionAlongDirection(heroPos, dir, extraMargin: 0f, bandWidthOverride: 2.0f);

@@ -66,7 +66,6 @@ namespace ProjectB.Tests.EditMode
             WaveConfig testConfig = Track(Object.Instantiate(assetConfig));
             testConfig.maxActiveEnemies = 300;
             testConfig.waveDelay = 0.01f;
-            testConfig.spawnDelay = 0.01f;
             testConfig.maxWaveDuration = 0f; // Prevent StartCoroutine(WaveDurationCoroutine) during EditMode stepping
 
             EnemyData dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());

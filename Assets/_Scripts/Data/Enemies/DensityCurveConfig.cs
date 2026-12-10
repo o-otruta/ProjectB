@@ -11,17 +11,17 @@ namespace ProjectB.Data.Enemies
         public const float DefaultFlankMaxAngleDeg = 15f;
 
         [Header("Population Curve")]
-        [Tooltip("Target alive enemy count as a function of play time in minutes.")]
+        [Tooltip("Target alive enemy count as a function of play time in minutes. 21.10: ~70 at W15 (4.5 min), plateau ~225 from W50 (16 min).")]
         public AnimationCurve targetAliveByMinute = new AnimationCurve(
-            new Keyframe(0f, 16f),
-            new Keyframe(0.5f, 25f),
-            new Keyframe(1f, 36f),
-            new Keyframe(2f, 75f),
-            new Keyframe(3f, 110f),
-            new Keyframe(5f, 190f),
-            new Keyframe(6f, 215f),
-            new Keyframe(8f, 240f),
-            new Keyframe(10f, 255f));
+            new Keyframe(0f, 12f),
+            new Keyframe(1f, 25f),
+            new Keyframe(3f, 49f),
+            new Keyframe(5f, 74f),
+            new Keyframe(8f, 112f),
+            new Keyframe(10f, 142f),
+            new Keyframe(12f, 176f),
+            new Keyframe(14f, 208f),
+            new Keyframe(16f, 225f));
 
         [Min(0.05f)] public float spawnRateGainK = 1.0f;
         [Min(0f)] public float minSpawnRate = 0.5f;
