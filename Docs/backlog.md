@@ -32,7 +32,6 @@
 | 8 | P3 | `autoSyncPersistentDataPath` вместо ручной синхронизации сейва в Web — проверить при обновлении Unity | Г75 |
 | 9 | P3 | DPS-метр в HUD (после забега есть Damage Breakdown) | Г14 |
 | 10 | P3 | Аллокации раз в LevelUp: замыкания в `CardSelectionUI.RefreshSlots` (по одному на карту) и `OnCardClicked` (на каждый клик, хотя лямбда нужна только карте за рекламу), два делегата из групп методов в `UpgradeManager.ShowCards`, `Loc.Format` с тремя аргументами в `FormatLevelBadge`; `SaveManager.HasAnyTalent` перебирает `SerializableDictionary` итератором с `yield` | 21.13 |
-| 11 | P1 | После поворота портрет → ландшафт в Play Mode ряды способностей в HUD остаются горизонтальными (было и до правки HUD 21.9). Вероятная причина: `AbilityHudUI.ApplyLayoutMode` выключает `VerticalLayoutGroup` уже после того, как ряды пометили пересборку от корня `AbilityHud`, и `LayoutRebuilder` пропускает поддерево. Проверить `LayoutRebuilder.MarkLayoutForRebuild` для обоих рядов после переключения; важно при повороте телефона и планшета | 21.9 |
 | 12 | P3 | Editor работает на уровне качества PC (`PC_Renderer`, Forward+), Web — на уровне Web (`Mobile_Renderer`, Forward). В Forward+ объекты на классическом пути отрисовки (с `MaterialPropertyBlock`: герой во время вспышки, боссы) не получают солнце, и кадры Editor расходятся с Web. Варианты: кадры для автора снимать на уровне Web или перевести `PC_Renderer` на Forward (уровень PC в сборки не идёт) | 21.9 |
 | 13 | P3 | Список прогрева шейдеров записан без Mage, Ranger, Necromancer и Seismic Hammer: записать их варианты ([процедура](../tools/webcheck/README.md)) | 21.9 |
 | 14 | P3 | `FirstDrawPrewarmer` / `RenderPrewarmConfig` частично дублируют `WebShaderWarmup`: замерить и убрать лишнее | 21.9 |
@@ -65,6 +64,12 @@
 ---
 
 ## Журнал решений
+
+### 10.12.2026: HUD — ряды способностей после поворота экрана (Claude)
+
+- Задача 11 вне плана закрыта. Причина подтверждена в Play Mode на `Gameplay.unity`: ряды `ActiveSlots` / `PassiveSlots` подписаны на смену режима раньше `AbilityHudUI`, помечают пересборку от корня `AbilityHud`, пока его `VerticalLayoutGroup` ещё включён, а после выключения группы `LayoutRebuilder` пропускает всё поддерево. Портрет → ландшафт оставлял ячейки в строку.
+- Исправление: `AbilityHudUI.ApplyLayoutMode` после переключения группы заново помечает оба ряда (`LayoutRebuilder.MarkLayoutForRebuild`); порядок подписчиков больше не важен.
+- Тест — PlayMode `AbilityHudLayoutTests`: в Edit Mode uGUI сам помечает дочерние группы (заплатка Unity UUM-100091, только для редактора вне Play Mode) и прячет баг. До правки тест падал на шаге «портрет → ландшафт».
 
 ### 10.12.2026: размер Web-сборки 21.8 (Claude)
 

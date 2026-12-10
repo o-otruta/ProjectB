@@ -130,6 +130,17 @@ namespace ProjectB.UI
         {
             if (cachedVerticalGroup == null) cachedVerticalGroup = GetComponent<VerticalLayoutGroup>();
             if (cachedVerticalGroup != null) cachedVerticalGroup.enabled = (mode == LayoutMode.Portrait);
+
+            // The rows switch their own axis and hear the mode first in Gameplay.unity: they queue a rebuild from this
+            // root while its group is still on, and once the group is off LayoutRebuilder skips the whole subtree.
+            // Queue each row again from wherever it roots now.
+            MarkRowForRebuild(activeSlotsContainer);
+            MarkRowForRebuild(passiveSlotsContainer);
+        }
+
+        private static void MarkRowForRebuild(Transform row)
+        {
+            if (row is RectTransform rect) LayoutRebuilder.MarkLayoutForRebuild(rect);
         }
 
         private void Subscribe()
