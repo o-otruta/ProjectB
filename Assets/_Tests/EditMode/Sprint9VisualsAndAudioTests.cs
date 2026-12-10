@@ -118,19 +118,20 @@ namespace ProjectB.Tests.EditMode
             enemyData.contactDamage = 5;
             enemy.Initialize(enemyData, null, null, new GameEventBus(), 1f);
 
+            // 21.9: regular enemies write their look into a per-enemy material copy (SRP Batcher), not a property block.
             var enemyMr = enemyGo.transform.Find("Visuals").GetComponent<MeshRenderer>();
             Assert.IsFalse(enemyMr.HasPropertyBlock());
+            Material enemyLook = enemyMr.sharedMaterial;
+            Track(enemyLook);
+            Assert.AreEqual(0f, enemyLook.GetFloat("_HitFlash"), 0.01f);
 
             enemy.TakeDamage(10);
             Assert.IsTrue(enemy.IsHitFlashing);
-            Assert.IsTrue(enemyMr.HasPropertyBlock());
-            var pb = new MaterialPropertyBlock();
-            enemyMr.GetPropertyBlock(pb);
-            Assert.AreEqual(1f, pb.GetFloat("_HitFlash"), 0.01f);
+            Assert.IsFalse(enemyMr.HasPropertyBlock());
+            Assert.AreEqual(1f, enemyLook.GetFloat("_HitFlash"), 0.01f);
 
             enemy.MakeElite(EliteArchetype.Juggernaut, null);
-            enemyMr.GetPropertyBlock(pb);
-            Color juggernautRim = pb.GetColor("_RimColor");
+            Color juggernautRim = enemyLook.GetColor("_RimColor");
             Assert.Greater(juggernautRim.a, 0.5f);
             Assert.Greater(juggernautRim.r, 0.8f);
 
@@ -149,6 +150,7 @@ namespace ProjectB.Tests.EditMode
             heroHealth.TakeDamage(5);
             Assert.IsTrue(heroHealth.IsHitFlashing);
             Assert.IsTrue(heroMr.HasPropertyBlock());
+            var pb = new MaterialPropertyBlock();
             heroMr.GetPropertyBlock(pb);
             Assert.AreEqual(1f, pb.GetFloat("_HitFlash"), 0.01f);
 

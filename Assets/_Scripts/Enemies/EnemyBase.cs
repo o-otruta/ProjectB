@@ -175,6 +175,8 @@ namespace ProjectB.Enemies
 
         internal void SetArenaGenerator(ArenaGenerator arena) => arenaGenerator = arena;
         private MaterialPropertyBlock propBlock;
+        // Regular enemies write their look into per-enemy materials (SRP Batcher); bosses use propBlock (21.9).
+        private EnemyLookMaterials lookMaterials;
         private float healGlowTimer;
         private float healGlowDuration = HEAL_GLOW_DURATION;
         private bool healGlowRampUp;
@@ -481,6 +483,12 @@ namespace ProjectB.Enemies
         {
             if (enemyRenderers != null) return;
             CacheEnemyRenderers();
+            if (!IsBoss)
+            {
+                lookMaterials = GetComponent<EnemyLookMaterials>();
+                if (lookMaterials == null) lookMaterials = gameObject.AddComponent<EnemyLookMaterials>();
+                lookMaterials.Bind(enemyRenderers);
+            }
             hitVisuals = transform.Find("Visuals");
             if (hitVisuals != null) hitVisualScale = hitVisuals.localScale;
             shadowRenderers = hitVisuals != null ? hitVisuals.GetComponentsInChildren<Renderer>(true) : enemyRenderers;
@@ -741,6 +749,13 @@ namespace ProjectB.Enemies
                 baseTint = Color.Lerp(baseTint, HealGlowTintColor, healGlow * 0.6f);
             }
 
+            if (lookMaterials != null)
+            {
+                bool hasGlow = TryGetGlowEmission(out Color lookEmission);
+                lookMaterials.Apply(baseTint, rimColor, rimPower, clampedFlash, statusTint, hasGlow, lookEmission);
+                return;
+            }
+
             propBlock.SetColor(BaseColorPropertyId, baseTint);
             propBlock.SetColor(RimColorPropertyId, rimColor);
             propBlock.SetFloat(RimPowerPropertyId, rimPower);
@@ -761,6 +776,11 @@ namespace ProjectB.Enemies
         protected void ApplyTint(Color color)
         {
             if (enemyRenderers == null || enemyRenderers.Length == 0) return;
+            if (lookMaterials != null)
+            {
+                lookMaterials.ApplyBaseColor(color);
+                return;
+            }
             if (propBlock == null) propBlock = new MaterialPropertyBlock();
 
             propBlock.SetColor(BaseColorPropertyId, color);
@@ -776,6 +796,11 @@ namespace ProjectB.Enemies
         protected void ClearTint()
         {
             if (enemyRenderers == null || enemyRenderers.Length == 0) return;
+            if (lookMaterials != null)
+            {
+                lookMaterials.Clear();
+                return;
+            }
 
             for (int i = 0; i < enemyRenderers.Length; i++)
             {

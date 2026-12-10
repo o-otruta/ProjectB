@@ -10,7 +10,9 @@ namespace ProjectB.Core
     /// (<see cref="SaveManager.IsFirstRun"/>) the player lands straight in <c>Gameplay</c>, skipping the main menu;
     /// afterwards the game opens on <c>MainMenu</c>. The heavy menu scene is not loaded on the very first launch.
     /// On WebGL the HTML loading overlay is hidden only after the start scene has run its first frame
-    /// (arena generation, first-draw shader compilation), so the player never sees an empty canvas.
+    /// (arena generation, first-draw shader compilation), so the player never sees an empty canvas. Before the start
+    /// scene loads, Boot waits (up to <see cref="ProjectB.Visuals.ShaderWarmupConfig.maxLoaderWaitSeconds"/>) for
+    /// <see cref="ProjectB.Visuals.WebShaderWarmup"/> to compile the recorded Web shader passes.
     /// </summary>
     public sealed class BootRouter : MonoBehaviour
     {
@@ -25,6 +27,13 @@ namespace ProjectB.Core
                 launchContext.SetNormal();
             }
             DontDestroyOnLoad(gameObject);
+
+            // Web: WebShaderWarmup compiles the recorded shader passes here, behind the loader, before the start scene runs.
+            if (RootServices.TryResolve(out ProjectB.Visuals.WebShaderWarmup shaderWarmup))
+            {
+                float waitUntil = Time.realtimeSinceStartup + shaderWarmup.MaxLoaderWaitSeconds;
+                while (!shaderWarmup.IsDone && Time.realtimeSinceStartup < waitUntil) yield return null;
+            }
             SceneManager.LoadScene(ResolveStartScene(saveManager));
 
             // Frames 1-2 of the start scene also carry FirstDrawPrewarmer's shader compiles.

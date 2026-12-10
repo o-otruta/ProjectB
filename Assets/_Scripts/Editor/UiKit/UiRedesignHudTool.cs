@@ -594,7 +594,8 @@ namespace ProjectB.EditorScripts.UiKit
             if (abilityHud == null) return;
             Transform actives = abilityHud.Find("ActiveSlots");
             Transform passives = abilityHud.Find("PassiveSlots");
-            // Portrait VerticalLayoutGroup stacks sibling 0 on top (actives) and sibling 1 below (passives).
+            // Portrait VerticalLayoutGroup stacks sibling 0 on top (actives) and sibling 1 below (passives). In play mode
+            // AbilityHudUI draws the passive row first and reverses the group (fewer draw calls, same picture).
             if (actives != null) actives.SetSiblingIndex(0);
             if (passives != null) passives.SetSiblingIndex(1);
 

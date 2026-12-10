@@ -385,6 +385,69 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void AbilityHud_PassiveRowDrawsFirst_ButTheActiveRowStaysOnTop()
+        {
+            var heroGo = Track(new GameObject("TestHero"));
+            var heroAbilities = heroGo.AddComponent<HeroAbilities>();
+            heroAbilities.Construct(new HeroRuntimeStats(), new GameEventBus(), null, null);
+
+            var prefabGo = Track(new GameObject("SlotPrefab", typeof(RectTransform), typeof(Image), typeof(AbilityHudSlotUI)));
+            var slotPrefab = prefabGo.GetComponent<AbilityHudSlotUI>();
+            SetField(slotPrefab, "borderImage", prefabGo.GetComponent<Image>());
+
+            // As in Gameplay.unity: the portrait group over the rows stacks the authored first child (actives) on top.
+            var hudGo = Track(new GameObject("AbilityHud", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(AbilityHudUI)));
+            var group = hudGo.GetComponent<VerticalLayoutGroup>();
+            group.childControlWidth = group.childControlHeight = false;
+            group.childForceExpandWidth = group.childForceExpandHeight = false;
+            var activeRow = new GameObject("ActiveSlots", typeof(RectTransform));
+            activeRow.transform.SetParent(hudGo.transform, false);
+            var passiveRow = new GameObject("PassiveSlots", typeof(RectTransform));
+            passiveRow.transform.SetParent(hudGo.transform, false);
+            ((RectTransform)activeRow.transform).sizeDelta = ((RectTransform)passiveRow.transform).sizeDelta = new Vector2(500f, 88f);
+            var hud = hudGo.GetComponent<AbilityHudUI>();
+            SetField(hud, "activeSlotsContainer", activeRow.transform);
+            SetField(hud, "passiveSlotsContainer", passiveRow.transform);
+            SetField(hud, "slotPrefab", slotPrefab);
+            hud.Construct(heroAbilities);
+            hud.Refresh();
+
+            Assert.Less(passiveRow.transform.GetSiblingIndex(), activeRow.transform.GetSiblingIndex(),
+                "active badges overhang the passive row: drawn first, the passive sockets share the active sockets' batch layers");
+            Assert.IsTrue(group.reverseArrangement, "the rows are laid out in reverse");
+            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)hudGo.transform);
+            Assert.Greater(((RectTransform)activeRow.transform).anchoredPosition.y, ((RectTransform)passiveRow.transform).anchoredPosition.y,
+                "on screen the active row is still on top");
+
+            hud.Refresh();
+            Assert.Less(passiveRow.transform.GetSiblingIndex(), activeRow.transform.GetSiblingIndex(), "a second refresh keeps the order");
+            Assert.IsTrue(group.reverseArrangement);
+        }
+
+        [Test]
+        public void HudVisibility_FadedOutHudStopsDrawing_AndDrawsAgainWhenItFadesIn()
+        {
+            var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(Canvas)));
+            var hudGo = Track(new GameObject("SafeAreaHUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasGroup)));
+            hudGo.transform.SetParent(rootGo.transform, false);
+            var joystickGo = Track(new GameObject("JoystickBg", typeof(RectTransform), typeof(CanvasGroup)));
+            joystickGo.transform.SetParent(rootGo.transform, false);
+            var hudCanvas = hudGo.GetComponent<Canvas>();
+            var rootCanvas = rootGo.GetComponent<Canvas>();
+            var controller = rootGo.AddComponent<HudVisibilityController>();
+            controller.EditorSetup(new[] { hudGo.GetComponent<CanvasGroup>(), joystickGo.GetComponent<CanvasGroup>() });
+
+            controller.ForceState(GameState.LevelUp);
+            Assert.AreEqual(0f, hudGo.GetComponent<CanvasGroup>().alpha);
+            Assert.IsFalse(hudCanvas.enabled, "a group at alpha 0 still draws every graphic: its own canvas switches off");
+            Assert.IsTrue(rootCanvas.enabled, "the root canvas also holds toasts and panels");
+
+            controller.ForceState(GameState.Playing);
+            Assert.AreEqual(1f, hudGo.GetComponent<CanvasGroup>().alpha);
+            Assert.IsTrue(hudCanvas.enabled, "the HUD draws again as soon as it fades in");
+        }
+
+        [Test]
         public void HudIcons_EveryAbilityAndUltimateIconIsInTheHudAtlas_WithTheLooseFilesLook()
         {
             var atlas = AssetDatabase.LoadAssetAtPath<SpriteAtlas>(HudIconAtlasBuilder.ATLAS_PATH);

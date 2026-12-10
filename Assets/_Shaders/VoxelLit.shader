@@ -65,35 +65,21 @@ Shader "ProjectB/VoxelLit"
             float _GrassWindAmplitude;
             float _GrassWindSpeed;
             float _GrassWindScale;
-        #if !defined(UNITY_INSTANCING_ENABLED)
+            // Look props live in UnityPerMaterial in every pass and variant: one CBUFFER layout keeps VoxelLit on
+            // the SRP Batcher (21.9). Per-object looks go through per-object materials (EnemyLookMaterials) or a
+            // MaterialPropertyBlock (hero, bosses, barrels); instanced draws use no per-instance look arrays.
             half4 _BaseColor;
             half4 _RimColor;
             half _RimPower;
             half _HitFlash;
             half4 _StatusTint;
-        #endif
         CBUFFER_END
 
-        #if defined(UNITY_INSTANCING_ENABLED)
-        UNITY_INSTANCING_BUFFER_START(Props)
-            UNITY_DEFINE_INSTANCED_PROP(half4, _BaseColor)
-            UNITY_DEFINE_INSTANCED_PROP(half4, _RimColor)
-            UNITY_DEFINE_INSTANCED_PROP(half, _RimPower)
-            UNITY_DEFINE_INSTANCED_PROP(half, _HitFlash)
-            UNITY_DEFINE_INSTANCED_PROP(half4, _StatusTint)
-        UNITY_INSTANCING_BUFFER_END(Props)
-        #define VOXEL_BASE_COLOR  UNITY_ACCESS_INSTANCED_PROP(Props, _BaseColor)
-        #define VOXEL_RIM_COLOR   UNITY_ACCESS_INSTANCED_PROP(Props, _RimColor)
-        #define VOXEL_RIM_POWER   UNITY_ACCESS_INSTANCED_PROP(Props, _RimPower)
-        #define VOXEL_HIT_FLASH   UNITY_ACCESS_INSTANCED_PROP(Props, _HitFlash)
-        #define VOXEL_STATUS_TINT UNITY_ACCESS_INSTANCED_PROP(Props, _StatusTint)
-        #else
         #define VOXEL_BASE_COLOR  _BaseColor
         #define VOXEL_RIM_COLOR   _RimColor
         #define VOXEL_RIM_POWER   _RimPower
         #define VOXEL_HIT_FLASH   _HitFlash
         #define VOXEL_STATUS_TINT _StatusTint
-        #endif
 
         // Pickup motion: zero-CPU vertical bob + spin around the object's Y axis, so collectible
         // XP crystals / coins read as interactive against static background props.

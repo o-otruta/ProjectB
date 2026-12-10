@@ -63,6 +63,12 @@ namespace ProjectB.Core
             builder.RegisterInstance(graphicsQualityConfig);
             builder.RegisterEntryPoint<ProjectB.Visuals.GraphicsQualityService>().AsSelf();
 
+            // Web: compile the recorded shader passes behind the HTML loader (BootRouter waits for it).
+            ShaderWarmupConfig shaderWarmupConfig = Resources.Load<ShaderWarmupConfig>(ShaderWarmupConfig.RESOURCE_PATH);
+            if (shaderWarmupConfig != null) builder.RegisterInstance(shaderWarmupConfig);
+            else builder.RegisterInstance(ScriptableObject.CreateInstance<ShaderWarmupConfig>());
+            builder.RegisterEntryPoint<WebShaderWarmup>().AsSelf();
+
             // Eagerly construct LocalizationService first so Current is bound to SaveManager before any UI reads or subscribes.
             builder.RegisterBuildCallback(container =>
             {

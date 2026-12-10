@@ -32,6 +32,7 @@ namespace ProjectB.UI
         private readonly List<AbilityHudSlotUI> passiveSlots = new List<AbilityHudSlotUI>(HeroAbilities.MAX_PASSIVE_SLOTS);
         private readonly List<AbilityHudSlotUI> legacySlots = new List<AbilityHudSlotUI>();
         private bool isSubscribed;
+        private bool rowsOrdered;
         private LayoutModeBinding layoutBinding;
         private VerticalLayoutGroup cachedVerticalGroup;
         private PauseMenuUI pauseMenu;
@@ -159,6 +160,7 @@ namespace ProjectB.UI
 
             if (activeSlotsContainer != null || passiveSlotsContainer != null)
             {
+                DrawPassiveRowFirst();
                 if (activeSlotsContainer != null)
                 {
                     EnsureSlotCount(activeSlotsContainer, activeSlots, HeroAbilities.MAX_ACTIVE_SLOTS);
@@ -288,6 +290,30 @@ namespace ProjectB.UI
             if (group == null) return false;
             group.reverseArrangement = true;
             return true;
+        }
+
+        /// <summary>
+        /// The passive row draws before the active row; a layout group over the two rows (portrait) lays them out in
+        /// reverse, so the active row stays on top. Active sockets hang their level badges 16 units past the socket edge,
+        /// into the passive row's rect (beside it in landscape, below it in portrait). Drawn after the active row, every
+        /// passive socket stacked its layers above the whole active row, and twelve sockets took ten draw calls; drawn
+        /// first, both rows share the layers and take five. The overhang only covers transparent margins, so the picture
+        /// is the same. Runs once.
+        /// </summary>
+        private void DrawPassiveRowFirst()
+        {
+            if (rowsOrdered || activeSlotsContainer == null || passiveSlotsContainer == null) return;
+            rowsOrdered = true;
+            Transform rows = activeSlotsContainer.parent;
+            if (rows == null || passiveSlotsContainer.parent != rows) return;
+            int activeIndex = activeSlotsContainer.GetSiblingIndex();
+            if (passiveSlotsContainer.GetSiblingIndex() < activeIndex) return;
+
+            var group = rows.GetComponent<HorizontalOrVerticalLayoutGroup>();
+            // Reversing a group moves all of its children: the on-screen order survives only for exactly these two rows.
+            if (group != null && (group.reverseArrangement || rows.childCount != 2)) return;
+            passiveSlotsContainer.SetSiblingIndex(activeIndex);
+            if (group != null) group.reverseArrangement = true;
         }
     }
 }

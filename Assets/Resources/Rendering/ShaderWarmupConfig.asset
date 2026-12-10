@@ -1,0 +1,331 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 172410307509f374a9be31dda1fa7ced, type: 3}
+  m_Name: ShaderWarmupConfig
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Visuals.ShaderWarmupConfig
+  warmOnWeb: 1
+  variants:
+  - shader: {fileID: 4800000, guid: 4045a0574adba524fa0cff02db209460, type: 3}
+    pass: ExplosionShockwave
+    keywords: []
+  - shader: {fileID: 4800000, guid: 7150a1a61ebf7bc4baee1282da845908, type: 3}
+    pass: DrawHiddenHero
+    keywords: []
+  - shader: {fileID: 4800000, guid: 7150a1a61ebf7bc4baee1282da845908, type: 3}
+    pass: MarkVisibleHero
+    keywords: []
+  - shader: {fileID: 4800000, guid: 0d3aec50ecc31ac4bb7cc7030c310027, type: 3}
+    pass: Outline
+    keywords: []
+  - shader: {fileID: 4800000, guid: 5f1864addb451f54bae8c86d230f736e, type: 3}
+    pass: Bloom Blur Horizontal
+    keywords: []
+  - shader: {fileID: 4800000, guid: 5f1864addb451f54bae8c86d230f736e, type: 3}
+    pass: Bloom Blur Vertical
+    keywords: []
+  - shader: {fileID: 4800000, guid: 5f1864addb451f54bae8c86d230f736e, type: 3}
+    pass: Bloom Prefilter
+    keywords: []
+  - shader: {fileID: 4800000, guid: 5f1864addb451f54bae8c86d230f736e, type: 3}
+    pass: Bloom Upsample
+    keywords: []
+  - shader: {fileID: 4800000, guid: 65df88701913c224d95fc554db28381a, type: 3}
+    pass: LutBuilderLdr
+    keywords: []
+  - shader: {fileID: 4800000, guid: e7857e9d0c934dc4f83f270f8447b006, type: 3}
+    pass: UberPost
+    keywords:
+    - _BLOOM_LQ
+    - _TONEMAP_NEUTRAL
+    - _USE_FAST_SRGB_LINEAR_CONVERSION
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: BakeCells
+    keywords: []
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: BakeMoss
+    keywords: []
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: BakeSurface
+    keywords:
+    - _GROUND_GROOVES
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_BAKED
+    - _MAIN_LIGHT_SHADOWS
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_GROOVES
+    - _MAIN_LIGHT_SHADOWS
+  - shader: {fileID: 4800000, guid: 2cc92aae8f129c043931f3c8ad6a89ea, type: 3}
+    pass: DamageNumbers
+    keywords: []
+  - shader: {fileID: 4800000, guid: de4efaee42a763543b81eec1f1081b96, type: 3}
+    pass: DepthPrepass
+    keywords: []
+  - shader: {fileID: 4800000, guid: c58d717993bf9f14d9d0128504685803, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - PROJECTB_FX_LITE
+    - _KIND_ELECTRIC
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - PROJECTB_FX_LITE
+    - _KIND_FIRE
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - PROJECTB_FX_LITE
+    - _KIND_ICE
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - PROJECTB_FX_LITE
+    - _KIND_POISON
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - PROJECTB_FX_LITE
+    - _KIND_TAR
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - PROJECTB_FX_LITE
+    - _KIND_WATER
+  - shader: {fileID: 4800000, guid: c1b144cdda65480da245f12f228ab82d, type: 3}
+    pass: <Unnamed Pass 0>
+    keywords:
+    - INSTANCING_ON
+  - shader: {fileID: 4800000, guid: a6dd868aff0fdc743a7a4d25899fe68d, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - PROJECTB_FX_LITE
+  - shader: {fileID: 4800000, guid: a6dd868aff0fdc743a7a4d25899fe68d, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - PROJECTB_FX_LITE
+  - shader: {fileID: 4800000, guid: 7efe6d638e4690d478465e89cfb58a4e, type: 3}
+    pass: <Unnamed Pass 0>
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+  - shader: {fileID: 4800000, guid: cd0350d4cc0d6114b9da2d9bdf40074e, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+  - shader: {fileID: 4800000, guid: cd0350d4cc0d6114b9da2d9bdf40074e, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+  - shader: {fileID: 4800000, guid: d98dd61b023a0544dac070a9fe90dada, type: 3}
+    pass: Beam
+    keywords:
+    - FOG_LINEAR
+  - shader: {fileID: 4800000, guid: d98dd61b023a0544dac070a9fe90dada, type: 3}
+    pass: Beam
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+  - shader: {fileID: 4800000, guid: be1b6141b5becec4a9869851391aaf1f, type: 3}
+    pass: Default
+    keywords:
+    - UNITY_UI_CLIP_RECT
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _EMISSION
+    - _MAIN_LIGHT_SHADOWS
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _EMISSION
+    - _MAIN_LIGHT_SHADOWS
+    - _PICKUP_MOTION
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _GRASS_WIND
+    - _MAIN_LIGHT_SHADOWS
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _MAIN_LIGHT_SHADOWS
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _MAIN_LIGHT_SHADOWS
+    - _PICKUP_MOTION
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _EMISSION
+    - _MAIN_LIGHT_SHADOWS
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _EMISSION
+    - _MAIN_LIGHT_SHADOWS
+    - _PICKUP_MOTION
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _MAIN_LIGHT_SHADOWS
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _MAIN_LIGHT_SHADOWS
+    - _PICKUP_MOTION
+  - shader: {fileID: 4800000, guid: 3e480a850407d6f4e81799a0e8a384ce, type: 3}
+    pass: ShadowCaster
+    keywords:
+    - _PICKUP_MOTION
+  - shader: {fileID: 106, guid: 0000000000000000f000000000000000, type: 0}
+    pass: <Unnamed Pass 0>
+    keywords:
+    - _SUNDISK_SIMPLE
+  - shader: {fileID: 4800000, guid: fe393ace9b354375a9cb14cdbbc28be4, type: 3}
+    pass: <Unnamed Pass 0>
+    keywords:
+    - UNITY_UI_CLIP_RECT
+  - shader: {fileID: 4800000, guid: cf81c85f95fe47e1a27f6ae460cf182c, type: 3}
+    pass: Default
+    keywords: []
+  - shader: {fileID: 10770, guid: 0000000000000000f000000000000000, type: 0}
+    pass: Default
+    keywords:
+    - UNITY_UI_ALPHACLIP
+  - shader: {fileID: 10770, guid: 0000000000000000f000000000000000, type: 0}
+    pass: Default
+    keywords:
+    - UNITY_UI_CLIP_RECT
+  - shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _ADDITIONAL_LIGHTS
+    - _EMISSION
+    - _LIGHT_LAYERS
+    - _MAIN_LIGHT_SHADOWS
+    - _REFLECTION_PROBE_BLENDING
+    - _REFLECTION_PROBE_BOX_PROJECTION
+  - shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _ADDITIONAL_LIGHTS
+    - _ENVIRONMENTREFLECTIONS_OFF
+    - _LIGHT_LAYERS
+    - _MAIN_LIGHT_SHADOWS
+    - _REFLECTION_PROBE_BLENDING
+    - _REFLECTION_PROBE_BOX_PROJECTION
+    - _SPECULARHIGHLIGHTS_OFF
+  - shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _ADDITIONAL_LIGHTS
+    - _LIGHT_LAYERS
+    - _MAIN_LIGHT_SHADOWS
+    - _REFLECTION_PROBE_BLENDING
+    - _REFLECTION_PROBE_BOX_PROJECTION
+  - shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _ADDITIONAL_LIGHTS
+    - _ALPHAPREMULTIPLY_ON
+    - _LIGHT_LAYERS
+    - _MAIN_LIGHT_SHADOWS
+    - _REFLECTION_PROBE_BLENDING
+    - _REFLECTION_PROBE_BOX_PROJECTION
+    - _SURFACE_TYPE_TRANSPARENT
+  - shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _ADDITIONAL_LIGHTS
+    - _EMISSION
+    - _LIGHT_LAYERS
+    - _MAIN_LIGHT_SHADOWS
+    - _REFLECTION_PROBE_BLENDING
+    - _REFLECTION_PROBE_BOX_PROJECTION
+  - shader: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _ADDITIONAL_LIGHTS
+    - _LIGHT_LAYERS
+    - _MAIN_LIGHT_SHADOWS
+    - _REFLECTION_PROBE_BLENDING
+    - _REFLECTION_PROBE_BOX_PROJECTION
+  - shader: {fileID: 4800000, guid: 0406db5a14f94604a8c57ccfbc9f3b46, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+  - shader: {fileID: 4800000, guid: 0406db5a14f94604a8c57ccfbc9f3b46, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+    - _SURFACE_TYPE_TRANSPARENT
+  - shader: {fileID: 4800000, guid: 0406db5a14f94604a8c57ccfbc9f3b46, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _SURFACE_TYPE_TRANSPARENT
+  - shader: {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}
+    pass: Unlit
+    keywords:
+    - FOG_LINEAR
+  - shader: {fileID: 4800000, guid: 650dd9526735d5b46b79224bc6e94025, type: 3}
+    pass: Unlit
+    keywords:
+    - FOG_LINEAR
+    - _SURFACE_TYPE_TRANSPARENT
+  variantsPerFrame: 2
+  maxLoaderWaitSeconds: 5
+  logCompilesInDevelopmentBuilds: 0
