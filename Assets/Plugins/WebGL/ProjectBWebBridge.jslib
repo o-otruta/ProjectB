@@ -149,11 +149,13 @@ mergeInto(LibraryManager.library, {
         return n;
     },
 
-    // 1 when the primary pointer is a finger and there is no fine pointer (mouse, touchpad) at all: a phone, or a
-    // tablet without a mouse. Touchscreen laptops have a fine pointer, so they stay on keyboard and mouse.
+    // 1 when the primary pointer is a finger and nothing can hover (no mouse, touchpad or trackball): a phone, or a
+    // tablet without a mouse. A stylus digitizer counts as a fine pointer that cannot hover, so tablets with pen
+    // support (Lenovo Xiaoxin Pad: any-pointer fine, any-hover none) are touch too; asking for "no fine pointer"
+    // put them on keyboard hints. Touchscreen laptops have a touchpad that hovers, so they stay on keyboard and mouse.
     ProjectB_IsTouchPrimary: function() {
         try {
-            return window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-pointer: fine)").matches ? 1 : 0;
+            return window.matchMedia("(pointer: coarse)").matches && !window.matchMedia("(any-hover: hover)").matches ? 1 : 0;
         } catch (err) {
             return 0;
         }

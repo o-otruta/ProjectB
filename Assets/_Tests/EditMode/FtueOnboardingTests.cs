@@ -627,6 +627,26 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void ControlsHint_TouchTabletWithPenSupport_IsTouch_BrowserAsksForHoverNotFinePointer()
+        {
+            // The first-run controls hint starts in the mode InputModeService detects before any input. Chrome on
+            // Android reports a pen digitizer as a fine pointer that cannot hover: the Lenovo Xiaoxin Pad (stylus
+            // support, no mouse) answers pointer: coarse, any-pointer: fine, any-hover: none. Asking for "no fine
+            // pointer" showed it the mouse-and-keys hint. Only a hovering pointer (mouse, touchpad) means a desktop.
+            string jslib = System.IO.File.ReadAllText("Assets/Plugins/WebGL/ProjectBWebBridge.jslib");
+            int start = jslib.IndexOf("ProjectB_IsTouchPrimary:", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(start, 0, "ProjectB_IsTouchPrimary missing");
+            int end = jslib.IndexOf("},", start, StringComparison.Ordinal);
+            string body = jslib.Substring(start, end - start);
+            StringAssert.Contains("(pointer: coarse)", body);
+            StringAssert.Contains("(any-hover: hover)", body);
+            StringAssert.DoesNotContain("any-pointer: fine", body, "A stylus is a fine pointer: pen tablets would get keyboard hints");
+
+            // Desktop UA, keyboard and mouse devices always present, the browser says touch-primary: the hand on the loop.
+            Assert.AreEqual(InputMode.Touch, InputModeService.DetectInitialMode(false, true, true, true, true));
+        }
+
+        [Test]
         public void ControlsHint_FollowsInputMode_ShowsLayoutLetters_AndNeverCatchesThePointer()
         {
             SaveManager sm = CreateSaveManager();

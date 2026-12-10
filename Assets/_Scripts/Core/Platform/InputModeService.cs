@@ -69,7 +69,8 @@ namespace ProjectB.Core
         /// <summary>
         /// Mode before the first input. Browsers always report a keyboard and a mouse, and Chrome on tablets sends a
         /// desktop user agent, so a web page asks the browser instead: <paramref name="touchPrimaryBrowser"/> means the
-        /// primary pointer is a finger and there is no mouse or touchpad. Touchscreen laptops stay on keyboard and mouse.
+        /// primary pointer is a finger and nothing can hover (no mouse or touchpad; a pen digitizer does not count).
+        /// Touchscreen laptops stay on keyboard and mouse.
         /// </summary>
         public static InputMode DetectInitialMode(bool isMobilePlatform, bool touchPrimaryBrowser, bool hasTouchscreen,
             bool hasMouse, bool hasKeyboard)

@@ -108,8 +108,9 @@ namespace ProjectB.Meta
         }
 
         /// <summary>
-        /// True in a browser whose primary pointer is a finger with no mouse or touchpad at all (a phone, or a tablet
-        /// without a mouse). Touchscreen laptops report a fine pointer and stay false. False outside WebGL.
+        /// True in a browser whose primary pointer is a finger and where nothing can hover: no mouse, touchpad or
+        /// trackball (a phone, or a tablet without a mouse; a stylus does not count, it cannot hover). Touchscreen
+        /// laptops have a hovering touchpad and stay false. False outside WebGL.
         /// </summary>
         public static bool IsTouchPrimaryDevice()
         {
