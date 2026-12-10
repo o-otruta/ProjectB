@@ -6,7 +6,8 @@ Usage (setup as phone_cdp.py: adb forward to PHONE_CDP_PORT; for our build adb r
     python tools/webcheck/chrome_memory.py crazygames.com/game/<game> <out.json> --portal --serial <adb serial> \
         --clear-origin https://<game>.game-files.crazygames.com --clear-origin https://games.crazygames.com
 
-Cold visit (HTTP cache and the storage of the origins cleared). Snapshots of PSS per Chrome process (dumpsys meminfo,
+Cold visit (HTTP cache and the storage of the origins cleared). Back-to-back runs of our build: pass --new-tab, or the
+tab's process still holds the previous run's memory and the game's growth and RSS peak read wrong. Snapshots of PSS per Chrome process (dumpsys meminfo,
 the "Total PSS by process" section): A — the tab is blank; B — the portal page before "Play now" (for our build B = A);
 C — --seconds after the tap or navigation. RSS per process every 0.25 s (adb ps) in between gives the peak.
 
@@ -82,6 +83,25 @@ async def find(page, text=None, aria=None):
         return None
 
 
+async def new_tab(browser, serial):
+    """A new tab: over CDP, or (Chrome on Android often refuses Target.createTarget) through an Android intent."""
+    try:
+        return await browser.contexts[0].new_page()
+    except Exception:
+        pass
+    known = {id(pg) for ctx in browser.contexts for pg in ctx.pages}
+    subprocess.run([ADB, '-s', serial, 'shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d',
+                    'data:text/html,projectb-blank', '-n', 'com.android.chrome/com.google.android.apps.chrome.Main'],
+                   capture_output=True, timeout=30)
+    for _ in range(60):
+        await asyncio.sleep(0.5)
+        for ctx in browser.contexts:
+            for pg in ctx.pages:
+                if id(pg) not in known and pg.url.startswith('data:text/html,projectb-blank'):
+                    return pg
+    sys.exit('Chrome opened no new tab: open one by hand and run without --new-tab')
+
+
 async def measure(a):
     from playwright.async_api import async_playwright
     async with async_playwright() as p:
@@ -92,7 +112,17 @@ async def measure(a):
                 sys.exit(f'no tab whose address contains {a.target!r}')
             url = page.url.split('?')[0]
         else:
-            page, url = await phone_cdp.pick_page(browser, a.target), a.target
+            if a.new_tab:
+                # A reused tab process keeps the previous run's memory for a while (PSS before, the RSS peak): close
+                # the build's tabs and open a new one, so the game gets a renderer of its own.
+                for pg in [pg for ctx in browser.contexts for pg in ctx.pages
+                           if pg.url.startswith(phone_cdp.LOCAL_ORIGINS) or pg.url == phone_cdp.BLANK_URL]:
+                    await pg.close()
+                await asyncio.sleep(3)
+                page = await new_tab(browser, a.serial)
+            else:
+                page = await phone_cdp.pick_page(browser, a.target)
+            url = a.target
         cdp = await page.context.new_cdp_session(page)
         await page.bring_to_front()
         await cdp.send('Page.enable')
@@ -173,6 +203,7 @@ def main():
     ap.add_argument('--tap-text', default='Play now')
     ap.add_argument('--dismiss-aria', default='Close')
     ap.add_argument('--seconds', type=float, default=35)
+    ap.add_argument('--new-tab', action='store_true', help='our build: close its tab and measure in a new one (fresh process)')
     a = ap.parse_args()
     res = asyncio.run(measure(a))
     os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True)

@@ -63,7 +63,10 @@ namespace ProjectB.Core
             builder.RegisterInstance(graphicsQualityConfig);
             builder.RegisterEntryPoint<ProjectB.Visuals.GraphicsQualityService>().AsSelf();
 
-            // Web: compile the recorded shader passes behind the HTML loader (BootRouter waits for it).
+            // Moments when one long frame goes unnoticed (LevelUp, pause, menu): the Web shader warmup's later part.
+            builder.RegisterEntryPoint<QuietMomentService>().AsSelf();
+
+            // Web: compile the recorded shader passes behind the loading screen (BootRouter waits for the boot part).
             ShaderWarmupConfig shaderWarmupConfig = Resources.Load<ShaderWarmupConfig>(ShaderWarmupConfig.RESOURCE_PATH);
             if (shaderWarmupConfig != null) builder.RegisterInstance(shaderWarmupConfig);
             else builder.RegisterInstance(ScriptableObject.CreateInstance<ShaderWarmupConfig>());

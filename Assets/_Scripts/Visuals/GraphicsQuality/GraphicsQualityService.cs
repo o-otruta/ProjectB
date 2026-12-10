@@ -70,6 +70,8 @@ namespace ProjectB.Visuals
         // A real run is on screen (not the menu, its pages or its attract fight). Tests have no scenes: always a run.
         private bool inRun = true;
         private int startLevel;
+        // The start level came from a saved calibration (not the level 0 of a first visit).
+        private bool startLevelSaved;
         // One step up per scene opening past the level the scene opened at; below it (a cold start that dropped the
         // ladder while the GPU compiled shaders) the opening keeps climbing while each step is confirmed. The start level
         // follows a step up once the next window is fast enough.
@@ -138,6 +140,29 @@ namespace ProjectB.Visuals
 
         /// <summary>Level every scene starts at on this device (saved).</summary>
         public int StartLevel => startLevel;
+
+        /// <summary>
+        /// The cheap-effects keyword (<see cref="LiteEffectsKeyword"/>) may flip in the first seconds of a run, so the Web
+        /// shader warmup warms both of its states behind the loading screen. See <see cref="LiteEffectsMayFlip"/>.
+        /// </summary>
+        public bool LiteEffectsMayFlipSoon => autoCalibrate && LiteEffectsMayFlip(config, startLevel, startLevelSaved);
+
+        /// <summary>
+        /// True when the ladder may cross the cheap-effects boundary soon after <paramref name="startLevel"/>: the level is
+        /// no saved calibration (a first visit starts at level 0, and a slow device drops several levels in its first
+        /// seconds), or one step up or down from it switches the keyword. Measured on the tablet (21.17): a first visit
+        /// steps from level 0 into the cheap effects within seconds, and the cheap GroundFX left for later then compiled
+        /// in a 0.4–0.7 s frame.
+        /// </summary>
+        public static bool LiteEffectsMayFlip(GraphicsQualityConfig config, int startLevel, bool startLevelSaved)
+        {
+            if (config == null || config.LevelCount < 2) return false;
+            if (!startLevelSaved) return true;
+            int level = Mathf.Clamp(startLevel, 0, config.LevelCount - 1);
+            bool lite = config.GetLevel(level).liteEffects;
+            return (level > 0 && config.GetLevel(level - 1).liteEffects != lite)
+                || (level < config.LevelCount - 1 && config.GetLevel(level + 1).liteEffects != lite);
+        }
         /// <summary>Level a step up was too slow at on this device (-1: none): it and better levels are not tried again.</summary>
         public int FailedUpLevel => failedUpLevel;
         /// <summary>Gameplay seconds since the scene loaded (pauses excluded).</summary>
@@ -188,6 +213,7 @@ namespace ProjectB.Visuals
             autoCalibrate = !Application.isEditor || config.calibrateInEditor;
             // The Editor keeps the full picture unless calibration is on there: a level saved by a DEV test would blur it.
             int saved = autoCalibrate ? PlayerPrefs.GetInt(LevelPrefsKey, 0) : 0;
+            startLevelSaved = autoCalibrate && PlayerPrefs.HasKey(LevelPrefsKey);
             Level = Mathf.Clamp(saved, 0, Mathf.Max(0, LevelCount - 1));
             startLevel = Level;
             failedUpLevel = autoCalibrate ? PlayerPrefs.GetInt(FailedUpPrefsKey, -1) : -1;
@@ -304,6 +330,7 @@ namespace ProjectB.Visuals
             if (!started) return;
             PlayerPrefs.SetInt(LevelPrefsKey, level);
             PlayerPrefs.Save();
+            startLevelSaved = true;
         }
 
         private void OnSceneLoaded(Scene scene, LoadSceneMode mode)

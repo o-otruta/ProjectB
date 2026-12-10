@@ -275,5 +275,40 @@ namespace ProjectB.Tests.EditMode
             Assert.That(weighted.Next(), Is.EqualTo(uniform.Next()));
             renderer.Clear();
         }
+
+        /// <summary>
+        /// 21.17: Web collects garbage only between frames, so everything the arena build allocates in the scene-load
+        /// frame is held by the heap at once. The build keeps two copies of the instance matrices (per chunk and the
+        /// per-slot draw buffers) and one flat placement buffer; growing per-cell lists used to add ~7x the matrices.
+        /// </summary>
+        [Test]
+        public void BuildWithProps_HeapGrowth_StaysNearTheKeptMatrices()
+        {
+            ArenaConfig config = ShippedConfig();
+            var go = new GameObject("GrassScatterHeap");
+            spawned.Add(go);
+            var renderer = go.AddComponent<ArenaDecorationRenderer>();
+            void Build(int seed) => renderer.BuildWithProps(config.DecorationPrefabs, config.ArenaSize, 20000,
+                config.PropDecorationPrefabs, config.PropDecorationWeights, 1600, new System.Random(seed),
+                primaryPattern: config.ResolveGrassPattern(), primaryWeights: config.GrassVariantWeights,
+                seamPrefab: config.SeamGrassPrefab, seamCount: 2400, propLawnBias: config.PropLawnBias,
+                edgePrefab: config.EdgeGrassPrefab, edgeCount: 1600, lawnEdgeEnd: config.LawnEdgeEnd);
+            Build(7); // warm up: first-use allocations of the prefab extraction and the scatter code
+
+            renderer.Clear();
+            System.GC.Collect();
+            System.GC.WaitForPendingFinalizers();
+            int collections = System.GC.CollectionCount(0);
+            long before = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+            Build(11);
+            long grown = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() - before;
+            if (System.GC.CollectionCount(0) != collections) Assert.Inconclusive("A collection ran during the build.");
+
+            long matrixBytes = (long)renderer.TotalInstanceCount * 64;
+            Assert.That(renderer.TotalInstanceCount, Is.GreaterThan(20000));
+            Assert.That(grown, Is.LessThan(matrixBytes * 4),
+                $"Arena decorations grew the heap by {grown / 1024} KB for {matrixBytes / 1024} KB of matrices.");
+            renderer.Clear();
+        }
     }
 }

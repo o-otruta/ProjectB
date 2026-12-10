@@ -101,6 +101,8 @@ namespace ProjectB.Core
                 // A run that starts in a hidden tab gets no blur or visibilitychange: pause it by polling (21.9).
                 builder.RegisterEntryPoint<HiddenPageRunGuard>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
+                // LevelUp, pause and the Game Over panel let the Web shader warmup's later part run (21.17).
+                builder.RegisterEntryPoint<GameplayQuietMoments>(Lifetime.Scoped);
                 builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<HeroDeathSequence>(Lifetime.Scoped).AsSelf();

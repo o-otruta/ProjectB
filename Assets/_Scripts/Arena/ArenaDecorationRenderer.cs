@@ -253,13 +253,23 @@ namespace ProjectB.Arena
                 allParts.AddRange(allPrefabs[p].Parts);
             }
 
-            var cellPartMatrices = new List<Matrix4x4>[totalCells][];
             var cellBoundsMin = new Vector3[totalCells];
             var cellBoundsMax = new Vector3[totalCells];
             var cellHasData = new bool[totalCells];
 
             int actualPrimary = primaryIndices.Count > 0 ? Mathf.Max(0, primaryCount) : 0;
             int actualProps = propIndices.Count > 0 ? Mathf.Max(0, propCount) : 0;
+
+            // Placed parts go into one flat buffer keyed by (cell, part slot); exact per-chunk arrays are cut from it at
+            // the end. Web collects garbage only between frames, and per-cell growing lists here added ~10 MB of garbage
+            // to the scene-load frame, all of which the heap had to hold at once.
+            int placedCapacity = actualPrimary * MaxParts(allPrefabs, primaryIndices)
+                + actualProps * MaxParts(allPrefabs, propIndices)
+                + (seamPrefabIndex >= 0 ? Mathf.Max(0, seamCount) * allPrefabs[seamPrefabIndex].Parts.Length : 0)
+                + (edgePrefabIndex >= 0 ? Mathf.Max(0, edgeCount) * allPrefabs[edgePrefabIndex].Parts.Length : 0);
+            var placedKeys = new int[Mathf.Max(16, placedCapacity)];
+            var placedMatrices = new Matrix4x4[placedKeys.Length];
+            int placedParts = 0;
 
             int PickPrimary()
             {
@@ -299,25 +309,18 @@ namespace ProjectB.Arena
                 Vector3 scale = pData.RootScale * randomScale;
                 Matrix4x4 instanceMatrix = Matrix4x4.TRS(pos, rot, scale);
 
-                var slotArrays = cellPartMatrices[cellIdx];
-                if (slotArrays == null)
-                {
-                    slotArrays = new List<Matrix4x4>[totalPartSlots];
-                    cellPartMatrices[cellIdx] = slotArrays;
-                }
-
                 int partOffset = prefabPartOffsets[allPrefabIdx];
                 for (int partIdx = 0; partIdx < pData.Parts.Length; partIdx++)
                 {
-                    int globalSlot = partOffset + partIdx;
-                    var list = slotArrays[globalSlot];
-                    if (list == null)
+                    if (placedParts == placedKeys.Length)
                     {
-                        list = new List<Matrix4x4>(32);
-                        slotArrays[globalSlot] = list;
+                        // The capacity is an upper bound of what the counts above can place; grow only as a safety net.
+                        System.Array.Resize(ref placedKeys, placedKeys.Length * 2);
+                        System.Array.Resize(ref placedMatrices, placedKeys.Length);
                     }
-
-                    list.Add(instanceMatrix * pData.Parts[partIdx].LocalToPrefab);
+                    placedKeys[placedParts] = cellIdx * totalPartSlots + partOffset + partIdx;
+                    placedMatrices[placedParts] = instanceMatrix * pData.Parts[partIdx].LocalToPrefab;
+                    placedParts++;
                 }
 
                 const float padXZ = 1.5f;
@@ -564,28 +567,41 @@ namespace ProjectB.Arena
                 }
             }
 
-            // 3. Finalize compact chunk arrays for zero-GC rendering
+            // 3. Finalize compact chunk arrays for zero-GC rendering: exact arrays per (cell, slot), placement order kept.
 
+            var keyArrays = new Matrix4x4[totalCells * totalPartSlots][];
+            var keyFill = new int[keyArrays.Length];
+            for (int i = 0; i < placedParts; i++) keyFill[placedKeys[i]]++;
+            for (int key = 0; key < keyArrays.Length; key++)
+            {
+                if (keyFill[key] > 0) keyArrays[key] = new Matrix4x4[keyFill[key]];
+                keyFill[key] = 0;
+            }
+            for (int i = 0; i < placedParts; i++)
+            {
+                int key = placedKeys[i];
+                keyArrays[key][keyFill[key]++] = placedMatrices[i];
+            }
+
+            var chunkBatches = new List<ChunkBatch>(totalPartSlots);
             for (int cellIdx = 0; cellIdx < totalCells; cellIdx++)
             {
                 if (!cellHasData[cellIdx]) continue;
 
-                var slotArrays = cellPartMatrices[cellIdx];
-                var chunkBatches = new List<ChunkBatch>(totalPartSlots);
-
+                chunkBatches.Clear();
                 Bounds bounds = new Bounds();
                 bounds.SetMinMax(cellBoundsMin[cellIdx], cellBoundsMax[cellIdx]);
 
                 for (int slot = 0; slot < totalPartSlots; slot++)
                 {
-                    var list = slotArrays[slot];
-                    if (list == null || list.Count == 0) continue;
+                    Matrix4x4[] matrices = keyArrays[cellIdx * totalPartSlots + slot];
+                    if (matrices == null) continue;
 
                     MeshPart part = allParts[slot];
                     chunkBatches.Add(new ChunkBatch
                     {
                         Slot = slot,
-                        Matrices = list.ToArray(),
+                        Matrices = matrices,
                         Kind = part.Kind,
                         IsRootPart = part.IsRootPart
                     });
@@ -608,6 +624,13 @@ namespace ProjectB.Arena
             SeamInstanceCount = placedSeam;
             EdgeInstanceCount = placedEdge;
             TotalInstanceCount = placedPrimary + actualProps + placedSeam + placedEdge;
+        }
+
+        private static int MaxParts(List<PrefabRenderData> prefabs, List<int> indices)
+        {
+            int max = 0;
+            for (int i = 0; i < indices.Count; i++) max = Mathf.Max(max, prefabs[indices[i]].Parts.Length);
+            return max;
         }
 
         private PrefabRenderData ExtractPrefabData(GameObject prefab, Dictionary<Material, Material> materialCache, byte kind)

@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using ProjectB.Core;
+using ProjectB.Data.Platform;
 using ProjectB.EditorScripts;
 using ProjectB.Visuals;
 using UnityEngine;
@@ -9,9 +11,11 @@ namespace ProjectB.Tests.EditMode
 {
     /// <summary>
     /// Web shader warmup: the variant list recorded on a device (tools/webcheck/shader_variants_web.txt) turns into the
-    /// committed <see cref="ShaderWarmupConfig.variants"/> reproducibly, and <see cref="WebShaderWarmup"/> holds the Boot
-    /// loader only while there is something to compile, leaves global keywords as it found them and does not allocate
-    /// per frame.
+    /// committed <see cref="ShaderWarmupConfig.variants"/> reproducibly (later marks included), and
+    /// <see cref="WebShaderWarmup"/> holds the loading screen only while the boot part has something to compile, spends a
+    /// frame budget per frame, leaves the later part and the quality ladder's other state to quiet moments (unless the
+    /// ladder may cross into that state in the first seconds), leaves global keywords as it found them and does not
+    /// allocate per frame.
     /// </summary>
     public class ShaderWarmupTests
     {
@@ -51,7 +55,16 @@ namespace ProjectB.Tests.EditMode
 
             Assert.AreEqual(entry, parsed);
             CollectionAssert.AreEqual(new[] { "A_KEY", "B_KEY" }, parsed.Keywords);
+            Assert.IsFalse(parsed.Later);
             Assert.AreEqual(0, WebShaderWarmupBuilder.ParseListLine(VOXEL_LIT + " | DepthOnly | ").Keywords.Length);
+
+            var later = new WebShaderWarmupBuilder.Entry(VOXEL_LIT, "ForwardLit", new[] { "FOG_LINEAR" }, later: true);
+            Assert.AreEqual(VOXEL_LIT + " | ForwardLit | FOG_LINEAR | later", later.ToLine());
+            WebShaderWarmupBuilder.Entry parsedLater = WebShaderWarmupBuilder.ParseListLine(later.ToLine());
+            Assert.AreEqual(later, parsedLater);
+            Assert.IsTrue(parsedLater.Later);
+            Assert.AreEqual(VOXEL_LIT + " | ForwardLit | FOG_LINEAR", parsedLater.Key, "the mark is not part of the variant");
+            Assert.IsTrue(WebShaderWarmupBuilder.ParseListLine("TextMeshPro/Sprite | Default | | later").Later);
         }
 
         [Test]
@@ -124,6 +137,28 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void BuildVariants_CarriesTheLaterMark_ToTwinsToo_AndDropsADuplicateVariant()
+        {
+            const string surface = "ProjectB/ElementSurface | UniversalForward | ";
+            var report = new WebShaderWarmupBuilder.Report();
+            ShaderWarmupVariant[] variants = WebShaderWarmupBuilder.BuildVariants(new[]
+            {
+                surface + "FOG_LINEAR PROJECTB_FX_LITE _KIND_FIRE | later",
+                VOXEL_LIT + " | ForwardLit | FOG_LINEAR _MAIN_LIGHT_SHADOWS",
+                VOXEL_LIT + " | ForwardLit | FOG_LINEAR _MAIN_LIGHT_SHADOWS | later",
+            }, report);
+
+            Assert.AreEqual(2, report.Added, report.ToString());
+            Assert.AreEqual(1, report.Twins);
+            Assert.AreEqual(2, report.Later, "the lite fire puddle and its full twin");
+            Assert.AreEqual(3, variants.Length);
+            Assert.IsTrue(variants[0].later);
+            Assert.IsFalse(variants[1].later, "the first line of a variant wins");
+            Assert.IsTrue(variants[2].later, "a twin waits like the variant it comes from");
+            CollectionAssert.DoesNotContain(variants[2].keywords, GraphicsQualityService.LiteEffectsKeyword);
+        }
+
+        [Test]
         public void CommittedConfig_MatchesTheRecordedList()
         {
             List<string> lines = WebShaderWarmupBuilder.ReadList();
@@ -134,6 +169,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(config.warmOnWeb);
             Assert.IsFalse(config.logCompilesInDevelopmentBuilds, "compile logging is for recording sessions only");
             Assert.LessOrEqual(config.maxLoaderWaitSeconds, 8f, "CrazyGames allows 20 s from the click to gameplay");
+            Assert.That(config.bootFrameBudgetMs, Is.InRange(16f, 100f), "keep the loading screen moving");
+            Assert.That(config.quietFrameBudgetMs, Is.InRange(4f, 50f), "a quiet moment still animates its UI");
+            Assert.That(config.quietSettleSeconds, Is.InRange(0.2f, 2f), "let the LevelUp cards open first, but not miss short pauses");
 
             var report = new WebShaderWarmupBuilder.Report();
             ShaderWarmupVariant[] expected = WebShaderWarmupBuilder.BuildVariants(lines, report);
@@ -148,7 +186,32 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(expected[i].shader, config.variants[i].shader, stale);
                 Assert.AreEqual(expected[i].pass, config.variants[i].pass, stale);
                 CollectionAssert.AreEqual(expected[i].keywords, config.variants[i].keywords, stale);
+                Assert.AreEqual(expected[i].later, config.variants[i].later, stale);
             }
+            Assert.Greater(report.Later, 0, "puddles, auras and rare content wait for a quiet moment (21.17)");
+            Assert.Less(report.Later, expected.Length, "the first seconds still need their variants behind the loading screen");
+        }
+
+        [Test]
+        public void CommittedList_KeepsWhatTheFirstSecondsDraw_BehindTheLoadingScreen()
+        {
+            var bootKeys = new HashSet<string>();
+            foreach (string line in WebShaderWarmupBuilder.ReadList())
+            {
+                WebShaderWarmupBuilder.Entry e = WebShaderWarmupBuilder.ParseListLine(line);
+                if (!e.Later) bootKeys.Add(e.Key);
+            }
+            // Recorded on the S10 in the first 30 s of a first run (Builds/webcheck/rec2117): enemies' blob shadows, hit
+            // particles, XP crystals and coins. A barrel can blow up at once, so the shockwave stays too.
+            string[] firstSeconds =
+            {
+                "ProjectB/EnemyBlobShadow | <Unnamed Pass 0> | INSTANCING_ON",
+                "Universal Render Pipeline/Particles/Unlit | ForwardLit | FOG_LINEAR INSTANCING_ON _SURFACE_TYPE_TRANSPARENT",
+                VOXEL_LIT + " | ForwardLit | FOG_LINEAR INSTANCING_ON _EMISSION _MAIN_LIGHT_SHADOWS _PICKUP_MOTION",
+                VOXEL_LIT + " | ForwardLit | FOG_LINEAR INSTANCING_ON _MAIN_LIGHT_SHADOWS _PICKUP_MOTION",
+                "Hidden/ProjectB/ExplosionShockwave | ExplosionShockwave | ",
+            };
+            foreach (string key in firstSeconds) CollectionAssert.Contains(bootKeys, key, "must not wait for a quiet moment");
         }
 
         [Test]
@@ -169,7 +232,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Service_IsPendingFromConstruction_AndDrawsAFewVariantsPerFrame()
+        public void Service_IsPendingFromConstruction_AndDrawsAtLeastOneVariantPerFrame()
         {
             ShaderWarmupConfig config = NewConfig(
                 Variant("ForwardLit", "FOG_LINEAR", "_MAIN_LIGHT_SHADOWS"),
@@ -177,18 +240,196 @@ namespace ProjectB.Tests.EditMode
                 Variant("NoSuchPass"),
                 Variant("DepthOnly"));
             config.maxLoaderWaitSeconds = 3.5f;
-            config.variantsPerFrame = 2;
+            config.bootFrameBudgetMs = 0f;
 
             var warmup = new WebShaderWarmup(config, enabledOnThisPlatform: true);
-            Assert.IsFalse(warmup.IsDone, "BootRouter reads IsDone before the first tick");
+            Assert.IsFalse(warmup.BootDone, "BootRouter reads BootDone before the first tick");
+            Assert.IsFalse(warmup.IsDone);
+            Assert.AreEqual(0f, warmup.BootProgress);
             Assert.AreEqual(3.5f, warmup.MaxLoaderWaitSeconds);
             Assert.AreEqual(4, warmup.VariantCount);
 
             warmup.Tick();
-            Assert.IsFalse(warmup.IsDone);
-            Assert.AreEqual(2, warmup.Warmed);
+            Assert.AreEqual(1, warmup.Warmed, "a spent budget still draws one variant");
+            Assert.AreEqual(4, warmup.BootVariantCount);
+            Assert.AreEqual(0.25f, warmup.BootProgress, 1e-5f);
             warmup.Tick();
-            Assert.IsTrue(warmup.IsDone, "a pass the shader lacks is skipped, not waited for");
+            Assert.AreEqual(2, warmup.Warmed);
+            Assert.IsFalse(warmup.BootDone);
+            warmup.Tick();
+            Assert.IsTrue(warmup.BootDone, "a pass the shader lacks is skipped, not waited for");
+            Assert.IsTrue(warmup.IsDone);
+            Assert.AreEqual(1f, warmup.BootProgress);
+        }
+
+        [Test]
+        public void Service_DrawsUntilTheFrameBudgetIsSpent()
+        {
+            ShaderWarmupConfig config = NewConfig(
+                Variant("ForwardLit", "FOG_LINEAR"),
+                Variant("ShadowCaster"),
+                Variant("DepthOnly"));
+            config.bootFrameBudgetMs = 100000f;
+
+            var warmup = new WebShaderWarmup(config, enabledOnThisPlatform: true);
+            warmup.Tick();
+            Assert.IsTrue(warmup.IsDone, "an unspent budget keeps drawing in the same frame");
+        }
+
+        [Test]
+        public void Service_LaterVariants_WaitForAQuietMomentThatHasSettled()
+        {
+            ShaderWarmupVariant later1 = Variant("ShadowCaster");
+            ShaderWarmupVariant later2 = Variant("DepthOnly");
+            later1.later = true;
+            later2.later = true;
+            ShaderWarmupConfig config = NewConfig(later1, Variant("ForwardLit", "FOG_LINEAR"), later2);
+            config.bootFrameBudgetMs = 100000f;
+            config.quietFrameBudgetMs = 100000f;
+            config.quietSettleSeconds = 0f;
+
+            var quiet = new QuietMomentService();
+            var source = new FakeQuietSource();
+            quiet.Add(source);
+            var warmup = new WebShaderWarmup(config, enabledOnThisPlatform: true, quiet);
+
+            quiet.Tick();
+            warmup.Tick();
+            Assert.IsTrue(warmup.BootDone, "the loading screen does not wait for later variants");
+            Assert.AreEqual(1, warmup.BootVariantCount);
+            Assert.IsFalse(warmup.IsDone);
+            Assert.IsFalse(warmup.MayStallNow);
+
+            quiet.Tick();
+            warmup.Tick();
+            Assert.AreEqual(1, warmup.Warmed, "nothing drawn while the game is not quiet");
+
+            source.Quiet = true;
+            quiet.Tick();
+            Assert.IsTrue(warmup.MayStallNow);
+            warmup.Tick();
+            Assert.IsTrue(warmup.IsDone);
+
+            config.quietSettleSeconds = 1000f;
+            var settling = new WebShaderWarmup(config, enabledOnThisPlatform: true, quiet);
+            settling.Tick();
+            settling.Tick();
+            Assert.IsTrue(settling.BootDone);
+            Assert.IsFalse(settling.MayStallNow, "a quiet moment that has just begun lets its opening animation play");
+            Assert.IsFalse(settling.IsDone);
+            settling.Dispose();
+        }
+
+        [Test]
+        public void Service_LeavesTheQualityLadderOtherStateForLater()
+        {
+            Shader groundFx = Shader.Find("ProjectB/GroundFX");
+            Assert.NotNull(groundFx);
+            var full = new ShaderWarmupVariant { shader = groundFx, pass = "UniversalForward", keywords = new[] { "FOG_LINEAR" } };
+            var lite = new ShaderWarmupVariant
+            {
+                shader = groundFx, pass = "UniversalForward", keywords = new[] { "FOG_LINEAR", GraphicsQualityService.LiteEffectsKeyword }
+            };
+            ShaderWarmupVariant voxel = Variant("ForwardLit", "FOG_LINEAR");
+
+            Assert.IsTrue(WebShaderWarmup.IsBootVariant(full, liteEffectsOn: false));
+            Assert.IsFalse(WebShaderWarmup.IsBootVariant(lite, liteEffectsOn: false), "a top-level device warms lite later");
+            Assert.IsTrue(WebShaderWarmup.IsBootVariant(lite, liteEffectsOn: true));
+            Assert.IsFalse(WebShaderWarmup.IsBootVariant(full, liteEffectsOn: true), "a weak device warms the full look later");
+            Assert.IsTrue(WebShaderWarmup.IsBootVariant(voxel, liteEffectsOn: true), "VoxelLit has no ladder keyword");
+            voxel.later = true;
+            Assert.IsFalse(WebShaderWarmup.IsBootVariant(voxel, liteEffectsOn: false));
+
+            GlobalKeyword liteKeyword = GlobalKeyword.Create(GraphicsQualityService.LiteEffectsKeyword);
+            bool liteBefore = Shader.IsKeywordEnabled(liteKeyword);
+            try
+            {
+                Shader.SetKeyword(liteKeyword, false);
+                ShaderWarmupConfig config = NewConfig(lite, full);
+                config.bootFrameBudgetMs = 100000f;
+                var quiet = new QuietMomentService();
+                var warmup = new WebShaderWarmup(config, enabledOnThisPlatform: true, quiet);
+                warmup.Tick();
+                Assert.AreEqual(1, warmup.BootVariantCount, "only the state the device starts in");
+                Assert.IsTrue(warmup.BootDone);
+                Assert.IsFalse(warmup.IsDone);
+                warmup.Dispose();
+            }
+            finally
+            {
+                Shader.SetKeyword(liteKeyword, liteBefore);
+            }
+        }
+
+        [Test]
+        public void Service_WarmsBothLadderStatesAtBoot_WhenTheLadderMayFlipSoon()
+        {
+            Shader groundFx = Shader.Find("ProjectB/GroundFX");
+            Assert.NotNull(groundFx);
+            var full = new ShaderWarmupVariant { shader = groundFx, pass = "UniversalForward", keywords = new[] { "FOG_LINEAR" } };
+            var lite = new ShaderWarmupVariant
+            {
+                shader = groundFx, pass = "UniversalForward", keywords = new[] { "FOG_LINEAR", GraphicsQualityService.LiteEffectsKeyword }
+            };
+            var liteLater = new ShaderWarmupVariant
+            {
+                shader = groundFx, pass = "UniversalForward", later = true,
+                keywords = new[] { "FOG_LINEAR", "INSTANCING_ON", GraphicsQualityService.LiteEffectsKeyword }
+            };
+            Assert.IsTrue(WebShaderWarmup.IsBootVariant(lite, liteEffectsOn: false, bothLadderStates: true));
+            Assert.IsFalse(WebShaderWarmup.IsBootVariant(liteLater, liteEffectsOn: false, bothLadderStates: true),
+                "a later variant stays later in both states");
+
+            GlobalKeyword liteKeyword = GlobalKeyword.Create(GraphicsQualityService.LiteEffectsKeyword);
+            bool liteBefore = Shader.IsKeywordEnabled(liteKeyword);
+            try
+            {
+                Shader.SetKeyword(liteKeyword, false);
+                ShaderWarmupConfig config = NewConfig(lite, full, liteLater);
+                config.bootFrameBudgetMs = 100000f;
+                var warmup = new WebShaderWarmup(config, enabledOnThisPlatform: true, new QuietMomentService(), () => true);
+                warmup.Tick();
+                Assert.AreEqual(2, warmup.BootVariantCount, "a first visit warms the cheap effects it is about to step into");
+                Assert.IsTrue(warmup.BootDone);
+                Assert.IsFalse(warmup.IsDone, "the later variant waits for a quiet moment");
+                warmup.Dispose();
+            }
+            finally
+            {
+                Shader.SetKeyword(liteKeyword, liteBefore);
+            }
+        }
+
+        [Test]
+        public void Ladder_LiteEffectsMayFlip_OnAFirstVisitOrNextToTheBoundary()
+        {
+            GraphicsQualityConfig config = GraphicsQualityConfig.CreateRuntimeDefault();
+            try
+            {
+                int first = -1;
+                for (int i = 0; i < config.LevelCount; i++)
+                {
+                    if (!config.GetLevel(i).liteEffects) continue;
+                    first = i;
+                    break;
+                }
+                Assert.Greater(first, 0, "the default ladder starts without the cheap effects and switches them on lower down");
+                Assert.Less(first, config.LevelCount - 1);
+
+                Assert.IsTrue(GraphicsQualityService.LiteEffectsMayFlip(config, 0, startLevelSaved: false),
+                    "a first visit calibrates from level 0 and may drop into the cheap effects");
+                Assert.IsTrue(GraphicsQualityService.LiteEffectsMayFlip(config, first - 1, startLevelSaved: true));
+                Assert.IsTrue(GraphicsQualityService.LiteEffectsMayFlip(config, first, startLevelSaved: true));
+                Assert.IsFalse(GraphicsQualityService.LiteEffectsMayFlip(config, config.LevelCount - 1, startLevelSaved: true),
+                    "a saved bottom level stays in the cheap effects");
+                if (first >= 2)
+                    Assert.IsFalse(GraphicsQualityService.LiteEffectsMayFlip(config, 0, startLevelSaved: true),
+                        "a saved top level two steps away from the boundary stays out of them");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(config);
+            }
         }
 
         [Test]
@@ -227,9 +468,16 @@ namespace ProjectB.Tests.EditMode
                 Variant("ShadowCaster", "INSTANCING_ON"),
                 Variant("ForwardLit", "FOG_LINEAR", "_MAIN_LIGHT_SHADOWS"),
                 Variant("ForwardLit", "FOG_LINEAR", "INSTANCING_ON"),
+                Variant("DepthOnly"),
                 Variant("ShadowCaster"));
-            config.variantsPerFrame = 1;
+            config.bootFrameBudgetMs = 0f;
+            config.quietFrameBudgetMs = 0f;
+            config.quietSettleSeconds = 0f;
+            config.variants[5].later = true;
             Assert.IsTrue(GcAllocs.CanCount(), "GC.Alloc recorder unavailable");
+            var quiet = new QuietMomentService();
+            var source = new FakeQuietSource { Quiet = true };
+            quiet.Add(source);
 
             // The editor compiles shaders asynchronously (and allocates for it); the player compiles synchronously.
             // Synchronous compiles plus a first pass keep the measured pass to the warmup's own code.
@@ -237,10 +485,11 @@ namespace ProjectB.Tests.EditMode
             UnityEditor.ShaderUtil.allowAsyncCompilation = false;
             try
             {
-                var compile = new WebShaderWarmup(config, enabledOnThisPlatform: true);
+                quiet.Tick();
+                var compile = new WebShaderWarmup(config, enabledOnThisPlatform: true, quiet);
                 for (int i = 0; i < 10 && !compile.IsDone; i++) compile.Tick();
 
-                var warmup = new WebShaderWarmup(config, enabledOnThisPlatform: true);
+                var warmup = new WebShaderWarmup(config, enabledOnThisPlatform: true, quiet);
                 warmup.Tick(); // creates the material, mesh and target once
                 warmup.Tick(); // Unity allocates once on a material's first instanced draw (engine side, not the warmup)
 
@@ -248,16 +497,35 @@ namespace ProjectB.Tests.EditMode
                 warmup.Tick(); // keywords switched on the shared material
                 warmup.Tick(); // another instanced variant of the same material
                 int allocations = GcAllocs.End();
-                Assert.IsFalse(warmup.IsDone);
+                Assert.IsFalse(warmup.BootDone);
                 Assert.AreEqual(0, allocations, "a warmup frame allocates");
 
-                warmup.Tick(); // finishes, releases and logs once; later ticks return before any work
+                warmup.Tick(); // the boot part ends and logs once
+                Assert.IsTrue(warmup.BootDone);
+                Assert.IsFalse(warmup.IsDone);
+
+                source.Quiet = false;
+                quiet.Tick();
+                GcAllocs.Begin();
+                warmup.Tick(); // waits: no quiet moment
+                source.Quiet = true;
+                quiet.Tick();
+                int laterAllocations = GcAllocs.End();
+                Assert.AreEqual(0, laterAllocations, "waiting for a quiet moment allocates");
+
+                warmup.Tick(); // the later variant; finishes, releases and logs once
                 Assert.IsTrue(warmup.IsDone);
             }
             finally
             {
                 UnityEditor.ShaderUtil.allowAsyncCompilation = asyncCompilation;
             }
+        }
+
+        private sealed class FakeQuietSource : IQuietMomentSource
+        {
+            public bool Quiet;
+            public bool IsQuiet => Quiet;
         }
 
         private static ShaderWarmupVariant Variant(string pass, params string[] keywords)

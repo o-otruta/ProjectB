@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectB.Core;
 using UnityEngine;
 using UnityEngine.Rendering;
 using VContainer;
@@ -8,22 +9,33 @@ using VContainer.Unity;
 namespace ProjectB.Visuals
 {
     /// <summary>
-    /// Compiles the recorded Web shader variants (<see cref="ShaderWarmupConfig.variants"/>) while the tiny <c>Boot</c>
-    /// scene sits behind the HTML loader: each variant is one off-screen draw of a tiny mesh with exactly its pass and
-    /// keywords, a few per frame, so the browser compiles the program there instead of on the first puddle, pickup
-    /// or quality step mid-run. Exact on purpose: a <see cref="ShaderVariantCollection"/> warms every pass of a pass
-    /// type (measured on the tablet: 133 programs for 74 entries), a <see cref="GraphicsStateCollection"/> without
-    /// recorded graphics states warms nothing. <c>BootRouter</c> loads the start scene once <see cref="IsDone"/> or the
-    /// configured wait runs out; whatever is left keeps warming behind it. WebGL player only (other platforms warm up
-    /// front in <see cref="GameplayShaderWarmup"/>). Resources are created on the first tick and released at the end;
-    /// the per-frame work allocates nothing.
+    /// Compiles the recorded Web shader variants (<see cref="ShaderWarmupConfig.variants"/>): each variant is one
+    /// off-screen draw of a tiny mesh with exactly its pass and keywords, so the browser compiles the program here instead
+    /// of on the first puddle, pickup or quality step mid-run. Exact on purpose: a <see cref="ShaderVariantCollection"/>
+    /// warms every pass of a pass type (measured on the tablet: 133 programs for 74 entries), a
+    /// <see cref="GraphicsStateCollection"/> without recorded graphics states warms nothing.
+    /// <para>Two parts (21.17). The boot part (what the first seconds of the start scene draw) runs while the tiny
+    /// <c>Boot</c> scene shows the loading screen; <c>BootRouter</c> loads the start scene once <see cref="BootDone"/> or
+    /// the configured wait runs out. The later part (variants marked <see cref="ShaderWarmupVariant.later"/>: ability and
+    /// element content, rare events; and the variants of the quality ladder's other state, unless the ladder may cross
+    /// into it in the first seconds: <see cref="GraphicsQualityService.LiteEffectsMayFlipSoon"/>) waits for a quiet moment
+    /// (<see cref="QuietMomentService"/>: LevelUp, pause, Game Over panel, menu) that has lasted
+    /// <see cref="ShaderWarmupConfig.quietSettleSeconds"/>. A frame keeps drawing until it has spent its budget
+    /// (<see cref="ShaderWarmupConfig.bootFrameBudgetMs"/> / <see cref="ShaderWarmupConfig.quietFrameBudgetMs"/>), at least
+    /// one variant per frame: on WebGL the program is compiled inside the draw, so the time is measured where it is spent.</para>
+    /// WebGL player only (other platforms warm up front in <see cref="GameplayShaderWarmup"/>). Resources are created on
+    /// the first tick and released at the end; the per-frame work allocates nothing.
     /// </summary>
     public sealed class WebShaderWarmup : ITickable, IDisposable
     {
         private const string INSTANCING_KEYWORD = "INSTANCING_ON";
 
         private readonly ShaderWarmupVariant[] variants;
-        private readonly int variantsPerFrame;
+        private readonly double bootBudgetSeconds;
+        private readonly double quietBudgetSeconds;
+        private readonly float quietSettleSeconds;
+        private readonly QuietMomentService quietMoments;
+        private readonly Func<bool> bothLadderStatesAtBoot;
         private readonly Matrix4x4[] oneMatrix = { Matrix4x4.identity };
 
         private Prepared[] prepared;
@@ -33,7 +45,9 @@ namespace ProjectB.Visuals
         private RenderTexture target;
         private Mesh mesh;
         private int next;
-        private float startedAt = -1f;
+        private int bootCount;
+        private double startedAt;
+        private double laterDrawSeconds;
 
         private struct Prepared
         {
@@ -46,34 +60,68 @@ namespace ProjectB.Visuals
             public bool[] GlobalOn;
         }
 
-        /// <summary>True when there is nothing (left) to warm. Decided at construction, so readers never race the first tick.</summary>
+        /// <summary>
+        /// True when the boot part is warmed (or there is none): the loading screen may give way to the start scene.
+        /// Decided at construction, so readers never race the first tick.
+        /// </summary>
+        public bool BootDone { get; private set; } = true;
+
+        /// <summary>True when there is nothing left to warm at all.</summary>
         public bool IsDone { get; private set; } = true;
 
-        /// <summary>Real seconds the warmup took (until done), for the DEV log and measurements.</summary>
-        public float Seconds { get; private set; }
+        /// <summary>Share of the boot part warmed, 0–1, for the loading screen's bar.</summary>
+        public float BootProgress => BootDone ? 1f : bootCount > 0 ? (float)next / bootCount : 0f;
+
+        /// <summary>Real seconds from the first tick until the boot part was done, for the DEV log and measurements.</summary>
+        public float BootSeconds { get; private set; }
+
+        /// <summary>Real seconds the later part spent drawing in quiet moments.</summary>
+        public float LaterSeconds => (float)laterDrawSeconds;
 
         /// <summary>Variants to warm; 0 when the warmup is off.</summary>
         public int VariantCount { get; }
 
-        /// <summary>Variants drawn so far.</summary>
+        /// <summary>Variants of the boot part (known after the first tick: it depends on the quality ladder's state).</summary>
+        public int BootVariantCount => bootCount;
+
+        /// <summary>Variants drawn or skipped so far.</summary>
         public int Warmed => next;
 
-        /// <summary>Longest time the loader waits for the warmup (0 when it does not wait).</summary>
+        /// <summary>Longest time the loading screen waits for the boot part (0 when it does not wait).</summary>
         public float MaxLoaderWaitSeconds { get; }
 
+        /// <summary>
+        /// A long frame would go unnoticed now: a quiet moment has lasted <see cref="ShaderWarmupConfig.quietSettleSeconds"/>.
+        /// Always true without a <see cref="QuietMomentService"/> (tests). <c>FirstDrawPrewarmer</c> follows the same rule.
+        /// </summary>
+        public bool MayStallNow => quietMoments == null || (quietMoments.IsQuiet && quietMoments.QuietSeconds >= quietSettleSeconds);
+
         [Inject]
-        public WebShaderWarmup(ShaderWarmupConfig config) : this(config, Application.platform == RuntimePlatform.WebGLPlayer)
+        public WebShaderWarmup(ShaderWarmupConfig config, QuietMomentService quietMoments, GraphicsQualityService ladder)
+            : this(config, Application.platform == RuntimePlatform.WebGLPlayer, quietMoments,
+                   ladder != null ? () => ladder.LiteEffectsMayFlipSoon : null)
         {
         }
 
-        /// <summary>Tests pass <paramref name="enabledOnThisPlatform"/> to run the warmup outside the WebGL player.</summary>
-        public WebShaderWarmup(ShaderWarmupConfig config, bool enabledOnThisPlatform)
+        /// <summary>
+        /// Tests pass <paramref name="enabledOnThisPlatform"/> to run the warmup outside the WebGL player; without
+        /// <paramref name="quietMoments"/> the later part does not wait for a quiet moment.
+        /// <paramref name="bothLadderStatesAtBoot"/> is asked on the first tick (after the ladder has started): true puts
+        /// the ladder's other state into the boot part; without it that state waits for a quiet moment.
+        /// </summary>
+        public WebShaderWarmup(ShaderWarmupConfig config, bool enabledOnThisPlatform, QuietMomentService quietMoments = null,
+                               Func<bool> bothLadderStatesAtBoot = null)
         {
+            this.quietMoments = quietMoments;
+            this.bothLadderStatesAtBoot = bothLadderStatesAtBoot;
             if (!enabledOnThisPlatform || config == null || !config.warmOnWeb || config.variants == null || config.variants.Length == 0) return;
             variants = config.variants;
             VariantCount = variants.Length;
-            variantsPerFrame = Mathf.Max(1, config.variantsPerFrame);
+            bootBudgetSeconds = Mathf.Max(0f, config.bootFrameBudgetMs) / 1000.0;
+            quietBudgetSeconds = Mathf.Max(0f, config.quietFrameBudgetMs) / 1000.0;
+            quietSettleSeconds = Mathf.Max(0f, config.quietSettleSeconds);
             MaxLoaderWaitSeconds = config.maxLoaderWaitSeconds;
+            BootDone = false;
             IsDone = false;
         }
 
@@ -82,40 +130,92 @@ namespace ProjectB.Visuals
             if (IsDone) return;
             if (prepared == null)
             {
-                startedAt = Time.realtimeSinceStartup;
+                startedAt = Time.realtimeSinceStartupAsDouble;
                 Prepare();
             }
 
-            for (int drawn = 0; drawn < variantsPerFrame && next < prepared.Length; next++)
+            bool boot = next < bootCount;
+            if (!boot && !MayStallNow) return;
+
+            double budget = boot ? bootBudgetSeconds : quietBudgetSeconds;
+            int end = boot ? bootCount : prepared.Length;
+            double frameStart = Time.realtimeSinceStartupAsDouble;
+            while (next < end)
             {
-                if (prepared[next].Material == null) continue;
-                Draw(ref prepared[next]);
-                drawn++;
+                int index = next++;
+                if (prepared[index].Material == null) continue;
+                Draw(ref prepared[index]);
+                if (Time.realtimeSinceStartupAsDouble - frameStart >= budget) break;
+            }
+            if (!boot) laterDrawSeconds += Time.realtimeSinceStartupAsDouble - frameStart;
+
+            if (!BootDone && next >= bootCount)
+            {
+                BootDone = true;
+                BootSeconds = (float)(Time.realtimeSinceStartupAsDouble - startedAt);
+                DevLog.Log($"[WebShaderWarmup] {bootCount} boot shader variants warmed in {BootSeconds:F2} s; " +
+                           $"{prepared.Length - bootCount} left for quiet moments.");
             }
             if (next < prepared.Length) return;
 
-            Seconds = Time.realtimeSinceStartup - startedAt;
             Release();
             IsDone = true;
-            ProjectB.Core.DevLog.Log($"[WebShaderWarmup] {VariantCount} shader variants warmed in {Seconds:F2} s.");
+            DevLog.Log($"[WebShaderWarmup] {VariantCount - bootCount} later shader variants warmed in quiet moments " +
+                       $"({LaterSeconds * 1000f:F0} ms of draws).");
         }
 
         public void Dispose()
         {
             Release();
+            BootDone = true;
             IsDone = true;
+        }
+
+        /// <summary>
+        /// The boot part: variants not marked later and, unless <paramref name="bothLadderStates"/>, not of the quality
+        /// ladder's other state. Then the later ones of the current state, then the other state's (needed only if the
+        /// ladder steps).
+        /// </summary>
+        public static bool IsBootVariant(ShaderWarmupVariant variant, bool liteEffectsOn, bool bothLadderStates = false) =>
+            variant != null && !variant.later && (bothLadderStates || !IsOtherLadderState(variant, liteEffectsOn));
+
+        /// <summary>
+        /// The variant sets the ladder's cheap-effects keyword differently from now. The keyword is global, so only the
+        /// shaders that declare it care.
+        /// </summary>
+        public static bool IsOtherLadderState(ShaderWarmupVariant variant, bool liteEffectsOn)
+        {
+            if (variant == null || variant.shader == null) return false;
+            if (!variant.shader.keywordSpace.FindKeyword(GraphicsQualityService.LiteEffectsKeyword).isValid) return false;
+            bool lite = variant.keywords != null && Array.IndexOf(variant.keywords, GraphicsQualityService.LiteEffectsKeyword) >= 0;
+            return lite != liteEffectsOn;
         }
 
         private void Prepare()
         {
+            bool liteOn = Shader.IsKeywordEnabled(GraphicsQualityService.LiteEffectsKeyword);
+            bool bothStates = bothLadderStatesAtBoot != null && bothLadderStatesAtBoot();
+            var bootOrder = new List<ShaderWarmupVariant>(variants.Length);
+            var laterOrder = new List<ShaderWarmupVariant>(variants.Length);
+            var otherStateOrder = new List<ShaderWarmupVariant>(variants.Length);
+            foreach (ShaderWarmupVariant variant in variants)
+            {
+                if (IsBootVariant(variant, liteOn, bothStates)) bootOrder.Add(variant);
+                else if (IsOtherLadderState(variant, liteOn)) otherStateOrder.Add(variant);
+                else laterOrder.Add(variant);
+            }
+            bootCount = bootOrder.Count;
+            bootOrder.AddRange(laterOrder);
+            bootOrder.AddRange(otherStateOrder);
+
             // One material per shader, keywords set per draw: fewer objects, and Unity allocates once on a material's
             // first instanced draw, not on every variant.
             var byShader = new Dictionary<Shader, Material>();
-            prepared = new Prepared[variants.Length];
+            prepared = new Prepared[bootOrder.Count];
             int maxGlobals = 0;
-            for (int i = 0; i < variants.Length; i++)
+            for (int i = 0; i < bootOrder.Count; i++)
             {
-                if (!TryPrepare(variants[i], byShader, out prepared[i])) continue;
+                if (!TryPrepare(bootOrder[i], byShader, out prepared[i])) continue;
                 maxGlobals = Mathf.Max(maxGlobals, prepared[i].Globals.Length);
             }
             materials = new Material[byShader.Count];

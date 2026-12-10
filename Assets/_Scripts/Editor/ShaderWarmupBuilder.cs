@@ -222,24 +222,44 @@ namespace ProjectB.EditorScripts
         /// <summary>Prefab folders whose renderers are static scenery or UI (already on screen at load).</summary>
         private static readonly string[] PrewarmExcludedPrefabFolders = { "/UI/", "/Decorations/", "/Obstacles/" };
 
+        /// <summary>
+        /// Prefabs no run draws in its first seconds: abilities (they come from the LevelUp cards) and secrets (rare, far
+        /// from the start). Their materials are drawn in quiet moments (<see cref="RenderPrewarmConfig.laterMaterials"/>).
+        /// </summary>
+        private static readonly string[] PrewarmLaterPrefabFolders = { "/Abilities/", "/Secrets/" };
+        private static readonly string[] PrewarmLaterPrefabFiles = { PREFABS_ROOT + "/LaserTurret.prefab" };
+
         [MenuItem("ProjectB/Rendering/Rebuild Render Prewarm Config")]
         public static void RebuildRenderPrewarmConfigMenu()
         {
             RenderPrewarmConfig cfg = RebuildRenderPrewarmConfig();
             Debug.Log($"[ShaderWarmupBuilder] {PREWARM_CONFIG_PATH}: {cfg.materials.Length} materials, " +
-                      $"{cfg.instancedParticleMaterials.Length} instanced particle materials.");
+                      $"{cfg.instancedParticleMaterials.Length} instanced particle materials; later: " +
+                      $"{cfg.laterMaterials.Length} materials, {cfg.laterInstancedParticleMaterials.Length} instanced particle materials.");
         }
 
         public static RenderPrewarmConfig RebuildRenderPrewarmConfig()
         {
             var byVariant = new SortedDictionary<string, Material>(StringComparer.Ordinal);
             var instanced = new SortedDictionary<string, Material>(StringComparer.Ordinal);
+            var laterByVariant = new SortedDictionary<string, Material>(StringComparer.Ordinal);
+            var laterInstanced = new SortedDictionary<string, Material>(StringComparer.Ordinal);
 
-            foreach (Material mat in CollectPrewarmCandidateMaterials(instanced))
+            var immediate = new List<Material>();
+            var later = new List<Material>();
+            CollectPrewarmCandidates(immediate, instanced, later, laterInstanced);
+            foreach (Material mat in immediate)
             {
                 string key = GetVariantKey(mat);
                 if (!byVariant.ContainsKey(key)) byVariant.Add(key, mat);
             }
+            // A variant the first seconds draw anyway is not warmed twice.
+            foreach (Material mat in later)
+            {
+                string key = GetVariantKey(mat);
+                if (!byVariant.ContainsKey(key) && !laterByVariant.ContainsKey(key)) laterByVariant.Add(key, mat);
+            }
+            foreach (string key in instanced.Keys) laterInstanced.Remove(key);
 
             string dir = Path.GetDirectoryName(PREWARM_CONFIG_PATH);
             if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir)) Directory.CreateDirectory(dir);
@@ -253,6 +273,8 @@ namespace ProjectB.EditorScripts
 
             cfg.materials = new List<Material>(byVariant.Values).ToArray();
             cfg.instancedParticleMaterials = new List<Material>(instanced.Values).ToArray();
+            cfg.laterMaterials = new List<Material>(laterByVariant.Values).ToArray();
+            cfg.laterInstancedParticleMaterials = new List<Material>(laterInstanced.Values).ToArray();
             EditorUtility.SetDirty(cfg);
             AssetDatabase.SaveAssets();
             return cfg;
@@ -269,17 +291,35 @@ namespace ProjectB.EditorScripts
 
         /// <summary>
         /// Every material of combat prefabs (enemies, projectiles, pickups, abilities, arena props) plus runtime VFX
-        /// materials (shared burst particles, damage-number font). Instanced mesh particle materials go to
-        /// <paramref name="instanced"/> as well.
+        /// materials (shared burst particles, damage-number font, element surfaces and clouds). Instanced mesh particle
+        /// materials go to <paramref name="instanced"/> as well.
         /// </summary>
         public static List<Material> CollectPrewarmCandidateMaterials(IDictionary<string, Material> instanced)
         {
-            var result = new List<Material>();
+            var all = new List<Material>();
+            var later = new List<Material>();
+            CollectPrewarmCandidates(all, instanced, later, instanced);
+            all.AddRange(later);
+            return all;
+        }
+
+        /// <summary>
+        /// <see cref="CollectPrewarmCandidateMaterials"/> split in two: what the first seconds of a run draw
+        /// (<paramref name="immediate"/>) and the content of abilities, element surfaces, clouds and secrets
+        /// (<paramref name="later"/>, drawn in quiet moments).
+        /// </summary>
+        public static void CollectPrewarmCandidates(List<Material> immediate, IDictionary<string, Material> instanced,
+                                                    List<Material> later, IDictionary<string, Material> laterInstanced)
+        {
+            List<Material> result = immediate;
 
             foreach (string guid in AssetDatabase.FindAssets("t:Prefab", new[] { PREFABS_ROOT }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (IsExcludedPrefabPath(path)) continue;
+                bool isLater = IsLaterPrefabPath(path);
+                List<Material> into = isLater ? later : immediate;
+                IDictionary<string, Material> intoInstanced = isLater ? laterInstanced : instanced;
 
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 if (prefab == null) continue;
@@ -292,8 +332,8 @@ namespace ProjectB.EditorScripts
                     foreach (Material m in r.sharedMaterials)
                     {
                         if (m == null || m.shader == null) continue;
-                        result.Add(m);
-                        if (instancedMeshParticles) AddInstanced(instanced, m);
+                        into.Add(m);
+                        if (instancedMeshParticles) AddInstanced(intoInstanced, m);
                     }
                 }
             }
@@ -317,6 +357,9 @@ namespace ProjectB.EditorScripts
             if (theme != null && theme.numberMaterial != null) result.Add(theme.numberMaterial);
 
             // 21.7g: element surfaces (one material per kind) and their particles; embers are instanced mesh particles.
+            // Puddles and clouds come only from abilities: later content (21.17).
+            result = later;
+            instanced = laterInstanced;
             var surfaces = Resources.Load<SurfaceVisualConfig>(SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
             if (surfaces != null)
             {
@@ -348,8 +391,6 @@ namespace ProjectB.EditorScripts
                 foreach (Material m in cloudMaterials)
                     if (m != null && m.shader != null) result.Add(m);
             }
-
-            return result;
         }
 
         private static void AddInstanced(IDictionary<string, Material> instanced, Material m)
@@ -357,6 +398,16 @@ namespace ProjectB.EditorScripts
             if (instanced == null) return;
             string key = GetVariantKey(m);
             if (!instanced.ContainsKey(key)) instanced.Add(key, m);
+        }
+
+        private static bool IsLaterPrefabPath(string path)
+        {
+            if (Array.IndexOf(PrewarmLaterPrefabFiles, path) >= 0) return true;
+            for (int i = 0; i < PrewarmLaterPrefabFolders.Length; i++)
+            {
+                if (path.IndexOf(PrewarmLaterPrefabFolders[i], StringComparison.Ordinal) >= 0) return true;
+            }
+            return false;
         }
 
         private static bool IsExcludedPrefabPath(string path)

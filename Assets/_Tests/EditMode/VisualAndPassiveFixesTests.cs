@@ -82,11 +82,28 @@ namespace ProjectB.Tests.EditMode
             Assert.Greater(cfg.materials.Length, 0);
 
             var covered = new System.Collections.Generic.HashSet<string>();
+            var firstFrames = new System.Collections.Generic.HashSet<string>();
             foreach (Material m in cfg.materials)
             {
                 Assert.IsNotNull(m, "RenderPrewarmConfig has a null material");
                 covered.Add(ProjectB.EditorScripts.ShaderWarmupBuilder.GetVariantKey(m));
+                firstFrames.Add(ProjectB.EditorScripts.ShaderWarmupBuilder.GetVariantKey(m));
             }
+            // 21.17: ability, element and secret content is drawn in quiet moments, once.
+            foreach (Material m in cfg.laterMaterials)
+            {
+                Assert.IsNotNull(m, "RenderPrewarmConfig has a null later material");
+                string key = ProjectB.EditorScripts.ShaderWarmupBuilder.GetVariantKey(m);
+                Assert.IsTrue(covered.Add(key), $"'{key}' is drawn on the first frames and again later");
+            }
+            var surfaces = Resources.Load<ProjectB.Elements.SurfaceVisualConfig>(ProjectB.Elements.SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(surfaces);
+            CollectionAssert.Contains(cfg.laterMaterials, surfaces.fireMaterial, "puddles come from abilities: later content");
+            CollectionAssert.Contains(cfg.laterInstancedParticleMaterials, surfaces.glowCubeMaterial, "embers are later content");
+            Material coin = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/Voxels/CoinPickup_Mat.mat");
+            Assert.IsNotNull(coin);
+            Assert.IsTrue(firstFrames.Contains(ProjectB.EditorScripts.ShaderWarmupBuilder.GetVariantKey(coin)),
+                "coins drop in the first seconds: drawn on the first frames");
 
             var instanced = new System.Collections.Generic.Dictionary<string, Material>();
             foreach (Material m in ProjectB.EditorScripts.ShaderWarmupBuilder.CollectPrewarmCandidateMaterials(instanced))

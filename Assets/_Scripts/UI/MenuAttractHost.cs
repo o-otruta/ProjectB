@@ -47,6 +47,16 @@ namespace ProjectB.UI
         public bool IsAttractLoaded => attractScene.IsValid() && attractScene.isLoaded;
         public bool IsUsingStaticBackdrop { get; private set; }
 
+        /// <summary>
+        /// The live background is loading, switching, fading or being timed (<see cref="AttractFrameGuard"/>), or a run
+        /// is starting: a long frame now would skew the calm / static verdict or delay the run. The menu's quiet moment
+        /// (<see cref="MenuQuietMoments"/>) waits for this to end.
+        /// </summary>
+        public bool IsBusyForQuietWork =>
+            transitioningToRun || isLoadingAttract || isUnloadingAttract || isFadingReset ||
+            (IsAttractLoaded && !IsUsingStaticBackdrop && frameGuard.Verdict == AttractFrameVerdict.Pending &&
+             ActiveBackgroundState.CanStepDown);
+
         private MenuBackgroundState ActiveBackgroundState => backgroundState ?? MenuBackgroundState.Current;
 
         [Inject]

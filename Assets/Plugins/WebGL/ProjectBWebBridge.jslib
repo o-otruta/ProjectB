@@ -57,6 +57,15 @@ mergeInto(LibraryManager.library, {
         } catch (err) {}
     },
 
+    // The game's own loading screen is drawn: the HTML overlay steps aside, hide() still marks "game ready" (21.17).
+    ProjectB_HandOffLoader: function() {
+        try {
+            if (window.projectBLoader && window.projectBLoader.handOff) {
+                window.projectBLoader.handOff();
+            }
+        } catch (err) {}
+    },
+
     // Canvas backbuffer = CSS size x Module.devicePixelRatio (read by the player every frame). The loader's own value
     // (our template, or the CrazyGames loader: 1 on iOS and low-memory Android, else the native ratio) is kept on the
     // first call, and ratio <= 0 restores it.

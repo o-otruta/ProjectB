@@ -19,6 +19,9 @@ namespace ProjectB.Meta
         private static extern void ProjectB_HideLoader();
 
         [DllImport("__Internal")]
+        private static extern void ProjectB_HandOffLoader();
+
+        [DllImport("__Internal")]
         private static extern void ProjectB_SetDevicePixelRatio(float ratio);
 
         [DllImport("__Internal")]
@@ -173,11 +176,25 @@ namespace ProjectB.Meta
 #endif
         }
 
-        /// <summary>Hides the HTML loading overlay once the first real scene is on screen.</summary>
+        /// <summary>
+        /// The game is ready: the start scene has run its first frames. Removes the HTML loading overlay for good and is
+        /// the "game ready" mark of the measuring tools (tools/webcheck). No-op on CrazyGames, which ignores our page.
+        /// </summary>
         public static void HideLoader()
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             ProjectB_HideLoader();
+#endif
+        }
+
+        /// <summary>
+        /// The game's own loading screen (<c>BootLoadingScreen</c>) is on the canvas: the HTML loader of our own page steps
+        /// aside without counting as "game ready" (21.17).
+        /// </summary>
+        public static void HandOffLoader()
+        {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            ProjectB_HandOffLoader();
 #endif
         }
 

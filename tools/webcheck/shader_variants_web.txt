@@ -1,37 +1,38 @@
 # Shader variants the Web build compiles, recorded on a device (WebShaderWarmupBuilder, Docs/workflow.md).
 # shader | pass | keywords - one per line, sorted. Rebuild: ProjectB/Rendering/Rebuild Web Shader Warmup.
+# A fourth column "| later" = not drawn in the first seconds: warmed in a quiet moment (LevelUp, pause, menu).
 Hidden/ProjectB/ExplosionShockwave | ExplosionShockwave |
-Hidden/ProjectB/HeroSilhouette | DrawHiddenHero | 
-Hidden/ProjectB/HeroSilhouette | MarkVisibleHero | 
-Hidden/ProjectB/VoxelOutline | Outline | 
-Hidden/Universal Render Pipeline/Bloom | Bloom Blur Horizontal | 
-Hidden/Universal Render Pipeline/Bloom | Bloom Blur Vertical | 
-Hidden/Universal Render Pipeline/Bloom | Bloom Prefilter | 
-Hidden/Universal Render Pipeline/Bloom | Bloom Upsample | 
-Hidden/Universal Render Pipeline/LutBuilderLdr | LutBuilderLdr | 
+Hidden/ProjectB/HeroSilhouette | DrawHiddenHero |
+Hidden/ProjectB/HeroSilhouette | MarkVisibleHero |
+Hidden/ProjectB/VoxelOutline | Outline |
+Hidden/Universal Render Pipeline/Bloom | Bloom Blur Horizontal |
+Hidden/Universal Render Pipeline/Bloom | Bloom Blur Vertical |
+Hidden/Universal Render Pipeline/Bloom | Bloom Prefilter |
+Hidden/Universal Render Pipeline/Bloom | Bloom Upsample |
+Hidden/Universal Render Pipeline/LutBuilderLdr | LutBuilderLdr |
 Hidden/Universal Render Pipeline/UberPost | UberPost | _BLOOM_LQ _TONEMAP_NEUTRAL _USE_FAST_SRGB_LINEAR_CONVERSION
-ProjectB/ArenaGround | BakeCells | 
-ProjectB/ArenaGround | BakeMoss | 
+ProjectB/ArenaGround | BakeCells |
+ProjectB/ArenaGround | BakeMoss |
 ProjectB/ArenaGround | BakeSurface | _GROUND_GROOVES
 ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_BAKED _MAIN_LIGHT_SHADOWS
 ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_GROOVES _MAIN_LIGHT_SHADOWS
-ProjectB/DamageNumberSDF | DamageNumbers | 
-ProjectB/DepthPrepass | DepthPrepass | 
-ProjectB/ElementGlowParticle | UniversalForward | FOG_LINEAR
-ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_ELECTRIC
-ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_FIRE
-ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_ICE
-ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_POISON
-ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_TAR
-ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_WATER
+ProjectB/DamageNumberSDF | DamageNumbers |
+ProjectB/DepthPrepass | DepthPrepass |
+ProjectB/ElementGlowParticle | UniversalForward | FOG_LINEAR | later
+ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_ELECTRIC | later
+ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_FIRE | later
+ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_ICE | later
+ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_POISON | later
+ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_TAR | later
+ProjectB/ElementSurface | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE _KIND_WATER | later
 ProjectB/EnemyBlobShadow | <Unnamed Pass 0> | INSTANCING_ON
 ProjectB/GroundFX | UniversalForward | FOG_LINEAR INSTANCING_ON PROJECTB_FX_LITE
 ProjectB/GroundFX | UniversalForward | FOG_LINEAR PROJECTB_FX_LITE
 ProjectB/GroundMark | <Unnamed Pass 0> | FOG_LINEAR INSTANCING_ON
-ProjectB/IceAuraGround | UniversalForward | FOG_LINEAR
-ProjectB/IceAuraGround | UniversalForward | FOG_LINEAR INSTANCING_ON
+ProjectB/IceAuraGround | UniversalForward | FOG_LINEAR | later
+ProjectB/IceAuraGround | UniversalForward | FOG_LINEAR INSTANCING_ON | later
 ProjectB/LightBeam | Beam | FOG_LINEAR
-ProjectB/LightBeam | Beam | FOG_LINEAR INSTANCING_ON
+ProjectB/LightBeam | Beam | FOG_LINEAR INSTANCING_ON | later
 ProjectB/UI/ToySurface | Default | UNITY_UI_CLIP_RECT
 ProjectB/VoxelLit | ForwardLit | FOG_LINEAR INSTANCING_ON _EMISSION _MAIN_LIGHT_SHADOWS
 ProjectB/VoxelLit | ForwardLit | FOG_LINEAR INSTANCING_ON _EMISSION _MAIN_LIGHT_SHADOWS _PICKUP_MOTION
@@ -45,12 +46,12 @@ ProjectB/VoxelLit | ForwardLit | FOG_LINEAR _MAIN_LIGHT_SHADOWS _PICKUP_MOTION
 ProjectB/VoxelLit | ShadowCaster | _PICKUP_MOTION
 Skybox/Procedural | <Unnamed Pass 0> | _SUNDISK_SIMPLE
 TextMeshPro/Mobile/Distance Field | <Unnamed Pass 0> | UNITY_UI_CLIP_RECT
-TextMeshPro/Sprite | Default |
+TextMeshPro/Sprite | Default | | later
 UI/Default | Default | UNITY_UI_ALPHACLIP
 UI/Default | Default | UNITY_UI_CLIP_RECT
-Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR INSTANCING_ON _ADDITIONAL_LIGHTS _EMISSION _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION
+Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR INSTANCING_ON _ADDITIONAL_LIGHTS _EMISSION _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION | later
 Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR INSTANCING_ON _ADDITIONAL_LIGHTS _ENVIRONMENTREFLECTIONS_OFF _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION _SPECULARHIGHLIGHTS_OFF
-Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR INSTANCING_ON _ADDITIONAL_LIGHTS _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION
+Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR INSTANCING_ON _ADDITIONAL_LIGHTS _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION | later
 Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR _ADDITIONAL_LIGHTS _ALPHAPREMULTIPLY_ON _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION _SURFACE_TYPE_TRANSPARENT
 Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR _ADDITIONAL_LIGHTS _EMISSION _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION
 Universal Render Pipeline/Lit | ForwardLit | FOG_LINEAR _ADDITIONAL_LIGHTS _LIGHT_LAYERS _MAIN_LIGHT_SHADOWS _REFLECTION_PROBE_BLENDING _REFLECTION_PROBE_BOX_PROJECTION
