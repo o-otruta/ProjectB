@@ -74,9 +74,6 @@ namespace ProjectB.UI
         [Header("Navigation Buttons")]
         [SerializeField] private Button restartButton;
         [SerializeField] private Button menuButton;
-        [Tooltip("FTUE: on the first run's Game Over the game returns to the menu by itself after this many seconds " +
-                 "unless the player presses a button (countdown shown on the Menu button).")]
-        [SerializeField, Min(0.5f)] private float firstRunAutoMenuDelay = 3f;
 
         [Header("Sprint 13: redesigned layout")]
         [SerializeField] private TMP_Text titleText;
@@ -120,11 +117,9 @@ namespace ProjectB.UI
         private Action<InputMode> cachedInputModeHandler;
         private int bestWaveBeforeRun = -1;
         private bool isFirstRunGameOver;
-        private bool isAutoMenuPending;
-        private float autoMenuRemaining;
-        private int autoMenuShownSeconds = -1;
-        private TMP_Text menuButtonLabel;
-        private string menuButtonOriginalText;
+        private FtueFocusDim firstRunDim;
+        private PulseUI menuPulse;
+        private Action cachedFirstRunSkippedHandler;
         private readonly char[] numberBuffer = new char[64];
         private readonly StatCounter[] statCounters = new StatCounter[4];
         private int activeCounterCount;
@@ -137,8 +132,9 @@ namespace ProjectB.UI
         public string ReactionSummaryText =>
             reactionSummary != null && reactionSummary.gameObject.activeSelf ? reactionSummary.text : string.Empty;
         public bool IsFirstRunGameOver => isFirstRunGameOver;
-        public bool IsAutoMenuPending => isAutoMenuPending;
-        public float AutoMenuRemaining => autoMenuRemaining;
+        /// <summary>First run's Game Over: the screen is dimmed except the pulsing Menu button until a click elsewhere.</summary>
+        public bool IsFirstRunStepActive => firstRunDim != null && firstRunDim.IsVisible;
+        public FtueFocusDim FirstRunDim => firstRunDim;
 
         public static string GetNearMissText(string bossName, float remaining, int wave, int record)
         {
@@ -172,7 +168,7 @@ namespace ProjectB.UI
             // Snapshot the record before this run so Game Over can show NEW BEST!
             // (GameManager writes bestWave before raising OnGameOver).
             bestWaveBeforeRun = saveManager != null && saveManager.Data != null ? saveManager.Data.bestWave : -1;
-            // FTUE: the first run's Game Over leads only to the main menu, where the meta-progression is introduced.
+            // FTUE: the first run's Game Over points at the main menu, where the meta-progression is introduced.
             isFirstRunGameOver = saveManager != null && saveManager.IsFirstRun;
             this.gameManager = gameManager;
             this.achievementManager = achievementManager;
@@ -220,7 +216,11 @@ namespace ProjectB.UI
 
         private void Update()
         {
-            if (isAutoMenuPending) TickAutoMenu(Time.unscaledDeltaTime);
+            if (IsFirstRunStepActive)
+            {
+                EventSystem events = EventSystem.current;
+                TickFirstRunStep(events != null ? events.currentSelectedGameObject : null);
+            }
             if (activeCounterCount <= 0) return;
             TickCounters(Time.unscaledDeltaTime);
         }
@@ -256,7 +256,8 @@ namespace ProjectB.UI
 
         private void FocusPrimaryAction()
         {
-            Selectable first = restartButton != null && restartButton.gameObject.activeSelf ? (Selectable)restartButton : menuButton;
+            Selectable first = IsFirstRunStepActive ? menuButton
+                : restartButton != null && restartButton.gameObject.activeSelf ? (Selectable)restartButton : menuButton;
             if (first == null)
             {
                 first = UiFocusHelper.FindFirstInteractable(panel != null ? panel.transform : transform);
@@ -396,75 +397,50 @@ namespace ProjectB.UI
         }
 
         /// <summary>
-        /// FTUE: on the first run's Game Over only "Menu" is offered (and pulses); "Restart" is hidden, and the game
-        /// goes to the menu by itself after <see cref="firstRunAutoMenuDelay"/> seconds unless a button is pressed.
+        /// FTUE: the first run's Game Over offers both buttons with no timer. The screen is dimmed lightly except the
+        /// pulsing "Menu" button (the menu introduces the meta-progression); a click anywhere else, or moving the
+        /// keyboard / gamepad focus to another button, skips the step and leaves a normal Game Over.
         /// </summary>
         private void ApplyFirstRunNavigation()
         {
-            if (restartButton != null) restartButton.gameObject.SetActive(!isFirstRunGameOver);
-            if (!isFirstRunGameOver || menuButton == null) return;
-
-            if (!menuButton.TryGetComponent(out PulseUI pulse))
+            if (restartButton != null && !restartButton.gameObject.activeSelf) restartButton.gameObject.SetActive(true);
+            if (!isFirstRunGameOver || menuButton == null)
             {
-                pulse = menuButton.gameObject.AddComponent<PulseUI>();
+                EndFirstRunStep();
+                return;
             }
-            pulse.enabled = true;
-            StartAutoMenu();
+
+            if (menuPulse == null && !menuButton.TryGetComponent(out menuPulse))
+            {
+                menuPulse = menuButton.gameObject.AddComponent<PulseUI>();
+            }
+            menuPulse.enabled = true;
+
+            if (firstRunDim == null)
+            {
+                var host = (panel != null ? panel.transform : transform) as RectTransform;
+                firstRunDim = FtueFocusDim.Create(host);
+            }
+            cachedFirstRunSkippedHandler ??= EndFirstRunStep;
+            firstRunDim?.Show(menuButton.transform as RectTransform, cachedFirstRunSkippedHandler);
         }
 
-        private void StartAutoMenu()
+        /// <summary>
+        /// Keyboard / gamepad focus moved to another button: the player chose, the hint steps aside.
+        /// Returns true on the call that ends the step. No allocations.
+        /// </summary>
+        public bool TickFirstRunStep(GameObject selected)
         {
-            if (menuButtonLabel == null && menuButton != null)
-            {
-                menuButtonLabel = menuButton.GetComponentInChildren<TMP_Text>(true);
-            }
-            if (menuButtonLabel != null && !isAutoMenuPending) menuButtonOriginalText = menuButtonLabel.text;
-
-            isAutoMenuPending = true;
-            autoMenuRemaining = firstRunAutoMenuDelay;
-            autoMenuShownSeconds = -1;
-            RefreshAutoMenuLabel();
-        }
-
-        /// <summary>Advances the first-run auto return to the menu; returns true on the frame it fires.</summary>
-        public bool TickAutoMenu(float unscaledDeltaTime)
-        {
-            if (!isAutoMenuPending) return false;
-            autoMenuRemaining -= unscaledDeltaTime;
-            if (autoMenuRemaining > 0f)
-            {
-                RefreshAutoMenuLabel();
-                return false;
-            }
-
-            StopAutoMenu();
-            OnMenuClicked();
+            if (!IsFirstRunStepActive || selected == null || menuButton == null || selected == menuButton.gameObject) return false;
+            EndFirstRunStep();
             return true;
         }
 
-        public void StopAutoMenu()
+        /// <summary>Ends the first run's focus step: no dim, no pulse; both buttons stay as on any Game Over.</summary>
+        public void EndFirstRunStep()
         {
-            if (!isAutoMenuPending) return;
-            isAutoMenuPending = false;
-            autoMenuShownSeconds = -1;
-            if (menuButtonLabel != null && menuButtonOriginalText != null) menuButtonLabel.text = menuButtonOriginalText;
-        }
-
-        /// <summary>"MENU (3)" countdown, rewritten only when the whole second changes (char buffer, no allocations).</summary>
-        private void RefreshAutoMenuLabel()
-        {
-            if (menuButtonLabel == null || string.IsNullOrEmpty(menuButtonOriginalText)) return;
-            int seconds = Mathf.Max(1, Mathf.CeilToInt(autoMenuRemaining));
-            if (seconds == autoMenuShownSeconds) return;
-            autoMenuShownSeconds = seconds;
-
-            int len = Mathf.Min(menuButtonOriginalText.Length, numberBuffer.Length - 16);
-            menuButtonOriginalText.CopyTo(0, numberBuffer, 0, len);
-            numberBuffer[len++] = ' ';
-            numberBuffer[len++] = '(';
-            len = UiFormat.WriteInt(numberBuffer, len, seconds);
-            numberBuffer[len++] = ')';
-            menuButtonLabel.SetCharArray(numberBuffer, 0, len);
+            if (firstRunDim != null) firstRunDim.Hide();
+            if (menuPulse != null) menuPulse.enabled = false;
         }
 
         /// <summary>Snaps any active stat &amp; reward count-up animations to their final values.</summary>
@@ -1149,7 +1125,7 @@ namespace ProjectB.UI
 
         public void Hide()
         {
-            StopAutoMenu();
+            EndFirstRunStep();
             CompleteCountAnimations();
             if (panel != null)
             {
@@ -1160,7 +1136,7 @@ namespace ProjectB.UI
 
         public void OnRestartClicked()
         {
-            StopAutoMenu();
+            EndFirstRunStep();
             if (gameManager != null)
             {
                 gameManager.RestartGame();
@@ -1169,7 +1145,7 @@ namespace ProjectB.UI
 
         public void OnMenuClicked()
         {
-            StopAutoMenu();
+            EndFirstRunStep();
             if (gameManager != null)
             {
                 gameManager.GoToMenu();
@@ -1178,7 +1154,7 @@ namespace ProjectB.UI
 
         public void OnReviveClicked()
         {
-            StopAutoMenu();
+            EndFirstRunStep();
             if (gameManager != null)
             {
                 gameManager.ReviveHero();
@@ -1187,7 +1163,7 @@ namespace ProjectB.UI
 
         public void OnDoubleCoinsClicked()
         {
-            StopAutoMenu();
+            EndFirstRunStep();
             if (gameManager != null)
             {
                 gameManager.TryDoubleCoins();

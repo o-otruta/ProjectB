@@ -15,14 +15,16 @@ namespace ProjectB.Core
     {
         public const string RESOURCE_FOLDER = "Localization";
 
-        public const string KEY_FTUE_MOVE_HINT = "ftue.move_hint";
         public const string KEY_FTUE_LEVELUP_HINT = "ftue.levelup_hint";
         public const string KEY_FTUE_ULTIMATE_HINT = "ftue.ultimate_hint";
         public const string KEY_FTUE_UPGRADES_HINT = "ftue.upgrades_hint";
         public const string KEY_FTUE_BARREL_HINT = "ftue.barrel_hint";
-        /// <summary>Move hint for KeyboardMouse mode: mouse hold and keys (21.14).</summary>
-        public const string KEY_FTUE_MOVE_HINT_KEYBOARD = "ftue.move_hint_keyboard";
-        public const string KEY_FTUE_ULTIMATE_HINT_KEYBOARD = "ftue.ultimate_hint_keyboard";
+        /// <summary>Captions of the first-run controls hint (plan 21.16, <c>FtueControlsHint</c>).</summary>
+        public const string KEY_FTUE_CONTROLS_DRAG = "ftue.controls.drag";
+        public const string KEY_FTUE_CONTROLS_HOLD = "ftue.controls.hold";
+        public const string KEY_FTUE_CONTROLS_KEYS = "ftue.controls.keys";
+        public const string KEY_FTUE_CONTROLS_STICK = "ftue.controls.stick";
+        public const string KEY_FTUE_CONTROLS_OR = "ftue.controls.or";
         public const string KEY_FTUE_SHARD_HINT = "ftue.shard_hint";
         public const string KEY_FTUE_UPGRADE_BUY_HINT = "ftue.upgrade_buy_hint";
         public const string KEY_FTUE_CONSTELLATIONS_HINT = "ftue.constellations_hint";
@@ -151,14 +153,16 @@ namespace ProjectB.Core
 
         private static void SeedDefaultFallbacks(Dictionary<string, string> target)
         {
-            target[KEY_FTUE_MOVE_HINT] = "Drag to move — attack is automatic";
+            target[KEY_FTUE_CONTROLS_DRAG] = "Drag to move";
+            target[KEY_FTUE_CONTROLS_HOLD] = "Hold to move";
+            target[KEY_FTUE_CONTROLS_KEYS] = "Keys to move";
+            target[KEY_FTUE_CONTROLS_STICK] = "Stick to move";
+            target[KEY_FTUE_CONTROLS_OR] = "OR";
             target[KEY_FTUE_LEVELUP_HINT] = "Choose an upgrade";
-            target[KEY_FTUE_ULTIMATE_HINT] = "Ultimate ready! Tap to unleash";
+            target[KEY_FTUE_ULTIMATE_HINT] = "Ultimate!";
             target[KEY_FTUE_UPGRADES_HINT] = "Upgrade your hero!";
-            target[KEY_FTUE_BARREL_HINT] = "Kick the barrel into enemies!";
-            target[KEY_FTUE_MOVE_HINT_KEYBOARD] = "Hold the mouse button or WASD to move — attack is automatic";
-            target[KEY_FTUE_ULTIMATE_HINT_KEYBOARD] = "Ultimate ready! Press {0}";
-            target[KEY_FTUE_SHARD_HINT] = "Boss Shard! Spend it in the Constellations menu";
+            target[KEY_FTUE_BARREL_HINT] = "Kick it!";
+            target[KEY_FTUE_SHARD_HINT] = "<sprite name=\"shard\"> Spend in the Constellation";
             target[KEY_FTUE_UPGRADE_BUY_HINT] = "Buy your first upgrade";
             target[KEY_FTUE_CONSTELLATIONS_HINT] = "Spend Boss Shards on Constellation stars";
             target[KEY_FTUE_PLAY_TAB_HINT] = "Ready for the next run?";

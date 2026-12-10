@@ -136,6 +136,13 @@ namespace ProjectB.EditorScripts.UiKit
             // Sprint 21.6d: Constellation line icon (Assets/_UI/Icons/Constellation/ban.png).
             theme.iconBan = ProjectB.Editor.ConstellationTreeBuilder.LoadIcon("ban");
             theme.iconCodex = UiKitGenerator.LoadIcon("codex");
+            // Plan 21.16: smooth vector art of the first-run controls picture (ControlsHintArtGenerator).
+            theme.controlsLoop = ControlsHintArtGenerator.Load("ctl_loop");
+            theme.controlsHand = ControlsHintArtGenerator.Load("ctl_hand");
+            theme.controlsCursor = ControlsHintArtGenerator.Load("ctl_cursor");
+            theme.controlsStick = ControlsHintArtGenerator.Load("ctl_stick");
+            theme.controlsKeycap = ControlsHintArtGenerator.Load("ctl_keycap");
+            theme.controlsKeyArrow = ControlsHintArtGenerator.Load("ctl_key_arrow");
 
             theme.tabUpgrades = UiKitGenerator.LoadIcon("tab_upgrades");
             theme.tabConstellations = UiKitGenerator.LoadIcon("tab_constellations");

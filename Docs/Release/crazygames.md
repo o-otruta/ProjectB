@@ -106,7 +106,7 @@
 
 ![Подсказка управления в начале игры на CrazyGames](img/cg_onboarding_reference.png)
 
-Работа — пункт 21.16 [плана](../../IMPLEMENTATION_PLAN.md).
+Работа — пункт 21.16 [плана](../../IMPLEMENTATION_PLAN.md). У нас: картинка управления внизу экрана (курсор или рука на петле, клавиши WASD и стрелки, стик), без кнопки Skip. Бой начинается с первого шага игрока, и этот шаг убирает подсказку.
 
 ## Источники
 - [requirements/intro](https://docs.crazygames.com/requirements/intro/), [technical](https://docs.crazygames.com/requirements/technical/), [gameplay](https://docs.crazygames.com/requirements/gameplay/), [ads](https://docs.crazygames.com/requirements/ads/), [quality](https://docs.crazygames.com/requirements/quality/), [game-covers](https://docs.crazygames.com/requirements/game-covers/)

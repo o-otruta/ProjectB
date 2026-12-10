@@ -26,6 +26,7 @@ namespace ProjectB.Enemies
         private readonly GameEventBus eventBus;
         private readonly RunLaunchContext launchContext;
         private readonly AttractModeConfig attractConfig;
+        private readonly RunStartGate startGate;
 
         private readonly Vector3[] formationPointsBuffer = new Vector3[300];
         private readonly List<EnemyWaveEntry> eligibleEntriesBuffer = new List<EnemyWaveEntry>(32);
@@ -70,7 +71,8 @@ namespace ProjectB.Enemies
             GameManager gameManager = null,
             GameEventBus eventBus = null,
             RunLaunchContext launchContext = null,
-            AttractModeConfig attractConfig = null)
+            AttractModeConfig attractConfig = null,
+            RunStartGate startGate = null)
         {
             this.waveManager = waveManager;
             this.densityConfig = densityConfig;
@@ -79,6 +81,7 @@ namespace ProjectB.Enemies
             this.eventBus = eventBus;
             this.launchContext = launchContext;
             this.attractConfig = attractConfig;
+            this.startGate = startGate;
 
             cachedOffscreenResolver = ResolveOffscreenDistance;
             cachedOnWaveCompleted = OnWaveCompleted;
@@ -142,6 +145,12 @@ namespace ProjectB.Enemies
             UpdateStampedeEnemies();
 
             if (waveManager.IsWaveFrozen)
+            {
+                return;
+            }
+
+            // First run: no spawn and no wave clock until the player moves (21.16).
+            if (startGate != null && startGate.IsHolding)
             {
                 return;
             }

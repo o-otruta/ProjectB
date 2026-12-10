@@ -309,6 +309,20 @@ namespace ProjectB.UI
         [Tooltip("Sprint 21.7e: reaction codex button (open book with a spark)")]
         public Sprite iconCodex;
 
+        [Header("Controls hint of the first run (plan 21.16, ControlsHintArtGenerator)")]
+        [Tooltip("Figure-eight path of the move gesture; pivot at its centre (FtueControlsHint.LoopPoint).")]
+        public Sprite controlsLoop;
+        [Tooltip("Pointing hand that travels along the loop on touch screens; pivot at the fingertip.")]
+        public Sprite controlsHand;
+        [Tooltip("Mouse pointer that travels along the loop on desktop; pivot at the tip.")]
+        public Sprite controlsCursor;
+        [Tooltip("Gamepad thumbstick seen from above.")]
+        public Sprite controlsStick;
+        [Tooltip("Keyboard keycap for W A S D and the arrow keys; pivot at the centre of its face.")]
+        public Sprite controlsKeycap;
+        [Tooltip("Arrow glyph of the arrow keys, pointing right (tinted, rotated per key).")]
+        public Sprite controlsKeyArrow;
+
         [Header("Main menu tab icons")]
         public Sprite tabUpgrades;
         public Sprite tabConstellations;

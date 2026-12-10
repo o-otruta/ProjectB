@@ -50,7 +50,7 @@
   - `Ad` (голубой) — кнопки за просмотр рекламы (`CLAIM x2`, `REVIVE`).
   - `Danger` (коралловый) — деструктивные действия и счётчики уведомлений (`QUIT TO MENU`).
 * **Порядок обновления после правок UI-кита:**
-  1. При изменении геометрии спрайтов в `ButtonKitSpec` / `SurfaceKitSpec` / `ScrimSpec` -> `UiKitGenerator.GenerateFramesOnly()`; при изменении `TextWeightSpec` -> `UiFontBuilder.RebuildTextMaterials()`.
+  1. При изменении геометрии спрайтов в `ButtonKitSpec` / `SurfaceKitSpec` / `ScrimSpec` -> `UiKitGenerator.GenerateFramesOnly()`; при изменении `TextWeightSpec` -> `UiFontBuilder.RebuildTextMaterials()`; при изменении `ControlsHintArtSpec` (картинка управления первого забега) -> `ControlsHintArtGenerator.Generate()`, затем `UiThemeApplier.EnsureThemeAsset()`.
   2. Для применения темы ко всем сценам (`MainMenu`, `Gameplay`) и префабам (`Assets/_Prefabs/UI/`) -> `UiThemeApplier.ApplyThemeMenu()` (должен оставаться идемпотентным).
   3. При изменении раскладки хаба `MainMenu` -> `Sprint21MenuHubTool.RebuildAll()`, затем повторно `UiThemeApplier.ApplyThemeMenu()`. После сборки всегда открывать чистую `Assets/_Scenes/Boot.unity`.
 

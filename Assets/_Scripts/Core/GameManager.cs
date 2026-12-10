@@ -58,6 +58,7 @@ namespace ProjectB.Core
         private System.Action cachedPresentGameOver;
         private int presentedWave;
         private float gameplaySpeed = 1f;
+        private RunStartGate startGate;
 
         public void Construct(
             HeroHealth heroHealth, 
@@ -100,6 +101,7 @@ namespace ProjectB.Core
             resolver.TryResolve(out RunComboTracker resolvedCombo);
             resolver.TryResolve(out AudioManager resolvedAudio);
             resolver.TryResolve(out RunLaunchContext resolvedLaunch);
+            resolver.TryResolve(out startGate);
             Construct(resolvedHero, resolvedWave, resolvedSave, resolvedStats, resolvedAch, resolvedBus,
                 resolvedJoystick, resolvedAds, resolvedCombo, resolvedAudio, resolvedLaunch);
         }
@@ -174,7 +176,8 @@ namespace ProjectB.Core
 
         private void Update()
         {
-            if (currentState == GameState.Playing)
+            // The first run's clock starts with the player's first step (RunStartGate, 21.16).
+            if (currentState == GameState.Playing && (startGate == null || !startGate.IsHolding))
             {
                 runStatistics?.UpdatePlayTime(Time.deltaTime);
                 comboTracker?.Tick(Time.deltaTime);

@@ -16,13 +16,15 @@ namespace ProjectB.UI
     /// <summary>
     /// First-Time User Experience (Sprint 12.2): contextual onboarding hints during the player's first run
     /// (<c>SaveManager.IsFirstRun</c>):
-    /// 1) move hint until first movement (touch or keyboard wording, follows <see cref="InputModeService"/>);
+    /// 1) the controls picture (<see cref="FtueControlsHint"/>, plan 21.16) until the first movement; the run itself
+    ///    waits for that movement (<see cref="RunStartGate"/>), so no enemy comes while the picture is up;
     /// 2) highlight on the first LevelUp card selection;
-    /// 3) highlight on the first ready ultimate after the first LevelUp or wave 2+ (keyboard wording names the key);
-    /// 4) a tutorial explosive barrel placed on the path of the first enemy pack with a "kick it" hint
+    /// 3) "Ultimate!" pointing at the button on the first ready ultimate after the first LevelUp or wave 2+
+    ///    (the button itself shows its key on desktop);
+    /// 4) a tutorial explosive barrel placed on the path of the first enemy pack with a "Kick it!" hint
     ///    that follows the barrel on screen (<see cref="BarrelConfig"/>).
-    /// Independently of the first run: the very first Boss Shard ever earned shows a short "spend it in the
-    /// Constellations" hint (<c>SaveData.ftueShardHintShown</c>).
+    /// Independently of the first run: the very first Boss Shard ever earned shows a short shard icon + "spend it in the
+    /// Constellation" hint (<c>SaveData.ftueShardHintShown</c>). Hints say one or two words; the picture carries the rest.
     /// Zero-GC during <c>Update</c>.
     /// </summary>
     public sealed class GameplayFtueUI : MonoBehaviour
@@ -81,10 +83,8 @@ namespace ProjectB.UI
         private Action<BarrelIgnitedEvent> cachedBarrelIgnitedHandler;
         private Action<BarrelExplodedEvent> cachedBarrelExplodedHandler;
         private Action<BossShardsGainedEvent> cachedShardsGainedHandler;
-        private Action<InputMode> cachedInputModeHandler;
-        private GameInputService gameInput;
 
-        private FtueHintBubble moveBubble;
+        private FtueControlsHint controlsHint;
         private FtueHintBubble barrelBubble;
         private FtueHintBubble levelUpBubble;
         private GameObject shardHintRoot;
@@ -126,6 +126,7 @@ namespace ProjectB.UI
         public bool IsShardHintPending => isShardHintPending;
         public bool IsShardHintVisible => isShowingShardHint;
         public TMP_Text MoveHintText => moveHintText;
+        public FtueControlsHint ControlsHint => controlsHint;
         public TMP_Text UltimateHintText => ultimateHintText;
         public TMP_Text ShardHintText => shardHintText;
         public ExplosiveBarrel TutorialBarrel => tutorialBarrel;
@@ -144,10 +145,8 @@ namespace ProjectB.UI
             MoveInputService moveInputService = null,
             InputModeService inputModeService = null,
             ArenaGenerator arenaGenerator = null,
-            BarrelConfig barrelConfig = null,
-            GameInputService gameInput = null)
+            BarrelConfig barrelConfig = null)
         {
-            this.gameInput = gameInput;
             this.arenaGenerator = arenaGenerator;
             this.barrelConfig = barrelConfig;
             this.saveManager = saveManager;
@@ -193,6 +192,7 @@ namespace ProjectB.UI
             if (!isFtueActive) return;
 
             EnsureBarrelHintBuilt();
+            EnsureControlsHintBuilt();
 
             if (heroMovement != null)
             {
@@ -478,7 +478,9 @@ namespace ProjectB.UI
         /// </summary>
         private void ApplyBubbleStyle()
         {
-            moveBubble = FtueHintBubble.Ensure(moveHintRoot, moveHintText);
+            // The move bubble is no longer shown (FtueControlsHint replaced it) but stays the style template of the barrel
+            // and shard hints, which are cloned from it.
+            FtueHintBubble.Ensure(moveHintRoot, moveHintText);
             // Same look as every other hint; it may cover the build strip, the pointer aims at the first card.
             levelUpBubble = FtueHintBubble.Ensure(levelUpHintRoot, levelUpHintText);
             // Positioned above the first card at runtime, so its layout preset must not snap it back.
@@ -492,13 +494,21 @@ namespace ProjectB.UI
                 var ultButton = ultimateHighlightRing != null ? ultimateHighlightRing.transform.parent as RectTransform : null;
                 ultBubble.SetPointer(FtuePointerSide.Down, ultButton);
             }
-            RefreshMovePointer();
         }
 
-        /// <summary>Touch: the move hint points down at the joystick area; keys need no pointer.</summary>
-        private void RefreshMovePointer()
+        /// <summary>
+        /// The controls picture replaces the old move bubble. It is built in code next to that bubble on the first run
+        /// only, so the scene needs no extra object.
+        /// </summary>
+        private void EnsureControlsHintBuilt()
         {
-            moveBubble?.SetPointer(IsKeyboardMode ? FtuePointerSide.None : FtuePointerSide.Down);
+            if (controlsHint != null) return;
+            Transform anchor = moveHintRoot != null ? moveHintRoot.transform : transform;
+            var parent = anchor.parent as RectTransform;
+            if (parent == null) return;
+
+            controlsHint = FtueControlsHint.Create(parent, inputModeService, localization);
+            controlsHint.transform.SetSiblingIndex(anchor.GetSiblingIndex() + 1);
         }
 
         private void HandleShardsGained(BossShardsGainedEvent evt)
@@ -563,38 +573,13 @@ namespace ProjectB.UI
             RefreshLocalizedTexts();
         }
 
-        private bool IsKeyboardMode => inputModeService != null && inputModeService.Mode == InputMode.KeyboardMouse;
-
-        /// <summary>Human-readable keyboard key of the Ultimate action ("Space"), or null if it has none.</summary>
-        private string GetUltimateKeyLabel()
-        {
-            return GameInputService.GetKeyboardKeyLabel(gameInput != null ? gameInput.UltimateAction : null);
-        }
-
-        private void HandleInputModeChanged(InputMode _)
-        {
-            RefreshLocalizedTexts();
-            RefreshMovePointer();
-        }
-
         public void RefreshLocalizedTexts()
         {
-            if (moveHintText != null)
-            {
-                moveHintText.text = IsKeyboardMode
-                    ? (localization != null
-                        ? localization.Get(LocalizationService.KEY_FTUE_MOVE_HINT_KEYBOARD, "Hold the mouse button or WASD to move — attack is automatic")
-                        : "Hold the mouse button or WASD to move — attack is automatic")
-                    : (localization != null
-                        ? localization.Get(LocalizationService.KEY_FTUE_MOVE_HINT, "Drag to move — attack is automatic")
-                        : "Drag to move — attack is automatic");
-            }
-
             if (shardHintText != null)
             {
                 shardHintText.text = localization != null
-                    ? localization.Get(LocalizationService.KEY_FTUE_SHARD_HINT, "Boss Shard! Spend it in the Constellations menu")
-                    : "Boss Shard! Spend it in the Constellations menu";
+                    ? localization.Get(LocalizationService.KEY_FTUE_SHARD_HINT, "<sprite name=\"shard\"> Spend in the Constellation")
+                    : "<sprite name=\"shard\"> Spend in the Constellation";
             }
 
             if (levelUpHintText != null)
@@ -606,26 +591,16 @@ namespace ProjectB.UI
 
             if (ultimateHintText != null)
             {
-                string key = IsKeyboardMode ? GetUltimateKeyLabel() : null;
-                if (!string.IsNullOrEmpty(key))
-                {
-                    ultimateHintText.text = localization != null
-                        ? localization.Format(LocalizationService.KEY_FTUE_ULTIMATE_HINT_KEYBOARD, key)
-                        : string.Format("Ultimate ready! Press {0}", key);
-                }
-                else
-                {
-                    ultimateHintText.text = localization != null
-                        ? localization.Get(LocalizationService.KEY_FTUE_ULTIMATE_HINT, "Ultimate ready! Tap to unleash")
-                        : "Ultimate ready! Tap to unleash";
-                }
+                ultimateHintText.text = localization != null
+                    ? localization.Get(LocalizationService.KEY_FTUE_ULTIMATE_HINT, "Ultimate!")
+                    : "Ultimate!";
             }
 
             if (barrelHintText != null)
             {
                 barrelHintText.text = localization != null
-                    ? localization.Get(LocalizationService.KEY_FTUE_BARREL_HINT, "Kick the barrel into enemies!")
-                    : "Kick the barrel into enemies!";
+                    ? localization.Get(LocalizationService.KEY_FTUE_BARREL_HINT, "Kick it!")
+                    : "Kick it!";
             }
         }
 
@@ -639,7 +614,6 @@ namespace ProjectB.UI
             cachedBarrelIgnitedHandler ??= HandleBarrelIgnited;
             cachedBarrelExplodedHandler ??= HandleBarrelExploded;
             cachedShardsGainedHandler ??= HandleShardsGained;
-            cachedInputModeHandler ??= HandleInputModeChanged;
         }
 
         private void Subscribe()
@@ -651,7 +625,6 @@ namespace ProjectB.UI
             eventBus?.Subscribe(cachedBarrelIgnitedHandler);
             eventBus?.Subscribe(cachedBarrelExplodedHandler);
             eventBus?.Subscribe(cachedShardsGainedHandler);
-            if (inputModeService != null) inputModeService.InputModeChanged += cachedInputModeHandler;
             if (heroUltimate != null) heroUltimate.OnStateChanged += cachedUltimateChangedHandler;
             if (cardSelectionUI != null)
             {
@@ -670,7 +643,6 @@ namespace ProjectB.UI
             eventBus?.Unsubscribe(cachedBarrelIgnitedHandler);
             eventBus?.Unsubscribe(cachedBarrelExplodedHandler);
             eventBus?.Unsubscribe(cachedShardsGainedHandler);
-            if (inputModeService != null) inputModeService.InputModeChanged -= cachedInputModeHandler;
             if (heroUltimate != null) heroUltimate.OnStateChanged -= cachedUltimateChangedHandler;
             if (cardSelectionUI != null)
             {
@@ -698,27 +670,16 @@ namespace ProjectB.UI
         {
             if (hasDismissedMoveHint) return;
             isShowingMoveHint = true;
-            if (moveHintRoot != null) moveHintRoot.SetActive(true);
-            if (moveHintGroup != null)
-            {
-                UiTween.Fade(moveHintGroup, 0f, 1f, UiTheme.Current.durationNormal);
-            }
+            if (controlsHint != null) controlsHint.Show();
         }
 
-        private void DismissMoveHint()
+        /// <summary>First movement: the controls picture fades out and the tutorial barrel may follow.</summary>
+        public void DismissMoveHint()
         {
             if (hasDismissedMoveHint) return;
             hasDismissedMoveHint = true;
             isShowingMoveHint = false;
-
-            if (moveHintGroup != null && moveHintRoot != null && moveHintRoot.activeSelf)
-            {
-                UiTween.Fade(moveHintGroup, moveHintGroup.alpha, 0f, UiTheme.Current.durationFast, 0f, disableOnComplete: true);
-            }
-            else if (moveHintRoot != null)
-            {
-                moveHintRoot.SetActive(false);
-            }
+            if (controlsHint != null) controlsHint.Hide();
         }
 
         private void HandleCardsShown()

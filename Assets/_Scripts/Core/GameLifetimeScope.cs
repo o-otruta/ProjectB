@@ -85,6 +85,8 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<AmbientParticlesService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<GroundMarkSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<DeathDebrisSystem>(Lifetime.Scoped).AsSelf();
+            // The first run waits for the player's first step before enemies come (21.16).
+            builder.RegisterEntryPoint<RunStartGate>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();
 
             if (isAttract)

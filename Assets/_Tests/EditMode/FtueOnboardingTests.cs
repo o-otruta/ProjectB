@@ -19,6 +19,7 @@ using ProjectB.LevelUp;
 using ProjectB.Meta;
 using ProjectB.Player;
 using ProjectB.UI;
+using VContainer;
 
 namespace ProjectB.Tests.EditMode
 {
@@ -133,13 +134,14 @@ namespace ProjectB.Tests.EditMode
         {
             var loc = new LocalizationService();
 
-            Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_MOVE_HINT));
+            Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_CONTROLS_DRAG));
             Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_LEVELUP_HINT));
             Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_ULTIMATE_HINT));
             Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_UPGRADES_HINT));
             foreach (string key in new[]
             {
-                LocalizationService.KEY_FTUE_MOVE_HINT_KEYBOARD, LocalizationService.KEY_FTUE_ULTIMATE_HINT_KEYBOARD,
+                LocalizationService.KEY_FTUE_CONTROLS_HOLD, LocalizationService.KEY_FTUE_CONTROLS_KEYS,
+                LocalizationService.KEY_FTUE_CONTROLS_STICK, LocalizationService.KEY_FTUE_CONTROLS_OR,
                 LocalizationService.KEY_FTUE_SHARD_HINT, LocalizationService.KEY_FTUE_UPGRADE_BUY_HINT,
                 LocalizationService.KEY_FTUE_CONSTELLATIONS_HINT, LocalizationService.KEY_FTUE_PLAY_TAB_HINT
             })
@@ -147,9 +149,9 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(loc.HasKey(key), key);
             }
 
-            Assert.AreEqual("Drag to move — attack is automatic", loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT));
+            Assert.AreEqual("Drag to move", loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG));
             Assert.AreEqual("Choose an upgrade", loc.Get(LocalizationService.KEY_FTUE_LEVELUP_HINT));
-            Assert.AreEqual("Ultimate ready! Tap to unleash", loc.Get(LocalizationService.KEY_FTUE_ULTIMATE_HINT));
+            Assert.AreEqual("Ultimate!", loc.Get(LocalizationService.KEY_FTUE_ULTIMATE_HINT));
             Assert.AreEqual("Upgrade your hero!", loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT));
             Assert.AreEqual("missing.key", loc.Get("missing.key"));
             Assert.AreEqual("Fallback", loc.Get("missing.key", "Fallback"));
@@ -157,7 +159,7 @@ namespace ProjectB.Tests.EditMode
             // Warm-up
             for (int i = 0; i < 5; i++)
             {
-                _ = loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT);
+                _ = loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG);
             }
 
             Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
@@ -165,7 +167,7 @@ namespace ProjectB.Tests.EditMode
             GcAllocs.Begin();
             for (int i = 0; i < 200; i++)
             {
-                string val = loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT);
+                string val = loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG);
                 allFound &= val != null;
             }
             int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
@@ -265,8 +267,25 @@ namespace ProjectB.Tests.EditMode
             waveMgr.BeginCurrentWavePhase();
             Assert.IsTrue(waveMgr.IsFtueRun);
 
-            var director = new SpawnDirector(waveMgr, density);
+            // The first run waits for the player's first step (21.16): no spawn while the controls picture is up.
+            var moveInput = new MoveInputService();
+            moveInput.SetOverride(Vector2.zero);
+            var gate = new RunStartGate(true, moveInput);
+            var director = new SpawnDirector(waveMgr, density, startGate: gate);
             director.Initialize();
+
+            for (int step = 0; step < 60; step++)
+            {
+                gate.Tick();
+                director.TickWithDeltaTime(0.1f);
+            }
+            Assert.IsTrue(gate.IsHolding);
+            Assert.AreEqual(0, waveMgr.EnemiesAlive, "No enemy may spawn before the first move of the first run");
+            Assert.AreEqual(1, waveMgr.CurrentWave, "The wave clock stands before the first move");
+
+            moveInput.SetOverride(new Vector2(0f, 1f));
+            gate.Tick();
+            Assert.IsFalse(gate.IsHolding, "The first move starts the run");
 
             for (int step = 0; step < 60 && waveMgr.EnemiesAlive < 4; step++)
             {
@@ -340,17 +359,21 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(ftue.IsFtueActive);
             Assert.IsTrue(ftue.IsMoveHintVisible);
-            Assert.IsTrue(moveRoot.activeSelf);
+            Assert.IsFalse(moveRoot.activeSelf, "The old move bubble is only the style template of the barrel and shard hints");
+            Assert.IsNotNull(ftue.ControlsHint, "The controls picture is built on the first run");
+            Assert.IsTrue(ftue.ControlsHint.IsVisible);
+            Assert.IsTrue(ftue.ControlsHint.IsGestureShown, "Touch (no input mode service): the hand on the loop");
+            Assert.IsFalse(ftue.ControlsHint.AreKeysShown);
+            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG), ftue.ControlsHint.GestureCaption);
             Assert.IsFalse(ftue.IsLevelUpHintVisible);
             Assert.IsFalse(ftue.IsUltimateHintVisible, "Ultimate hint must NOT appear on frame 1 before LevelUp or Wave 2");
-            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT), moveTxt.text);
 
             // Simulate hero displacement -> movement hint disappears
             heroGo.transform.position = new Vector3(1.5f, 0f, 0f);
             ftue.TickFtue();
             Assert.IsTrue(ftue.HasDismissedMoveHint);
             Assert.IsFalse(ftue.IsMoveHintVisible);
-            Assert.IsFalse(moveRoot.activeSelf);
+            Assert.IsFalse(ftue.ControlsHint.IsVisible);
             Assert.IsFalse(ftue.IsUltimateHintVisible, "Ultimate hint still waits for first LevelUp or Wave 2");
 
             // Simulate first LevelUp -> LevelUp hint appears, then disappears on card selection, then Ultimate hint appears
@@ -645,13 +668,15 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void GameplayFtueUI_KeyboardMode_UsesKeyboardMoveWording_AndSwitchesBackOnTouch()
+        public void ControlsHint_FollowsInputMode_ShowsLayoutLetters_AndNeverCatchesThePointer()
         {
             SaveManager sm = CreateSaveManager();
             var loc = new LocalizationService();
             var inputMode = new InputModeService(InputMode.KeyboardMouse, listenToInputSystem: false);
 
             var ftueGo = Track(new GameObject("GameplayFtueKeyboard", typeof(RectTransform), typeof(GameplayFtueUI)));
+            var canvasRect = (RectTransform)ftueGo.transform;
+            canvasRect.sizeDelta = new Vector2(1080f, 1920f); // a desktop browser window in portrait
             var moveRoot = new GameObject("MoveHint", typeof(RectTransform), typeof(CanvasGroup));
             moveRoot.transform.SetParent(ftueGo.transform, false);
             var moveTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
@@ -663,9 +688,125 @@ namespace ProjectB.Tests.EditMode
             ftue.Construct(sm, loc, inputModeService: inputMode);
             ftue.InitializeFtue();
 
-            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT_KEYBOARD), moveTxt.text);
+            FtueControlsHint hint = ftue.ControlsHint;
+            Assert.IsNotNull(hint);
+            UiTheme theme = UiTheme.Current;
+
+            // Mouse and keyboard: the cursor on the loop, OR, and the key tiles.
+            Assert.IsTrue(hint.IsVisible);
+            Assert.IsTrue(hint.IsGestureShown);
+            Assert.IsTrue(hint.AreKeysShown);
+            Assert.IsFalse(hint.IsStickShown);
+            Assert.AreSame(theme.controlsCursor, hint.PointerSprite);
+            Assert.Less(hint.transform.localScale.x, 1f, "Cursor, OR and both key clusters are wider than a portrait window");
+            Assert.LessOrEqual(hint.WidthShare, 0.941f, "The hint is scaled down to fit the window");
+            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONTROLS_HOLD), hint.GestureCaption);
+            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONTROLS_KEYS), hint.KeysCaption);
+            for (int i = 0; i < 4; i++)
+            {
+                string letter = hint.GetWasdLabel(i);
+                Assert.IsTrue(letter != null && letter.Length == 1 && letter[0] >= 'A' && letter[0] <= 'Z',
+                    $"Key tile {i} shows a Latin capital letter (layout letter or W A S D), got '{letter}'");
+            }
+
+            // Touch: only the hand on the loop.
             Assert.IsTrue(inputMode.RegisterActivity(InputMode.Touch, 100.0));
-            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_MOVE_HINT), moveTxt.text);
+            Assert.IsTrue(hint.IsGestureShown);
+            Assert.IsFalse(hint.AreKeysShown);
+            Assert.AreSame(theme.controlsHand, hint.PointerSprite);
+            Assert.AreEqual(1f, hint.transform.localScale.x, 1e-4f, "The touch gesture alone fits at full size");
+            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG), hint.GestureCaption);
+
+            // Gamepad: the stick only.
+            Assert.IsTrue(inputMode.RegisterActivity(InputMode.Gamepad, 200.0));
+            Assert.IsFalse(hint.IsGestureShown);
+            Assert.IsTrue(hint.IsStickShown);
+
+            // No Skip button: nothing on the picture catches a press, which starts the joystick or the mouse run.
+            Assert.IsFalse(hint.BlocksPointer);
+            Assert.AreEqual(0, hint.GetComponentsInChildren<Selectable>(true).Length, "The controls picture has no buttons");
+            foreach (Graphic graphic in hint.GetComponentsInChildren<Graphic>(true))
+            {
+                Assert.IsFalse(graphic.raycastTarget, $"{graphic.name} must not catch the pointer");
+            }
+
+            ftue.DismissMoveHint();
+            Assert.IsTrue(ftue.HasDismissedMoveHint);
+            Assert.IsFalse(ftue.IsMoveHintVisible);
+            Assert.IsFalse(hint.IsVisible);
+        }
+
+        [Test]
+        public void ControlsHintArt_IsSmoothArtBoundInTheme_WithHotspotPivots()
+        {
+            UiTheme theme = AssetDatabase.LoadAssetAtPath<UiTheme>("Assets/Resources/UiTheme.asset");
+            Assert.IsNotNull(theme);
+            Sprite[] art = { theme.controlsLoop, theme.controlsHand, theme.controlsCursor, theme.controlsStick, theme.controlsKeycap, theme.controlsKeyArrow };
+            foreach (Sprite sprite in art)
+            {
+                Assert.IsNotNull(sprite, "Every controls sprite is bound (ControlsHintArtGenerator + UiThemeApplier.EnsureThemeAsset)");
+                StringAssert.StartsWith("Assets/_UI/Kit/Controls/", AssetDatabase.GetAssetPath(sprite));
+                Assert.Greater(sprite.texture.mipmapCount, 1, $"{sprite.name}: mipmaps keep the edges smooth in a small iframe");
+            }
+
+            Vector2 Pivot01(Sprite s) => new Vector2(s.pivot.x / s.rect.width, s.pivot.y / s.rect.height);
+            Assert.GreaterOrEqual(theme.controlsLoop.rect.width / FtueControlsHint.ART_PX_PER_UNIT, FtueControlsHint.LOOP_RADIUS_X * 2f,
+                "The loop art covers the path the pointer travels");
+            Assert.That(Pivot01(theme.controlsLoop).x, Is.EqualTo(0.5f).Within(0.01f), "Loop pivot is the centre of the path");
+            Vector2 cursor = Pivot01(theme.controlsCursor);
+            Assert.IsTrue(cursor.x < 0.3f && cursor.y > 0.8f, $"Cursor pivot is its tip (top left), got {cursor}");
+            Vector2 hand = Pivot01(theme.controlsHand);
+            Assert.IsTrue(hand.y > 0.8f, $"Hand pivot is the fingertip (top), got {hand}");
+            Assert.Greater(Pivot01(theme.controlsKeycap).y, 0.5f, "Keycap pivot is the centre of the face, above the bottom lip");
+        }
+
+        [Test]
+        public void RunStartGate_HoldsOnlyTheFirstRealRun_AndOpensOnceOnTheFirstMove()
+        {
+            var moveInput = new MoveInputService();
+            moveInput.SetOverride(Vector2.zero);
+
+            SaveManager firstRun = CreateSaveManager();
+            Assert.IsTrue(firstRun.IsFirstRun);
+            SaveManager laterRun = CreateSaveManager();
+            laterRun.Data.totalRuns = 1;
+            var attract = new RunLaunchContext();
+            attract.SetAttract();
+
+            Assert.IsTrue(ResolveGate(firstRun, null, moveInput).IsHolding, "First real run waits for the first move");
+            Assert.IsTrue(ResolveGate(firstRun, new RunLaunchContext(), moveInput).IsHolding);
+            Assert.IsFalse(ResolveGate(laterRun, null, moveInput).IsHolding, "Later runs start at once");
+            Assert.IsFalse(ResolveGate(firstRun, attract, moveInput).IsHolding, "The attract fight never waits");
+            Assert.IsFalse(ResolveGate(null, null, moveInput).IsHolding, "No save: nothing to hold for");
+
+            RunStartGate gate = ResolveGate(firstRun, null, moveInput);
+            int released = 0;
+            gate.Released += () => released++;
+
+            // A tiny stick drift below the threshold does not start the run.
+            moveInput.SetOverride(new Vector2(0.05f, 0f));
+            gate.Tick();
+            Assert.IsTrue(gate.IsHolding);
+
+            moveInput.SetOverride(new Vector2(-1f, 0f));
+            gate.Tick();
+            gate.Tick();
+            Assert.IsFalse(gate.IsHolding);
+            Assert.AreEqual(1, released, "Released fires once");
+
+            moveInput.SetOverride(Vector2.zero);
+            gate.Tick();
+            Assert.IsFalse(gate.IsHolding, "Standing still again does not hold the run");
+        }
+
+        private static RunStartGate ResolveGate(SaveManager save, RunLaunchContext launch, MoveInputService moveInput)
+        {
+            var builder = new ContainerBuilder();
+            if (save != null) builder.RegisterInstance(save);
+            if (launch != null) builder.RegisterInstance(launch);
+            builder.RegisterInstance(moveInput);
+            builder.Register<RunStartGate>(Lifetime.Singleton);
+            return builder.Build().Resolve<RunStartGate>();
         }
 
         [Test]
@@ -711,8 +852,9 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void GameOverUI_FirstRun_HidesRestart_AndPulsesMenu_LaterRunsKeepRestart()
+        public void GameOverUI_FirstRun_KeepsRestart_AndPulsesMenu_WithoutATimer()
         {
+            // Details of the dimmed focus step: GameOverFirstRunTests (plan 21.16).
             MethodInfo apply = typeof(GameOverUI).GetMethod("ApplyFirstRunNavigation", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(apply);
 
@@ -732,32 +874,12 @@ namespace ProjectB.Tests.EditMode
 
             SaveManager first = CreateSaveManager();
             GameOverUI firstUi = Build(first, out Button firstRestart, out Button firstMenu);
-            var menuLabel = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            menuLabel.transform.SetParent(firstMenu.transform, false);
-            menuLabel.text = "MENU";
             Assert.IsTrue(firstUi.IsFirstRunGameOver);
             apply.Invoke(firstUi, null);
-            Assert.IsFalse(firstRestart.gameObject.activeSelf);
+            Assert.IsTrue(firstRestart.gameObject.activeSelf, "Both buttons on the first run's Game Over");
             Assert.IsTrue(firstMenu.TryGetComponent(out PulseUI pulse) && pulse.enabled);
-
-            // Auto return to the menu after 3 s with a countdown on the Menu button.
-            Assert.IsTrue(firstUi.IsAutoMenuPending);
-            Assert.AreEqual("MENU (3)", menuLabel.text);
-            Assert.IsFalse(firstUi.TickAutoMenu(1.2f));
-            Assert.AreEqual("MENU (2)", menuLabel.text);
-
-            // Pressing any button (here: revive) cancels it and restores the label.
-            firstUi.OnReviveClicked();
-            Assert.IsFalse(firstUi.IsAutoMenuPending);
-            Assert.AreEqual("MENU", menuLabel.text);
-            Assert.IsFalse(firstUi.TickAutoMenu(5f));
-
-            // Untouched, it fires once the delay runs out.
-            apply.Invoke(firstUi, null);
-            Assert.IsFalse(firstUi.TickAutoMenu(2.5f));
-            Assert.IsTrue(firstUi.TickAutoMenu(0.6f));
-            Assert.IsFalse(firstUi.IsAutoMenuPending);
-            Assert.AreEqual("MENU", menuLabel.text);
+            Assert.IsTrue(firstUi.IsFirstRunStepActive);
+            Assert.IsNull(typeof(GameOverUI).GetMethod("TickAutoMenu"), "No timed exit to the menu");
 
             SaveManager later = CreateSaveManager();
             later.ReplaceDataInMemory(new SaveData { totalRuns = 2 }, saveToActiveStorage: false);
@@ -765,7 +887,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(laterUi.IsFirstRunGameOver);
             apply.Invoke(laterUi, null);
             Assert.IsTrue(laterRestart.gameObject.activeSelf);
-            Assert.IsFalse(laterUi.IsAutoMenuPending, "Later runs keep the normal Game Over without auto exit");
+            Assert.IsFalse(laterUi.IsFirstRunStepActive, "Later runs keep the normal Game Over");
         }
 
         [Test]
