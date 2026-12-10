@@ -19,6 +19,7 @@ Shader "ProjectB/GroundMark"
             #pragma fragment Frag
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
+            #include "ProjectBInstancing.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             UNITY_INSTANCING_BUFFER_START(Marks)

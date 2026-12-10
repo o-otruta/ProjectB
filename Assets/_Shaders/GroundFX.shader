@@ -29,6 +29,7 @@ Shader "ProjectB/GroundFX"
             #pragma multi_compile_instancing
             // Cheap graphics levels (GraphicsQualityService): soft puddles and clouds take one noise layer, not two.
             #pragma multi_compile _ PROJECTB_FX_LITE
+            #include "ProjectBInstancing.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)

@@ -21,7 +21,6 @@ namespace ProjectB.EditorScripts
         {
             "ProjectB/VoxelLit",
             "Universal Render Pipeline/Lit",
-            "Universal Render Pipeline/Simple Lit",
             "Universal Render Pipeline/Unlit",
             "Universal Render Pipeline/Particles/Unlit",
             "ProjectB/IceAuraGround",

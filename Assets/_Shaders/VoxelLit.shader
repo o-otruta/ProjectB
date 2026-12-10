@@ -46,6 +46,7 @@ Shader "ProjectB/VoxelLit"
         LOD 200
 
         HLSLINCLUDE
+        #include "ProjectBInstancing.hlsl"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
         TEXTURE2D(_BaseMap);        SAMPLER(sampler_BaseMap);
@@ -402,7 +403,76 @@ Shader "ProjectB/VoxelLit"
             }
             ENDHLSL
         }
+
+        // Normals for the PC renderer's SSAO (source: depth normals). VoxelLit has no fallback shader: Simple Lit
+        // used to supply this pass and shipped in the Web build only for it (21.8).
+        Pass
+        {
+            Name "DepthNormals"
+            Tags
+            {
+                "LightMode" = "DepthNormals"
+            }
+
+            ZWrite On
+            Cull Back
+
+            HLSLPROGRAM
+            #pragma target 2.0
+            #pragma vertex VoxelDepthNormalsVertex
+            #pragma fragment VoxelDepthNormalsFragment
+
+            #pragma multi_compile_instancing
+            #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
+            #pragma shader_feature_local_vertex _PICKUP_MOTION
+            #pragma shader_feature_local_vertex _GRASS_WIND
+
+            struct Attributes
+            {
+                float4 positionOS   : POSITION;
+                float3 normalOS     : NORMAL;
+                float2 texcoord     : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct Varyings
+            {
+                float4 positionCS   : SV_POSITION;
+                half3 normalWS      : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+                UNITY_VERTEX_OUTPUT_STEREO
+            };
+
+            Varyings VoxelDepthNormalsVertex(Attributes input)
+            {
+                Varyings output = (Varyings)0;
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_TRANSFER_INSTANCE_ID(input, output);
+                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
+                float3 positionOS = input.positionOS.xyz;
+                float3 normalOS = input.normalOS;
+                ApplyPickupMotion(positionOS, normalOS);
+                ApplyGrassWind(positionOS, input.texcoord.y);
+                output.positionCS = TransformObjectToHClip(positionOS);
+                output.normalWS = (half3)TransformObjectToWorldNormal(normalOS);
+                return output;
+            }
+
+            half4 VoxelDepthNormalsFragment(Varyings input) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(input);
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
+                half3 normalWS = NormalizeNormalPerPixel(input.normalWS);
+                #if defined(_GBUFFER_NORMALS_OCT)
+                float2 oct = PackNormalOctQuadEncode(normalWS);
+                return half4(PackFloat2To888(saturate(oct * 0.5 + 0.5)), 0.0h);
+                #else
+                return half4(normalWS, 0.0h);
+                #endif
+            }
+            ENDHLSL
+        }
     }
 
-    Fallback "Universal Render Pipeline/Simple Lit"
+    Fallback Off
 }

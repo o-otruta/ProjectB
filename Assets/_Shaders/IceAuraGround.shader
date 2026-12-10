@@ -36,6 +36,7 @@ Shader "ProjectB/IceAuraGround"
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
 
+            #include "ProjectBInstancing.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
