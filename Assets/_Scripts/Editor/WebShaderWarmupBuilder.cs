@@ -39,6 +39,17 @@ namespace ProjectB.EditorScripts
         /// <summary>Shaders only development builds draw (IMGUI of the DEV menu): never part of the list.</summary>
         private static readonly string[] IgnoredShaderPrefixes = { "Hidden/Internal-GUI" };
 
+        /// <summary>
+        /// Global keywords the quality ladder flips at run time
+        /// (<see cref="ProjectB.Data.Platform.GraphicsQualityConfig"/> levels). A list recorded on one device holds only
+        /// the state that device ran at, yet every new player starts at level 0 (full effects) and a weak device steps
+        /// down to the lite ones during calibration. So each recorded variant of a shader that declares one of these
+        /// keywords is also warmed with that keyword flipped: measured 10.12.2026, a desktop at the top level linked the
+        /// full GroundFX program (altar ring) mid-run for 140–155 ms because the list, recorded on the tablet, held only
+        /// its PROJECTB_FX_LITE variants.
+        /// </summary>
+        public static readonly string[] QualityLadderKeywords = { GraphicsQualityService.LiteEffectsKeyword };
+
         /// <summary>One recorded variant: shader name, pass name and sorted keywords.</summary>
         public readonly struct Entry : IEquatable<Entry>
         {
@@ -153,12 +164,14 @@ namespace ProjectB.EditorScripts
         {
             public int Lines;
             public int Added;
+            /// <summary>Variants added with a <see cref="QualityLadderKeywords"/> keyword flipped (not in the list).</summary>
+            public int Twins;
             public readonly List<string> MissingShaders = new List<string>();
             public readonly List<string> MissingPasses = new List<string>();
             public readonly List<string> InvalidVariants = new List<string>();
 
             public override string ToString() =>
-                $"{CONFIG_PATH}: {Added} of {Lines} variants" +
+                $"{CONFIG_PATH}: {Added} of {Lines} variants + {Twins} quality-ladder twins" +
                 (MissingShaders.Count > 0 ? "; shaders not found: " + string.Join(", ", MissingShaders) : string.Empty) +
                 (MissingPasses.Count > 0 ? "; passes not found: " + string.Join(", ", MissingPasses) : string.Empty) +
                 (InvalidVariants.Count > 0 ? "; keywords the shader no longer declares: " + string.Join(", ", InvalidVariants) : string.Empty);
@@ -181,10 +194,15 @@ namespace ProjectB.EditorScripts
             return report;
         }
 
-        /// <summary>Every list line that still resolves, in list order; the rest is described in the report.</summary>
+        /// <summary>
+        /// Every list line that still resolves, in list order, then the <see cref="QualityLadderKeywords"/> twins the list
+        /// lacks; the rest is described in the report.
+        /// </summary>
         public static ShaderWarmupVariant[] BuildVariants(IEnumerable<string> lines, Report report)
         {
             var result = new List<ShaderWarmupVariant>();
+            var recorded = new List<Entry>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string line in lines)
             {
                 report.Lines++;
@@ -206,9 +224,31 @@ namespace ProjectB.EditorScripts
                     continue;
                 }
                 result.Add(new ShaderWarmupVariant { shader = shader, pass = entry.Pass, keywords = entry.Keywords });
+                recorded.Add(entry);
+                seen.Add(entry.ToLine());
                 report.Added++;
             }
+
+            foreach (Entry entry in recorded)
+            {
+                Shader shader = Shader.Find(entry.Shader);
+                foreach (string keyword in QualityLadderKeywords)
+                {
+                    if (!shader.keywordSpace.FindKeyword(keyword).isValid) continue;
+                    Entry twin = WithKeywordFlipped(entry, keyword);
+                    if (!seen.Add(twin.ToLine())) continue;
+                    result.Add(new ShaderWarmupVariant { shader = shader, pass = twin.Pass, keywords = twin.Keywords });
+                    report.Twins++;
+                }
+            }
             return result.ToArray();
+        }
+
+        private static Entry WithKeywordFlipped(Entry entry, string keyword)
+        {
+            var keywords = new List<string>(entry.Keywords);
+            if (!keywords.Remove(keyword)) keywords.Add(keyword);
+            return new Entry(entry.Shader, entry.Pass, keywords.ToArray());
         }
 
         private static bool KeywordsDeclared(Shader shader, string[] keywords)

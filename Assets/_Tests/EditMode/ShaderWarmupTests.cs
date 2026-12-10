@@ -93,6 +93,37 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void BuildVariants_WarmsTheQualityLadderKeywordInBothStates()
+        {
+            const string groundFx = "ProjectB/GroundFX | UniversalForward | ";
+            const string surface = "ProjectB/ElementSurface | UniversalForward | ";
+            var report = new WebShaderWarmupBuilder.Report();
+            ShaderWarmupVariant[] variants = WebShaderWarmupBuilder.BuildVariants(new[]
+            {
+                groundFx + "FOG_LINEAR INSTANCING_ON PROJECTB_FX_LITE",
+                surface + "FOG_LINEAR _KIND_FIRE",
+                surface + "FOG_LINEAR PROJECTB_FX_LITE _KIND_ICE",
+                surface + "FOG_LINEAR _KIND_ICE",
+                VOXEL_LIT + " | ForwardLit | FOG_LINEAR _MAIN_LIGHT_SHADOWS",
+            }, report);
+
+            var lines = new List<string>();
+            foreach (ShaderWarmupVariant v in variants) lines.Add(v.shader.name + " | " + v.pass + " | " + string.Join(" ", v.keywords));
+            Assert.AreEqual(5, report.Added, report.ToString());
+            Assert.AreEqual(2, report.Twins, "recorded in one state only: the full GroundFX and the lite fire puddle");
+            CollectionAssert.AreEqual(new[]
+            {
+                groundFx + "FOG_LINEAR INSTANCING_ON PROJECTB_FX_LITE",
+                surface + "FOG_LINEAR _KIND_FIRE",
+                surface + "FOG_LINEAR PROJECTB_FX_LITE _KIND_ICE",
+                surface + "FOG_LINEAR _KIND_ICE",
+                VOXEL_LIT + " | ForwardLit | FOG_LINEAR _MAIN_LIGHT_SHADOWS",
+                groundFx + "FOG_LINEAR INSTANCING_ON",
+                surface + "FOG_LINEAR PROJECTB_FX_LITE _KIND_FIRE",
+            }, lines, "recorded lines first, then each missing twin once; VoxelLit has no lite keyword");
+        }
+
+        [Test]
         public void CommittedConfig_MatchesTheRecordedList()
         {
             List<string> lines = WebShaderWarmupBuilder.ReadList();

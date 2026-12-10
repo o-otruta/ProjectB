@@ -326,6 +326,45 @@ MonoBehaviour:
     keywords:
     - FOG_LINEAR
     - _SURFACE_TYPE_TRANSPARENT
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - _KIND_ELECTRIC
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - _KIND_FIRE
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - _KIND_ICE
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - _KIND_POISON
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - _KIND_TAR
+  - shader: {fileID: 4800000, guid: cc38693cb82395544bec6f3d8b252c1a, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - _KIND_WATER
+  - shader: {fileID: 4800000, guid: a6dd868aff0fdc743a7a4d25899fe68d, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
+    - INSTANCING_ON
+  - shader: {fileID: 4800000, guid: a6dd868aff0fdc743a7a4d25899fe68d, type: 3}
+    pass: UniversalForward
+    keywords:
+    - FOG_LINEAR
   variantsPerFrame: 2
   maxLoaderWaitSeconds: 5
   logCompilesInDevelopmentBuilds: 0
