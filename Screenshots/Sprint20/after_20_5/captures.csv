@@ -1,6 +1,0 @@
-variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
-landscape_fovcfg,NaturalW34,32.50,1920,1080,189,20,89.66,127.97,,,,landscape_fovcfg/01_natural_w34.png
-landscape_fovcfg,Horde,32.50,1920,1080,86,20,94.40,116.93,,,,landscape_fovcfg/02_horde_w34.png
-landscape_fovcfg,Boss,32.50,1920,1080,27,4,79.84,100.29,370.41,471.41,1,landscape_fovcfg/03_boss.png
-landscape_fovcfg,Synergy,32.50,1920,1080,50,20,90.31,134.88,,,,landscape_fovcfg/04_synergy_lv20.png
-landscape_fovcfg,Barrels,32.50,1920,1080,67,20,97.09,137.67,,,,landscape_fovcfg/05_barrels.png

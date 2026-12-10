@@ -1,3 +1,0 @@
-variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
-landscape_fovcfg,Reactions,32.50,1920,1080,67,20,84.45,128.13,,,,landscape_fovcfg/04_reactions_lv20.png
-portrait,Reactions,39.71,1080,1920,67,20,142.89,176.83,,,,portrait/04_reactions_lv20.png

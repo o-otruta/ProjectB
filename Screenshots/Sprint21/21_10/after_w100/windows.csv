@@ -1,3 +1,0 @@
-pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,submitted_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg
-landscape,NaturalW34,252,4.56,5.54,7.11,4.53,5.60,104.78,113,6.39,18,1692.90,1309.63,403.82,142.93,329936.40,62.57,10151.89
-portrait,NaturalW34,250,4.47,5.40,15.17,4.43,5.56,95.48,108,11.04,20,1195.40,869.41,346.26,133.02,258742.90,50.73,13599.39

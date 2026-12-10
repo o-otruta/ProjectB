@@ -1,6 +1,0 @@
-variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
-portrait,Reactions,39.00,1080,1920,92,20,142.47,194.85,,,,portrait/04_reactions_lv20.png
-portrait_edge_000,Reactions,39.00,1080,1920,92,20,142.47,194.85,,,,portrait_edge_000/04_reactions_lv20.png
-portrait_edge_060,Reactions,39.00,1080,1920,92,20,142.47,194.85,,,,portrait_edge_060/04_reactions_lv20.png
-portrait_edge_120,Reactions,39.00,1080,1920,92,20,142.47,194.85,,,,portrait_edge_120/04_reactions_lv20.png
-portrait_edge_200,Reactions,39.00,1080,1920,92,20,142.47,194.85,,,,portrait_edge_200/04_reactions_lv20.png

@@ -1,3 +1,0 @@
-pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,submitted_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg
-landscape,Reactions,234,5.78,10.30,18.04,5.84,10.47,52.80,110,20.00,20,2235.37,2039.86,255.17,141.96,259375.30,9.77,24781.64
-portrait,Reactions,234,5.34,8.69,14.93,5.45,8.69,49.21,110,20.00,20,1713.58,1527.68,233.62,145.61,168639.80,9.58,24630.97

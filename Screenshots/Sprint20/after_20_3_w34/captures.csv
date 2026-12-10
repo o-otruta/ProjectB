@@ -1,7 +1,0 @@
-variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
-landscape_fovcfg,NaturalW34,32.50,1920,1080,189,8,84.36,125.01,,,,landscape_fovcfg/01_natural_w34.png
-landscape_light_day,NaturalW34,32.50,1920,1080,187,9,82.95,124.18,,,,landscape_light_day/01_natural_w34.png
-landscape_light_dusk,NaturalW34,32.50,1920,1080,195,10,88.63,127.39,,,,landscape_light_dusk/01_natural_w34.png
-landscape_fovcfg,Horde,32.50,1920,1080,90,20,105.71,140.03,,,,landscape_fovcfg/02_horde_w34.png
-landscape_light_day,Horde,32.50,1920,1080,86,20,106.32,140.13,,,,landscape_light_day/02_horde_w34.png
-landscape_light_dusk,Horde,32.50,1920,1080,86,20,106.68,140.19,,,,landscape_light_dusk/02_horde_w34.png

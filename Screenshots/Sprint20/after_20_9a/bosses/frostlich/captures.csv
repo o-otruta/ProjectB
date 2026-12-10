@@ -1,3 +1,0 @@
-variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
-landscape_fovcfg,Boss,32.50,1920,1080,23,11,74.65,120.44,409.49,471.62,1,landscape_fovcfg/03_boss.png
-portrait,Boss,39.00,1080,1920,29,5,145.07,187.07,566.43,616.02,1,portrait/03_boss.png

@@ -52,8 +52,8 @@
   - Настройки — ключи EditorPrefs: `ProjectB.UiReadabilityLabel` (папка, по умолчанию `current`), `ProjectB.UiReadabilityLanguage` (`ru`, `uk`; пусто — текущий язык), `ProjectB.UiReadabilitySizes` (например, `800x450,907x510`; пусто — все размеры).
 
 ## Скриншоты и отчёты
-- В git — только итоговые кадры «до / после» пункта (`Screenshots/Sprint<N>/<label>/`). Промежуточные итерации не коммитить.
-- `BalanceReports/`, `Builds/`, `Recordings/` — локальные и в `.gitignore`. Нужные цифры переносить в отчёт в `Docs/`.
+- Кадры складывать в `Screenshots/Sprint<N>/<label>/`: папка локальная и в `.gitignore` (решение автора 10.12.2026), в git кадров нет. Итоговые кадры «до / после» показывать автору путями в отчёте; картинку, которую должен показывать документ, класть в `Docs/**/img/` рядом с ним.
+- `BalanceReports/`, `Builds/`, `Recordings/`, `Screenshots/` — локальные и в `.gitignore`. Нужные цифры переносить в отчёт в `Docs/`.
 
 ## Перед коммитом
 - В коммит не должны попасть `Library/`, `*.slnx`, атлас `LiberationSans SDF - Fallback.asset` (TMP дописывает в него глифы), видео и временные кадры.

@@ -1,3 +1,0 @@
-pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg
-landscape,NaturalW34,252,5.03,6.15,15.73,5.01,6.27,196.00,208,13.41,20,2474.78,2285.31,155.15,300823.90,49.51,16473.61
-landscape,Horde,239,4.41,5.62,8.16,4.36,5.58,105.87,110,8.82,20,2112.26,1952.85,153.92,298194.80,9.92,10113.93

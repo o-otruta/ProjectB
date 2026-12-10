@@ -1,8 +1,0 @@
-Offcenter: world=(-4.50, 1.00, 3.50) vp=(0.365,0.661) shaderCenter=(0.368,0.630) passes=7
-before_barrels_landscape.png: enabled=False passes=0 activeWaves=0
-after_barrels_landscape.png: enabled=True passes=4 activeWaves=4
-after_bombslime_landscape.png: passes=7 activeWaves=3
-before_barrels_portrait.png: enabled=False passes=0 activeWaves=0
-after_barrels_portrait.png: enabled=True passes=7 activeWaves=4
-after_bombslime_portrait.png: passes=7 activeWaves=3
-Recorded 210 frames (7.0s @ 30fps), totalShockwavePasses=134

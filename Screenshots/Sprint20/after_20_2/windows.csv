@@ -1,4 +1,0 @@
-pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg
-landscape,NaturalW34,252,5.09,6.24,17.34,5.03,6.48,190.58,206,16.15,20,2619.64,2442.06,158.91,382633.70,42.35,11033.58
-landscape,Boss,230,3.76,4.47,5.12,3.74,4.61,25.53,30,6.69,14,2193.87,2003.72,149.63,322679.50,28.66,9842.96
-landscape,Synergy,231,5.13,8.07,14.43,5.12,8.13,72.64,110,20.00,20,4650.92,4354.85,162.36,547275.90,2.74,17890.26

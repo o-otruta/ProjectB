@@ -1,3 +1,0 @@
-pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg
-landscape,Boss,114,3.75,4.74,5.45,3.72,4.81,26.13,30,7.34,12,841.75,717.04,121.16,140016.80,13.46,9935.69
-portrait,Boss,114,3.34,4.35,5.48,3.35,4.25,26.18,30,7.65,14,629.88,518.07,112.26,107077.90,10.89,9977.33

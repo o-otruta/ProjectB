@@ -1,5 +1,0 @@
-pass,scene,frames,frame_ms_p50,frame_ms_p95,frame_ms_max,main_thread_ms_p50,main_thread_ms_p95,alive_avg,alive_max,damage_numbers_avg,damage_numbers_max,draw_calls_avg,instanced_draw_calls_avg,setpass_avg,triangles_avg,shadow_casters_avg,gc_bytes_per_frame_avg
-landscape,NaturalW34,250,5.26,6.56,17.06,5.23,6.39,201.94,214,8.92,20,1629.15,1434.47,143.12,284831.50,49.58,16225.36
-landscape,Horde,239,4.85,7.20,14.60,4.89,7.13,103.69,110,10.21,20,1382.88,1219.74,141.11,269977.50,16.60,10804.73
-portrait,NaturalW34,251,5.09,6.54,12.22,5.06,6.78,174.41,205,14.07,20,1120.27,952.51,123.97,168248.50,44.60,10916.11
-portrait,Horde,239,4.60,5.59,7.09,4.56,5.56,103.30,110,8.55,20,788.89,627.97,122.29,129531.10,7.41,10147.52

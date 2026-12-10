@@ -1,5 +1,0 @@
-variant,scene,fov,screen_w,screen_h,alive,damage_numbers,hero_w,hero_h,boss_w,boss_h,boss_on_screen,file
-landscape_fovcfg,NaturalW34,32.50,1920,1080,183,20,104.38,127.92,,,,landscape_fovcfg/01_natural_w34.png
-landscape_fovcfg,Horde,32.50,1920,1080,100,12,94.10,132.94,,,,landscape_fovcfg/02_horde_w34.png
-portrait,NaturalW34,39.00,1080,1920,189,10,136.30,191.59,,,,portrait/01_natural_w34.png
-portrait,Horde,39.00,1080,1920,110,2,148.65,195.69,,,,portrait/02_horde_w34.png

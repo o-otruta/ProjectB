@@ -124,3 +124,6 @@ AUDIT.md
 
 # Python bytecode of the tools
 __pycache__/
+
+# Local frames (before / after, benchmarks, device shots): kept on disk only. An image a document shows goes to Docs/**/img/
+/[Ss]creenshots/
