@@ -7,6 +7,9 @@
 | `serve_br.py` | Локальный сервер. Отдаёт `*.br` с заголовком `Content-Encoding: br`, как хостинг, без кэша, только на `127.0.0.1` |
 | `check_webgl.py` | Открывает сборку в Chrome или Edge в окне 907×510 при DPR 1 (малый iframe CrazyGames). Играет первый забег с клавиатуры. Пишет время до геймплея, ошибки консоли, кадры Unity, скриншоты. Затем перезагружает страницу и проверяет загрузку сейва |
 | `shader_timing.py` | Время компиляции и линковки программ шейдеров до скрытия загрузчика, по программам |
+| `load_timeline.py` | Вход в игру по фазам на ПК (`pc`) или телефоне (`phone`): скачивание, wasm, готовность Unity, прогрев в `Boot`, кадр загрузки стартовой сцены, скрытие загрузчика, рывки первых 10 с, метрики `GetMetricsInfo`. Первый визит (холодные кэши) и повторный |
+| `portal_load.py` | Вход в игру на странице портала (CrazyGames) во вкладке телефона или планшета: для нашей игры на портале и для сравнения с другими играми. Жмёт «Play now», пишет запросы, кадры экрана каждые 0,5 с с контактными листами, память Chrome (PSS по `dumpsys meminfo`) |
+| `chrome_memory.py` | Память игры в Chrome на телефоне, одинаково для нашей сборки и для игры на странице портала: PSS процесса игры и рост процесса GPU после холодной загрузки, пик RSS во время неё. Бюджет для устройств с 4 ГБ (21.17) |
 | `export_build_report.cs` | Выгружает список ассетов последней сборки из `Library/LastBuild.buildreport` в `buildreport_packed.json` рядом со сборкой |
 | `build_size.js` | Распаковывает `*.data.br` и архив `data.unity3d` внутри него, оценивает вклад каждого ассета в размер |
 | `phone_cdp.py` | Управляет сборкой в Chrome на телефоне по CDP: открыть, скриншот, тап, удержание джойстика, кадры Unity, предупреждения и ошибки консоли |
@@ -109,6 +112,33 @@ $PY tools/webcheck/phone_cdp.py blank                           # останов
 - Координаты тапов — в CSS px страницы. `info` показывает размер окна и DPR, скриншоты — в пикселях экрана.
 - Кадры считаются как в `check_webgl.py`. На S10 главный поток занимает в несколько раз больше, чем на ПК: в начале забега 11,5–12 мс на кадр против 2,8–3,3.
 - В мобильном Chrome канвас выше видимой области (`100vh` без панели адреса), низ кадра обрезан. Подробнее — в бэклоге, раздел 3.
+
+### Вход в игру и память (`load_timeline.py`, `portal_load.py`, `chrome_memory.py`)
+```bash
+$PY tools/webcheck/load_timeline.py pc http://127.0.0.1:8123/ Builds/webcheck/load_pc.json --runs 3            # новый профиль Chrome, первый и повторный визит
+PHONE_CDP_PORT=9334 $PY tools/webcheck/load_timeline.py phone http://localhost:8125/ Builds/webcheck/load_tablet.json --runs 3
+PHONE_CDP_PORT=9334 $PY tools/webcheck/portal_load.py crazygames.com/game/<игра> Builds/webcheck/portal_<игра> --seconds 40     --tap-text "Play now" --clear-origin https://<игра>.game-files.crazygames.com --clear-origin https://games.crazygames.com --serial <adb serial>
+```
+- Холодный первый визит: без HTTP-кэша, со свежим хранилищем, исходники шейдеров с уникальным комментарием — кэш программ Chrome промахивается. Повторный визит — с тем же комментарием и кэшами после первого.
+- `load_timeline.py` пишет фазы по меткам Unity и вызовам WebGL: скачивание, wasm, `createUnityInstance`, прогрев в `Boot`, кадр загрузки стартовой сцены, скрытие загрузчика, «чёрный промежуток» между готовностью Unity и скрытием загрузчика. На CrazyGames свой шаблон: загрузчик портала, по-видимому, прячется, когда готов `createUnityInstance`, и весь этот промежуток игрок видит чёрный кадр `Boot`. `--mbps` ограничивает скорость сети.
+- `portal_load.py` работает с уже открытой вкладкой страницы игры. На Android портал показывает баннер «Play in the app», и его край накрывает центр «Play now»: скрипт сначала закрывает баннер (`--dismiss-aria Close`). Время отсчитывается от тапа, момент появления игры читается по контактным листам `sheet_*.jpg`. Память Chrome — PSS каждого процесса из раздела «Total PSS by process» (`dumpsys meminfo`), чужие вкладки тоже в списке.
+- **Конкуренты для сравнения** (замеры 10.12.2026 — в [web_build_size.md](../../Docs/Perf/web_build_size.md#вход-в-игру)). Страницу открыть во вкладке планшета, затем:
+
+  | Игра | Страница | `--clear-origin` |
+  |---|---|---|
+  | MaRo | https://www.crazygames.com/game/maro-oky | `https://maro-oky.game-files.crazygames.com` |
+  | Torch Survivors | https://www.crazygames.com/game/torch-survivors-hos | `https://torch-survivors-hos.game-files.crazygames.com` |
+
+  ```bash
+  PHONE_CDP_PORT=9334 $PY tools/webcheck/portal_load.py crazygames.com/game/maro Builds/webcheck/portal_maro --seconds 35 --tap-text "Play now"       --clear-origin https://maro-oky.game-files.crazygames.com --clear-origin https://games.crazygames.com --serial <adb serial>
+  ```
+  Хост файлов игры (`<игра>.game-files.crazygames.com`) виден в `frame_origins` отчёта; `https://games.crazygames.com` — обёртка портала, её хранилище тоже чистить.
+- `chrome_memory.py` — та же пара вкладок (наша сборка или `--portal` с подстрокой адреса и `--clear-origin`, как выше). Сравнивать `game_renderer_PSS_after_MB` и `gpu_PSS_grow_MB`. Сумма по всем процессам Chrome не годится: пока игра растёт, Android сжимает память фоновых вкладок. Подробности — в описании скрипта.
+  ```bash
+  PHONE_CDP_PORT=9334 $PY tools/webcheck/chrome_memory.py http://localhost:8125/ Builds/webcheck/mem_ours.json --serial <adb serial>
+  PHONE_CDP_PORT=9334 $PY tools/webcheck/chrome_memory.py crazygames.com/game/maro Builds/webcheck/mem_maro.json --portal --serial <adb serial> \
+      --clear-origin https://maro-oky.game-files.crazygames.com --clear-origin https://games.crazygames.com
+  ```
 
 ### Цена частей картинки (`phone_probe.py`)
 Нужна DEV-сборка (`unity command "build run" --profile-name Web --output-path Builds/Web_probe --options '["Development"]' --confirm true`). В ней `DebugCheatMenu.Probe.cs` открывает в странице `window.projectBProbe("команда")`; `cmd help` выводит список команд.
