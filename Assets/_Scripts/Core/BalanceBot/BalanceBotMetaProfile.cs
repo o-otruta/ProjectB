@@ -56,7 +56,6 @@ namespace ProjectB.Core.BalanceBot
                 totalRuns = Mathf.Max(1, initialTotalRuns),
                 ftueStarterCoinsGranted = true,
                 ftueMenuFlowCompleted = true,
-                ftueShardHintShown = true,
                 coins = 0,
                 bossShards = 0,
                 musicVolume = 0f,

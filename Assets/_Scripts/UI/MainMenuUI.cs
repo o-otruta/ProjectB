@@ -62,6 +62,7 @@ namespace ProjectB.UI
         [SerializeField] private Button abilitiesBackButton;
         [SerializeField] private Button achievementsBackButton;
 
+        // The glow and the pill were the menu hints before 21.16 and stay hidden; the pill's parent hosts the focus dim.
         [Header("FTUE Pointer")]
         [SerializeField] private GameObject ftueUpgradesGlow;
         [SerializeField] private GameObject ftueUpgradesHintRoot;
@@ -81,6 +82,7 @@ namespace ProjectB.UI
         private Action cachedSettingsClosedHandler;
         private int selectedTab = TAB_PLAY;
         private FtueSpotlight ftueSpotlight;
+        private Action cachedFtueSkippedHandler;
         private MenuFtueStep ftueStep;
         private readonly Button[] tabOrderBuffer = new Button[10];
 
@@ -175,21 +177,20 @@ namespace ProjectB.UI
 
         private void Start()
         {
+            // After the first run the hub opens as usual and its onboarding points at the Constellation button first
+            // (author, 10.12.2026: jumping straight into the map did not show where it lives). The starter coins come
+            // before the badges, so the Constellation badge already counts the star they buy.
+            BeginFtueMenuFlow();
             UpdateBadges();
             audioManager?.PlayMusic(MusicType.Menu);
-
-            if (BeginFtueMenuFlow())
-            {
-                OpenConstellationTab(playSound: false);
-                return;
-            }
-
             OpenPlayTab(playSound: false);
         }
 
         private void LateUpdate()
         {
-            ftueSpotlight?.LateTick();
+            if (ftueSpotlight == null) return;
+            EventSystem events = EventSystem.current;
+            ftueSpotlight.LateTick(events != null ? events.currentSelectedGameObject : null);
         }
 
         private void Update()
@@ -423,7 +424,7 @@ namespace ProjectB.UI
         /// <summary>Re-evaluates onboarding step and moves highlight + bubble onto a visible target.</summary>
         public void RefreshFtueGuide()
         {
-            ftueSpotlight ??= new FtueSpotlight(ftueUpgradesGlow, ftueUpgradesHintRoot, ftueUpgradesHintText);
+            EnsureFtueSpotlight();
             if (IsPopupOpen())
             {
                 ftueSpotlight.Hide();
@@ -456,6 +457,28 @@ namespace ProjectB.UI
                 default:
                     ftueSpotlight.Hide();
                     break;
+            }
+        }
+
+        /// <summary>The onboarding spotlight over the whole menu; the pre-21.16 glow and pill stay hidden.</summary>
+        private void EnsureFtueSpotlight()
+        {
+            if (ftueSpotlight != null) return;
+            if (ftueUpgradesGlow != null) ftueUpgradesGlow.SetActive(false);
+            if (ftueUpgradesHintRoot != null) ftueUpgradesHintRoot.SetActive(false);
+            Transform host = ftueUpgradesHintRoot != null ? ftueUpgradesHintRoot.transform.parent : transform;
+            cachedFtueSkippedHandler ??= SkipFtueFlow;
+            ftueSpotlight = new FtueSpotlight(FtueFocusDim.Create(host as RectTransform, localization, inputModeService),
+                cachedFtueSkippedHandler);
+        }
+
+        /// <summary>A click off the highlighted element (or focus moved away) skips the rest of the menu onboarding.</summary>
+        private void SkipFtueFlow()
+        {
+            ftueStep = MenuFtueStep.None;
+            if (MenuFtueFlow.IsFlowPending(saveManager))
+            {
+                saveManager.MarkFtueMenuFlowCompleted(saveImmediately: true);
             }
         }
 
@@ -629,6 +652,15 @@ namespace ProjectB.UI
         public void FocusCurrentTab()
         {
             if (IsPopupOpen()) return;
+
+            // An onboarding step takes the focus: Enter presses the highlighted element, moving away skips the step.
+            Selectable ftueTarget = ftueSpotlight != null && ftueSpotlight.IsVisible ? ftueSpotlight.TargetSelectable : null;
+            if (ftueTarget != null && ftueTarget.interactable && ftueTarget.gameObject.activeInHierarchy &&
+                inputModeService != null && inputModeService.Mode != InputMode.Touch)
+            {
+                UiFocusHelper.SetFirstSelected(ftueTarget, inputModeService);
+                return;
+            }
 
             Selectable target = null;
             switch (selectedTab)

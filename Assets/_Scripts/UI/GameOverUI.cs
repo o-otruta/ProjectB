@@ -397,9 +397,10 @@ namespace ProjectB.UI
         }
 
         /// <summary>
-        /// FTUE: the first run's Game Over offers both buttons with no timer. The screen is dimmed lightly except the
-        /// pulsing "Menu" button (the menu introduces the meta-progression); a click anywhere else, or moving the
-        /// keyboard / gamepad focus to another button, skips the step and leaves a normal Game Over.
+        /// FTUE: the first run's Game Over offers both buttons with no timer. The onboarding spotlight dims the screen
+        /// except the pulsing "Menu" button, "Upgrade your hero!" above it (the menu introduces the meta-progression);
+        /// a click anywhere else, or moving the keyboard / gamepad focus to another button, skips the step and leaves a
+        /// normal Game Over.
         /// </summary>
         private void ApplyFirstRunNavigation()
         {
@@ -419,10 +420,11 @@ namespace ProjectB.UI
             if (firstRunDim == null)
             {
                 var host = (panel != null ? panel.transform : transform) as RectTransform;
-                firstRunDim = FtueFocusDim.Create(host);
+                firstRunDim = FtueFocusDim.Create(host, LocalizationService.Current, inputModeService);
             }
             cachedFirstRunSkippedHandler ??= EndFirstRunStep;
-            firstRunDim?.Show(menuButton.transform as RectTransform, cachedFirstRunSkippedHandler);
+            firstRunDim?.Show(menuButton.transform as RectTransform, cachedFirstRunSkippedHandler,
+                Loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT, "Upgrade your hero!"));
         }
 
         /// <summary>

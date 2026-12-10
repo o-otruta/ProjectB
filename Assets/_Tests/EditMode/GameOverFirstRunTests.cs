@@ -109,6 +109,12 @@ namespace ProjectB.Tests.EditMode
                 "Menu is drawn above the dim");
             Assert.IsNotNull(menu.GetComponent<GraphicRaycaster>(), "Menu stays clickable above the dim");
             Assert.IsNull(restart.GetComponent<Canvas>(), "Restart stays under the dim");
+
+            // The caption tells why the menu matters; the quiet skip label sits in the top-right corner.
+            Assert.IsTrue(dim.Caption.gameObject.activeSelf);
+            Assert.AreEqual(ProjectB.Core.Loc.Get(ProjectB.Core.LocalizationService.KEY_FTUE_UPGRADES_HINT), dim.Caption.text);
+            Assert.IsFalse(string.IsNullOrEmpty(dim.SkipLabel.text));
+            Assert.AreEqual(Vector2.one, dim.SkipLabel.rectTransform.anchorMin, "Skip label is anchored to the top-right corner");
         }
 
         [Test]
@@ -185,26 +191,66 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FocusDim_UsesALightThemeOverlay_IgnoresLayout_AndCatchesClicks()
+        public void FocusDim_DarkThemeSpotlight_FillsFromTheEdgesOntoTheTarget_IgnoresLayout_AndCatchesClicks()
         {
             var host = Rect("Host", null);
             created.Add(host.gameObject);
+            host.sizeDelta = new Vector2(1920f, 1080f);
             host.gameObject.AddComponent<HorizontalLayoutGroup>();
             Button target = CreateButton("Target", host);
+            var targetRect = (RectTransform)target.transform;
+            targetRect.sizeDelta = new Vector2(320f, 110f);
+            targetRect.localPosition = new Vector3(240f, -300f, 0f);
 
             FtueFocusDim dim = FtueFocusDim.Create(host);
             Assert.IsFalse(dim.gameObject.activeSelf, "Created hidden");
             Assert.IsTrue(dim.GetComponent<LayoutElement>().ignoreLayout);
-            Assert.IsTrue(dim.DimImage.raycastTarget);
+            Assert.IsTrue(dim.DimGraphic.raycastTarget, "The hole catches clicks too: a click off the button skips");
             UiTheme theme = UiTheme.Current;
-            Assert.AreEqual(theme.overlay.a * FtueFocusDim.DIM_ALPHA_SCALE, dim.DimImage.color.a, 1e-4f);
-            Assert.Less(dim.DimImage.color.a, theme.overlay.a, "Lighter than a modal backdrop");
+            Assert.AreEqual(FtueFocusDim.DimAlpha, dim.DimGraphic.color.a, 1e-4f);
+            float visible = QualitySettings.activeColorSpace == ColorSpace.Linear
+                ? Mathf.Pow(1f - dim.DimGraphic.color.a, 1f / 2.2f)
+                : 1f - dim.DimGraphic.color.a;
+            Assert.AreEqual(FtueFocusDim.DIM_VISIBLE_BRIGHTNESS, visible, 1e-3f, "The eye sees the set share of the screen");
+            Assert.GreaterOrEqual(dim.DimGraphic.color.a, theme.overlay.a, "At least as dark as a modal backdrop");
             Assert.AreEqual(Vector2.zero, ((RectTransform)dim.transform).anchorMin);
             Assert.AreEqual(Vector2.one, ((RectTransform)dim.transform).anchorMax);
 
             int skipped = 0;
-            dim.Show((RectTransform)target.transform, () => skipped++);
+            dim.Show(targetRect, () => skipped++);
             Assert.IsTrue(dim.IsVisible);
+            Assert.AreEqual(0f, dim.FillProgress, "The step starts with a clear screen");
+
+            // The focus is the target's rect in the dim's space, with room for the button's pulse.
+            Rect focus = dim.DimGraphic.Focus;
+            float allowance = FtueFocusDim.TARGET_PULSE_ALLOWANCE;
+            Assert.AreEqual(240f, focus.center.x, 0.01f);
+            Assert.AreEqual(-300f, focus.center.y, 0.01f);
+            Assert.AreEqual(320f * allowance, focus.width, 0.01f);
+            Assert.AreEqual(110f * allowance, focus.height, 0.01f);
+            Assert.GreaterOrEqual(allowance, 1.04f, "PulseUI peaks at +4 %: the pulsing button stays in the hole");
+
+            dim.Tick(FtueFocusDim.FILL_SECONDS * 0.5f);
+            Assert.That(dim.FillProgress, Is.InRange(0.4f, 0.6f));
+            dim.DimGraphic.GetHole(out Rect midHole, out _);
+            dim.Tick(FtueFocusDim.FILL_SECONDS);
+            Assert.AreEqual(1f, dim.FillProgress);
+            dim.DimGraphic.GetHole(out Rect endHole, out float endRadius);
+            Assert.Greater(midHole.width, endHole.width, "The dim closes in from the screen edges");
+            Assert.AreEqual(focus.width + dim.DimGraphic.Margin * 2f, endHole.width, 0.01f, "It stops a margin away from the target");
+            Assert.AreEqual(dim.DimGraphic.CornerRadius + dim.DimGraphic.Margin, endRadius, 0.01f,
+                "Rounded like the button, not a pill bulging over its neighbours");
+
+            // A pulsing button (scale only) does not move the focus; the per-frame tick allocates nothing.
+            targetRect.localScale = new Vector3(1.04f, 1.04f, 1f);
+            dim.Tick(0.016f);
+            Assert.AreEqual(320f * allowance, dim.DimGraphic.Focus.width, 0.01f);
+            Assert.IsTrue(GcAllocs.CanCount());
+            GcAllocs.Begin();
+            for (int i = 0; i < 30; i++) dim.Tick(0.016f);
+            int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+            Assert.AreEqual(0, allocations, "FtueFocusDim.Tick is zero-GC");
+
             dim.OnPointerClick(new PointerEventData(null));
             dim.OnPointerClick(new PointerEventData(null));
             Assert.AreEqual(1, skipped, "One skip per step");

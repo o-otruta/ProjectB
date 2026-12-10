@@ -17,7 +17,7 @@ namespace ProjectB.Tests.EditMode
 {
     /// <summary>
     /// Readability & interaction of explosive barrels: kick + fuse, early detonation on enemy contact,
-    /// chain depth for feedback, BOOM labels, BarrelConfig data and the first-run tutorial barrel.
+    /// chain depth for feedback, BOOM labels and BarrelConfig data.
     /// </summary>
     public class ExplosiveBarrelInteractionTests
     {
@@ -216,49 +216,6 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("BOOM! x7", a);
             Assert.AreSame(a, b, "BOOM labels must be cached (Zero-GC)");
             Assert.IsNotNull(VfxFeedbackManager.GetBoomLabel(999), "Out-of-range counts must clamp instead of throwing");
-        }
-
-        [Test]
-        public void FtueTutorialBarrel_SpawnsTowardsEnemies_AndHintCompletesOnKick()
-        {
-            var bus = new GameEventBus();
-            var hero = CreateHero(Vector3.zero);
-            var heroMovement = hero.gameObject.AddComponent<HeroMovement>();
-
-            ArenaConfig realConfig = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
-            Assert.IsNotNull(realConfig);
-            var arenaCfg = Track(ScriptableObject.CreateInstance<ArenaConfig>());
-            arenaCfg.ArenaSize = 100f;
-            arenaCfg.ExplosiveBarrelPrefab = realConfig.ExplosiveBarrelPrefab;
-
-            var genGo = Track(new GameObject("FtueArenaGenerator"));
-            var gen = genGo.AddComponent<ArenaGenerator>();
-            var genSo = new SerializedObject(gen);
-            genSo.FindProperty("_config").objectReferenceValue = arenaCfg;
-            genSo.FindProperty("_generateOnStart").boolValue = false;
-            genSo.ApplyModifiedPropertiesWithoutUndo();
-            var barrelCfg = CreateConfig();
-            barrelCfg.ftueBarrelDistance = 3.5f;
-            gen.Construct(null, bus, hero, null, null, null, null, barrelCfg);
-
-            var ftueGo = Track(new GameObject("FtueUI"));
-            var ftue = ftueGo.AddComponent<GameplayFtueUI>();
-            ftue.Construct(null, null, null, null, null, heroMovement, null, null, bus, null, null, gen, barrelCfg);
-            typeof(GameplayFtueUI).GetField("isFtueActive", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(ftue, true);
-            typeof(GameplayFtueUI).GetMethod("CacheDelegates", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(ftue, null);
-            typeof(GameplayFtueUI).GetMethod("Subscribe", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(ftue, null);
-
-            var barrel = ftue.SpawnTutorialBarrel(new Vector3(0f, 0f, 5f));
-            Assert.IsNotNull(barrel);
-            Track(barrel.gameObject);
-            Assert.IsTrue(ftue.IsBarrelHintVisible);
-            Assert.AreEqual(3.5f, barrel.transform.position.z, 0.05f, "Tutorial barrel goes on the path towards enemies");
-            Assert.AreEqual(0f, barrel.transform.position.x, 0.05f);
-
-            barrel.Kick(Vector3.forward);
-            Assert.IsTrue(ftue.HasCompletedBarrelHint, "Kicking a barrel completes the hint");
-            Assert.IsFalse(ftue.IsBarrelHintVisible);
-            Assert.IsNull(ftue.SpawnTutorialBarrel(Vector3.forward), "Tutorial barrel is spawned only once");
         }
     }
 }

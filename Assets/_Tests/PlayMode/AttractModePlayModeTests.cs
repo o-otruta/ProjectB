@@ -31,7 +31,6 @@ namespace ProjectB.Tests.PlayMode
             var data = new SaveData();
             data.totalRuns = 3;
             data.ftueMenuFlowCompleted = true;
-            data.ftueShardHintShown = true;
             data.coins = 250;
             data.bossShards = 2;
             if (!data.unlockedHeroIds.Contains("mage")) data.unlockedHeroIds.Add("mage");

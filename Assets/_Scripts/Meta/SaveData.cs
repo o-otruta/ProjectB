@@ -76,8 +76,6 @@ namespace ProjectB.Meta
         public bool ftueStarterCoinsGranted;
         // Цепочка меню после первого забега пройдена: Созвездие → покупка звезды → вкладка «Играть»
         public bool ftueMenuFlowCompleted;
-        // Подсказка «Осколок босса → Созвездия» уже показана в забеге
-        public bool ftueShardHintShown;
 
         // --- Версионирование ---
         public const int CURRENT_SAVE_VERSION = 3;

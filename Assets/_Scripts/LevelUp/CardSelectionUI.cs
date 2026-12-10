@@ -93,6 +93,17 @@ namespace ProjectB.LevelUp
         {
             return cardSlots != null && index >= 0 && index < cardSlots.Length ? cardSlots[index] : null;
         }
+
+        /// <summary>Rect holding the offered cards (the onboarding spotlight frames it); the selection panel without slots.</summary>
+        public RectTransform CardsArea
+        {
+            get
+            {
+                CardUI first = GetCardSlot(0);
+                if (first != null && first.transform.parent is RectTransform row) return row;
+                return selectionPanel != null ? selectionPanel.transform as RectTransform : null;
+            }
+        }
         public int FreeRerollsAvailable => freeRerollsAvailable;
         public int BanishChargesAvailable => pickLimitSource != null ? pickLimitSource.BanishChargesRemaining : 0;
         public bool IsBanishVisible => banishCounterText != null && banishCounterText.gameObject.activeSelf;

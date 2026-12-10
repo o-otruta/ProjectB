@@ -78,22 +78,6 @@ namespace ProjectB.Data
         [Min(0f)]
         public float maxShakeIntensity = 0.6f;
 
-        [Header("FTUE (first run)")]
-        [Tooltip("Ставить обучающую бочку на пути первой стаи в первом забеге.")]
-        public bool ftueSpawnBarrel = true;
-
-        [Min(2f)]
-        [Tooltip("Когда ближайший враг ближе этой дистанции к герою — ставим обучающую бочку.")]
-        public float ftueTriggerEnemyDistance = 11f;
-
-        [Min(1.5f)]
-        [Tooltip("Дистанция от героя до обучающей бочки (в сторону врагов).")]
-        public float ftueBarrelDistance = 3.5f;
-
-        [Min(1f)]
-        [Tooltip("Подсказка скрывается через столько секунд, если бочку так и не взорвали.")]
-        public float ftueHintTimeout = 14f;
-
         public float GetShakeIntensity(int chainDepth)
         {
             float value = baseShakeIntensity + chainShakeBonusPerLink * Mathf.Max(0, chainDepth);

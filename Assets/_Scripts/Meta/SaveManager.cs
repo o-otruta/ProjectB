@@ -232,13 +232,6 @@ namespace ProjectB.Meta
             CommitChange(saveImmediately);
         }
 
-        public void MarkFtueShardHintShown(bool saveImmediately = false)
-        {
-            if (Data == null || Data.ftueShardHintShown) return;
-            Data.ftueShardHintShown = true;
-            CommitChange(saveImmediately);
-        }
-
         // --- Reactions (Sprint 21.7e) ---
 
         public bool IsReactionDiscovered(string reactionId) =>

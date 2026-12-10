@@ -29,7 +29,3 @@ MonoBehaviour:
   baseShakeIntensity: 0.32
   chainShakeBonusPerLink: 0.08
   maxShakeIntensity: 0.6
-  ftueSpawnBarrel: 1
-  ftueTriggerEnemyDistance: 11
-  ftueBarrelDistance: 3.5
-  ftueHintTimeout: 14

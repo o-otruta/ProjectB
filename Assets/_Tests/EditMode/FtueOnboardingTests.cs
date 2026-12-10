@@ -7,6 +7,7 @@ using TMPro;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -136,22 +137,26 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_CONTROLS_DRAG));
             Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_LEVELUP_HINT));
-            Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_ULTIMATE_HINT));
             Assert.IsTrue(loc.HasKey(LocalizationService.KEY_FTUE_UPGRADES_HINT));
             foreach (string key in new[]
             {
                 LocalizationService.KEY_FTUE_CONTROLS_HOLD, LocalizationService.KEY_FTUE_CONTROLS_KEYS,
                 LocalizationService.KEY_FTUE_CONTROLS_STICK, LocalizationService.KEY_FTUE_CONTROLS_OR,
-                LocalizationService.KEY_FTUE_SHARD_HINT, LocalizationService.KEY_FTUE_UPGRADE_BUY_HINT,
-                LocalizationService.KEY_FTUE_CONSTELLATIONS_HINT, LocalizationService.KEY_FTUE_PLAY_TAB_HINT
+                LocalizationService.KEY_FTUE_UPGRADE_BUY_HINT, LocalizationService.KEY_FTUE_PLAY_TAB_HINT,
+                LocalizationService.KEY_FTUE_SKIP_CLICK, LocalizationService.KEY_FTUE_SKIP_TAP
             })
             {
                 Assert.IsTrue(loc.HasKey(key), key);
             }
+            // The barrel and Boss Shard steps were dropped and the ultimate hint is the ring alone (author, 10.12.2026):
+            // their captions are gone too.
+            foreach (string key in new[] { "ftue.barrel_hint", "ftue.shard_hint", "ftue.constellations_hint", "ftue.ultimate_hint" })
+            {
+                Assert.IsFalse(loc.HasKey(key), key);
+            }
 
             Assert.AreEqual("Drag to move", loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG));
             Assert.AreEqual("Choose an upgrade", loc.Get(LocalizationService.KEY_FTUE_LEVELUP_HINT));
-            Assert.AreEqual("Ultimate!", loc.Get(LocalizationService.KEY_FTUE_ULTIMATE_HINT));
             Assert.AreEqual("Upgrade your hero!", loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT));
             Assert.AreEqual("missing.key", loc.Get("missing.key"));
             Assert.AreEqual("Fallback", loc.Get("missing.key", "Fallback"));
@@ -339,8 +344,10 @@ namespace ProjectB.Tests.EditMode
             ultRoot.transform.SetParent(ftueGo.transform, false);
             var ultTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             ultTxt.transform.SetParent(ultRoot.transform, false);
+            var ultButton = new GameObject("UltButton", typeof(RectTransform));
+            ultButton.transform.SetParent(ftueGo.transform, false);
             var ultRing = new GameObject("UltRing", typeof(RectTransform));
-            ultRing.transform.SetParent(ftueGo.transform, false);
+            ultRing.transform.SetParent(ultButton.transform, false);
 
             var ftue = ftueGo.GetComponent<GameplayFtueUI>();
             SetPrivate(ftue, "moveHintRoot", moveRoot);
@@ -359,9 +366,11 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(ftue.IsFtueActive);
             Assert.IsTrue(ftue.IsMoveHintVisible);
-            Assert.IsFalse(moveRoot.activeSelf, "The old move bubble is only the style template of the barrel and shard hints");
+            Assert.IsFalse(moveRoot.activeSelf, "The pre-21.16 move pill stays hidden");
             Assert.IsNotNull(ftue.ControlsHint, "The controls picture is built on the first run");
             Assert.IsTrue(ftue.ControlsHint.IsVisible);
+            // The picture alone: the controls step has no dim (author, 10.12.2026).
+            Assert.AreEqual(0, ftueGo.GetComponentsInChildren<FtueFocusDim>(true).Length, "No spotlight on the controls step");
             Assert.IsTrue(ftue.ControlsHint.IsGestureShown, "Touch (no input mode service): the hand on the loop");
             Assert.IsFalse(ftue.ControlsHint.AreKeysShown);
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG), ftue.ControlsHint.GestureCaption);
@@ -382,10 +391,13 @@ namespace ProjectB.Tests.EditMode
             bool selected = false;
             cardSelection.ShowCards(new List<CardData> { dummyCard }, _ => selected = true);
             Assert.IsTrue(ftue.IsLevelUpHintVisible);
-            Assert.IsTrue(lvlRoot.activeSelf);
-            Assert.IsTrue(lvlRoot.TryGetComponent(out FtueHintBubble lvlBubble), "LevelUp hint uses the shared bubble look");
-            Assert.AreEqual(FtuePointerSide.Down, lvlBubble.PointerSide, "LevelUp hint points down at the first card");
-            Assert.GreaterOrEqual(lvlTxt.fontSize, 44f);
+            Assert.IsFalse(lvlRoot.activeSelf, "The pre-21.16 LevelUp pill stays hidden");
+            FtueFocusDim levelUpDim = ftue.LevelUpDim;
+            Assert.IsNotNull(levelUpDim);
+            Assert.IsTrue(levelUpDim.IsVisible);
+            Assert.AreSame(cardSelection.CardsArea, levelUpDim.Target, "The cards are in the spotlight");
+            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_LEVELUP_HINT), levelUpDim.Caption.text);
+            Assert.IsTrue(levelUpDim.DimGraphic.raycastTarget, "A click off the cards skips the step");
 
             MethodInfo onCardClicked = typeof(CardSelectionUI).GetMethod("OnCardClicked", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(onCardClicked);
@@ -393,11 +405,15 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(selected);
             Assert.IsTrue(ftue.HasCompletedFirstLevelUp);
             Assert.IsFalse(ftue.IsLevelUpHintVisible);
-            Assert.IsFalse(lvlRoot.activeSelf);
+            Assert.IsFalse(levelUpDim.IsVisible);
 
             Assert.IsTrue(ftue.IsUltimateHintVisible, "Ultimate hint appears once first LevelUp completes and ultimate is ready");
-            Assert.IsTrue(ultRoot.activeSelf);
+            Assert.IsFalse(ultRoot.activeSelf, "The pre-21.16 ultimate pill stays hidden");
             Assert.IsTrue(ultRing.activeSelf);
+            // The ring alone: no caption, no dim and no stopped fight (author, 10.12.2026).
+            Assert.AreEqual(1, ftueGo.GetComponentsInChildren<FtueCaption>(true).Length, "Only the LevelUp dim has a caption");
+            Assert.AreEqual(1, ftueGo.GetComponentsInChildren<FtueFocusDim>(true).Length, "Only the LevelUp step has a dim");
+            Assert.IsFalse(levelUpDim.IsVisible);
 
             // Second LevelUp must NOT show LevelUp hint again
             cardSelection.ShowCards(new List<CardData> { dummyCard }, _ => { });
@@ -538,22 +554,28 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(menu.BeginFtueMenuFlow());
             Assert.AreEqual(cheapestCost, sm.Data.coins, "Starter coins are granted only once");
 
-            // Step 1: pointer on the single Constellation hub button; its badge counts affordable stars.
-            menu.OnPlayClicked();
+            // Step 1: the menu opens on the hub, not inside the map (author, 10.12.2026), and points at the single
+            // Constellation hub button; its badge counts affordable stars.
+            typeof(MainMenuUI).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(menu, null);
+            Assert.AreEqual(MainMenuUI.TAB_PLAY, menu.SelectedTab);
             Assert.AreEqual(MenuFtueStep.OpenConstellation, menu.FtueStep);
             Assert.AreSame(constBtn.transform, menu.FtueSpotlight.Target);
-            Assert.IsTrue(hintRoot.activeSelf);
-            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT), hintTxt.text);
+            FtueFocusDim dim = menu.FtueSpotlight.Dim;
+            Assert.IsNotNull(dim, "Menu steps use the onboarding spotlight");
+            Assert.IsTrue(dim.IsVisible);
+            Assert.AreSame(constBtn.transform, dim.Target);
+            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_UPGRADES_HINT), menu.FtueSpotlight.Text);
+            Assert.IsFalse(hintRoot.activeSelf, "The pre-21.16 pill stays hidden");
+            Assert.IsFalse(glow.activeSelf);
             Assert.AreEqual(1, talents.GetAffordableCount());
 
-            // The bubble never sits on top of an open popup (21.4 note at 907×510) and comes back when it closes.
+            // The spotlight never sits on top of an open popup (21.4 note at 907×510) and comes back when it closes.
             settingsPanel.SetActive(true);
             menu.RefreshFtueGuide();
-            Assert.IsFalse(hintRoot.activeSelf, "FTUE bubble hides under the open Settings popup");
-            Assert.IsFalse(glow.activeSelf);
+            Assert.IsFalse(dim.IsVisible, "The spotlight hides under the open Settings popup");
             settingsPanel.SetActive(false);
             menu.RefreshFtueGuide();
-            Assert.IsTrue(hintRoot.activeSelf, "FTUE bubble returns when Settings closes");
+            Assert.IsTrue(dim.IsVisible, "The spotlight returns when Settings closes");
 
             // Step 2: inside the map the step is "buy the cheapest star".
             LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("ConstellationTreeUI reference is missing"));
@@ -570,9 +592,16 @@ namespace ProjectB.Tests.EditMode
             sm.AddBossShards(1, saveImmediately: false);
             Assert.AreEqual(MenuFtueStep.PressStart, menu.FtueStep);
             Assert.AreSame(playBtn.transform, menu.FtueSpotlight.Target);
-            sm.MarkFtueMenuFlowCompleted(saveImmediately: false);
+            Assert.IsNull(menu.FtueSpotlight.Text, "PLAY explains itself: no caption");
+
+            // A click off the highlighted button skips the rest of the menu onboarding for good.
+            dim.OnPointerClick(new PointerEventData(null));
+            Assert.IsTrue(sm.Data.ftueMenuFlowCompleted);
+            Assert.AreEqual(MenuFtueStep.None, menu.FtueStep);
+            Assert.IsFalse(menu.FtueSpotlight.IsVisible);
             menu.RefreshFtueGuide();
             Assert.AreEqual(MenuFtueStep.None, menu.FtueStep);
+            Assert.IsFalse(dim.IsVisible);
             Assert.IsFalse(glow.activeSelf);
             Assert.IsFalse(hintRoot.activeSelf);
             talents.Dispose();
@@ -623,48 +652,6 @@ namespace ProjectB.Tests.EditMode
             {
                 Assert.AreEqual(1, FindInScene<BootRouter>(scene).Count, "Boot.unity must contain one BootRouter");
             });
-        }
-
-        [Test]
-        public void GameplayFtueUI_FirstShardEver_ShowsConstellationsHintOnce_EvenOutsideFirstRun()
-        {
-            SaveManager sm = CreateSaveManager();
-            sm.RecordRunResult(new RunResult { waveReached = 3 });
-            var loc = new LocalizationService();
-            var bus = new GameEventBus();
-
-            var ftueGo = Track(new GameObject("GameplayFtueShard", typeof(RectTransform), typeof(GameplayFtueUI)));
-            var moveRoot = new GameObject("MoveHint", typeof(RectTransform), typeof(CanvasGroup));
-            moveRoot.transform.SetParent(ftueGo.transform, false);
-            var moveTxt = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            moveTxt.transform.SetParent(moveRoot.transform, false);
-
-            var ftue = ftueGo.GetComponent<GameplayFtueUI>();
-            SetPrivate(ftue, "moveHintRoot", moveRoot);
-            SetPrivate(ftue, "moveHintGroup", moveRoot.GetComponent<CanvasGroup>());
-            SetPrivate(ftue, "moveHintText", moveTxt);
-            ftue.Construct(sm, loc, eventBus: bus);
-            ftue.InitializeFtue();
-
-            Assert.IsFalse(ftue.IsFtueActive);
-            Assert.IsFalse(moveRoot.activeSelf, "Move hint stays hidden outside the first run");
-            Assert.IsTrue(ftue.IsShardHintPending);
-
-            bus.Publish(new BossShardsGainedEvent(Vector3.zero, 1, 1));
-            Assert.IsTrue(ftue.IsShardHintVisible);
-            Assert.IsFalse(ftue.IsShardHintPending);
-            Assert.IsTrue(sm.Data.ftueShardHintShown);
-            Assert.IsNotNull(ftue.ShardHintText);
-            Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_SHARD_HINT), ftue.ShardHintText.text);
-
-            // A player who already earned shards never sees it.
-            SaveManager veteran = CreateSaveManager();
-            veteran.ReplaceDataInMemory(new SaveData { totalRuns = 4, totalBossShardsEarned = 3 }, saveToActiveStorage: false);
-            var ftueGo2 = Track(new GameObject("GameplayFtueShard2", typeof(RectTransform), typeof(GameplayFtueUI)));
-            var ftue2 = ftueGo2.GetComponent<GameplayFtueUI>();
-            ftue2.Construct(veteran, loc, eventBus: bus);
-            ftue2.InitializeFtue();
-            Assert.IsFalse(ftue2.IsShardHintPending);
         }
 
         [Test]
