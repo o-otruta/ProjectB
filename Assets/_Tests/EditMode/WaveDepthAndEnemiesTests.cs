@@ -603,6 +603,10 @@ namespace ProjectB.Tests.EditMode
             var rootGo = Track(new GameObject("MutatorTestRootScope"));
             rootGo.SetActive(false);
             var rootScope = rootGo.AddComponent<RootLifetimeScope>();
+            // The real root scope registers SaveManager on PlayerPrefs, and VContainer refuses a second SaveManager
+            // registration. Loading counts an interrupted run and rewrites the save, so put it back byte for byte.
+            bool hadPlayerSave = PlayerPrefs.HasKey(SaveManager.SAVE_KEY);
+            string playerSaveJson = hadPlayerSave ? PlayerPrefs.GetString(SaveManager.SAVE_KEY) : null;
             GameLifetimeScope gameScope = null;
             try
             {
@@ -635,6 +639,9 @@ namespace ProjectB.Tests.EditMode
             {
                 gameScope?.DisposeCore();
                 rootScope?.DisposeCore();
+                if (hadPlayerSave) PlayerPrefs.SetString(SaveManager.SAVE_KEY, playerSaveJson);
+                else PlayerPrefs.DeleteKey(SaveManager.SAVE_KEY);
+                PlayerPrefs.Save();
                 if (openedAdditively && gameplayScene.IsValid() && gameplayScene.isLoaded)
                 {
                     EditorSceneManager.CloseScene(gameplayScene, true);

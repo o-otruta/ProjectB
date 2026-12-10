@@ -62,3 +62,5 @@
 ## Сейв автора
 - Автору сейв не важен: сверять и восстанавливать его после работы не нужно.
 - Но пути, которыми сейв меняется вне игры, — баги ([бэклог](backlog.md)).
+- Бот, стресс- и кадровые тесты играют на сейве в памяти (`BalanceBotSaveIsolationScope`). Настоящий сейв возвращается, когда изолированный забег закончился (выгрузка сцены `Gameplay` или выход из Play Mode), а не в момент `Dispose`. Сторож — PlayMode `SaveIsolationTests`.
+- Тест, который собирает настоящий `RootLifetimeScope`, запоминает строку `SaveManager.SAVE_KEY` до сборки и возвращает её после `DisposeCore`, как `WaveMutators_AssetsSceneAndDi_AreValidAndWired`. Подменить `SaveManager` через `LifetimeScope.Enqueue` нельзя: VContainer не принимает вторую регистрацию того же типа.
