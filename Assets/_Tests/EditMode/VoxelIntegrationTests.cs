@@ -54,30 +54,19 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void VoxelMaterials_All36ExistWithInstancingAndUrpLitProperties()
+        public void VoxelMaterials_All36ExistWithInstancingOnVoxelLit()
         {
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            // 21.8: props and projectiles left URP Lit as well, so every opaque voxel material is on VoxelLit and the
+            // Web build drops most Lit programs; VoxelLit keeps the URP property names (_BaseMap, _BaseColor, _EmissionMap)
             Shader voxelLit = Shader.Find("ProjectB/VoxelLit");
-            Assert.IsNotNull(urpLit);
             Assert.IsNotNull(voxelLit);
-
-            var characterMaterials = new HashSet<string>
-            {
-                "Knight_Mat", "Mage_Mat", "Mage_Glow_Mat", "Goblin_Mat",
-                "Golem_Mat", "Golem_Glow_Mat", "Necromancer_Mat", "Necromancer_Glow_Mat",
-                // Sprint 11: pickups use VoxelLit for the _PICKUP_MOTION bob & spin
-                "XpCrystal_Glow_Mat", "CoinPickup_Mat", "CoinPickup_Glow_Mat",
-                // 21.9: the fireball left URP Lit (eight of them cost a frame step on the weak tablet)
-                "FireballProjectile_Mat", "FireballProjectile_Glow_Mat"
-            };
 
             foreach (string matName in ExpectedMaterialAssets)
             {
                 string path = $"Assets/_Materials/Voxels/{matName}.mat";
                 Material mat = AssetDatabase.LoadAssetAtPath<Material>(path);
                 Assert.IsNotNull(mat, $"Missing material: {path}");
-                Shader expectedShader = characterMaterials.Contains(matName) ? voxelLit : urpLit;
-                Assert.AreEqual(expectedShader, mat.shader, $"{matName} must use {expectedShader.name}");
+                Assert.AreEqual(voxelLit, mat.shader, $"{matName} must use {voxelLit.name}");
                 Assert.IsTrue(mat.enableInstancing, $"{matName} must have enableInstancing = true");
                 Assert.IsTrue(mat.HasProperty("_BaseColor"), $"{matName} must have _BaseColor");
                 Assert.AreEqual(Color.white, mat.GetColor("_BaseColor"), $"{matName} _BaseColor must be white");

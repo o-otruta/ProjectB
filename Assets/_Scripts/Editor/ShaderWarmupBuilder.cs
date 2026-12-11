@@ -223,6 +223,15 @@ namespace ProjectB.EditorScripts
         private static readonly string[] PrewarmExcludedPrefabFolders = { "/UI/", "/Decorations/", "/Obstacles/" };
 
         /// <summary>
+        /// MVP placeholders no scene, pool or config spawns (Enemy.prefab is only kept by the unused DefaultEnemyData).
+        /// They carry URP's default Lit material, so warming them compiled an opaque Lit program nothing else draws.
+        /// </summary>
+        private static readonly string[] PrewarmExcludedPrefabFiles =
+        {
+            PREFABS_ROOT + "/Enemy.prefab", PREFABS_ROOT + "/CubeObstacle.prefab"
+        };
+
+        /// <summary>
         /// Prefabs no run draws in its first seconds: abilities (they come from the LevelUp cards) and secrets (rare, far
         /// from the start). Their materials are drawn in quiet moments (<see cref="RenderPrewarmConfig.laterMaterials"/>).
         /// </summary>
@@ -412,6 +421,7 @@ namespace ProjectB.EditorScripts
 
         private static bool IsExcludedPrefabPath(string path)
         {
+            if (Array.IndexOf(PrewarmExcludedPrefabFiles, path) >= 0) return true;
             for (int i = 0; i < PrewarmExcludedPrefabFolders.Length; i++)
             {
                 if (path.IndexOf(PrewarmExcludedPrefabFolders[i], StringComparison.Ordinal) >= 0) return true;

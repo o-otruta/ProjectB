@@ -204,7 +204,8 @@ namespace ProjectB.Tests.EditMode
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Materials/Voxels/{name}_Mat.mat");
                 Assert.IsNotNull(mat, $"{name}_Mat missing");
-                Assert.AreEqual("Universal Render Pipeline/Lit", mat.shader.name);
+                // 21.8: opaque props left URP Lit for VoxelLit, so the Web build drops most Lit programs
+                Assert.AreEqual("ProjectB/VoxelLit", mat.shader.name);
                 Assert.IsTrue(mat.enableInstancing, $"{name}_Mat must support GPU instancing");
             }
 
