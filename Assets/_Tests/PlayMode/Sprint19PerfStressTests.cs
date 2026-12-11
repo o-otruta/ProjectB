@@ -44,12 +44,23 @@ namespace ProjectB.Tests.PlayMode
             "RainCloud", "ChainLightning", "Fireball", "PoisonAlchemist", "TarFlask", "GlacialShatter"
         };
 
+        /// <summary>The Reactions build with Arcane Tornado in place of Chain Lightning: the only source of the
+        /// Elemental Vortex. Together the two builds meet all 11 reactions (this one lacks Stun and Electrify).</summary>
+        private static readonly string[] VortexBuildIds =
+        {
+            "RainCloud", "VoxelTornado", "Fireball", "PoisonAlchemist", "TarFlask", "GlacialShatter"
+        };
+
         /// <summary>Sprint 21.7f budgets: element markers per frame (Editor), surfaces and clouds alive.</summary>
         private const double ElementsBudgetMs = 0.6;
         /// <summary>Warm-up of the Reactions build: long enough for every reaction of the build to happen once
         /// (run statistics keys, achievement set entries) before the measured frames.</summary>
         private const int ReactionWarmupFrames = 900;
-        private const int SurfaceBudget = 40;
+        /// <summary>21.18: puddles are cells with no count limit, so the guard is the covered area. The Reactions build
+        /// covers up to ~260 m² with 300 enemies; before 21.18 the same build spread over ~4 600 m².</summary>
+        private const float SurfaceAreaBudget = 600f;
+        /// <summary>One puddle cell is 0.5 × 0.5 m (`SurfaceCellMap.CellSize`, internal to the runtime).</summary>
+        private const float SurfaceCellArea = 0.25f;
         private const int CloudBudget = 10;
 
         [UnityTest]
@@ -69,7 +80,13 @@ namespace ProjectB.Tests.PlayMode
         /// </summary>
         [UnityTest, Explicit, Category("Sprint21Elements")]
         public IEnumerator Population_300_Reactions() =>
-            Measure(300, 600, population: true, checkAllocations: true, reactionsBuild: true);
+            Measure(300, 600, population: true, checkAllocations: true, reactionBuildIds: ReactionBuildIds);
+
+        /// <summary>The same acceptance for the Elemental Vortex: tornadoes draw in the build's puddles and carry them.</summary>
+        [UnityTest, Explicit, Category("Sprint21Elements")]
+        public IEnumerator Population_300_Reactions_Vortex() =>
+            Measure(300, 600, population: true, checkAllocations: true, reactionBuildIds: VortexBuildIds,
+                requiredReaction: ReactionId.Vortex);
 
         [UnityTest, Explicit, Category("Sprint19Perf")]
         public IEnumerator Population_300() => Measure(300, 600, population: true);
@@ -85,8 +102,9 @@ namespace ProjectB.Tests.PlayMode
         public IEnumerator Churn_500() => Measure(500, 600, population: false);
 
         private static IEnumerator Measure(int enemyCount, int frameCount, bool population, bool checkAllocations = false,
-            bool elements = false, bool reactionsBuild = false)
+            bool elements = false, string[] reactionBuildIds = null, ReactionId requiredReaction = ReactionId.None)
         {
+            bool reactionsBuild = reactionBuildIds != null;
             if (!RootServices.TryResolve<SaveManager>(out var save))
             {
                 yield return SceneManager.LoadSceneAsync("MainMenu");
@@ -145,7 +163,7 @@ namespace ProjectB.Tests.PlayMode
                 // Keep fighting on W34 when XP crosses a level-up threshold.
                 UnityEngine.Object.FindAnyObjectByType<HeroExperience>().enabled = false;
                 StageBuild(UnityEngine.Object.FindAnyObjectByType<HeroAbilities>(),
-                    UnityEngine.Object.FindAnyObjectByType<DebugCheatMenu>(), reactionsBuild ? ReactionBuildIds : AbilityIds);
+                    UnityEngine.Object.FindAnyObjectByType<DebugCheatMenu>(), reactionBuildIds ?? AbilityIds);
 
                 waves.JumpToWave(Wave);
                 waves.SetWavesFrozen(true);
@@ -293,12 +311,18 @@ namespace ProjectB.Tests.PlayMode
                         (allocations != null ? $"; first scoped update allocation at measured update #{allocations.FirstUpdateAllocationSample}" : string.Empty));
                     int reactions = elemental.TotalReactions - reactionsBefore;
                     long explosions = elemental.Surfaces.ExplosionsTotal - explosionsBefore;
+                    float surfaceAreaMax = surfacesMax * SurfaceCellArea;
                     UnityEngine.Debug.Log(FormattableString.Invariant(
-                        $"[Sprint21Elements] reactions build: reactions measured={reactions}, explosions={explosions}, surfaces max={surfacesMax}/{elemental.Surfaces.Capacity}, clouds max={cloudsMax}/{elemental.Clouds.Capacity}, gcMean={(double)gcTotal / frameCount:F1} B, gcMax={gcMax} B"));
+                        $"[Sprint21Elements] reactions build: reactions measured={reactions}, explosions={explosions}, surface cells max={surfacesMax} ({surfaceAreaMax:F0} m²), clouds max={cloudsMax}/{elemental.Clouds.Capacity}, gcMean={(double)gcTotal / frameCount:F1} B, gcMax={gcMax} B"));
                     UnityEngine.Debug.Log("[Sprint21Elements] " + elementTimes.Report());
                     Assert.That(reactions, Is.GreaterThan(0), "The Reactions build produced no reactions while measured");
+                    if (requiredReaction != ReactionId.None)
+                    {
+                        Assert.That(firstSeen.Count(requiredReaction), Is.GreaterThan(0),
+                            ReactionIds.Id(requiredReaction) + " never happened in its build");
+                    }
                     Assert.That(elementTimes.MeanTotal, Is.LessThanOrEqualTo(ElementsBudgetMs), "Mean Elements.* time exceeded the 21.7f budget");
-                    Assert.That(surfacesMax, Is.LessThanOrEqualTo(SurfaceBudget), "Too many surfaces alive");
+                    Assert.That(surfaceAreaMax, Is.LessThanOrEqualTo(SurfaceAreaBudget), "Puddles cover too much ground");
                     Assert.That(cloudsMax, Is.LessThanOrEqualTo(CloudBudget), "Too many clouds alive");
                 }
                 if (allocations != null)
@@ -543,6 +567,8 @@ namespace ProjectB.Tests.PlayMode
             }
 
             public void MeasureStarted() => measuring = true;
+
+            public int Count(ReactionId reaction) => counts[(int)reaction];
 
             private void OnReaction(ReactionTriggeredEvent evt)
             {
