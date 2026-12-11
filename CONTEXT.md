@@ -29,7 +29,7 @@
 | Звук | 24-голосный микшер без аллокаций (`AudioCatalog`): варианты без повтора, лимиты голосов, приглушение по плотности, кроссфейд музыки |
 | Сохранения | `ISaveStorage` (PlayerPrefs в JSON), `CURRENT_SAVE_VERSION = 3`, чекпоинт забега `runInProgress`. До выхода игры старые сейвы не мигрируем |
 | Реклама | `IAdProvider`: в релизной Web-сборке `NullAdProvider` (кнопки рекламы скрыты), `MockAdProvider` — только в редакторе и dev-сборках. Провайдер SDK CrazyGames — план 14.5.5 |
-| Тесты | Unity Test Framework 1.7.0: 102 файла EditMode и 13 PlayMode (стресс на 300 врагов, attract mode, BalanceBot) |
+| Тесты | Unity Test Framework 1.7.0: 103 файла EditMode и 13 PlayMode (стресс на 300 врагов, attract mode, BalanceBot) |
 | Разработчик / Bundle ID | Windbag (`com.windbag.starlithorde`) |
 | Ассеты | Blender (`ArtSources/Blender/`) → `.obj` в `Assets/_VoxelModels/`, общие материалы `Base_Mat` + `Glow_Mat` с `enableInstancing: 1` |
 
