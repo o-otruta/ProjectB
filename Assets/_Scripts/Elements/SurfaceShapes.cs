@@ -27,23 +27,33 @@ namespace ProjectB.Elements
                 case SurfaceShapeKind.Scatter:
                 {
                     // The biggest piece where it hit, the rest thrown around it: area-uniform spots inside the
-                    // radius, a few tries each to land clear of the pieces already there.
-                    discs[0] = new Vector3(center.x, center.y, radius * shape.pieceScale.y);
+                    // radius, a few tries each to land clear of the pieces already there. A shape growing from its
+                    // centre keeps these to its spot, each overlapping the centre piece so the spot is one puddle at
+                    // every level (the layout only scales with the spot), and throws small pieces round it afterwards.
+                    bool joined = shape.growthMode == SurfaceGrowthMode.Core;
+                    float spot = shape.coreShare > 0f ? radius * Mathf.Min(1f, shape.coreShare) : radius;
+                    float centreRadius = radius * shape.pieceScale.y;
+                    float extent = centreRadius; // how far the laid pieces reach from the centre
+                    discs[0] = new Vector3(center.x, center.y, centreRadius);
                     for (int i = 1; i < pieces; i++)
                     {
                         float r = radius * Range(ref rng, shape.pieceScale.x, shape.pieceScale.y);
-                        float reach = Mathf.Max(0f, radius - r);
+                        float reach = Mathf.Max(0f, spot - r);
                         Vector2 p = center;
                         for (int attempt = 0; attempt < ScatterAttempts; attempt++)
                         {
-                            float distance = Mathf.Sqrt(Next01(ref rng)) * reach;
+                            float distance = joined
+                                ? Mathf.Min(reach, (centreRadius + r) * Mathf.Lerp(JoinNear, JoinFar, Next01(ref rng)))
+                                : Mathf.Sqrt(Next01(ref rng)) * reach;
                             float angle = Next01(ref rng) * Mathf.PI * 2f;
                             p = new Vector2(center.x + Mathf.Cos(angle) * distance, center.y + Mathf.Sin(angle) * distance);
-                            if (IsClear(p, r, discs, i)) break;
+                            if (IsClear(p, r, discs, joined ? 1 : 0, i)) break;
                         }
                         discs[i] = new Vector3(p.x, p.y, r);
+                        extent = Mathf.Max(extent, (p - center).magnitude + r);
                     }
-                    return pieces;
+                    // Small pieces start at the spot's real edge, not at its bound, so they stay round it.
+                    return pieces + ScatterSmall(in shape, center, radius, Mathf.Min(spot, extent), rng, discs, pieces, max);
                 }
                 case SurfaceShapeKind.Splat:
                 {
@@ -103,10 +113,64 @@ namespace ProjectB.Elements
 
         private const int ScatterAttempts = 4;
 
-        /// <summary>True when a piece at <paramref name="p"/> keeps most of its own ground among the first <paramref name="count"/> discs.</summary>
-        private static bool IsClear(Vector2 p, float r, Vector3[] discs, int count)
+        /// <summary>
+        /// The small pieces of a shape growing from its centre (<see cref="SurfaceGrowthMode.Core"/>): area-uniform
+        /// in the ring between the spot (<paramref name="spot"/>) and the radius, a few tries each to land clear of
+        /// every piece already there. Returns how many were added after the first <paramref name="count"/> discs.
+        /// They draw from their own stream seeded by <paramref name="state"/> and leave the caller's state alone: the
+        /// spot and its painted edge stay the level 1 ones, only scaled, whatever number of small pieces is added.
+        /// </summary>
+        private static int ScatterSmall(in SurfaceShape shape, Vector2 center, float radius, float spot, uint state,
+            Vector3[] discs, int count, int max)
+        {
+            if (shape.smallPieces.y <= 0 || shape.smallShare.y <= 0f || count >= max) return 0;
+            uint rng = state * 0x9E3779B1u + 0x7F4A7C15u;
+            int small = Mathf.Min(Range(ref rng, shape.smallPieces.x, shape.smallPieces.y), max - count);
+            for (int i = 0; i < small; i++)
+            {
+                float r = radius * Range(ref rng, shape.smallShare.x, shape.smallShare.y);
+                float outer = Mathf.Max(0f, radius - r);
+                float inner = Mathf.Min(spot, outer);
+                Vector2 p = center;
+                for (int attempt = 0; attempt < SmallAttempts; attempt++)
+                {
+                    float distance = Mathf.Sqrt(Mathf.Lerp(inner * inner, outer * outer, Next01(ref rng)));
+                    float angle = Next01(ref rng) * Mathf.PI * 2f;
+                    p = new Vector2(center.x + Mathf.Cos(angle) * distance, center.y + Mathf.Sin(angle) * distance);
+                    if (IsApart(p, r, shape.smallGap, discs, count + i)) break;
+                }
+                discs[count + i] = new Vector3(p.x, p.y, r);
+            }
+            return small;
+        }
+
+        private const int SmallAttempts = 6;
+
+        /// <summary>True when a piece at <paramref name="p"/> keeps <paramref name="gap"/> metres of ground from the first <paramref name="count"/> discs.</summary>
+        private static bool IsApart(Vector2 p, float r, float gap, Vector3[] discs, int count)
         {
             for (int j = 0; j < count; j++)
+            {
+                Vector3 d = discs[j];
+                float min = r + d.z + gap;
+                float dx = p.x - d.x;
+                float dz = p.y - d.y;
+                if (dx * dx + dz * dz < min * min) return false;
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// A piece of a spot growing from its centre sits this far from the centre, as a share of the two radii summed:
+        /// it always overlaps the centre piece, even where the painted edges wobble in.
+        /// </summary>
+        private const float JoinNear = 0.5f;
+        private const float JoinFar = 0.72f;
+
+        /// <summary>True when a piece at <paramref name="p"/> keeps most of its own ground among discs <paramref name="first"/> to <paramref name="count"/> - 1.</summary>
+        private static bool IsClear(Vector2 p, float r, Vector3[] discs, int first, int count)
+        {
+            for (int j = first; j < count; j++)
             {
                 Vector3 d = discs[j];
                 float min = (r + d.z) * 0.85f;

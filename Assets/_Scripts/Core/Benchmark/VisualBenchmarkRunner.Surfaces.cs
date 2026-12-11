@@ -3,24 +3,37 @@ using System.Collections;
 using ProjectB.Abilities;
 using ProjectB.Combat;
 using ProjectB.Core.BalanceBot;
+using ProjectB.Data;
 using ProjectB.Data.Enemies;
 using ProjectB.Elements;
+using ProjectB.Player;
 using UnityEngine;
 
 namespace ProjectB.Core.Benchmark
 {
     /// <summary>
-    /// Sprint 21.18: the puddle scene. No enemies and no bot: first the puddle shape of every ability that spills
-    /// one, at Lv 1 and Lv 20, each alone in front of the hero; then four strips of tar, poison and water set off at
+    /// Sprint 21.18: the puddle scene. No enemies and no bot: first the fire scatters (fireball, dragon, meteor) at
+    /// Lv 1 / 6 / 10 / 20, then the puddle shape of every other ability that spills one, at Lv 1 and Lv 20, each alone
+    /// in front of the hero; then four strips of tar, poison and water set off at
     /// one end, shot frame by frame while the reaction fronts run along them; last, enemy puddles beside the hero's
     /// own. Shots are camera-only (no HUD).
     /// </summary>
     public sealed partial class VisualBenchmarkRunner
     {
         private static readonly string[] SurfaceShapeAbilityIds =
-            { "Fireball", "PoisonAlchemist", "TarFlask", "RainCloud", "GlacialShatter", "MiniDragon" };
+            { "PoisonAlchemist", "TarFlask", "RainCloud", "GlacialShatter" };
 
         private static readonly int[] SurfaceShapeLevels = { 1, 20 };
+
+        /// <summary>
+        /// Sprint 21.18: the fire scatters (fireball, dragon, Mage's meteors) at the levels a player reaches (Lv 6–10 in
+        /// a 15-minute run) and at Lv 20. Only the fireball's fire grows with its level (its blast); the dragon's and the
+        /// meteors' fire grow with the area bonus alone, so they are shot at the fireball's growth of that level.
+        /// </summary>
+        private static readonly int[] ScatterGrowthLevels = { 1, 6, 10, 20 };
+
+        private const string MeteorShotId = "Meteor";
+        private const float ScatterShotAhead = 3.5f;
 
         /// <summary>Game seconds a spill gets to splash in before its shot; the rain cloud rains for longer.</summary>
         private const float SurfaceSettleSeconds = 1.2f;
@@ -58,6 +71,8 @@ namespace ProjectB.Core.Benchmark
                 group.alpha = 0f;
             }
             string orientation = pass.IsLandscape ? "land" : "port";
+
+            yield return RunScatterGrowth(pass, surfaces, orientation);
 
             for (int a = 0; a < SurfaceShapeAbilityIds.Length; a++)
             {
@@ -98,6 +113,137 @@ namespace ProjectB.Core.Benchmark
             yield return RunFronts(pass, surfaces, orientation);
             yield return RunEnemyPuddles(pass, surfaces, orientation);
             surfaces.Clear();
+        }
+
+        /// <summary>
+        /// The three fire scatters at <see cref="ScatterGrowthLevels"/>, each alone in front of the hero: the fireball at
+        /// that level, then the dragon's and a meteor's fire at the same growth (area bonus) as that fireball.
+        /// </summary>
+        private IEnumerator RunScatterGrowth(VisualBenchmarkPass pass, SurfaceSystem surfaces, string orientation)
+        {
+            // One place on the arena (its safe centre) and one seed per spill, whatever the bot did before, so runs
+            // with different shape data are shot alike. The spill lands far enough ahead not to hide behind the hero.
+            yield return PlaceHeroForScatters();
+            Vector3 at = heroHealth.transform.position + new Vector3(0f, 0f, ScatterShotAhead);
+            for (int l = 0; l < ScatterGrowthLevels.Length; l++)
+            {
+                int level = ScatterGrowthLevels[l];
+                Status = $"{pass.Label}: fire scatter Lv {level}";
+                heroAbilities.ClearActiveBuildForBenchmark();
+                cheatMenu.ClearAllMobs();
+                GrantUpTo("Fireball", level);
+                if (!(heroAbilities.GetActiveAbilityById("Fireball") is FireballAbility fireball) || fireball.Level != level)
+                {
+                    Debug.LogWarning($"[VisualBenchmark] Surfaces: could not stage Fireball Lv {level}.");
+                    break;
+                }
+                FindAbilityFireTimer(typeof(FireballAbility))?.SetValue(fireball, float.MaxValue);
+                float growth = FireballGrowth(fireball);
+                surfaces.Clear();
+                yield return WaitGameSeconds(0.2f);
+                ReseedSurfaces(surfaces, ScatterSeed(l, 0));
+                fireball.SpillFireAt(at);
+                yield return ShootScatter(pass, $"growth_Fireball_lv{level:00}_{orientation}");
+                DevLog.Log($"[VisualBenchmark] Surfaces: Fireball Lv {level} grows x{growth:0.00}; dragon and meteor shot at it.");
+                heroAbilities.ClearActiveBuildForBenchmark();
+                // The meta profile already brings an area bonus: add what takes the multiplier to the fireball's growth.
+                float areaPercent = heroStats != null ? (growth - heroStats.GlobalAreaMultiplier) * 100f : 0f;
+                heroStats?.AddAreaPercent(areaPercent);
+                try
+                {
+                    GrantUpTo("MiniDragon", 1);
+                    if (heroAbilities.GetActiveAbilityById("MiniDragon") is MiniDragonAbility dragon)
+                    {
+                        FindAbilityFireTimer(typeof(MiniDragonAbility))?.SetValue(dragon, float.MaxValue);
+                        surfaces.Clear();
+                        yield return WaitGameSeconds(0.6f); // past the dragon's puddle interval
+                        if (!Mathf.Approximately(dragon.AreaMultiplier, growth))
+                            Debug.LogWarning($"[VisualBenchmark] Surfaces: the dragon grows x{dragon.AreaMultiplier:0.00}, not x{growth:0.00}.");
+                        ReseedSurfaces(surfaces, ScatterSeed(l, 1));
+                        if (dragon.HandleFlameHit(at, 1f))
+                            yield return ShootScatter(pass, $"growth_MiniDragon_lv{level:00}_{orientation}");
+                        else Debug.LogWarning($"[VisualBenchmark] Surfaces: the dragon spilled nothing at Lv {level}.");
+                    }
+                    heroAbilities.ClearActiveBuildForBenchmark();
+
+                    surfaces.Clear();
+                    yield return WaitGameSeconds(0.2f);
+                    ReseedSurfaces(surfaces, ScatterSeed(l, 2));
+                    if (SpillMeteorFireForShot(surfaces, at, growth))
+                        yield return ShootScatter(pass, $"growth_{MeteorShotId}_lv{level:00}_{orientation}");
+                }
+                finally
+                {
+                    heroStats?.AddAreaPercent(-areaPercent);
+                }
+            }
+            heroAbilities.ClearActiveBuildForBenchmark();
+            surfaces.Clear();
+        }
+
+        /// <summary>The hero on the arena's safe centre, the spill point at the centre itself; the camera settles.</summary>
+        private IEnumerator PlaceHeroForScatters()
+        {
+            Transform hero = heroHealth.transform;
+            Vector3 spot = new Vector3(0f, hero.position.y, -ScatterShotAhead);
+            hero.position = spot;
+            if (hero.TryGetComponent(out Rigidbody body))
+            {
+                body.position = spot;
+                body.linearVelocity = Vector3.zero;
+            }
+            Physics.SyncTransforms();
+            yield return WaitGameSeconds(1.5f);
+        }
+
+        private static readonly System.Reflection.FieldInfo SurfaceRandom = typeof(SurfaceSystem).GetField(
+            "rng", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        private static uint ScatterSeed(int level, int ability) => 0x2118u + (uint)level * 97u + (uint)ability * 13u;
+
+        /// <summary>Sets the surface system's random state, so the next spill is the same in every run.</summary>
+        private static void ReseedSurfaces(SurfaceSystem surfaces, uint seed)
+        {
+            if (SurfaceRandom != null) SurfaceRandom.SetValue(surfaces, seed);
+            else Debug.LogWarning("[VisualBenchmark] Surfaces: no SurfaceSystem.rng to reseed; spills differ between runs.");
+        }
+
+        private IEnumerator ShootScatter(VisualBenchmarkPass pass, string name)
+        {
+            yield return WaitGameSeconds(SurfaceSettleSeconds);
+            yield return WaitCleanFrames();
+            yield return new WaitForEndOfFrame();
+            TakeShot(pass, VisualBenchmarkScene.Surfaces, pass.Label, name, cameraOnly: true);
+        }
+
+        private static readonly System.Reflection.PropertyInfo FireballBlastRadius = typeof(FireballAbility).GetProperty(
+            "ReadoutRadius", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+
+        /// <summary>The fireball's growth since level 1, as its fire sees it (blast radius over the authored one).</summary>
+        private static float FireballGrowth(FireballAbility fireball)
+        {
+            float authored = fireball.Data is FireballAbilityData d ? d.explosionRadius : 0f;
+            object radius = FireballBlastRadius?.GetValue(fireball);
+            return authored > 0f && radius is float r ? r / authored : fireball.AreaMultiplier;
+        }
+
+        /// <summary>
+        /// One meteor's fire at <paramref name="growth"/>, the way <c>HeroUltimate.LeaveMeteorFire</c> lays it (the
+        /// meteor's fire grows with the area bonus only), from the hero's data.
+        /// </summary>
+        private bool SpillMeteorFireForShot(SurfaceSystem surfaces, Vector3 at, float growth)
+        {
+            if (heroUltimate == null) heroUltimate = FindAnyObjectByType<HeroUltimate>();
+            HeroData data = heroUltimate != null ? heroUltimate.ActiveHeroData : null;
+            if (data == null || data.meteorFirePuddleRadius <= 0f || data.meteorFirePuddleDuration <= 0f)
+            {
+                Debug.LogWarning("[VisualBenchmark] Surfaces: no hero data for the meteor fire.");
+                return false;
+            }
+            float scaled = data.meteorFirePuddleRadius * growth;
+            SurfaceShape shape = data.meteorFirePuddleShape.GrownFor(scaled, growth, out float reach);
+            return surfaces.Create(SurfaceType.Fire, at, reach, in shape, data.meteorFirePuddleDuration, ElementOwner.Hero,
+                data.meteorBaseDamage, DamageSourceIds.Ultimate) != 0;
         }
 
         /// <summary>Frost Wisp's frostZoneRadius / duration (FrostWispEnemyData defaults); the shot holds it longer.</summary>

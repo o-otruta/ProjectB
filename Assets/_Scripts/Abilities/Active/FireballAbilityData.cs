@@ -16,9 +16,9 @@ namespace ProjectB.Abilities
         public float firePuddleRadius = 1.8f;
         [Tooltip("Sprint 21.7d: how long that fire burns")]
         public float firePuddleDuration = 2.5f;
-        [Tooltip("Sprint 21.18: a few small fires thrown round the blast; a bigger blast throws more of them, not bigger ones")]
-        public SurfaceShape firePuddleShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 3, 4, 0.2f, 0.32f,
-            countGrowth: 0.3f, sizeGrowth: 0.1f, reachGrowth: 0.75f);
+        [Tooltip("Sprint 21.18: a few fires merged into one spot where it hit; a bigger blast grows the spot a little and throws small fires round it")]
+        public SurfaceShape firePuddleShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 3, 4, 0.22f, 0.355f,
+            countGrowth: 0.72f, sizeGrowth: 0.1f, reachGrowth: 0.5f).GrowingFromCore(0.3f, 0.28f, 0.33f, 0.5f);
 
         public override AbilityBase CreateAbility(Transform parent)
         {

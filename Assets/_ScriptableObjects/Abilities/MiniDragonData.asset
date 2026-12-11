@@ -46,8 +46,12 @@ MonoBehaviour:
   burnPuddleShape:
     kind: 1
     pieces: {x: 2, y: 3}
-    pieceScale: {x: 0.4, y: 0.6}
+    pieceScale: {x: 0.37, y: 0.56}
     stretch: 1
-    countGrowth: 0.5
-    sizeGrowth: 0.3
-    reachGrowth: 1
+    growthMode: 1
+    countGrowth: 0.72
+    sizeGrowth: 0.1
+    reachGrowth: 0.5
+    coreGrowth: 0.3
+    smallPieceScale: {x: 0.45, y: 0.55}
+    smallGap: 0.5

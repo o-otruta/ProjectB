@@ -24,9 +24,9 @@ namespace ProjectB.Abilities
         [Min(0f)] public float burnPuddleRadius = 1f;
         [Min(0f)] public float burnPuddleDuration = 2f;
         [Min(0.05f)] public float burnPuddleInterval = 0.5f;
-        [Tooltip("Sprint 21.18: a burning spot under the enemy and a couple of embers round it")]
-        public SurfaceShape burnPuddleShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 2, 3, 0.4f, 0.6f,
-            countGrowth: 0.5f, sizeGrowth: 0.3f, reachGrowth: 1f);
+        [Tooltip("Sprint 21.18: a burning spot under the enemy; area bonuses grow it a little and throw small embers round it")]
+        public SurfaceShape burnPuddleShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 2, 3, 0.37f, 0.56f,
+            countGrowth: 0.72f, sizeGrowth: 0.1f, reachGrowth: 0.5f).GrowingFromCore(0.3f, 0.45f, 0.55f, 0.5f);
 
         public override AbilityBase CreateAbility(Transform parent)
         {

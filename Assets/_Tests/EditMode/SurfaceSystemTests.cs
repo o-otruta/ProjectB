@@ -18,7 +18,7 @@ namespace ProjectB.Tests.EditMode
     /// <summary>
     /// Sprint 21.7c, cell map since 21.18: surfaces and clouds. Transformations on the cells they touch, reaction fronts
     /// running through whole connected puddles (no depth or puddle limit), merging by adjacency, the owner rule, the
-    /// hero side, enemies standing in surfaces, the cell-map look, and zero allocations in the tick.
+    /// hero side, enemies standing in surfaces, the cell-map look, how spill shapes grow, and zero allocations in the tick.
     /// </summary>
     public class SurfaceSystemTests
     {
@@ -382,6 +382,177 @@ namespace ProjectB.Tests.EditMode
                 system.Surfaces.CreateSeeded(SurfaceType.Water, X(0f), 3f, in splat, seed * 7777u, 10f, ElementOwner.Hero, 1f);
             }
             Assert.Greater(system.Surfaces.ActiveArea, once * 1.2f, "Other seeds spill other blots");
+        }
+
+        // ---------------------------------------------------------------- shapes growing with the ability
+
+        /// <summary>Growth of a fire scatter: Lv 1, then the fireball's blast at Lv 6 / 10 / 20 with and without the area star.</summary>
+        private static readonly float[] ScatterGrowths = { 1f, 1.05f, 1.2f, 4f / 3f, 1.6f, 2.4f, 2.88f, 3.4f, 4.08f };
+
+        private const string FireballAsset = "Assets/_ScriptableObjects/Abilities/FireballData.asset";
+        private const string DragonAsset = "Assets/_ScriptableObjects/Abilities/MiniDragonData.asset";
+        private const string MageAsset = "Assets/_ScriptableObjects/Heroes/MageData.asset";
+
+        [Test]
+        public void FireScatters_GrowFromTheCentre_TheSpotWhereItHitNeverShrinks_AndSmallFiresLandRoundIt()
+        {
+            // Sprint 21.18, the author's rule: the fire where it hit grows with the level and small fires are added
+            // round it; that spot is never smaller than at Lv 1. The same for every fire scatter.
+            var fireball = UnityEditor.AssetDatabase.LoadAssetAtPath<ProjectB.Abilities.FireballAbilityData>(FireballAsset);
+            var dragon = UnityEditor.AssetDatabase.LoadAssetAtPath<ProjectB.Abilities.MiniDragonAbilityData>(DragonAsset);
+            var mage = UnityEditor.AssetDatabase.LoadAssetAtPath<HeroData>(MageAsset);
+            Assert.IsNotNull(fireball, FireballAsset);
+            Assert.IsNotNull(dragon, DragonAsset);
+            Assert.IsNotNull(mage, MageAsset);
+
+            AssertGrowsFromCentre("Fireball", fireball.firePuddleShape, fireball.firePuddleRadius);
+            AssertGrowsFromCentre("Dragon", dragon.burnPuddleShape, dragon.burnPuddleRadius);
+            AssertGrowsFromCentre("Meteor", mage.meteorFirePuddleShape, mage.meteorFirePuddleRadius);
+        }
+
+        private void AssertGrowsFromCentre(string name, SurfaceShape shape, float levelOneRadius)
+        {
+            Assert.IsTrue(shape.GrowsFromCore, $"{name}: a scatter growing from its centre");
+            const int seeds = 24;
+            var discs = new Vector3[SurfaceShapes.MaxPieces];
+            var levelOne = new Vector3[seeds, SurfaceShapes.MaxPieces];
+            var levelOneCount = new int[seeds];
+            var levelOneSpot = new float[seeds];
+            float levelOneMean = 0f, lastCentre = 0f;
+            ElementalSystem system = NewSystem();
+            Vector3 at = X(0.13f, 0.13f);
+
+            for (int gi = 0; gi < ScatterGrowths.Length; gi++)
+            {
+                float g = ScatterGrowths[gi];
+                SurfaceShape grown = shape.GrownFor(levelOneRadius * g, g, out float reach);
+                float scale = Mathf.Pow(g, shape.coreGrowth);
+                float spotSum = 0f;
+                int mostPieces = 0;
+                for (int s = 0; s < seeds; s++)
+                {
+                    uint seed = (uint)(s + 1) * 2654435761u;
+                    uint rng = seed;
+                    int count = SurfaceShapes.Build(in grown, Vector2.zero, reach, ref rng, discs);
+                    mostPieces = Mathf.Max(mostPieces, count);
+                    if (gi == 0)
+                    {
+                        levelOneCount[s] = count;
+                        for (int i = 0; i < count; i++) levelOne[s, i] = discs[i];
+                    }
+                    else
+                    {
+                        Assert.GreaterOrEqual(count, levelOneCount[s], $"{name} x{g}: pieces are added, never taken away");
+                        for (int i = 0; i < levelOneCount[s]; i++)
+                        {
+                            // The spot where it hit is the Lv 1 spot of the same seed, scaled up.
+                            Assert.AreEqual(levelOne[s, i].x * scale, discs[i].x, 1e-3f, $"{name} x{g}: piece {i} x");
+                            Assert.AreEqual(levelOne[s, i].y * scale, discs[i].y, 1e-3f, $"{name} x{g}: piece {i} z");
+                            Assert.AreEqual(levelOne[s, i].z * scale, discs[i].z, 1e-3f, $"{name} x{g}: piece {i} radius");
+                        }
+                        float edge = 0f; // where the spot's pieces end
+                        for (int i = 0; i < levelOneCount[s]; i++)
+                            edge = Mathf.Max(edge, new Vector2(discs[i].x, discs[i].y).magnitude + discs[i].z);
+                        for (int i = levelOneCount[s]; i < count; i++)
+                        {
+                            Assert.Less(discs[i].z, discs[0].z, $"{name} x{g}: the added fires are smaller than the centre");
+                            Assert.GreaterOrEqual(new Vector2(discs[i].x, discs[i].y).magnitude,
+                                Mathf.Min(edge, reach - discs[i].z) - 1e-3f, $"{name} x{g}: the added fires land round the spot");
+                        }
+                    }
+
+                    system.Surfaces.Clear();
+                    Assert.Greater(system.Surfaces.CreateSeeded(SurfaceType.Fire, at, reach, in grown, seed, 10f,
+                        ElementOwner.Hero, 1f), 0);
+                    float spot = ConnectedArea(system, at, SurfaceType.Fire);
+                    if (gi == 0)
+                    {
+                        levelOneSpot[s] = spot;
+                        Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Fire), $"{name}: the Lv 1 fires merge into one spot");
+                    }
+                    else
+                    {
+                        Assert.GreaterOrEqual(spot, levelOneSpot[s] - 1e-3f, $"{name} x{g} seed {s}: the spot where it hit shrank");
+                    }
+                    spotSum += spot;
+                }
+
+                Assert.GreaterOrEqual(discs[0].z, lastCentre - 1e-4f, $"{name} x{g}: the centre fire does not shrink");
+                lastCentre = discs[0].z;
+                float mean = spotSum / seeds;
+                if (gi == 0) levelOneMean = mean;
+                if (g >= 2.4f)
+                {
+                    Assert.Greater(mean, levelOneMean * 1.3f, $"{name} x{g}: the spot where it hit grows");
+                    Assert.Greater(mostPieces, shape.pieces.y, $"{name} x{g}: small fires are added round it");
+                }
+            }
+        }
+
+        [Test]
+        public void CoreGrowth_IsTheSameForTheSameSeed_AndOtherShapesKeepSpreading()
+        {
+            var fireball = UnityEditor.AssetDatabase.LoadAssetAtPath<ProjectB.Abilities.FireballAbilityData>(FireballAsset);
+            SurfaceShape grown = fireball.firePuddleShape.GrownFor(fireball.firePuddleRadius * 2.88f, 2.88f, out float reach);
+            var a = new Vector3[SurfaceShapes.MaxPieces];
+            var b = new Vector3[SurfaceShapes.MaxPieces];
+            uint rngA = 4242u, rngB = 4242u;
+            int countA = SurfaceShapes.Build(in grown, Vector2.zero, reach, ref rngA, a);
+            int countB = SurfaceShapes.Build(in grown, Vector2.zero, reach, ref rngB, b);
+            Assert.AreEqual(countA, countB);
+            Assert.AreEqual(rngA, rngB);
+            for (int i = 0; i < countA; i++) Assert.AreEqual(a[i], b[i], $"Piece {i}: one seed, one spill");
+
+            // The other spills keep the 21.18 growth: more pieces over a wider reach (Glacial Shatter is a scatter too).
+            var glacial = UnityEditor.AssetDatabase.LoadAssetAtPath<ProjectB.Abilities.GlacialShatterAbilityData>(
+                "Assets/_ScriptableObjects/Abilities/GlacialShatterData.asset");
+            Assert.AreEqual(SurfaceGrowthMode.Spread, glacial.iceShape.growthMode);
+            SurfaceShape ice = glacial.iceShape.GrownFor(6f, 2f, out float iceReach);
+            Assert.AreEqual(0f, ice.coreShare);
+            Assert.AreEqual(0, ice.smallPieces.y);
+            Assert.AreEqual(3f * 2f, iceReach, 1e-4f, "reachGrowth 1: the whole radius of the ability");
+
+            // A spill growing from its centre allocates nothing once the system is warm.
+            ElementalSystem system = NewSystem();
+            void Spill(int i)
+            {
+                float g = ScatterGrowths[i % ScatterGrowths.Length];
+                SurfaceShape shape = fireball.firePuddleShape.GrownFor(fireball.firePuddleRadius * g, g, out float r);
+                system.Surfaces.Create(SurfaceType.Fire, X(i % 8 * 9f, i / 8 % 8 * 9f), r, in shape, 0.3f, ElementOwner.Hero, 5f);
+                system.TickEnvironment(0.05f);
+            }
+            for (int i = 0; i < 200; i++) Spill(i);
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
+            for (int i = 200; i < 400; i++) Spill(i);
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, "Growing and spilling a scatter must not allocate");
+        }
+
+        /// <summary>Area of the puddle of <paramref name="type"/> connected to the cell of <paramref name="at"/>, m² (8 neighbours, 0.5 m cells).</summary>
+        private static float ConnectedArea(ElementalSystem system, Vector3 at, SurfaceType type)
+        {
+            if (!system.Surfaces.HasSurfaceAt(at, type)) return 0f;
+            const float cell = 0.5f;
+            var seen = new HashSet<Vector2Int> { Vector2Int.zero };
+            var queue = new Queue<Vector2Int>();
+            queue.Enqueue(Vector2Int.zero);
+            int cells = 0;
+            while (queue.Count > 0)
+            {
+                Vector2Int c = queue.Dequeue();
+                cells++;
+                for (int dz = -1; dz <= 1; dz++)
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    var next = new Vector2Int(c.x + dx, c.y + dz);
+                    if (seen.Contains(next) || !system.Surfaces.HasSurfaceAt(at + new Vector3(next.x * cell, 0f, next.y * cell), type))
+                        continue;
+                    seen.Add(next);
+                    queue.Enqueue(next);
+                }
+            }
+            return cells * cell * cell;
         }
 
         [Test]

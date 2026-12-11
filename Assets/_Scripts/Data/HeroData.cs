@@ -88,9 +88,10 @@ namespace ProjectB.Data
         [Tooltip("Sprint 21.7d: each meteor touches surfaces with fire and leaves fire over this radius (× area).")]
         [Min(0f)] public float meteorFirePuddleRadius = 2f;
         [Min(0f)] public float meteorFirePuddleDuration = 3f;
-        [Tooltip("Sprint 21.18: a burning crater and small fires thrown round it; area bonuses add fires, not size")]
+        [Tooltip("Sprint 21.18: a burning crater; area bonuses grow it a little and throw small fires round it")]
         public ProjectB.Elements.SurfaceShape meteorFirePuddleShape = ProjectB.Elements.SurfaceShape.Make(
-            ProjectB.Elements.SurfaceShapeKind.Scatter, 2, 4, 0.35f, 0.55f, countGrowth: 0.6f, sizeGrowth: 0.3f, reachGrowth: 1f);
+            ProjectB.Elements.SurfaceShapeKind.Scatter, 2, 4, 0.32f, 0.51f, countGrowth: 0.72f, sizeGrowth: 0.1f, reachGrowth: 0.5f)
+            .GrowingFromCore(0.3f, 0.25f, 0.3f, 0.5f);
 
         [Header("Ultimate Parameters — Arrow Rain (Ranger)")]
         [Min(1)] public int arrowRainWaveCount = 3;

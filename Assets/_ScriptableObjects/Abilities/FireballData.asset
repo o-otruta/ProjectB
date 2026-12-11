@@ -39,8 +39,12 @@ MonoBehaviour:
   firePuddleShape:
     kind: 1
     pieces: {x: 3, y: 4}
-    pieceScale: {x: 0.2, y: 0.32}
+    pieceScale: {x: 0.22, y: 0.355}
     stretch: 1
-    countGrowth: 0.3
+    growthMode: 1
+    countGrowth: 0.72
     sizeGrowth: 0.1
-    reachGrowth: 0.75
+    reachGrowth: 0.5
+    coreGrowth: 0.3
+    smallPieceScale: {x: 0.28, y: 0.33}
+    smallGap: 0.5
