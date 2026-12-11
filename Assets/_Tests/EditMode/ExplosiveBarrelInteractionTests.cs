@@ -246,6 +246,32 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void BoomLabel_IsTheSizeOfAReactionLabel_AndGrowsALittleForABiggerBurst()
+        {
+            const float reaction = 40f, popup = 44f, growth = 0.015f;
+            float two = BoomLabelTally.LabelScale(2, reaction, popup, growth);
+            float ten = BoomLabelTally.LabelScale(10, reaction, popup, growth);
+            Assert.That(two * popup, Is.EqualTo(reaction * 1.03f).Within(0.01f), "Two enemies: a reaction label's size");
+            Assert.That(ten * popup, Is.EqualTo(reaction * 1.15f).Within(0.01f), "Ten enemies: 15 % larger");
+            Assert.AreEqual(ten, BoomLabelTally.LabelScale(40, reaction, popup, growth), 1e-5f, "Growth stops at ten");
+
+            var barrels = ScriptableObject.CreateInstance<BarrelConfig>();
+            var asset = Resources.Load<BarrelConfig>("BarrelConfig");
+            try
+            {
+                Assert.That(asset.boomLabelGrowthPerEnemy, Is.EqualTo(barrels.boomLabelGrowthPerEnemy),
+                    "The asset keeps the code default");
+                Assert.That(BoomLabelTally.LabelScale(10, ProjectB.Elements.ReactionConfig.Default.labelFontSize, popup,
+                    asset.boomLabelGrowthPerEnemy) * popup, Is.LessThan(ProjectB.Elements.ReactionConfig.Default.labelFontSize * 1.2f),
+                    "Even a long chain stays near a reaction label (it was 1.6-1.9 times one)");
+            }
+            finally
+            {
+                Object.DestroyImmediate(barrels);
+            }
+        }
+
+        [Test]
         public void BoomTally_ForgetsALabelThePoolGaveToAnotherPopup()
         {
             var tally = new BoomLabelTally();

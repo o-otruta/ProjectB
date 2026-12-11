@@ -77,6 +77,10 @@ namespace ProjectB.Data
         public float boomLabelMergeRadius = 10f;
 
         [Min(0f)]
+        [Tooltip("Надпись BOOM ×N размером с подписи реакций (ReactionConfig.labelFontSize); каждый задетый враг прибавляет эту долю, до 10 врагов.")]
+        public float boomLabelGrowthPerEnemy = 0.015f;
+
+        [Min(0f)]
         public float baseShakeIntensity = 0.32f;
 
         [Min(0f)]

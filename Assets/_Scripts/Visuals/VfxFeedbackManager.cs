@@ -443,7 +443,7 @@ namespace ProjectB.Visuals
 
                     var tmp = go.AddComponent<TextMeshProUGUI>();
                     tmp.alignment = TextAlignmentOptions.Center;
-                    tmp.fontSize = 44f;
+                    tmp.fontSize = TEXT_POPUP_FONT_SIZE;
                     tmp.textWrappingMode = TextWrappingModes.NoWrap;
                     tmp.raycastTarget = false;
 
@@ -1236,9 +1236,13 @@ namespace ProjectB.Visuals
             ShowBoomLabel(evt.Position, evt.EnemiesHit);
         }
 
+        /// <summary>Font size of the world text popups (BOOM, secrets, events) before their own scale.</summary>
+        private const float TEXT_POPUP_FONT_SIZE = 44f;
+
         /// <summary>
         /// 21.11: one "BOOM! xN" per burst of barrels (<see cref="BoomLabelTally"/>), standing off the hero like the
-        /// reaction labels. Before, every barrel of a chain had its own label and a ring of barrels covered the hero.
+        /// reaction labels, at the size of a reaction label. Before, every barrel of a chain had its own label and a
+        /// ring of barrels covered the hero.
         /// </summary>
         private void ShowBoomLabel(Vector3 position, int enemiesHit)
         {
@@ -1250,7 +1254,8 @@ namespace ProjectB.Visuals
             if (total < minEnemies) return;
 
             string text = GetBoomLabel(total);
-            float scale = 1.35f + 0.04f * Mathf.Min(total, 10);
+            float growth = barrelConfig != null ? barrelConfig.boomLabelGrowthPerEnemy : 0.015f;
+            float scale = BoomLabelTally.LabelScale(total, ReactionConfig.Default.labelFontSize, TEXT_POPUP_FONT_SIZE, growth);
             DamageNumberItem label = boomTally.GetLabel(burst);
             if (label != null)
             {

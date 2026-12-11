@@ -12,6 +12,17 @@ namespace ProjectB.Visuals
     public sealed class BoomLabelTally
     {
         public const int BURSTS = 4;
+        /// <summary>Bursts past this many enemies stop growing the label.</summary>
+        public const int GROWTH_CAP_ENEMIES = 10;
+
+        /// <summary>
+        /// Scale of a "BOOM! xN" text popup whose base font is <paramref name="popupFontSize"/>: the size of a reaction
+        /// label (<paramref name="reactionFontSize"/>), a little larger for a bigger burst. Before, the label was 1.5-1.9
+        /// times a reaction label and covered the fight.
+        /// </summary>
+        public static float LabelScale(int total, float reactionFontSize, float popupFontSize, float growthPerEnemy) =>
+            reactionFontSize / Mathf.Max(1f, popupFontSize) *
+            (1f + Mathf.Max(0f, growthPerEnemy) * Mathf.Clamp(total, 0, GROWTH_CAP_ENEMIES));
 
         private struct Burst
         {

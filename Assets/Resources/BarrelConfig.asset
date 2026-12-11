@@ -28,6 +28,7 @@ MonoBehaviour:
   boomLabelMinEnemies: 2
   boomLabelMergeWindow: 0.5
   boomLabelMergeRadius: 10
+  boomLabelGrowthPerEnemy: 0.015
   baseShakeIntensity: 0.32
   chainShakeBonusPerLink: 0.08
   maxShakeIntensity: 0.6
