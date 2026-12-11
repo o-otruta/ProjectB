@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -29,7 +28,9 @@ namespace ProjectB.Core
         private readonly HeroHealth heroHealth;
         private readonly RunRulesConfig runRulesConfig;
 
-        private readonly HashSet<string> reactionsThisRun = new HashSet<string>(StringComparer.Ordinal);
+        // One flag per reaction kind: a HashSet of ids grew (allocated) on the first reactions of every run.
+        private readonly bool[] reactionSeenThisRun = new bool[ProjectB.Elements.ReactionIds.Count];
+        private int distinctReactionsThisRun;
         private bool started;
         private int killsThisRun;
         private bool usedReroll;
@@ -37,7 +38,7 @@ namespace ProjectB.Core
 
         public int KillsThisRun => killsThisRun;
         public bool UsedReroll => usedReroll;
-        public int DistinctReactionsThisRun => reactionsThisRun.Count;
+        public int DistinctReactionsThisRun => distinctReactionsThisRun;
 
         [Inject]
         public AchievementRunTracker(
@@ -77,6 +78,14 @@ namespace ProjectB.Core
             eventBus.Subscribe<SecondWindTriggeredEvent>(OnSecondWind);
             eventBus.Subscribe<GameOverEvent>(OnGameOver);
             eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
+
+            // Reaction set keys are built here, at run start, not on the first reaction of each kind mid-fight.
+            var reactions = ProjectB.Elements.ReactionIds.All;
+            for (int i = 0; i < reactions.Length; i++)
+            {
+                achievementManager.PrepareSetMember(AchievementConditionType.UniqueReactions,
+                    ProjectB.Elements.ReactionIds.Id(reactions[i]));
+            }
         }
 
         public void Dispose()
@@ -194,9 +203,13 @@ namespace ProjectB.Core
         /// <summary>Sprint 21.7: a labelled reaction happened. Only the first of each kind per run reaches the manager.</summary>
         private void OnReactionTriggered(ReactionTriggeredEvent evt)
         {
+            int kind = (int)evt.Reaction;
+            if (kind <= 0 || kind >= reactionSeenThisRun.Length || reactionSeenThisRun[kind]) return;
             string id = ProjectB.Elements.ReactionIds.Id(evt.Reaction);
-            if (string.IsNullOrEmpty(id) || !reactionsThisRun.Add(id)) return;
-            achievementManager.OnReactionTriggered(id, reactionsThisRun.Count);
+            if (string.IsNullOrEmpty(id)) return;
+            reactionSeenThisRun[kind] = true;
+            distinctReactionsThisRun++;
+            achievementManager.OnReactionTriggered(id, distinctReactionsThisRun);
         }
 
         private void OnGameOver(GameOverEvent evt)

@@ -269,6 +269,52 @@ namespace ProjectB.Tests.EditMode
 
         // ------------------------------------------------------------ run tracker & meta sync
 
+        /// <summary>
+        /// Task 6: the first reaction of each kind in a run reached the achievements through a growing HashSet of ids
+        /// and a fresh "achievement|reaction" key string. A later run of the same session, with reactions the save
+        /// already counted, must allocate nothing.
+        /// </summary>
+        [Test]
+        public void RunTracker_FirstReactionsOfALaterRun_AllocateNothing()
+        {
+            var kinds = new[] { ProjectB.Elements.ReactionId.Steam, ProjectB.Elements.ReactionId.Explosion, ProjectB.Elements.ReactionId.Freeze };
+
+            // Run 1: the save meets these reactions for the first time (progress entries, "first reaction" unlock).
+            using (var bus = new GameEventBus())
+            {
+                var tracker = new AchievementRunTracker(bus, manager, new RunStatistics(), save);
+                tracker.Start();
+                foreach (var kind in kinds) bus.Publish(new ReactionTriggeredEvent(kind, Vector3.zero, false));
+                tracker.Dispose();
+            }
+            Assert.AreEqual(kinds.Length, Progress("unique_reactions_8"));
+            Assert.IsFalse(Completed("unique_reactions_8"), "The set achievement stays open, so a later run still checks it");
+
+            // Run 2: a fresh tracker, as every GameLifetimeScope builds one.
+            using (var bus = new GameEventBus())
+            {
+                var tracker = new AchievementRunTracker(bus, manager, new RunStatistics(), save);
+                tracker.Start();
+                var events = new ReactionTriggeredEvent[kinds.Length];
+                for (int i = 0; i < kinds.Length; i++) events[i] = new ReactionTriggeredEvent(kinds[i], Vector3.zero, false);
+
+                Assert.IsTrue(GcAllocs.CanCount(), "GC.Alloc recorder must see a known allocation");
+                GcAllocs.Begin();
+                for (int i = 0; i < events.Length; i++)
+                {
+                    bus.Publish(events[i]);
+                    bus.Publish(events[i]);
+                }
+                int allocations = GcAllocs.End();
+                tracker.Dispose();
+
+                Assert.AreEqual(kinds.Length, tracker.DistinctReactionsThisRun);
+                Assert.AreEqual(0, allocations, "First reactions of a run must not allocate once the save knows them");
+            }
+            Assert.AreEqual(kinds.Length, Progress("unique_reactions_8"), "Known reactions are not counted twice");
+            Assert.AreEqual(kinds.Length, Progress("reactions_in_run_5"), "Best distinct reactions in a run");
+        }
+
         [Test]
         public void RunTracker_ForwardsBusEvents_AndTracksRunState()
         {

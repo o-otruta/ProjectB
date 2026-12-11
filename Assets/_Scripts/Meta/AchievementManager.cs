@@ -13,7 +13,7 @@ namespace ProjectB.Meta
     /// </summary>
     public class AchievementManager
     {
-        private const char SET_SEPARATOR = '|';
+        private const string SET_SEPARATOR = "|";
 
         private readonly SaveManager _saveManager;
         private readonly List<AchievementData> _allAchievements;
@@ -21,6 +21,8 @@ namespace ProjectB.Meta
         private readonly Dictionary<AchievementConditionType, List<AchievementData>> _achievementsByCondition;
         private readonly HashSet<string> _completedIds;
         private readonly HashSet<string> _setEntries;
+        // "achievement|member" keys built once per session: a set check built a new key string on every first reaction of a run.
+        private readonly Dictionary<(string, string), string> _setKeys = new Dictionary<(string, string), string>();
         private int _syncedCompletedCount = -1;
         private int _syncedSetEntryCount = -1;
         private SaveData _syncedData;
@@ -253,7 +255,7 @@ namespace ProjectB.Meta
             if (IsAchievementCompleted(achievement.id)) return;
 
             EnsureCachesSynced();
-            string key = string.Concat(achievement.id, SET_SEPARATOR.ToString(), memberId);
+            string key = SetKey(achievement.id, memberId);
             if (!_setEntries.Add(key)) return;
 
             _saveManager.Data.achievementSetEntries ??= new List<string>();
@@ -267,7 +269,31 @@ namespace ProjectB.Meta
         public bool HasSetMember(string achievementId, string memberId)
         {
             EnsureCachesSynced();
-            return _setEntries.Contains(string.Concat(achievementId, SET_SEPARATOR.ToString(), memberId));
+            return _setEntries.Contains(SetKey(achievementId, memberId));
+        }
+
+        /// <summary>
+        /// Builds the keys of open set achievements of this type ahead of play (run start), so the first time a run
+        /// meets <paramref name="memberId"/> it allocates nothing.
+        /// </summary>
+        public void PrepareSetMember(AchievementConditionType conditionType, string memberId)
+        {
+            if (string.IsNullOrEmpty(memberId) || !_achievementsByCondition.TryGetValue(conditionType, out var list)) return;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null && !IsAchievementCompleted(list[i].id)) SetKey(list[i].id, memberId);
+            }
+        }
+
+        private string SetKey(string achievementId, string memberId)
+        {
+            var pair = (achievementId, memberId);
+            if (!_setKeys.TryGetValue(pair, out string key))
+            {
+                key = string.Concat(achievementId, SET_SEPARATOR, memberId);
+                _setKeys.Add(pair, key);
+            }
+            return key;
         }
 
         private void UnlockAchievement(AchievementData achievement)
