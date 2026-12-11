@@ -627,6 +627,32 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void Enemy_DamageEvent_CarriesTheElementOfTheHit_TicksAndShatter()
+        {
+            var bus = new GameEventBus();
+            var damaged = new List<EnemyDamagedEvent>();
+            bus.Subscribe<EnemyDamagedEvent>(damaged.Add);
+            EnemyBase enemy = SpawnEnemy(1000, bus);
+
+            enemy.TakeDamageFrom(10, false, Vector3.zero, elementSource: SourceA);
+            Assert.AreEqual(Element.None, damaged[^1].Element, "A physical hit stays physical");
+            enemy.TakeDamageFrom(100, false, Vector3.zero, element: Element.Fire, elementSource: SourceB);
+            Assert.AreEqual(Element.Fire, damaged[^1].Element);
+            damaged.Clear();
+            for (int i = 0; i < 4; i++) enemy.Tick(0.25f);
+            Assert.IsNotEmpty(damaged);
+            Assert.IsTrue(damaged.TrueForAll(e => e.IsStatusDamage && e.Element == Element.Fire), "Burning ticks are fire");
+
+            EnemyBase weak = SpawnEnemy(100, bus);
+            weak.TakeDamageFrom(10, false, Vector3.zero, element: Element.Water, elementSource: SourceA);
+            weak.TakeDamageFrom(8, false, Vector3.zero, element: Element.Frost, elementSource: SourceB);
+            damaged.Clear();
+            weak.TakeDamageFrom(30, false, Vector3.zero, elementSource: SourceC);
+            Assert.IsTrue(weak.IsDead);
+            Assert.AreEqual(Element.Frost, damaged[^1].Element, "A Shatter execute is frost");
+        }
+
+        [Test]
         public void Enemy_Shatter_ExecutesAWeakenedEnemy()
         {
             var bus = new GameEventBus();

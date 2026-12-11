@@ -156,7 +156,6 @@ namespace ProjectB.Enemies
         private static readonly Color HealGlowRimColor = new Color(0.30f, 1.00f, 0.42f, 1f);
         private static readonly Color HealGlowTintColor = new Color(0.78f, 1.00f, 0.80f, 1f);
         private const float HEAL_GLOW_DURATION = 0.6f;
-        private const float HIT_FLASH_DURATION = 0.08f;
         private const float HASTE_PULSE_INTERVAL = 0.25f;
         private const float HASTE_BUFF_DURATION = 0.45f;
 
@@ -195,6 +194,8 @@ namespace ProjectB.Enemies
         private float hasteAuraSpeedBonus = 0.2f;
         private float nextHasteAuraPulseTime = 0f;
         private float hitFlashTimer;
+        /// <summary>Game time of the last hit flash; an enemy hit again sooner than hitFlashMinInterval does not re-flash.</summary>
+        private float lastHitFlashTime = float.NegativeInfinity;
         protected bool isMiniBoss;
         protected string activeBossId;
         private int shardRewardMultiplier = 1;
@@ -329,6 +330,10 @@ namespace ProjectB.Enemies
             shardRewardMultiplier = Mathf.Max(1, mult);
         }
         public bool IsHitFlashing => hitFlashTimer > 0f;
+
+        private HitFeelConfig HitFeel => hitFeel ?? HitFeelConfig.Default;
+
+        private float HitFlashDuration => Mathf.Max(0.01f, HitFeel.hitFlashDuration);
         public int CurrentHp => currentHp;
         public int MaxHp => maxHp;
         public float PullResistance => pullResistance;
@@ -457,6 +462,7 @@ namespace ProjectB.Enemies
             hasteAuraSpeedBonus = 0.2f;
             nextHasteAuraPulseTime = 0f;
             hitFlashTimer = 0f;
+            lastHitFlashTime = float.NegativeInfinity;
             healGlowTimer = 0f;
             healGlowRampUp = false;
             isMiniBoss = false;
@@ -619,7 +625,7 @@ namespace ProjectB.Enemies
             hasteAuraSpeedBonus = Mathf.Max(0f, auraSpeedBonus);
             nextHasteAuraPulseTime = Time.time;
 
-            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION) : 0f);
+            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HitFlashDuration) : 0f);
         }
 
         public static Color GetEliteTintColor(EliteArchetype archetype)
@@ -675,7 +681,7 @@ namespace ProjectB.Enemies
                 ? displayName
                 : Loc.Format("ui.hud.miniboss_prefix", rawName);
 
-            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION) : 0f);
+            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HitFlashDuration) : 0f);
             eventBus?.Publish(new BossSpawnedEvent(activeBossId, label, currentHp, maxHp, isMiniBoss: true));
         }
 
@@ -689,19 +695,29 @@ namespace ProjectB.Enemies
         /// <summary>Re-applies the property block with the current hit flash (glow pulse, rim changes).</summary>
         protected void RefreshVisualState()
         {
-            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION) : 0f);
+            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HitFlashDuration) : 0f);
         }
 
         protected void ApplyVisualState(float hitFlashAmount)
         {
             if (enemyRenderers == null || enemyRenderers.Length == 0) return;
 
-            float clampedFlash = Mathf.Clamp01(hitFlashAmount);
-            if (IsBoss || isMiniBoss) clampedFlash *= (hitFeel ?? HitFeelConfig.Default).bossHitFlash;
+            HitFeelConfig feel = HitFeel;
+            float flash = Mathf.Clamp01(hitFlashAmount);
+            if (IsBoss || isMiniBoss) flash *= feel.bossHitFlash;
+            // 21.11: the style decides what the flash lights — the whole model (Full, Soft) or only the silhouette (Rim).
+            float clampedFlash = 0f;
+            float rimFlash = 0f;
+            switch (feel.hitFlashStyle)
+            {
+                case HitFlashStyle.Full: clampedFlash = flash; break;
+                case HitFlashStyle.Soft: clampedFlash = flash * feel.softFlashStrength; break;
+                case HitFlashStyle.Rim: rimFlash = flash; break;
+            }
             float healGlow = GetHealGlowStrength();
             Color statusTint = CurrentStatusTint;
-            if (!isElite && !isMiniBoss && !hasBossRim && !hasCustomRim && clampedFlash <= 0.001f && healGlow <= 0.001f &&
-                statusTint.a <= 0.001f)
+            if (!isElite && !isMiniBoss && !hasBossRim && !hasCustomRim && clampedFlash <= 0.001f && rimFlash <= 0.001f &&
+                healGlow <= 0.001f && statusTint.a <= 0.001f)
             {
                 ClearTint();
                 return;
@@ -747,6 +763,13 @@ namespace ProjectB.Enemies
                 rimColor = Color.Lerp(rimColor, HealGlowRimColor, healGlow);
                 rimPower = Mathf.Lerp(rimPower, 1.1f, healGlow);
                 baseTint = Color.Lerp(baseTint, HealGlowTintColor, healGlow * 0.6f);
+            }
+
+            if (rimFlash > 0.001f)
+            {
+                // The silhouette lights up over whatever rim the enemy has (elite, heal glow), then settles back.
+                rimColor = Color.Lerp(rimColor, feel.rimFlashColor, rimFlash);
+                rimPower = Mathf.Lerp(rimPower, feel.rimFlashPower, rimFlash);
             }
 
             if (lookMaterials != null)
@@ -864,6 +887,21 @@ namespace ProjectB.Enemies
             UpdateAttack();
         }
 
+        /// <summary>
+        /// Starts the hit flash in the configured style (21.11). Off never flashes; an enemy hit again within
+        /// hitFlashMinInterval keeps its current look, so auras and fast multi-hits do not strobe the horde.
+        /// </summary>
+        private void TryHitFlash()
+        {
+            HitFeelConfig feel = HitFeel;
+            if (feel.hitFlashStyle == HitFlashStyle.Off) return;
+            float time = Time.time;
+            if (time - lastHitFlashTime < feel.hitFlashMinInterval) return;
+            lastHitFlashTime = time;
+            hitFlashTimer = HitFlashDuration;
+            ApplyVisualState(1f);
+        }
+
         private void UpdateHitFlash(float deltaTime)
         {
             if (hitFlashTimer <= 0f) return;
@@ -875,7 +913,7 @@ namespace ProjectB.Enemies
             }
             else
             {
-                ApplyVisualState(Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION));
+                ApplyVisualState(Mathf.Clamp01(hitFlashTimer / HitFlashDuration));
             }
         }
 
@@ -894,7 +932,7 @@ namespace ProjectB.Enemies
             healGlowDuration = duration;
             healGlowTimer = duration;
             healGlowRampUp = rampUp;
-            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION) : 0f);
+            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HitFlashDuration) : 0f);
         }
 
         public bool IsHealGlowing => healGlowTimer > 0f;
@@ -929,7 +967,7 @@ namespace ProjectB.Enemies
                     return;
                 }
             }
-            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HIT_FLASH_DURATION) : 0f);
+            ApplyVisualState(hitFlashTimer > 0f ? Mathf.Clamp01(hitFlashTimer / HitFlashDuration) : 0f);
         }
 
         private void UpdateSlowTimer(float deltaTime)
@@ -1209,7 +1247,8 @@ namespace ProjectB.Enemies
         }
 
         private int ApplyIncomingDamage(int amount, bool isCrit, bool hasSourcePosition, Vector3 sourcePosition,
-            bool isAoE, float? knockbackScale = null, bool useSourceForMitigation = true, bool quiet = false)
+            bool isAoE, float? knockbackScale = null, bool useSourceForMitigation = true, bool quiet = false,
+            Element element = Element.None)
         {
             if (!isAlive || amount <= 0) return 0;
 
@@ -1250,6 +1289,7 @@ namespace ProjectB.Enemies
                     currentHp <= 0,
                     isBossTarget ? BodyRadius : 0f);
                 damagedEvent.IsStatusDamage = quiet;
+                damagedEvent.Element = element;
                 eventBus.Publish(damagedEvent);
             }
 
@@ -1268,8 +1308,7 @@ namespace ProjectB.Enemies
             {
                 if (impactScale > 0f) ApplyHitKnockback(sourcePosition, impactScale, impactTier);
                 TrySquash(isCrit);
-                hitFlashTimer = HIT_FLASH_DURATION;
-                ApplyVisualState(1f);
+                TryHitFlash();
             }
 
             // Executed HP is credited to the hit so Damage Breakdown attributes it to the same source.

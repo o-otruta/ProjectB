@@ -301,6 +301,8 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.Reactions: return "Reactions Lv 20";
                 case VisualBenchmarkScene.Barrels: return "Barrels";
                 case VisualBenchmarkScene.Surfaces: return "Puddle shapes and fronts";
+                case VisualBenchmarkScene.HitFlash: return "Hit flash styles";
+                case VisualBenchmarkScene.NumberColours: return "Damage number colour styles";
                 default: return scene.ToString();
             }
         }

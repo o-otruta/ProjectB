@@ -296,7 +296,7 @@ namespace ProjectB.Elements
             enemy.ApplyEnvironmentElement(Element.Lightning, 0f);
             int damage = Mathf.RoundToInt(potency * rc.electrifiedDamageFactor);
             if (damage <= 0 || enemy.IsDead) return;
-            RecordReactionDamage(ReactionId.Electrify, enemy.ApplyEnvironmentDamage(damage));
+            RecordReactionDamage(ReactionId.Electrify, enemy.ApplyEnvironmentDamage(damage, Element.Lightning));
         }
 
         /// <summary>Damage Breakdown for damage over time: Burning, Wildfire-fed burning, Poisoned.</summary>

@@ -2,6 +2,15 @@ using UnityEngine;
 
 namespace ProjectB.Data
 {
+    /// <summary>How an enemy shows that it was hit (21.11).</summary>
+    public enum HitFlashStyle
+    {
+        Full = 0,
+        Soft = 1,
+        Rim = 2,
+        Off = 3
+    }
+
     [CreateAssetMenu(menuName = "ProjectB/Rendering/Hit Feel Config", fileName = "HitFeelConfig")]
     public sealed class HitFeelConfig : ScriptableObject
     {
@@ -30,10 +39,26 @@ namespace ProjectB.Data
         [Range(0f, 0.8f)] public float hitSquash = 0.12f;
         [Range(0f, 0.8f)] public float critSquash = 0.22f;
         [Range(0f, 1f)] public float bossSquashScale = 0.3f;
-        [Tooltip("Hit-flash strength on bosses and mini-bosses (19.6): many sources hit them every frame, a full white flash would hide the model")]
-        [Range(0f, 1f)] public float bossHitFlash = 0.3f;
         [Range(0f, 1f)] public float squashOvershoot = 0.22f;
         [Range(0.1f, 0.9f)] public float squashRecoveryStart = 0.55f;
+
+        [Header("Hit flash (21.11)")]
+        [Tooltip("How an enemy shows a hit: Full — the whole model goes white; Soft — the model is lightened part way " +
+                 "(no bloom); Rim — only the silhouette lights up, the model and its status hue stay readable; Off — no " +
+                 "flash, knockback, squash and numbers carry the hit")]
+        public HitFlashStyle hitFlashStyle = HitFlashStyle.Full;
+        [Min(0.01f)] public float hitFlashDuration = 0.08f;
+        [Tooltip("An enemy hit again sooner than this does not flash again, so auras and fast multi-hits do not strobe " +
+                 "the horde white (0 = every hit flashes)")]
+        [Min(0f)] public float hitFlashMinInterval = 0f;
+        [Tooltip("Soft: how far the model goes towards white at the start of the flash")]
+        [Range(0f, 1f)] public float softFlashStrength = 0.45f;
+        [Tooltip("Rim: silhouette colour at the start of the flash (HDR, alpha = strength)")]
+        [ColorUsage(true, true)] public Color rimFlashColor = new(1.3f, 1.3f, 1.3f, 1f);
+        [Tooltip("Rim: rim power at the start of the flash; lower is a wider band")]
+        [Range(0.5f, 8f)] public float rimFlashPower = 1.4f;
+        [Tooltip("Hit-flash strength on bosses and mini-bosses (19.6): many sources hit them every frame, a full white flash would hide the model")]
+        [Range(0f, 1f)] public float bossHitFlash = 0.3f;
 
         [Header("Debris")]
         public Material debrisMaterial;

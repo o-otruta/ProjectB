@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using ProjectB.Core.Events;
+using ProjectB.Data;
 using ProjectB.Data.Enemies;
 using ProjectB.Enemies;
 
@@ -92,6 +93,64 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(sourceFlash, copy.GetFloat("_HitFlash"), 0.0001f);
             Assert.AreEqual(source.GetColor("_RimColor"), copy.GetColor("_RimColor"));
             Assert.AreEqual(source.GetColor("_BaseColor"), copy.GetColor("_BaseColor"));
+        }
+
+        [Test]
+        public void HitFlashStyles_OffSkips_SoftDims_RimLightsTheRim_AndTheGapLimitsRestarts()
+        {
+            HitFeelConfig feel = HitFeelConfig.Default;
+            HitFlashStyle style = feel.hitFlashStyle;
+            float interval = feel.hitFlashMinInterval;
+            try
+            {
+                EnemyBase enemy = SpawnEnemy("Assets/_Prefabs/Enemies/GoblinShooter.prefab");
+                // The flash fades in the tick, which runs only with a target.
+                var data = Track(ScriptableObject.CreateInstance<EnemyData>());
+                data.hp = 100;
+                Transform hero = Track(new GameObject("Hero")).transform;
+                hero.position = new Vector3(40f, 0f, 0f);
+                enemy.Initialize(data, hero, null, new GameEventBus(), 1f);
+                var look = enemy.GetComponent<EnemyLookMaterials>();
+                TrackCopies(look);
+                Material copy = enemy.transform.Find("Visuals").GetComponent<MeshRenderer>().sharedMaterial;
+                float restFlash = copy.GetFloat("_HitFlash");
+                feel.hitFlashMinInterval = 0f;
+
+                feel.hitFlashStyle = HitFlashStyle.Off;
+                enemy.TakeDamage(1);
+                Assert.IsFalse(enemy.IsHitFlashing, "Off: no flash at all");
+                Assert.AreEqual(restFlash, copy.GetFloat("_HitFlash"), 0.0001f);
+
+                feel.hitFlashStyle = HitFlashStyle.Soft;
+                enemy.TakeDamage(1);
+                Assert.AreEqual(feel.softFlashStrength, copy.GetFloat("_HitFlash"), 0.01f, "Soft: a partial whitening");
+                enemy.Tick(1f);
+                Assert.IsFalse(enemy.IsHitFlashing);
+
+                feel.hitFlashStyle = HitFlashStyle.Rim;
+                enemy.TakeDamage(1);
+                Assert.IsTrue(enemy.IsHitFlashing);
+                Assert.AreEqual(restFlash, copy.GetFloat("_HitFlash"), 0.0001f, "Rim: the body is not whitened");
+                Color rim = copy.GetColor("_RimColor");
+                Assert.AreEqual(feel.rimFlashColor.r, rim.r, 0.01f);
+                Assert.AreEqual(feel.rimFlashPower, copy.GetFloat("_RimPower"), 0.01f);
+                enemy.Tick(1f);
+                Assert.IsFalse(enemy.IsHitFlashing);
+
+                feel.hitFlashStyle = HitFlashStyle.Full;
+                feel.hitFlashMinInterval = 10f;
+                enemy.TakeDamage(1);
+                Assert.IsFalse(enemy.IsHitFlashing, "The gap since the last flash has not passed");
+                feel.hitFlashMinInterval = 0f;
+                enemy.TakeDamage(1);
+                Assert.IsTrue(enemy.IsHitFlashing);
+                Assert.AreEqual(1f, copy.GetFloat("_HitFlash"), 0.01f);
+            }
+            finally
+            {
+                feel.hitFlashStyle = style;
+                feel.hitFlashMinInterval = interval;
+            }
         }
 
         [Test]

@@ -1,6 +1,7 @@
 // Sprint 19.1b: floating damage numbers drawn from a TextMeshPro SDF atlas without TextMeshPro.
 // Vertex colour = face colour and alpha; outline and dilate match the theme "Number" TMP preset
 // (FaceDilate 0.14, OutlineWidth 0.32, ScaleRatioA 0.923 -> 0.065 / 0.148 in SDF units).
+// Sprint 21.11: UV1 carries a per-number outline colour; alpha 0 keeps _OutlineColor.
 Shader "ProjectB/DamageNumberSDF"
 {
     Properties
@@ -57,6 +58,7 @@ Shader "ProjectB/DamageNumberSDF"
                 float3 positionOS : POSITION;
                 half4 color : COLOR;
                 float2 uv : TEXCOORD0;
+                half4 outline : TEXCOORD1;
             };
 
             struct Varyings
@@ -64,6 +66,7 @@ Shader "ProjectB/DamageNumberSDF"
                 float4 positionCS : SV_POSITION;
                 half4 color : COLOR;
                 float2 uv : TEXCOORD0;
+                half4 outline : TEXCOORD1;
             };
 
             Varyings DamageNumberVert(Attributes input)
@@ -72,6 +75,7 @@ Shader "ProjectB/DamageNumberSDF"
                 output.positionCS = TransformObjectToHClip(input.positionOS);
                 output.color = input.color;
                 output.uv = input.uv;
+                output.outline = input.outline;
                 return output;
             }
 
@@ -84,8 +88,9 @@ Shader "ProjectB/DamageNumberSDF"
                 float outer = saturate((d + _OutlineHalfWidth) / aa + 0.5);
                 float inner = saturate((d - _OutlineHalfWidth) / aa + 0.5);
 
-                half3 rgb = lerp(_OutlineColor.rgb, input.color.rgb, inner);
-                half alpha = outer * lerp(_OutlineColor.a, 1.0, inner);
+                half4 outlineColor = lerp(_OutlineColor, input.outline, step(0.5h, input.outline.a));
+                half3 rgb = lerp(outlineColor.rgb, input.color.rgb, inner);
+                half alpha = outer * lerp(outlineColor.a, 1.0, inner);
 
                 // Soft drop shadow under the outline (same glyph, shifted down in the atlas).
                 float shadowSdf = SAMPLE_TEXTURE2D(_MainTex, sampler_MainTex, input.uv - _ShadowOffset.xy).a;

@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Visuals
 {
@@ -9,6 +10,8 @@ namespace ProjectB.Visuals
         public Vector3 Velocity;
         public int Value;
         public Color Color;
+        /// <summary>Sprint 21.11: per-number outline; alpha 0 keeps the material's dark outline.</summary>
+        public Color32 OutlineColor;
         public float BaseScale;
         public float PopPeak;
         public float Age;
@@ -17,6 +20,13 @@ namespace ProjectB.Visuals
         public float AlphaMultiplier;
         public bool IsCrit;
         public bool IsHeroDamage;
+        /// <summary>Sprint 21.11: what the number stands for, so a style change can recolour it (<see cref="DamageNumberDisplayModel.Restyle"/>).</summary>
+        public Element Element;
+        public bool IsBlocked;
+        public bool IsBoss;
+        public bool IsKillingBlow;
+        /// <summary>Scale before the crit style's own boost.</summary>
+        public float StyleFreeScale;
     }
 
     /// <summary>
@@ -183,17 +193,106 @@ namespace ProjectB.Visuals
                 + (damage.IsCrit ? c.critImportanceBonus : 0f)
                 + (damage.IsKillingBlow ? c.killImportanceBonus : 0f));
 
-            Color color = damage.IsBlocked
-                ? c.blockedColor
-                : damage.IsCrit
-                    ? c.critColor
-                    : damage.IsBoss
-                        ? c.bossColor
-                        : damage.IsKillingBlow ? c.killColor : c.normalColor;
+            ResolveColors(in damage, c, out Color color, out Color32 outline);
 
             float scale = Mathf.Lerp(c.minScale, c.maxScale, sizeT) * (damage.IsCrit ? c.critScaleMultiplier : 1f);
 
-            Spawn(basePosition, damage.Total, color, scale, importance, damage.IsCrit, isHero: false, applyHeroZone: true);
+            int index = Spawn(basePosition, damage.Total, color, scale * CritStyleScale(damage.IsCrit, c), importance,
+                damage.IsCrit, isHero: false, applyHeroZone: true, outline);
+            if (index < 0) return;
+            ref DamageNumberEntry e = ref entries[index];
+            e.Element = damage.Element;
+            e.IsBlocked = damage.IsBlocked;
+            e.IsBoss = damage.IsBoss;
+            e.IsKillingBlow = damage.IsKillingBlow;
+            e.StyleFreeScale = scale;
+        }
+
+        private static float CritStyleScale(bool isCrit, DamageNumberConfig c) =>
+            isCrit && c.critStyle == DamageNumberCritStyle.Size ? c.critSizeStyleScale : 1f;
+
+        /// <summary>
+        /// Re-applies the colour and crit style to the numbers already on screen (a style change in the config or the
+        /// DEV menu shows at once; the Visual Benchmark shoots one moment in every style).
+        /// </summary>
+        public void Restyle()
+        {
+            DamageNumberConfig c = Config;
+            for (int i = 0; i < count; i++)
+            {
+                ref DamageNumberEntry e = ref entries[i];
+                if (e.IsHeroDamage) continue;
+                var damage = new AggregatedDamage
+                {
+                    Element = e.Element,
+                    IsBlocked = e.IsBlocked,
+                    IsBoss = e.IsBoss,
+                    IsCrit = e.IsCrit,
+                    IsKillingBlow = e.IsKillingBlow
+                };
+                ResolveColors(in damage, c, out e.Color, out e.OutlineColor);
+                e.BaseScale = e.StyleFreeScale * CritStyleScale(e.IsCrit, c);
+            }
+        }
+
+        /// <summary>Element palette for <see cref="DamageNumberColorStyle.Element"/>; defaults to the shared config.</summary>
+        public ElementConfig ElementPalette { get; set; }
+
+        /// <summary>Element colour tuned for small digits: more saturated, never too dark for the night floor.</summary>
+        public static Color NumberColor(Color element, DamageNumberConfig c)
+        {
+            Color.RGBToHSV(element, out float h, out float s, out float v);
+            Color tuned = Color.HSVToRGB(h, Mathf.Lerp(s, 1f, c.elementSaturation), Mathf.Max(v, c.elementMinBrightness));
+            tuned.a = 1f;
+            return tuned;
+        }
+
+        /// <summary>Face and outline of a number (21.11): element colour, then the crit style on top.</summary>
+        public void ResolveColors(in AggregatedDamage damage, DamageNumberConfig c, out Color face, out Color32 outline)
+        {
+            outline = default;
+            if (damage.IsBlocked)
+            {
+                face = c.blockedColor;
+                return;
+            }
+
+            bool elemental = c.colorStyle == DamageNumberColorStyle.Element && damage.Element != Element.None;
+            Color elementColor = default;
+            if (elemental)
+            {
+                elementColor = (ElementPalette != null ? ElementPalette : ElementConfig.Default).GetElementColor(damage.Element);
+                elementColor.a = 1f;
+            }
+
+            // With element colours a cream killing blow would read as fire: physical stays plain white.
+            bool neutral = c.colorStyle == DamageNumberColorStyle.Neutral;
+            Color plain = elemental
+                ? NumberColor(elementColor, c)
+                : damage.IsBoss ? c.bossColor : damage.IsKillingBlow && neutral ? c.killColor : c.normalColor;
+            if (!damage.IsCrit)
+            {
+                face = plain;
+                return;
+            }
+
+            switch (c.critStyle)
+            {
+                case DamageNumberCritStyle.Size:
+                    face = plain;
+                    break;
+                case DamageNumberCritStyle.LightOutline:
+                    face = plain;
+                    outline = c.critOutlineColor;
+                    break;
+                case DamageNumberCritStyle.WhiteFace:
+                    face = Color.white;
+                    outline = elemental ? elementColor : c.critOutlineColor;
+                    break;
+                default:
+                    face = c.critColor;
+                    break;
+            }
         }
 
         /// <summary>Damage taken by the hero (visible in Full and Compact).</summary>
@@ -201,7 +300,8 @@ namespace ProjectB.Visuals
         {
             if (amount <= 0 || Mode == DamageNumberMode.Off) return;
             DamageNumberConfig c = Config;
-            Spawn(heroPosition, amount, c.heroColor, c.heroDamageScale, 1f, isCrit: false, isHero: true, applyHeroZone: false);
+            int index = Spawn(heroPosition, amount, c.heroColor, c.heroDamageScale, 1f, isCrit: false, isHero: true, applyHeroZone: false);
+            if (index >= 0) entries[index].StyleFreeScale = c.heroDamageScale;
         }
 
         public static float ShareToImportance(float share, DamageNumberConfig c)
@@ -213,7 +313,9 @@ namespace ProjectB.Visuals
             return Mathf.Clamp01((Mathf.Log10(share) - Mathf.Log10(minF)) / (Mathf.Log10(maxF) - Mathf.Log10(minF)));
         }
 
-        private void Spawn(Vector3 basePosition, int value, Color color, float scale, float importance, bool isCrit, bool isHero, bool applyHeroZone)
+        /// <summary>Places a number; returns its slot, or -1 when the screen is full of more important ones.</summary>
+        private int Spawn(Vector3 basePosition, int value, Color color, float scale, float importance, bool isCrit, bool isHero,
+            bool applyHeroZone, Color32 outline = default)
         {
             DamageNumberConfig c = Config;
 
@@ -225,7 +327,7 @@ namespace ProjectB.Visuals
             else
             {
                 index = FindLeastImportant(out float weakest);
-                if (importance <= weakest) return;
+                if (importance <= weakest) return -1;
             }
 
             Vector3 right = CameraRight;
@@ -248,6 +350,7 @@ namespace ProjectB.Visuals
             e.Velocity = right * RandomRange(-c.sideDrift, c.sideDrift) + Vector3.up * (isCrit ? c.critRiseSpeed : c.riseSpeed);
             e.Value = value;
             e.Color = color;
+            e.OutlineColor = outline;
             e.BaseScale = scale;
             e.PopPeak = isCrit ? c.critPopPeakScale : c.popPeakScale;
             e.Age = 0f;
@@ -256,6 +359,12 @@ namespace ProjectB.Visuals
             e.AlphaMultiplier = isHero ? 1f : Mathf.Lerp(c.minAlpha, 1f, importance);
             e.IsCrit = isCrit;
             e.IsHeroDamage = isHero;
+            e.Element = Element.None;
+            e.IsBlocked = false;
+            e.IsBoss = false;
+            e.IsKillingBlow = false;
+            e.StyleFreeScale = scale;
+            return index;
         }
 
         /// <summary>Fresh numbers near <paramref name="position"/> on XZ (excluding the slot being reused).</summary>

@@ -27,6 +27,8 @@ namespace ProjectB.Core.Events
         public float TargetRadius;
         /// <summary>Sprint 21.7: damage over time from Burning / Poisoned — numbers yes, hit sound no.</summary>
         public bool IsStatusDamage;
+        /// <summary>Sprint 21.11: element of the hit (None = physical) — damage numbers take its colour.</summary>
+        public ProjectB.Elements.Element Element;
 
         public EnemyDamagedEvent(Vector3 position, int damage, bool isBossOrMiniBoss, bool isCrit = false, bool isBlocked = false)
         {
@@ -40,6 +42,7 @@ namespace ProjectB.Core.Events
             IsKillingBlow = false;
             TargetRadius = 0f;
             IsStatusDamage = false;
+            Element = ProjectB.Elements.Element.None;
         }
 
         public EnemyDamagedEvent(
@@ -63,6 +66,7 @@ namespace ProjectB.Core.Events
             IsKillingBlow = isKillingBlow;
             TargetRadius = targetRadius;
             IsStatusDamage = false;
+            Element = ProjectB.Elements.Element.None;
         }
     }
 

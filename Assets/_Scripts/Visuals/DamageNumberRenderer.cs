@@ -31,6 +31,8 @@ namespace ProjectB.Visuals
         private readonly Vector3[] vertices = new Vector3[MAX_QUADS * 4];
         private readonly Vector2[] uvs = new Vector2[MAX_QUADS * 4];
         private readonly Color32[] colors = new Color32[MAX_QUADS * 4];
+        // Sprint 21.11: per-number outline colour in UV1 (alpha 0 = the material's dark outline).
+        private readonly Vector4[] outlines = new Vector4[MAX_QUADS * 4];
         private readonly int[] indices = new int[MAX_QUADS * 6];
         private readonly int[] glyphBuffer = new int[MAX_GLYPHS_PER_NUMBER];
 
@@ -198,6 +200,8 @@ namespace ProjectB.Visuals
                 float pen = -width * 0.5f;
                 Color32 col = e.Color;
                 col.a = (byte)Mathf.Clamp(Mathf.RoundToInt(alpha * 255f), 0, 255);
+                Color32 o = e.OutlineColor;
+                var outline = new Vector4(o.r / 255f, o.g / 255f, o.b / 255f, o.a / 255f);
 
                 for (int g = 0; g < glyphCount; g++)
                 {
@@ -223,6 +227,10 @@ namespace ProjectB.Visuals
                     colors[v + 1] = col;
                     colors[v + 2] = col;
                     colors[v + 3] = col;
+                    outlines[v] = outline;
+                    outlines[v + 1] = outline;
+                    outlines[v + 2] = outline;
+                    outlines[v + 3] = outline;
                     quadCount++;
                     pen += q.Advance;
                 }
@@ -243,6 +251,7 @@ namespace ProjectB.Visuals
                 mesh.SetVertices(vertices, 0, vertexCount, flags);
                 mesh.SetUVs(0, uvs, 0, vertexCount, flags);
                 mesh.SetColors(colors, 0, vertexCount, flags);
+                mesh.SetUVs(1, outlines, 0, vertexCount, flags);
                 mesh.SetIndices(indices, 0, quadCount * 6, MeshTopology.Triangles, 0, false);
             }
 

@@ -193,6 +193,35 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void ComboHud_BonusLine_TakesPercentsFromComboConfig()
+        {
+            var config = Track(ScriptableObject.CreateInstance<ComboConfig>());
+            config.milestones = new[]
+            {
+                new ComboMilestoneConfig { killsRequired = 3, rewardBonusPercent = 12f },
+                new ComboMilestoneConfig { killsRequired = 6, rewardBonusPercent = 25f },
+            };
+            var combo = new RunComboTracker(new GameEventBus(), new RunStatistics(), config);
+
+            var hudGo = Track(new GameObject("ComboHud"));
+            var hud = hudGo.AddComponent<ComboHudUI>();
+            hud.Construct(combo);
+            try
+            {
+                var labels = (string[])typeof(ComboHudUI)
+                    .GetField("cachedBonusLabels", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(hud);
+                Assert.AreEqual(3, labels.Length, "one label per milestone tier plus the empty tier 0");
+                Assert.AreEqual(string.Empty, labels[0]);
+                Assert.AreEqual(Loc.Format("ui.hud.combo_bonus", 12), labels[1]);
+                Assert.AreEqual(Loc.Format("ui.hud.combo_bonus", 25), labels[2]);
+            }
+            finally
+            {
+                typeof(ComboHudUI).GetMethod("Unsubscribe", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(hud, null);
+            }
+        }
+
+        [Test]
         public void RunComboTracker_TracksMilestonesScalesXpAndCoins_ExpiresAfter3s_AndAllocatesZeroGc()
         {
             var bus = new GameEventBus();

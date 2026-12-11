@@ -4,20 +4,15 @@ using UnityEngine.UI;
 using TMPro;
 using VContainer;
 using ProjectB.Core;
+using ProjectB.Data;
 
 namespace ProjectB.UI
 {
     public class ComboHudUI : MonoBehaviour
     {
         private static readonly string[] CachedComboLabels = BuildComboLabels(501);
-        private readonly string[] cachedBonusLabels =
-        {
-            string.Empty,
-            "+10% XP & COINS",
-            "+15% XP & COINS",
-            "+20% XP & COINS",
-            "+30% XP & COINS"
-        };
+        // Index = milestone tier; percents come from ComboConfig (via the tracker), text from localization.
+        private string[] cachedBonusLabels = new string[ComboConfig.DefaultMilestoneCount + 1];
 
 
         [SerializeField] private GameObject rootContainer;
@@ -143,10 +138,16 @@ namespace ProjectB.UI
 
         private void RefreshBonusLabels()
         {
-            cachedBonusLabels[1] = Loc.Format("ui.hud.combo_bonus", 10);
-            cachedBonusLabels[2] = Loc.Format("ui.hud.combo_bonus", 15);
-            cachedBonusLabels[3] = Loc.Format("ui.hud.combo_bonus", 20);
-            cachedBonusLabels[4] = Loc.Format("ui.hud.combo_bonus", 30);
+            int tiers = comboTracker != null ? comboTracker.MilestoneTierCount : ComboConfig.DefaultMilestoneCount;
+            if (cachedBonusLabels.Length != tiers + 1) cachedBonusLabels = new string[tiers + 1];
+            cachedBonusLabels[0] = string.Empty;
+            for (int tier = 1; tier <= tiers; tier++)
+            {
+                float percent = comboTracker != null
+                    ? comboTracker.GetBonusPercentForTier(tier)
+                    : ComboConfig.GetDefaultBonusPercentForTier(tier);
+                cachedBonusLabels[tier] = percent > 0f ? Loc.Format("ui.hud.combo_bonus", Mathf.RoundToInt(percent)) : string.Empty;
+            }
         }
 
         private void HandleComboChanged(int combo, int tier, float bonusPercent)

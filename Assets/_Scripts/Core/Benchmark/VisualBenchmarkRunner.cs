@@ -445,6 +445,7 @@ namespace ProjectB.Core.Benchmark
                         if (scope != null && scope.Container.TryResolve(out bossEncounter))
                             bossEncounter.SuppressIntro = settings.SuppressBossIntro;
                         if (scope != null) scope.Container.TryResolve(out lighting);
+                        if (scope != null) scope.Container.TryResolve(out heroStats);
                         yield break;
                     }
                 }
@@ -660,6 +661,16 @@ namespace ProjectB.Core.Benchmark
             if (scene == VisualBenchmarkScene.Surfaces)
             {
                 yield return RunSurfacesScene(pass);
+                yield break;
+            }
+            if (scene == VisualBenchmarkScene.HitFlash)
+            {
+                yield return RunHitFlashScene(pass);
+                yield break;
+            }
+            if (scene == VisualBenchmarkScene.NumberColours)
+            {
+                yield return RunNumberColourScene(pass);
                 yield break;
             }
 

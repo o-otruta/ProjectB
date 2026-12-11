@@ -26,9 +26,11 @@ namespace ProjectB.Core
         public float RewardBonusPercent => GetBonusPercentForTierInstance(CurrentMilestoneTier);
         public float RewardMultiplier => 1f + RewardBonusPercent / 100f;
 
+        /// <summary>Number of combo milestones (tiers 1..N); the HUD bonus line has one label per tier.</summary>
+        public int MilestoneTierCount => comboConfig != null ? comboConfig.MilestoneCount : ComboConfig.DefaultMilestoneCount;
+
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         public int ExpiredSeriesCount { get; private set; }
-        public int MilestoneTierCount => comboConfig != null ? comboConfig.MilestoneCount : ComboConfig.DefaultMilestoneCount;
 #endif
 
         public event Action<int, int, float> OnComboChanged;
@@ -111,6 +113,9 @@ namespace ProjectB.Core
         {
             return comboConfig != null ? comboConfig.GetTierForCombo(combo) : ComboConfig.GetDefaultTierForCombo(combo);
         }
+
+        /// <summary>XP and coin bonus of a milestone tier in percent (0 below the first milestone).</summary>
+        public float GetBonusPercentForTier(int tier) => GetBonusPercentForTierInstance(tier);
 
         private float GetBonusPercentForTierInstance(int tier)
         {

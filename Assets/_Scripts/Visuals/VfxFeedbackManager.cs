@@ -73,14 +73,6 @@ namespace ProjectB.Visuals
             "SHRINE: 5/6",
             "SHRINE: 6/6"
         };
-        private static readonly string[] CachedComboMilestoneLabels =
-        {
-            string.Empty,
-            "COMBO x15! +10%",
-            "COMBO x30! +15%",
-            "COMBO x50! +20%",
-            "COMBO x100! +30%"
-        };
         private static readonly string[] CachedBoomLabels = new string[49];
         private const string CachedShrineStartText = "CHALLENGE! Defeat 6 Elites!";
         private const string CachedShrineCompleteText = "SHRINE CLEARED! +100 Coins";
@@ -382,6 +374,14 @@ namespace ProjectB.Visuals
                 damageAggregator.Tick(deltaTime);
                 damageDisplay.Tick(deltaTime);
             }
+        }
+
+        /// <summary>Sprint 21.11: re-applies the damage-number colour style to the numbers on screen and redraws them.</summary>
+        public void RestyleDamageNumbers()
+        {
+            if (damageDisplay == null) return;
+            damageDisplay.Restyle();
+            DrawDamageNumbers();
         }
 
         private void DrawDamageNumbers()
@@ -728,7 +728,8 @@ namespace ProjectB.Visuals
                     IsBlocked = evt.IsBlocked,
                     IsKillingBlow = evt.IsKillingBlow,
                     TargetRadius = evt.TargetRadius,
-                    Position = evt.Position
+                    Position = evt.Position,
+                    Element = evt.Element
                 };
                 damageAggregator.AddHit(in hit);
             }
@@ -1380,15 +1381,7 @@ namespace ProjectB.Visuals
         {
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             EmitBurst(heroPos + Vector3.up * 1.1f, ComboTextColor, 14, 5.2f, 0.24f);
-
-            if (textPopupPool != null &&
-                evt.MilestoneTier > 0 &&
-                evt.MilestoneTier < CachedComboMilestoneLabels.Length)
-            {
-                var item = AcquireTextPopupItem();
-                item?.ShowText(heroPos, CachedComboMilestoneLabels[evt.MilestoneTier], ComboTextColor, 1.3f, 1.45f, mainCamera, textPopupPool);
-            }
-
+            // 21.11: no world caption — the combo HUD already shows the tier and its bonus.
             audioManager?.PlaySfx(SfxType.ComboMilestone, volumeScale: 0.85f, randomizePitch: false);
         }
 

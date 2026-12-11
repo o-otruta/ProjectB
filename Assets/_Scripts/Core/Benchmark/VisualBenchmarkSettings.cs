@@ -26,7 +26,11 @@ namespace ProjectB.Core.Benchmark
         GroundFxDanger = 7,
         Abilities = 8,
         /// <summary>Sprint 21.18: no enemies; the puddle shape of each spilling ability at Lv 1 and Lv 20, then the four reaction fronts frame by frame. Runs last: it unbinds the bot.</summary>
-        Surfaces = 9
+        Surfaces = 9,
+        /// <summary>Sprint 21.11: one staged fight shot frame by frame per hit-flash style. Runs last: it unbinds the bot.</summary>
+        HitFlash = 10,
+        /// <summary>Sprint 21.11: one ability per element plus swords with frequent crits, shot per damage-number colour style. Runs last: it unbinds the bot.</summary>
+        NumberColours = 11
     }
 
     /// <summary>One capture variant: an orientation (render resolution) and, in landscape, a FOV override.</summary>
@@ -223,6 +227,8 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.GroundFxLv20: return "07_groundfx_lv20_radius_x3";
                 case VisualBenchmarkScene.GroundFxDanger: return "08_groundfx_danger";
                 case VisualBenchmarkScene.Surfaces: return "09_surfaces";
+                case VisualBenchmarkScene.HitFlash: return "10_hit_flash";
+                case VisualBenchmarkScene.NumberColours: return "11_number_colours";
                 default: return scene.ToString();
             }
         }

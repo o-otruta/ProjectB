@@ -3,6 +3,7 @@ using NUnit.Framework;
 using UnityEngine;
 using ProjectB.Core;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 using ProjectB.Meta;
 using ProjectB.UI;
 using ProjectB.Visuals;
@@ -114,6 +115,125 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(sink.Items.Find(d => d.TargetId == 1).IsCrit, "A crit anywhere in the window marks the sum as crit");
             Assert.IsTrue(sink.Items.Find(d => d.TargetId == 2).IsBlocked);
             Assert.IsFalse(sink.Items.Find(d => d.TargetId == 3).IsBlocked);
+        }
+
+        [Test]
+        public void Aggregator_TakesTheElementOfTheLargestHitInTheWindow()
+        {
+            var sink = new CaptureSink();
+            var agg = new DamageNumberAggregator { Sink = sink };
+
+            DamageHit fire = Hit(1, 12); fire.Element = Element.Fire;
+            DamageHit frost = Hit(1, 40); frost.Element = Element.Frost;
+            DamageHit physical = Hit(1, 20);
+            agg.AddHit(fire);
+            agg.AddHit(frost);
+            agg.AddHit(physical);
+            agg.Tick(1f);
+            Assert.AreEqual(Element.Frost, sink.Items[0].Element);
+
+            agg.AddHit(fire);
+            agg.Tick(1f);
+            Assert.AreEqual(Element.Fire, sink.Items[1].Element, "A fresh window forgets the last one");
+        }
+
+        [Test]
+        public void Display_ColourStyles_ElementColoursTheNumber_PhysicalStaysWhite_CritStylesStandOut()
+        {
+            DamageNumberConfig c = NewConfig();
+            var palette = Track(ScriptableObject.CreateInstance<ElementConfig>());
+            var model = new DamageNumberDisplayModel(c) { ElementPalette = palette };
+            AggregatedDamage fireHit = Agg(10); fireHit.Element = Element.Fire;
+            AggregatedDamage fireCrit = Agg(10, crit: true); fireCrit.Element = Element.Fire;
+            AggregatedDamage physicalCrit = Agg(10, crit: true);
+            Color fireFace = DamageNumberDisplayModel.NumberColor(palette.fireColor, c);
+
+            // Neutral + Orange: the look before 21.11.
+            c.colorStyle = DamageNumberColorStyle.Neutral;
+            c.critStyle = DamageNumberCritStyle.Orange;
+            model.ResolveColors(in fireHit, c, out Color face, out Color32 outline);
+            Assert.AreEqual(c.normalColor, face);
+            Assert.AreEqual(0, outline.a, "Alpha 0 keeps the material outline");
+            model.ResolveColors(in fireCrit, c, out face, out _);
+            Assert.AreEqual(c.critColor, face);
+
+            c.colorStyle = DamageNumberColorStyle.Element;
+            c.critStyle = DamageNumberCritStyle.Size;
+            model.ResolveColors(in fireHit, c, out face, out _);
+            Assert.AreEqual(fireFace, face);
+            model.ResolveColors(in fireCrit, c, out face, out outline);
+            Assert.AreEqual(fireFace, face, "Size: a crit keeps the element colour");
+            Assert.AreEqual(0, outline.a);
+            model.ResolveColors(in physicalCrit, c, out face, out _);
+            Assert.AreEqual(c.normalColor, face, "Physical stays white");
+
+            c.critStyle = DamageNumberCritStyle.LightOutline;
+            model.ResolveColors(in fireCrit, c, out face, out outline);
+            Assert.AreEqual(fireFace, face);
+            Assert.AreEqual((Color32)c.critOutlineColor, outline);
+
+            c.critStyle = DamageNumberCritStyle.WhiteFace;
+            model.ResolveColors(in fireCrit, c, out face, out outline);
+            Assert.AreEqual(Color.white, face);
+            Color32 fireOutline = palette.fireColor;
+            Assert.AreEqual(fireOutline.r, outline.r);
+            Assert.AreEqual(255, outline.a);
+
+            AggregatedDamage blocked = fireCrit; blocked.IsBlocked = true;
+            model.ResolveColors(in blocked, c, out face, out _);
+            Assert.AreEqual(c.blockedColor, face, "Blocked keeps its own colour");
+        }
+
+        [Test]
+        public void Display_Restyle_RecoloursNumbersOnScreen_AndPhysicalKillsTurnWhiteWithElementColours()
+        {
+            DamageNumberConfig c = NewConfig();
+            var palette = Track(ScriptableObject.CreateInstance<ElementConfig>());
+            var model = new DamageNumberDisplayModel(c) { Mode = DamageNumberMode.Full, ElementPalette = palette };
+            model.SetSeed(3);
+            c.colorStyle = DamageNumberColorStyle.Neutral;
+            c.critStyle = DamageNumberCritStyle.Orange;
+
+            AggregatedDamage fireCrit = Agg(10, crit: true); fireCrit.Element = Element.Poison;
+            AggregatedDamage physicalKill = Agg(10, kill: true); physicalKill.TargetId = 2;
+            model.OnAggregated(fireCrit);
+            model.OnAggregated(physicalKill);
+            model.AddHeroDamage(Vector3.zero, 5);
+            Assert.AreEqual(c.critColor, model.Get(0).Color);
+            Assert.AreEqual(c.killColor, model.Get(1).Color);
+            float critScale = model.Get(0).BaseScale;
+
+            c.colorStyle = DamageNumberColorStyle.Element;
+            c.critStyle = DamageNumberCritStyle.Size;
+            model.Restyle();
+            Assert.AreEqual(DamageNumberDisplayModel.NumberColor(palette.poisonColor, c), model.Get(0).Color);
+            Assert.AreEqual(critScale * c.critSizeStyleScale, model.Get(0).BaseScale, 1e-4f);
+            Assert.AreEqual(c.normalColor, model.Get(1).Color, "A cream physical kill would read as fire next to element colours");
+            Assert.AreEqual(c.heroColor, model.Get(2).Color, "Hero damage keeps its own colour");
+
+            c.colorStyle = DamageNumberColorStyle.Neutral;
+            c.critStyle = DamageNumberCritStyle.Orange;
+            model.Restyle();
+            Assert.AreEqual(c.critColor, model.Get(0).Color);
+            Assert.AreEqual(critScale, model.Get(0).BaseScale, 1e-4f, "Restyle back restores the original size");
+            Assert.AreEqual(c.killColor, model.Get(1).Color);
+        }
+
+        [Test]
+        public void Display_SizeCritStyle_MakesCritsLarger()
+        {
+            DamageNumberConfig c = NewConfig();
+            c.colorStyle = DamageNumberColorStyle.Element;
+            var model = new DamageNumberDisplayModel(c) { Mode = DamageNumberMode.Full };
+            model.SetSeed(7);
+
+            c.critStyle = DamageNumberCritStyle.LightOutline;
+            model.OnAggregated(Agg(10, crit: true));
+            float plainCrit = model.Get(0).BaseScale;
+            model.Clear();
+            c.critStyle = DamageNumberCritStyle.Size;
+            model.OnAggregated(Agg(10, crit: true));
+            Assert.AreEqual(plainCrit * c.critSizeStyleScale, model.Get(0).BaseScale, 1e-4f);
         }
 
         [Test]

@@ -28,6 +28,8 @@ namespace ProjectB.EditorScripts
         public bool sceneGroundFx;
         public bool sceneAbilities;
         public bool sceneSurfaces;
+        public bool sceneHitFlash;
+        public bool sceneNumberColours;
         public bool landscape = true;
         public bool portrait = true;
         public string landscapeFovs = "50, 44, 40";
@@ -201,6 +203,8 @@ namespace ProjectB.EditorScripts
             if (o.sceneBarrels) settings.Scenes.Add(VisualBenchmarkScene.Barrels);
             // Last: the scene unbinds the bot so the hero stands still.
             if (o.sceneSurfaces) settings.Scenes.Add(VisualBenchmarkScene.Surfaces);
+            if (o.sceneHitFlash) settings.Scenes.Add(VisualBenchmarkScene.HitFlash);
+            if (o.sceneNumberColours) settings.Scenes.Add(VisualBenchmarkScene.NumberColours);
 
             for (int i = 0; i < HordeMixAssets.Length; i++)
             {
@@ -285,6 +289,8 @@ namespace ProjectB.EditorScripts
             options.sceneGroundFx = EditorGUILayout.ToggleLeft("Ground FX Lv 1 / Lv 20 (radius x3)", options.sceneGroundFx);
             options.sceneAbilities = EditorGUILayout.ToggleLeft("Abilities (isolated Lv 1 / 10 / 30, Web quality)", options.sceneAbilities);
             options.sceneSurfaces = EditorGUILayout.ToggleLeft("Puddle shapes Lv 1 / Lv 20 and reaction fronts (no enemies)", options.sceneSurfaces);
+            options.sceneHitFlash = EditorGUILayout.ToggleLeft("Hit flash styles, frame by frame (for GIFs)", options.sceneHitFlash);
+            options.sceneNumberColours = EditorGUILayout.ToggleLeft("Damage number colour styles (one ability per element, frequent crits)", options.sceneNumberColours);
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Variants", EditorStyles.boldLabel);

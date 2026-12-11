@@ -3,6 +3,28 @@ using UnityEngine;
 
 namespace ProjectB.Visuals
 {
+    /// <summary>Sprint 21.11: what colours a number.</summary>
+    public enum DamageNumberColorStyle
+    {
+        /// <summary>White numbers, cream killing blows (until 21.11).</summary>
+        Neutral = 0,
+        /// <summary>The hit's element colours the number; physical hits stay white.</summary>
+        Element = 1
+    }
+
+    /// <summary>Sprint 21.11: how a crit stands out from a regular number (always with "!" and a pop).</summary>
+    public enum DamageNumberCritStyle
+    {
+        /// <summary>Orange face (until 21.11): reads as fire next to element colours.</summary>
+        Orange = 0,
+        /// <summary>Same colour as a regular hit, noticeably larger.</summary>
+        Size = 1,
+        /// <summary>Same colour as a regular hit with a light outline instead of the dark one.</summary>
+        LightOutline = 2,
+        /// <summary>White face with an outline in the hit's element colour.</summary>
+        WhiteFace = 3
+    }
+
     /// <summary>
     /// Sprint 19.1b / 19.3: floating damage numbers — aggregation windows, importance sizing, limits, animation,
     /// colours and the SDF glyph source. Loaded from Resources and injected through <c>GameLifetimeScope</c>.
@@ -134,6 +156,20 @@ namespace ProjectB.Visuals
         public Color heroColor = new Color(1f, 0.28f, 0.28f, 1f);
         [Tooltip("Killing blow on a regular enemy (Compact keeps these).")]
         public Color killColor = new Color(1f, 0.93f, 0.7f, 1f);
+
+        [Header("Element colours and crits (21.11)")]
+        [Tooltip("Neutral: white numbers. Element: the hit's element colour from ElementConfig; physical stays white.")]
+        public DamageNumberColorStyle colorStyle = DamageNumberColorStyle.Neutral;
+        [Tooltip("How a crit stands out. Orange was the crit colour before 21.11 and merges with fire.")]
+        public DamageNumberCritStyle critStyle = DamageNumberCritStyle.Orange;
+        [Tooltip("Share of the way from the ElementConfig colour's saturation to full: the pale ones (frost, lightning) read as white in small digits.")]
+        [Range(0f, 1f)] public float elementSaturation = 0.4f;
+        [Tooltip("Lowest brightness (HSV value) of an element number, so dark ones (water, tar) read on the night floor.")]
+        [Range(0f, 1f)] public float elementMinBrightness = 0.9f;
+        [Tooltip("Crit style Size: extra scale on top of critScaleMultiplier.")]
+        [Min(1f)] public float critSizeStyleScale = 1.25f;
+        [Tooltip("Crit style LightOutline: the crit outline. WhiteFace: the outline of physical crits.")]
+        public Color critOutlineColor = new Color(1f, 0.9f, 0.55f, 1f);
 
         public int MaxActiveClamped => Mathf.Clamp(maxActive, 1, HARD_MAX_ACTIVE);
         public int CompactMaxActiveClamped => Mathf.Clamp(compactMaxActive, 1, MaxActiveClamped);

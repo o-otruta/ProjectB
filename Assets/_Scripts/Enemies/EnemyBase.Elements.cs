@@ -100,7 +100,8 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>Quiet damage of a surface (the jolt of electrified water): like damage over time.</summary>
-        public int ApplyEnvironmentDamage(int amount) => isAlive && amount > 0 ? ApplyStatusDamage(amount) : 0;
+        public int ApplyEnvironmentDamage(int amount, Element element = Element.None) =>
+            isAlive && amount > 0 ? ApplyStatusDamage(amount, element) : 0;
 
         /// <summary>Copy of the surface look-up state (tests).</summary>
         public EnvironmentPoll EnvironmentPollSnapshot => environmentPoll;
@@ -123,7 +124,8 @@ namespace ProjectB.Enemies
             Vector3 position = transform.position;
 
             int dealt = ApplyIncomingDamage(scaled, isCrit, hasSourcePosition: true, sourcePosition: sourcePosition,
-                isAoE: isAoE, knockbackScale: knockbackScale, useSourceForMitigation: useSourceForMitigation);
+                isAoE: isAoE, knockbackScale: knockbackScale, useSourceForMitigation: useSourceForMitigation,
+                element: element);
 
             int reactionDamage = outcome.ReactionShare > 0f ? Mathf.RoundToInt(dealt * outcome.ReactionShare) : 0;
             int executed = 0;
@@ -149,8 +151,9 @@ namespace ProjectB.Enemies
             if (!isAlive || currentHp <= 0) return 0;
             int executed = currentHp;
             currentHp = 0;
+            // Shatter breaks a frozen enemy: the number is frost-coloured.
             eventBus?.Publish(new EnemyDamagedEvent(transform.position, executed, false, true, false,
-                DamageTargetId, maxHp, true, 0f));
+                DamageTargetId, maxHp, true, 0f) { Element = Element.Frost });
             Die();
             return executed;
         }
@@ -164,14 +167,14 @@ namespace ProjectB.Enemies
 
             if (tick.BurnDamage > 0)
             {
-                int dealt = ApplyStatusDamage(tick.BurnDamage);
+                int dealt = ApplyStatusDamage(tick.BurnDamage, Element.Fire);
                 elemental?.RecordStatusDamage(dealt, StatusFlags.Burning, tick.BurnFromWildfire);
                 if (!isAlive) return;
             }
 
             if (tick.PoisonDamage > 0)
             {
-                int dealt = ApplyStatusDamage(tick.PoisonDamage);
+                int dealt = ApplyStatusDamage(tick.PoisonDamage, Element.Poison);
                 elemental?.RecordStatusDamage(dealt, StatusFlags.Poisoned, false);
                 if (!isAlive) return;
             }
@@ -193,10 +196,10 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>Damage over time: no reactions, no knockback, no squash, no hit flash, no hit sound.</summary>
-        private int ApplyStatusDamage(int amount)
+        private int ApplyStatusDamage(int amount, Element element)
         {
             return ApplyIncomingDamage(amount, isCrit: false, hasSourcePosition: false, sourcePosition: default,
-                isAoE: true, knockbackScale: 0f, useSourceForMitigation: false, quiet: true);
+                isAoE: true, knockbackScale: 0f, useSourceForMitigation: false, quiet: true, element: element);
         }
 
         private void OnStatusesChanged()

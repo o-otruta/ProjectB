@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Visuals
 {
@@ -14,6 +15,8 @@ namespace ProjectB.Visuals
         public bool IsKillingBlow;
         public float TargetRadius;
         public Vector3 Position;
+        /// <summary>Sprint 21.11: element of the hit (None = physical).</summary>
+        public Element Element;
     }
 
     /// <summary>A per-target sum emitted when its window closes (or at once on a killing blow).</summary>
@@ -32,6 +35,8 @@ namespace ProjectB.Visuals
         public float TargetRadius;
         /// <summary>Position of the latest hit.</summary>
         public Vector3 Position;
+        /// <summary>Sprint 21.11: element of the largest hit in the window — it colours the number.</summary>
+        public Element Element;
     }
 
     /// <summary>Receives flushed sums. Implemented by the display model; an interface call allocates nothing.</summary>
@@ -60,6 +65,7 @@ namespace ProjectB.Visuals
         {
             public AggregatedDamage Damage;
             public float Remaining;
+            public int LargestHit;
         }
 
         public float NormalWindow { get; set; } = 0.25f;
@@ -113,9 +119,11 @@ namespace ProjectB.Visuals
                     IsBlocked = true,
                     IsKillingBlow = false,
                     TargetRadius = hit.TargetRadius,
-                    Position = hit.Position
+                    Position = hit.Position,
+                    Element = hit.Element
                 };
                 fresh.Remaining = hit.IsBoss ? BossWindow : NormalWindow;
+                fresh.LargestHit = 0;
                 Insert(hit.TargetId, index);
             }
 
@@ -123,6 +131,11 @@ namespace ProjectB.Visuals
             long total = (long)e.Damage.Total + hit.Damage;
             e.Damage.Total = total > int.MaxValue ? int.MaxValue : (int)total;
             e.Damage.HitCount++;
+            if (hit.Damage > e.LargestHit)
+            {
+                e.LargestHit = hit.Damage;
+                e.Damage.Element = hit.Element;
+            }
             e.Damage.IsCrit |= hit.IsCrit;
             e.Damage.IsBlocked &= hit.IsBlocked;
             e.Damage.Position = hit.Position;
