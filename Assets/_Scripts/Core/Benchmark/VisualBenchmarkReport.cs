@@ -189,6 +189,7 @@ namespace ProjectB.Core.Benchmark
             if (settings != null)
             {
                 sb.AppendLine($"- **Seed:** {settings.Seed}, hero `{settings.HeroId}`, meta `{(settings.MetaProfile != null ? settings.MetaProfile.ResolvedProfileId : "Fresh")}`, staged wave W{settings.StagedWave}");
+                sb.AppendLine($"- **Quality level:** {(settings.UseWebQualityLevel ? "Web, as shipped" : "the Editor's own (ability passes on Web)")}");
                 if (settings.CaptureAbilities) sb.AppendLine("- **Abilities:** Web quality, Day, Compact, isolated runs; one window per level.");
                 sb.AppendLine($"- **Windows:** settle {settings.SettleSeconds.ToString("F1", ci)} s (natural {settings.NaturalSettleSeconds.ToString("F1", ci)} s), measure {settings.MeasureSeconds.ToString("F1", ci)} s at a fixed 1/60 s step, frames uncapped");
             }

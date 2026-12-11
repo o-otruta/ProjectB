@@ -222,7 +222,7 @@ namespace ProjectB.Core.Benchmark
             CacheCards();
 
             ApplyResolution(passes[0]);
-            if (passes[0].AbilityId != null && !ApplyAbilityQuality()) yield break;
+            if (!ApplyQualityLevel(passes[0])) yield break;
             bot = BalanceBotRunner.StartBatch(BuildBotConfig(passes.Count), Path.Combine(settings.OutputDirectory, "telemetry"));
             if (bot == null || !bot.IsRunning)
             {
@@ -241,7 +241,7 @@ namespace ProjectB.Core.Benchmark
                 if (p > 0)
                 {
                     if (pass.Resolution != passes[p - 1].Resolution) ApplyResolution(pass);
-                    if (pass.AbilityId != null && !ApplyAbilityQuality()) yield break;
+                    if (!ApplyQualityLevel(pass)) yield break;
                 }
                 Status = $"{pass.Label}: waiting for run #{p + 1}";
 
@@ -312,6 +312,34 @@ namespace ProjectB.Core.Benchmark
             OnFinished?.Invoke(this);
         }
 
+        private int? previousQualityLevel;
+
+        /// <summary>
+        /// Every scene runs on the Web quality level (the shipped one) unless the settings opt out; the isolated
+        /// ability passes always do. The Editor's own level comes back when the benchmark ends.
+        /// </summary>
+        private bool ApplyQualityLevel(VisualBenchmarkPass pass)
+        {
+            if (!settings.UseWebQualityLevel && pass.AbilityId == null) return true;
+            if (previousQualityLevel.HasValue) return true;
+            int web = Array.IndexOf(QualitySettings.names, "Web");
+            if (web < 0)
+            {
+                Abort("The Web quality level is missing.");
+                return false;
+            }
+            previousQualityLevel = QualitySettings.GetQualityLevel();
+            QualitySettings.SetQualityLevel(web, true);
+            return true;
+        }
+
+        private void RestoreQualityLevel()
+        {
+            if (!previousQualityLevel.HasValue) return;
+            QualitySettings.SetQualityLevel(previousQualityLevel.Value, true);
+            previousQualityLevel = null;
+        }
+
         private void Abort(string reason)
         {
             LastError = reason;
@@ -327,7 +355,7 @@ namespace ProjectB.Core.Benchmark
         private void Cleanup()
         {
             IsRunning = false;
-            RestoreAbilityQuality();
+            RestoreQualityLevel();
             if (bossEncounter != null) bossEncounter.SuppressIntro = false;
             bossEncounter = null;
             lighting = null;

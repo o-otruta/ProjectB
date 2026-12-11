@@ -78,6 +78,12 @@ namespace ProjectB.Core.Benchmark
         public float MeasureSeconds = 4f;
         public float NaturalSettleSeconds = 12f;
         public bool CaptureScreenshots = true;
+        /// <summary>
+        /// Shoot every scene on the Web quality level (`Mobile_Renderer`, Forward), the one the game ships with. The
+        /// Editor otherwise runs the PC level (Forward+), where objects drawn outside the SRP Batcher (the hero while it
+        /// flashes, bosses, some ability visuals) get no sun, so its frames differ from the game. Off = the Editor's level.
+        /// </summary>
+        public bool UseWebQualityLevel = true;
         public bool SuppressBossIntro = true;
         /// <summary>Sprint 19.7 (D3): also capture every lighting preset at the first FOV, each into "{pass}_light_{id}".</summary>
         public bool CaptureLightingPresets = true;

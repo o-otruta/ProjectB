@@ -21,28 +21,6 @@ namespace ProjectB.Core.Benchmark
         };
 
         private static readonly int[] AbilityLevels = { 1, 10, 30 };
-        private int? previousAbilityQuality;
-
-        private bool ApplyAbilityQuality()
-        {
-            if (previousAbilityQuality.HasValue) return true;
-            int web = Array.IndexOf(QualitySettings.names, "Web");
-            if (web < 0)
-            {
-                Abort("The Abilities pass requires the Web quality level.");
-                return false;
-            }
-            previousAbilityQuality = QualitySettings.GetQualityLevel();
-            QualitySettings.SetQualityLevel(web, true);
-            return true;
-        }
-
-        private void RestoreAbilityQuality()
-        {
-            if (!previousAbilityQuality.HasValue) return;
-            QualitySettings.SetQualityLevel(previousAbilityQuality.Value, true);
-            previousAbilityQuality = null;
-        }
 
         private IEnumerator RunAbilityPass(VisualBenchmarkPass pass, int completed, int total)
         {

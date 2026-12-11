@@ -38,6 +38,8 @@ namespace ProjectB.EditorScripts
         public float measureSeconds = 4f;
         public float naturalSettleSeconds = 12f;
         public bool captureScreenshots = true;
+        /// <summary>Shoot on the Web quality level (as shipped); off = the Editor's PC level.</summary>
+        public bool webQualityLevel = true;
         public bool suppressBossIntro = true;
         public bool captureLightingPresets = true;
         public bool captureDamageNumberModes = true;
@@ -181,6 +183,7 @@ namespace ProjectB.EditorScripts
                 MeasureSeconds = Mathf.Max(1f, o.measureSeconds),
                 NaturalSettleSeconds = Mathf.Max(2f, o.naturalSettleSeconds),
                 CaptureScreenshots = o.captureScreenshots,
+                UseWebQualityLevel = o.webQualityLevel,
                 SuppressBossIntro = o.suppressBossIntro,
                 CaptureLightingPresets = o.captureLightingPresets,
                 CaptureGroundFx = o.sceneGroundFx,
@@ -304,6 +307,7 @@ namespace ProjectB.EditorScripts
             }
             options.portrait = EditorGUILayout.ToggleLeft("Portrait 1080×1920", options.portrait);
             options.captureScreenshots = EditorGUILayout.ToggleLeft("Save PNG captures", options.captureScreenshots);
+            options.webQualityLevel = EditorGUILayout.ToggleLeft("Web quality level (as shipped)", options.webQualityLevel);
             options.suppressBossIntro = EditorGUILayout.ToggleLeft("Skip boss intro for combat captures", options.suppressBossIntro);
             options.captureLightingPresets = EditorGUILayout.ToggleLeft("Lighting presets: one shot each (D3)", options.captureLightingPresets);
             options.captureDamageNumberModes = EditorGUILayout.ToggleLeft(

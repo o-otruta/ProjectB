@@ -41,7 +41,7 @@
 
 ## Visual Benchmark и BalanceBot
 - **Visual Benchmark:** окно `ProjectB/Debug/Visual Benchmark` или `VisualBenchmarkOptions` + `VisualBenchmarkLauncher.Launch(o)`. Прогон готов, когда появился `<outputRoot>/<label>/report.md`.
-  - Перед запуском поставить уровень качества 2 (Web), после — вернуть 1.
+  - Снимает на уровне качества Web, как в игре, и после прогона возвращает уровень редактора (PC). `webQualityLevel = false` — снимать на уровне редактора; там объекты вне SRP Batcher (герой во время вспышки, боссы) без солнца.
   - Главный кадр для луж — сцена Reactions Lv 20.
   - Draw calls шумят на 20–50 % между прогонами — сравнивать p50.
   - Смотреть сами кадры, не только числа.
