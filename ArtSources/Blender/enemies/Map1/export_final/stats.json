@@ -1,0 +1,880 @@
+{
+  "voxel_m": 0.1,
+  "note": "x = width (right +), y = depth (front -), z = height; Unity: width = x, height = y, depth = z (front +Z)",
+  "meshes": {
+    "GoblinRaider_Idle": {
+      "size_m": [
+        1.7,
+        1.7,
+        1.2
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.2,
+        0.5
+      ],
+      "voxels": 511,
+      "quads": 231,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinRaider_Walk_00": {
+      "size_m": [
+        1.7,
+        1.6,
+        1.2
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.1,
+        0.5
+      ],
+      "voxels": 511,
+      "quads": 225,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinRaider_Walk_01": {
+      "size_m": [
+        1.7,
+        1.7,
+        1.3
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.2,
+        0.5
+      ],
+      "voxels": 515,
+      "quads": 231,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinRaider_Walk_02": {
+      "size_m": [
+        1.7,
+        1.8,
+        1.2
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.3,
+        0.5
+      ],
+      "voxels": 511,
+      "quads": 226,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinRaider_Walk_03": {
+      "size_m": [
+        1.7,
+        1.7,
+        1.3
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.2,
+        0.5
+      ],
+      "voxels": 515,
+      "quads": 231,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinRaider_Attack_00": {
+      "size_m": [
+        1.7,
+        1.3,
+        1.5
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.7
+      ],
+      "voxels": 519,
+      "quads": 233,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinRaider_Attack_01": {
+      "size_m": [
+        1.7,
+        1.8,
+        1.2
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.4,
+        0.4
+      ],
+      "voxels": 519,
+      "quads": 240,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OilSlime_Idle": {
+      "size_m": [
+        1.7,
+        1.4,
+        0.8
+      ],
+      "x_m": [
+        -0.8,
+        0.9
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.7
+      ],
+      "voxels": 813,
+      "quads": 398,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OilSlime_Walk_00": {
+      "size_m": [
+        1.7,
+        1.4,
+        0.7
+      ],
+      "x_m": [
+        -0.8,
+        0.9
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.7
+      ],
+      "voxels": 841,
+      "quads": 342,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OilSlime_Walk_01": {
+      "size_m": [
+        1.2,
+        1.2,
+        1.0
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "voxels": 744,
+      "quads": 328,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OilSlime_Walk_02": {
+      "size_m": [
+        1.2,
+        1.2,
+        0.9
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "voxels": 788,
+      "quads": 311,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OilSlime_Walk_03": {
+      "size_m": [
+        1.2,
+        1.2,
+        0.9
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "voxels": 780,
+      "quads": 363,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShaman_Idle": {
+      "size_m": [
+        1.5,
+        1.0,
+        2.3
+      ],
+      "x_m": [
+        -0.8,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "voxels": 949,
+      "quads": 233,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShaman_Walk_00": {
+      "size_m": [
+        1.5,
+        1.0,
+        2.3
+      ],
+      "x_m": [
+        -0.8,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "voxels": 949,
+      "quads": 243,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShaman_Walk_01": {
+      "size_m": [
+        1.5,
+        1.0,
+        2.4
+      ],
+      "x_m": [
+        -0.8,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "voxels": 1014,
+      "quads": 235,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShaman_Walk_02": {
+      "size_m": [
+        1.5,
+        1.0,
+        2.3
+      ],
+      "x_m": [
+        -0.8,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "voxels": 952,
+      "quads": 236,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShaman_Walk_03": {
+      "size_m": [
+        1.5,
+        1.0,
+        2.4
+      ],
+      "x_m": [
+        -0.8,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "voxels": 1014,
+      "quads": 235,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShaman_Cast_00": {
+      "size_m": [
+        1.5,
+        1.0,
+        2.7
+      ],
+      "x_m": [
+        -0.8,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "voxels": 961,
+      "quads": 218,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShaman_Cast_01": {
+      "size_m": [
+        1.5,
+        1.9,
+        1.8
+      ],
+      "x_m": [
+        -0.8,
+        0.7
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.4
+      ],
+      "voxels": 956,
+      "quads": 263,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShooter_Idle": {
+      "size_m": [
+        1.6,
+        1.1,
+        1.7
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "voxels": 841,
+      "quads": 289,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShooter_Walk_00": {
+      "size_m": [
+        1.6,
+        1.0,
+        1.7
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.4,
+        0.6
+      ],
+      "voxels": 841,
+      "quads": 279,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShooter_Walk_01": {
+      "size_m": [
+        1.6,
+        1.1,
+        1.8
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "voxels": 845,
+      "quads": 289,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShooter_Walk_02": {
+      "size_m": [
+        1.6,
+        1.2,
+        1.7
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "voxels": 841,
+      "quads": 278,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShooter_Walk_03": {
+      "size_m": [
+        1.6,
+        1.1,
+        1.8
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "voxels": 845,
+      "quads": 289,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShooter_Throw_00": {
+      "size_m": [
+        1.6,
+        1.0,
+        1.7
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.4,
+        0.6
+      ],
+      "voxels": 848,
+      "quads": 306,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "GoblinShooter_Throw_01": {
+      "size_m": [
+        1.6,
+        1.5,
+        1.7
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.0,
+        0.5
+      ],
+      "voxels": 823,
+      "quads": 285,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Idle": {
+      "size_m": [
+        1.6,
+        2.0,
+        1.8
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.5
+      ],
+      "voxels": 1395,
+      "quads": 305,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Walk_00": {
+      "size_m": [
+        1.6,
+        2.0,
+        1.8
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.5
+      ],
+      "voxels": 1395,
+      "quads": 316,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Walk_01": {
+      "size_m": [
+        1.6,
+        2.0,
+        1.9
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.5
+      ],
+      "voxels": 1401,
+      "quads": 305,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Walk_02": {
+      "size_m": [
+        1.6,
+        2.0,
+        1.8
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.5
+      ],
+      "voxels": 1395,
+      "quads": 316,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Walk_03": {
+      "size_m": [
+        1.6,
+        2.0,
+        1.9
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.5
+      ],
+      "voxels": 1401,
+      "quads": 305,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Charge": {
+      "size_m": [
+        1.6,
+        2.2,
+        1.5
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.7,
+        0.5
+      ],
+      "voxels": 1261,
+      "quads": 316,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Attack_00": {
+      "size_m": [
+        1.6,
+        1.9,
+        1.9
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.4,
+        0.5
+      ],
+      "voxels": 1347,
+      "quads": 308,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "OrcCharger_Attack_01": {
+      "size_m": [
+        1.6,
+        2.2,
+        1.7
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.7,
+        0.5
+      ],
+      "voxels": 1383,
+      "quads": 319,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "ShieldOrc_Idle": {
+      "size_m": [
+        1.6,
+        1.2,
+        1.9
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.4
+      ],
+      "voxels": 1261,
+      "quads": 394,
+      "submeshes": [
+        0
+      ]
+    },
+    "ShieldOrc_Walk_00": {
+      "size_m": [
+        1.6,
+        1.2,
+        1.9
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.4
+      ],
+      "voxels": 1261,
+      "quads": 394,
+      "submeshes": [
+        0
+      ]
+    },
+    "ShieldOrc_Walk_01": {
+      "size_m": [
+        1.6,
+        1.2,
+        2.0
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.4
+      ],
+      "voxels": 1270,
+      "quads": 394,
+      "submeshes": [
+        0
+      ]
+    },
+    "ShieldOrc_Walk_02": {
+      "size_m": [
+        1.6,
+        1.2,
+        1.9
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.4
+      ],
+      "voxels": 1261,
+      "quads": 388,
+      "submeshes": [
+        0
+      ]
+    },
+    "ShieldOrc_Walk_03": {
+      "size_m": [
+        1.6,
+        1.2,
+        2.0
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.4
+      ],
+      "voxels": 1270,
+      "quads": 394,
+      "submeshes": [
+        0
+      ]
+    },
+    "ShieldOrc_Attack_00": {
+      "size_m": [
+        1.6,
+        1.4,
+        2.3
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.6
+      ],
+      "voxels": 1271,
+      "quads": 405,
+      "submeshes": [
+        0
+      ]
+    },
+    "ShieldOrc_Attack_01": {
+      "size_m": [
+        1.6,
+        1.7,
+        2.0
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.3,
+        0.4
+      ],
+      "voxels": 1280,
+      "quads": 386,
+      "submeshes": [
+        0
+      ]
+    },
+    "Stone_Stone": {
+      "size_m": [
+        0.3,
+        0.3,
+        0.3
+      ],
+      "x_m": [
+        -0.1,
+        0.2
+      ],
+      "y_front_back_m": [
+        -0.1,
+        0.2
+      ],
+      "voxels": 27,
+      "quads": 28,
+      "submeshes": [
+        0
+      ]
+    }
+  }
+}

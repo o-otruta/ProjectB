@@ -34,8 +34,8 @@ _PAL = [
     ("st_d", "#4a5262"), ("st", "#7d889a"), ("st_l", "#b4c0d0"), ("st_h", "#e6eef8"),
     # bone / tusks
     ("bo_d", "#968a6c"), ("bo", "#cbbf9e"), ("bo_h", "#ece4cc"),
-    # stones (thrown rocks)
-    ("rk_d", "#4c525c"), ("rk", "#7a808a"), ("rk_l", "#a9aeb6"),
+    # stones (thrown rocks): grey-brown, so they read as stone, not steel
+    ("rk_d", "#554e46"), ("rk", "#847a6e"), ("rk_l", "#b0a798"),
     # orc skin (grey-green, darker and cooler than the goblins)
     ("os_d", "#2c3b31"), ("os", "#4a6150"), ("os_l", "#6d8a6c"), ("os_h", "#94ad8c"),
     # dark iron (orc armour)
@@ -52,7 +52,9 @@ _PAL = [
     # tar (variant B) and its glowing bubbles
     ("ta_d", "#140e0b"), ("ta", "#251b15"), ("ta_l", "#3c2e24"), ("bub", "#ffd462"),
     # eyes, mouths, glows
-    ("eye", "#ffe27a"), ("eye_w", "#f2f0e2"), ("pupil", "#15121a"), ("orb", "#b9a2ff"),
+    ("eye", "#ffe27a"), ("eye_w", "#f2f0e2"), ("pupil", "#15121a"),
+    # shaman orb: used by nothing else, near white, on palette_glow - tinted to the puddle element in game
+    ("orb", "#ece8ff"),
 ]
 assert len(_PAL) <= 64, len(_PAL)
 MAP1 = [hx for _n, hx in _PAL]
