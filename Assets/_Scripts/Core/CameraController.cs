@@ -117,7 +117,7 @@ namespace ProjectB.Core
             HitFeelConfig hitFeel = null,
             HitFeelOptions hitFeelOptions = null,
             BossEncounterConfig bossEncounter = null,
-            RunStatistics runStatistics = null,
+            RunClock runClock = null,
             ProjectB.Core.Events.GameEventBus eventBus = null,
             RunLaunchContext launchContext = null,
             AttractModeConfig attractConfig = null)
@@ -131,7 +131,7 @@ namespace ProjectB.Core
             this.launchContext = launchContext;
             this.attractConfig = attractConfig;
             encounterConfig = bossEncounter;
-            if (runStatistics != null) BindRunProgress(runStatistics, eventBus);
+            if (runClock != null) BindRunProgress(runClock, eventBus);
             BindServices(layoutModeService, cameraConfig);
         }
 

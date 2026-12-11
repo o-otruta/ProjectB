@@ -21,12 +21,14 @@ namespace ProjectB.Enemies
 
         private readonly WaveManager waveManager;
         private readonly DensityCurveConfig densityConfig;
-        private readonly RunStatistics runStatistics;
         private readonly GameManager gameManager;
         private readonly GameEventBus eventBus;
         private readonly RunLaunchContext launchContext;
         private readonly AttractModeConfig attractConfig;
         private readonly RunStartGate startGate;
+        private readonly RunClock runClock;
+        // A standalone director (bare WaveManager without a game scope, tests) has no GameManager to run the clock.
+        private readonly bool ownsRunClock;
 
         private readonly Vector3[] formationPointsBuffer = new Vector3[300];
         private readonly List<EnemyWaveEntry> eligibleEntriesBuffer = new List<EnemyWaveEntry>(32);
@@ -38,8 +40,6 @@ namespace ProjectB.Enemies
         private readonly Action<WaveCompletedEvent> cachedOnWaveCompleted;
 
         private bool isInitialized;
-        private float directorPlayTime;
-        private float jumpedTimeFloorSeconds;
         private float spawnAccumulator;
         private float nextFormationTimer = 18f;
 
@@ -72,11 +72,17 @@ namespace ProjectB.Enemies
             GameEventBus eventBus = null,
             RunLaunchContext launchContext = null,
             AttractModeConfig attractConfig = null,
-            RunStartGate startGate = null)
+            RunStartGate startGate = null,
+            RunClock runClock = null)
         {
+            this.runClock = runClock ?? runStatistics?.Clock;
+            if (this.runClock == null)
+            {
+                this.runClock = new RunClock();
+                ownsRunClock = true;
+            }
             this.waveManager = waveManager;
             this.densityConfig = densityConfig;
-            this.runStatistics = runStatistics;
             this.gameManager = gameManager;
             this.eventBus = eventBus;
             this.launchContext = launchContext;
@@ -167,11 +173,12 @@ namespace ProjectB.Enemies
                 RefreshWaveContext(wave);
             }
 
-            directorPlayTime += dt;
-            float runPlaySeconds = runStatistics != null ? runStatistics.PlayTime : directorPlayTime;
-            float effectiveMinutes = Mathf.Max(runPlaySeconds, jumpedTimeFloorSeconds) / 60f;
+            if (ownsRunClock)
+            {
+                runClock.Tick(dt, GameState.Playing);
+            }
 
-            float targetAlive = EvaluateTargetAliveForState(effectiveMinutes, wave);
+            float targetAlive = EvaluateTargetAliveForState(runClock.Minutes, wave);
             CurrentTargetAlive = targetAlive;
 
             float k = densityConfig != null ? densityConfig.spawnRateGainK : 1.0f;
@@ -230,8 +237,14 @@ namespace ProjectB.Enemies
 
         public void OnJumpToWave(int targetWave)
         {
+            // The density after a wave jump follows the wave's start time: the jump moves the run clock there
+            // (never backwards), as the old density floor did.
             float estWaveSec = densityConfig != null ? densityConfig.EvaluateWavePhaseDuration(targetWave, false) : 18f;
-            jumpedTimeFloorSeconds = Mathf.Max(0f, (targetWave - 1) * estWaveSec);
+            float waveStartSeconds = Mathf.Max(0f, (targetWave - 1) * estWaveSec);
+            if (waveStartSeconds > runClock.Seconds)
+            {
+                runClock.JumpTo(waveStartSeconds);
+            }
             spawnAccumulator = 0f;
             pendingPackEntry = null;
             pendingPackSize = 0;

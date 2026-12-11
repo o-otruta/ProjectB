@@ -129,7 +129,12 @@ namespace ProjectB.Core
     {
         public int CoinsEarned { get; private set; }
         public int EnemiesKilled { get; private set; }
-        public float PlayTime { get; private set; }
+
+        /// <summary>The run's combat seconds, read from <see cref="RunClock"/> (plan 22.1a).</summary>
+        public float PlayTime => Clock.Seconds;
+
+        /// <summary>The run clock this run's time is read from.</summary>
+        public RunClock Clock { get; }
         public int BestCombo { get; private set; }
         public int BossShardsEarned { get; private set; }
         public int ShrinesCleared { get; private set; }
@@ -164,7 +169,14 @@ namespace ProjectB.Core
         }
         public long TotalDamageDealt => DamageTracker.TotalDamage;
 
-        public RunStatistics()
+        [VContainer.Inject]
+        public RunStatistics(RunClock clock)
+        {
+            Clock = clock ?? new RunClock();
+        }
+
+        /// <summary>Statistics with their own clock (tests and systems without a game scope).</summary>
+        public RunStatistics() : this(null)
         {
         }
 
@@ -176,11 +188,6 @@ namespace ProjectB.Core
         public void AddKill()
         {
             EnemiesKilled++;
-        }
-
-        public void UpdatePlayTime(float deltaTime)
-        {
-            PlayTime += deltaTime;
         }
 
         public void RecordDamage(string sourceId, int amount)
@@ -210,7 +217,7 @@ namespace ProjectB.Core
         {
             CoinsEarned = 0;
             EnemiesKilled = 0;
-            PlayTime = 0f;
+            Clock.Reset();
             BestCombo = 0;
             BossShardsEarned = 0;
             ShrinesCleared = 0;

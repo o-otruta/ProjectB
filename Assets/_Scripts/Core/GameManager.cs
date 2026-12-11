@@ -58,7 +58,7 @@ namespace ProjectB.Core
         private System.Action cachedPresentGameOver;
         private int presentedWave;
         private float gameplaySpeed = 1f;
-        private RunStartGate startGate;
+        private RunClock runClock;
 
         public void Construct(
             HeroHealth heroHealth, 
@@ -71,8 +71,11 @@ namespace ProjectB.Core
             AdManager adManager = null,
             RunComboTracker comboTracker = null,
             AudioManager audioManager = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            RunClock runClock = null)
         {
+            // Without a game scope (tests) the clock comes with the statistics, or stands alone.
+            this.runClock = runClock ?? runStatistics?.Clock ?? new RunClock();
             this.heroHealth = heroHealth;
             this.waveManager = waveManager;
             this.saveManager = saveManager;
@@ -101,9 +104,9 @@ namespace ProjectB.Core
             resolver.TryResolve(out RunComboTracker resolvedCombo);
             resolver.TryResolve(out AudioManager resolvedAudio);
             resolver.TryResolve(out RunLaunchContext resolvedLaunch);
-            resolver.TryResolve(out startGate);
+            resolver.TryResolve(out RunClock resolvedClock);
             Construct(resolvedHero, resolvedWave, resolvedSave, resolvedStats, resolvedAch, resolvedBus,
-                resolvedJoystick, resolvedAds, resolvedCombo, resolvedAudio, resolvedLaunch);
+                resolvedJoystick, resolvedAds, resolvedCombo, resolvedAudio, resolvedLaunch, resolvedClock);
         }
 
         private GameState currentState;
@@ -176,10 +179,10 @@ namespace ProjectB.Core
 
         private void Update()
         {
-            // The first run's clock starts with the player's first step (RunStartGate, 21.16).
-            if (currentState == GameState.Playing && (startGate == null || !startGate.IsHolding))
+            // The run clock (22.1a) runs in Playing after the first step of the first run (RunStartGate, 21.16);
+            // the combo window runs with it.
+            if (runClock != null && runClock.Tick(Time.deltaTime, currentState))
             {
-                runStatistics?.UpdatePlayTime(Time.deltaTime);
                 comboTracker?.Tick(Time.deltaTime);
             }
         }

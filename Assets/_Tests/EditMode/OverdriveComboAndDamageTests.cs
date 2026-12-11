@@ -323,7 +323,7 @@ namespace ProjectB.Tests.EditMode
         public void RunDamageTracker_ZeroGc_AndGameOverBreakdownAndSceneWiring_PassValidation()
         {
             var runStats = new RunStatistics();
-            runStats.UpdatePlayTime(60f);
+            runStats.Clock.Tick(60f, GameState.Playing);
 
             // Warmup sources
             runStats.RecordDamage(DamageSourceIds.Weapon, 100);

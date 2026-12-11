@@ -275,7 +275,7 @@ namespace ProjectB.Tests.EditMode
                 runStats.AddCoin(50);
                 runStats.AddBossShards(2);
                 for (int i = 0; i < 10; i++) runStats.AddKill();
-                runStats.UpdatePlayTime(30f);
+                runStats.Clock.Tick(30f, GameState.Playing);
 
                 // Android often fires OnApplicationFocus(false) followed immediately by OnApplicationPause(true)
                 InvokeLifecycle(gm, "OnApplicationFocus", false);
@@ -295,7 +295,7 @@ namespace ProjectB.Tests.EditMode
                 runStats.AddCoin(35);
                 runStats.AddBossShards(1);
                 for (int i = 0; i < 5; i++) runStats.AddKill();
-                runStats.UpdatePlayTime(25f);
+                runStats.Clock.Tick(25f, GameState.Playing);
 
                 gm.CheckpointRunProgress();
 
@@ -311,7 +311,7 @@ namespace ProjectB.Tests.EditMode
                 SetPrivateField(waveMgr, "currentWave", 9);
                 runStats.AddCoin(15);
                 for (int i = 0; i < 3; i++) runStats.AddKill();
-                runStats.UpdatePlayTime(10f);
+                runStats.Clock.Tick(10f, GameState.Playing);
 
                 heroHealth.TakeDamage(999);
 
@@ -345,7 +345,7 @@ namespace ProjectB.Tests.EditMode
                 runStats.AddCoin(120);
                 runStats.AddBossShards(4);
                 for (int i = 0; i < 22; i++) runStats.AddKill();
-                runStats.UpdatePlayTime(90f);
+                runStats.Clock.Tick(90f, GameState.Playing);
 
                 InvokeLifecycle(gm, "OnApplicationFocus", false);
                 Assert.IsTrue(saveManager.Data.runInProgress);

@@ -37,6 +37,7 @@ namespace ProjectB.UI
         private WaveEventManager waveEventManager;
         private CardCatalog cardCatalog;
         private ProjectB.Visuals.LightingPresetService lighting;
+        private RunClock runClock;
 
         [Inject]
         public void Construct(
@@ -55,7 +56,8 @@ namespace ProjectB.UI
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             WaveEventManager waveEventManager = null,
             CardCatalog cardCatalog = null,
-            ProjectB.Visuals.LightingPresetService lighting = null)
+            ProjectB.Visuals.LightingPresetService lighting = null,
+            RunClock runClock = null)
         {
             this.waveManager = waveManager;
             this.heroHealth = heroHealth;
@@ -73,6 +75,7 @@ namespace ProjectB.UI
             this.waveEventManager = waveEventManager;
             this.cardCatalog = cardCatalog;
             this.lighting = lighting;
+            this.runClock = runClock;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             context = null;
             granter = null;
@@ -111,6 +114,7 @@ namespace ProjectB.UI
             Magnets = vacuumMagnetSpawner,
             Events = waveEventManager,
             Lighting = lighting,
+            Clock = runClock,
             Granter = Granter,
             Graphics = graphicsToggles,
             Host = this,

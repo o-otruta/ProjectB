@@ -898,7 +898,7 @@ namespace ProjectB.Tests.EditMode
 
             var stats = new RunStatistics();
             for (int i = 0; i < 1234; i++) stats.AddKill();
-            stats.UpdatePlayTime(125f);
+            stats.Clock.Tick(125f, GameState.Playing);
             stats.UpdateBestCombo(18);
             SetPrivate(ui, "runStatistics", stats);
 

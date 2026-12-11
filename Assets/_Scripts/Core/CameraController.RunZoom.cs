@@ -10,7 +10,7 @@ namespace ProjectB.Core
     /// </summary>
     public partial class CameraController
     {
-        private RunStatistics runStatistics;
+        private RunClock runClock;
         private GameEventBus runZoomBus;
         private Action<WaveCompletedEvent> cachedWaveHandler;
         private int runZoomWave = 1;
@@ -27,10 +27,14 @@ namespace ProjectB.Core
         /// <summary>Zoom the spawn ring and leash are sized for (&gt;= <see cref="RunZoomScale"/>).</summary>
         public float SpawnRingZoom => spawnRingZoom;
 
-        /// <summary>Binds the run clock and wave counter; without them (menus, tests) the camera keeps the full framing.</summary>
-        public void BindRunProgress(RunStatistics statistics, GameEventBus bus = null)
+        /// <summary>
+        /// Binds the run clock (22.1a) and wave counter; without them (menus, tests) the camera keeps the full framing.
+        /// The wave counter still gives the full framing from <see cref="CameraConfig.runZoomFullWave"/> (W10 at 2:48,
+        /// before the clock's 3:40); it goes with the waves (22.1d / 22.1h).
+        /// </summary>
+        public void BindRunProgress(RunClock clock, GameEventBus bus = null)
         {
-            runStatistics = statistics;
+            runClock = clock;
             if (runZoomBus != bus)
             {
                 if (runZoomBus != null && cachedWaveHandler != null) runZoomBus.Unsubscribe(cachedWaveHandler);
@@ -59,14 +63,14 @@ namespace ProjectB.Core
             {
                 return attractConfig != null ? Mathf.Clamp(attractConfig.cameraDistanceMultiplier, 0.7f, 1.8f) : 1.15f;
             }
-            if (runStatistics == null || framedBoss != null) return 1f;
+            if (runClock == null || framedBoss != null) return 1f;
             return ResolveConfig().EvaluateRunZoom(CachedAspect >= 1f, playTime, runZoomWave);
         }
 
         /// <param name="deltaTime">Scaled time: the zoom holds still on LevelUp and pause.</param>
         internal void UpdateRunZoom(float deltaTime)
         {
-            float playTime = runStatistics != null ? runStatistics.PlayTime : 0f;
+            float playTime = runClock != null ? runClock.Seconds : 0f;
             float target = RunZoomTarget(playTime);
             float maxScale = IsAttractMode ? 1.8f : 1f;
             if (!hasRunZoomSample || playTime + 1f < lastRunZoomTime)

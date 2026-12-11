@@ -18,7 +18,7 @@ namespace ProjectB.UI
         [SerializeField] private bool showRunTimer = true;
         [Tooltip("Sprint 13 HUD revision: big centred run timer; waveText then shows only \"WAVE 12\".")]
         [SerializeField] private TextMeshProUGUI timerText;
-        private RunStatistics runStatistics;
+        private RunClock runClock;
         private readonly char[] labelBuffer = new char[48];
         private int lastDisplayedSeconds = int.MinValue;
 
@@ -61,11 +61,11 @@ namespace ProjectB.UI
         }
 
         [Inject]
-        public void Construct(WaveManager waveManager, GameEventBus eventBus, RunStatistics runStatistics = null)
+        public void Construct(WaveManager waveManager, GameEventBus eventBus, RunClock runClock = null)
         {
             this.waveManager = waveManager;
             this.eventBus = eventBus;
-            this.runStatistics = runStatistics;
+            this.runClock = runClock;
             if (isActiveAndEnabled)
             {
                 Subscribe();
@@ -138,8 +138,8 @@ namespace ProjectB.UI
 
         private void Update()
         {
-            if (!showRunTimer || runStatistics == null || waveText == null) return;
-            int seconds = Mathf.FloorToInt(runStatistics.PlayTime);
+            if (!showRunTimer || runClock == null || waveText == null) return;
+            int seconds = Mathf.FloorToInt(runClock.Seconds);
             if (seconds == lastDisplayedSeconds) return;
             if (timerText != null) WriteTimer(seconds);
             else WriteLabel(lastDisplayedWave, seconds);
@@ -164,11 +164,11 @@ namespace ProjectB.UI
                     len = UiFormat.WriteInt(labelBuffer, len, Mathf.Max(0, wave));
                     waveText.SetCharArray(labelBuffer, 0, len);
                     if (Application.isPlaying && wave > 1) UiTween.Punch(waveText.transform, 0.2f, 0.3f);
-                    if (runStatistics != null) WriteTimer(Mathf.FloorToInt(runStatistics.PlayTime));
+                    if (runClock != null) WriteTimer(Mathf.FloorToInt(runClock.Seconds));
                 }
-                else if (showRunTimer && runStatistics != null)
+                else if (showRunTimer && runClock != null)
                 {
-                    WriteLabel(wave, Mathf.FloorToInt(runStatistics.PlayTime));
+                    WriteLabel(wave, Mathf.FloorToInt(runClock.Seconds));
                 }
                 else
                 {

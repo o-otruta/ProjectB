@@ -64,6 +64,8 @@ namespace ProjectB.Core
             builder.RegisterInstance(attractModeConfig != null ? attractModeConfig : AttractModeConfig.CreateRuntimeDefault());
 
             // Register Core Systems
+            // The run's combat seconds (22.1a): GameManager ticks it, PlayTime, density, zoom and HUD read it.
+            builder.Register<RunClock>(Lifetime.Scoped);
             builder.Register<RunStatistics>(Lifetime.Scoped);
             builder.Register<RunComboTracker>(Lifetime.Scoped);
             builder.Register<GameEventBus>(Lifetime.Scoped);

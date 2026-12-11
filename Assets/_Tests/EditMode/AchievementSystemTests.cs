@@ -349,7 +349,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(Completed("reach_wave_20"));
                 Assert.IsFalse(Completed("fate_w25"), "A rerolled run cannot complete Trust in Fate");
 
-                stats.UpdatePlayTime(31f * 60f);
+                stats.Clock.Tick(31f * 60f, GameState.Playing);
                 bus.Publish(new GameOverEvent(25, 10));
                 Assert.IsTrue(Completed("marathon_30"));
             }

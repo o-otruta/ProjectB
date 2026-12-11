@@ -319,7 +319,7 @@ namespace ProjectB.Tests.EditMode
 
             runStats.AddCoin(125);
             for (int i = 0; i < 14; i++) runStats.AddKill();
-            runStats.UpdatePlayTime(95f);
+            runStats.Clock.Tick(95f, GameState.Playing);
 
             var pauseRoot = Track(new GameObject("PauseMenuRoot", typeof(RectTransform)));
             var pausePanel = Track(new GameObject("PausePanel", typeof(RectTransform)));

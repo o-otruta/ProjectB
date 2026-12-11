@@ -135,8 +135,8 @@ namespace ProjectB.Tests.EditMode
         [TestCase(16f / 9f)]
         public void RunZoom_SpawnsStayOffScreenAndTheDollyNeverJumps(float aspect)
         {
-            var stats = new RunStatistics();
-            controller.BindRunProgress(stats);
+            var clock = new RunClock();
+            controller.BindRunProgress(clock);
             Place(aspect);
             var step = RunZoomStep();
             step(1f / 60f);
@@ -147,7 +147,7 @@ namespace ProjectB.Tests.EditMode
             float previous = controller.RunZoomScale;
             for (float t = 0f; t < full + 10f; t += dt)
             {
-                stats.UpdatePlayTime(dt);
+                clock.Tick(dt, GameState.Playing);
                 step(dt);
                 float zoom = controller.RunZoomScale;
                 Assert.That(Mathf.Abs(zoom - previous), Is.LessThan(0.01f), $"smooth at {t:0}s");
@@ -162,12 +162,12 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void RunZoom_HoldsOnPause_AndSnapsBackOnANewRun()
         {
-            var stats = new RunStatistics();
-            controller.BindRunProgress(stats);
+            var clock = new RunClock();
+            controller.BindRunProgress(clock);
             Place(16f / 9f);
             var step = RunZoomStep();
             step(1f / 60f);
-            stats.UpdatePlayTime(config.runZoomHold + config.runZoomRampDuration * 0.5f);
+            clock.Tick(config.runZoomHold + config.runZoomRampDuration * 0.5f, GameState.Playing);
             for (int i = 0; i < 600; i++) step(1f / 60f);
             float mid = controller.RunZoomScale;
             Assert.That(mid, Is.InRange(config.landscapeRunZoomStart + 0.02f, 0.99f));
@@ -175,7 +175,7 @@ namespace ProjectB.Tests.EditMode
             for (int i = 0; i < 120; i++) step(0f); // LevelUp: scaled time stops
             Assert.That(controller.RunZoomScale, Is.EqualTo(mid));
 
-            stats.Reset();
+            clock.Reset();
             step(1f / 60f);
             Assert.That(controller.RunZoomScale, Is.EqualTo(config.landscapeRunZoomStart).Within(1e-4f), "new run starts close again");
         }
@@ -183,8 +183,8 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void RunZoom_FogBiasFollowsTheDolly()
         {
-            var stats = new RunStatistics();
-            controller.BindRunProgress(stats);
+            var clock = new RunClock();
+            controller.BindRunProgress(clock);
             Place(16f / 9f);
             RunZoomStep()(1f / 60f);
             float expected = (controller.DistanceScale * controller.RunZoomScale - 1f) * controller.offset.magnitude;
