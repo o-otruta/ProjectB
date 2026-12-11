@@ -96,6 +96,31 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void BodyRadii_AreMeasuredAgainWhenTheScaleOrTheHeroChanges()
+        {
+            FakeHero hero = CreateHero();
+            TestEnemy enemy = CreateEnemy(CreateData(), hero.transform, new Vector3(5f, 0f, 0f));
+            Assert.AreEqual(0.55f, enemy.BodyRadius, 0.001f);
+            Assert.AreEqual(0.5f, enemy.HeroBodyRadius, 0.001f);
+
+            // The Bomb Slime fuse swells the root by small steps every frame.
+            enemy.transform.localScale = new Vector3(1.01f, 1f, 1f);
+            Assert.AreEqual(0.5555f, enemy.BodyRadius, 0.0001f);
+            enemy.transform.localScale = Vector3.one;
+            Assert.AreEqual(0.55f, enemy.BodyRadius, 0.0001f);
+
+            hero.transform.localScale = Vector3.one * 1.5f;
+            Assert.AreEqual(0.75f, enemy.HeroBodyRadius, 0.001f);
+
+            // A pooled enemy initialised for another hero measures the new one.
+            FakeHero bigHero = CreateHero();
+            bigHero.GetComponent<CapsuleCollider>().radius = 0.8f;
+            enemy.Initialize(CreateData(), bigHero.transform, null, new GameEventBus(), 1f);
+            Assert.AreEqual(0.8f, enemy.HeroBodyRadius, 0.001f);
+            Assert.AreEqual(1.4f, enemy.HeroContactDistance, 0.001f);
+        }
+
+        [Test]
         public void Steering_StopsAtHeroBody_InsteadOfPushingIntoIt()
         {
             FakeHero hero = CreateHero();

@@ -40,6 +40,16 @@ namespace ProjectB.Enemies
         private Collider heroBodyCollider;
         private ISlowable heroSlowable;
 
+        // Radii are read several times per enemy per frame (contact distance, separation, blob shadow, status
+        // particles), and lossyScale walks the hierarchy: ~0.8 % of the frame in a dense scene on S10 (21.9). They are
+        // measured again only when the root's local scale changes (spawn sizing, elites, the Bomb Slime fuse, boss
+        // growth); the enemy container and the hero's parent are never scaled.
+        private float bodyRadius = -1f;
+        private Vector3 bodyRadiusScale;
+        private Transform heroRadiusOwner;
+        private Vector3 heroRadiusScale;
+        private float heroRadius;
+
         /// <summary>Горизонтальный радиус коллайдера врага с учётом масштаба (элиты, мини-боссы).</summary>
         public float BodyRadius
         {
@@ -50,12 +60,34 @@ namespace ProjectB.Enemies
                     bodyColliderCached = true;
                     bodyCollider = GetComponent<Collider>();
                 }
-                return GetHorizontalRadius(bodyCollider, transform);
+                Transform root = transform;
+                Vector3 scale = root.localScale;
+                if (bodyRadius < 0f || !scale.Equals(bodyRadiusScale))
+                {
+                    bodyRadiusScale = scale;
+                    bodyRadius = GetHorizontalRadius(bodyCollider, root);
+                }
+                return bodyRadius;
             }
         }
 
         /// <summary>Радиус коллайдера героя (0, если герой не задан).</summary>
-        public float HeroBodyRadius => heroBodyTransform != null ? GetHorizontalRadius(heroBodyCollider, heroBodyTransform) : 0f;
+        public float HeroBodyRadius
+        {
+            get
+            {
+                Transform hero = heroBodyTransform;
+                if (hero == null) return 0f;
+                Vector3 scale = hero.localScale;
+                if (!ReferenceEquals(hero, heroRadiusOwner) || !scale.Equals(heroRadiusScale))
+                {
+                    heroRadiusOwner = hero;
+                    heroRadiusScale = scale;
+                    heroRadius = GetHorizontalRadius(heroBodyCollider, hero);
+                }
+                return heroRadius;
+            }
+        }
 
         /// <summary>Дистанция между центрами, на которой тела врага и героя соприкасаются.</summary>
         public float HeroContactDistance => BodyRadius + HeroBodyRadius + BODY_CONTACT_MARGIN;
