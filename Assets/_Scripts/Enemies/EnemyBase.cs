@@ -46,6 +46,7 @@ namespace ProjectB.Enemies
         // growth); the enemy container and the hero's parent are never scaled.
         private float bodyRadius = -1f;
         private Vector3 bodyRadiusScale;
+        private Transform bodyRadiusRoot;
         private Transform heroRadiusOwner;
         private Vector3 heroRadiusScale;
         private float heroRadius;
@@ -60,7 +61,9 @@ namespace ProjectB.Enemies
                     bodyColliderCached = true;
                     bodyCollider = GetComponent<Collider>();
                 }
-                Transform root = transform;
+                // Component.transform is a native call in IL2CPP: half of its cost in a dense S10 frame came from here.
+                Transform root = bodyRadiusRoot;
+                if (root is null) bodyRadiusRoot = root = transform;
                 Vector3 scale = root.localScale;
                 if (bodyRadius < 0f || !scale.Equals(bodyRadiusScale))
                 {
