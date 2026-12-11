@@ -10,28 +10,28 @@ namespace ProjectB.Core.Telemetry
     /// Sprint 21.7f: reaction telemetry of a run — reactions by type, the share of Frozen or Stunned enemies (control,
     /// bosses and mini-bosses excluded), the ground covered by surfaces (m², 21.18) and the number of clouds, sampled once per
     /// play-time second.
-    /// Zero-GC: fixed buffers, percentiles sorted in a scratch array at wave and run end.
+    /// Zero-GC: fixed buffers, percentiles sorted in a scratch array at segment and run end.
     /// </summary>
     public sealed class ReactionTelemetrySampler
     {
-        /// <summary>Per-wave sample cap (seconds); longer boss waves keep their first samples.</summary>
-        public const int MAX_WAVE_SAMPLES = 1024;
+        /// <summary>Per-segment sample cap (seconds); a longer boss fight keeps its first samples.</summary>
+        public const int MAX_SEGMENT_SAMPLES = 1024;
 
-        private readonly int[] waveReactions = new int[ReactionIds.Count];
+        private readonly int[] segmentReactions = new int[ReactionIds.Count];
         private readonly int[] runReactions = new int[ReactionIds.Count];
-        private readonly short[] waveSurfaces = new short[MAX_WAVE_SAMPLES];
-        private readonly short[] waveClouds = new short[MAX_WAVE_SAMPLES];
+        private readonly short[] segmentSurfaces = new short[MAX_SEGMENT_SAMPLES];
+        private readonly short[] segmentClouds = new short[MAX_SEGMENT_SAMPLES];
         private readonly short[] runSurfaces = new short[HordeDensitySampler.MAX_RUN_SECONDS];
         private readonly short[] runClouds = new short[HordeDensitySampler.MAX_RUN_SECONDS];
         private readonly short[] scratch = new short[HordeDensitySampler.MAX_RUN_SECONDS];
-        private int waveSampleCount;
+        private int segmentSampleCount;
         private int runSampleCount;
-        private long waveControllable;
-        private long waveLocked;
+        private long segmentControllable;
+        private long segmentLocked;
         private long runControllable;
         private long runLocked;
 
-        public int WaveSampleCount => waveSampleCount;
+        public int SegmentSampleCount => segmentSampleCount;
         public int RunSampleCount => runSampleCount;
 
         public void ResetRun()
@@ -40,22 +40,22 @@ namespace ProjectB.Core.Telemetry
             runSampleCount = 0;
             runControllable = 0;
             runLocked = 0;
-            ResetWave();
+            ResetSegment();
         }
 
-        public void ResetWave()
+        public void ResetSegment()
         {
-            Array.Clear(waveReactions, 0, waveReactions.Length);
-            waveSampleCount = 0;
-            waveControllable = 0;
-            waveLocked = 0;
+            Array.Clear(segmentReactions, 0, segmentReactions.Length);
+            segmentSampleCount = 0;
+            segmentControllable = 0;
+            segmentLocked = 0;
         }
 
         public void RecordReaction(ReactionId reaction)
         {
             int index = (int)reaction;
             if (index <= 0 || index >= ReactionIds.Count) return;
-            waveReactions[index]++;
+            segmentReactions[index]++;
             runReactions[index]++;
         }
 
@@ -63,18 +63,18 @@ namespace ProjectB.Core.Telemetry
         /// <param name="locked">How many of them are Frozen or Stunned now.</param>
         public void AddSample(int controllable, int locked, int surfaces, int clouds)
         {
-            waveControllable += Math.Max(0, controllable);
-            waveLocked += Math.Max(0, locked);
+            segmentControllable += Math.Max(0, controllable);
+            segmentLocked += Math.Max(0, locked);
             runControllable += Math.Max(0, controllable);
             runLocked += Math.Max(0, locked);
 
             short s = (short)Math.Min(Math.Max(0, surfaces), short.MaxValue);
             short c = (short)Math.Min(Math.Max(0, clouds), short.MaxValue);
-            if (waveSampleCount < MAX_WAVE_SAMPLES)
+            if (segmentSampleCount < MAX_SEGMENT_SAMPLES)
             {
-                waveSurfaces[waveSampleCount] = s;
-                waveClouds[waveSampleCount] = c;
-                waveSampleCount++;
+                segmentSurfaces[segmentSampleCount] = s;
+                segmentClouds[segmentSampleCount] = c;
+                segmentSampleCount++;
             }
             if (runSampleCount < runSurfaces.Length)
             {
@@ -84,9 +84,9 @@ namespace ProjectB.Core.Telemetry
             }
         }
 
-        public int WaveReactionCount(ReactionId reaction) => Count(waveReactions, reaction);
+        public int SegmentReactionCount(ReactionId reaction) => Count(segmentReactions, reaction);
         public int RunReactionCount(ReactionId reaction) => Count(runReactions, reaction);
-        public int WaveReactionTotal => Sum(waveReactions);
+        public int SegmentReactionTotal => Sum(segmentReactions);
         public int RunReactionTotal => Sum(runReactions);
 
         /// <summary>Reaction types seen this run (Stagger counts as the Freeze or Stun it replaced).</summary>
@@ -101,18 +101,18 @@ namespace ProjectB.Core.Telemetry
             }
         }
 
-        /// <summary>Frozen or Stunned share (0..100) of controllable enemy-seconds this wave; −1 without samples.</summary>
-        public float WaveControlPct => Pct(waveLocked, waveControllable);
+        /// <summary>Frozen or Stunned share (0..100) of controllable enemy-seconds this segment; −1 without samples.</summary>
+        public float SegmentControlPct => Pct(segmentLocked, segmentControllable);
         public float RunControlPct => Pct(runLocked, runControllable);
 
-        /// <summary>Percentile of the ground covered by surfaces this wave, m²; −1 without samples.</summary>
-        public int WaveSurfacesPercentile(float p) => Percentile(waveSurfaces, waveSampleCount, p);
-        public int WaveCloudsPercentile(float p) => Percentile(waveClouds, waveSampleCount, p);
+        /// <summary>Percentile of the ground covered by surfaces this segment, m²; −1 without samples.</summary>
+        public int SegmentSurfacesPercentile(float p) => Percentile(segmentSurfaces, segmentSampleCount, p);
+        public int SegmentCloudsPercentile(float p) => Percentile(segmentClouds, segmentSampleCount, p);
         public int RunSurfacesPercentile(float p) => Percentile(runSurfaces, runSampleCount, p);
         public int RunCloudsPercentile(float p) => Percentile(runClouds, runSampleCount, p);
 
         /// <summary>"explosion:3|steam:5" in codex order, only reactions that happened.</summary>
-        public void AppendWaveCounts(StringBuilder sb) => AppendCounts(sb, waveReactions);
+        public void AppendSegmentCounts(StringBuilder sb) => AppendCounts(sb, segmentReactions);
         public void AppendRunCounts(StringBuilder sb) => AppendCounts(sb, runReactions);
 
         /// <summary>Copy of the run counts by <see cref="ReactionId"/> (run summary).</summary>

@@ -170,7 +170,6 @@ namespace ProjectB.EditorScripts
                 config.timeScale = EditorGUILayout.Slider("TimeScale (legacy)", config.timeScale, 1f, 12f);
                 EditorGUILayout.HelpBox("TimeScale > 1 укрупняет шаг кадра и ослабляет бота (W13 на 6× против W16 на 1×).", MessageType.Warning);
             }
-            config.maxWaveLimit = EditorGUILayout.IntSlider("Max Wave Limit", config.maxWaveLimit, 5, 150);
             config.maxRunMinutes = EditorGUILayout.Slider("Max Run Time (min)", config.maxRunMinutes, 1f, 60f);
 
             if (GUI.changed)

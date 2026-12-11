@@ -761,11 +761,10 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(buildReport);
             string report = buildReport.Invoke(null, new object[] { config, null }) as string;
             Assert.IsFalse(string.IsNullOrEmpty(report));
-            Assert.IsTrue(report.Contains("Wave   1"));
-            Assert.IsTrue(report.Contains("Wave  25"));
-            Assert.IsTrue(report.Contains("Wave  50"));
-            Assert.IsTrue(report.Contains("Wave  75"));
-            Assert.IsTrue(report.Contains("Wave 100"));
+            // 22.1b: the report samples run minutes, not waves.
+            Assert.IsTrue(report.Contains("t  1:00"));
+            Assert.IsTrue(report.Contains("t  8:00"));
+            Assert.IsTrue(report.Contains("t 15:00"));
 
             // Hygiene 1: ProjectB_PostFX clean (only Bloom, Vignette, ColorAdjustments, Tonemapping — 19.7.1 Neutral)
             var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>("Assets/Settings/ProjectB_PostFX.asset");

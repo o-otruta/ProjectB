@@ -140,18 +140,22 @@ namespace ProjectB.Tests.PlayMode
                 brain.Unbind();
                 UnityEngine.Object.Destroy(brainGo);
 
-                string wavesPath = Path.Combine(manualSessionDir, "waves.csv");
+                string minutesPath = Path.Combine(manualSessionDir, "minutes.csv");
                 string runsPath = Path.Combine(manualSessionDir, "runs.csv");
                 string cardsPath = Path.Combine(manualSessionDir, "cards.csv");
 
-                Assert.IsTrue(File.Exists(wavesPath), "waves.csv missing");
+                Assert.IsTrue(File.Exists(minutesPath), "minutes.csv missing");
                 Assert.IsTrue(File.Exists(runsPath), "runs.csv missing");
                 Assert.IsTrue(File.Exists(cardsPath), "cards.csv missing");
 
                 string[] runLines = File.ReadAllLines(runsPath);
                 Assert.GreaterOrEqual(runLines.Length, 2);
                 Assert.IsTrue(runLines[1].Contains("VerifyTestKill"), $"Expected death_cause VerifyTestKill in: {runLines[1]}");
-                Assert.IsTrue(File.ReadAllLines(wavesPath).Length >= 2);
+                string[] minuteLines = File.ReadAllLines(minutesPath);
+                Assert.IsTrue(minuteLines.Length >= 2);
+                Assert.AreEqual(RunTelemetry.MINUTES_HEADER, minuteLines[0]);
+                Assert.AreEqual(RunTelemetry.RUNS_HEADER, runLines[0]);
+                Assert.IsTrue(runLines[1].Contains(",death,VerifyTestKill,"), $"Expected outcome death in: {runLines[1]}");
                 Assert.IsTrue(File.ReadAllLines(cardsPath).Length >= 2);
             }
             finally
@@ -170,7 +174,7 @@ namespace ProjectB.Tests.PlayMode
         [Explicit]
         [Category("BalanceBotVerification")]
         [Timeout(2700000)]
-        public IEnumerator SpeedupParityCheck_RealTime1x_Vs_FixedStep_ProducesComparableDeathWaves()
+        public IEnumerator SpeedupParityCheck_RealTime1x_Vs_FixedStep_ProducesComparableEndTimes()
         {
             var profile = ScriptableObject.CreateInstance<BalanceBotMetaProfile>();
             profile.hideFlags = HideFlags.DontSave;
@@ -198,29 +202,29 @@ namespace ProjectB.Tests.PlayMode
                 Assert.AreEqual(3, runs1.Count);
                 Assert.AreEqual(3, runs6.Count);
 
-                var waves1 = new List<double>();
-                var waves6 = new List<double>();
+                var ends1 = new List<double>();
+                var ends6 = new List<double>();
                 for (int i = 0; i < 3; i++)
                 {
-                    waves1.Add(runs1[i].DeathWave);
-                    waves6.Add(runs6[i].DeathWave);
+                    ends1.Add(runs1[i].RunTimeSeconds);
+                    ends6.Add(runs6[i].RunTimeSeconds);
                 }
 
-                double med1 = BalanceBotReportGenerator.Percentile(waves1, 0.5);
-                double med6 = BalanceBotReportGenerator.Percentile(waves6, 0.5);
+                double med1 = BalanceBotReportGenerator.Percentile(ends1, 0.5);
+                double med6 = BalanceBotReportGenerator.Percentile(ends6, 0.5);
 
                 string summary =
-                    $"[SpeedupCheck] realtime 1x waves=[{runs1[0].DeathWave},{runs1[1].DeathWave},{runs1[2].DeathWave}] median={med1:F1} | " +
-                    $"fixed-step 1/60 waves=[{runs6[0].DeathWave},{runs6[1].DeathWave},{runs6[2].DeathWave}] median={med6:F1} speed={fixedSpeed:F1}x";
+                    $"[SpeedupCheck] realtime 1x ends=[{runs1[0].RunTimeSeconds:F0},{runs1[1].RunTimeSeconds:F0},{runs1[2].RunTimeSeconds:F0}]s median={med1:F0}s | " +
+                    $"fixed-step 1/60 ends=[{runs6[0].RunTimeSeconds:F0},{runs6[1].RunTimeSeconds:F0},{runs6[2].RunTimeSeconds:F0}]s median={med6:F0}s speed={fixedSpeed:F1}x";
                 Debug.Log(summary);
 
                 string reportOutDir = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "BalanceReports"));
                 Directory.CreateDirectory(reportOutDir);
                 File.WriteAllText(Path.Combine(reportOutDir, "speedup_check_latest.txt"), summary, CsvUtility.Utf8NoBom);
 
-                // 3 забега на сторону: случайный разброс сам по себе достигает ~2 волн (1x: 16/15/17).
-                Assert.LessOrEqual(Math.Abs(med1 - med6), 2.0,
-                    $"Fixed-step simulation diverges from real-time play by more than 2 waves. {summary}");
+                // 3 runs a side: random spread alone reaches ~2 waves (1x: 16/15/17), i.e. ~2 x 18.5 s of run time.
+                Assert.LessOrEqual(Math.Abs(med1 - med6), 40.0,
+                    $"Fixed-step simulation diverges from real-time play by more than 40 s of run time. {summary}");
             }
             finally
             {
@@ -240,7 +244,6 @@ namespace ProjectB.Tests.PlayMode
             cfg.useFixedStepSimulation = fixedStep;
             cfg.simulationFps = 60;
             cfg.timeScale = 1f;
-            cfg.maxWaveLimit = 25;
             cfg.maxRunMinutes = 8f;
             return cfg;
         }

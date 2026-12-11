@@ -19,15 +19,18 @@ using ProjectB.Player;
 namespace ProjectB.Core.Telemetry
 {
     /// <summary>
-    /// Zero-GC run telemetry logger writing waves.csv, runs.csv, and cards.csv.
-    /// Accumulates per-wave counters in preallocated buffers during events and only formats/writes at wave end and run end.
+    /// Zero-GC run telemetry logger writing minutes.csv, runs.csv and cards.csv (plan 22.1b: by run time, not waves).
+    /// A minutes.csv row covers one minute of the run clock (<see cref="RunClock"/>), and a big boss fight gets a row of
+    /// its own (phase "boss"): the minute it starts in is cut at the boss's arrival and the horde rows resume after its
+    /// death. Counters accumulate in preallocated buffers during events; rows are formatted only when a segment ends
+    /// and when the run ends.
     /// </summary>
     public sealed class RunTelemetry : IStartable, ITickable, IDisposable
     {
         private struct CardPickRecord
         {
             public int HeroLevel;
-            public int Wave;
+            public float RunTimeSeconds;
             public string Offered0;
             public string Offered1;
             public string Offered2;
@@ -48,17 +51,25 @@ namespace ProjectB.Core.Telemetry
             }
         }
 
-        private const string WAVES_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,wave,wave_duration_s,run_time_s,enemies_alive_at_end,kills_in_wave,damage_taken_in_wave,hero_hp_end,hero_max_hp,hero_level,levelups_in_wave,coins_in_wave,shards_in_wave,wave_event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp_in_wave,combo_expirations,combo_tier_seconds,reactions_in_wave,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p50,surfaces_p90,clouds_p50,clouds_p90";
+        public const string MINUTES_HEADER =
+            "run_id,hero,strategy,meta_profile,seed,minute,phase,segment_start_s,segment_duration_s,run_time_s,wave,enemies_alive_at_end,kills,damage_taken,hero_hp_end,hero_max_hp,hero_level,levelups,coins,shards,event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp,combo_expirations,combo_tier_seconds,reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p50,surfaces_p90,clouds_p50,clouds_p90";
 
-        private const string RUNS_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,death_wave,death_cause,run_time_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_w1_10_s,avg_levelup_interval_w10_30_s,avg_levelup_interval_w30_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90";
+        public const string RUNS_HEADER =
+            "run_id,hero,strategy,meta_profile,seed,end_time_s,outcome,death_cause,boss_reached,boss_reached_s,boss_defeated,boss_fight_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_0_3m_s,avg_levelup_interval_3_9m_s,avg_levelup_interval_9m_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90";
 
-        private const string CARDS_HEADER =
-            "run_id,hero_level,wave,offered_cards,selected_card,was_rerolled,was_auto_picked,selected_element";
+        public const string CARDS_HEADER =
+            "run_id,hero_level,run_time_s,offered_cards,selected_card,was_rerolled,was_auto_picked,selected_element";
+
+        /// <summary>Level-up interval buckets by run time (the old W1–10 / W10–30 / W30+): 0–3, 3–9 and 9+ minutes.</summary>
+        public const float LEVEL_UP_BUCKET_EARLY_END_SECONDS = 180f;
+        public const float LEVEL_UP_BUCKET_MID_END_SECONDS = 540f;
+
+        public const string PHASE_HORDE = "horde";
+        public const string PHASE_BOSS = "boss";
 
         private readonly GameEventBus eventBus;
         private readonly RunStatistics runStatistics;
+        private readonly RunClock runClock;
         private readonly HeroHealth heroHealth;
         private readonly HeroExperience heroExperience;
         private readonly HeroAbilities heroAbilities;
@@ -68,21 +79,21 @@ namespace ProjectB.Core.Telemetry
         private readonly SelectedHeroService selectedHeroService;
         private readonly RunComboTracker comboTracker;
         private readonly ElementalSystem elementalSystem;
-        private readonly float[] waveComboTierSeconds;
+        private readonly float[] segmentComboTierSeconds;
         private readonly float[] runComboTierSeconds;
         private float comboSampleTime;
         private int sampledComboTier;
-        private int waveStartComboExpirations;
-        private int waveStartXp;
+        private int segmentStartComboExpirations;
+        private int segmentStartXp;
         private int totalXp;
 
         // Preallocated zero-GC buffers
-        private readonly string[] prevWaveDamageIds = new string[RunDamageTracker.MAX_SOURCES];
-        private readonly long[] prevWaveDamageTotals = new long[RunDamageTracker.MAX_SOURCES];
-        private int prevWaveDamageCount;
+        private readonly string[] prevSegmentDamageIds = new string[RunDamageTracker.MAX_SOURCES];
+        private readonly long[] prevSegmentDamageTotals = new long[RunDamageTracker.MAX_SOURCES];
+        private int prevSegmentDamageCount;
 
-        private readonly string[] curWaveDamageIds = new string[RunDamageTracker.MAX_SOURCES];
-        private readonly long[] curWaveDamageTotals = new long[RunDamageTracker.MAX_SOURCES];
+        private readonly string[] curDamageIds = new string[RunDamageTracker.MAX_SOURCES];
+        private readonly long[] curDamageTotals = new long[RunDamageTracker.MAX_SOURCES];
         private readonly DamageSourceEntry[] sortedDamageBuffer = new DamageSourceEntry[RunDamageTracker.MAX_SOURCES];
 
         private readonly CardPickRecord[] pendingCardRecords = new CardPickRecord[64];
@@ -101,15 +112,14 @@ namespace ProjectB.Core.Telemetry
         private readonly HordeDensitySampler densitySampler = new HordeDensitySampler();
         // Sprint 21.7f: reactions by type, control share and surfaces / clouds (once per second)
         private readonly ReactionTelemetrySampler reactionSampler = new ReactionTelemetrySampler();
-        private long lastWaveTotalDamage;
-        private long lastWaveReactionStatusDamage;
+        private long lastSegmentTotalDamage;
+        private long lastSegmentReactionStatusDamage;
         private long lastRunReactionStatusDamage;
 
         private readonly StringBuilder lineSb = new StringBuilder(1024);
         private readonly StringBuilder subFieldSb = new StringBuilder(256);
 
         // Cached event delegates
-        private readonly Action<WaveCompletedEvent> onWaveCompleted;
         private readonly Action<HeroDamagedEvent> onHeroDamaged;
         private readonly Action<XpCollectedEvent> onXpCollected;
         private readonly Action<HeroLeveledUpEvent> onHeroLeveledUp;
@@ -119,6 +129,8 @@ namespace ProjectB.Core.Telemetry
         private readonly Action<CardSelectedEvent> onCardSelected;
         private readonly Action<GameOverEvent> onGameOver;
         private readonly Action<ReactionTriggeredEvent> onReactionTriggered;
+        private readonly Action<BossSpawnedEvent> onBossSpawned;
+        private readonly Action<BossDefeatedEvent> onBossDefeated;
 
         // Run metadata & counters
         private string runId;
@@ -133,24 +145,35 @@ namespace ProjectB.Core.Telemetry
         private readonly RunLaunchContext launchContext;
         private string lastDeathCause;
 
-        private int currentTrackedWave = 1;
-        private float waveStartPlayTime;
-        private int waveStartKills;
-        private int waveStartSpawns;
-        private int waveStartCoins;
-        private int waveStartShards;
-        private int damageTakenInWave;
-        private int levelUpsInWave;
-        private int waveEventBitmask;
-        private int waveMutatorBitmask;
+        // Current minutes.csv segment: one minute of the run clock, or a big boss fight.
+        private int segmentMinute;
+        private bool segmentIsBoss;
+        private string segmentBossId;
+        private float segmentStartSeconds;
+        private float nextMinuteBoundarySeconds = 60f;
+        private int segmentStartKills;
+        private int segmentStartSpawns;
+        private int segmentStartCoins;
+        private int segmentStartShards;
+        private int damageTakenInSegment;
+        private int levelUpsInSegment;
+        private int segmentEventBitmask;
+        private int segmentMutatorBitmask;
 
-        private float lastLevelUpPlayTime;
-        private double sumLuIntervalW1_10;
-        private int countLuIntervalW1_10;
-        private double sumLuIntervalW10_30;
-        private int countLuIntervalW10_30;
-        private double sumLuIntervalW30Plus;
-        private int countLuIntervalW30Plus;
+        // The map's boss: the first big boss of the run (Stone Golem while waves still exist, plan 22.1b).
+        private bool bossReached;
+        private string mapBossId;
+        private float bossReachedSeconds = -1f;
+        private bool bossDefeated;
+        private float bossFightSeconds = -1f;
+
+        private float lastLevelUpTime;
+        private double sumLuIntervalEarly;
+        private int countLuIntervalEarly;
+        private double sumLuIntervalMid;
+        private int countLuIntervalMid;
+        private double sumLuIntervalLate;
+        private int countLuIntervalLate;
 
         [Inject]
         public RunTelemetry(
@@ -165,10 +188,12 @@ namespace ProjectB.Core.Telemetry
             SelectedHeroService selectedHeroService = null,
             RunComboTracker comboTracker = null,
             ElementalSystem elementalSystem = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            RunClock runClock = null)
         {
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
+            this.runClock = runClock ?? runStatistics?.Clock;
             this.heroHealth = heroHealth;
             this.heroExperience = heroExperience;
             this.heroAbilities = heroAbilities;
@@ -180,10 +205,9 @@ namespace ProjectB.Core.Telemetry
             this.elementalSystem = elementalSystem;
             this.launchContext = launchContext;
             int tierCount = 1 + (comboTracker?.MilestoneTierCount ?? 0);
-            waveComboTierSeconds = new float[tierCount];
+            segmentComboTierSeconds = new float[tierCount];
             runComboTierSeconds = new float[tierCount];
 
-            onWaveCompleted = HandleWaveCompleted;
             onHeroDamaged = HandleHeroDamaged;
             onXpCollected = HandleXpCollected;
             onHeroLeveledUp = HandleHeroLeveledUp;
@@ -193,6 +217,8 @@ namespace ProjectB.Core.Telemetry
             onCardSelected = HandleCardSelected;
             onGameOver = HandleGameOver;
             onReactionTriggered = HandleReactionTriggered;
+            onBossSpawned = HandleBossSpawned;
+            onBossDefeated = HandleBossDefeated;
         }
 
         public void Start()
@@ -211,38 +237,56 @@ namespace ProjectB.Core.Telemetry
                 : "PlayerSave";
             arenaSeed = RunTelemetrySession.ActiveSeedOverride ?? (arenaGenerator != null ? arenaGenerator.CurrentSeed : 0);
             runId = RunTelemetrySession.AllocateRunId(heroId);
-            currentTrackedWave = waveManager != null ? Mathf.Max(1, waveManager.CurrentWave) : 1;
             densitySampler.ResetRun();
             reactionSampler.ResetRun();
+            BeginSegment(RunSeconds, boss: false, bossId: null);
 
             SubscribeEvents();
         }
 
-        /// <summary>Living enemies / surround samples recorded in the current wave window (tests and benchmark).</summary>
+        /// <summary>Living enemies / surround samples recorded in the current segment window (tests and benchmark).</summary>
         public HordeDensitySampler DensitySampler => densitySampler;
 
         /// <summary>Reactions, control and surface / cloud samples of the run (21.7f, tests and benchmark).</summary>
         public ReactionTelemetrySampler ReactionSampler => reactionSampler;
 
+        /// <summary>True once the map's boss has appeared this run.</summary>
+        public bool BossReached => bossReached;
+
+        /// <summary>True once the map's boss has died this run.</summary>
+        public bool BossDefeated => bossDefeated;
+
+        /// <summary>Run seconds from the map boss's arrival to its death; −1 until it dies.</summary>
+        public float BossFightSeconds => bossFightSeconds;
+
+        private float RunSeconds => runClock != null ? runClock.Seconds : 0f;
+
         public void Tick()
         {
             if (!isStarted || isRunFinalized || !RunTelemetrySession.IsEnabled) return;
             SampleComboTime();
-            if (runStatistics == null || waveManager == null) return;
 
-            int second = Mathf.FloorToInt(runStatistics.PlayTime);
+            float now = RunSeconds;
+            if (!segmentIsBoss && now >= nextMinuteBoundarySeconds)
+            {
+                EndSegmentAndBegin(now, boss: false, bossId: null);
+            }
+
+            if (waveManager == null) return;
+
+            int second = Mathf.FloorToInt(now);
             if (!densitySampler.IsDue(second)) return;
             SampleDensity(second);
         }
 
         private void SampleComboTime()
         {
-            float playTime = runStatistics?.PlayTime ?? 0f;
-            float elapsed = Mathf.Max(0f, playTime - comboSampleTime);
-            waveComboTierSeconds[sampledComboTier] += elapsed;
+            float now = RunSeconds;
+            float elapsed = Mathf.Max(0f, now - comboSampleTime);
+            segmentComboTierSeconds[sampledComboTier] += elapsed;
             runComboTierSeconds[sampledComboTier] += elapsed;
-            comboSampleTime = playTime;
-            sampledComboTier = Mathf.Min(comboTracker?.CurrentMilestoneTier ?? 0, waveComboTierSeconds.Length - 1);
+            comboSampleTime = now;
+            sampledComboTier = Mathf.Min(comboTracker?.CurrentMilestoneTier ?? 0, segmentComboTierSeconds.Length - 1);
         }
 
         private void SampleDensity(int second)
@@ -293,7 +337,21 @@ namespace ProjectB.Core.Telemetry
             UnsubscribeEvents();
         }
 
-        public void FinalizeRun(string overrideDeathCause = null)
+        /// <summary>
+        /// Ends a run that the game did not end: the bot's time limit ("TimeLimitReached" → <see cref="RunTelemetryOutcome.TimeLimit"/>),
+        /// its watchdog, a benchmark pass or leaving the scene (<see cref="RunTelemetryOutcome.Stopped"/>).
+        /// <paramref name="stopReason"/> goes to the death_cause column.
+        /// </summary>
+        public void FinalizeRun(string stopReason)
+        {
+            FinalizeRun(RunTelemetrySession.OutcomeForStopReason(stopReason), stopReason);
+        }
+
+        /// <summary>
+        /// Ends the run with <paramref name="outcome"/>. A death resolves its cause from the hero's last hit when
+        /// <paramref name="cause"/> is empty. 22.1e: a victory passes <see cref="RunTelemetryOutcome.Victory"/>.
+        /// </summary>
+        public void FinalizeRun(RunTelemetryOutcome outcome, string cause = null)
         {
             if (isRunFinalized || !RunTelemetrySession.IsEnabled || IsStrayBatchRun) return;
             isRunFinalized = true;
@@ -303,23 +361,19 @@ namespace ProjectB.Core.Telemetry
                 arenaSeed = arenaGenerator.CurrentSeed;
             }
 
-            int endWave = waveManager != null ? Mathf.Max(currentTrackedWave, waveManager.CurrentWave) : currentTrackedWave;
             FlushPendingCardRecords();
+            // The interrupted segment: the last minute or the boss fight the run ended in.
+            WriteSegmentRow();
 
-            // Write final (or interrupted) wave row if it wasn't just written by WaveCompletedEvent
-            if (endWave >= currentTrackedWave)
-            {
-                WriteWaveRow(endWave);
-            }
-
-            string deathCause = ResolveDeathCause(overrideDeathCause);
-            WriteRunRow(endWave, deathCause);
+            string endCause = outcome == RunTelemetryOutcome.Death ? ResolveDeathCause(cause)
+                : !string.IsNullOrEmpty(cause) ? cause
+                : outcome.ToString();
+            WriteRunRow(outcome, endCause);
         }
 
         private void SubscribeEvents()
         {
             if (isSubscribed || eventBus == null) return;
-            eventBus.Subscribe(onWaveCompleted);
             eventBus.Subscribe(onHeroDamaged);
             eventBus.Subscribe(onXpCollected);
             eventBus.Subscribe(onHeroLeveledUp);
@@ -329,13 +383,14 @@ namespace ProjectB.Core.Telemetry
             eventBus.Subscribe(onCardSelected);
             eventBus.Subscribe(onGameOver);
             eventBus.Subscribe(onReactionTriggered);
+            eventBus.Subscribe(onBossSpawned);
+            eventBus.Subscribe(onBossDefeated);
             isSubscribed = true;
         }
 
         private void UnsubscribeEvents()
         {
             if (!isSubscribed || eventBus == null) return;
-            eventBus.Unsubscribe(onWaveCompleted);
             eventBus.Unsubscribe(onHeroDamaged);
             eventBus.Unsubscribe(onXpCollected);
             eventBus.Unsubscribe(onHeroLeveledUp);
@@ -345,6 +400,8 @@ namespace ProjectB.Core.Telemetry
             eventBus.Unsubscribe(onCardSelected);
             eventBus.Unsubscribe(onGameOver);
             eventBus.Unsubscribe(onReactionTriggered);
+            eventBus.Unsubscribe(onBossSpawned);
+            eventBus.Unsubscribe(onBossDefeated);
             isSubscribed = false;
         }
 
@@ -360,7 +417,7 @@ namespace ProjectB.Core.Telemetry
         private string ResolveDeathCause(string overrideCause)
         {
             if (!string.IsNullOrEmpty(overrideCause)) return overrideCause;
-            // HeroHealth — авторитетный источник: учитывает и смертельный удар, и DebugKill(cause).
+            // HeroHealth is the authority: it sees both the killing blow and DebugKill(cause).
             if (heroHealth != null && !string.IsNullOrEmpty(heroHealth.LastDamageSourceId))
             {
                 return heroHealth.LastDamageSourceId;
@@ -372,7 +429,7 @@ namespace ProjectB.Core.Telemetry
         private void HandleHeroDamaged(HeroDamagedEvent evt)
         {
             if (!RunTelemetrySession.IsEnabled) return;
-            damageTakenInWave += evt.Damage;
+            damageTakenInSegment += evt.Damage;
             if (!string.IsNullOrEmpty(evt.SourceId))
             {
                 lastDeathCause = evt.SourceId;
@@ -387,35 +444,34 @@ namespace ProjectB.Core.Telemetry
         private void HandleHeroLeveledUp(HeroLeveledUpEvent evt)
         {
             if (!RunTelemetrySession.IsEnabled) return;
-            levelUpsInWave++;
+            levelUpsInSegment++;
 
-            float playTime = runStatistics != null ? runStatistics.PlayTime : 0f;
-            if (playTime <= 0.001f)
+            float now = RunSeconds;
+            if (now <= 0.001f)
             {
                 // Ignore meta StartingBonusLevels awarded at t=0
-                lastLevelUpPlayTime = 0f;
+                lastLevelUpTime = 0f;
                 return;
             }
 
-            float interval = playTime - lastLevelUpPlayTime;
-            lastLevelUpPlayTime = playTime;
+            float interval = now - lastLevelUpTime;
+            lastLevelUpTime = now;
             if (interval < 0f) interval = 0f;
 
-            int wave = waveManager != null ? waveManager.CurrentWave : currentTrackedWave;
-            if (wave <= 10)
+            if (now < LEVEL_UP_BUCKET_EARLY_END_SECONDS)
             {
-                sumLuIntervalW1_10 += interval;
-                countLuIntervalW1_10++;
+                sumLuIntervalEarly += interval;
+                countLuIntervalEarly++;
             }
-            else if (wave < 30)
+            else if (now < LEVEL_UP_BUCKET_MID_END_SECONDS)
             {
-                sumLuIntervalW10_30 += interval;
-                countLuIntervalW10_30++;
+                sumLuIntervalMid += interval;
+                countLuIntervalMid++;
             }
             else
             {
-                sumLuIntervalW30Plus += interval;
-                countLuIntervalW30Plus++;
+                sumLuIntervalLate += interval;
+                countLuIntervalLate++;
             }
         }
 
@@ -425,7 +481,7 @@ namespace ProjectB.Core.Telemetry
             int bit = (int)evt.EventType;
             if (bit > 0 && bit < 31)
             {
-                waveEventBitmask |= (1 << bit);
+                segmentEventBitmask |= (1 << bit);
             }
         }
 
@@ -435,7 +491,7 @@ namespace ProjectB.Core.Telemetry
             int bit = (int)evt.MutatorType;
             if (bit > 0 && bit < 31)
             {
-                waveMutatorBitmask |= (1 << bit);
+                segmentMutatorBitmask |= (1 << bit);
             }
         }
 
@@ -466,7 +522,7 @@ namespace ProjectB.Core.Telemetry
                 pendingCardRecords[pendingCardRecordCount++] = new CardPickRecord
                 {
                     HeroLevel = evt.HeroLevel,
-                    Wave = waveManager != null ? waveManager.CurrentWave : currentTrackedWave,
+                    RunTimeSeconds = RunSeconds,
                     Offered0 = CsvUtility.GetCardId(evt.Offered0),
                     Offered1 = CsvUtility.GetCardId(evt.Offered1),
                     Offered2 = CsvUtility.GetCardId(evt.Offered2),
@@ -479,44 +535,82 @@ namespace ProjectB.Core.Telemetry
             }
         }
 
-        private void HandleWaveCompleted(WaveCompletedEvent evt)
+        /// <summary>A big boss cuts the current minute and opens a boss segment; the first one is the map's boss.</summary>
+        private void HandleBossSpawned(BossSpawnedEvent evt)
         {
-            if (!RunTelemetrySession.IsEnabled || isRunFinalized) return;
+            if (!RunTelemetrySession.IsEnabled || isRunFinalized || !isStarted || evt.IsMiniBoss) return;
 
+            float now = RunSeconds;
+            if (!bossReached)
+            {
+                bossReached = true;
+                mapBossId = evt.BossId;
+                bossReachedSeconds = now;
+            }
+
+            if (!segmentIsBoss)
+            {
+                EndSegmentAndBegin(now, boss: true, bossId: evt.BossId);
+            }
+        }
+
+        /// <summary>The boss segment's boss died: the fight row is written and the horde minutes resume.</summary>
+        private void HandleBossDefeated(BossDefeatedEvent evt)
+        {
+            if (!RunTelemetrySession.IsEnabled || isRunFinalized || !isStarted || evt.IsMiniBoss) return;
+
+            float now = RunSeconds;
+            if (bossReached && !bossDefeated && string.Equals(evt.BossId, mapBossId, StringComparison.Ordinal))
+            {
+                bossDefeated = true;
+                bossFightSeconds = Mathf.Max(0f, now - bossReachedSeconds);
+            }
+
+            if (segmentIsBoss && string.Equals(evt.BossId, segmentBossId, StringComparison.Ordinal))
+            {
+                EndSegmentAndBegin(now, boss: false, bossId: null);
+            }
+        }
+
+        private void HandleGameOver(GameOverEvent evt)
+        {
+            if (!RunTelemetrySession.IsEnabled) return;
+            FinalizeRun(RunTelemetryOutcome.Death);
+        }
+
+        private void EndSegmentAndBegin(float now, bool boss, string bossId)
+        {
             if (arenaSeed == 0 && arenaGenerator != null)
             {
                 arenaSeed = arenaGenerator.CurrentSeed;
             }
 
             FlushPendingCardRecords();
-            WriteWaveRow(evt.CompletedWave);
-
-            currentTrackedWave = evt.NextWave;
-            ResetWaveCounters();
+            WriteSegmentRow();
+            BeginSegment(now, boss, bossId);
         }
 
-        private void HandleGameOver(GameOverEvent evt)
+        private void BeginSegment(float now, bool boss, string bossId)
         {
-            if (!RunTelemetrySession.IsEnabled) return;
-            FinalizeRun(null);
-        }
+            segmentStartSeconds = now;
+            segmentMinute = Mathf.Max(0, Mathf.FloorToInt(now / 60f));
+            segmentIsBoss = boss;
+            segmentBossId = boss ? bossId : null;
+            nextMinuteBoundarySeconds = (segmentMinute + 1) * 60f;
 
-        private void ResetWaveCounters()
-        {
-            waveStartPlayTime = runStatistics != null ? runStatistics.PlayTime : 0f;
-            waveStartKills = runStatistics != null ? runStatistics.EnemiesKilled : 0;
-            waveStartSpawns = waveManager != null ? waveManager.TotalEnemiesSpawned : 0;
-            waveStartCoins = runStatistics != null ? runStatistics.CoinsEarned : 0;
-            waveStartShards = runStatistics != null ? runStatistics.BossShardsEarned : 0;
-            waveStartXp = totalXp;
-            waveStartComboExpirations = comboTracker?.ExpiredSeriesCount ?? 0;
-            Array.Clear(waveComboTierSeconds, 0, waveComboTierSeconds.Length);
-            damageTakenInWave = 0;
-            levelUpsInWave = 0;
-            densitySampler.ResetWave();
-            reactionSampler.ResetWave();
-            waveEventBitmask = 0;
-            waveMutatorBitmask = 0;
+            segmentStartKills = runStatistics != null ? runStatistics.EnemiesKilled : 0;
+            segmentStartSpawns = waveManager != null ? waveManager.TotalEnemiesSpawned : 0;
+            segmentStartCoins = runStatistics != null ? runStatistics.CoinsEarned : 0;
+            segmentStartShards = runStatistics != null ? runStatistics.BossShardsEarned : 0;
+            segmentStartXp = totalXp;
+            segmentStartComboExpirations = comboTracker?.ExpiredSeriesCount ?? 0;
+            Array.Clear(segmentComboTierSeconds, 0, segmentComboTierSeconds.Length);
+            damageTakenInSegment = 0;
+            levelUpsInSegment = 0;
+            densitySampler.ResetSegment();
+            reactionSampler.ResetSegment();
+            segmentEventBitmask = 0;
+            segmentMutatorBitmask = 0;
         }
 
         private void FlushPendingCardRecords()
@@ -547,7 +641,7 @@ namespace ProjectB.Core.Telemetry
                 lineSb.Clear();
                 CsvUtility.AppendCell(lineSb, runId);
                 CsvUtility.AppendInt(lineSb, rec.HeroLevel);
-                CsvUtility.AppendInt(lineSb, rec.Wave);
+                CsvUtility.AppendFloat(lineSb, rec.RunTimeSeconds);
                 CsvUtility.AppendCell(lineSb, subFieldSb.ToString());
                 CsvUtility.AppendCell(lineSb, rec.SelectedCard);
                 CsvUtility.AppendBool(lineSb, rec.WasRerolled);
@@ -560,25 +654,27 @@ namespace ProjectB.Core.Telemetry
             pendingCardRecordCount = 0;
         }
 
-        private void WriteWaveRow(int wave)
+        private void WriteSegmentRow()
         {
-            string path = RunTelemetrySession.WavesCsvPath;
+            string path = RunTelemetrySession.MinutesCsvPath;
             if (string.IsNullOrEmpty(path)) return;
 
             SampleComboTime();
-            float runTime = runStatistics != null ? runStatistics.PlayTime : 0f;
-            float waveDuration = Mathf.Max(0.01f, runTime - waveStartPlayTime);
-            int killsInWave = runStatistics != null ? Mathf.Max(0, runStatistics.EnemiesKilled - waveStartKills) : 0;
-            int spawnsInWave = waveManager != null ? Mathf.Max(0, waveManager.TotalEnemiesSpawned - waveStartSpawns) : 0;
-            int coinsInWave = runStatistics != null ? Mathf.Max(0, runStatistics.CoinsEarned - waveStartCoins) : 0;
-            int shardsInWave = runStatistics != null ? Mathf.Max(0, runStatistics.BossShardsEarned - waveStartShards) : 0;
+            float runTime = RunSeconds;
+            float segmentDuration = Mathf.Max(0.01f, runTime - segmentStartSeconds);
+            int kills = runStatistics != null ? Mathf.Max(0, runStatistics.EnemiesKilled - segmentStartKills) : 0;
+            int spawns = waveManager != null ? Mathf.Max(0, waveManager.TotalEnemiesSpawned - segmentStartSpawns) : 0;
+            int coins = runStatistics != null ? Mathf.Max(0, runStatistics.CoinsEarned - segmentStartCoins) : 0;
+            int shards = runStatistics != null ? Mathf.Max(0, runStatistics.BossShardsEarned - segmentStartShards) : 0;
             int enemiesAlive = waveManager != null ? waveManager.EnemiesAlive : 0;
             int hpEnd = heroHealth != null ? heroHealth.CurrentHp : 0;
             int maxHp = heroHealth != null ? heroHealth.MaxHp : 0;
             int heroLevel = heroExperience != null ? heroExperience.CurrentLevel : 1;
+            // Until 22.1h removes waves, the wave at the segment's end ties minutes to the old wave reports.
+            int wave = waveManager != null ? waveManager.CurrentWave : 0;
 
-            string eventMutatorStr = FormatWaveEventAndMutator();
-            string top5Str = FormatWaveTop5DamageSources(waveDuration);
+            string eventMutatorStr = FormatSegmentEventAndMutator();
+            string top5Str = FormatSegmentTop5DamageSources(segmentDuration);
             string abilitiesStr = FormatCurrentAbilities();
 
             lineSb.Clear();
@@ -587,64 +683,69 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendCell(lineSb, strategyLabel);
             CsvUtility.AppendCell(lineSb, metaProfileLabel);
             CsvUtility.AppendInt(lineSb, arenaSeed);
-            CsvUtility.AppendInt(lineSb, wave);
-            CsvUtility.AppendFloat(lineSb, waveDuration);
+            CsvUtility.AppendInt(lineSb, segmentMinute);
+            CsvUtility.AppendCell(lineSb, segmentIsBoss ? PHASE_BOSS : PHASE_HORDE);
+            CsvUtility.AppendFloat(lineSb, segmentStartSeconds);
+            CsvUtility.AppendFloat(lineSb, segmentDuration);
             CsvUtility.AppendFloat(lineSb, runTime);
+            CsvUtility.AppendInt(lineSb, wave);
             CsvUtility.AppendInt(lineSb, enemiesAlive);
-            CsvUtility.AppendInt(lineSb, killsInWave);
-            CsvUtility.AppendInt(lineSb, damageTakenInWave);
+            CsvUtility.AppendInt(lineSb, kills);
+            CsvUtility.AppendInt(lineSb, damageTakenInSegment);
             CsvUtility.AppendInt(lineSb, hpEnd);
             CsvUtility.AppendInt(lineSb, maxHp);
             CsvUtility.AppendInt(lineSb, heroLevel);
-            CsvUtility.AppendInt(lineSb, levelUpsInWave);
-            CsvUtility.AppendInt(lineSb, coinsInWave);
-            CsvUtility.AppendInt(lineSb, shardsInWave);
+            CsvUtility.AppendInt(lineSb, levelUpsInSegment);
+            CsvUtility.AppendInt(lineSb, coins);
+            CsvUtility.AppendInt(lineSb, shards);
             CsvUtility.AppendCell(lineSb, eventMutatorStr);
             CsvUtility.AppendCell(lineSb, top5Str);
             CsvUtility.AppendCell(lineSb, abilitiesStr);
-            densitySampler.GetWaveStats(out int aliveP50, out int aliveP90, out int aliveMax, out float surroundPct);
+            densitySampler.GetSegmentStats(out int aliveP50, out int aliveP90, out int aliveMax, out float surroundPct);
             AppendOptionalInt(lineSb, aliveP50);
             AppendOptionalInt(lineSb, aliveP90);
             AppendOptionalInt(lineSb, aliveMax);
             AppendOptionalPct(lineSb, surroundPct, isLast: false);
-            float killsPerSec = killsInWave / waveDuration;
-            float spawnsPerSec = spawnsInWave / waveDuration;
-            CsvUtility.AppendFloat(lineSb, killsPerSec);
-            CsvUtility.AppendFloat(lineSb, spawnsPerSec);
-            CsvUtility.AppendInt(lineSb, totalXp - waveStartXp);
-            CsvUtility.AppendInt(lineSb, (comboTracker?.ExpiredSeriesCount ?? 0) - waveStartComboExpirations);
-            AppendComboTiers(waveComboTierSeconds, isLast: false);
-            CsvUtility.AppendInt(lineSb, reactionSampler.WaveReactionTotal);
+            CsvUtility.AppendFloat(lineSb, kills / segmentDuration);
+            CsvUtility.AppendFloat(lineSb, spawns / segmentDuration);
+            CsvUtility.AppendInt(lineSb, totalXp - segmentStartXp);
+            CsvUtility.AppendInt(lineSb, (comboTracker?.ExpiredSeriesCount ?? 0) - segmentStartComboExpirations);
+            AppendComboTiers(segmentComboTierSeconds, isLast: false);
+            CsvUtility.AppendInt(lineSb, reactionSampler.SegmentReactionTotal);
             subFieldSb.Clear();
-            reactionSampler.AppendWaveCounts(subFieldSb);
+            reactionSampler.AppendSegmentCounts(subFieldSb);
             CsvUtility.AppendCell(lineSb, subFieldSb.ToString());
-            AppendOptionalPct(lineSb, SharePct(lastWaveReactionStatusDamage, lastWaveTotalDamage));
-            AppendOptionalPct(lineSb, reactionSampler.WaveControlPct);
-            AppendOptionalInt(lineSb, reactionSampler.WaveSurfacesPercentile(0.5f));
-            AppendOptionalInt(lineSb, reactionSampler.WaveSurfacesPercentile(0.9f));
-            AppendOptionalInt(lineSb, reactionSampler.WaveCloudsPercentile(0.5f));
-            AppendOptionalInt(lineSb, reactionSampler.WaveCloudsPercentile(0.9f), isLast: true);
+            AppendOptionalPct(lineSb, SharePct(lastSegmentReactionStatusDamage, lastSegmentTotalDamage));
+            AppendOptionalPct(lineSb, reactionSampler.SegmentControlPct);
+            AppendOptionalInt(lineSb, reactionSampler.SegmentSurfacesPercentile(0.5f));
+            AppendOptionalInt(lineSb, reactionSampler.SegmentSurfacesPercentile(0.9f));
+            AppendOptionalInt(lineSb, reactionSampler.SegmentCloudsPercentile(0.5f));
+            AppendOptionalInt(lineSb, reactionSampler.SegmentCloudsPercentile(0.9f), isLast: true);
 
-            CsvUtility.EnsureHeaderAndAppendLine(path, WAVES_HEADER, lineSb.ToString());
+            CsvUtility.EnsureHeaderAndAppendLine(path, MINUTES_HEADER, lineSb.ToString());
         }
 
-        private void WriteRunRow(int deathWave, string deathCause)
+        private void WriteRunRow(RunTelemetryOutcome outcome, string deathCause)
         {
             string path = RunTelemetrySession.RunsCsvPath;
             if (string.IsNullOrEmpty(path)) return;
 
-            float runTime = runStatistics != null ? runStatistics.PlayTime : 0f;
+            float runTime = RunSeconds;
             int finalLevel = heroExperience != null ? heroExperience.CurrentLevel : 1;
             int totalKills = runStatistics != null ? runStatistics.EnemiesKilled : 0;
             int totalCoins = runStatistics != null ? runStatistics.CoinsEarned : 0;
             int totalShards = runStatistics != null ? runStatistics.BossShardsEarned : 0;
             int bestCombo = runStatistics != null ? runStatistics.BestCombo : 0;
+            // A fight the run ended in counts up to the end (a lost or unfinished fight).
+            float bossFight = bossDefeated ? bossFightSeconds
+                : bossReached ? Mathf.Max(0f, runTime - bossReachedSeconds)
+                : -1f;
 
             string topSourcesStr = FormatRunTopDamageSources(runTime, out KeyValuePair<string, float>[] topShares);
 
-            double avgW1_10 = countLuIntervalW1_10 > 0 ? sumLuIntervalW1_10 / countLuIntervalW1_10 : 0.0;
-            double avgW10_30 = countLuIntervalW10_30 > 0 ? sumLuIntervalW10_30 / countLuIntervalW10_30 : 0.0;
-            double avgW30Plus = countLuIntervalW30Plus > 0 ? sumLuIntervalW30Plus / countLuIntervalW30Plus : 0.0;
+            double avgEarly = countLuIntervalEarly > 0 ? sumLuIntervalEarly / countLuIntervalEarly : 0.0;
+            double avgMid = countLuIntervalMid > 0 ? sumLuIntervalMid / countLuIntervalMid : 0.0;
+            double avgLate = countLuIntervalLate > 0 ? sumLuIntervalLate / countLuIntervalLate : 0.0;
 
             subFieldSb.Clear();
             for (int i = 0; i < pickedCardHistoryCount; i++)
@@ -660,18 +761,22 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendCell(lineSb, strategyLabel);
             CsvUtility.AppendCell(lineSb, metaProfileLabel);
             CsvUtility.AppendInt(lineSb, arenaSeed);
-            CsvUtility.AppendInt(lineSb, deathWave);
-            CsvUtility.AppendCell(lineSb, deathCause);
             CsvUtility.AppendFloat(lineSb, runTime);
+            CsvUtility.AppendCell(lineSb, RunTelemetrySession.OutcomeId(outcome));
+            CsvUtility.AppendCell(lineSb, deathCause);
+            CsvUtility.AppendBool(lineSb, bossReached);
+            AppendOptionalSeconds(lineSb, bossReached ? bossReachedSeconds : -1f);
+            CsvUtility.AppendBool(lineSb, bossDefeated);
+            AppendOptionalSeconds(lineSb, bossFight);
             CsvUtility.AppendInt(lineSb, finalLevel);
             CsvUtility.AppendInt(lineSb, totalKills);
             CsvUtility.AppendInt(lineSb, totalCoins);
             CsvUtility.AppendInt(lineSb, totalShards);
             CsvUtility.AppendInt(lineSb, bestCombo);
             CsvUtility.AppendCell(lineSb, topSourcesStr);
-            CsvUtility.AppendCell(lineSb, countLuIntervalW1_10 > 0 ? avgW1_10.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
-            CsvUtility.AppendCell(lineSb, countLuIntervalW10_30 > 0 ? avgW10_30.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
-            CsvUtility.AppendCell(lineSb, countLuIntervalW30Plus > 0 ? avgW30Plus.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
+            CsvUtility.AppendCell(lineSb, countLuIntervalEarly > 0 ? avgEarly.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
+            CsvUtility.AppendCell(lineSb, countLuIntervalMid > 0 ? avgMid.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
+            CsvUtility.AppendCell(lineSb, countLuIntervalLate > 0 ? avgLate.ToString("F2", CultureInfo.InvariantCulture) : string.Empty);
             CsvUtility.AppendCell(lineSb, pickedCardsStr);
             int aliveMin1 = densitySampler.GetRunAlivePercentile(0, 60, 0.5f);
             int aliveMin3 = densitySampler.GetRunAlivePercentile(120, 180, 0.5f);
@@ -716,9 +821,13 @@ namespace ProjectB.Core.Telemetry
                 Strategy = strategyLabel,
                 MetaProfile = metaProfileLabel,
                 Seed = arenaSeed,
-                DeathWave = deathWave,
+                Outcome = outcome,
                 DeathCause = deathCause,
                 RunTimeSeconds = runTime,
+                BossReached = bossReached,
+                BossReachedSeconds = bossReached ? bossReachedSeconds : -1f,
+                BossDefeated = bossDefeated,
+                BossFightSeconds = bossFight,
                 FinalLevel = finalLevel,
                 TotalKills = totalKills,
                 TotalCoins = totalCoins,
@@ -727,12 +836,12 @@ namespace ProjectB.Core.Telemetry
                 TotalXp = totalXp,
                 ComboExpirations = comboExpirations,
                 ComboTierPercentages = tierPercentages,
-                AvgLevelUpIntervalW1_10 = avgW1_10,
-                AvgLevelUpIntervalW10_30 = avgW10_30,
-                AvgLevelUpIntervalW30Plus = avgW30Plus,
-                LevelUpCountW1_10 = countLuIntervalW1_10,
-                LevelUpCountW10_30 = countLuIntervalW10_30,
-                LevelUpCountW30Plus = countLuIntervalW30Plus,
+                AvgLevelUpIntervalMin0_3 = avgEarly,
+                AvgLevelUpIntervalMin3_9 = avgMid,
+                AvgLevelUpIntervalMin9Plus = avgLate,
+                LevelUpCountMin0_3 = countLuIntervalEarly,
+                LevelUpCountMin3_9 = countLuIntervalMid,
+                LevelUpCountMin9Plus = countLuIntervalLate,
                 AliveP50Min1 = aliveMin1,
                 AliveP50Min3 = aliveMin3,
                 AliveP50Min6Plus = aliveMin6Plus,
@@ -812,26 +921,32 @@ namespace ProjectB.Core.Telemetry
             else CsvUtility.AppendCell(sb, string.Empty, isLast);
         }
 
-        private string FormatWaveEventAndMutator()
+        private static void AppendOptionalSeconds(StringBuilder sb, float value, bool isLast = false)
+        {
+            if (value >= 0f) CsvUtility.AppendFloat(sb, value, isLast: isLast);
+            else CsvUtility.AppendCell(sb, string.Empty, isLast);
+        }
+
+        private string FormatSegmentEventAndMutator()
         {
             if (waveEventManager != null)
             {
                 if (waveEventManager.IsEventActive)
                 {
                     int b = (int)waveEventManager.ActiveEventType;
-                    if (b > 0 && b < 31) waveEventBitmask |= (1 << b);
+                    if (b > 0 && b < 31) segmentEventBitmask |= (1 << b);
                 }
                 if (waveEventManager.IsMutatorActive)
                 {
                     int b = (int)waveEventManager.ActiveMutatorType;
-                    if (b > 0 && b < 31) waveMutatorBitmask |= (1 << b);
+                    if (b > 0 && b < 31) segmentMutatorBitmask |= (1 << b);
                 }
             }
 
             subFieldSb.Clear();
             for (int bit = 1; bit < 31; bit++)
             {
-                if ((waveEventBitmask & (1 << bit)) != 0)
+                if ((segmentEventBitmask & (1 << bit)) != 0)
                 {
                     if (subFieldSb.Length > 0) subFieldSb.Append('|');
                     subFieldSb.Append("Event:").Append(((WaveEventType)bit).ToString());
@@ -839,7 +954,7 @@ namespace ProjectB.Core.Telemetry
             }
             for (int bit = 1; bit < 31; bit++)
             {
-                if ((waveMutatorBitmask & (1 << bit)) != 0)
+                if ((segmentMutatorBitmask & (1 << bit)) != 0)
                 {
                     if (subFieldSb.Length > 0) subFieldSb.Append('|');
                     subFieldSb.Append("Mutator:").Append(((WaveMutatorType)bit).ToString());
@@ -849,26 +964,26 @@ namespace ProjectB.Core.Telemetry
             return subFieldSb.Length > 0 ? subFieldSb.ToString() : "None";
         }
 
-        private string FormatWaveTop5DamageSources(float waveDuration)
+        private string FormatSegmentTop5DamageSources(float segmentDuration)
         {
             if (runStatistics == null) return string.Empty;
 
-            int curCount = runStatistics.DamageTracker.CopySnapshot(curWaveDamageIds, curWaveDamageTotals);
-            long waveTotalDamage = 0;
-            long waveReactionStatusDamage = 0;
+            int curCount = runStatistics.DamageTracker.CopySnapshot(curDamageIds, curDamageTotals);
+            long segmentTotalDamage = 0;
+            long segmentReactionStatusDamage = 0;
             int entryCount = 0;
-            float safeDur = Mathf.Max(0.1f, waveDuration);
+            float safeDur = Mathf.Max(0.1f, segmentDuration);
 
             for (int i = 0; i < curCount; i++)
             {
-                string id = curWaveDamageIds[i];
-                long curVal = curWaveDamageTotals[i];
+                string id = curDamageIds[i];
+                long curVal = curDamageTotals[i];
                 long prevVal = FindPreviousDamage(id);
                 long delta = curVal - prevVal;
                 if (delta <= 0) continue;
 
-                waveTotalDamage += delta;
-                if (IsReactionOrStatusSource(id)) waveReactionStatusDamage += delta;
+                segmentTotalDamage += delta;
+                if (IsReactionOrStatusSource(id)) segmentReactionStatusDamage += delta;
                 sortedDamageBuffer[entryCount++] = new DamageSourceEntry
                 {
                     SourceId = id,
@@ -877,15 +992,15 @@ namespace ProjectB.Core.Telemetry
                 };
             }
 
-            // Update baseline for next wave
+            // Update baseline for the next segment
             for (int i = 0; i < curCount; i++)
             {
-                prevWaveDamageIds[i] = curWaveDamageIds[i];
-                prevWaveDamageTotals[i] = curWaveDamageTotals[i];
+                prevSegmentDamageIds[i] = curDamageIds[i];
+                prevSegmentDamageTotals[i] = curDamageTotals[i];
             }
-            prevWaveDamageCount = curCount;
-            lastWaveTotalDamage = waveTotalDamage;
-            lastWaveReactionStatusDamage = waveReactionStatusDamage;
+            prevSegmentDamageCount = curCount;
+            lastSegmentTotalDamage = segmentTotalDamage;
+            lastSegmentReactionStatusDamage = segmentReactionStatusDamage;
 
             if (entryCount == 0) return string.Empty;
             Array.Sort(sortedDamageBuffer, 0, entryCount, DamageSourceDescendingComparer.Instance);
@@ -895,7 +1010,7 @@ namespace ProjectB.Core.Telemetry
             for (int i = 0; i < topN; i++)
             {
                 DamageSourceEntry e = sortedDamageBuffer[i];
-                float pct = waveTotalDamage > 0 ? (e.TotalDamage * 100f) / waveTotalDamage : 0f;
+                float pct = segmentTotalDamage > 0 ? (e.TotalDamage * 100f) / segmentTotalDamage : 0f;
                 if (i > 0) subFieldSb.Append('|');
                 subFieldSb.Append(e.SourceId)
                     .Append(':')
@@ -908,12 +1023,12 @@ namespace ProjectB.Core.Telemetry
 
         private long FindPreviousDamage(string id)
         {
-            for (int i = 0; i < prevWaveDamageCount; i++)
+            for (int i = 0; i < prevSegmentDamageCount; i++)
             {
-                if (ReferenceEquals(prevWaveDamageIds[i], id) ||
-                    string.Equals(prevWaveDamageIds[i], id, StringComparison.Ordinal))
+                if (ReferenceEquals(prevSegmentDamageIds[i], id) ||
+                    string.Equals(prevSegmentDamageIds[i], id, StringComparison.Ordinal))
                 {
-                    return prevWaveDamageTotals[i];
+                    return prevSegmentDamageTotals[i];
                 }
             }
             return 0L;
@@ -924,7 +1039,7 @@ namespace ProjectB.Core.Telemetry
             topShares = Array.Empty<KeyValuePair<string, float>>();
             if (runStatistics == null) return string.Empty;
 
-            int curCount = runStatistics.DamageTracker.CopySnapshot(curWaveDamageIds, curWaveDamageTotals);
+            int curCount = runStatistics.DamageTracker.CopySnapshot(curDamageIds, curDamageTotals);
             long total = runStatistics.TotalDamageDealt;
             int entryCount = 0;
             float safeTime = Mathf.Max(1f, runTime);
@@ -932,14 +1047,14 @@ namespace ProjectB.Core.Telemetry
 
             for (int i = 0; i < curCount; i++)
             {
-                long dmg = curWaveDamageTotals[i];
-                if (dmg <= 0 || string.IsNullOrEmpty(curWaveDamageIds[i])) continue;
-                if (IsReactionOrStatusSource(curWaveDamageIds[i])) lastRunReactionStatusDamage += dmg;
+                long dmg = curDamageTotals[i];
+                if (dmg <= 0 || string.IsNullOrEmpty(curDamageIds[i])) continue;
+                if (IsReactionOrStatusSource(curDamageIds[i])) lastRunReactionStatusDamage += dmg;
 
                 float share = total > 0 ? (float)dmg / total : 0f;
                 sortedDamageBuffer[entryCount++] = new DamageSourceEntry
                 {
-                    SourceId = curWaveDamageIds[i],
+                    SourceId = curDamageIds[i],
                     TotalDamage = dmg,
                     Share = share,
                     Dps = dmg / safeTime

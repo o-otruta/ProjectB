@@ -7,6 +7,19 @@ using UnityEngine;
 
 namespace ProjectB.Core.Telemetry
 {
+    /// <summary>
+    /// How a run ended, as telemetry sees it (plan 22.1b). <see cref="Death"/> and <see cref="Victory"/> are the game's
+    /// own ends (22.1e starts setting Victory when the map's boss dies); <see cref="TimeLimit"/> is the bot's run limit;
+    /// <see cref="Stopped"/> is everything else that cut a run short (watchdog, benchmark pass, leaving the scene).
+    /// </summary>
+    public enum RunTelemetryOutcome
+    {
+        Death = 0,
+        Victory = 1,
+        TimeLimit = 2,
+        Stopped = 3
+    }
+
     public struct CompletedRunSummary
     {
         public string RunId;
@@ -14,9 +27,17 @@ namespace ProjectB.Core.Telemetry
         public string Strategy;
         public string MetaProfile;
         public int Seed;
-        public int DeathWave;
+        public RunTelemetryOutcome Outcome;
         public string DeathCause;
+        /// <summary>Run clock seconds at the end of the run (<see cref="ProjectB.Core.RunClock"/>).</summary>
         public float RunTimeSeconds;
+        /// <summary>The map's boss appeared (the first big boss; Stone Golem while waves exist).</summary>
+        public bool BossReached;
+        /// <summary>Run seconds at the boss's arrival; −1 when it never came.</summary>
+        public float BossReachedSeconds;
+        public bool BossDefeated;
+        /// <summary>Seconds from the boss's arrival to its death, or to the run's end if it lived; −1 without a boss.</summary>
+        public float BossFightSeconds;
         public int FinalLevel;
         public int TotalKills;
         public int TotalCoins;
@@ -25,12 +46,13 @@ namespace ProjectB.Core.Telemetry
         public int TotalXp;
         public int ComboExpirations;
         public float[] ComboTierPercentages;
-        public double AvgLevelUpIntervalW1_10;
-        public double AvgLevelUpIntervalW10_30;
-        public double AvgLevelUpIntervalW30Plus;
-        public int LevelUpCountW1_10;
-        public int LevelUpCountW10_30;
-        public int LevelUpCountW30Plus;
+        /// <summary>Average seconds between level-ups that landed at run minute 0–3 / 3–9 / 9+.</summary>
+        public double AvgLevelUpIntervalMin0_3;
+        public double AvgLevelUpIntervalMin3_9;
+        public double AvgLevelUpIntervalMin9Plus;
+        public int LevelUpCountMin0_3;
+        public int LevelUpCountMin3_9;
+        public int LevelUpCountMin9Plus;
         /// <summary>Median living enemies over play-time minute 1 / minute 3 / minute 6+ (−1 when the run did not reach it).</summary>
         public int AliveP50Min1;
         public int AliveP50Min3;
@@ -74,9 +96,27 @@ namespace ProjectB.Core.Telemetry
         public static IReadOnlyList<CompletedRunSummary> CompletedRuns => s_completedRuns;
         public static IReadOnlyDictionary<string, CardOfferStat> CardStats => s_cardStats;
 
-        public static string WavesCsvPath => string.IsNullOrEmpty(SessionDirectory) ? null : Path.Combine(SessionDirectory, "waves.csv");
+        public static string MinutesCsvPath => string.IsNullOrEmpty(SessionDirectory) ? null : Path.Combine(SessionDirectory, "minutes.csv");
         public static string RunsCsvPath => string.IsNullOrEmpty(SessionDirectory) ? null : Path.Combine(SessionDirectory, "runs.csv");
         public static string CardsCsvPath => string.IsNullOrEmpty(SessionDirectory) ? null : Path.Combine(SessionDirectory, "cards.csv");
+
+        /// <summary>The bot's run limit ends a run as <see cref="RunTelemetryOutcome.TimeLimit"/>.</summary>
+        public const string TIME_LIMIT_REASON = "TimeLimitReached";
+
+        /// <summary>Outcome of a run the game did not end: the bot's time limit, or a stop for any other reason.</summary>
+        public static RunTelemetryOutcome OutcomeForStopReason(string stopReason) =>
+            string.Equals(stopReason, TIME_LIMIT_REASON, StringComparison.Ordinal)
+                ? RunTelemetryOutcome.TimeLimit
+                : RunTelemetryOutcome.Stopped;
+
+        /// <summary>The outcome column of runs.csv.</summary>
+        public static string OutcomeId(RunTelemetryOutcome outcome) => outcome switch
+        {
+            RunTelemetryOutcome.Death => "death",
+            RunTelemetryOutcome.Victory => "victory",
+            RunTelemetryOutcome.TimeLimit => "time_limit",
+            _ => "stopped"
+        };
 
         public static void EnableManualSession()
         {

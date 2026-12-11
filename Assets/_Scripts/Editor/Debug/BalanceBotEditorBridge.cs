@@ -148,6 +148,8 @@ namespace ProjectB.EditorScripts
             }
         }
 
+        private static string F0(float value) => value.ToString("F0", CultureInfo.InvariantCulture);
+
         private static string BuildSimulatorComparisonMarkdown()
         {
             WaveConfig waveConfig = BalanceCurveSimulator.LoadDefaultWaveConfig();
@@ -161,16 +163,18 @@ namespace ProjectB.EditorScripts
             XpSimulationSummary xp = BalanceCurveSimulator.SimulateXpCurve(waveConfig, 1.0f);
 
             var sb = new StringBuilder(1024);
-            sb.AppendLine("### Analytical Wall Waves (`BalanceCurveSimulator`)");
+            sb.AppendLine("### Analytical Wall Minutes (`BalanceCurveSimulator`, by run time)");
             sb.AppendLine();
-            sb.AppendLine("| Model Archetype | Assumed AoE DPS | Assumed ST DPS | Predicted Wall Wave | Req DPS at Wall |");
+            sb.AppendLine("| Model Archetype | Assumed AoE DPS | Assumed ST DPS | Predicted Wall | Req DPS at Wall |");
             sb.AppendLine("|---|---:|---:|---:|---:|");
             if (dps.Archetypes != null)
             {
                 for (int i = 0; i < dps.Archetypes.Length; i++)
                 {
                     BuildDpsWallEntry e = dps.Archetypes[i];
-                    string wallStr = e.ClearedWave100 ? "Clears W100" : $"W{e.WallWave}";
+                    string wallStr = e.ClearsHorizon
+                        ? $"Clears {BalanceCurveSimulator.FormatClock(BalanceCurveSimulator.SIMULATION_HORIZON_MINUTES)}"
+                        : BalanceCurveSimulator.FormatClock(e.WallMinutes);
                     sb.AppendLine(
                         $"| {e.ArchetypeName} | {e.AoeDps.ToString("F0", CultureInfo.InvariantCulture)} | " +
                         $"{e.SingleTargetDps.ToString("F0", CultureInfo.InvariantCulture)} | {wallStr} | " +
@@ -178,11 +182,16 @@ namespace ProjectB.EditorScripts
                 }
             }
             sb.AppendLine();
-            sb.AppendLine("### Analytical Economy & XP Forecast");
+            sb.AppendLine("### Analytical Economy & XP Forecast (by run time)");
             sb.AppendLine();
-            sb.AppendLine($"- **Predicted Coins/hr (1.25x menu overhead):** W8=`{econ.CoinsPerHourWave8.ToString("F0", CultureInfo.InvariantCulture)}` | W15=`{econ.CoinsPerHourWave15.ToString("F0", CultureInfo.InvariantCulture)}` | W25=`{econ.CoinsPerHourWave25.ToString("F0", CultureInfo.InvariantCulture)}` | W50=`{econ.CoinsPerHourWave50.ToString("F0", CultureInfo.InvariantCulture)}` | W100=`{econ.CoinsPerHourWave100.ToString("F0", CultureInfo.InvariantCulture)}`");
-            sb.AppendLine($"- **Predicted Shards/hr (W25):** `{econ.ShardsPerHourWave25.ToString("F1", CultureInfo.InvariantCulture)}`");
-            sb.AppendLine($"- **Predicted W30+ LevelUp interval (1.0x XP):** avg `{xp.AvgSecondsPerLevelUpAfter30.ToString("F1", CultureInfo.InvariantCulture)}s` (min `{xp.MinSecondsPerLevelUpAfter30.ToString("F1", CultureInfo.InvariantCulture)}s`)");
+            sb.AppendLine(
+                $"- **Predicted Coins/hr by run length (1.25x menu overhead):** 2:30=`{F0(econ.CoinsPerHourStage2_5Min)}` | " +
+                $"4:45=`{F0(econ.CoinsPerHourStage4_75Min)}` | 8:00=`{F0(econ.CoinsPerHourStage8Min)}` | " +
+                $"15:00=`{F0(econ.CoinsPerHourStage15Min)}` | 26:30=`{F0(econ.CoinsPerHourStage26_5Min)}`");
+            sb.AppendLine($"- **Predicted Shards/hr (8:00 runs):** `{econ.ShardsPerHourStage8Min.ToString("F1", CultureInfo.InvariantCulture)}`");
+            sb.AppendLine(
+                $"- **Predicted LevelUp interval after 9:00 (1.0x XP):** avg `{xp.AvgSecondsPerLevelUpAfter9Min.ToString("F1", CultureInfo.InvariantCulture)}s` " +
+                $"(min `{xp.MinSecondsPerLevelUpAfter9Min.ToString("F1", CultureInfo.InvariantCulture)}s`)");
             sb.AppendLine();
             return sb.ToString();
         }

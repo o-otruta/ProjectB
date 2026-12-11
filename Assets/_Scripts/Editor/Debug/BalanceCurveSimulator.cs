@@ -27,12 +27,16 @@ namespace ProjectB.EditorScripts
         public float EstimatedHoursToFullMeta;
         public float EstimatedHoursToHalfMetaWithDaily;
         public float EstimatedHoursToFullMetaWithDaily;
-        public float CoinsPerHourWave8;
-        public float CoinsPerHourWave15;
-        public float CoinsPerHourWave25;
-        public float CoinsPerHourWave50;
-        public float CoinsPerHourWave100;
-        public float ShardsPerHourWave25;
+        /// <summary>
+        /// Coins per real hour of runs that last 2:30 / 4:45 / 8:00 / 15:00 / 26:30 of run time (plan 22.1b), the ends of the
+        /// old W8 / W15 / W25 (Golem) / W50 / W100 stages; see <see cref="BalanceCurveSimulator.EconomyStageMinutes"/>.
+        /// </summary>
+        public float CoinsPerHourStage2_5Min;
+        public float CoinsPerHourStage4_75Min;
+        public float CoinsPerHourStage8Min;
+        public float CoinsPerHourStage15Min;
+        public float CoinsPerHourStage26_5Min;
+        public float ShardsPerHourStage8Min;
     }
 
     public struct BuildDpsWallEntry
@@ -40,18 +44,26 @@ namespace ProjectB.EditorScripts
         public string ArchetypeName;
         public float AoeDps;
         public float SingleTargetDps;
-        public int WallWave;
+        /// <summary>Run minute the build stops keeping up (the start of the wave it fails), plan 22.1b.</summary>
+        public float WallMinutes;
         public float RequiredDpsAtWall;
-        public bool ClearedWave100;
+        /// <summary>The build keeps up through the whole simulated horizon (<see cref="BalanceCurveSimulator.SIMULATION_HORIZON_MINUTES"/>).</summary>
+        public bool ClearsHorizon;
     }
 
     public struct DpsSimulationSummary
     {
         public BuildDpsWallEntry[] Archetypes;
-        public int GolemWave25Hp;
-        public int NecromancerWave50Hp;
-        public int FrostLichWave75Hp;
-        public int DemonLordWave100Hp;
+        /// <summary>Scaled HP of each boss when it arrives (wave 25 / 50 / 75 / 100 while waves exist).</summary>
+        public int GolemHp;
+        public int NecromancerHp;
+        public int FrostLichHp;
+        public int DemonLordHp;
+        /// <summary>Run minute each boss arrives in the simulation (−1 past the simulated waves).</summary>
+        public float GolemArrivalMinutes;
+        public float NecromancerArrivalMinutes;
+        public float FrostLichArrivalMinutes;
+        public float DemonLordArrivalMinutes;
     }
 
     public struct XpSimulationSummary
@@ -59,18 +71,38 @@ namespace ProjectB.EditorScripts
         public float XpMultiplier;
         public int BaseXp;
         public float XpExponent;
-        public int LevelAtWave5;
-        public int LevelAtWave25;
-        public int LevelAtWave100;
-        public float AvgLevelUpsPerWaveAfter30;
-        public float AvgSecondsPerLevelUpAfter30;
-        public float MinSecondsPerLevelUpAfter30;
+        /// <summary>Hero level at 1:30 / 8:00 / 15:00 of run time (the old W5 / W25 / W54 checkpoints).</summary>
+        public int LevelAtMinute1_5;
+        public int LevelAtMinute8;
+        public int LevelAtMinute15;
+        /// <summary>Hero level at each of <see cref="BalanceCurveSimulator.DefaultSampleMinutes"/>.</summary>
+        public int[] LevelsAtSampleMinutes;
+        /// <summary>Level-ups per minute and seconds per level-up after 9:00 (the old W30+), boss fights excluded.</summary>
+        public float AvgLevelUpsPerMinuteAfter9Min;
+        public float AvgSecondsPerLevelUpAfter9Min;
+        public float MinSecondsPerLevelUpAfter9Min;
     }
 
     public class BalanceCurveSimulator : EditorWindow
     {
-        public static readonly int[] DefaultSampleWaves = { 1, 5, 10, 25, 50, 75, 100 };
-        public static readonly int[] ExtendedSampleWaves = { 1, 3, 5, 8, 10, 12, 15, 20, 25, 30, 40, 50, 75, 100 };
+        /// <summary>
+        /// Run minutes the reports sample (plan 22.1b). While waves still exist the simulation runs wave by wave and
+        /// every sample reads the wave active at that run time; 22.1c moves the data itself onto the run schedule.
+        /// </summary>
+        public static readonly float[] DefaultSampleMinutes = { 1f, 3f, 5f, 8f, 10f, 12f, 15f };
+        public static readonly float[] ExtendedSampleMinutes = { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f, 11f, 12f, 13f, 14f, 15f, 17.5f, 20f };
+
+        /// <summary>Run lengths of the economy stages: the ends of the old W8 / W15 / W25 / W50 / W100 stages (2:29 / 4:41 / 7:53 / 14:39 / 26:11).</summary>
+        public static readonly float[] EconomyStageMinutes = { 2.5f, 4.75f, 8f, 15f, 26.5f };
+
+        /// <summary>The first five runs of a new player (the old W5 / W6 / W7 / W8 / W8 runs, 1:33–2:29).</summary>
+        public static readonly float[] FirstFiveRunMinutes = { 1.5f, 2f, 2f, 2.5f, 2.5f };
+
+        /// <summary>DPS walls are searched up to this run minute (the bot's run limit; a 22.1 run ends at the boss near 15:00).</summary>
+        public const float SIMULATION_HORIZON_MINUTES = 20f;
+
+        /// <summary>Level-up pace is checked after this run time (the old W30+, which began at 9:04).</summary>
+        public const float LATE_LEVEL_UP_FROM_SECONDS = 540f;
 
         private enum ReportTab
         {
@@ -233,7 +265,7 @@ namespace ProjectB.EditorScripts
             }
 
             var sb = new StringBuilder(6144);
-            sb.AppendLine(BuildSimulationReport(config, ExtendedSampleWaves));
+            sb.AppendLine(BuildSimulationReport(config, ExtendedSampleMinutes));
             sb.AppendLine();
             sb.AppendLine(BuildEconomyReport(config));
             sb.AppendLine();
@@ -243,26 +275,26 @@ namespace ProjectB.EditorScripts
             return sb.ToString();
         }
 
-        public static string BuildSimulationReport(WaveConfig config, int[] waves = null)
+        public static string BuildSimulationReport(WaveConfig config, float[] minutes = null)
         {
             if (config == null)
             {
                 return "WaveConfig is not assigned.";
             }
 
-            int[] sampleWaves = (waves != null && waves.Length > 0) ? waves : DefaultSampleWaves;
-            int maxSampleWave = 1;
-            for (int i = 0; i < sampleWaves.Length; i++)
+            float[] sampleMinutes = (minutes != null && minutes.Length > 0) ? minutes : DefaultSampleMinutes;
+            float maxSampleMinutes = 1f;
+            for (int i = 0; i < sampleMinutes.Length; i++)
             {
-                maxSampleWave = Mathf.Max(maxSampleWave, sampleWaves[i]);
+                maxSampleMinutes = Mathf.Max(maxSampleMinutes, sampleMinutes[i]);
             }
 
             DensityCurveConfig density = LoadDefaultDensityConfig();
             GetDefaultXpCurveParameters(out int baseXp, out float xpExp);
-            List<WaveSimRow> rows = SimulateWavesDetailed(config, maxSampleWave, 1f, 1f, false, 0f, baseXp, xpExp);
+            List<WaveSimRow> rows = SimulateRowsCovering(config, maxSampleMinutes * 60f, 1f, 1f, false, 0f, baseXp, xpExp);
 
             var sb = new StringBuilder(2048);
-            sb.AppendLine("=== ProjectB Balance Curve Simulation ===");
+            sb.AppendLine("=== ProjectB Balance Curve Simulation (by run time) ===");
             if (density != null)
             {
                 sb.AppendLine(
@@ -281,25 +313,28 @@ namespace ProjectB.EditorScripts
                 $"HpLinear={config.hpLinearPerWave:F3}, HpQuad={config.hpQuadraticPerWave:F4}, " +
                 $"DmgLinear={config.damageLinearPerWave:F3}, MaxDmgMult={config.maxDamageMultiplier:F2}, " +
                 $"CoinLinear={config.coinLinearPerWave:F3}, MaxCoinMult={config.maxCoinMultiplier:F2}");
+            sb.AppendLine("Each sample reads the wave active at that run time (waves stand in for the run schedule until 22.1c).");
             sb.AppendLine();
 
-            for (int i = 0; i < sampleWaves.Length; i++)
+            for (int i = 0; i < sampleMinutes.Length; i++)
             {
-                int wave = Mathf.Max(1, sampleWaves[i]);
+                float sampleSeconds = Mathf.Max(0f, sampleMinutes[i] * 60f);
+                WaveSimRow row = rows[FindRowAt(rows, sampleSeconds)];
+                int wave = row.Wave;
                 float hpMult = config.GetHpDifficultyMultiplier(wave);
                 float dmgMult = config.GetDamageDifficultyMultiplier(wave);
                 float coinMult = config.GetCoinMultiplier(wave);
                 float elitePct = config.GetEliteChanceForWave(wave) * 100f;
-                WaveSimRow row = wave <= rows.Count ? rows[wave - 1] : default;
-                int startSeconds = Mathf.RoundToInt(row.StartSeconds);
+                int clock = Mathf.RoundToInt(sampleSeconds);
+                float killsPerMinute = row.DurationSeconds > 0f ? row.Kills * 60f / row.DurationSeconds : 0f;
 
-                bool isBoss = config.bosses != null && config.bosses.Count > 0 && WaveManager.IsBossWave(wave, config.bossInterval);
+                bool isBoss = row.IsBoss;
                 bool isMiniBoss = WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval);
                 EnemyWaveEntry intro = config.GetIntroEntryForWave(wave);
 
                 sb.Append(
-                    $"Wave {wave,3} | t {startSeconds / 60,2}:{startSeconds % 60:00} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | " +
-                    $"Alive {row.AvgTargetAlive,3:F0} | Kills {row.Kills,4:F0} | Phase {row.DurationSeconds,4:F1}s | Elite {elitePct,2:F0}%");
+                    $"t {clock / 60,2}:{clock % 60:00} | W{wave,3} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | " +
+                    $"Alive {row.AvgTargetAlive,3:F0} | Kills/min {killsPerMinute,4:F0} | Lv {LevelAtSeconds(rows, sampleSeconds, baseXp, xpExp),2} | Elite {elitePct,2:F0}%");
                 if (intro != null && intro.enemy != null)
                 {
                     sb.Append($" | INTRO: {intro.enemy.name} ({Mathf.RoundToInt(intro.introSpawnShare * 100f)}%)");
@@ -422,12 +457,11 @@ namespace ProjectB.EditorScripts
 
             GetDefaultXpCurveParameters(out int baseXp, out float xpExp);
 
-            float first5Coins =
-                SimulateRunToWave(config, 5, 1f, 1f, true, 0f, baseXp, xpExp).CumulativeCoins +
-                SimulateRunToWave(config, 6, 1f, 1f, true, 0f, baseXp, xpExp).CumulativeCoins +
-                SimulateRunToWave(config, 7, 1f, 1f, true, 0f, baseXp, xpExp).CumulativeCoins +
-                2f * SimulateRunToWave(config, 8, 1f, 1f, true, 0f, baseXp, xpExp).CumulativeCoins +
-                SLAYER_ACHIEVEMENT_COINS;
+            float first5Coins = SLAYER_ACHIEVEMENT_COINS;
+            for (int i = 0; i < FirstFiveRunMinutes.Length; i++)
+            {
+                first5Coins += SimulateRunToMinutes(config, FirstFiveRunMinutes[i], 1f, 1f, true, 0f, baseXp, xpExp).CumulativeCoins;
+            }
 
             int first5Purchases = 0;
             float remainingBudget = first5Coins;
@@ -444,24 +478,25 @@ namespace ProjectB.EditorScripts
                 }
             }
 
-            RunAggregate w8 = SimulateRunToWave(config, 8, 1.0f, 1.00f, true, 0.00f, baseXp, xpExp);
-            RunAggregate w15 = SimulateRunToWave(config, 15, 1.2f, 1.05f, true, 0.15f, baseXp, xpExp);
-            RunAggregate w25 = SimulateRunToWave(config, 25, 1.4f, 1.15f, true, 0.30f, baseXp, xpExp);
-            RunAggregate w50 = SimulateRunToWave(config, 50, 1.8f, 1.30f, true, 0.50f, baseXp, xpExp);
-            RunAggregate w100 = SimulateRunToWave(config, 100, 2.2f, 1.45f, true, 0.65f, baseXp, xpExp);
+            // Stage runs by run time (plan 22.1b), meta bonuses growing as before (XP, coins, Altar clears).
+            RunAggregate stage1 = SimulateRunToMinutes(config, EconomyStageMinutes[0], 1.0f, 1.00f, true, 0.00f, baseXp, xpExp);
+            RunAggregate stage2 = SimulateRunToMinutes(config, EconomyStageMinutes[1], 1.2f, 1.05f, true, 0.15f, baseXp, xpExp);
+            RunAggregate stage3 = SimulateRunToMinutes(config, EconomyStageMinutes[2], 1.4f, 1.15f, true, 0.30f, baseXp, xpExp);
+            RunAggregate stage4 = SimulateRunToMinutes(config, EconomyStageMinutes[3], 1.8f, 1.30f, true, 0.50f, baseXp, xpExp);
+            RunAggregate stage5 = SimulateRunToMinutes(config, EconomyStageMinutes[4], 2.2f, 1.45f, true, 0.65f, baseXp, xpExp);
 
-            float cph8 = CoinsPerHour(w8);
-            float cph15 = CoinsPerHour(w15);
-            float cph25 = CoinsPerHour(w25);
-            float cph50 = CoinsPerHour(w50);
-            float cph100 = CoinsPerHour(w100);
-            float sph25 = w25.TotalMinutes > 0f ? w25.CumulativeShards / (w25.TotalMinutes * MENU_OVERHEAD_MULTIPLIER / 60f) : 0f;
+            float cph1 = CoinsPerHour(stage1);
+            float cph2 = CoinsPerHour(stage2);
+            float cph3 = CoinsPerHour(stage3);
+            float cph4 = CoinsPerHour(stage4);
+            float cph5 = CoinsPerHour(stage5);
+            float sph3 = stage3.TotalMinutes > 0f ? stage3.CumulativeShards / (stage3.TotalMinutes * MENU_OVERHEAD_MULTIPLIER / 60f) : 0f;
 
             float dailyPerHour = EstimateDailyCoinsPerHour(dailyBonus);
             int fullCoinTarget = totalMetaCoins + innerCoins;
 
-            SimulateCareerHours(halfCost, fullCoinTarget, cph8, cph15, cph25, cph50, cph100, 0f, out float halfNoDaily, out float fullNoDaily);
-            SimulateCareerHours(halfCost, fullCoinTarget, cph8, cph15, cph25, cph50, cph100, dailyPerHour, out float halfWithDaily, out float fullWithDaily);
+            SimulateCareerHours(halfCost, fullCoinTarget, cph1, cph2, cph3, cph4, cph5, 0f, out float halfNoDaily, out float fullNoDaily);
+            SimulateCareerHours(halfCost, fullCoinTarget, cph1, cph2, cph3, cph4, cph5, dailyPerHour, out float halfWithDaily, out float fullWithDaily);
 
             return new EconomySimulationSummary
             {
@@ -477,12 +512,12 @@ namespace ProjectB.EditorScripts
                 EstimatedHoursToFullMeta = fullNoDaily,
                 EstimatedHoursToHalfMetaWithDaily = halfWithDaily,
                 EstimatedHoursToFullMetaWithDaily = fullWithDaily,
-                CoinsPerHourWave8 = cph8,
-                CoinsPerHourWave15 = cph15,
-                CoinsPerHourWave25 = cph25,
-                CoinsPerHourWave50 = cph50,
-                CoinsPerHourWave100 = cph100,
-                ShardsPerHourWave25 = sph25
+                CoinsPerHourStage2_5Min = cph1,
+                CoinsPerHourStage4_75Min = cph2,
+                CoinsPerHourStage8Min = cph3,
+                CoinsPerHourStage15Min = cph4,
+                CoinsPerHourStage26_5Min = cph5,
+                ShardsPerHourStage8Min = sph3
             };
         }
 
@@ -492,6 +527,7 @@ namespace ProjectB.EditorScripts
             GetDefaultXpCurveParameters(out int baseXp, out float xpExp);
 
             var rows = SimulateWavesDetailed(config, 100, 1f, 1f, false, 0f, baseXp, xpExp);
+            float horizonSeconds = SIMULATION_HORIZON_MINUTES * 60f;
 
             // ASSUMPTION: Archetype AoE and Single-Target DPS values below are analytical estimates
             // (not measured from live combat simulation) and MUST be validated/calibrated via playtesting.
@@ -507,13 +543,14 @@ namespace ProjectB.EditorScripts
             var entries = new BuildDpsWallEntry[specs.Length];
             for (int a = 0; a < specs.Length; a++)
             {
-                int wallWave = 100;
-                bool cleared100 = true;
+                float wallMinutes = SIMULATION_HORIZON_MINUTES;
+                bool clears = true;
                 float reqAtWall = 0f;
 
                 for (int i = 0; i < rows.Count; i++)
                 {
                     WaveSimRow row = rows[i];
+                    if (row.StartSeconds >= horizonSeconds) break;
                     float required = row.IsBoss
                         ? row.TotalHp / BOSS_TARGET_FIGHT_SECONDS
                         : row.RequiredAoeDps;
@@ -521,9 +558,9 @@ namespace ProjectB.EditorScripts
 
                     if (buildDps < required)
                     {
-                        wallWave = row.Wave;
+                        wallMinutes = row.StartSeconds / 60f;
                         reqAtWall = required;
-                        cleared100 = false;
+                        clears = false;
                         break;
                     }
                     reqAtWall = required;
@@ -534,20 +571,32 @@ namespace ProjectB.EditorScripts
                     ArchetypeName = specs[a].Name,
                     AoeDps = specs[a].AoeDps,
                     SingleTargetDps = specs[a].SingleTargetDps,
-                    WallWave = wallWave,
+                    WallMinutes = wallMinutes,
                     RequiredDpsAtWall = reqAtWall,
-                    ClearedWave100 = cleared100
+                    ClearsHorizon = clears
                 };
             }
 
             return new DpsSimulationSummary
             {
                 Archetypes = entries,
-                GolemWave25Hp = GetBossScaledHp(config, 25),
-                NecromancerWave50Hp = GetBossScaledHp(config, 50),
-                FrostLichWave75Hp = GetBossScaledHp(config, 75),
-                DemonLordWave100Hp = GetBossScaledHp(config, 100)
+                GolemHp = GetBossScaledHp(config, 25),
+                NecromancerHp = GetBossScaledHp(config, 50),
+                FrostLichHp = GetBossScaledHp(config, 75),
+                DemonLordHp = GetBossScaledHp(config, 100),
+                GolemArrivalMinutes = WaveStartMinutes(rows, 25),
+                NecromancerArrivalMinutes = WaveStartMinutes(rows, 50),
+                FrostLichArrivalMinutes = WaveStartMinutes(rows, 75),
+                DemonLordArrivalMinutes = WaveStartMinutes(rows, 100)
             };
+        }
+
+        /// <summary>"7:28" for 7.47 minutes; "-" for a negative value.</summary>
+        public static string FormatClock(float minutes)
+        {
+            if (minutes < 0f) return "-";
+            int total = Mathf.RoundToInt(minutes * 60f);
+            return $"{total / 60}:{total % 60:00}";
         }
 
         public static XpSimulationSummary SimulateXpCurve(
@@ -565,24 +614,24 @@ namespace ProjectB.EditorScripts
             }
 
             var rows = SimulateWavesDetailed(config, 100, xpMultiplier, 1f, true, 0f, baseXp, xpExponent);
-            int lvl5 = rows.Count >= 5 ? rows[4].HeroLevel : 1;
-            int lvl25 = rows.Count >= 25 ? rows[24].HeroLevel : 1;
-            int lvl100 = rows.Count >= 100 ? rows[99].HeroLevel : 1;
+            var levels = new int[DefaultSampleMinutes.Length];
+            for (int i = 0; i < levels.Length; i++)
+            {
+                levels[i] = LevelAtSeconds(rows, DefaultSampleMinutes[i] * 60f, baseXp, xpExponent);
+            }
 
-            int post30Waves = 0;
-            int post30LevelUps = 0;
-            float post30Seconds = 0f;
+            int lateLevelUps = 0;
+            float lateSeconds = 0f;
 
             for (int i = 0; i < rows.Count; i++)
             {
                 WaveSimRow row = rows[i];
-                if (row.Wave < 30 || row.IsBoss) continue;
-                post30Waves++;
-                post30LevelUps += row.LevelUps;
-                post30Seconds += row.DurationSeconds;
+                if (row.StartSeconds < LATE_LEVEL_UP_FROM_SECONDS || row.IsBoss) continue;
+                lateLevelUps += row.LevelUps;
+                lateSeconds += row.DurationSeconds;
             }
 
-            // Shortest real gap between two level-ups on W30+. Wave phases are shorter than 15 s late in the run,
+            // Shortest real gap between two level-ups after 9:00 (the old W30+). Wave phases are shorter than 15 s late in the run,
             // so "phase length / level-ups in the phase" would cap at the phase length; time each level-up instead:
             // a regular wave's XP arrives evenly over its phase, a boss wave pays out when the boss dies.
             float minSecPerLu = float.MaxValue;
@@ -603,7 +652,7 @@ namespace ProjectB.EditorScripts
                     float levelUpSeconds = row.IsBoss || gain <= 0f
                         ? row.StartSeconds + row.DurationSeconds
                         : row.StartSeconds + row.DurationSeconds * Mathf.Clamp01(consumed / gain);
-                    if (lastLevelUpSeconds >= 0f && row.Wave >= 30 && !row.IsBoss)
+                    if (lastLevelUpSeconds >= 0f && row.StartSeconds >= LATE_LEVEL_UP_FROM_SECONDS && !row.IsBoss)
                     {
                         minSecPerLu = Mathf.Min(minSecPerLu, levelUpSeconds - lastLevelUpSeconds);
                     }
@@ -613,9 +662,8 @@ namespace ProjectB.EditorScripts
                 xpBuffer = Mathf.Max(0f, xpBuffer + gain - consumed);
             }
 
-            float avgLuPerWave = post30Waves > 0 ? (float)post30LevelUps / post30Waves : 0f;
-            // Wave phases are timed by DensityCurveConfig (13-19 s), so use the simulated seconds, not a fixed wave length.
-            float avgSecPerLu = post30LevelUps > 0 ? post30Seconds / post30LevelUps : 999f;
+            float avgLuPerMinute = lateSeconds > 0f ? lateLevelUps * 60f / lateSeconds : 0f;
+            float avgSecPerLu = lateLevelUps > 0 ? lateSeconds / lateLevelUps : 999f;
             if (minSecPerLu == float.MaxValue) minSecPerLu = 999f;
 
             return new XpSimulationSummary
@@ -623,12 +671,13 @@ namespace ProjectB.EditorScripts
                 XpMultiplier = xpMultiplier,
                 BaseXp = baseXp,
                 XpExponent = xpExponent,
-                LevelAtWave5 = lvl5,
-                LevelAtWave25 = lvl25,
-                LevelAtWave100 = lvl100,
-                AvgLevelUpsPerWaveAfter30 = avgLuPerWave,
-                AvgSecondsPerLevelUpAfter30 = avgSecPerLu,
-                MinSecondsPerLevelUpAfter30 = minSecPerLu
+                LevelAtMinute1_5 = LevelAtSeconds(rows, 90f, baseXp, xpExponent),
+                LevelAtMinute8 = LevelAtSeconds(rows, 480f, baseXp, xpExponent),
+                LevelAtMinute15 = LevelAtSeconds(rows, 900f, baseXp, xpExponent),
+                LevelsAtSampleMinutes = levels,
+                AvgLevelUpsPerMinuteAfter9Min = avgLuPerMinute,
+                AvgSecondsPerLevelUpAfter9Min = avgSecPerLu,
+                MinSecondsPerLevelUpAfter9Min = minSecPerLu
             };
         }
 
@@ -658,14 +707,14 @@ namespace ProjectB.EditorScripts
             sb.AppendLine($"Total Meta Coins: {summary.TotalMetaCoins} ({summary.TotalMetaLevels} levels) + Inner Constellation {summary.InnerConstellationCoins} = {summary.TotalMetaCoins + summary.InnerConstellationCoins}");
             sb.AppendLine($"Constellation Total Shards: {summary.TotalConstellationShards}");
             sb.AppendLine($"50% Levels Threshold ({summary.HalfLevelsCount} cheapest buys): {summary.HalfLevelsCoinCost} coins");
-            sb.AppendLine($"First 5 Runs (W5,6,7,8,8 + Slayer 200): {summary.FirstFiveRunsCoins:F0} coins -> {summary.FirstFiveRunsPurchases} meta purchases (target: 3-5)");
+            sb.AppendLine($"First 5 Runs (1:30, 2:00, 2:00, 2:30, 2:30 of run time + Slayer 200): {summary.FirstFiveRunsCoins:F0} coins -> {summary.FirstFiveRunsPurchases} meta purchases (target: 3-5)");
             sb.AppendLine();
-            sb.AppendLine("Stage Income Rates (85% pickup eff, 1.25x menu/LU overhead):");
-            sb.AppendLine($"  - W8   (Run 2-5):   {summary.CoinsPerHourWave8,6:F0} coins/hr");
-            sb.AppendLine($"  - W15  (Early):     {summary.CoinsPerHourWave15,6:F0} coins/hr");
-            sb.AppendLine($"  - W25  (Golem):     {summary.CoinsPerHourWave25,6:F0} coins/hr | {summary.ShardsPerHourWave25:F1} shards/hr");
-            sb.AppendLine($"  - W50  (Mid-Late):  {summary.CoinsPerHourWave50,6:F0} coins/hr");
-            sb.AppendLine($"  - W100 (Endgame):   {summary.CoinsPerHourWave100,6:F0} coins/hr");
+            sb.AppendLine("Stage Income Rates by run length (85% pickup eff, 1.25x menu/LU overhead):");
+            sb.AppendLine($"  - 2:30  runs (Run 2-5, old W8):    {summary.CoinsPerHourStage2_5Min,6:F0} coins/hr");
+            sb.AppendLine($"  - 4:45  runs (Early, old W15):     {summary.CoinsPerHourStage4_75Min,6:F0} coins/hr");
+            sb.AppendLine($"  - 8:00  runs (Golem, old W25):     {summary.CoinsPerHourStage8Min,6:F0} coins/hr | {summary.ShardsPerHourStage8Min:F1} shards/hr");
+            sb.AppendLine($"  - 15:00 runs (Mid-Late, old W50):  {summary.CoinsPerHourStage15Min,6:F0} coins/hr");
+            sb.AppendLine($"  - 26:30 runs (Endgame, old W100):  {summary.CoinsPerHourStage26_5Min,6:F0} coins/hr");
             sb.AppendLine();
             sb.AppendLine($"Estimated Hours (Pure F2P, 0 daily):     50% = {summary.EstimatedHoursToHalfMeta:F1}h | 100% = {summary.EstimatedHoursToFullMeta:F1}h");
             sb.AppendLine($"Estimated Hours (F2P + ~300/h daily):    50% = {summary.EstimatedHoursToHalfMetaWithDaily:F1}h | 100% = {summary.EstimatedHoursToFullMetaWithDaily:F1}h");
@@ -678,16 +727,20 @@ namespace ProjectB.EditorScripts
 
             DpsSimulationSummary summary = SimulateBuildDps(config);
             var sb = new StringBuilder(1024);
-            sb.AppendLine("=== Build DPS & Wall Wave Model ===");
+            sb.AppendLine("=== Build DPS & Wall Minute Model (by run time) ===");
             sb.AppendLine("NOTE: Archetype DPS figures are analytical assumptions to be verified in playtests.");
-            sb.AppendLine($"Boss Scaled HP: W25 Golem={summary.GolemWave25Hp} | W50 Necro={summary.NecromancerWave50Hp} | W75 Lich={summary.FrostLichWave75Hp} | W100 DemonLord={summary.DemonLordWave100Hp}");
+            sb.AppendLine(
+                $"Boss Scaled HP at arrival: Golem {FormatClock(summary.GolemArrivalMinutes)}={summary.GolemHp} | " +
+                $"Necro {FormatClock(summary.NecromancerArrivalMinutes)}={summary.NecromancerHp} | " +
+                $"Lich {FormatClock(summary.FrostLichArrivalMinutes)}={summary.FrostLichHp} | " +
+                $"DemonLord {FormatClock(summary.DemonLordArrivalMinutes)}={summary.DemonLordHp}");
             sb.AppendLine();
             if (summary.Archetypes != null)
             {
                 for (int i = 0; i < summary.Archetypes.Length; i++)
                 {
                     BuildDpsWallEntry e = summary.Archetypes[i];
-                    string status = e.ClearedWave100 ? "CLEARS W100" : $"Wall @ W{e.WallWave}";
+                    string status = e.ClearsHorizon ? $"CLEARS {FormatClock(SIMULATION_HORIZON_MINUTES)}" : $"Wall @ {FormatClock(e.WallMinutes)}";
                     sb.AppendLine($"  - {e.ArchetypeName,-56} | AoE {e.AoeDps,4:F0} / ST {e.SingleTargetDps,4:F0} | {status} (ReqDPS {e.RequiredDpsAtWall:F0})");
                 }
             }
@@ -707,8 +760,8 @@ namespace ProjectB.EditorScripts
             {
                 XpSimulationSummary s = SimulateXpCurve(config, mults[i], baseXp, xpExp);
                 sb.AppendLine(
-                    $"  - XP x{s.XpMultiplier:F1}: W5 Lv={s.LevelAtWave5,2} | W25 Lv={s.LevelAtWave25,2} | W100 Lv={s.LevelAtWave100,2} | " +
-                    $"W30+ avg {s.AvgLevelUpsPerWaveAfter30:F2} LU/wave (~{s.AvgSecondsPerLevelUpAfter30:F1}s/LU, min={s.MinSecondsPerLevelUpAfter30:F1}s)");
+                    $"  - XP x{s.XpMultiplier:F1}: 1:30 Lv={s.LevelAtMinute1_5,2} | 8:00 Lv={s.LevelAtMinute8,2} | 15:00 Lv={s.LevelAtMinute15,2} | " +
+                    $"after 9:00 avg {s.AvgLevelUpsPerMinuteAfter9Min:F2} LU/min (~{s.AvgSecondsPerLevelUpAfter9Min:F1}s/LU, min={s.MinSecondsPerLevelUpAfter9Min:F1}s)");
             }
             return sb.ToString();
         }
@@ -728,6 +781,9 @@ namespace ProjectB.EditorScripts
             public int LevelUps;
             public float CumulativeCoins;
             public float CumulativeShards;
+            /// <summary>Coins and shards this wave paid (after pickup efficiency and the coin bonus).</summary>
+            public float Coins;
+            public float Shards;
         }
 
         private struct RunAggregate
@@ -819,9 +875,14 @@ namespace ProjectB.EditorScripts
             if (hoursToFull < 0f) hoursToFull = 200f;
         }
 
-        private static RunAggregate SimulateRunToWave(
+        /// <summary>
+        /// A run that lasts <paramref name="minutes"/> of run time (plan 22.1b). While waves exist it runs wave by wave:
+        /// the waves that ended by then pay in full; the wave in progress pays its horde coins in proportion to the time
+        /// spent in it, a boss wave and the wave's shards only once the wave has ended.
+        /// </summary>
+        private static RunAggregate SimulateRunToMinutes(
             WaveConfig config,
-            int maxWave,
+            float minutes,
             float xpMult,
             float coinBonusMult,
             bool includeEvents,
@@ -829,17 +890,105 @@ namespace ProjectB.EditorScripts
             int baseXp,
             float xpExponent)
         {
-            var rows = SimulateWavesDetailed(config, maxWave, xpMult, coinBonusMult, includeEvents, shrineClearRate, baseXp, xpExponent);
-            if (rows.Count == 0) return default;
-            float totalSec = 0f;
-            for (int i = 0; i < rows.Count; i++) totalSec += rows[i].DurationSeconds;
-            WaveSimRow last = rows[rows.Count - 1];
+            float endSeconds = Mathf.Max(0f, minutes * 60f);
+            var rows = SimulateRowsCovering(config, endSeconds, xpMult, coinBonusMult, includeEvents, shrineClearRate, baseXp, xpExponent);
+            float coins = 0f;
+            float shards = 0f;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                WaveSimRow row = rows[i];
+                float rowEnd = row.StartSeconds + row.DurationSeconds;
+                if (rowEnd <= endSeconds + 0.001f)
+                {
+                    coins += row.Coins;
+                    shards += row.Shards;
+                    continue;
+                }
+                if (row.StartSeconds < endSeconds && !row.IsBoss && row.DurationSeconds > 0f)
+                {
+                    coins += row.Coins * (endSeconds - row.StartSeconds) / row.DurationSeconds;
+                }
+                break;
+            }
+
             return new RunAggregate
             {
-                CumulativeCoins = last.CumulativeCoins,
-                CumulativeShards = last.CumulativeShards,
-                TotalMinutes = totalSec / 60f
+                CumulativeCoins = coins,
+                CumulativeShards = shards,
+                TotalMinutes = endSeconds / 60f
             };
+        }
+
+        /// <summary>Simulated waves that cover at least <paramref name="seconds"/> of run time.</summary>
+        private static List<WaveSimRow> SimulateRowsCovering(
+            WaveConfig config,
+            float seconds,
+            float xpMult,
+            float coinBonusMult,
+            bool includeEvents,
+            float shrineClearRate,
+            int baseXp,
+            float xpExponent)
+        {
+            int maxWave = 100;
+            while (true)
+            {
+                var rows = SimulateWavesDetailed(config, maxWave, xpMult, coinBonusMult, includeEvents, shrineClearRate, baseXp, xpExponent);
+                if (rows.Count == 0) return rows;
+                WaveSimRow last = rows[rows.Count - 1];
+                if (last.StartSeconds + last.DurationSeconds >= seconds || maxWave >= 1600) return rows;
+                maxWave *= 2;
+            }
+        }
+
+        /// <summary>Index of the wave active at <paramref name="seconds"/> of run time (the last wave past the end).</summary>
+        private static int FindRowAt(List<WaveSimRow> rows, float seconds)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (seconds < rows[i].StartSeconds + rows[i].DurationSeconds) return i;
+            }
+            return Mathf.Max(0, rows.Count - 1);
+        }
+
+        /// <summary>Run minute wave <paramref name="wave"/> starts at in <paramref name="rows"/>; −1 past them.</summary>
+        private static float WaveStartMinutes(List<WaveSimRow> rows, int wave)
+        {
+            return wave >= 1 && wave <= rows.Count ? rows[wave - 1].StartSeconds / 60f : -1f;
+        }
+
+        /// <summary>
+        /// Hero level at <paramref name="seconds"/> of run time: a regular wave's XP arrives evenly over its phase,
+        /// a boss wave pays out when the boss dies (as in <see cref="SimulateXpCurve"/>).
+        /// </summary>
+        private static int LevelAtSeconds(List<WaveSimRow> rows, float seconds, int baseXp, float xpExponent)
+        {
+            float xp = 0f;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                WaveSimRow row = rows[i];
+                float rowEnd = row.StartSeconds + row.DurationSeconds;
+                if (rowEnd <= seconds + 0.001f)
+                {
+                    xp += row.XpGained;
+                    continue;
+                }
+                if (row.StartSeconds < seconds && !row.IsBoss && row.DurationSeconds > 0f)
+                {
+                    xp += row.XpGained * (seconds - row.StartSeconds) / row.DurationSeconds;
+                }
+                break;
+            }
+
+            int level = 1;
+            int need = HeroExperience.CalculateXPForLevel(level, baseXp, xpExponent);
+            while (need > 0 && xp >= need)
+            {
+                xp -= need;
+                level++;
+                need = HeroExperience.CalculateXPForLevel(level, baseXp, xpExponent);
+            }
+            return level;
         }
 
         private static List<WaveSimRow> SimulateWavesDetailed(
@@ -876,6 +1025,7 @@ namespace ProjectB.EditorScripts
                 float coinMult = config.GetCoinMultiplier(wave);
 
                 float waveStartSeconds = runSeconds;
+                float shardsBefore = cumShards;
                 float waveHp;
                 float waveXp;
                 float waveCoins;
@@ -979,7 +1129,9 @@ namespace ProjectB.EditorScripts
                     HeroLevel = level,
                     LevelUps = levelUps,
                     CumulativeCoins = cumCoins,
-                    CumulativeShards = cumShards
+                    CumulativeShards = cumShards,
+                    Coins = finalWaveCoins,
+                    Shards = cumShards - shardsBefore
                 });
             }
 

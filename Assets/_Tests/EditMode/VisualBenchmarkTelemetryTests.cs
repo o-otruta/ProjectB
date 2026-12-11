@@ -31,7 +31,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void DensitySampler_TakesOneSamplePerSecond_AndComputesWavePercentiles()
+        public void DensitySampler_TakesOneSamplePerSecond_AndComputesSegmentPercentiles()
         {
             var sampler = new HordeDensitySampler();
             sampler.ResetRun();
@@ -41,16 +41,16 @@ namespace ProjectB.Tests.EditMode
                 sampler.AddSample(s, 9999, surrounded: false); // same second: ignored
             }
 
-            sampler.GetWaveStats(out int p50, out int p90, out int max, out float surroundedPct);
-            Assert.AreEqual(10, sampler.WaveSampleCount);
+            sampler.GetSegmentStats(out int p50, out int p90, out int max, out float surroundedPct);
+            Assert.AreEqual(10, sampler.SegmentSampleCount);
             Assert.AreEqual(50, p50);
             Assert.AreEqual(90, p90);
             Assert.AreEqual(100, max);
             Assert.AreEqual(50f, surroundedPct, 0.01f);
 
-            sampler.ResetWave();
-            sampler.GetWaveStats(out p50, out _, out _, out surroundedPct);
-            Assert.AreEqual(-1, p50, "empty wave window");
+            sampler.ResetSegment();
+            sampler.GetSegmentStats(out p50, out _, out _, out surroundedPct);
+            Assert.AreEqual(-1, p50, "empty segment window");
             Assert.AreEqual(-1f, surroundedPct);
         }
 

@@ -79,8 +79,8 @@ namespace ProjectB.Core.BalanceBot
         [Range(30, 120)] public int simulationFps = 60;
         [Tooltip("Только legacy-режим (useFixedStepSimulation = false).")]
         [Range(1f, 12f)] public float timeScale = 6f;
-        [Min(1)] public int maxWaveLimit = 100;
-        [Min(1f)] public float maxRunMinutes = 30f;
+        [Tooltip("Run limit in minutes of the run clock (combat seconds, plan 22.1b); a run that lasts it ends as TimeLimit.")]
+        [Min(1f)] public float maxRunMinutes = 20f;
 
         public static BalanceBotConfig CreateRuntimeDefault()
         {

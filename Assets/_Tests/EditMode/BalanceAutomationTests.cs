@@ -435,8 +435,8 @@ namespace ProjectB.Tests.EditMode
         {
             var sampler = new ReactionTelemetrySampler();
             sampler.ResetRun();
-            Assert.AreEqual(-1f, sampler.WaveControlPct, "No samples yet");
-            Assert.AreEqual(-1, sampler.WaveSurfacesPercentile(0.9f));
+            Assert.AreEqual(-1f, sampler.SegmentControlPct, "No samples yet");
+            Assert.AreEqual(-1, sampler.SegmentSurfacesPercentile(0.9f));
 
             sampler.RecordReaction(ReactionId.Steam);
             sampler.RecordReaction(ReactionId.Steam);
@@ -445,20 +445,20 @@ namespace ProjectB.Tests.EditMode
             sampler.RecordReaction(ReactionId.None);
             for (int s = 0; s < 10; s++) sampler.AddSample(controllable: 20, locked: s < 5 ? 4 : 0, surfaces: s, clouds: s / 5);
 
-            Assert.AreEqual(4, sampler.WaveReactionTotal);
-            Assert.AreEqual(3, sampler.WaveReactionCount(ReactionId.Steam));
-            Assert.AreEqual(10f, sampler.WaveControlPct, 0.001f, "20 locked of 200 enemy-seconds");
-            Assert.AreEqual(5, sampler.WaveSurfacesPercentile(0.5f));
-            Assert.AreEqual(8, sampler.WaveSurfacesPercentile(0.9f));
-            Assert.AreEqual(1, sampler.WaveCloudsPercentile(0.9f));
+            Assert.AreEqual(4, sampler.SegmentReactionTotal);
+            Assert.AreEqual(3, sampler.SegmentReactionCount(ReactionId.Steam));
+            Assert.AreEqual(10f, sampler.SegmentControlPct, 0.001f, "20 locked of 200 enemy-seconds");
+            Assert.AreEqual(5, sampler.SegmentSurfacesPercentile(0.5f));
+            Assert.AreEqual(8, sampler.SegmentSurfacesPercentile(0.9f));
+            Assert.AreEqual(1, sampler.SegmentCloudsPercentile(0.9f));
             var text = new StringBuilder();
-            sampler.AppendWaveCounts(text);
+            sampler.AppendSegmentCounts(text);
             Assert.AreEqual("explosion:1|steam:3", text.ToString(), "Codex order, only reactions that happened");
 
-            sampler.ResetWave();
-            Assert.AreEqual(0, sampler.WaveReactionTotal);
-            Assert.AreEqual(-1f, sampler.WaveControlPct);
-            Assert.AreEqual(4, sampler.RunReactionTotal, "A new wave keeps the run counts");
+            sampler.ResetSegment();
+            Assert.AreEqual(0, sampler.SegmentReactionTotal);
+            Assert.AreEqual(-1f, sampler.SegmentControlPct);
+            Assert.AreEqual(4, sampler.RunReactionTotal, "A new segment keeps the run counts");
             Assert.AreEqual(2, sampler.RunUniqueReactions);
             Assert.AreEqual(10f, sampler.RunControlPct, 0.001f);
             Assert.AreEqual(8, sampler.RunSurfacesPercentile(0.9f));
@@ -487,16 +487,16 @@ namespace ProjectB.Tests.EditMode
             var counts = new int[ReactionIds.Count];
             counts[(int)ReactionId.Steam] = 30;
             counts[(int)ReactionId.Explosion] = 10;
-            CompletedRunSummary Run(string strategy, int wave, float reactionPct) => new CompletedRunSummary
+            CompletedRunSummary Run(string strategy, float seconds, float reactionPct) => new CompletedRunSummary
             {
-                RunId = strategy + wave,
+                RunId = strategy + seconds,
                 HeroId = "knight",
                 Strategy = strategy,
                 MetaProfile = "Fresh",
-                DeathWave = wave,
+                Outcome = RunTelemetryOutcome.Death,
                 DeathCause = "SlimeData",
-                RunTimeSeconds = 120f,
-                ReactionsTotal = 40,
+                RunTimeSeconds = seconds,
+                ReactionsTotal = Mathf.RoundToInt(seconds / 3f),
                 UniqueReactions = 2,
                 ReactionCounts = counts,
                 ReactionStatusDamagePct = reactionPct,
@@ -508,12 +508,189 @@ namespace ProjectB.Tests.EditMode
             };
 
             string md = BalanceBotReportGenerator.BuildSummaryMarkdown(
-                new[] { Run("Elemental", 12, 30f), Run("Elemental", 14, 34f), Run("Random", 10, 8f) },
+                new[] { Run("Elemental", 120f, 30f), Run("Elemental", 180f, 34f), Run("Random", 90f, 8f) },
                 new Dictionary<string, CardOfferStat>());
             StringAssert.Contains("## 7. Reactions", md);
-            StringAssert.Contains("| Elemental | Fresh | 2 | 13.0 (n=2) | 20.0 (n=2) | 2 (n=2) | 32.0% (n=2) | 12.0% (n=2) | 9 (n=2) (9) | 2 (n=2) (2) |", md);
+            StringAssert.Contains("| Elemental | Fresh | 2 | 150 (n=2) | 20.0 (n=2) | 2 (n=2) | 32.0% (n=2) | 12.0% (n=2) | 9 (n=2) (9) | 2 (n=2) (2) |", md);
             StringAssert.Contains("steam 75% · explosion 25%", md);
             StringAssert.Contains("## 8. BalanceCurveSimulator", md);
+        }
+
+        [Test]
+        public void BotReport_GroupStats_EndTimeBossAndVictoryShares_TimeLimitCountsAtTheLimit_StoppedLeftOut()
+        {
+            CompletedRunSummary Run(RunTelemetryOutcome outcome, float seconds, float bossAt, float fight, int coins) => new CompletedRunSummary
+            {
+                HeroId = "knight",
+                Strategy = "Elemental",
+                MetaProfile = "Mid",
+                Outcome = outcome,
+                RunTimeSeconds = seconds,
+                BossReached = bossAt >= 0f,
+                BossReachedSeconds = bossAt,
+                BossDefeated = fight >= 0f,
+                BossFightSeconds = fight,
+                TotalCoins = coins,
+                TotalKills = 100,
+                ComboTierPercentages = Array.Empty<float>(),
+                TopDamageShares = Array.Empty<KeyValuePair<string, float>>()
+            };
+
+            var runs = new[]
+            {
+                Run(RunTelemetryOutcome.Death, 300f, -1f, -1f, 100),
+                Run(RunTelemetryOutcome.TimeLimit, 1200f, 450f, 70f, 1000),
+                Run(RunTelemetryOutcome.Victory, 900f, 850f, 50f, 800),
+                Run(RunTelemetryOutcome.Stopped, 60f, -1f, -1f, 20)
+            };
+            BalanceBotReportGenerator.GroupStats st = BalanceBotReportGenerator.ComputeGroupStats(runs);
+            Assert.AreEqual(4, st.Runs);
+            Assert.AreEqual(3, st.Counted, "a stopped run is left out of the end time and the shares");
+            Assert.AreEqual(900.0, st.MedianEndSeconds, 0.001, "the time-limited run counts at the limit");
+            Assert.AreEqual(2, st.BossReached);
+            Assert.AreEqual(2, st.BossKilled);
+            Assert.AreEqual(1, st.Victories);
+            Assert.AreEqual(2, st.BossFightCount);
+            Assert.AreEqual(60.0, st.MedianBossFightSeconds, 0.001);
+            Assert.AreEqual(1, st.TimeLimit);
+            Assert.AreEqual(1, st.Stopped);
+            Assert.AreEqual(1920.0 * 60.0 / 2460.0, st.CoinsPerMinute, 0.001, "all coins over all run time");
+            Assert.AreEqual("7:28", BalanceBotReportGenerator.FormatClock(448.0));
+
+            string md = BalanceBotReportGenerator.BuildSummaryMarkdown(runs, new Dictionary<string, CardOfferStat>());
+            StringAssert.Contains("| knight | Elemental | Mid | 4 | 15:00 | ", md);
+            StringAssert.Contains("| 67% (2/3) | 67% (2/3) | 33% (1/3) | 60 (n=2) |", md);
+            StringAssert.Contains("## 4. LevelUp Intervals by Run Time", md);
+
+            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.TimeLimit }));
+            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.Stopped }));
+            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.Death }));
+            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.Victory }));
+            Assert.AreEqual(RunTelemetryOutcome.TimeLimit, RunTelemetrySession.OutcomeForStopReason(RunTelemetrySession.TIME_LIMIT_REASON));
+            Assert.AreEqual(RunTelemetryOutcome.Stopped, RunTelemetrySession.OutcomeForStopReason("WatchdogTimeout"));
+            Assert.AreEqual("victory", RunTelemetrySession.OutcomeId(RunTelemetryOutcome.Victory));
+        }
+
+        [Test]
+        public void RunTelemetry_WritesARowPerRunMinute_AndOneForTheBossFight_RunRowHasEndTimeOutcomeAndBoss()
+        {
+            string dir = Path.Combine(Path.GetTempPath(), "ProjectB_TelemetryMinutes_" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                RunTelemetrySession.BeginBatchSession(dir);
+                RunTelemetrySession.ActiveStrategyLabel = "Random";
+                RunTelemetrySession.ActiveMetaProfileLabel = "Fresh";
+                RunTelemetrySession.ActiveRunIdOverride = "knight_Random_Fresh_s1_001";
+
+                var bus = new GameEventBus();
+                var stats = new RunStatistics();
+                RunClock clock = stats.Clock;
+                var telemetry = new RunTelemetry(bus, stats);
+                telemetry.Start();
+                telemetry.MarkBatchJobRun();
+
+                clock.JumpTo(10f);
+                bus.Publish(new HeroLeveledUpEvent(2));
+                clock.JumpTo(30f);
+                bus.Publish(new HeroLeveledUpEvent(3));
+                telemetry.Tick();
+                clock.JumpTo(61f);
+                telemetry.Tick();                                   // minute 0 ends
+                clock.JumpTo(100f);
+                bus.Publish(new BossSpawnedEvent("golem", "Golem", 1000, 1000, isMiniBoss: false));   // cuts minute 1
+                bus.Publish(new BossSpawnedEvent("orc", "Orc", 100, 100, isMiniBoss: true));          // mini-bosses do not count
+                clock.JumpTo(130f);
+                telemetry.Tick();                                   // a boss fight is one row, not split at 2:00
+                clock.JumpTo(160f);
+                bus.Publish(new BossDefeatedEvent("golem", isMiniBoss: false));                        // boss row
+                clock.JumpTo(181f);
+                telemetry.Tick();                                   // minute 2 (2:40–3:01)
+                clock.JumpTo(200f);
+                bus.Publish(new HeroLeveledUpEvent(4));
+
+                // Between minute boundaries a tick allocates nothing.
+                Assert.IsTrue(GcAllocs.CanCount(), "GC.Alloc recorder");
+                GcAllocs.Begin();
+                for (int i = 0; i < 600; i++)
+                {
+                    clock.JumpTo(200f + i * 0.05f);
+                    telemetry.Tick();
+                }
+                int allocations = GcAllocs.End();
+                Assert.AreEqual(0, allocations, "RunTelemetry.Tick between minute boundaries allocates nothing");
+
+                clock.JumpTo(250f);
+                telemetry.FinalizeRun(RunTelemetrySession.TIME_LIMIT_REASON);   // the last, interrupted minute 3
+                telemetry.Dispose();
+
+                string[] minutes = File.ReadAllLines(Path.Combine(dir, "minutes.csv"));
+                Assert.AreEqual(RunTelemetry.MINUTES_HEADER, minutes[0]);
+                Assert.AreEqual(6, minutes.Length, "header + minutes 0, 1 (cut), the boss fight, 2 and 3");
+                string[] header = minutes[0].Split(',');
+                int minuteCol = Array.IndexOf(header, "minute");
+                int phaseCol = Array.IndexOf(header, "phase");
+                int startCol = Array.IndexOf(header, "segment_start_s");
+                int durationCol = Array.IndexOf(header, "segment_duration_s");
+                string[] expectedMinute = { "0", "1", "1", "2", "3" };
+                string[] expectedPhase = { "horde", "horde", "boss", "horde", "horde" };
+                string[] expectedStart = { "0.00", "61.00", "100.00", "160.00", "181.00" };
+                string[] expectedDuration = { "61.00", "39.00", "60.00", "21.00", "69.00" };
+                for (int i = 0; i < 5; i++)
+                {
+                    string[] cells = minutes[i + 1].Split(',');
+                    Assert.AreEqual(expectedMinute[i], cells[minuteCol], $"row {i} minute");
+                    Assert.AreEqual(expectedPhase[i], cells[phaseCol], $"row {i} phase");
+                    Assert.AreEqual(expectedStart[i], cells[startCol], $"row {i} start");
+                    Assert.AreEqual(expectedDuration[i], cells[durationCol], $"row {i} duration");
+                }
+
+                string[] runs = File.ReadAllLines(Path.Combine(dir, "runs.csv"));
+                Assert.AreEqual(RunTelemetry.RUNS_HEADER, runs[0]);
+                string[] runHeader = runs[0].Split(',');
+                string[] run = runs[1].Split(',');
+                Assert.AreEqual("250.00", run[Array.IndexOf(runHeader, "end_time_s")]);
+                Assert.AreEqual("time_limit", run[Array.IndexOf(runHeader, "outcome")]);
+                Assert.AreEqual("TimeLimitReached", run[Array.IndexOf(runHeader, "death_cause")]);
+                Assert.AreEqual("true", run[Array.IndexOf(runHeader, "boss_reached")]);
+                Assert.AreEqual("100.00", run[Array.IndexOf(runHeader, "boss_reached_s")]);
+                Assert.AreEqual("true", run[Array.IndexOf(runHeader, "boss_defeated")]);
+                Assert.AreEqual("60.00", run[Array.IndexOf(runHeader, "boss_fight_s")]);
+                Assert.AreEqual("15.00", run[Array.IndexOf(runHeader, "avg_levelup_interval_0_3m_s")], "level-ups at 0:10 and 0:30");
+                Assert.AreEqual("170.00", run[Array.IndexOf(runHeader, "avg_levelup_interval_3_9m_s")], "the level-up at 3:20");
+                Assert.AreEqual(string.Empty, run[Array.IndexOf(runHeader, "avg_levelup_interval_9m_plus_s")]);
+
+                CompletedRunSummary summary = RunTelemetrySession.CompletedRuns[0];
+                Assert.AreEqual(RunTelemetryOutcome.TimeLimit, summary.Outcome);
+                Assert.AreEqual(250f, summary.RunTimeSeconds, 0.001f);
+                Assert.IsTrue(summary.BossReached && summary.BossDefeated);
+                Assert.AreEqual(60f, summary.BossFightSeconds, 0.001f);
+                Assert.AreEqual(2, summary.LevelUpCountMin0_3);
+                Assert.AreEqual(1, summary.LevelUpCountMin3_9);
+
+                // A death: the game over event ends the run, a boss still alive counts its fight up to the end.
+                RunTelemetrySession.ActiveRunIdOverride = "knight_Random_Fresh_s2_002";
+                var bus2 = new GameEventBus();
+                var stats2 = new RunStatistics();
+                var dying = new RunTelemetry(bus2, stats2);
+                dying.Start();
+                dying.MarkBatchJobRun();
+                stats2.Clock.JumpTo(400f);
+                bus2.Publish(new BossSpawnedEvent("golem", "Golem", 1000, 1000, isMiniBoss: false));
+                stats2.Clock.JumpTo(430f);
+                bus2.Publish(new GameOverEvent(25, 0));
+                dying.Dispose();
+                CompletedRunSummary died = RunTelemetrySession.CompletedRuns[1];
+                Assert.AreEqual(RunTelemetryOutcome.Death, died.Outcome);
+                Assert.IsTrue(died.BossReached);
+                Assert.IsFalse(died.BossDefeated);
+                Assert.AreEqual(30f, died.BossFightSeconds, 0.001f);
+                StringAssert.Contains(",death,", File.ReadAllLines(Path.Combine(dir, "runs.csv"))[2]);
+            }
+            finally
+            {
+                RunTelemetrySession.EndBatchSession();
+                if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            }
         }
 
         [Test]
@@ -551,17 +728,13 @@ namespace ProjectB.Tests.EditMode
                 string[] rows = File.ReadAllLines(Path.Combine(dir, "runs.csv"));
                 Assert.AreEqual(2, rows.Length, "header + the bot's run");
                 StringAssert.StartsWith("knight_Random_Fresh_s1_001,", rows[1]);
-                StringAssert.Contains(",SceneExited,", rows[1]);
+                StringAssert.Contains(",stopped,SceneExited,", rows[1]);
             }
             finally
             {
                 RunTelemetrySession.EndBatchSession();
                 if (Directory.Exists(dir)) Directory.Delete(dir, true);
             }
-
-            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { DeathCause = "SceneExited" }));
-            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { DeathCause = "WatchdogTimeout" }));
-            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { DeathCause = "SlimeData" }));
         }
 
         private static bool IsTelemetryStarted(RunTelemetry telemetry) =>

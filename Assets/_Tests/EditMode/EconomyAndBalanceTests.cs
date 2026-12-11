@@ -191,14 +191,14 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(config);
 
             XpSimulationSummary baseSummary = BalanceCurveSimulator.SimulateXpCurve(config, 1.0f, heroExp.BaseXP, heroExp.XpExponent);
-            Assert.GreaterOrEqual(baseSummary.LevelAtWave5, 4, "Wave 5 should feel active with >= 4 levels");
+            Assert.GreaterOrEqual(baseSummary.LevelAtMinute1_5, 4, "1:30 of run time (the old end of W5) should feel active with >= 4 levels");
 
             float[] multipliers = { 1.0f, 1.8f, 2.5f, 3.0f };
             for (int i = 0; i < multipliers.Length; i++)
             {
                 XpSimulationSummary s = BalanceCurveSimulator.SimulateXpCurve(config, multipliers[i], heroExp.BaseXP, heroExp.XpExponent);
-                Assert.GreaterOrEqual(s.MinSecondsPerLevelUpAfter30, 15f, $"W30+ min LU interval too fast at {multipliers[i]}x XP");
-                Assert.GreaterOrEqual(s.AvgSecondsPerLevelUpAfter30, 15f, $"W30+ avg LU interval too fast at {multipliers[i]}x XP");
+                Assert.GreaterOrEqual(s.MinSecondsPerLevelUpAfter9Min, 15f, $"After 9:00 (the old W30+) min LU interval too fast at {multipliers[i]}x XP");
+                Assert.GreaterOrEqual(s.AvgSecondsPerLevelUpAfter9Min, 15f, $"After 9:00 (the old W30+) avg LU interval too fast at {multipliers[i]}x XP");
             }
         }
 
@@ -225,15 +225,15 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(dps.Archetypes);
             Assert.AreEqual(5, dps.Archetypes.Length);
 
-            Assert.Less(dps.GolemWave25Hp, dps.NecromancerWave50Hp);
-            Assert.Less(dps.NecromancerWave50Hp, dps.FrostLichWave75Hp);
-            Assert.Less(dps.FrostLichWave75Hp, dps.DemonLordWave100Hp);
+            Assert.Less(dps.GolemHp, dps.NecromancerHp);
+            Assert.Less(dps.NecromancerHp, dps.FrostLichHp);
+            Assert.Less(dps.FrostLichHp, dps.DemonLordHp);
 
             for (int i = 1; i < dps.Archetypes.Length; i++)
             {
-                Assert.GreaterOrEqual(dps.Archetypes[i].WallWave, dps.Archetypes[i - 1].WallWave);
+                Assert.GreaterOrEqual(dps.Archetypes[i].WallMinutes, dps.Archetypes[i - 1].WallMinutes);
             }
-            Assert.GreaterOrEqual(dps.Archetypes[dps.Archetypes.Length - 1].WallWave, dps.Archetypes[0].WallWave);
+            Assert.GreaterOrEqual(dps.Archetypes[dps.Archetypes.Length - 1].WallMinutes, dps.Archetypes[0].WallMinutes);
         }
 
         [Test]
@@ -250,9 +250,38 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(waveReport.Contains("Coin x"));
             Assert.IsTrue(econReport.Contains("Total Meta Coins:"));
-            Assert.IsTrue(dpsReport.Contains("Build DPS & Wall Wave Model"));
+            Assert.IsTrue(dpsReport.Contains("Build DPS & Wall Minute Model"));
             Assert.IsTrue(xpReport.Contains("XP & LevelUp Frequency Model"));
             Assert.IsTrue(fullReport.Contains("Economy & Meta Progression Simulation"));
+        }
+
+        [Test]
+        public void BalanceCurveSimulator_SamplesRunMinutes_AndPlacesWavesOnTheRunClock()
+        {
+            WaveConfig config = BalanceCurveSimulator.LoadDefaultWaveConfig();
+            Assert.IsNotNull(config);
+
+            // 22.1b: reports sample run minutes {1, 3, 5, 8, 10, 12, 15}; waves only stand in for the schedule until 22.1c.
+            CollectionAssert.AreEqual(new[] { 1f, 3f, 5f, 8f, 10f, 12f, 15f }, BalanceCurveSimulator.DefaultSampleMinutes);
+            string report = BalanceCurveSimulator.BuildSimulationReport(config);
+            foreach (string clock in new[] { "t  1:00", "t  3:00", "t  5:00", "t  8:00", "t 10:00", "t 12:00", "t 15:00" })
+            {
+                StringAssert.Contains(clock, report);
+            }
+
+            // Stone Golem arrives at W25, 7:28 of run time (brief 22.1, section 2), the 15:00 sample reads ~W54.
+            DpsSimulationSummary dps = BalanceCurveSimulator.SimulateBuildDps(config);
+            Assert.That(dps.GolemArrivalMinutes, Is.InRange(7.2f, 7.7f));
+            Assert.Less(dps.GolemArrivalMinutes, dps.NecromancerArrivalMinutes);
+            StringAssert.Contains("t  1:30 | W  5 |", BalanceCurveSimulator.BuildSimulationReport(config, new[] { 1.5f }), "1:30 falls in W5 (1:14–1:33)");
+
+            // Level is non-decreasing over the sampled minutes.
+            XpSimulationSummary xp = BalanceCurveSimulator.SimulateXpCurve(config, 1f);
+            Assert.AreEqual(BalanceCurveSimulator.DefaultSampleMinutes.Length, xp.LevelsAtSampleMinutes.Length);
+            for (int i = 1; i < xp.LevelsAtSampleMinutes.Length; i++)
+            {
+                Assert.GreaterOrEqual(xp.LevelsAtSampleMinutes[i], xp.LevelsAtSampleMinutes[i - 1]);
+            }
         }
 
         [Test]

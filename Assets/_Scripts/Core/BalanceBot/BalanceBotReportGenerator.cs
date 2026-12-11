@@ -119,12 +119,16 @@ namespace ProjectB.Core.BalanceBot
 
         private static void AppendHeroStrategyMetaSection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
         {
-            sb.AppendLine("## 1. Hero x Strategy x Meta");
+            sb.AppendLine("## 1. Hero x Strategy x Meta (by run time, plan 22.1b)");
             sb.AppendLine();
-            sb.AppendLine("Median/P25/P75 count only runs that ended in death; runs stopped by the time/watchdog limit or by leaving the scene are listed as Stalled (with their wave).");
+            sb.AppendLine("End = run clock at the run's end (m:ss); runs stopped by the bot's time limit count at the limit, runs cut short " +
+                          "otherwise (watchdog, benchmark, leaving the scene) are left out and listed as Stopped. Boss = the map's boss " +
+                          "(the first big boss; Stone Golem while waves exist): reached = it appeared, killed = it died, victory = the " +
+                          "run ended in a win (22.1e). Boss fight = median seconds from its arrival to its death over the runs that killed it. " +
+                          "Coins/min = all coins of the group over all its run time.");
             sb.AppendLine();
-            sb.AppendLine("| Hero | Strategy | Meta | Runs | Median Wave | P25 Wave | P75 Wave | Median Time (s) | Avg Kills | Avg Coins | Stalled |");
-            sb.AppendLine("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---|");
+            sb.AppendLine("| Hero | Strategy | Meta | Runs | Median End | P25 End | P75 End | Boss Reached | Boss Killed | Victories | Median Boss Fight (s) | Coins/min | Avg Kills | Time Limit | Stopped |");
+            sb.AppendLine("|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|");
 
             var groups = new Dictionary<GroupKey, List<CompletedRunSummary>>();
             for (int i = 0; i < runs.Count; i++)
@@ -149,61 +153,105 @@ namespace ProjectB.Core.BalanceBot
                 return string.CompareOrdinal(a.Hero, b.Hero);
             });
 
-            var wavesBuf = new List<double>();
-            var timesBuf = new List<double>();
-
             for (int k = 0; k < keys.Count; k++)
             {
                 GroupKey key = keys[k];
-                List<CompletedRunSummary> list = groups[key];
-                wavesBuf.Clear();
-                timesBuf.Clear();
-
-                double sumKills = 0;
-                double sumCoins = 0;
-                var stalled = new StringBuilder();
-                for (int i = 0; i < list.Count; i++)
-                {
-                    if (IsStalledRun(list[i]))
-                    {
-                        if (stalled.Length > 0) stalled.Append(", ");
-                        stalled.Append('W').Append(list[i].DeathWave.ToString(CultureInfo.InvariantCulture));
-                    }
-                    else
-                    {
-                        wavesBuf.Add(list[i].DeathWave);
-                        timesBuf.Add(list[i].RunTimeSeconds);
-                    }
-                    sumKills += list[i].TotalKills;
-                    sumCoins += list[i].TotalCoins;
-                }
-
-                double p25 = Percentile(wavesBuf, 0.25);
-                double p50 = Percentile(wavesBuf, 0.50);
-                double p75 = Percentile(wavesBuf, 0.75);
-                double medTime = Percentile(timesBuf, 0.50);
-                double avgKills = sumKills / list.Count;
-                double avgCoins = sumCoins / list.Count;
-
+                GroupStats st = ComputeGroupStats(groups[key]);
                 sb.AppendLine(
-                    $"| {key.Hero} | {key.Strategy} | {key.Meta} | {list.Count} | " +
-                    $"{p50.ToString("F1", CultureInfo.InvariantCulture)} | " +
-                    $"{p25.ToString("F1", CultureInfo.InvariantCulture)} | " +
-                    $"{p75.ToString("F1", CultureInfo.InvariantCulture)} | " +
-                    $"{medTime.ToString("F1", CultureInfo.InvariantCulture)} | " +
-                    $"{avgKills.ToString("F1", CultureInfo.InvariantCulture)} | " +
-                    $"{avgCoins.ToString("F1", CultureInfo.InvariantCulture)} | " +
-                    $"{(stalled.Length > 0 ? stalled.ToString() : "-")} |");
+                    $"| {key.Hero} | {key.Strategy} | {key.Meta} | {st.Runs} | " +
+                    $"{FormatClock(st.MedianEndSeconds)} | {FormatClock(st.P25EndSeconds)} | {FormatClock(st.P75EndSeconds)} | " +
+                    $"{FormatShare(st.BossReached, st.Counted)} | {FormatShare(st.BossKilled, st.Counted)} | {FormatShare(st.Victories, st.Counted)} | " +
+                    $"{(st.BossFightCount > 0 ? st.MedianBossFightSeconds.ToString("F0", CultureInfo.InvariantCulture) + $" (n={st.BossFightCount})" : "-")} | " +
+                    $"{st.CoinsPerMinute.ToString("F1", CultureInfo.InvariantCulture)} | " +
+                    $"{st.AvgKills.ToString("F1", CultureInfo.InvariantCulture)} | {st.TimeLimit} | {st.Stopped} |");
             }
             sb.AppendLine();
         }
 
-        /// <summary>Забег остановлен лимитом времени/сторожем или выходом со сцены, а не смертью — его волна не «волна смерти».</summary>
-        public static bool IsStalledRun(CompletedRunSummary run)
+        /// <summary>Run-time summary of one group of runs (section 1, tests).</summary>
+        public struct GroupStats
         {
-            string cause = run.DeathCause;
-            return cause == "TimeLimitReached" || cause == "WatchdogTimeout" || cause == "SceneExited";
+            public int Runs;
+            /// <summary>Runs that count for the end time and the shares: every run but the stopped ones.</summary>
+            public int Counted;
+            public double MedianEndSeconds;
+            public double P25EndSeconds;
+            public double P75EndSeconds;
+            public int BossReached;
+            public int BossKilled;
+            public int Victories;
+            public int BossFightCount;
+            public double MedianBossFightSeconds;
+            public double CoinsPerMinute;
+            public double AvgKills;
+            public int TimeLimit;
+            public int Stopped;
         }
+
+        public static GroupStats ComputeGroupStats(IReadOnlyList<CompletedRunSummary> list)
+        {
+            var st = new GroupStats { Runs = list != null ? list.Count : 0 };
+            if (st.Runs == 0) return st;
+
+            var ends = new List<double>(list.Count);
+            var fights = new List<double>(list.Count);
+            double sumKills = 0;
+            double sumCoins = 0;
+            double sumSeconds = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                CompletedRunSummary r = list[i];
+                sumKills += r.TotalKills;
+                sumCoins += r.TotalCoins;
+                sumSeconds += r.RunTimeSeconds;
+                if (r.Outcome == RunTelemetryOutcome.TimeLimit) st.TimeLimit++;
+                if (IsStoppedRun(r))
+                {
+                    st.Stopped++;
+                    continue;
+                }
+
+                st.Counted++;
+                ends.Add(r.RunTimeSeconds);
+                if (r.BossReached) st.BossReached++;
+                if (r.BossDefeated)
+                {
+                    st.BossKilled++;
+                    if (r.BossFightSeconds >= 0f) fights.Add(r.BossFightSeconds);
+                }
+                if (r.Outcome == RunTelemetryOutcome.Victory) st.Victories++;
+            }
+
+            st.MedianEndSeconds = ends.Count > 0 ? Percentile(ends, 0.50) : -1.0;
+            st.P25EndSeconds = ends.Count > 0 ? Percentile(ends, 0.25) : -1.0;
+            st.P75EndSeconds = ends.Count > 0 ? Percentile(ends, 0.75) : -1.0;
+            st.BossFightCount = fights.Count;
+            st.MedianBossFightSeconds = fights.Count > 0 ? Percentile(fights, 0.50) : -1.0;
+            st.CoinsPerMinute = sumSeconds > 0.001 ? sumCoins * 60.0 / sumSeconds : 0.0;
+            st.AvgKills = sumKills / st.Runs;
+            return st;
+        }
+
+        /// <summary>"7:28" for 448 s; "-" for a negative value.</summary>
+        public static string FormatClock(double seconds)
+        {
+            if (seconds < 0.0) return "-";
+            int total = (int)Math.Round(seconds, MidpointRounding.AwayFromZero);
+            return (total / 60).ToString(CultureInfo.InvariantCulture) + ":" + (total % 60).ToString("00", CultureInfo.InvariantCulture);
+        }
+
+        private static string FormatShare(int part, int whole) =>
+            whole > 0 ? (part * 100.0 / whole).ToString("F0", CultureInfo.InvariantCulture) + $"% ({part}/{whole})" : "-";
+
+        /// <summary>
+        /// The run did not end in death or victory: the bot's time limit, its watchdog or leaving the scene stopped it.
+        /// Its end time is not "how long the hero lasted" (reaction medians leave it out).
+        /// </summary>
+        public static bool IsStalledRun(CompletedRunSummary run) =>
+            run.Outcome == RunTelemetryOutcome.TimeLimit || run.Outcome == RunTelemetryOutcome.Stopped;
+
+        /// <summary>Cut short for a reason other than the time limit (watchdog, benchmark pass, leaving the scene).</summary>
+        public static bool IsStoppedRun(CompletedRunSummary run) => run.Outcome == RunTelemetryOutcome.Stopped;
 
         private static void AppendTopAbilitiesSection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
         {
@@ -299,41 +347,68 @@ namespace ProjectB.Core.BalanceBot
 
         private static void AppendLevelUpIntervalSection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
         {
-            sb.AppendLine("## 4. LevelUp Intervals (Sprint 12.1 Target on W30+: >= 15.0s)");
+            sb.AppendLine("## 4. LevelUp Intervals by Run Time (target after 9:00: >= 15.0 s)");
             sb.AppendLine();
+            sb.AppendLine("Average seconds between level-ups that landed at run minute 0–3 / 3–9 / 9+ (the old W1–10 / W10–30 / W30+), " +
+                          "weighted by level-up count.");
+            sb.AppendLine();
+            sb.AppendLine("| Strategy | Meta | 0–3 min | 3–9 min | 9+ min |");
+            sb.AppendLine("|---|---|---:|---:|---:|");
 
-            double sumW1 = 0;
-            int cntW1 = 0;
-            double sumW10 = 0;
-            int cntW10 = 0;
-            double sumW30 = 0;
-            int cntW30 = 0;
+            var groups = new Dictionary<string, List<CompletedRunSummary>>(StringComparer.Ordinal);
+            var order = new List<string>();
+            for (int i = 0; i < runs.Count; i++)
+            {
+                string key = runs[i].Strategy + "\t" + runs[i].MetaProfile;
+                if (!groups.TryGetValue(key, out var list))
+                {
+                    list = new List<CompletedRunSummary>();
+                    groups[key] = list;
+                    order.Add(key);
+                }
+                list.Add(runs[i]);
+            }
+            order.Sort(string.CompareOrdinal);
 
+            foreach (string key in order)
+            {
+                int tab = key.IndexOf('\t');
+                AppendLevelUpRow(sb, key.Substring(0, tab), key.Substring(tab + 1), groups[key]);
+            }
+            AppendLevelUpRow(sb, "**All**", "", runs);
+            sb.AppendLine();
+        }
+
+        private static void AppendLevelUpRow(StringBuilder sb, string strategy, string meta, IReadOnlyList<CompletedRunSummary> runs)
+        {
+            LevelUpIntervals(runs, out double early, out int earlyCount, out double mid, out int midCount, out double late, out int lateCount);
+            sb.AppendLine($"| {strategy} | {meta} | {FormatInterval(early, earlyCount)} | {FormatInterval(mid, midCount)} | {FormatInterval(late, lateCount)} |");
+        }
+
+        /// <summary>Level-up count weighted average intervals of the 0–3 / 3–9 / 9+ minute buckets; −1 without level-ups.</summary>
+        public static void LevelUpIntervals(
+            IReadOnlyList<CompletedRunSummary> runs,
+            out double early, out int earlyCount, out double mid, out int midCount, out double late, out int lateCount)
+        {
+            double sumEarly = 0, sumMid = 0, sumLate = 0;
+            earlyCount = midCount = lateCount = 0;
             for (int i = 0; i < runs.Count; i++)
             {
                 CompletedRunSummary r = runs[i];
-                if (r.LevelUpCountW1_10 > 0)
-                {
-                    sumW1 += r.AvgLevelUpIntervalW1_10 * r.LevelUpCountW1_10;
-                    cntW1 += r.LevelUpCountW1_10;
-                }
-                if (r.LevelUpCountW10_30 > 0)
-                {
-                    sumW10 += r.AvgLevelUpIntervalW10_30 * r.LevelUpCountW10_30;
-                    cntW10 += r.LevelUpCountW10_30;
-                }
-                if (r.LevelUpCountW30Plus > 0)
-                {
-                    sumW30 += r.AvgLevelUpIntervalW30Plus * r.LevelUpCountW30Plus;
-                    cntW30 += r.LevelUpCountW30Plus;
-                }
+                sumEarly += r.AvgLevelUpIntervalMin0_3 * r.LevelUpCountMin0_3;
+                earlyCount += r.LevelUpCountMin0_3;
+                sumMid += r.AvgLevelUpIntervalMin3_9 * r.LevelUpCountMin3_9;
+                midCount += r.LevelUpCountMin3_9;
+                sumLate += r.AvgLevelUpIntervalMin9Plus * r.LevelUpCountMin9Plus;
+                lateCount += r.LevelUpCountMin9Plus;
             }
-
-            sb.AppendLine($"- **W1–10 avg interval:** {(cntW1 > 0 ? (sumW1 / cntW1).ToString("F2", CultureInfo.InvariantCulture) + "s" : "N/A")} ({cntW1} level-ups)");
-            sb.AppendLine($"- **W10–30 avg interval:** {(cntW10 > 0 ? (sumW10 / cntW10).ToString("F2", CultureInfo.InvariantCulture) + "s" : "N/A")} ({cntW10} level-ups)");
-            sb.AppendLine($"- **W30+ avg interval:** {(cntW30 > 0 ? (sumW30 / cntW30).ToString("F2", CultureInfo.InvariantCulture) + "s" : "N/A (no runs reached W30+)")} ({cntW30} level-ups)");
-            sb.AppendLine();
+            early = earlyCount > 0 ? sumEarly / earlyCount : -1.0;
+            mid = midCount > 0 ? sumMid / midCount : -1.0;
+            late = lateCount > 0 ? sumLate / lateCount : -1.0;
         }
+
+        private static string FormatInterval(double seconds, int count) =>
+            count > 0 ? seconds.ToString("F1", CultureInfo.InvariantCulture) + $" s (n={count})" : "-";
 
         private static void AppendCoinsPerHourSection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
         {
@@ -420,7 +495,7 @@ namespace ProjectB.Core.BalanceBot
                           "(sampled once per second). Surfaces and clouds: each run's 90th percentile, then the median and the maximum.");
             sb.AppendLine("Targets: Elemental reaction + status damage 20–40%, control <= 30%, surfaces <= 40, clouds <= 10.");
             sb.AppendLine();
-            sb.AppendLine("| Strategy | Meta | Runs | Median Wave | Reactions / min | Unique | Reaction + status dmg | Control | Puddles m2 p90 (max) | Clouds p90 (max) | Top reactions |");
+            sb.AppendLine("| Strategy | Meta | Runs | Median End (s) | Reactions / min | Unique | Reaction + status dmg | Control | Puddles m2 p90 (max) | Clouds p90 (max) | Top reactions |");
             sb.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|");
 
             var groups = new Dictionary<string, List<CompletedRunSummary>>(StringComparer.Ordinal);
@@ -460,7 +535,7 @@ namespace ProjectB.Core.BalanceBot
 
                 sb.AppendLine(
                     $"| {key.Substring(0, tab)} | {key.Substring(tab + 1)} | {list.Count} | " +
-                    $"{FormatMedian(list, r => r.DeathWave, buf, "F1")} | " +
+                    $"{FormatMedian(list, r => r.RunTimeSeconds, buf, "F0")} | " +
                     $"{FormatMedian(list, r => r.RunTimeSeconds > 0f ? r.ReactionsTotal * 60.0 / r.RunTimeSeconds : -1.0, buf, "F1")} | " +
                     $"{FormatMedian(list, r => r.UniqueReactions, buf, "F0")} | " +
                     $"{FormatMedian(list, r => r.ReactionStatusDamagePct, buf, "F1", "%")} | " +

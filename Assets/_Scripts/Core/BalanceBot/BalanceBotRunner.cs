@@ -374,6 +374,7 @@ namespace ProjectB.Core.BalanceBot
             var heroAbilities = container.Resolve(typeof(HeroAbilities)) as HeroAbilities;
             var heroUltimate = container.Resolve(typeof(HeroUltimate)) as HeroUltimate;
             var runStatistics = container.Resolve(typeof(RunStatistics)) as RunStatistics;
+            var runClock = container.Resolve(typeof(RunClock)) as RunClock;
             var waveManager = container.Resolve(typeof(WaveManager)) as WaveManager;
             var arenaGenerator = container.Resolve(typeof(ArenaGenerator)) as ArenaGenerator;
             var enemyProjectilePool = container.Resolve(typeof(EnemyProjectilePool)) as EnemyProjectilePool;
@@ -439,15 +440,10 @@ namespace ProjectB.Core.BalanceBot
                     break;
                 }
 
-                if (waveManager != null && waveManager.CurrentWave > config.maxWaveLimit)
+                // The run's limit is run time (plan 22.1b): combat seconds of the run clock, as the game counts them.
+                if (runClock != null && runClock.Seconds >= maxRunSec)
                 {
-                    runTelemetry?.FinalizeRun("WaveLimitReached");
-                    break;
-                }
-
-                if (runStatistics != null && runStatistics.PlayTime >= maxRunSec)
-                {
-                    runTelemetry?.FinalizeRun("TimeLimitReached");
+                    runTelemetry?.FinalizeRun(RunTelemetrySession.TIME_LIMIT_REASON);
                     break;
                 }
 
@@ -463,11 +459,11 @@ namespace ProjectB.Core.BalanceBot
             IsRunLive = false;
             pendingEndRunReason = null;
             float realElapsed = Time.realtimeSinceStartup - unscaledStart;
-            float gameElapsed = runStatistics != null ? runStatistics.PlayTime : 0f;
+            float gameElapsed = runClock != null ? runClock.Seconds : 0f;
             totalRealSeconds += realElapsed;
             totalGameSeconds += gameElapsed;
-            DevLog.Log($"[BalanceBotRunner] {CurrentJobLabel}: wave {(waveManager != null ? waveManager.CurrentWave : 0)}, " +
-                       $"game {gameElapsed:F0}s / real {realElapsed:F0}s ({(realElapsed > 0.01f ? gameElapsed / realElapsed : 0f):F1}x)");
+            DevLog.Log($"[BalanceBotRunner] {CurrentJobLabel}: run time {(int)gameElapsed / 60}:{(int)gameElapsed % 60:00}, " +
+                       $"real {realElapsed:F0}s ({(realElapsed > 0.01f ? gameElapsed / realElapsed : 0f):F1}x)");
 
             if (currentBrain != null)
             {

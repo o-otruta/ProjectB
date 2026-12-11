@@ -36,7 +36,7 @@ namespace ProjectB.Tests.PlayMode
             Assert.IsTrue(string.IsNullOrEmpty(runner.LastError), $"BalanceBotRunner error: {runner.LastError}");
             Assert.IsFalse(string.IsNullOrEmpty(runner.LastOutputDirectory), "Output directory must be populated");
             Assert.IsTrue(File.Exists(Path.Combine(runner.LastOutputDirectory, "runs.csv")), "runs.csv must exist");
-            Assert.IsTrue(File.Exists(Path.Combine(runner.LastOutputDirectory, "waves.csv")), "waves.csv must exist");
+            Assert.IsTrue(File.Exists(Path.Combine(runner.LastOutputDirectory, "minutes.csv")), "minutes.csv must exist");
             Assert.IsTrue(File.Exists(Path.Combine(runner.LastOutputDirectory, "cards.csv")), "cards.csv must exist");
             Assert.IsTrue(File.Exists(runner.LastSummaryPath), "summary.md must exist");
 
@@ -140,10 +140,6 @@ namespace ProjectB.Tests.PlayMode
             {
                 cfg.simulationFps = Mathf.Clamp(simFps, 30, 120);
                 cfg.useFixedStepSimulation = true;
-            }
-            if (int.TryParse(Environment.GetEnvironmentVariable("BALANCE_BOT_MAX_WAVE"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxWave))
-            {
-                cfg.maxWaveLimit = Mathf.Max(1, maxWave);
             }
             if (float.TryParse(Environment.GetEnvironmentVariable("BALANCE_BOT_MAX_MINUTES"), NumberStyles.Float, CultureInfo.InvariantCulture, out float maxMin))
             {

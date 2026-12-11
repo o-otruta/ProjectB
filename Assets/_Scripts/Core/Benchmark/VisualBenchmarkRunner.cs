@@ -425,7 +425,6 @@ namespace ProjectB.Core.Benchmark
             cfg.sameSeedForAllRuns = true;
             cfg.useFixedStepSimulation = true;
             cfg.simulationFps = 60;
-            cfg.maxWaveLimit = 200;
             cfg.maxRunMinutes = 60f;
             cfg.bossEngageAfterSeconds = 0f;
             return cfg;

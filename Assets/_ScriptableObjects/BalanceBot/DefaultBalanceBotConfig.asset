@@ -55,5 +55,4 @@ MonoBehaviour:
   useFixedStepSimulation: 1
   simulationFps: 60
   timeScale: 6
-  maxWaveLimit: 100
-  maxRunMinutes: 30
+  maxRunMinutes: 20
