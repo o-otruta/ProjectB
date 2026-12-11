@@ -1,4 +1,5 @@
 using System;
+using ProjectB.Visuals;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -27,7 +28,6 @@ namespace ProjectB.Elements
         public SurfaceParticles(SurfaceVisualConfig config, Transform parent)
         {
             this.config = config;
-            Mesh cube = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
             int capacity = Mathf.Max(16, config.particleCapacity);
 
             if (config.flameMaterial != null)
@@ -59,7 +59,7 @@ namespace ProjectB.Elements
             if (config.glowCubeMaterial != null)
             {
                 // Voxel embers: tiny glowing cubes that drift up and cool from yellow to red.
-                embers = Create("Surface Embers", parent, config.glowCubeMaterial, cube, ParticleSystemRenderMode.Mesh,
+                embers = Create("Surface Embers", parent, config.glowCubeMaterial, ParticleCubeMesh.For(config.glowCubeMaterial), ParticleSystemRenderMode.Mesh,
                     -0.04f, capacity / 2, Gradient(
                         (new Color(1f, 0.85f, 0.5f), 0f, 1f, 0f),
                         (new Color(1f, 0.5f, 0.15f), 0.5f, 0.9f, 0.6f),
@@ -90,7 +90,7 @@ namespace ProjectB.Elements
 
             if (config.dropMaterial != null)
             {
-                drops = Create("Surface Drops", parent, config.dropMaterial, cube, ParticleSystemRenderMode.Mesh,
+                drops = Create("Surface Drops", parent, config.dropMaterial, ParticleCubeMesh.For(config.dropMaterial), ParticleSystemRenderMode.Mesh,
                     2.6f, capacity / 4, null, AnimationCurve.Linear(0f, 1f, 1f, 0.3f));
             }
         }

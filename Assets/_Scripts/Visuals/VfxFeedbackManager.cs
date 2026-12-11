@@ -557,19 +557,19 @@ namespace ProjectB.Visuals
             if (psRenderer != null)
             {
                 psRenderer.renderMode = ParticleSystemRenderMode.Mesh;
-                // Use Unity's built-in cube mesh for crisp voxel-style debris bursts!
-                GameObject tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                psRenderer.mesh = tempCube.GetComponent<MeshFilter>().sharedMesh;
+                // Cubes for crisp voxel-style debris bursts.
                 if (burstParticleMaterial != null)
                 {
                     psRenderer.sharedMaterial = burstParticleMaterial;
                 }
                 else
                 {
+                    GameObject tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     psRenderer.sharedMaterial = tempCube.GetComponent<MeshRenderer>().sharedMaterial;
+                    if (Application.isPlaying) Destroy(tempCube);
+                    else DestroyImmediate(tempCube);
                 }
-                if (Application.isPlaying) Destroy(tempCube);
-                else DestroyImmediate(tempCube);
+                psRenderer.mesh = ParticleCubeMesh.For(psRenderer.sharedMaterial);
                 psRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 psRenderer.receiveShadows = false;
                 psRenderer.enableGPUInstancing = true;

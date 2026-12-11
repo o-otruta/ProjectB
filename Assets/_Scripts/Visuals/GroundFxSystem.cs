@@ -98,7 +98,7 @@ namespace ProjectB.Visuals
                 shape.enabled = false;
                 var renderer = child.GetComponent<ParticleSystemRenderer>();
                 renderer.renderMode = ParticleSystemRenderMode.Mesh;
-                renderer.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+                renderer.mesh = ParticleCubeMesh.For(config.bubbleMaterial);
                 renderer.sharedMaterial = config.bubbleMaterial;
                 renderer.enableGPUInstancing = true;
                 renderer.shadowCastingMode = ShadowCastingMode.Off;

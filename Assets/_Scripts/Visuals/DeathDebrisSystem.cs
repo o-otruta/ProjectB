@@ -74,7 +74,7 @@ namespace ProjectB.Visuals
 
             var renderer = root.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Mesh;
-            renderer.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            renderer.mesh = ParticleCubeMesh.For(config.debrisMaterial);
             renderer.sharedMaterial = config.debrisMaterial;
             renderer.enableGPUInstancing = true;
             renderer.shadowCastingMode = ShadowCastingMode.Off;

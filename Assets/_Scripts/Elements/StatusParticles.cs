@@ -1,4 +1,5 @@
 using System;
+using ProjectB.Visuals;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -55,7 +56,7 @@ namespace ProjectB.Elements
 
             var renderer = root.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Mesh;
-            renderer.mesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+            renderer.mesh = ParticleCubeMesh.For(config.particleMaterial);
             renderer.sharedMaterial = config.particleMaterial;
             renderer.enableGPUInstancing = true;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
