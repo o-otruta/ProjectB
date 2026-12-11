@@ -288,6 +288,41 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void Apply_WritesOnlyTheValuesThatChanged()
+        {
+            Shader shader = Shader.Find(VoxelLitShaderName);
+            var mat = Track(new Material(shader));
+            var go = Track(GameObject.CreatePrimitive(PrimitiveType.Cube));
+            var renderer = go.GetComponent<MeshRenderer>();
+            renderer.sharedMaterial = mat;
+            var look = go.AddComponent<EnemyLookMaterials>();
+            look.Bind(new Renderer[] { renderer });
+            TrackCopies(look);
+            Material copy = look.GetCopy(0);
+            Color tint = new Color(0.4f, 0.8f, 1f, 0.7f);
+
+            look.Apply(Color.white, Color.clear, 2.6f, 1f, tint, false, default);
+
+            // Outside writes to the values that stay the same survive a hit flash step: only _HitFlash is written.
+            copy.SetColor("_BaseColor", Color.magenta);
+            copy.SetColor("_StatusTint", Color.yellow);
+            look.Apply(Color.white, Color.clear, 2.6f, 0.5f, tint, false, default);
+            Assert.AreEqual(0.5f, copy.GetFloat("_HitFlash"), 0.0001f);
+            Assert.AreEqual(Color.magenta, copy.GetColor("_BaseColor"));
+            Assert.AreEqual(Color.yellow, copy.GetColor("_StatusTint"));
+
+            // A value that does change is written.
+            look.Apply(Color.white, Color.clear, 2.6f, 0.5f, Color.clear, false, default);
+            Assert.AreEqual(Color.clear, copy.GetColor("_StatusTint"));
+
+            // After Clear the next Apply writes the whole look again.
+            look.Clear();
+            copy.SetColor("_BaseColor", Color.magenta);
+            look.Apply(Color.white, Color.clear, 2.6f, 0.5f, Color.clear, false, default);
+            Assert.AreEqual(Color.white, copy.GetColor("_BaseColor"));
+        }
+
+        [Test]
         public void VoxelLit_IsSrpBatcherCompatible()
         {
             Shader shader = Shader.Find(VoxelLitShaderName);

@@ -114,38 +114,47 @@ namespace ProjectB.Enemies
             bool hasEmission, Color emission, float statusIce = 0f)
         {
             if (slots == null) return;
-            if (!isClear && lookCached && baseColor == lastBase && rimColor == lastRim && rimPower == lastRimPower &&
-                hitFlash == lastFlash && statusTint == lastStatus && statusIce == lastIce && hasEmission == lastHasEmission &&
-                (!hasEmission || emission == lastEmission))
+            // Only what changed is written: a hit flash fading out changes _HitFlash alone, and every property write
+            // costs a native call and dirties the copy's SRP Batcher buffer (21.9, profile of a dense scene on S10).
+            bool full = isClear || !lookCached;
+            bool setBase = full || baseColor != lastBase;
+            bool setRim = full || rimColor != lastRim;
+            bool setRimPower = full || rimPower != lastRimPower;
+            bool setFlash = full || hitFlash != lastFlash;
+            bool setStatus = full || statusTint != lastStatus;
+            bool setIce = full || statusIce != lastIce;
+            bool setEmission = hasEmission && (full || !lastHasEmission || emission != lastEmission);
+            bool restoreEmission = !hasEmission && (full || lastHasEmission);
+            if (!setBase && !setRim && !setRimPower && !setFlash && !setStatus && !setIce && !setEmission && !restoreEmission)
             {
                 return;
             }
 
-            bool restoreEmission = !hasEmission && (!lookCached || lastHasEmission);
             for (int i = 0; i < slots.Length; i++)
             {
                 Material copy = slots[i].Copy;
                 if (copy == null) continue;
-                copy.SetColor(BaseColorId, baseColor);
-                copy.SetColor(RimColorId, rimColor);
-                copy.SetFloat(RimPowerId, rimPower);
-                copy.SetFloat(HitFlashId, hitFlash);
-                copy.SetColor(StatusTintId, statusTint);
-                copy.SetFloat(StatusIceId, statusIce);
-                if (hasEmission) copy.SetColor(EmissionColorId, emission);
+                if (setBase) copy.SetColor(BaseColorId, baseColor);
+                if (setRim) copy.SetColor(RimColorId, rimColor);
+                if (setRimPower) copy.SetFloat(RimPowerId, rimPower);
+                if (setFlash) copy.SetFloat(HitFlashId, hitFlash);
+                if (setStatus) copy.SetColor(StatusTintId, statusTint);
+                if (setIce) copy.SetFloat(StatusIceId, statusIce);
+                if (setEmission) copy.SetColor(EmissionColorId, emission);
                 else if (restoreEmission) copy.SetColor(EmissionColorId, slots[i].Emission);
             }
 
             isClear = false;
             lookCached = true;
-            lastBase = baseColor;
-            lastRim = rimColor;
-            lastRimPower = rimPower;
-            lastFlash = hitFlash;
-            lastStatus = statusTint;
-            lastIce = statusIce;
+            // The last written values: a skipped near-equal value keeps the old one, so small steps still add up.
+            if (setBase) lastBase = baseColor;
+            if (setRim) lastRim = rimColor;
+            if (setRimPower) lastRimPower = rimPower;
+            if (setFlash) lastFlash = hitFlash;
+            if (setStatus) lastStatus = statusTint;
+            if (setIce) lastIce = statusIce;
             lastHasEmission = hasEmission;
-            lastEmission = emission;
+            if (setEmission) lastEmission = emission;
         }
 
         /// <summary>Base colour only; the rest of the look stays as it is (Bomb Slime fuse).</summary>
