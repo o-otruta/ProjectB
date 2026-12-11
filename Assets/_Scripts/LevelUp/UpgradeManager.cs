@@ -564,7 +564,7 @@ namespace ProjectB.LevelUp
             float totalWeight = 0f;
             foreach (var card in validPool)
             {
-                totalWeight += GetRarityWeight(card.rarity);
+                totalWeight += CardOfferWeights.Weight(card, heroAbilities, runRulesConfig);
             }
 
             EnsureCardRandomSeeded();
@@ -573,7 +573,7 @@ namespace ProjectB.LevelUp
 
             foreach (var card in validPool)
             {
-                currentWeight += GetRarityWeight(card.rarity);
+                currentWeight += CardOfferWeights.Weight(card, heroAbilities, runRulesConfig);
                 if (randomValue <= currentWeight)
                 {
                     return card;
@@ -581,18 +581,6 @@ namespace ProjectB.LevelUp
             }
 
             return validPool[0]; // Fallback
-        }
-
-        private float GetRarityWeight(CardRarity rarity)
-        {
-            switch (rarity)
-            {
-                case CardRarity.Common: return 50f;
-                case CardRarity.Rare: return 30f;
-                case CardRarity.Epic: return 15f;
-                case CardRarity.Legendary: return 5f;
-                default: return 50f;
-            }
         }
 
         /// <summary>

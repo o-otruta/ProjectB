@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using ProjectB.Abilities;
+using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 
@@ -103,6 +105,60 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(a.CardRng.IsSeeded);
             Assert.AreEqual(offersA, offersB, "The same run seed offers the same cards");
             Assert.AreNotEqual(offersA, offersC, "Another run seed offers other cards");
+        }
+
+        [Test]
+        public void CardOffers_RaiseNewAbilitiesThatReactWithAnOwnedActive()
+        {
+            var poison = CreateActiveCard("offer_poison", Element.Poison);
+            var pool = new List<CardData> { poison };
+            for (int i = 0; i < 3; i++) pool.Add(CreateActiveCard("offer_lightning" + i, Element.Lightning));
+
+            int PoisonOffers(Element owned, float reactiveWeight)
+            {
+                var hero = Track(new GameObject("ReactiveHero")).AddComponent<HeroAbilities>();
+                Assert.IsTrue(hero.AddAbility(CreateActiveData("owned", owned)));
+                var rules = Track(ScriptableObject.CreateInstance<RunRulesConfig>());
+                rules.reactiveAbilityCardWeight = reactiveWeight;
+                var manager = Track(new GameObject("ReactiveOffers")).AddComponent<UpgradeManager>();
+                manager.cardPool = pool;
+                manager.Construct(null, null, null, hero, null, saveManager, runRulesConfig: rules);
+                manager.InitializeRunPool();
+                manager.SeedCards(2024);
+                int count = 0;
+                for (int i = 0; i < 400; i++)
+                {
+                    if (manager.GetRandomCards(1)[0] == poison) count++;
+                }
+                return count;
+            }
+
+            int plain = PoisonOffers(Element.Fire, 1f);
+            int raised = PoisonOffers(Element.Fire, 3f);
+            Assert.That(plain, Is.InRange(70, 130), "Rarity alone: one card of four");
+            Assert.That(raised, Is.InRange(165, 235), "Fire + Poison explode: weight x3 makes it one of two");
+            Assert.AreEqual(PoisonOffers(Element.Tar, 1f), PoisonOffers(Element.Tar, 3f),
+                "Tar reacts with neither poison nor lightning: the same seed offers the same cards whatever the weight");
+        }
+
+        private AbilityCardData CreateActiveCard(string id, Element element)
+        {
+            var card = Track(ScriptableObject.CreateInstance<AbilityCardData>());
+            card.cardName = id;
+            card.rarity = CardRarity.Common;
+            card.abilityData = CreateActiveData(id, element);
+            return card;
+        }
+
+        private SeismicHammerAbilityData CreateActiveData(string id, Element element)
+        {
+            var data = Track(ScriptableObject.CreateInstance<SeismicHammerAbilityData>());
+            data.id = id;
+            data.abilityName = id;
+            data.type = AbilityType.Active;
+            data.element = element;
+            data.unlockedByDefault = true;
+            return data;
         }
 
         [Test]
