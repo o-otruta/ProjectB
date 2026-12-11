@@ -114,6 +114,8 @@ namespace ProjectB.LevelUp
             resolver.TryResolve(out GameEventBus resolvedBus);
             resolver.TryResolve(out HudTopStack resolvedHud);
             resolver.TryResolve(out RunLaunchContext resolvedLaunch);
+            resolver.TryResolve(out ProjectB.Arena.ArenaGenerator resolvedArena);
+            arenaGenerator = resolvedArena;
             Construct(resolvedGm, resolvedCardUi, resolvedExp, resolvedAbilities, resolvedApplier,
                 resolvedSave, resolvedStats, resolvedCombat, resolvedCards, resolvedRules,
                 resolvedBus, resolvedHud, resolvedLaunch);
@@ -121,6 +123,27 @@ namespace ProjectB.LevelUp
 
         private RunLaunchContext launchContext;
         private bool IsAttractMode => launchContext != null && launchContext.IsAttract;
+
+        private ProjectB.Arena.ArenaGenerator arenaGenerator;
+        private readonly CardRandom cardRandom = new CardRandom();
+        private int cardRandomRunSeed;
+
+        /// <summary>The stream the offers draw from (tests, telemetry).</summary>
+        public CardRandom CardRng => cardRandom;
+
+        /// <summary>Seeds the card stream from a run seed (tests; in a run it follows the arena seed by itself).</summary>
+        public void SeedCards(int runSeed)
+        {
+            cardRandomRunSeed = runSeed;
+            cardRandom.Reseed(CardRandom.DeriveSeed(runSeed));
+        }
+
+        /// <summary>Follows the arena (run) seed: the first roll of a run seeds the stream, a new arena seed reseeds it.</summary>
+        private void EnsureCardRandomSeeded()
+        {
+            int runSeed = arenaGenerator != null ? arenaGenerator.CurrentSeed : 0;
+            if (runSeed != 0 && runSeed != cardRandomRunSeed) SeedCards(runSeed);
+        }
 
         private void Start()
         {
@@ -538,7 +561,8 @@ namespace ProjectB.LevelUp
                 totalWeight += GetRarityWeight(card.rarity);
             }
 
-            float randomValue = UnityEngine.Random.Range(0f, totalWeight);
+            EnsureCardRandomSeeded();
+            float randomValue = cardRandom.Range(0f, totalWeight);
             float currentWeight = 0f;
 
             foreach (var card in validPool)
@@ -602,7 +626,8 @@ namespace ProjectB.LevelUp
             var source = rareCandidates.Count > 0 ? rareCandidates : fallbackCandidates;
             if (source.Count == 0) return null;
 
-            AbilityCardData chosen = source[UnityEngine.Random.Range(0, source.Count)];
+            EnsureCardRandomSeeded();
+            AbilityCardData chosen = source[cardRandom.Range(0, source.Count)];
             if (chosen.isConsumable)
             {
                 dynamicPool.Remove(chosen);
