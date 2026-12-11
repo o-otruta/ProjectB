@@ -202,7 +202,7 @@ namespace ProjectB.Tests.EditMode
 
             // Sprint 21.7c/g: the wisp's death zone is enemy ice — a surface with one puddle quad, no renderer of its own.
             int key = elemental.Surfaces.Create(SurfaceType.Ice, Vector3.zero, wispData.frostZoneRadius,
-                wispData.frostZoneDuration, ElementOwner.Enemy, 0f, null, wispData.heroSlowFactor,
+                wispData.frostZoneDuration, ElementOwner.Enemy, null, wispData.heroSlowFactor,
                 wispData.slowRefreshDuration);
             Assert.AreNotEqual(0, key);
             Assert.AreEqual(0, groundFx.ActiveCount, "Puddles are no GroundFX quads since 21.7g");

@@ -243,7 +243,7 @@ namespace ProjectB.Abilities
                     int dmg = RollScaledDamage(currentDamage, out bool isCrit);
                     DealDamage(damageable, dmg, isCrit, sourcePosition: shield.position, isAoE: false,
                         knockbackScale: currentKnockback > 0f ? 0f : null, element: element);
-                    ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, col.transform.position, dmg);
+                    ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, col.transform.position);
                     enemyHitCooldowns[enemyId] = now + cooldown;
 
                     if (col.TryGetComponent<EnemyBase>(out var enemy) && !enemy.IsDead && currentKnockback > 0f)

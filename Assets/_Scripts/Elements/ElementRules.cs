@@ -26,11 +26,12 @@ namespace ProjectB.Elements
         };
 
         /// <summary>
-        /// Applies one hit. <paramref name="hitDamage"/> is the damage of the hit before reactions; it sets the
-        /// strength of Burning and Poisoned. <paramref name="source"/> is an <see cref="ElementSource"/> id;
-        /// <see cref="ElementSource.None"/> means "not an elemental hit" and changes nothing.
+        /// Applies one hit. <paramref name="statusDps"/> is the damage per second of the Burning or Poisoned this
+        /// hit lights, taken from the element power table (<see cref="ElementPower.StatusDps"/>), not from the hit
+        /// (22.4a). <paramref name="source"/> is an <see cref="ElementSource"/> id; <see cref="ElementSource.None"/>
+        /// means "not an elemental hit" and changes nothing.
         /// </summary>
-        public static HitOutcome ApplyHit(ref ElementState s, Element element, int source, float hitDamage,
+        public static HitOutcome ApplyHit(ref ElementState s, Element element, int source, float statusDps,
             EnemyClass cls, HitTraits traits, ElementConfig cfg, ReactionConfig rc)
         {
             HitOutcome o = HitOutcome.None;
@@ -68,11 +69,11 @@ namespace ProjectB.Elements
 
             switch (element)
             {
-                case Element.Fire: ApplyFire(ref s, ref o, direct, hitDamage, cls, cfg, rc); break;
+                case Element.Fire: ApplyFire(ref s, ref o, direct, statusDps, cls, traits, cfg, rc); break;
                 case Element.Water: ApplyWater(ref s, ref o, cfg); break;
                 case Element.Frost: ApplyFrost(ref s, ref o, source, cls, traits, cfg); break;
                 case Element.Lightning: ApplyLightning(ref s, ref o, source, cls, cfg); break;
-                case Element.Poison: Poison(ref s, hitDamage, cfg); break;
+                case Element.Poison: Poison(ref s, statusDps, cfg); break;
                 case Element.Tar: ApplyTar(ref s, ref o, cfg); break;
             }
             return Finish(ref s, ref o, before);
@@ -279,8 +280,8 @@ namespace ProjectB.Elements
 
         public static bool Reacts(Element a, Element b) => ReactionBetween(a, b) != ReactionId.None;
 
-        private static void ApplyFire(ref ElementState s, ref HitOutcome o, bool direct, float hitDamage,
-            EnemyClass cls, ElementConfig cfg, ReactionConfig rc)
+        private static void ApplyFire(ref ElementState s, ref HitOutcome o, bool direct, float statusDps,
+            EnemyClass cls, HitTraits traits, ElementConfig cfg, ReactionConfig rc)
         {
             if (s.Has(StatusFlags.Frozen))
             {
@@ -308,7 +309,7 @@ namespace ProjectB.Elements
             {
                 s.Flags &= ~StatusFlags.Tarred;
                 s.TarredTime = 0f;
-                Ignite(ref s, hitDamage, cfg);
+                Ignite(ref s, statusDps, cfg);
                 s.BurnFromWildfire = true;
                 o.Reaction = ReactionId.Wildfire;
                 return;
@@ -317,7 +318,9 @@ namespace ProjectB.Elements
             // Fire thaws a chilled enemy and sets it alight (DOS2).
             s.Flags &= ~StatusFlags.Chilled;
             s.ChilledTime = 0f;
-            Ignite(ref s, hitDamage, cfg);
+            Ignite(ref s, statusDps, cfg);
+            // Fire of a Wildfire puddle lights the Wildfire burning itself; the reaction was the puddle's.
+            if ((traits & HitTraits.Wildfire) != 0) s.BurnFromWildfire = true;
         }
 
         private static void ApplyWater(ref ElementState s, ref HitOutcome o, ElementConfig cfg)
@@ -457,9 +460,9 @@ namespace ProjectB.Elements
             if (cls != EnemyClass.Boss) o.Interrupt = true;
         }
 
-        private static void Ignite(ref ElementState s, float hitDamage, ElementConfig cfg)
+        private static void Ignite(ref ElementState s, float statusDps, ElementConfig cfg)
         {
-            float dps = Mathf.Max(0f, hitDamage) * cfg.burningDpsFraction;
+            float dps = Mathf.Max(0f, statusDps);
             if (s.Has(StatusFlags.Burning))
             {
                 s.BurningBaseDps = Mathf.Max(s.BurningBaseDps, dps);
@@ -474,9 +477,9 @@ namespace ProjectB.Elements
             s.BurningTime = cfg.burningDuration;
         }
 
-        private static void Poison(ref ElementState s, float hitDamage, ElementConfig cfg)
+        private static void Poison(ref ElementState s, float statusDps, ElementConfig cfg)
         {
-            float dps = Mathf.Max(0f, hitDamage) * cfg.poisonedDpsFraction;
+            float dps = Mathf.Max(0f, statusDps);
             if (s.Has(StatusFlags.Poisoned))
             {
                 s.PoisonedDps = Mathf.Max(s.PoisonedDps, dps);

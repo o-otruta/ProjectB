@@ -43,7 +43,6 @@ namespace ProjectB.Core.Benchmark
         private static readonly float[] FrontShotTimes = { 0.1f, 0.35f, 0.7f, 1.1f, 1.6f, 2.3f };
         private const float FrontStripLength = 16f;
         private const float FrontStripDuration = 14f;
-        private const float FrontStripPotency = 20f;
 
         private static readonly SurfaceType[] FrontStrips =
             { SurfaceType.Tar, SurfaceType.Poison, SurfaceType.Water, SurfaceType.Water };
@@ -243,7 +242,7 @@ namespace ProjectB.Core.Benchmark
             float scaled = data.meteorFirePuddleRadius * growth;
             SurfaceShape shape = data.meteorFirePuddleShape.GrownFor(scaled, growth, out float reach);
             return surfaces.Create(SurfaceType.Fire, at, reach, in shape, data.meteorFirePuddleDuration, ElementOwner.Hero,
-                data.meteorBaseDamage, DamageSourceIds.Ultimate) != 0;
+                DamageSourceIds.Ultimate) != 0;
         }
 
         /// <summary>Frost Wisp's frostZoneRadius / duration (FrostWispEnemyData defaults); the shot holds it longer.</summary>
@@ -265,9 +264,9 @@ namespace ProjectB.Core.Benchmark
 
             var demon = settings.Boss as BossData;
             float chargeRadius = demon != null ? demon.demonChargePuddleRadius : 2f;
-            surfaces.Create(SurfaceType.Fire, hero - side, chargeRadius, EnemyPuddleShotDuration, ElementOwner.Enemy, 10f,
+            surfaces.Create(SurfaceType.Fire, hero - side, chargeRadius, EnemyPuddleShotDuration, ElementOwner.Enemy,
                 "DemonLord_FireCharge");
-            surfaces.Create(SurfaceType.Ice, hero + side, WispIceRadius, EnemyPuddleShotDuration, ElementOwner.Enemy, 0f);
+            surfaces.Create(SurfaceType.Ice, hero + side, WispIceRadius, EnemyPuddleShotDuration, ElementOwner.Enemy);
 
             GrantUpTo("Fireball", 1);
             if (heroAbilities.GetActiveAbilityById("Fireball") is FireballAbility fireball)
@@ -327,7 +326,7 @@ namespace ProjectB.Core.Benchmark
                 for (float d = -half; d <= half + 0.001f; d += radius * 0.6f)
                 {
                     surfaces.Create(FrontStrips[s], row + along * d, radius, FrontStripDuration, ElementOwner.Hero,
-                        FrontStripPotency, "VisualBenchmark");
+                        "VisualBenchmark");
                 }
             }
             yield return WaitGameSeconds(SurfaceSettleSeconds);
@@ -338,7 +337,7 @@ namespace ProjectB.Core.Benchmark
             for (int s = 0; s < FrontStrips.Length; s++)
             {
                 Vector3 start = hero + across * ((1.5f - s) * spacing) - along * half;
-                surfaces.Touch(FrontTriggers[s], start, radius, ElementOwner.Hero, FrontStripPotency, FrontStripPotency);
+                surfaces.Touch(FrontTriggers[s], start, radius, ElementOwner.Hero);
             }
 
             float triggered = Time.time;

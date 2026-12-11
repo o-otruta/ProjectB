@@ -99,7 +99,12 @@ namespace ProjectB.Elements
         /// <summary>Counts as two frost hits from different sources: freezes normal enemies at once, chills elites and bosses.</summary>
         DoubleFrost = 1 << 0,
         /// <summary>Frost that never puts out fire (Ice Aura): a burning enemy is left as it is.</summary>
-        NoExtinguish = 1 << 1
+        NoExtinguish = 1 << 1,
+        /// <summary>
+        /// Fire from a Wildfire puddle (burning tar): the burning it lights is the Wildfire burning, stronger by
+        /// <see cref="ReactionConfig.wildfireBurnMultiplier"/>.
+        /// </summary>
+        Wildfire = 1 << 2
     }
 
     /// <summary>

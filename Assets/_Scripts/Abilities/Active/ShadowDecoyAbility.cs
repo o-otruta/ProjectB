@@ -172,7 +172,7 @@ namespace ProjectB.Abilities
             float radius = ScaleArea(currentExplosionRadius);
             Element blast = TotemBlast(position, out HitTraits traits, out SurfaceType spread);
             LastBlastElement = blast;
-            if (blast != Element.None) SpreadTotemElement(blast, spread, position, radius, GetScaledDamage(currentDamage));
+            if (blast != Element.None) SpreadTotemElement(blast, spread, position, radius);
 
             int found = Physics.OverlapSphereNonAlloc(position, radius, hitBuffer, d.targetLayer);
             int hits = 0;
@@ -213,17 +213,17 @@ namespace ProjectB.Abilities
 
         // The explosion's element touches the surfaces in its radius (fire explodes poison nearby, frost freezes
         // water, current electrifies it), then the puddle under the decoy spreads unless the touch spent it.
-        private void SpreadTotemElement(Element blast, SurfaceType spread, Vector3 position, float radius, float potency)
+        private void SpreadTotemElement(Element blast, SurfaceType spread, Vector3 position, float radius)
         {
             SurfaceSystem surfaces = Surfaces;
             if (surfaces == null) return;
-            bool spent = surfaces.Touch(blast, position, radius, ElementOwner.Hero, potency, potency);
+            bool spent = surfaces.Touch(blast, position, radius, ElementOwner.Hero);
             if (spread == SurfaceType.None || spent) return;
             var d = DecoyData;
             // Sprint 21.18: the puddle is splashed round the decoy; a bigger blast flings more drops.
             float growth = d.explosionRadius > 0f ? radius / d.explosionRadius : AreaMultiplier;
             SurfaceShape shape = d.puddleShape.GrownFor(radius * d.puddleRadiusFactor, growth, out float reach);
-            surfaces.Create(spread, position, reach, in shape, d.puddleDuration, ElementOwner.Hero, potency,
+            surfaces.Create(spread, position, reach, in shape, d.puddleDuration, ElementOwner.Hero,
                 cachedAbilityId);
         }
 

@@ -3,7 +3,8 @@ using UnityEngine;
 namespace ProjectB.Elements
 {
     /// <summary>
-    /// Sprint 21.18: what a group of cells shares — who spilled it, how strong it is and its key. Every placement and
+    /// Sprint 21.18: what a group of cells shares — who spilled it, whether it is burning tar, and its key (22.4a: no
+    /// strength; how hard a puddle hits comes from <see cref="ElementPower"/>). Every placement and
     /// every reaction makes one record; the cells it covers point at it (<see cref="SurfaceCellMap.Chunk.Spill"/>),
     /// and it is freed when the last cell lets go. An enemy walking through one spill keeps seeing the same key, so
     /// its effect ticks on the usual interval rather than on every cell.
@@ -14,10 +15,8 @@ namespace ProjectB.Elements
         {
             public bool Active;
             public ElementOwner Owner;
-            /// <summary>Hit of the ability that made it: reactions and statuses scale from it.</summary>
-            public float Potency;
-            /// <summary>Potency before the Wildfire boost: what burning tar passes on, so chains do not compound.</summary>
-            public float BasePotency;
+            /// <summary>Burning tar (Wildfire): its fire burns <see cref="ReactionConfig.wildfireBurnMultiplier"/> times as hard.</summary>
+            public bool Wildfire;
             public int Key;
             public int Refs;
             public string SourceId;
@@ -47,7 +46,7 @@ namespace ProjectB.Elements
         public bool IsActive(int index) => index > 0 && index < records.Length && records[index].Active;
 
         /// <summary>A new record with no cells yet (release it with <see cref="ReleaseIfUnused"/> if none join).</summary>
-        public ushort Allocate(ElementOwner owner, float potency, string sourceId = null, float heroSlow = 0f,
+        public ushort Allocate(ElementOwner owner, string sourceId = null, float heroSlow = 0f,
             float heroSlowRefresh = 0f)
         {
             if (freeCount == 0) GrowRecords();
@@ -56,8 +55,7 @@ namespace ProjectB.Elements
             ref Record r = ref records[index];
             r.Active = true;
             r.Owner = owner;
-            r.Potency = Mathf.Max(0f, potency);
-            r.BasePotency = r.Potency;
+            r.Wildfire = false;
             r.Key = NextKey();
             r.Refs = 0;
             r.SourceId = sourceId;

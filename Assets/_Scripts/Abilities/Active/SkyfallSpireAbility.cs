@@ -228,8 +228,7 @@ namespace ProjectB.Abilities
 
             if (Element != Element.None && Surfaces != null)
             {
-                float potency = GetScaledDamage(raw);
-                Surfaces.Touch(Element, point, radius, ElementOwner.Hero, potency, potency);
+                Surfaces.Touch(Element, point, radius, ElementOwner.Hero);
             }
 
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.SkyfallStrike, point, radius));

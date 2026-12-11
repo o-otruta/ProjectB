@@ -25,7 +25,6 @@ namespace ProjectB.Elements
             public ElementOwner Owner;
             public Vector2 Center;
             public float Radius;
-            public float Potency;
             public float Remaining;
             public float ElectrifiedRemaining;
             public float Age;
@@ -71,10 +70,10 @@ namespace ProjectB.Elements
         /// Places a cloud. A cloud of the same type and owner overlapping enough merges with it (steam from several
         /// puddles boiling at once stays one cloud). Returns the cloud key.
         /// </summary>
-        public int Create(CloudType type, Vector3 center, float radius, float duration, ElementOwner owner, float potency) =>
-            Create(type, SurfaceSystem.ToXZ(center), radius, duration, owner, potency);
+        public int Create(CloudType type, Vector3 center, float radius, float duration, ElementOwner owner) =>
+            Create(type, SurfaceSystem.ToXZ(center), radius, duration, owner);
 
-        internal int Create(CloudType type, Vector2 center, float radius, float duration, ElementOwner owner, float potency)
+        internal int Create(CloudType type, Vector2 center, float radius, float duration, ElementOwner owner)
         {
             if (disposed || type == CloudType.None || radius <= 0f || duration <= 0f) return 0;
 
@@ -86,7 +85,6 @@ namespace ProjectB.Elements
                 m.Center = SurfaceRules.MergedCenter(m.Center, m.Radius, center, radius);
                 m.Radius = SurfaceRules.MergedRadius(m.Radius, radius, overlap, rc.mergeMaxGrowth);
                 m.Remaining = Mathf.Max(m.Remaining, duration);
-                m.Potency = Mathf.Max(m.Potency, potency);
                 if (type == CloudType.ElectrifiedSteam) m.ElectrifiedRemaining = Mathf.Max(m.ElectrifiedRemaining, rc.electrifyDuration);
                 if (groundFx != null && m.GroundFx != 0)
                 {
@@ -103,7 +101,6 @@ namespace ProjectB.Elements
             c.Owner = owner;
             c.Center = center;
             c.Radius = radius;
-            c.Potency = Mathf.Max(0f, potency);
             c.Remaining = duration;
             c.ElectrifiedRemaining = type == CloudType.ElectrifiedSteam ? rc.electrifyDuration : 0f;
             c.Age = 0f;
@@ -120,7 +117,7 @@ namespace ProjectB.Elements
         }
 
         /// <summary>Lightning electrifies steam it touches; other elements leave clouds alone.</summary>
-        internal void Touch(Element element, Vector2 center, float radius, ElementOwner owner, float potency)
+        internal void Touch(Element element, Vector2 center, float radius, ElementOwner owner)
         {
             if (element != Element.Lightning || ActiveCount == 0) return;
             for (int slot = 0; slot < clouds.Length; slot++)
@@ -130,7 +127,6 @@ namespace ProjectB.Elements
                 if (SurfaceRules.ResolveCloud(c.Type, element) != SurfaceChange.Electrify) continue;
 
                 c.Owner = SurfaceRules.Combine(c.Owner, owner);
-                c.Potency = Mathf.Max(c.Potency, potency);
                 c.ElectrifiedRemaining = Mathf.Max(c.ElectrifiedRemaining, rc.electrifyDuration);
                 if (c.Type == CloudType.ElectrifiedSteam) continue;
 
@@ -154,7 +150,6 @@ namespace ProjectB.Elements
                     Surface = SurfaceType.None,
                     Cloud = c.Type,
                     Owner = c.Owner,
-                    Potency = c.Potency,
                     Key = c.Key
                 };
                 written++;

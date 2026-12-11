@@ -57,7 +57,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void APuddle_IsDrawnByTheMeshOfItsKind_WithTheMaterialOfThatKind()
         {
-            Surfaces.Create(SurfaceType.Fire, new Vector3(3f, 0f, -2f), 2f, 10f, ElementOwner.Hero, 5f);
+            Surfaces.Create(SurfaceType.Fire, new Vector3(3f, 0f, -2f), 2f, 10f, ElementOwner.Hero);
             Tick(0.1f);
 
             MeshRenderer renderer = Look.GetRenderer(SurfaceType.Fire);
@@ -87,7 +87,7 @@ namespace ProjectB.Tests.EditMode
             for (int i = 0; i < 40; i++)
             {
                 Surfaces.Create(SurfaceType.Poison, new Vector3(i % 8 * 4f - 14f, 0f, i / 8 * 4f - 8f), 0.8f, 10f,
-                    ElementOwner.Hero, 5f);
+                    ElementOwner.Hero);
             }
             Tick(0.1f);
 
@@ -104,7 +104,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void EnemyPuddles_AreMarkedAsDanger_InTheMap()
         {
-            Surfaces.Create(SurfaceType.Ice, new Vector3(-5f, 0f, 0f), 1.5f, 10f, ElementOwner.Enemy, 0f);
+            Surfaces.Create(SurfaceType.Ice, new Vector3(-5f, 0f, 0f), 1.5f, 10f, ElementOwner.Enemy);
             Tick(0.1f);
             Assert.IsTrue(Look.TryGetTexel(new Vector3(-5f, 0f, 0f), out Color32 texel));
             Assert.AreEqual((int)SurfaceType.Ice, texel.r & 7);
@@ -115,7 +115,7 @@ namespace ProjectB.Tests.EditMode
         public void ACell_SplashesOut_DriesAway_AndThenIsGone()
         {
             var at = new Vector3(2f, 0f, 2f);
-            Surfaces.Create(SurfaceType.Water, at, 1.5f, 1.5f, ElementOwner.Hero, 5f);
+            Surfaces.Create(SurfaceType.Water, at, 1.5f, 1.5f, ElementOwner.Hero);
             system.TickEnvironment(0.02f);
             Assert.IsTrue(Look.TryGetTexel(at, out Color32 splash));
             Assert.Less(splash.b, SurfaceVisuals.PresenceFull, "A new puddle starts small and splashes out");
@@ -140,9 +140,9 @@ namespace ProjectB.Tests.EditMode
         public void AChangeOfKind_CrossFadesFromTheOldLook()
         {
             var at = new Vector3(0f, 0f, 3f);
-            Surfaces.Create(SurfaceType.Water, at, 1.5f, 10f, ElementOwner.Hero, 5f);
+            Surfaces.Create(SurfaceType.Water, at, 1.5f, 10f, ElementOwner.Hero);
             Tick(0.6f);
-            Surfaces.Touch(Element.Lightning, at, 0.5f, ElementOwner.Hero, 5f);
+            Surfaces.Touch(Element.Lightning, at, 0.5f, ElementOwner.Hero);
             Tick(0.1f);
             Assert.IsTrue(Look.TryGetTexel(at, out Color32 fading));
             Assert.AreEqual((int)SurfaceType.ElectrifiedWater, fading.r & 7);
@@ -159,7 +159,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void NothingUploads_WhileNothingChanges()
         {
-            Surfaces.Create(SurfaceType.Tar, new Vector3(1f, 0f, 1f), 2f, 30f, ElementOwner.Hero, 5f);
+            Surfaces.Create(SurfaceType.Tar, new Vector3(1f, 0f, 1f), 2f, 30f, ElementOwner.Hero);
             Tick(1f);
             int uploads = Look.Uploads;
             int builds = Look.MeshBuilds;
@@ -171,11 +171,11 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void BurningGroundAndCurrent_LightTheScene_NearestFirst()
         {
-            Surfaces.Create(SurfaceType.Fire, new Vector3(2f, 0f, 0f), 1f, 10f, ElementOwner.Hero, 5f);
-            Surfaces.Create(SurfaceType.Water, new Vector3(-9f, 0f, 0f), 1f, 10f, ElementOwner.Hero, 5f);
-            Surfaces.Touch(Element.Lightning, new Vector3(-9f, 0f, 0f), 0.5f, ElementOwner.Hero, 5f);
-            Surfaces.Create(SurfaceType.Fire, new Vector3(0f, 0f, 12f), 1f, 10f, ElementOwner.Hero, 5f);
-            Surfaces.Create(SurfaceType.Fire, new Vector3(30f, 0f, 0f), 1f, 10f, ElementOwner.Hero, 5f);
+            Surfaces.Create(SurfaceType.Fire, new Vector3(2f, 0f, 0f), 1f, 10f, ElementOwner.Hero);
+            Surfaces.Create(SurfaceType.Water, new Vector3(-9f, 0f, 0f), 1f, 10f, ElementOwner.Hero);
+            Surfaces.Touch(Element.Lightning, new Vector3(-9f, 0f, 0f), 0.5f, ElementOwner.Hero);
+            Surfaces.Create(SurfaceType.Fire, new Vector3(0f, 0f, 12f), 1f, 10f, ElementOwner.Hero);
+            Surfaces.Create(SurfaceType.Fire, new Vector3(30f, 0f, 0f), 1f, 10f, ElementOwner.Hero);
             Tick(0.5f);
 
             Assert.AreEqual(3, Look.LightsWritten, "Up to maxLights, the nearest ones");
@@ -200,7 +200,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void EdgeOverride_ChangesTheGlobalEdgeAtOnce()
         {
-            Surfaces.Create(SurfaceType.Water, Vector3.zero, 1f, 10f, ElementOwner.Hero, 5f);
+            Surfaces.Create(SurfaceType.Water, Vector3.zero, 1f, 10f, ElementOwner.Hero);
             Tick(0.1f);
             Assert.AreEqual(1.2f, Shader.GetGlobalVector(EdgeId).x, 1e-4f);
             Look.SetEdgeOverride(0f, -1f, -1f);
@@ -221,14 +221,14 @@ namespace ProjectB.Tests.EditMode
 
             void Cycle()
             {
-                Surfaces.Create(SurfaceType.Water, new Vector3(0f, 0f, 0f), 1.5f, 1.5f, ElementOwner.Hero, 5f);
-                Surfaces.Create(SurfaceType.Fire, new Vector3(4f, 0f, 0f), 1.2f, 1.5f, ElementOwner.Hero, 5f);
-                Surfaces.Create(SurfaceType.Poison, new Vector3(0f, 0f, 4f), 1.2f, 1.5f, ElementOwner.Enemy, 5f);
-                Surfaces.Create(SurfaceType.Tar, new Vector3(4f, 0f, 4f), 1f, 1.5f, ElementOwner.Hero, 5f);
-                Surfaces.Create(SurfaceType.Ice, new Vector3(-4f, 0f, 0f), 1f, 1.5f, ElementOwner.Hero, 5f);
+                Surfaces.Create(SurfaceType.Water, new Vector3(0f, 0f, 0f), 1.5f, 1.5f, ElementOwner.Hero);
+                Surfaces.Create(SurfaceType.Fire, new Vector3(4f, 0f, 0f), 1.2f, 1.5f, ElementOwner.Hero);
+                Surfaces.Create(SurfaceType.Poison, new Vector3(0f, 0f, 4f), 1.2f, 1.5f, ElementOwner.Enemy);
+                Surfaces.Create(SurfaceType.Tar, new Vector3(4f, 0f, 4f), 1f, 1.5f, ElementOwner.Hero);
+                Surfaces.Create(SurfaceType.Ice, new Vector3(-4f, 0f, 0f), 1f, 1.5f, ElementOwner.Hero);
                 Run(0.5f);
-                Surfaces.Touch(Element.Lightning, Vector3.zero, 0.5f, ElementOwner.Hero, 5f);
-                Surfaces.Touch(Element.Fire, new Vector3(4f, 0f, 4f), 0.5f, ElementOwner.Hero, 5f);
+                Surfaces.Touch(Element.Lightning, Vector3.zero, 0.5f, ElementOwner.Hero);
+                Surfaces.Touch(Element.Fire, new Vector3(4f, 0f, 4f), 0.5f, ElementOwner.Hero);
                 Run(2.5f);
             }
 

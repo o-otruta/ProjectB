@@ -20,32 +20,31 @@ MonoBehaviour:
   shatterExecuteBelow: 0.15
   shatterVfxPerFrame: 6
   wildfireBurnMultiplier: 3
-  maxSurfaces: 40
+  maxSurfaceChunks: 768
+  surfaceEdgeWobble: 0.4
+  surfaceEdgeNoiseScale: 0.8
+  vortexAbsorbRadius: 1.8
   surfaceTickInterval: 0.5
   enemyPollFrames: 4
   mergeOverlap: 0.4
   mergeMaxGrowth: 1.5
-  fireSurfaceStrength: 1
-  poisonSurfaceStrength: 3.3
-  electrifiedDamageFactor: 0.35
   iceSlipChance: 0.2
   iceSlipDuration: 0.5
   explosionExtraRadius: 1
-  explosionPotencyMultiplier: 4
-  explosionTriggerMultiplier: 1
   explosionKnockback: 0.8
   explosionFireDuration: 3
-  explosionChainDelay: 0.12
+  explosionSpreadSpeed: 16
   explosionsPerSecond: 8
   wildfireDurationMultiplier: 1.5
-  wildfirePotencyMultiplier: 2.5
   wildfireMinDuration: 2
-  wildfireChainDelay: 0.15
+  wildfireSpreadSpeed: 8
   steamDuration: 4
   electrifyDuration: 4
-  electrifySteps: 4
-  electrifyStepDelay: 0.08
-  maxChainDepth: 6
+  electrifySpreadSpeed: 30
+  electrifyRenewBelow: 0.5
+  freezeSpreadSpeed: 14
+  spreadBurstInterval: 0.15
+  spreadStepsPerFrame: 2048
   maxClouds: 10
   heroTickInterval: 0.15
   heroDamageInterval: 0.5
@@ -56,6 +55,7 @@ MonoBehaviour:
   orbitalImbueDuration: 3
   continuousTouchInterval: 0.5
   totemPuddleSearchRadius: 5
+  totemPuddleInset: 1
   knockIntoPuddleRadius: 4
   cloudParticleMaterial: {fileID: 2100000, guid: 3ddbc0748b518ed4496927300d9a6bb1, type: 2}
   cloudSparkMaterial: {fileID: 2100000, guid: 2dbc68e6aacb69146a289492b429fdac, type: 2}

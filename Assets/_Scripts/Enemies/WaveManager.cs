@@ -1053,7 +1053,7 @@ namespace ProjectB.Enemies
         {
             if (wispData == null || elemental == null || (heroHealth != null && heroHealth.IsDead)) return;
             elemental.Surfaces.Create(ProjectB.Elements.SurfaceType.Ice, ClampToArena(position),
-                wispData.frostZoneRadius, wispData.frostZoneDuration, ProjectB.Elements.ElementOwner.Enemy, 0f,
+                wispData.frostZoneRadius, wispData.frostZoneDuration, ProjectB.Elements.ElementOwner.Enemy,
                 null, wispData.heroSlowFactor, wispData.slowRefreshDuration);
         }
 

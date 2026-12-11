@@ -151,7 +151,7 @@ namespace ProjectB.Combat
                 Vector3 hitOrigin = transform.position - transform.forward * 2f;
                 DealDamage(targetDamageable, finalDamage, isCrit, hitOrigin, isAoE: false);
                 TryApplyLifesteal();
-                ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, transform.position, finalDamage);
+                ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, transform.position);
             }
 
             if (data != null && data.splashRadius > 0f && rawDamage > 0f && enemyLayer.value != 0)

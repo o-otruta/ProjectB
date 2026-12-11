@@ -24,6 +24,7 @@ namespace ProjectB.Tests.EditMode
     {
         private ElementConfig cfg;
         private ReactionConfig rc;
+        private ElementPowerConfig power;
         private readonly List<Object> created = new List<Object>();
         private readonly List<IDisposable> disposables = new List<IDisposable>();
 
@@ -33,6 +34,7 @@ namespace ProjectB.Tests.EditMode
             // Field defaults, not the tuned Resources assets: the numbers below follow the brief.
             cfg = Track(ScriptableObject.CreateInstance<ElementConfig>());
             rc = Track(ScriptableObject.CreateInstance<ReactionConfig>());
+            power = Track(ScriptableObject.CreateInstance<ElementPowerConfig>());
             rc.iceSlipChance = 0f;
             rc.enemyPollFrames = 1;
         }
@@ -109,9 +111,9 @@ namespace ProjectB.Tests.EditMode
             bus.Subscribe<ReactionTriggeredEvent>(events.Add);
             ElementalSystem system = NewSystem(bus: bus);
 
-            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero);
             float water = system.Surfaces.AreaOf(SurfaceType.Water);
-            Assert.AreEqual(0, system.Surfaces.Create(SurfaceType.Fire, X(0f), 1f, 6f, ElementOwner.Hero, 9f),
+            Assert.AreEqual(0, system.Surfaces.Create(SurfaceType.Fire, X(0f), 1f, 6f, ElementOwner.Hero),
                 "Fire landing inside water is not placed");
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Fire));
             Assert.Less(system.Surfaces.AreaOf(SurfaceType.Water), water * 0.85f, "The cells under the fire boiled away");
@@ -123,15 +125,15 @@ namespace ProjectB.Tests.EditMode
             Assert.That(events[0].Radius, Is.InRange(0.9f, 1.7f), "The cloud takes the size of what boiled");
 
             // Water landing on fire puts out the cells it lands on the same way.
-            system.Surfaces.Create(SurfaceType.Fire, X(20f), 2f, 6f, ElementOwner.Hero, 9f);
-            Assert.AreEqual(0, system.Surfaces.Create(SurfaceType.Water, X(20f), 1f, 6f, ElementOwner.Hero, 1f));
+            system.Surfaces.Create(SurfaceType.Fire, X(20f), 2f, 6f, ElementOwner.Hero);
+            Assert.AreEqual(0, system.Surfaces.Create(SurfaceType.Water, X(20f), 1f, 6f, ElementOwner.Hero));
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Fire), "A ring of fire is left");
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Water), "No new water: it all boiled");
             Assert.AreEqual(2, system.Clouds.CountOf(CloudType.Steam));
 
             // Frost on fire too, only where it touches.
-            system.Surfaces.Create(SurfaceType.Fire, X(40f), 1.5f, 6f, ElementOwner.Hero, 9f);
-            system.Surfaces.Touch(Element.Frost, X(40f), 0.5f, ElementOwner.Hero, 3f);
+            system.Surfaces.Create(SurfaceType.Fire, X(40f), 1.5f, 6f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Frost, X(40f), 0.5f, ElementOwner.Hero);
             Assert.AreEqual(3, system.Clouds.CountOf(CloudType.Steam));
             Assert.AreEqual(3, system.GetReactionCount(ReactionId.Steam));
             Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(41.2f), SurfaceType.Fire), "Fire away from the touch burns on");
@@ -142,9 +144,9 @@ namespace ProjectB.Tests.EditMode
         public void FrostFreezesTheWholeWater_FireThawsWhereItTouches_AndAHeroElementMakesTheResultTheHeros()
         {
             ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Enemy, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Enemy);
 
-            system.Surfaces.Touch(Element.Frost, X(0f), 0.5f, ElementOwner.Enemy, 3f);
+            system.Surfaces.Touch(Element.Frost, X(0f), 0.5f, ElementOwner.Enemy);
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Ice), "A touch only starts the front");
             system.TickEnvironment(0.02f);
             Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(0f), SurfaceType.Ice), "The touched cells freeze on the next tick");
@@ -152,15 +154,15 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Ice, ElementOwner.Enemy), "Enemy frost on enemy water: enemy ice");
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Water), "The front froze the whole puddle");
 
-            system.Surfaces.Touch(Element.Fire, X(1f), 0.5f, ElementOwner.Hero, 3f);
+            system.Surfaces.Touch(Element.Fire, X(1f), 0.5f, ElementOwner.Hero);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Water, ElementOwner.Hero), "Hero fire melts it into hero water");
             Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(-1.2f), SurfaceType.Ice), "Ice away from the touch stays");
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Ice), "One front, one reaction");
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Thaw));
 
             // Fire landing on ice melts the cells it lands on and is not placed.
-            system.Surfaces.Create(SurfaceType.Ice, X(20f), 2f, 10f, ElementOwner.Hero, 1f);
-            Assert.AreEqual(0, system.Surfaces.Create(SurfaceType.Fire, X(20f), 1f, 5f, ElementOwner.Hero, 1f));
+            system.Surfaces.Create(SurfaceType.Ice, X(20f), 2f, 10f, ElementOwner.Hero);
+            Assert.AreEqual(0, system.Surfaces.Create(SurfaceType.Fire, X(20f), 1f, 5f, ElementOwner.Hero));
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Fire));
             Assert.AreEqual(2, system.Surfaces.CountOf(SurfaceType.Water));
         }
@@ -170,11 +172,11 @@ namespace ProjectB.Tests.EditMode
         {
             ElementalSystem system = NewSystem();
             // Six overlapping discs are one long puddle; the seventh does not touch it.
-            for (int i = 0; i < 6; i++) system.Surfaces.Create(SurfaceType.Water, X(i * 1.8f), 1f, 20f, ElementOwner.Hero, 10f);
-            system.Surfaces.Create(SurfaceType.Water, X(30f), 1f, 20f, ElementOwner.Hero, 10f);
+            for (int i = 0; i < 6; i++) system.Surfaces.Create(SurfaceType.Water, X(i * 1.8f), 1f, 20f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Water, X(30f), 1f, 20f, ElementOwner.Hero);
             Assert.AreEqual(2, system.Surfaces.CountOf(SurfaceType.Water));
 
-            system.Surfaces.Touch(Element.Lightning, X(0f), 0.5f, ElementOwner.Hero, 10f);
+            system.Surfaces.Touch(Element.Lightning, X(0f), 0.5f, ElementOwner.Hero);
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.ElectrifiedWater), "A touch only starts the front");
             system.TickEnvironment(0.02f);
             Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(0f), SurfaceType.ElectrifiedWater), "The touched cells at once");
@@ -194,8 +196,8 @@ namespace ProjectB.Tests.EditMode
         public void NewSurfaces_ReactWithWhatIsUnderThem()
         {
             ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Fire, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Poison, X(1f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Fire, X(0f), 2f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Poison, X(1f), 1.5f, 10f, ElementOwner.Hero);
             Assert.Greater(system.Surfaces.QueuedSteps, 0, "Poison landing in fire explodes on the next tick");
             Assert.AreEqual(0, system.Surfaces.ExplosionsTotal);
             system.TickEnvironment(0.02f);
@@ -203,17 +205,17 @@ namespace ProjectB.Tests.EditMode
             Advance(system, 1f);
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Poison), "All of it went up");
 
-            system.Surfaces.Create(SurfaceType.Fire, X(20f), 2f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Tar, X(21f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Fire, X(20f), 2f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Tar, X(21f), 1.5f, 10f, ElementOwner.Hero);
             system.TickEnvironment(0.02f);
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Wildfire), "Tar landing in fire catches fire on the next tick");
             Advance(system, 1f);
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Tar));
 
-            system.Surfaces.Create(SurfaceType.Water, X(40f), 1.5f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Touch(Element.Lightning, X(40f), 0.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(40f), 1.5f, 10f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Lightning, X(40f), 0.5f, ElementOwner.Hero);
             Advance(system, 0.3f);
-            system.Surfaces.Create(SurfaceType.Water, X(42.5f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(42.5f), 1.5f, 10f, ElementOwner.Hero);
             Advance(system, 0.3f);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.ElectrifiedWater), "New water touching current picks it up");
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Water));
@@ -230,24 +232,25 @@ namespace ProjectB.Tests.EditMode
             EnemyBase far = SpawnEnemy(1000, bus, X(10f));
             Physics.SyncTransforms();
 
-            system.Surfaces.Create(SurfaceType.Poison, X(0f), 2f, 6f, ElementOwner.Hero, 10f);
-            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero, 12f, trigger: 30f);
+            system.Surfaces.Create(SurfaceType.Poison, X(0f), 2f, 6f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero);
             Assert.Greater(system.Surfaces.QueuedSteps, 0, "The explosion waits for the next tick");
             Assert.AreEqual(1000, near.CurrentHp);
             system.TickEnvironment(0.02f);
 
             Assert.AreEqual(1, system.Surfaces.ExplosionsTotal);
-            Assert.AreEqual(1000 - 78, near.CurrentHp, "max(10, 12) × 4 + 30 × 1");
+            int blast = Mathf.RoundToInt(power.explosionDamage);
+            Assert.AreEqual(1000 - blast, near.CurrentHp, "The table's Explosion at hero level 1, whatever the hits (22.4a)");
             Assert.IsTrue(near.HasStatus(StatusFlags.Burning));
 
             Advance(system, 1f);
             Assert.AreEqual(1, system.Surfaces.ExplosionsTotal, "One front however many cells it ran through");
-            Assert.AreEqual(1000 - 78, near.CurrentHp, "Each enemy is hit once per front");
-            Assert.AreEqual(1000 - 78, edge.CurrentHp, "The front reached the edge of the puddle");
+            Assert.AreEqual(1000 - blast, near.CurrentHp, "Each enemy is hit once per front");
+            Assert.AreEqual(1000 - blast, edge.CurrentHp, "The front reached the edge of the puddle");
             Assert.AreEqual(1000, far.CurrentHp);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Fire, ElementOwner.Hero), "The puddle burns on");
             Assert.IsFalse(system.Surfaces.HasAny(SurfaceType.Poison));
-            Assert.AreEqual(156, stats.GetDamageBySource(ReactionIds.DamageSourceId(ReactionId.Explosion)));
+            Assert.AreEqual(2 * blast, stats.GetDamageBySource(ReactionIds.DamageSourceId(ReactionId.Explosion)));
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Explosion));
         }
 
@@ -259,7 +262,7 @@ namespace ProjectB.Tests.EditMode
             ElementalSystem system = NewSystem();
             for (int gx = 0; gx < 6; gx++)
             for (int gz = 0; gz < 6; gz++)
-                system.Surfaces.Create(SurfaceType.Water, X(gx * 2f, gz * 2f), 1.5f, 60f, ElementOwner.Hero, 10f);
+                system.Surfaces.Create(SurfaceType.Water, X(gx * 2f, gz * 2f), 1.5f, 60f, ElementOwner.Hero);
             int cells = system.Surfaces.ActiveCount;
             Assert.Greater(cells, 400, "One big connected sheet");
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Water));
@@ -277,7 +280,7 @@ namespace ProjectB.Tests.EditMode
                 for (int s = 0; s < strikesPerFrame; s++)
                 {
                     var at = X((float)random.NextDouble() * 10f, (float)random.NextDouble() * 10f);
-                    system.Surfaces.Touch(Element.Lightning, at, 0.6f, ElementOwner.Hero, 10f);
+                    system.Surfaces.Touch(Element.Lightning, at, 0.6f, ElementOwner.Hero);
                 }
                 system.TickEnvironment(frame);
                 maxQueued = Mathf.Max(maxQueued, system.Surfaces.QueuedSteps);
@@ -300,11 +303,11 @@ namespace ProjectB.Tests.EditMode
         {
             ElementalSystem system = NewSystem();
             // Nine overlapping discs: one connected puddle, longer than the old chain limit of six.
-            for (int i = 0; i < 9; i++) system.Surfaces.Create(SurfaceType.Poison, X(i * 1.8f), 1f, 30f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Poison, X(40f), 1f, 30f, ElementOwner.Hero, 5f);
+            for (int i = 0; i < 9; i++) system.Surfaces.Create(SurfaceType.Poison, X(i * 1.8f), 1f, 30f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Poison, X(40f), 1f, 30f, ElementOwner.Hero);
             Assert.AreEqual(2, system.Surfaces.CountOf(SurfaceType.Poison));
 
-            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero);
             system.TickEnvironment(0.02f);
             Assert.AreEqual(1, system.Surfaces.ExplosionsTotal, "One front per touch, however many cells it runs through");
             Assert.Greater(system.Surfaces.QueuedSteps, 0, "The front moves on over the next frames");
@@ -318,27 +321,36 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Wildfire_SpreadsThroughTouchingTar_HotterAndLonger_WithoutCompounding()
+        public void Wildfire_SpreadsThroughTouchingTar_BurningAsWildfire_WithoutCompounding()
         {
-            ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Tar, X(0f), 1f, 10f, ElementOwner.Hero, 10f);
-            system.Surfaces.Create(SurfaceType.Tar, X(1.8f), 1f, 10f, ElementOwner.Hero, 4f);
-            system.Surfaces.Create(SurfaceType.Tar, X(3.6f), 1f, 10f, ElementOwner.Hero, 4f);
-            system.Surfaces.Create(SurfaceType.Tar, X(12f), 1f, 10f, ElementOwner.Hero, 4f);
+            var bus = new GameEventBus();
+            ElementalSystem system = NewSystem(bus: bus);
+            system.Surfaces.Create(SurfaceType.Tar, X(0f), 1f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Tar, X(1.8f), 1f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Tar, X(3.6f), 1f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Tar, X(12f), 1f, 10f, ElementOwner.Hero);
 
-            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero, 6f);
+            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero);
             Assert.AreEqual(SurfaceType.Tar, SurfaceAt(system, X(0f)).Type, "A touch only starts the front");
             system.TickEnvironment(0.02f);
             SurfaceInfo first = SurfaceAt(system, X(0f));
             Assert.AreEqual(SurfaceType.Fire, first.Type);
-            float hot = 10f * rc.wildfirePotencyMultiplier;
-            Assert.AreEqual(hot, first.Potency, 1e-4f, "max(10, 6) × wildfire potency");
+            Assert.IsTrue(WildfireAt(system, X(0f)), "Burning tar is Wildfire fire");
 
             Advance(system, 2f);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Fire), "The touching tar burns as one puddle");
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Tar), "Tar that does not touch stays");
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Wildfire), "One front, one reaction");
-            Assert.AreEqual(hot, SurfaceAt(system, X(3.6f)).Potency, 1e-4f, "Every cell burns at the same boost, it does not compound");
+            Assert.IsTrue(WildfireAt(system, X(3.6f)), "Every cell of the front burns as Wildfire");
+
+            // An enemy in it burns at the table's fire times the one Wildfire multiplier (x3), not x2.5 on top.
+            EnemyBase burning = SpawnEnemy(1000, bus, X(3.6f), system);
+            burning.Tick(0.01f);
+            Assert.IsTrue(burning.ElementStateSnapshot.BurnFromWildfire);
+            Assert.AreEqual(power.burningPerSecond, burning.ElementStateSnapshot.BurningBaseDps, 1e-4f);
+
+            system.Surfaces.Create(SurfaceType.Fire, X(30f), 1f, 10f, ElementOwner.Hero);
+            Assert.IsFalse(WildfireAt(system, X(30f)), "Plain fire is not Wildfire");
         }
 
         // ---------------------------------------------------------------- merging and limits
@@ -347,18 +359,18 @@ namespace ProjectB.Tests.EditMode
         public void Merging_TouchingCellsOfOneKindAreOnePuddle_AndRainOnAPuddleDoesNotGrowIt()
         {
             ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Water, X(1f), 2f, 12f, ElementOwner.Hero, 8f);
+            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Water, X(1f), 2f, 12f, ElementOwner.Hero);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Water), "Overlapping water is one puddle");
             float area = system.Surfaces.AreaOf(SurfaceType.Water);
             Assert.AreEqual(14.4f, area, 2.5f, "The area of the union of the two discs");
 
-            system.Surfaces.Create(SurfaceType.Water, X(0.5f), 1.5f, 5f, ElementOwner.Hero, 1f);
+            system.Surfaces.Create(SurfaceType.Water, X(0.5f), 1.5f, 5f, ElementOwner.Hero);
             Assert.AreEqual(area, system.Surfaces.AreaOf(SurfaceType.Water), 1e-4f, "Rain on the same puddle does not grow it");
 
-            system.Surfaces.Create(SurfaceType.Water, X(20f), 1f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Water, X(21.8f), 1f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Water, X(40f), 1f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(20f), 1f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Water, X(21.8f), 1f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Water, X(40f), 1f, 10f, ElementOwner.Hero);
             Assert.AreEqual(3, system.Surfaces.CountOf(SurfaceType.Water), "Touching discs merge, a far one stays apart");
         }
 
@@ -369,17 +381,17 @@ namespace ProjectB.Tests.EditMode
             SurfaceShape splat = SurfaceShape.Make(SurfaceShapeKind.Splat, 3, 4, 0.4f, 0.6f, 1.6f);
             ElementalSystem system = NewSystem();
             Assert.Greater(system.Surfaces.CreateSeeded(SurfaceType.Water, X(0f), 3f, in splat, 1234u, 10f,
-                ElementOwner.Hero, 1f), 0);
+                ElementOwner.Hero), 0);
             float once = system.Surfaces.ActiveArea;
             for (int i = 0; i < 8; i++)
             {
-                system.Surfaces.CreateSeeded(SurfaceType.Water, X(0f), 3f, in splat, 1234u, 10f, ElementOwner.Hero, 1f);
+                system.Surfaces.CreateSeeded(SurfaceType.Water, X(0f), 3f, in splat, 1234u, 10f, ElementOwner.Hero);
             }
             Assert.AreEqual(once, system.Surfaces.ActiveArea, 1e-3f, "The same seed refreshes the same cells");
 
             for (uint seed = 1; seed <= 8; seed++)
             {
-                system.Surfaces.CreateSeeded(SurfaceType.Water, X(0f), 3f, in splat, seed * 7777u, 10f, ElementOwner.Hero, 1f);
+                system.Surfaces.CreateSeeded(SurfaceType.Water, X(0f), 3f, in splat, seed * 7777u, 10f, ElementOwner.Hero);
             }
             Assert.Greater(system.Surfaces.ActiveArea, once * 1.2f, "Other seeds spill other blots");
         }
@@ -463,7 +475,7 @@ namespace ProjectB.Tests.EditMode
 
                     system.Surfaces.Clear();
                     Assert.Greater(system.Surfaces.CreateSeeded(SurfaceType.Fire, at, reach, in grown, seed, 10f,
-                        ElementOwner.Hero, 1f), 0);
+                        ElementOwner.Hero), 0);
                     float spot = ConnectedArea(system, at, SurfaceType.Fire);
                     if (gi == 0)
                     {
@@ -518,7 +530,7 @@ namespace ProjectB.Tests.EditMode
             {
                 float g = ScatterGrowths[i % ScatterGrowths.Length];
                 SurfaceShape shape = fireball.firePuddleShape.GrownFor(fireball.firePuddleRadius * g, g, out float r);
-                system.Surfaces.Create(SurfaceType.Fire, X(i % 8 * 9f, i / 8 % 8 * 9f), r, in shape, 0.3f, ElementOwner.Hero, 5f);
+                system.Surfaces.Create(SurfaceType.Fire, X(i % 8 * 9f, i / 8 % 8 * 9f), r, in shape, 0.3f, ElementOwner.Hero);
                 system.TickEnvironment(0.05f);
             }
             for (int i = 0; i < 200; i++) Spill(i);
@@ -559,11 +571,11 @@ namespace ProjectB.Tests.EditMode
         public void NoPuddleLimit_HundredsOfPuddlesStay()
         {
             ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Ice, X(-100f), 1f, 100f, ElementOwner.Enemy, 0f);
+            system.Surfaces.Create(SurfaceType.Ice, X(-100f), 1f, 100f, ElementOwner.Enemy);
             for (int i = 0; i < 120; i++)
             {
                 system.Surfaces.Create(SurfaceType.Water, new Vector3(i % 12 * 6f, 0f, i / 12 * 6f), 1f, 100f,
-                    ElementOwner.Hero, 1f);
+                    ElementOwner.Hero);
             }
             system.TickEnvironment(0.01f);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Ice, ElementOwner.Enemy));
@@ -574,14 +586,14 @@ namespace ProjectB.Tests.EditMode
         public void Clouds_LightningElectrifiesSteam_ItRevertsLater_AndTheOldestCloudGoesOverTheLimit()
         {
             ElementalSystem system = NewSystem();
-            system.Clouds.Create(CloudType.Steam, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Touch(Element.Lightning, X(1f), 0.5f, ElementOwner.Enemy, 5f);
+            system.Clouds.Create(CloudType.Steam, X(0f), 2f, 10f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Lightning, X(1f), 0.5f, ElementOwner.Enemy);
             Assert.AreEqual(1, system.Clouds.CountOf(CloudType.ElectrifiedSteam));
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Electrify));
             Advance(system, rc.electrifyDuration + 0.1f);
             Assert.AreEqual(1, system.Clouds.CountOf(CloudType.Steam));
 
-            for (int i = 1; i <= rc.maxClouds; i++) system.Clouds.Create(CloudType.Steam, X(i * 10f), 2f, 10f, ElementOwner.Hero, 1f);
+            for (int i = 1; i <= rc.maxClouds; i++) system.Clouds.Create(CloudType.Steam, X(i * 10f), 2f, 10f, ElementOwner.Hero);
             Assert.AreEqual(rc.maxClouds, system.Clouds.ActiveCount);
         }
 
@@ -589,7 +601,7 @@ namespace ProjectB.Tests.EditMode
         public void GridQuery_FindsSurfacesAcrossCells_AndNewestElementWins()
         {
             ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Tar, new Vector3(3.9f, 0f, 3.9f), 6f, 10f, ElementOwner.Hero, 1f);
+            system.Surfaces.Create(SurfaceType.Tar, new Vector3(3.9f, 0f, 3.9f), 6f, 10f, ElementOwner.Hero);
             var buffer = new EnvironmentContact[4];
             Assert.AreEqual(1, system.Surfaces.Query(new Vector3(-1.5f, 0f, 3.9f), buffer, 0));
             Assert.AreEqual(1, system.Surfaces.Query(new Vector3(9.5f, 0f, 3.9f), buffer, 0));
@@ -599,11 +611,11 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(SurfaceType.Tar, buffer[0].Surface);
 
             system.TickEnvironment(0.1f);
-            system.Surfaces.Create(SurfaceType.Water, new Vector3(5f, 0f, 5f), 1.5f, 10f, ElementOwner.Hero, 1f);
+            system.Surfaces.Create(SurfaceType.Water, new Vector3(5f, 0f, 5f), 1.5f, 10f, ElementOwner.Hero);
             Assert.IsTrue(system.Surfaces.TryGetElementAt(new Vector3(5f, 0f, 5f), out Element element, out _));
             Assert.AreEqual(Element.Water, element, "The newest surface lends its element");
 
-            system.Surfaces.Create(SurfaceType.Water, new Vector3(268f, 0f, -268f), 3f, 10f, ElementOwner.Hero, 1f);
+            system.Surfaces.Create(SurfaceType.Water, new Vector3(268f, 0f, -268f), 3f, 10f, ElementOwner.Hero);
             Assert.AreEqual(1, system.Surfaces.Query(new Vector3(270f, 0f, -270f), buffer, 0), "The arena edge");
         }
 
@@ -615,11 +627,11 @@ namespace ProjectB.Tests.EditMode
             var (hero, _, bus) = CreateHero();
             ElementalSystem system = NewSystem(bus: bus, hero: hero);
 
-            system.Surfaces.Create(SurfaceType.Fire, X(0f), 2f, 10f, ElementOwner.Hero, 20f);
-            system.Surfaces.Create(SurfaceType.ElectrifiedWater, X(0f), 2f, 10f, ElementOwner.Hero, 20f);
+            system.Surfaces.Create(SurfaceType.Fire, X(0f), 2f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.ElectrifiedWater, X(0f), 2f, 10f, ElementOwner.Hero);
             Advance(system, 1f);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.ElectrifiedWater), "The hero stands in own fire and current");
-            system.Surfaces.Create(SurfaceType.Poison, X(3f), 2f, 10f, ElementOwner.Hero, 20f);
+            system.Surfaces.Create(SurfaceType.Poison, X(3f), 2f, 10f, ElementOwner.Hero);
             Advance(system, 1f);
 
             Assert.AreEqual(1, system.Surfaces.ExplosionsTotal, "Poison next to the hero's fire exploded");
@@ -634,22 +646,24 @@ namespace ProjectB.Tests.EditMode
             bus.Subscribe<HeroDamagedEvent>(damages.Add);
             ElementalSystem system = NewSystem(bus: bus, hero: hero);
 
-            system.Surfaces.Create(SurfaceType.Poison, X(0f), 2f, 10f, ElementOwner.Enemy, 7f, "enemy_poison_test");
-            Assert.AreEqual(193, hero.CurrentHp, "An enemy surface acts on the hero at once");
+            // Until 22.4c the hero takes the enemy row of the table every heroDamageInterval: 4.5/s x 0.5 s = 2.
+            system.Surfaces.Create(SurfaceType.Poison, X(0f), 2f, 10f, ElementOwner.Enemy, "enemy_poison_test");
+            int tick = Mathf.RoundToInt(power.poisonedPerSecond * rc.heroDamageInterval);
+            Assert.AreEqual(200 - tick, hero.CurrentHp, "An enemy surface acts on the hero at once");
             Assert.AreEqual("enemy_poison_test", damages[0].SourceId);
 
             system.TickEnvironment(0.2f);
             system.TickEnvironment(0.2f);
-            Assert.AreEqual(193, hero.CurrentHp, "Once per heroDamageInterval");
+            Assert.AreEqual(200 - tick, hero.CurrentHp, "Once per heroDamageInterval");
             system.TickEnvironment(0.2f);
-            Assert.AreEqual(186, hero.CurrentHp);
+            Assert.AreEqual(200 - 2 * tick, hero.CurrentHp);
 
             Assert.IsFalse(movement.IsSlowed);
-            system.Surfaces.Create(SurfaceType.Ice, X(0f), 2f, 5f, ElementOwner.Enemy, 0f, null, 0.55f, 0.35f);
+            system.Surfaces.Create(SurfaceType.Ice, X(0f), 2f, 5f, ElementOwner.Enemy, null, 0.55f, 0.35f);
             Assert.IsTrue(movement.IsSlowed, "Enemy ice slows at once");
             Assert.Less(movement.EffectiveMoveSpeed, 6f * 0.7f);
 
-            system.Surfaces.Touch(Element.Fire, X(0f), 2.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Fire, X(0f), 2.5f, ElementOwner.Hero);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Water, ElementOwner.Hero), "Hero fire melts enemy ice into hero water");
         }
 
@@ -661,12 +675,13 @@ namespace ProjectB.Tests.EditMode
             var bus = new GameEventBus();
             ElementalSystem system = NewSystem(bus: bus);
             EnemyBase poisoned = SpawnEnemy(1000, bus, X(0f), system);
-            system.Surfaces.Create(SurfaceType.Poison, X(0f), 2f, 10f, ElementOwner.Hero, 10f);
+            system.Surfaces.Create(SurfaceType.Poison, X(0f), 2f, 10f, ElementOwner.Hero);
 
             poisoned.Tick(0.01f);
             Assert.IsTrue(poisoned.HasStatus(StatusFlags.Poisoned), "Stepping in applies at once");
             Assert.AreEqual(1000, poisoned.CurrentHp, "A surface tick is not a hit");
-            Assert.AreEqual(10f * rc.poisonSurfaceStrength * cfg.poisonedDpsFraction, poisoned.ElementStateSnapshot.PoisonedDps, 1e-3f);
+            Assert.AreEqual(power.poisonedPerSecond, poisoned.ElementStateSnapshot.PoisonedDps, 1e-3f,
+                "The table's poison at hero level 1, not the puddle's maker");
 
             system.TickEnvironment(0.3f);
             poisoned.Tick(0.3f);
@@ -677,30 +692,31 @@ namespace ProjectB.Tests.EditMode
             Assert.Less(poisoned.CurrentHp, 1000);
 
             EnemyBase frozen = SpawnEnemy(1000, bus, X(10f), system);
-            system.Surfaces.Create(SurfaceType.Water, X(10f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(10f), 1.5f, 10f, ElementOwner.Hero);
             frozen.Tick(0.01f);
             Assert.IsTrue(frozen.HasStatus(StatusFlags.Wet));
-            system.Surfaces.Touch(Element.Frost, X(10f), 0.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Frost, X(10f), 0.5f, ElementOwner.Hero);
             system.TickEnvironment(0.02f);
             frozen.Tick(0.01f);
             Assert.IsTrue(frozen.IsFrozen, "The puddle froze under a wet enemy");
 
             EnemyBase shocked = SpawnEnemy(1000, bus, X(20f), system);
-            system.Surfaces.Create(SurfaceType.Water, X(20f), 1.5f, 10f, ElementOwner.Hero, 20f);
-            system.Surfaces.Touch(Element.Lightning, X(20f), 0.5f, ElementOwner.Hero, 20f);
+            system.Surfaces.Create(SurfaceType.Water, X(20f), 1.5f, 10f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Lightning, X(20f), 0.5f, ElementOwner.Hero);
             system.TickEnvironment(0.02f);
             shocked.Tick(0.01f);
             Assert.IsTrue(shocked.HasStatus(StatusFlags.Stunned), "Current on a wet enemy stuns");
-            Assert.AreEqual(1000 - Mathf.RoundToInt(20f * rc.electrifiedDamageFactor), shocked.CurrentHp);
+            Assert.AreEqual(1000 - Mathf.RoundToInt(power.currentPerSecond * rc.surfaceTickInterval), shocked.CurrentHp,
+                "The table's current per tick");
 
             EnemyBase steamed = SpawnEnemy(1000, bus, X(30f), system);
-            system.Clouds.Create(CloudType.Steam, X(30f), 2f, 5f, ElementOwner.Hero, 5f);
+            system.Clouds.Create(CloudType.Steam, X(30f), 2f, 5f, ElementOwner.Hero);
             steamed.Tick(0.01f);
             Assert.IsTrue(steamed.HasStatus(StatusFlags.Wet));
             Assert.IsTrue(steamed.HasStatus(StatusFlags.Blinded));
 
             EnemyBase untouched = SpawnEnemy(1000, bus, X(40f), system);
-            system.Surfaces.Create(SurfaceType.Fire, X(40f), 1.5f, 10f, ElementOwner.Enemy, 50f);
+            system.Surfaces.Create(SurfaceType.Fire, X(40f), 1.5f, 10f, ElementOwner.Enemy);
             untouched.Tick(0.01f);
             Assert.AreEqual(StatusFlags.None, untouched.Statuses, "Enemy surfaces do not act on enemies");
         }
@@ -712,7 +728,7 @@ namespace ProjectB.Tests.EditMode
             var bus = new GameEventBus();
             ElementalSystem system = NewSystem(bus: bus);
             EnemyBase enemy = SpawnEnemy(1000, bus, X(0f), system);
-            system.Surfaces.Create(SurfaceType.Ice, X(0f), 2f, 10f, ElementOwner.Hero, 1f);
+            system.Surfaces.Create(SurfaceType.Ice, X(0f), 2f, 10f, ElementOwner.Hero);
 
             enemy.Tick(0.01f);
             Assert.IsTrue(enemy.HasStatus(StatusFlags.Stunned), "Stepping onto ice slips");
@@ -734,14 +750,14 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(look, "A run with a look draws its puddles");
             look.SetFocus(null);
 
-            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero);
             system.TickEnvironment(0.05f);
             Assert.AreEqual(system.Surfaces.ActiveCount, look.AliveCount, "The look shows the cells");
             Assert.AreEqual(1, look.CountAlive(SurfaceType.Water, ElementOwner.Hero));
             Assert.Greater(look.QuadsOf(SurfaceType.Water), 0);
             Assert.AreEqual(0, fx.ActiveCount, "Puddles are no GroundFX quads since 21.7g");
 
-            system.Surfaces.Touch(Element.Lightning, X(0f), 0.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Lightning, X(0f), 0.5f, ElementOwner.Hero);
             Advance(system, 0.15f);
             Assert.AreEqual(1, look.CountAlive(SurfaceType.ElectrifiedWater, ElementOwner.Hero), "Transformed in place");
             Assert.Greater(look.QuadsOf(SurfaceType.ElectrifiedWater), 0);
@@ -749,7 +765,7 @@ namespace ProjectB.Tests.EditMode
             Advance(system, visuals.restyleSeconds + 0.2f);
             Assert.AreEqual(0, look.QuadsOf(SurfaceType.Water), "The old look is gone after the cross-fade");
 
-            system.Surfaces.Touch(Element.Fire, X(0f), 3f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Fire, X(0f), 3f, ElementOwner.Hero);
             Assert.AreEqual(1, system.Clouds.CountOf(CloudType.ElectrifiedSteam));
             Assert.AreEqual(1, fx.ActiveCount, "The steam cloud still uses GroundFX");
             Assert.AreEqual(0, look.AliveCount, "The puddle boiled away");
@@ -768,13 +784,13 @@ namespace ProjectB.Tests.EditMode
             ElementalSystem system = NewSystem();
             CloudSystem clouds = system.Clouds;
 
-            clouds.Create(CloudType.Steam, X(0f), 3f, 10f, ElementOwner.Hero, 5f);
+            clouds.Create(CloudType.Steam, X(0f), 3f, 10f, ElementOwner.Hero);
             Advance(system, 1f);
             Assert.Greater(clouds.PuffCount, 0, "Steam puffs");
             Assert.AreEqual(0, clouds.BoltCount, "Plain steam has no lightning");
             Assert.AreEqual(0, clouds.SparkCount, "Plain steam has no sparks");
 
-            clouds.Create(CloudType.ElectrifiedSteam, X(20f), 4f, 10f, ElementOwner.Hero, 5f);
+            clouds.Create(CloudType.ElectrifiedSteam, X(20f), 4f, 10f, ElementOwner.Hero);
             int maxBolts = 0;
             int maxSparks = 0;
             for (int i = 0; i < 40; i++)
@@ -816,14 +832,14 @@ namespace ProjectB.Tests.EditMode
             {
                 switch (frame % 40)
                 {
-                    case 0: system.Surfaces.Create(SurfaceType.Water, X(1f, 1f), 2.5f, 3f, ElementOwner.Hero, 10f); break;
-                    case 5: system.Surfaces.Touch(Element.Lightning, X(1f, 1f), 0.5f, ElementOwner.Hero, 10f); break;
-                    case 10: system.Surfaces.Create(SurfaceType.Poison, X(5f, 3f), 2f, 3f, ElementOwner.Hero, 10f); break;
-                    case 12: system.Surfaces.Create(SurfaceType.Tar, X(7f, 3f), 1.5f, 3f, ElementOwner.Hero, 10f); break;
-                    case 15: system.Surfaces.Touch(Element.Fire, X(5f, 3f), 0.5f, ElementOwner.Hero, 10f, 20f); break;
-                    case 20: system.Surfaces.Create(SurfaceType.Fire, X(1f, 1f), 2f, 2f, ElementOwner.Hero, 10f); break;
-                    case 25: system.Surfaces.Touch(Element.Lightning, X(1f, 1f), 1f, ElementOwner.Hero, 10f); break;
-                    case 30: system.Surfaces.Create(SurfaceType.Ice, X(3f, 4f), 2f, 2f, ElementOwner.Enemy, 0f); break;
+                    case 0: system.Surfaces.Create(SurfaceType.Water, X(1f, 1f), 2.5f, 3f, ElementOwner.Hero); break;
+                    case 5: system.Surfaces.Touch(Element.Lightning, X(1f, 1f), 0.5f, ElementOwner.Hero); break;
+                    case 10: system.Surfaces.Create(SurfaceType.Poison, X(5f, 3f), 2f, 3f, ElementOwner.Hero); break;
+                    case 12: system.Surfaces.Create(SurfaceType.Tar, X(7f, 3f), 1.5f, 3f, ElementOwner.Hero); break;
+                    case 15: system.Surfaces.Touch(Element.Fire, X(5f, 3f), 0.5f, ElementOwner.Hero); break;
+                    case 20: system.Surfaces.Create(SurfaceType.Fire, X(1f, 1f), 2f, 2f, ElementOwner.Hero); break;
+                    case 25: system.Surfaces.Touch(Element.Lightning, X(1f, 1f), 1f, ElementOwner.Hero); break;
+                    case 30: system.Surfaces.Create(SurfaceType.Ice, X(3f, 4f), 2f, 2f, ElementOwner.Enemy); break;
                 }
                 system.TickEnvironment(0.05f);
                 fx.Tick(0.05f);
@@ -879,7 +895,8 @@ namespace ProjectB.Tests.EditMode
         private ElementalSystem NewSystem(GameEventBus bus = null, RunStatistics stats = null, HeroHealth hero = null,
             GroundFxSystem fx = null, SurfaceVisualConfig visuals = null, EffectLightBuffer lights = null)
         {
-            var system = new ElementalSystem(cfg, rc, bus, stats, null, fx, hero, visuals, lights);
+            var system = new ElementalSystem(cfg, rc, bus, stats, null, fx, hero, visuals, lights,
+                new ElementPower(power, rc, null, null, null));
             disposables.Insert(0, system);
             return system;
         }
@@ -892,6 +909,18 @@ namespace ProjectB.Tests.EditMode
                 system.TickEnvironment(step);
                 if (enemy != null) enemy.Tick(step);
             }
+        }
+
+        private static bool WildfireAt(ElementalSystem system, Vector3 point)
+        {
+            var buffer = new EnvironmentContact[4];
+            int count = system.Surfaces.Query(point, buffer, 0);
+            for (int i = 0; i < count; i++)
+            {
+                if (buffer[i].Surface == SurfaceType.Fire) return buffer[i].Wildfire;
+            }
+            Assert.Fail($"No fire at {point}");
+            return false;
         }
 
         private static SurfaceInfo SurfaceAt(ElementalSystem system, Vector3 center)

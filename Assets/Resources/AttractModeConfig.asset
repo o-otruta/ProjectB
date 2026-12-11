@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AttractModeConfig
   attractArenaConfig: {fileID: 11400000, guid: 223dbb72a13d27648a5aa224ee5fe133, type: 2}
   attractWave: 14
+  heroLevel: 12
   targetAliveMin: 65
   targetAliveMax: 110
   targetAlivePlateau: 85

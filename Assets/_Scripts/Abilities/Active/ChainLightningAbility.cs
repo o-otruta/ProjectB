@@ -194,7 +194,7 @@ namespace ProjectB.Abilities
             // Sprint 21.7d: the strike electrifies water and steam under the enemy.
             if (elemental != null && elemental.HasEnvironment)
             {
-                elemental.Surfaces.Touch(Element, point, LightningData.surfaceTouchRadius, ElementOwner.Hero, damage, damage);
+                elemental.Surfaces.Touch(Element, point, LightningData.surfaceTouchRadius, ElementOwner.Hero);
             }
         }
 

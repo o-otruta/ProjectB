@@ -10,15 +10,16 @@ namespace ProjectB.UI.DevMenu
 {
     /// <summary>
     /// Elements and reactions (21.7): statuses on the nearest enemies, hero surfaces and steam ahead of the hero, a
-    /// scripted chain of reactions, clearing all surfaces.
+    /// scripted chain of reactions, clearing all surfaces, and the element power table with its hero level (22.4a).
     /// </summary>
     public sealed class DevElementsTab : IDevMenuTab
     {
         private const int StatusTargets = 10;
         private const float SurfaceRadius = 2.5f;
         private const float SurfaceDuration = 10f;
-        private const float SurfacePotency = 20f;
         private const string Source = "debug_cheat";
+        /// <summary>Hero levels the element power table can be pinned to; 0 follows the hero.</summary>
+        private static readonly int[] PinLevels = { 0, 1, 20, 40 };
         private static readonly int ElementSourceId = ElementSource.FromId(Source);
 
         private readonly DevMenuContext c;
@@ -53,6 +54,16 @@ namespace ProjectB.UI.DevMenu
             b.Button("Tar", () => Surface(SurfaceType.Tar), DevMenuStyle.Tar);
             b.Button("Steam", Steam, DevMenuStyle.Steam);
 
+            b.Section("Element power");
+            b.Text(PowerLine, DevMenuStyle.Status);
+            for (int i = 0; i < PinLevels.Length; i++)
+            {
+                int level = PinLevels[i];
+                string label = level > 0 ? $"Lv {level}" : "Auto";
+                b.Button(() => label, () => Power?.PinHeroLevel(level),
+                    () => Power != null && Power.PinnedHeroLevel == level ? DevMenuStyle.On : DevMenuStyle.Neutral);
+            }
+
             b.Section("Scenes");
             b.Button("Chain scene", () =>
             {
@@ -71,6 +82,20 @@ namespace ProjectB.UI.DevMenu
         }
 
         private ElementalSystem Elemental => c.Waves != null ? c.Waves.Elemental : null;
+
+        private ElementPower Power => Elemental?.Power;
+
+        /// <summary>The hero side of the element power table now: level, factor and the numbers it gives.</summary>
+        private string PowerLine()
+        {
+            ElementPower p = Power;
+            if (p == null) return "No elemental system";
+            const ElementOwner hero = ElementOwner.Hero;
+            string pin = p.PinnedHeroLevel > 0 ? " (pinned)" : "";
+            return $"Lv {p.HeroLevel}{pin}, x{p.Factor(hero):0.00}  |  fire {p.BurningPerSecond(hero):0.#}/s  |  " +
+                   $"poison {p.PoisonedPerSecond(hero):0.#}/s  |  current {p.CurrentPerTick(hero)}/tick  |  " +
+                   $"explosion {p.ExplosionDamage(hero)}";
+        }
 
         /// <summary>One elemental hit (1 damage) on the ten enemies nearest to the hero.</summary>
         private void ApplyStatus(Element element)
@@ -113,13 +138,13 @@ namespace ProjectB.UI.DevMenu
         private void Surface(SurfaceType type)
         {
             if (Elemental == null || c.Health == null) return;
-            Elemental.Surfaces.Create(type, PointNearHero(3f), SurfaceRadius, SurfaceDuration, ElementOwner.Hero, SurfacePotency, Source);
+            Elemental.Surfaces.Create(type, PointNearHero(3f), SurfaceRadius, SurfaceDuration, ElementOwner.Hero, Source);
         }
 
         private void Steam()
         {
             if (Elemental == null || c.Health == null) return;
-            Elemental.Clouds.Create(CloudType.Steam, PointNearHero(3f), SurfaceRadius, SurfaceDuration, ElementOwner.Hero, 0f);
+            Elemental.Clouds.Create(CloudType.Steam, PointNearHero(3f), SurfaceRadius, SurfaceDuration, ElementOwner.Hero);
         }
 
         /// <summary>
@@ -135,21 +160,21 @@ namespace ProjectB.UI.DevMenu
 
             Vector3 poisonA = PointNearHero(4f);
             Vector3 waterA = PointNearHero(4f, 4.5f);
-            surfaces.Create(SurfaceType.Poison, poisonA, 1.6f, SurfaceDuration, hero, SurfacePotency, Source);
-            surfaces.Create(SurfaceType.Poison, PointNearHero(6.6f), 1.6f, SurfaceDuration, hero, SurfacePotency, Source);
-            surfaces.Create(SurfaceType.Tar, PointNearHero(9.2f), 1.5f, SurfaceDuration, hero, SurfacePotency, Source);
-            surfaces.Create(SurfaceType.Tar, PointNearHero(11.6f), 1.5f, SurfaceDuration, hero, SurfacePotency, Source);
-            surfaces.Create(SurfaceType.Water, waterA, 1.4f, SurfaceDuration, hero, SurfacePotency, Source);
-            surfaces.Create(SurfaceType.Water, PointNearHero(6.2f, 4.5f), 1.4f, SurfaceDuration, hero, SurfacePotency, Source);
-            surfaces.Create(SurfaceType.Water, PointNearHero(8.4f, 4.5f), 1.4f, SurfaceDuration, hero, SurfacePotency, Source);
+            surfaces.Create(SurfaceType.Poison, poisonA, 1.6f, SurfaceDuration, hero, Source);
+            surfaces.Create(SurfaceType.Poison, PointNearHero(6.6f), 1.6f, SurfaceDuration, hero, Source);
+            surfaces.Create(SurfaceType.Tar, PointNearHero(9.2f), 1.5f, SurfaceDuration, hero, Source);
+            surfaces.Create(SurfaceType.Tar, PointNearHero(11.6f), 1.5f, SurfaceDuration, hero, Source);
+            surfaces.Create(SurfaceType.Water, waterA, 1.4f, SurfaceDuration, hero, Source);
+            surfaces.Create(SurfaceType.Water, PointNearHero(6.2f, 4.5f), 1.4f, SurfaceDuration, hero, Source);
+            surfaces.Create(SurfaceType.Water, PointNearHero(8.4f, 4.5f), 1.4f, SurfaceDuration, hero, Source);
 
             yield return new WaitForSeconds(1f);
             if (Elemental != elemental) yield break;
-            surfaces.Touch(Element.Fire, poisonA, 0.6f, hero, SurfacePotency, SurfacePotency);
+            surfaces.Touch(Element.Fire, poisonA, 0.6f, hero);
 
             yield return new WaitForSeconds(1.5f);
             if (Elemental != elemental) yield break;
-            surfaces.Touch(Element.Lightning, waterA, 0.6f, hero, SurfacePotency, SurfacePotency);
+            surfaces.Touch(Element.Lightning, waterA, 0.6f, hero);
             DevLog.Log($"[DevMenu] chain scene: {surfaces.ExplosionsTotal} explosions so far");
         }
     }

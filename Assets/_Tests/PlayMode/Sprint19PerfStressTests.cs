@@ -416,13 +416,13 @@ namespace ProjectB.Tests.PlayMode
             {
                 float angle = (step * 41f + ray * 90f) * Mathf.Deg2Rad;
                 var direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                surfaces.Create(SurfaceNear[ray], heroPosition + direction * 8f, 2.2f, 3f, ElementOwner.Hero, 10f);
-                surfaces.Create(SurfaceFar[ray], heroPosition + direction * 11.5f, 2.2f, 3f, ElementOwner.Hero, 10f);
+                surfaces.Create(SurfaceNear[ray], heroPosition + direction * 8f, 2.2f, 3f, ElementOwner.Hero);
+                surfaces.Create(SurfaceFar[ray], heroPosition + direction * 11.5f, 2.2f, 3f, ElementOwner.Hero);
                 if (ray == 0)
-                    surfaces.Touch(Element.Fire, heroPosition + direction * 8f, 1f, ElementOwner.Hero, 10f, 10f);
+                    surfaces.Touch(Element.Fire, heroPosition + direction * 8f, 1f, ElementOwner.Hero);
                 else if (ray == 1)
                     surfaces.Touch(step % 2 == 0 ? Element.Lightning : Element.Fire, heroPosition + direction * 8f, 1f,
-                        ElementOwner.Hero, 10f, 10f);
+                        ElementOwner.Hero);
             }
             int allocations = GcAllocs.End();
             return allocations;

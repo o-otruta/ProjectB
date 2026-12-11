@@ -154,15 +154,14 @@ namespace ProjectB.Abilities
             var d = GlacialData;
             SurfaceSystem surfaces = Surfaces;
             if (surfaces == null || d == null) return;
-            float potency = GetScaledDamage(currentDamage);
-            surfaces.Touch(Element.Frost, center, radius, ElementOwner.Hero, potency, potency);
+            surfaces.Touch(Element.Frost, center, radius, ElementOwner.Hero);
             float iceRadius = radius * d.iceRadiusFactor;
             if (iceRadius > 0f && currentIceDuration > 0f)
             {
                 // Sprint 21.18: ice under the hero and patches round it; a wider wave leaves more patches, not one sheet.
                 float growth = d.waveRadius > 0f ? radius / d.waveRadius : AreaMultiplier;
                 SurfaceShape shape = d.iceShape.GrownFor(iceRadius, growth, out float reach);
-                surfaces.Create(SurfaceType.Ice, center, reach, in shape, currentIceDuration, ElementOwner.Hero, potency,
+                surfaces.Create(SurfaceType.Ice, center, reach, in shape, currentIceDuration, ElementOwner.Hero,
                     cachedAbilityId);
             }
         }

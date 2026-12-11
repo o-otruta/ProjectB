@@ -242,7 +242,7 @@ namespace ProjectB.Abilities
             float growth = FlaskData.puddleRadius > 0f ? radius / FlaskData.puddleRadius : AreaMultiplier;
             SurfaceShape shape = FlaskData.puddleShape.GrownFor(radius, growth, out float reach);
             return surfaces.Create(FlaskData.surfaceType, position, reach, in shape, currentPuddleDuration,
-                ElementOwner.Hero, GetScaledDamage(currentDamage), cachedAbilityId);
+                ElementOwner.Hero, cachedAbilityId);
         }
 
         private void Splash(Vector3 position, float radius)

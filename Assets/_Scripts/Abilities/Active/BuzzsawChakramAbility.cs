@@ -184,7 +184,7 @@ namespace ProjectB.Abilities
 
             DealDamage(victim, dmg, isCrit, null, isAoE: false, sourcePosition: hitPosition - disc.transform.forward,
                 element: disc.Element);
-            ElementImbue.TouchAtImpact(elemental, disc.Element, hitPosition, dmg);
+            ElementImbue.TouchAtImpact(elemental, disc.Element, hitPosition);
             eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.ChakramRicochet, hitPosition, 0.6f));
             return isCrit;
         }

@@ -676,6 +676,9 @@ namespace ProjectB.Core.Benchmark
 
         // ───────────────────────── Scenes ─────────────────────────
 
+        /// <summary>Element power of the scene's build level, whatever level the bot's hero has reached (22.4a).</summary>
+        private void PinElementHeroLevel(int level) => waveManager.Elemental?.Power.PinHeroLevel(level);
+
         private IEnumerator RunScene(VisualBenchmarkPass pass, VisualBenchmarkScene scene)
         {
             topUpTarget = 0;
@@ -684,6 +687,9 @@ namespace ProjectB.Core.Benchmark
             float settle = settings.SettleSeconds;
             float captureAt = settings.MeasureSeconds; // seconds into the measure window
             Action<float> cue = null;                  // called once per frame with seconds into the window
+            PinElementHeroLevel(scene == VisualBenchmarkScene.Reactions || scene == VisualBenchmarkScene.GroundFxLv20
+                ? settings.ElementHeroLevelLv20
+                : settings.ElementHeroLevelLv1);
 
             if (scene == VisualBenchmarkScene.Surfaces)
             {

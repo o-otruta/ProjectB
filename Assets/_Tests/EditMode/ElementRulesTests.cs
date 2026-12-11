@@ -56,10 +56,10 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Fire_Ignites_AndBurnsTwentyPercentOfTheHitPerSecondForThreeSeconds()
+        public void Fire_Ignites_AndBurnsAtTheTableDpsForThreeSeconds()
         {
             var s = new ElementState();
-            HitOutcome o = Hit(ref s, Element.Fire, damage: 100f);
+            HitOutcome o = Hit(ref s, Element.Fire, statusDps: 20f);
             Assert.IsTrue(s.Has(StatusFlags.Burning));
             Assert.AreEqual(StatusFlags.Burning, o.Added);
             Assert.AreEqual(20f, s.BurningBaseDps, 0.001f);
@@ -128,13 +128,13 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Poison_KeepsTheStrongestHit_AndTicksAQuarterPerSecond()
+        public void Poison_KeepsTheStrongestDps_AndTicksItPerSecond()
         {
             var s = new ElementState();
-            Hit(ref s, Element.Poison, damage: 100f);
+            Hit(ref s, Element.Poison, statusDps: 25f);
             Advance(ref s, 0.5f, out _, out _);
-            Hit(ref s, Element.Poison, damage: 40f);
-            Assert.AreEqual(25f, s.PoisonedDps, 0.001f, "A weaker hit refreshes the time, not the strength");
+            Hit(ref s, Element.Poison, statusDps: 10f);
+            Assert.AreEqual(25f, s.PoisonedDps, 0.001f, "A weaker poisoning refreshes the time, not the strength");
             Assert.AreEqual(cfg.poisonedDuration, s.PoisonedTime, 0.001f);
 
             Advance(ref s, 1f, out int burn, out int poison);
@@ -157,7 +157,7 @@ namespace ProjectB.Tests.EditMode
         public void DamageOverTime_DropsExtraTicksAfterAFrameHitch()
         {
             var s = new ElementState();
-            Hit(ref s, Element.Fire, damage: 100f);
+            Hit(ref s, Element.Fire, statusDps: 20f);
             StatusTick tick = ElementRules.Tick(ref s, 5f, EnemyClass.Normal, cfg, rc);
             Assert.AreEqual(10, tick.BurnDamage, "One tick, not ten at once");
             Assert.IsFalse(s.Has(StatusFlags.Burning));
@@ -430,18 +430,34 @@ namespace ProjectB.Tests.EditMode
         public void Fire_OnTarred_Wildfire_BurnsHarder()
         {
             var plain = new ElementState();
-            Hit(ref plain, Element.Fire, damage: 100f);
+            Hit(ref plain, Element.Fire, statusDps: 20f);
             Advance(ref plain, 1f, out int plainBurn, out _);
 
             var s = new ElementState();
             Hit(ref s, Element.Tar);
-            HitOutcome o = Hit(ref s, Element.Fire, damage: 100f);
+            HitOutcome o = Hit(ref s, Element.Fire, statusDps: 20f);
             Assert.AreEqual(ReactionId.Wildfire, o.Reaction);
             Assert.IsFalse(s.Has(StatusFlags.Tarred), "Wildfire spends the tar");
             Assert.IsTrue(s.BurnFromWildfire);
             Advance(ref s, 1f, out int wildBurn, out _);
             Assert.Greater(rc.wildfireBurnMultiplier, 1f);
             Assert.AreEqual(Mathf.RoundToInt(plainBurn * rc.wildfireBurnMultiplier), wildBurn);
+        }
+
+        [Test]
+        public void Fire_FromBurningTar_BurnsAsWildfire_WithoutASecondReaction()
+        {
+            var plain = new ElementState();
+            Hit(ref plain, Element.Fire, ElementSource.Surface, statusDps: 20f);
+            Advance(ref plain, 1f, out int plainBurn, out _);
+
+            var s = new ElementState();
+            HitOutcome o = Hit(ref s, Element.Fire, ElementSource.Surface, statusDps: 20f, traits: HitTraits.Wildfire);
+            Assert.AreEqual(ReactionId.None, o.Reaction, "The Wildfire reaction belongs to the puddle, not the enemy");
+            Assert.IsTrue(s.BurnFromWildfire);
+            Advance(ref s, 1f, out int wildBurn, out _);
+            Assert.AreEqual(Mathf.RoundToInt(plainBurn * rc.wildfireBurnMultiplier), wildBurn,
+                "One Wildfire multiplier (x3), not the puddle's x2.5 on top");
         }
 
         [Test]
@@ -679,10 +695,13 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(enemy.HasStatus(StatusFlags.Burning));
             damaged.Clear();
 
+            // The hit no longer sets the burn: it comes from the element power table (level 1: 2 per second).
+            int perTick = Mathf.RoundToInt(ElementPower.Default.BurningPerSecond(ElementOwner.Hero)
+                                         * ElementConfig.Default.dotTickInterval);
             for (int i = 0; i < 4; i++) enemy.Tick(0.25f);
-            Assert.AreEqual(880, enemy.CurrentHp, "Two ticks of 10 in 1 s");
+            Assert.AreEqual(900 - 2 * perTick, enemy.CurrentHp, "Two ticks of the table burn in 1 s");
             Assert.AreEqual(2, damaged.Count);
-            Assert.IsTrue(damaged.TrueForAll(e => e.IsStatusDamage && e.Damage == 10));
+            Assert.IsTrue(damaged.TrueForAll(e => e.IsStatusDamage && e.Damage == perTick));
 
             enemy.TakeDamageFrom(5, false, Vector3.zero, element: Element.Water, elementSource: SourceB);
             Assert.IsFalse(enemy.HasStatus(StatusFlags.Burning), "Water puts it out");
@@ -756,10 +775,10 @@ namespace ProjectB.Tests.EditMode
 
         // ---------------------------------------------------------------- plumbing
 
-        private HitOutcome Hit(ref ElementState s, Element element, int source = SourceA, float damage = 100f,
+        private HitOutcome Hit(ref ElementState s, Element element, int source = SourceA, float statusDps = 20f,
             EnemyClass cls = EnemyClass.Normal, HitTraits traits = HitTraits.None)
         {
-            return ElementRules.ApplyHit(ref s, element, source, damage, cls, traits, cfg, rc);
+            return ElementRules.ApplyHit(ref s, element, source, statusDps, cls, traits, cfg, rc);
         }
 
         private void Advance(ref ElementState s, float seconds, out int burn, out int poison,

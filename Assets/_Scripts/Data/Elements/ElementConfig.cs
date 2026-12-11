@@ -40,8 +40,6 @@ namespace ProjectB.Elements
 
         [Header("Burning")]
         [Min(0f)] public float burningDuration = 3f;
-        [Tooltip("Fire damage per second as a fraction of the igniting hit")]
-        [Min(0f)] public float burningDpsFraction = 0.2f;
 
         [Header("Wet")]
         [Min(0f)] public float wetDuration = 5f;
@@ -67,8 +65,6 @@ namespace ProjectB.Elements
 
         [Header("Poisoned")]
         [Min(0f)] public float poisonedDuration = 4f;
-        [Tooltip("Poison damage per second as a fraction of the poisoning hit")]
-        [Min(0f)] public float poisonedDpsFraction = 0.25f;
 
         [Header("Tarred")]
         [Min(0f)] public float tarredDuration = 4f;

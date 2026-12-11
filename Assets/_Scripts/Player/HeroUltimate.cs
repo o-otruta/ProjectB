@@ -704,7 +704,7 @@ namespace ProjectB.Player
                 }
             }
 
-            LeaveMeteorFire(impactPos, explosionRadius, rawDamage);
+            LeaveMeteorFire(impactPos, explosionRadius);
             eventBus?.Publish(new MeteorImpactEvent(impactPos, explosionRadius));
         }
 
@@ -712,12 +712,12 @@ namespace ProjectB.Player
         /// Sprint 21.7d: a meteor's fire touches the surfaces in its blast (explodes poison, lights tar, boils water
         /// into steam) and, unless water or ice spent it, leaves fire at the impact.
         /// </summary>
-        private void LeaveMeteorFire(Vector3 impactPos, float explosionRadius, float potency)
+        private void LeaveMeteorFire(Vector3 impactPos, float explosionRadius)
         {
             ProjectB.Elements.SurfaceSystem surfaces = elemental?.Surfaces;
             if (surfaces == null) return;
             const ProjectB.Elements.ElementOwner hero = ProjectB.Elements.ElementOwner.Hero;
-            bool spent = surfaces.Touch(ProjectB.Elements.Element.Fire, impactPos, explosionRadius, hero, potency, potency);
+            bool spent = surfaces.Touch(ProjectB.Elements.Element.Fire, impactPos, explosionRadius, hero);
             HeroData data = ActiveHeroData;
             float radius = data != null ? data.meteorFirePuddleRadius : 2f;
             float duration = data != null ? data.meteorFirePuddleDuration : 3f;
@@ -726,7 +726,7 @@ namespace ProjectB.Player
             float scaled = ScaleArea(radius);
             ProjectB.Elements.SurfaceShape shape = data != null ? data.meteorFirePuddleShape : ProjectB.Elements.SurfaceShape.Blob;
             shape = shape.GrownFor(scaled, scaled / radius, out float reach);
-            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, impactPos, reach, in shape, duration, hero, potency,
+            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, impactPos, reach, in shape, duration, hero,
                 DamageSourceIds.Ultimate);
         }
 

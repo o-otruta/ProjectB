@@ -31,9 +31,6 @@ namespace ProjectB.Elements
             /// <summary>Unique id, written into <see cref="SurfaceCellMap.Chunk.Stamp"/> of the cells it reached.</summary>
             public int Id;
             public ElementOwner Owner;
-            public float Potency;
-            public float BasePotency;
-            public float Trigger;
             /// <summary>Record the converted cells join (made on the first conversion).</summary>
             public ushort Spill;
             public int Steps;
@@ -97,7 +94,7 @@ namespace ProjectB.Elements
         }
 
         /// <summary>A new front; −1 when every slot is busy (the caller converts at once instead).</summary>
-        public int Begin(SpreadKind kind, ElementOwner owner, float potency, float trigger, float stepTime)
+        public int Begin(SpreadKind kind, ElementOwner owner, float stepTime)
         {
             for (int i = 0; i < waves.Length; i++)
             {
@@ -109,9 +106,6 @@ namespace ProjectB.Elements
                 nextId = nextId >= int.MaxValue - 1 ? 1 : nextId + 1;
                 w.Id = nextId;
                 w.Owner = owner;
-                w.Potency = potency;
-                w.BasePotency = potency;
-                w.Trigger = trigger;
                 w.StepTime = Mathf.Max(0f, stepTime);
                 w.ChildIgnite = -1;
                 w.ChildExplode = -1;

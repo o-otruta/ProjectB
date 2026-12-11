@@ -82,8 +82,8 @@ namespace ProjectB.Core.Benchmark
             }
             for (int i = 0; i < FrozenBuffer.Count; i++)
             {
-                FrozenBuffer[i].ApplyEnvironmentElement(Element.Water, 1f);
-                FrozenBuffer[i].ApplyEnvironmentElement(Element.Frost, 1f);
+                FrozenBuffer[i].ApplyEnvironmentElement(Element.Water, ElementOwner.Hero);
+                FrozenBuffer[i].ApplyEnvironmentElement(Element.Frost, ElementOwner.Hero);
             }
 
             SpawnRing(null, FrozenContrastCount, rMax + 1.5f, rMax + 3f);

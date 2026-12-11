@@ -173,9 +173,9 @@ namespace ProjectB.Tests.EditMode
             Material copy = enemy.transform.Find("Visuals").GetComponent<MeshRenderer>().sharedMaterial;
             Assert.AreEqual(0f, copy.GetFloat("_StatusIce"), 0.0001f);
 
-            enemy.ApplyEnvironmentElement(ProjectB.Elements.Element.Water, 1f);
+            enemy.ApplyEnvironmentElement(ProjectB.Elements.Element.Water, ProjectB.Elements.ElementOwner.Hero);
             Assert.AreEqual(0f, copy.GetFloat("_StatusIce"), 0.0001f, "Wet is a tint, not ice");
-            enemy.ApplyEnvironmentElement(ProjectB.Elements.Element.Frost, 1f);
+            enemy.ApplyEnvironmentElement(ProjectB.Elements.Element.Frost, ProjectB.Elements.ElementOwner.Hero);
             Assert.IsTrue(enemy.IsFrozen, "Frost on a wet enemy freezes it at once");
             Assert.AreEqual(1f, copy.GetFloat("_StatusIce"), 0.0001f, "A frozen enemy is drawn as ice");
 

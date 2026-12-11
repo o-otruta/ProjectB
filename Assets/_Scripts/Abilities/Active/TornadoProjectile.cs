@@ -261,8 +261,7 @@ namespace ProjectB.Abilities
             // poison, a water vortex puts out fire, a lightning vortex electrifies water.
             if (applyDamage && element != Element.None && elemental != null && elemental.HasEnvironment)
             {
-                float potency = Mathf.Max(0f, damage);
-                elemental.Surfaces.Touch(element, transform.position, vortexRadius, ElementOwner.Hero, potency, potency);
+                elemental.Surfaces.Touch(element, transform.position, vortexRadius, ElementOwner.Hero);
             }
 
             int found = Physics.OverlapSphereNonAlloc(transform.position, vortexRadius, hitBuffer, enemyLayer);

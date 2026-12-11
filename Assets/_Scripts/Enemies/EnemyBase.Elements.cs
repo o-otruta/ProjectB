@@ -77,19 +77,22 @@ namespace ProjectB.Enemies
         /// <summary>
         /// Effect of a surface or cloud the enemy stands in (21.7c): the element's status without damage. Like damage
         /// over time, it is not a hit — no Shatter, no Thermal Shock, no escalation — but Wet reactions happen:
-        /// water under current stuns a wet enemy, ice freezes it. <paramref name="strength"/> plays the igniting /
-        /// poisoning hit for Burning and Poisoned.
+        /// water under current stuns a wet enemy, ice freezes it. How hard Burning and Poisoned hit comes from the
+        /// element power table of the surface's <paramref name="owner"/> (22.4a), not from the puddle.
         /// </summary>
-        public void ApplyEnvironmentElement(Element element, float strength, HitTraits traits = HitTraits.None)
+        public void ApplyEnvironmentElement(Element element, ElementOwner owner, HitTraits traits = HitTraits.None)
         {
             if (!isAlive || element == Element.None) return;
+            float statusDps = ElementPowerSource.StatusDps(element, owner);
             HitOutcome outcome = ElementRules.ApplyHit(ref elementState, element, ElementSource.Surface,
-                Mathf.Max(0f, strength), ElementClass, traits, ElementCfg, ReactionCfg);
+                statusDps, ElementClass, traits, ElementCfg, ReactionCfg);
             // Interrupt first: a subclass resetting its attack may restart animations that the lock then pauses.
             if (outcome.Interrupt) OnElementInterrupted();
             if (outcome.Added != StatusFlags.None || outcome.Removed != StatusFlags.None) OnStatusesChanged();
             if (outcome.Reaction != ReactionId.None) elemental?.OnHitResolved(this, in outcome, transform.position, 0, 0);
         }
+
+        private ElementPower ElementPowerSource => elemental != null ? elemental.Power : ElementPower.Default;
 
         /// <summary>Slips on ice: a short Stun with the usual immunity. Bosses never slip.</summary>
         public bool TrySlip(float duration)
@@ -116,7 +119,10 @@ namespace ProjectB.Enemies
             bool useSourceForMitigation, Element element, int source, HitTraits traits)
         {
             EnemyClass cls = ElementClass;
-            HitOutcome outcome = ElementRules.ApplyHit(ref elementState, element, source, amount, cls, traits,
+            // Every hit with an element comes from the hero until enemy sources arrive (22.4c); the hit only says
+            // which element, the table says how hard its status burns.
+            float statusDps = ElementPowerSource.StatusDps(element, ElementOwner.Hero);
+            HitOutcome outcome = ElementRules.ApplyHit(ref elementState, element, source, statusDps, cls, traits,
                 ElementCfg, ReactionCfg);
 
             int scaled = Mathf.Approximately(outcome.DamageMultiplier, 1f)

@@ -121,8 +121,8 @@ namespace ProjectB.Abilities
         }
 
         /// <summary>A projectile carrying an element touches the surfaces where it hits.</summary>
-        protected void TouchAtImpact(Vector3 position, float hitDamage) =>
-            ElementImbue.TouchAtImpact(elemental, element, position, hitDamage);
+        protected void TouchAtImpact(Vector3 position) =>
+            ElementImbue.TouchAtImpact(elemental, element, position);
 
         protected virtual void Update()
         {
@@ -176,7 +176,7 @@ namespace ProjectB.Abilities
                 {
                     runStatistics?.RecordDamage(sourceId, dealt);
                 }
-                TouchAtImpact(transform.position, finalDamage);
+                TouchAtImpact(transform.position);
             }
 
             ReturnToPool();

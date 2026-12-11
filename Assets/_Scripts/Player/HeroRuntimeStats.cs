@@ -88,6 +88,12 @@ namespace ProjectB.Player
         /// <summary>Итоговый множитель урона способностей: пассивка героя * Созвездие * забеговый GlobalDamage.</summary>
         public float AbilityDamageMultiplier => HeroPassiveDamageMultiplier * TalentDamageMultiplier * GlobalDamageMultiplier;
 
+        /// <summary>
+        /// Multiplier of the hero's element power — puddles, statuses and reactions (22.4a, ElementPower). 1 for now:
+        /// cards and Constellation stars that raise it come later.
+        /// </summary>
+        public float ElementalDamageMultiplier { get; private set; } = 1f;
+
         public event Action OnStatsChanged;
 
         public HeroRuntimeStats(

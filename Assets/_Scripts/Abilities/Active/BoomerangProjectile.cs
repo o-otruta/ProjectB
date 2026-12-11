@@ -121,7 +121,7 @@ namespace ProjectB.Abilities
                     {
                         int finalDamage = RollHitDamage(damage, out bool isCrit);
                         int dealt = DealDamage(damageable, finalDamage, isCrit, transform.position, isAoE: false);
-                        TouchAtImpact(hitCol.transform.position, finalDamage);
+                        TouchAtImpact(hitCol.transform.position);
                         if (damageable is EnemyBase)
                         {
                             if (dealt > 0) runStatistics?.RecordDamage(sourceId, dealt);

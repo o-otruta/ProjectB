@@ -34,14 +34,13 @@ namespace ProjectB.Elements
 
         /// <summary>
         /// Where a projectile carrying an element lands, it touches the surfaces around that point with it: fire
-        /// explodes poison and lights tar under the enemy it hit, lightning electrifies the water there.
+        /// explodes poison and lights tar under the enemy it hit, lightning electrifies the water there. The imbue
+        /// carries only the element: what the reaction deals comes from <see cref="ElementPower"/> (22.4a).
         /// </summary>
-        public static void TouchAtImpact(ElementalSystem system, Element element, Vector3 position, float hitDamage)
+        public static void TouchAtImpact(ElementalSystem system, Element element, Vector3 position)
         {
             if (system == null || element == Element.None || !system.HasEnvironment) return;
-            float damage = Mathf.Max(0f, hitDamage);
-            system.Surfaces.Touch(element, position, system.ReactionConfig.projectileTouchRadius, ElementOwner.Hero,
-                damage, damage);
+            system.Surfaces.Touch(element, position, system.ReactionConfig.projectileTouchRadius, ElementOwner.Hero);
         }
     }
 

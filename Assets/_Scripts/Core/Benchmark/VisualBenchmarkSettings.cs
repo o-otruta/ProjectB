@@ -118,6 +118,16 @@ namespace ProjectB.Core.Benchmark
         public int BarrelRingEnemies = 60;
         public int BarrelRingTopUp = 70;
         public int ReactionAbilityLevel = 20;
+        /// <summary>
+        /// Hero level the element power table uses in scenes of a Lv 1 build (22.4a): puddles, statuses and reactions
+        /// hit as at the start of a run.
+        /// </summary>
+        public int ElementHeroLevelLv1 = 1;
+        /// <summary>
+        /// Hero level the element power table uses in scenes of a Lv 20 build (Reactions, Ground FX Lv 20): the level a
+        /// hero reaches with abilities that high (brief 22.4, section 14.6).
+        /// </summary>
+        public int ElementHeroLevelLv20 = 43;
 
         /// <summary>Active abilities pre-filled at Lv 1 so bot picks cannot add carpet effects (Black Hole, Tornado, Poison).</summary>
         public string[] PrefillActiveIds =

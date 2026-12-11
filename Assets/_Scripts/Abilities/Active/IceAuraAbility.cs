@@ -292,8 +292,7 @@ namespace ProjectB.Abilities
             }
 
             // Sprint 21.7d: water under the aura freezes into ice; fire around the hero is left alone.
-            Surfaces?.FreezeWater(transform.position, EffectiveRadius, ProjectB.Elements.ElementOwner.Hero,
-                GetScaledDamage(currentDamage));
+            Surfaces?.FreezeWater(transform.position, EffectiveRadius, ProjectB.Elements.ElementOwner.Hero);
         }
     }
 }

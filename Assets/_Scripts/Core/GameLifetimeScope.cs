@@ -60,6 +60,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<RunVictoryConfig>(builder, RunVictoryConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ElementConfig>(builder, ElementConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ReactionConfig>(builder, ReactionConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<ElementPowerConfig>(builder, ElementPowerConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<SurfaceVisualConfig>(builder, SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
             AttractModeConfig attractModeConfig = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
             builder.RegisterInstance(attractModeConfig != null ? attractModeConfig : AttractModeConfig.CreateRuntimeDefault());
@@ -70,6 +71,8 @@ namespace ProjectB.Core
             // The map's run schedule and the enemy roster and multipliers by run time (22.1c).
             builder.Register<RunScheduleProvider>(Lifetime.Scoped);
             builder.Register<EnemyScaling>(Lifetime.Scoped);
+            // How hard puddles, statuses and reactions hit, by hero level (22.4a). Every mode: ElementalSystem asks for it.
+            builder.Register<ElementPower>(Lifetime.Scoped);
             builder.Register<RunStatistics>(Lifetime.Scoped);
             builder.Register<RunComboTracker>(Lifetime.Scoped);
             builder.Register<GameEventBus>(Lifetime.Scoped);

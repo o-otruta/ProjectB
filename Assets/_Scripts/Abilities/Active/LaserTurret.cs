@@ -236,8 +236,7 @@ namespace ProjectB.Abilities
             if (elemental == null || element == Element.None || !elemental.HasEnvironment || Time.time < nextTouchTime) return;
             ReactionConfig rc = elemental.ReactionConfig;
             nextTouchTime = Time.time + rc.continuousTouchInterval;
-            float potency = runtimeStats != null ? dps * runtimeStats.AbilityDamageMultiplier : dps;
-            elemental.Surfaces.Touch(element, point, rc.projectileTouchRadius, ElementOwner.Hero, potency, potency);
+            elemental.Surfaces.Touch(element, point, rc.projectileTouchRadius, ElementOwner.Hero);
         }
 
         /// <summary>
@@ -270,9 +269,8 @@ namespace ProjectB.Abilities
         {
             if (dripType == SurfaceType.None || elemental == null || !elemental.HasEnvironment || Time.time < nextDripTime) return;
             nextDripTime = Time.time + dripInterval;
-            float potency = runtimeStats != null ? dps * runtimeStats.AbilityDamageMultiplier : dps;
             elemental.Surfaces.CreateTrail(dripType, transform.position, target, dripRadius, in dripShape, dripDuration,
-                ElementOwner.Hero, potency, damageSourceId);
+                ElementOwner.Hero, damageSourceId);
         }
 
         private void FindTarget()

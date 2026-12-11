@@ -342,7 +342,7 @@ namespace ProjectB.Arena
 
             ResetVisualState();
             elemental?.Surfaces.Touch(ProjectB.Elements.Element.Fire, transform.position, explosionRadius,
-                ProjectB.Elements.ElementOwner.Hero, explosionDamage, explosionDamage);
+                ProjectB.Elements.ElementOwner.Hero);
             eventBus?.Publish(new BarrelExplodedEvent(transform.position, explosionRadius, enemiesHit, chainDepth));
             gameObject.SetActive(false);
 

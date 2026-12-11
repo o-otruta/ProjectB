@@ -129,10 +129,10 @@ namespace ProjectB.Abilities
         {
             if (elemental == null) return;
             ProjectB.Elements.SurfaceSystem surfaces = elemental.Surfaces;
-            bool doused = surfaces.Touch(element, position, explosionRadius, ProjectB.Elements.ElementOwner.Hero, damage, damage);
+            bool doused = surfaces.Touch(element, position, explosionRadius, ProjectB.Elements.ElementOwner.Hero);
             if (doused || element != ProjectB.Elements.Element.Fire || puddleRadius <= 0f || puddleDuration <= 0f) return;
             surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, puddleRadius, in puddleShape, puddleDuration,
-                ProjectB.Elements.ElementOwner.Hero, damage, sourceId);
+                ProjectB.Elements.ElementOwner.Hero, sourceId);
         }
     }
 }

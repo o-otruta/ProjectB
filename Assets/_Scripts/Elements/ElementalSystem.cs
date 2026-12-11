@@ -88,10 +88,13 @@ namespace ProjectB.Elements
             GroundFxSystem groundFx = null,
             HeroHealth heroHealth = null,
             SurfaceVisualConfig surfaceVisualConfig = null,
-            EffectLightBuffer effectLights = null)
+            EffectLightBuffer effectLights = null,
+            ElementPower power = null)
         {
             ElementConfig = elementConfig != null ? elementConfig : ElementConfig.Default;
             ReactionConfig = reactionConfig != null ? reactionConfig : ReactionConfig.Default;
+            // Tests without a container get the table at hero level 1 with this run's hero stats.
+            Power = power ?? new ElementPower(null, ReactionConfig, heroStats, null, null);
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
             this.heroStats = heroStats;
@@ -105,6 +108,9 @@ namespace ProjectB.Elements
             Clouds = new CloudSystem(this, ReactionConfig, groundFx);
             Surfaces = new SurfaceSystem(this, Clouds, ReactionConfig, SurfaceVisuals);
         }
+
+        /// <summary>How hard puddles, statuses and reactions hit, by hero level (22.4a).</summary>
+        public ElementPower Power { get; }
 
         /// <summary>How the surfaces look (21.7g); null without a <see cref="SurfaceVisualConfig"/>.</summary>
         public SurfaceVisuals SurfaceVisuals { get; }
@@ -248,13 +254,14 @@ namespace ProjectB.Elements
             switch (contact.Surface)
             {
                 case SurfaceType.Fire:
-                    enemy.ApplyEnvironmentElement(Element.Fire, contact.Potency * rc.fireSurfaceStrength);
+                    enemy.ApplyEnvironmentElement(Element.Fire, contact.Owner,
+                        contact.Wildfire ? HitTraits.Wildfire : HitTraits.None);
                     return;
                 case SurfaceType.Water:
-                    enemy.ApplyEnvironmentElement(Element.Water, 0f);
+                    enemy.ApplyEnvironmentElement(Element.Water, contact.Owner);
                     return;
                 case SurfaceType.Ice:
-                    enemy.ApplyEnvironmentElement(Element.Frost, 0f);
+                    enemy.ApplyEnvironmentElement(Element.Frost, contact.Owner);
                     if (contact.Key != poll.IceKey)
                     {
                         // Stepping onto ice: a chance to slip, once per patch of ice.
@@ -263,13 +270,13 @@ namespace ProjectB.Elements
                     }
                     return;
                 case SurfaceType.ElectrifiedWater:
-                    ApplyCurrent(enemy, contact.Potency, rc);
+                    ApplyCurrent(enemy, contact.Owner);
                     return;
                 case SurfaceType.Poison:
-                    enemy.ApplyEnvironmentElement(Element.Poison, contact.Potency * rc.poisonSurfaceStrength);
+                    enemy.ApplyEnvironmentElement(Element.Poison, contact.Owner);
                     return;
                 case SurfaceType.Tar:
-                    enemy.ApplyEnvironmentElement(Element.Tar, 0f);
+                    enemy.ApplyEnvironmentElement(Element.Tar, contact.Owner);
                     return;
             }
 
@@ -278,23 +285,26 @@ namespace ProjectB.Elements
             {
                 case CloudType.Steam:
                     // Water puts out burning; steam blinds while the enemy stays in it, then lingers.
-                    enemy.ApplyEnvironmentElement(Element.Water, 0f);
+                    enemy.ApplyEnvironmentElement(Element.Water, contact.Owner);
                     enemy.ApplyBlind(blind);
                     break;
                 case CloudType.ElectrifiedSteam:
                     enemy.ApplyBlind(blind);
-                    ApplyCurrent(enemy, contact.Potency, rc);
+                    ApplyCurrent(enemy, contact.Owner);
                     break;
             }
         }
 
-        /// <summary>Water and steam under current: Wet, then lightning on the wet enemy (Stun), and a small jolt.</summary>
-        private void ApplyCurrent(EnemyBase enemy, float potency, ReactionConfig rc)
+        /// <summary>
+        /// Water and steam under current: Wet, then lightning on the wet enemy (Stun), and the current's damage per
+        /// tick from the element power table.
+        /// </summary>
+        private void ApplyCurrent(EnemyBase enemy, ElementOwner owner)
         {
-            enemy.ApplyEnvironmentElement(Element.Water, 0f);
+            enemy.ApplyEnvironmentElement(Element.Water, owner);
             if (enemy.IsDead) return;
-            enemy.ApplyEnvironmentElement(Element.Lightning, 0f);
-            int damage = Mathf.RoundToInt(potency * rc.electrifiedDamageFactor);
+            enemy.ApplyEnvironmentElement(Element.Lightning, owner);
+            int damage = Power.CurrentPerTick(owner);
             if (damage <= 0 || enemy.IsDead) return;
             RecordReactionDamage(ReactionId.Electrify, enemy.ApplyEnvironmentDamage(damage, Element.Lightning));
         }

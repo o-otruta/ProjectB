@@ -250,7 +250,7 @@ namespace ProjectB.Abilities
                         int scaledDamage = RollScaledDamage(currentDamage, out bool isCrit);
                         DealDamage(damageable, scaledDamage, isCrit, sourcePosition: inst.position, isAoE: false,
                             element: element);
-                        ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, col.transform.position, scaledDamage);
+                        ProjectB.Elements.ElementImbue.TouchAtImpact(elemental, element, col.transform.position);
                         enemyDamageCooldowns[enemyId] = currentTime + effectiveTick;
                     }
                 }

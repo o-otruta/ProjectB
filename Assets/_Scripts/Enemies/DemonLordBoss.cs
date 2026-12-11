@@ -563,9 +563,8 @@ namespace ProjectB.Enemies
         public int LeaveFirePuddle(Vector3 position, float radius, string sourceId)
         {
             if (bossData == null || Elemental == null || radius <= 0f || bossData.demonFirePuddleDuration <= 0f) return 0;
-            float damage = bossData.demonFirePuddleDamage * currentDamageMultiplier;
             return Elemental.Surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, radius,
-                bossData.demonFirePuddleDuration, ProjectB.Elements.ElementOwner.Enemy, damage, sourceId);
+                bossData.demonFirePuddleDuration, ProjectB.Elements.ElementOwner.Enemy, sourceId);
         }
 
         private void HideAllTelegraphs()

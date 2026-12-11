@@ -17,6 +17,9 @@ namespace ProjectB.Data
 
         [Header("Population & Wave")]
         [Min(1)] public int attractWave = 14;
+        [Tooltip("Hero level the element power table uses behind the menu (22.4a): puddles, statuses and reactions " +
+                 "hit as they would at this level, whatever the bot's own level")]
+        [Min(1)] public int heroLevel = 12;
         [Min(10)] public int targetAliveMin = 65;
         [Min(10)] public int targetAliveMax = 110;
         [Min(10)] public int targetAlivePlateau = 85;
@@ -78,6 +81,7 @@ namespace ProjectB.Data
         private void OnValidate()
         {
             attractWave = Mathf.Max(1, attractWave);
+            heroLevel = Mathf.Max(1, heroLevel);
             targetAliveMin = Mathf.Max(10, targetAliveMin);
             targetAliveMax = Mathf.Max(targetAliveMin, targetAliveMax);
             targetAlivePlateau = Mathf.Clamp(targetAlivePlateau, targetAliveMin, targetAliveMax);

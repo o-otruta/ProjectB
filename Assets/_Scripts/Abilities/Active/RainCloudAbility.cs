@@ -209,12 +209,11 @@ namespace ProjectB.Abilities
                 // ticks no longer pour a full disc of its whole radius: every tick repeats the cloud's own blot.
                 // Rain falls on the whole cloud, so fire anywhere under it goes out into steam, not only where the
                 // water collects.
-                float potency = GetScaledDamage(currentDamage);
-                surfaces.Touch(Element.Water, center, radius, ElementOwner.Hero, potency, potency);
+                surfaces.Touch(Element.Water, center, radius, ElementOwner.Hero);
                 float growth = d.rainRadius > 0f ? radius / d.rainRadius : AreaMultiplier;
                 SurfaceShape shape = d.puddleShape.GrownFor(radius, growth, out float reach);
                 surfaces.CreateSeeded(SurfaceType.Water, center, reach, in shape, cloud.ShapeSeed, d.puddleDuration,
-                    ElementOwner.Hero, potency, cachedAbilityId);
+                    ElementOwner.Hero, cachedAbilityId);
             }
 
             // With Overdrive the cloud also looks a little past its edge, to drift after the group.

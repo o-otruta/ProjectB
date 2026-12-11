@@ -281,9 +281,7 @@ namespace ProjectB.Abilities
             SurfaceSystem surfaces = Surfaces;
             if (d == null || surfaces == null || Element == Element.None) return false;
 
-            float potency = GetScaledDamage(currentDamage);
-            bool spent = surfaces.Touch(Element, position, elemental.ReactionConfig.projectileTouchRadius, ElementOwner.Hero,
-                potency, potency);
+            bool spent = surfaces.Touch(Element, position, elemental.ReactionConfig.projectileTouchRadius, ElementOwner.Hero);
             if (spent || Element != Element.Fire || d.burnPuddleRadius <= 0f || d.burnPuddleDuration <= 0f) return false;
             if (Time.time < nextBurnPuddleTime) return false;
 
@@ -291,7 +289,7 @@ namespace ProjectB.Abilities
             // Sprint 21.18: a burning spot under the enemy and embers round it; area bonuses add embers.
             SurfaceShape shape = d.burnPuddleShape.GrownFor(ScaleArea(d.burnPuddleRadius), AreaMultiplier, out float reach);
             return surfaces.Create(SurfaceType.Fire, position, reach, in shape, d.burnPuddleDuration,
-                ElementOwner.Hero, potency, cachedAbilityId) != 0;
+                ElementOwner.Hero, cachedAbilityId) != 0;
         }
 
         private Transform FindClosestTarget(Vector3 origin, float radius, LayerMask layer)

@@ -6,6 +6,7 @@ using VContainer.Unity;
 using ProjectB.Abilities;
 using ProjectB.Combat;
 using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -40,6 +41,7 @@ namespace ProjectB.Core.Attract
         private readonly MenuBackgroundState backgroundState;
         private readonly GameManager gameManager;
         private readonly SpawnDirector spawnDirector;
+        private readonly ElementPower elementPower;
 
         private readonly Action<HeroData> cachedSwitchHeroHandler;
         private readonly Action cachedSoftResetAction;
@@ -71,7 +73,8 @@ namespace ProjectB.Core.Attract
             SelectedHeroService selectedHeroService = null,
             MenuBackgroundState backgroundState = null,
             GameManager gameManager = null,
-            SpawnDirector spawnDirector = null)
+            SpawnDirector spawnDirector = null,
+            ElementPower elementPower = null)
         {
             this.launchContext = launchContext;
             this.pilot = pilot;
@@ -91,6 +94,7 @@ namespace ProjectB.Core.Attract
             this.backgroundState = backgroundState;
             this.gameManager = gameManager;
             this.spawnDirector = spawnDirector;
+            this.elementPower = elementPower;
 
             cachedSwitchHeroHandler = SwitchHero;
             cachedSoftResetAction = PerformSoftReset;
@@ -106,6 +110,8 @@ namespace ProjectB.Core.Attract
             float sfxMult = audioCatalog != null ? audioCatalog.attractModeSfxMultiplier : 0f;
             audioManager?.SetGameplaySfxMultiplier(sfxMult);
 
+            // Puddles and reactions behind the menu hit as at the staged hero level, not the bot's (22.4a).
+            elementPower?.PinHeroLevel(config.heroLevel);
             EquipPresetAbilities();
             launchContext.BindAttractSession(cachedSwitchHeroHandler);
             cameraController?.RefreshFromScreen(force: true);

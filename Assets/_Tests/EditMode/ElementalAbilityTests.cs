@@ -148,9 +148,9 @@ namespace ProjectB.Tests.EditMode
         public void PhysicalProjectile_TakesThePuddleElement_AndKeepsAnElementItWouldReactWith()
         {
             ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Fire, X(0f), 1.5f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Poison, X(10f), 1.5f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Create(SurfaceType.Water, X(20f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Fire, X(0f), 1.5f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Poison, X(10f), 1.5f, 10f, ElementOwner.Hero);
+            system.Surfaces.Create(SurfaceType.Water, X(20f), 1.5f, 10f, ElementOwner.Hero);
 
             AbilityProjectile arrow = NewProjectile(system, Element.None);
             Assert.AreEqual(Element.None, arrow.CurrentElement);
@@ -179,12 +179,12 @@ namespace ProjectB.Tests.EditMode
         public void ImbueLookUp_ReadsTheNewestPuddle_ThenClouds()
         {
             ElementalSystem system = NewSystem();
-            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(0f), 2f, 10f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Fire, X(0f), 0.5f, ElementOwner.Hero);
             Assert.AreEqual(1, system.Clouds.CountOf(CloudType.Steam), "Fire boiled the water into steam");
             Assert.AreEqual(Element.Water, ElementImbue.ElementAt(system, X(0f)), "Steam imbues water");
 
-            system.Surfaces.Create(SurfaceType.Tar, X(0.5f), 1f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Tar, X(0.5f), 1f, 10f, ElementOwner.Hero);
             Assert.AreEqual(Element.Tar, ElementImbue.ElementAt(system, X(0.5f)), "A puddle wins over a cloud");
             Assert.AreEqual(Element.None, ElementImbue.ElementAt(system, X(30f)));
         }
@@ -201,7 +201,7 @@ namespace ProjectB.Tests.EditMode
 
             Assert.AreEqual(X(-2f), turret.TotemSpot(X(-2f)), "No puddle near: the usual spot");
 
-            system.Surfaces.Create(SurfaceType.Water, X(3f), 2f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(3f), 2f, 10f, ElementOwner.Hero);
             Vector3 spot = turret.TotemSpot(X(-1f));
             Assert.IsTrue(system.Surfaces.HasSurfaceAt(spot, SurfaceType.Water), "Steps onto the puddle");
             float inset = system.ReactionConfig.totemPuddleInset;
@@ -231,21 +231,21 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(HitTraits.None, traits);
             Assert.AreEqual(SurfaceType.None, spread);
 
-            system.Surfaces.Create(SurfaceType.Fire, X(5f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Fire, X(5f), 1.5f, 10f, ElementOwner.Hero);
             Assert.AreEqual(Element.Fire, decoy.TotemBlast(X(5f), out traits, out spread));
             Assert.AreEqual(SurfaceType.Fire, spread, "Fire spreads as a fire puddle");
 
-            system.Surfaces.Create(SurfaceType.Tar, X(15f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Tar, X(15f), 1.5f, 10f, ElementOwner.Hero);
             Assert.AreEqual(Element.Tar, decoy.TotemBlast(X(15f), out traits, out spread));
             Assert.AreEqual(SurfaceType.Tar, spread);
 
-            system.Surfaces.Create(SurfaceType.Ice, X(25f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Ice, X(25f), 1.5f, 10f, ElementOwner.Hero);
             Assert.AreEqual(Element.Frost, decoy.TotemBlast(X(25f), out traits, out spread));
             Assert.AreEqual(HitTraits.DoubleFrost, traits, "Ice: the blast freezes at once");
             Assert.AreEqual(SurfaceType.None, spread);
 
-            system.Surfaces.Create(SurfaceType.Water, X(35f), 1.5f, 10f, ElementOwner.Hero, 5f);
-            system.Surfaces.Touch(Element.Lightning, X(35f), 0.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(35f), 1.5f, 10f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Lightning, X(35f), 0.5f, ElementOwner.Hero);
             system.TickEnvironment(0.02f);
             Assert.AreEqual(Element.Lightning, decoy.TotemBlast(X(35f), out traits, out spread));
             Assert.AreEqual(SurfaceType.None, spread, "Current stuns, it does not spread a puddle");
@@ -261,7 +261,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "VoxelTornadoData.asset")));
             var ability = hero.GetActiveAbility<VoxelTornadoAbility>();
             SpawnEnemy(5000, X(6f), system);
-            system.Surfaces.Create(SurfaceType.Poison, X(0f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Poison, X(0f), 1.5f, 10f, ElementOwner.Hero);
             Physics.SyncTransforms();
 
             Assert.AreEqual(1, ability.SpawnTornadoes());
@@ -314,7 +314,7 @@ namespace ProjectB.Tests.EditMode
             HeroAbilities hero = CreateHero(system);
             Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "RainCloudData.asset")));
             var rain = hero.GetActiveAbility<RainCloudAbility>();
-            system.Surfaces.Create(SurfaceType.Fire, X(20f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Fire, X(20f), 1.5f, 10f, ElementOwner.Hero);
 
             Assert.IsNotNull(rain.SummonAt(X(20f)));
             Assert.AreEqual(0, system.Surfaces.CountOf(SurfaceType.Fire));
@@ -404,7 +404,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(4f), out SurfaceType type, out _));
             Assert.AreEqual(SurfaceType.Tar, type);
 
-            system.Surfaces.Touch(Element.Fire, X(4f), 0.5f, ElementOwner.Hero, 5f);
+            system.Surfaces.Touch(Element.Fire, X(4f), 0.5f, ElementOwner.Hero);
             system.TickEnvironment(0.02f);
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Wildfire), "The fire front starts on the next tick");
             Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(4f), out type, out _));
@@ -445,7 +445,7 @@ namespace ProjectB.Tests.EditMode
             var hammer = hero.GetActiveAbility<SeismicHammerAbility>();
             EnemyBase onIce = SpawnEnemy(100000, X(2f), system);
             EnemyBase dry = SpawnEnemy(100000, X(-2f), system);
-            system.Surfaces.Create(SurfaceType.Ice, X(2f), 1.2f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Ice, X(2f), 1.2f, 10f, ElementOwner.Hero);
             Physics.SyncTransforms();
 
             Assert.AreEqual(2, hammer.TriggerSlam());
@@ -462,9 +462,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "SkyfallSpireData.asset")));
             var spire = hero.GetActiveAbility<SkyfallSpireAbility>();
             EnemyBase wet = SpawnEnemy(100000, X(4f), system);
-            wet.ApplyEnvironmentElement(Element.Water, 0f);
+            wet.ApplyEnvironmentElement(Element.Water, ElementOwner.Hero);
             Assert.IsTrue(wet.HasStatus(StatusFlags.Wet));
-            system.Surfaces.Create(SurfaceType.Water, X(4f), 2f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Water, X(4f), 2f, 10f, ElementOwner.Hero);
             Physics.SyncTransforms();
 
             Assert.AreEqual(1, spire.ResolveImpact(X(4f)));
@@ -489,7 +489,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(3f), SurfaceType.Fire));
             Assert.IsFalse(dragon.HandleFlameHit(X(8f), 1f), "One puddle per interval");
 
-            system.Surfaces.Create(SurfaceType.Poison, X(20f), 1.5f, 10f, ElementOwner.Hero, 5f);
+            system.Surfaces.Create(SurfaceType.Poison, X(20f), 1.5f, 10f, ElementOwner.Hero);
             dragon.HandleFlameHit(X(20f), 1f);
             Assert.Greater(system.Surfaces.QueuedSteps, 0, "The explosion waits for the next tick");
             Assert.AreEqual(0, system.GetReactionCount(ReactionId.Explosion));

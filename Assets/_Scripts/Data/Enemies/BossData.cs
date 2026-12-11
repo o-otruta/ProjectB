@@ -128,10 +128,9 @@ namespace ProjectB.Data.Enemies
 
         [Header("Demon Lord — fire puddles (Sprint 21.7d)")]
         [Tooltip("Enemy fire puddles after the fire charge and each meteor: they burn the hero and react with puddles " +
-                 "(fire on water boils it into steam, on the hero's poison explodes it for the hero).")]
+                 "(fire on water boils it into steam, on the hero's poison explodes it for the hero). Seconds the fire " +
+                 "burns; how hard it burns comes from ElementPowerConfig, like every enemy fire (22.4a).")]
         [Min(0f)] public float demonFirePuddleDuration = 3f;
-        [Tooltip("Damage per hero tick (ReactionConfig.heroDamageInterval) before the boss damage multiplier.")]
-        [Min(0f)] public float demonFirePuddleDamage = 6f;
         [Tooltip("Meteor puddle radius as a share of the meteor radius.")]
         [Range(0f, 1.5f)] public float demonMeteorPuddleFactor = 0.8f;
         [Tooltip("Radius of the puddle where the fire charge ends.")]

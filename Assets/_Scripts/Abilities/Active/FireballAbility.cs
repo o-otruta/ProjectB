@@ -113,7 +113,7 @@ namespace ProjectB.Abilities
             if (surfaces == null || ProjectileData.firePuddleRadius <= 0f || ProjectileData.firePuddleDuration <= 0f) return 0;
             ProjectB.Elements.SurfaceShape shape = FireShape(out float reach);
             return surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, reach, in shape,
-                ProjectileData.firePuddleDuration, ProjectB.Elements.ElementOwner.Hero, GetScaledDamage(currentDamage), cachedAbilityId);
+                ProjectileData.firePuddleDuration, ProjectB.Elements.ElementOwner.Hero, cachedAbilityId);
         }
     }
 }

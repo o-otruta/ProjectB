@@ -18,7 +18,6 @@ MonoBehaviour:
   eliteControlImmunity: 4
   bossSlowScale: 0.5
   burningDuration: 3
-  burningDpsFraction: 0.2
   wetDuration: 5
   wetDamageBonus: 0.25
   chilledDuration: 2.5
@@ -30,7 +29,6 @@ MonoBehaviour:
   stunnedDuration: 1
   eliteStunnedDuration: 0.5
   poisonedDuration: 4
-  poisonedDpsFraction: 0.25
   tarredDuration: 4
   tarredSlow: 0.3
   blindedLinger: 0.5
