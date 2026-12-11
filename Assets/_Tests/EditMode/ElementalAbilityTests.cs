@@ -203,7 +203,12 @@ namespace ProjectB.Tests.EditMode
 
             system.Surfaces.Create(SurfaceType.Water, X(3f), 2f, 10f, ElementOwner.Hero, 5f);
             Vector3 spot = turret.TotemSpot(X(-1f));
-            Assert.LessOrEqual(Vector3.Distance(spot, X(3f)), 1f + 1e-3f, "Steps into the puddle, half its radius in");
+            Assert.IsTrue(system.Surfaces.HasSurfaceAt(spot, SurfaceType.Water), "Steps onto the puddle");
+            float inset = system.ReactionConfig.totemPuddleInset;
+            Assert.LessOrEqual(Vector3.Distance(spot, X(-1f)), 2f + inset + 0.5f + 1e-3f,
+                "...a little inside its near edge (2 m away), not into its middle");
+            Assert.GreaterOrEqual(Vector3.Distance(spot, X(-1f)), 2f + inset - 0.5f,
+                "...past the edge cells, which dry and change first");
 
             LaserTurret onPuddle = turret.SpawnTurretAt(spot);
             Assert.IsNotNull(onPuddle);
@@ -241,6 +246,7 @@ namespace ProjectB.Tests.EditMode
 
             system.Surfaces.Create(SurfaceType.Water, X(35f), 1.5f, 10f, ElementOwner.Hero, 5f);
             system.Surfaces.Touch(Element.Lightning, X(35f), 0.5f, ElementOwner.Hero, 5f);
+            system.TickEnvironment(0.02f);
             Assert.AreEqual(Element.Lightning, decoy.TotemBlast(X(35f), out traits, out spread));
             Assert.AreEqual(SurfaceType.None, spread, "Current stuns, it does not spread a puddle");
         }
@@ -399,7 +405,8 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(SurfaceType.Tar, type);
 
             system.Surfaces.Touch(Element.Fire, X(4f), 0.5f, ElementOwner.Hero, 5f);
-            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Wildfire));
+            system.TickEnvironment(0.02f);
+            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Wildfire), "The fire front starts on the next tick");
             Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(4f), out type, out _));
             Assert.AreEqual(SurfaceType.Fire, type, "The tar burns");
         }
@@ -464,6 +471,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(wet.HasStatus(StatusFlags.Stunned), "Lightning stuns the wet");
             Assert.IsTrue(wet.IsBlinded);
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Stun));
+            system.TickEnvironment(0.02f);
             Assert.IsTrue(system.Surfaces.TryGetNewestAt(X(4f), out SurfaceType type, out _));
             Assert.AreEqual(SurfaceType.ElectrifiedWater, type);
             Assert.GreaterOrEqual(system.GetReactionCount(ReactionId.Electrify), 1);
@@ -483,7 +491,8 @@ namespace ProjectB.Tests.EditMode
 
             system.Surfaces.Create(SurfaceType.Poison, X(20f), 1.5f, 10f, ElementOwner.Hero, 5f);
             dragon.HandleFlameHit(X(20f), 1f);
-            Assert.AreEqual(1, system.Surfaces.QueuedSteps, "The explosion waits for the next tick");
+            Assert.Greater(system.Surfaces.QueuedSteps, 0, "The explosion waits for the next tick");
+            Assert.AreEqual(0, system.GetReactionCount(ReactionId.Explosion));
             system.TickEnvironment(0.02f);
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Explosion), "The flame explodes the poison");
         }

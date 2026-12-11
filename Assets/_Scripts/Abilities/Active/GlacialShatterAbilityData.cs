@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -15,6 +16,9 @@ namespace ProjectB.Abilities
         [Range(0f, 1f)] public float iceRadiusFactor = 0.6f;
         [Tooltip("How long that ice stays")]
         [Min(0f)] public float iceDuration = 3f;
+        [Tooltip("Sprint 21.18: ice under the hero and patches round it; a wider wave leaves more patches, not one sheet")]
+        public SurfaceShape iceShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 4, 6, 0.32f, 0.5f,
+            countGrowth: 0.7f, sizeGrowth: 0.3f, reachGrowth: 1f);
 
         public override AbilityBase CreateAbility(Transform parent)
         {

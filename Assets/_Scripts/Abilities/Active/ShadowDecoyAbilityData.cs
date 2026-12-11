@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -18,6 +19,9 @@ namespace ProjectB.Abilities
         [Tooltip("A decoy exploding on fire, water, poison or tar spreads a puddle of it: radius as a share of the explosion radius.")]
         [Range(0.1f, 1.5f)] public float puddleRadiusFactor = 0.75f;
         [Min(0.5f)] public float puddleDuration = 4f;
+        [Tooltip("Sprint 21.18: the spread puddle is splashed round the decoy; a bigger blast flings more drops")]
+        public SurfaceShape puddleShape = SurfaceShape.Make(SurfaceShapeKind.Splash, 3, 5, 0.35f, 0.8f,
+            countGrowth: 0.7f, sizeGrowth: 0.4f, reachGrowth: 1f);
 
         public override AbilityBase CreateAbility(Transform parent)
         {

@@ -8,7 +8,8 @@ namespace ProjectB.Core.Telemetry
 {
     /// <summary>
     /// Sprint 21.7f: reaction telemetry of a run — reactions by type, the share of Frozen or Stunned enemies (control,
-    /// bosses and mini-bosses excluded) and the number of surfaces and clouds, sampled once per play-time second.
+    /// bosses and mini-bosses excluded), the ground covered by surfaces (m², 21.18) and the number of clouds, sampled once per
+    /// play-time second.
     /// Zero-GC: fixed buffers, percentiles sorted in a scratch array at wave and run end.
     /// </summary>
     public sealed class ReactionTelemetrySampler
@@ -104,7 +105,7 @@ namespace ProjectB.Core.Telemetry
         public float WaveControlPct => Pct(waveLocked, waveControllable);
         public float RunControlPct => Pct(runLocked, runControllable);
 
-        /// <summary>Percentile of surfaces alive this wave; −1 without samples.</summary>
+        /// <summary>Percentile of the ground covered by surfaces this wave, m²; −1 without samples.</summary>
         public int WaveSurfacesPercentile(float p) => Percentile(waveSurfaces, waveSampleCount, p);
         public int WaveCloudsPercentile(float p) => Percentile(waveClouds, waveSampleCount, p);
         public int RunSurfacesPercentile(float p) => Percentile(runSurfaces, runSampleCount, p);

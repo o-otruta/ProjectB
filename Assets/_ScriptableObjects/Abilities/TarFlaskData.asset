@@ -32,6 +32,14 @@ MonoBehaviour:
   flaskPrefab: {fileID: 5506721554718077780, guid: 9d0fb0647c05f6848bc8b68e270f480b, type: 3}
   puddleMaterial: {fileID: 2100000, guid: 8fa8addc82e7b674cb9ab9d4c6c09e9d, type: 2}
   puddleRadius: 2.2
+  puddleShape:
+    kind: 3
+    pieces: {x: 3, y: 4}
+    pieceScale: {x: 0.35, y: 0.8}
+    stretch: 1
+    countGrowth: 0.7
+    sizeGrowth: 0.4
+    reachGrowth: 1
   puddleDuration: 9
   flaskCount: 1
   throwRange: 9

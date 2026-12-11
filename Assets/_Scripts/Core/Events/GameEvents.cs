@@ -699,6 +699,24 @@ namespace ProjectB.Core.Events
         public bool IsSurfaceReaction => Radius > 0f;
     }
 
+    /// <summary>
+    /// Sprint 21.18: a reaction running through a puddle (an explosion rolling through poison, fire racing across
+    /// tar) reached more cells. Visuals only: the reaction itself was counted once by <see cref="ReactionTriggeredEvent"/>.
+    /// </summary>
+    public struct SurfaceReactionBurstEvent
+    {
+        public ProjectB.Elements.ReactionId Reaction;
+        public Vector3 Position;
+        public float Radius;
+
+        public SurfaceReactionBurstEvent(ProjectB.Elements.ReactionId reaction, Vector3 position, float radius)
+        {
+            Reaction = reaction;
+            Position = position;
+            Radius = radius;
+        }
+    }
+
     /// <summary>Sprint 21.7e: a reaction happened for the first time on this save.</summary>
     public struct ReactionDiscoveredEvent
     {

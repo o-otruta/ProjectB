@@ -1,15 +1,18 @@
 Shader "ProjectB/ElementSurface"
 {
-    // Sprint 21.7g: puddles of the element system (SurfaceVisuals). One quad per surface; neighbours of the same kind
-    // melt into one shape (smooth union) and every pixel is drawn by exactly one quad (the disc it is deepest in).
-    // All patterns come from a smooth tileable noise texture in world space, so there are no square cells and the
-    // look carries across quads. Fire is scorched ground with flame bands licking up the screen and a burning edge
-    // (the flames themselves are particles); poison is glowing toxic goo with domed bubbles; water is dark and glossy
-    // with caustics; live current adds crackling arcs; tar is glossy black; ice is cracked and glinting. Liquids catch
-    // a stylised moon glint from a fixed direction, so they read as wet under any lighting preset.
-    // Enemy surfaces shift towards crimson and get a pulsing red outline (red = danger, CONTEXT §7).
-    // Soft edge (_Edge, from SurfaceVisualConfig): instead of a crisp border with a light rim the puddle fades out over a
-    // band of _Edge.x metres centred on its border, in uneven patches, so it soaks into the ground; 0 keeps the crisp edge.
+    // Sprint 21.7g, 21.18: puddles of the element system (SurfaceVisuals). The ground is a map of 0.5 m cells
+    // (SurfaceSystem); the cells around the camera live in a small global texture (_SurfaceMap: kind, side, signed
+    // distance to the edge, splash and cross-fade per cell), and each kind is one mesh of the tiles it reaches. The
+    // shader reads the four nearest cells, blends their edge distances and draws a smooth organic border, so a puddle
+    // can have any shape and never shows its cells. All patterns come from a smooth tileable noise texture in world
+    // space. Fire is scorched ground with flame bands licking up the screen and a burning edge (the flames themselves
+    // are particles); poison is glowing toxic goo with domed bubbles; water is dark and glossy with caustics; live
+    // current adds crackling arcs; tar is glossy black; ice is cracked and glinting. Liquids catch a stylised moon
+    // glint from a fixed direction, so they read as wet under any lighting preset.
+    // Enemy surfaces keep their colours and get a pulsing red outline (red = danger, CONTEXT §7).
+    // Soft edge (_SurfaceEdge, from SurfaceVisualConfig): instead of a crisp border with a light rim the puddle fades
+    // out over a band of that many metres centred on its border, in uneven patches, so it soaks into the ground; 0
+    // keeps the crisp edge.
     // PROJECTB_FX_LITE (global, set by GraphicsQualityService on the cheap graphics levels): the same shapes, edges and
     // main patterns at about half the work per pixel. No local light pools, no moon glints (tar keeps a cheap sheen),
     // one noise layer where there were two, no fire embers, no forks on the bolts of live current.
@@ -21,20 +24,13 @@ Shader "ProjectB/ElementSurface"
         [HDR] _Bright ("Bright", Color) = (0.25, 0.5, 0.9, 1)
         [HDR] _Accent ("Accent", Color) = (0.7, 0.85, 1, 1)
         [HDR] _Rim ("Rim", Color) = (0.35, 0.55, 0.85, 0.8)
-        [HDR] _Danger ("Danger outline (A: crimson shift of enemy surfaces)", Color) = (1, 0.07, 0.04, 0.2)
+        [HDR] _Danger ("Danger outline", Color) = (1, 0.07, 0.04, 1)
         _Pattern ("Scale (1/m), Flow speed, Edge wobble (m), Rim width (m)", Vector) = (0.4, 1, 0.28, 0.12)
         _Features ("Feature cell (m), Feature rate (1/s), Feature density, Feature size", Vector) = (0.7, 0.5, 0.45, 0)
-        _Shading ("Merge radius (m), Depth range (m), Light response, Flash boost", Vector) = (0.7, 1.2, 0.6, 1)
+        _Shading ("Unused, Depth range (m), Light response, Flash boost", Vector) = (0.7, 1.2, 0.6, 1)
         _Gloss ("Glint strength, Glint power, Normal strength, Halo alpha", Vector) = (1, 64, 2.5, 0.22)
         _Arcs ("Current: bolt cell (m), Zigzag (m), Share of cells with a bolt, Re-rolls per second", Vector) = (0.95, 0.09, 0.32, 9)
         [KeywordEnum(Fire, Poison, Water, Electric, Tar, Ice)] _Kind ("Kind", Float) = 2
-        [HideInInspector] _Circle ("Centre XZ, Radius, Alpha", Vector) = (0, 0, 1, 1)
-        [HideInInspector] _Info ("Seed, Danger, Flash, Merge radius", Vector) = (0, 0, 0, 0)
-        [HideInInspector] _Edge ("Soft edge width (m, 0 = crisp), Share of the rim kept in a soft edge", Vector) = (0, 0, 0, 0)
-        [HideInInspector] _N0 ("Neighbour 0: XZ, Radius, Wins ties", Vector) = (0, 0, -10000, 0)
-        [HideInInspector] _N1 ("Neighbour 1", Vector) = (0, 0, -10000, 0)
-        [HideInInspector] _N2 ("Neighbour 2", Vector) = (0, 0, -10000, 0)
-        [HideInInspector] _N3 ("Neighbour 3", Vector) = (0, 0, -10000, 0)
     }
 
     SubShader
@@ -55,7 +51,6 @@ Shader "ProjectB/ElementSurface"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma multi_compile_fog
-            #pragma multi_compile_instancing
             #pragma shader_feature_local _KIND_FIRE _KIND_POISON _KIND_WATER _KIND_ELECTRIC _KIND_TAR _KIND_ICE
             #pragma multi_compile _ PROJECTB_FX_LITE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
@@ -63,6 +58,12 @@ Shader "ProjectB/ElementSurface"
 
             TEXTURE2D(_NoiseTex);
             SAMPLER(sampler_NoiseTex);
+            // The cell map around the camera (SurfaceMapTexture): R kind (bits 0-2), enemy side (3), outside the
+            // puddle (4), previous kind (5-7); G signed edge distance (128 = edge); B splash and drying; A cross-fade.
+            TEXTURE2D(_SurfaceMap);
+            float4 _SurfaceMapInfo;   // window corner X, Z (cells), width, height (cells)
+            float4 _SurfaceMapGrid;   // map origin (m), cells per metre, distance range (m), shrink of a drying cell (m)
+            float4 _SurfaceEdge;      // soft edge of the hero's puddles (m), of enemy puddles (m), rim kept in a soft edge
 
             CBUFFER_START(UnityPerMaterial)
                 float4 _Deep;
@@ -76,30 +77,20 @@ Shader "ProjectB/ElementSurface"
                 float4 _Shading;
                 float4 _Gloss;
                 float4 _Arcs;
-            #if !defined(UNITY_INSTANCING_ENABLED)
-                float4 _Circle;
-                float4 _Info;
-                float4 _Edge;
-                float4 _N0;
-                float4 _N1;
-                float4 _N2;
-                float4 _N3;
-            #endif
             CBUFFER_END
 
-            #if defined(UNITY_INSTANCING_ENABLED)
-                UNITY_INSTANCING_BUFFER_START(Props)
-                    UNITY_DEFINE_INSTANCED_PROP(float4, _Circle)
-                    UNITY_DEFINE_INSTANCED_PROP(float4, _Info)
-                    UNITY_DEFINE_INSTANCED_PROP(float4, _Edge)
-                    UNITY_DEFINE_INSTANCED_PROP(float4, _N0)
-                    UNITY_DEFINE_INSTANCED_PROP(float4, _N1)
-                    UNITY_DEFINE_INSTANCED_PROP(float4, _N2)
-                    UNITY_DEFINE_INSTANCED_PROP(float4, _N3)
-                UNITY_INSTANCING_BUFFER_END(Props)
-                #define PROP(name) UNITY_ACCESS_INSTANCED_PROP(Props, name)
+            #if defined(_KIND_FIRE)
+                #define SURFACE_KIND 1.0
+            #elif defined(_KIND_WATER)
+                #define SURFACE_KIND 2.0
+            #elif defined(_KIND_ICE)
+                #define SURFACE_KIND 3.0
+            #elif defined(_KIND_ELECTRIC)
+                #define SURFACE_KIND 4.0
+            #elif defined(_KIND_POISON)
+                #define SURFACE_KIND 5.0
             #else
-                #define PROP(name) name
+                #define SURFACE_KIND 6.0
             #endif
 
             #define NOISE(uv) SAMPLE_TEXTURE2D(_NoiseTex, sampler_NoiseTex, (uv))
@@ -111,7 +102,6 @@ Shader "ProjectB/ElementSurface"
             struct Attributes
             {
                 float3 positionOS : POSITION;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
             struct Varyings
@@ -119,16 +109,11 @@ Shader "ProjectB/ElementSurface"
                 float4 positionCS : SV_POSITION;
                 float3 positionWS : TEXCOORD0;
                 half fog : TEXCOORD1;
-                UNITY_VERTEX_INPUT_INSTANCE_ID
-                UNITY_VERTEX_OUTPUT_STEREO
             };
 
             Varyings Vert(Attributes input)
             {
                 Varyings output = (Varyings)0;
-                UNITY_SETUP_INSTANCE_ID(input);
-                UNITY_TRANSFER_INSTANCE_ID(input, output);
-                UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(output);
                 VertexPositionInputs pos = GetVertexPositionInputs(input.positionOS);
                 output.positionCS = pos.positionCS;
                 output.positionWS = pos.positionWS;
@@ -136,11 +121,49 @@ Shader "ProjectB/ElementSurface"
                 return output;
             }
 
-            // Polynomial smooth minimum: neighbouring discs melt into one shape within k metres.
-            float SMin(float a, float b, float k)
+            // One cell of the map as this kind sees it. s: signed distance to its edge (positive inside a puddle of
+            // this kind, shrunk while the cell splashes out or dries); w: how much of the look is shown (cross-fade
+            // into or out of this kind, drying); danger: enemy side; other: inside a puddle of another kind (the edge
+            // there is shared, so it must not wobble); flash: the cell just appeared or changed.
+            void ReadCell(float2 cell, out float s, out float w, out float danger, out float other, out float flash)
             {
-                float h = max(k - abs(a - b), 0.0) / k;
-                return min(a, b) - h * h * k * 0.25;
+                s = -_SurfaceMapGrid.z;
+                w = 1.0;
+                danger = 0.0;
+                other = 0.0;
+                flash = 0.0;
+                float2 rel = cell - _SurfaceMapInfo.xy;
+                if (rel.x < 0.0 || rel.y < 0.0 || rel.x >= _SurfaceMapInfo.z || rel.y >= _SurfaceMapInfo.w) return;
+                float2 t = cell - _SurfaceMapInfo.zw * floor(cell / _SurfaceMapInfo.zw);
+                float4 v = LOAD_TEXTURE2D(_SurfaceMap, int2(t));
+                float r = floor(v.r * 255.0 + 0.5);
+                float g = floor(v.g * 255.0 + 0.5);
+                float kind = fmod(r, 8.0);
+                float flags = floor(r / 8.0);
+                float enemy = fmod(flags, 2.0);
+                float outside = fmod(floor(flags * 0.5), 2.0);
+                float prev = floor(r / 32.0);
+                float d = g < 0.5 ? -_SurfaceMapGrid.z : (g - 128.0) * (_SurfaceMapGrid.z / 127.0);
+                float presence = v.b * 1.1;
+                float crossFade = v.a;
+                bool filled = outside < 0.5 && kind > 0.5;
+                bool sameKind = abs(kind - SURFACE_KIND) < 0.5;
+                bool mine = filled && sameKind;
+                bool was = filled && !sameKind && abs(prev - SURFACE_KIND) < 0.5 && crossFade < 0.999;
+                if (mine || was)
+                {
+                    s = d - (1.0 - presence) * _SurfaceMapGrid.w;
+                    bool changed = prev > 0.5 && abs(prev - kind) > 0.5;
+                    w = (mine ? (changed ? crossFade : 1.0) : 1.0 - crossFade) * saturate(presence * 2.0);
+                    flash = mine ? 1.0 - crossFade : 0.0;
+                    danger = enemy;
+                }
+                else
+                {
+                    s = -abs(d);
+                    other = filled ? 1.0 : 0.0;
+                    danger = (kind > 0.5 && sameKind) ? enemy : 0.0;
+                }
             }
 
             // Four hashes of a world cell (Dave Hoskins, no sine). Used only for timing and placing round features,
@@ -331,54 +354,51 @@ Shader "ProjectB/ElementSurface"
             #endif
             }
 
-            #define MERGE(name) \
-            { \
-                float4 nb = PROP(name); \
-                float dn = length(p - nb.xy) - nb.z; \
-                lose = max(lose, step(dn - dOwn, nb.w > 0.5 ? 1e-5 : -1e-5)); \
-                d = SMin(d, dn, k); \
-            }
-
             half4 Frag(Varyings input) : SV_Target
             {
-                UNITY_SETUP_INSTANCE_ID(input);
-                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-
                 float2 p = input.positionWS.xz;
-                float4 circle = PROP(_Circle);
-                float4 info = PROP(_Info);
-                // Merge radius from SurfaceVisuals (the one its neighbour lists use); the material's for previews.
-                float k = max(0.05, info.w > 0.0 ? info.w : _Shading.x);
 
-                // Union of this disc and its neighbours; a pixel belongs to the disc it is deepest in.
-                float dOwn = length(p - circle.xy) - circle.z;
-                float d = dOwn;
-                float lose = 0.0;
-                MERGE(_N0)
-                MERGE(_N1)
-                MERGE(_N2)
-                MERGE(_N3)
-                clip(0.5 - lose);
+                // The four nearest cells, blended (their centres are half a cell off the cell corners).
+                float2 c = (p - _SurfaceMapGrid.x) * _SurfaceMapGrid.y - 0.5;
+                float2 c0 = floor(c);
+                float2 f = c - c0;
+                float s00, w00, g00, o00, h00;
+                float s10, w10, g10, o10, h10;
+                float s01, w01, g01, o01, h01;
+                float s11, w11, g11, o11, h11;
+                ReadCell(c0, s00, w00, g00, o00, h00);
+                ReadCell(c0 + float2(1.0, 0.0), s10, w10, g10, o10, h10);
+                ReadCell(c0 + float2(0.0, 1.0), s01, w01, g01, o01, h01);
+                ReadCell(c0 + float2(1.0, 1.0), s11, w11, g11, o11, h11);
+                float4 bx = float4(1.0 - f.x, f.x, 1.0 - f.x, f.x) * float4(1.0 - f.y, 1.0 - f.y, f.y, f.y);
+                float signedDist = dot(bx, float4(s00, s10, s01, s11));
+                // Far from any edge of this kind: nothing to draw (the widest soft edge, wobble and halo reach ~1.2 m).
+                clip(signedDist + 1.6);
+                float shown = dot(bx, float4(w00, w10, w01, w11));
+                float danger = saturate(dot(bx, float4(g00, g10, g01, g11)));
+                float other = dot(bx, float4(o00, o10, o01, o11));
+                float flash = saturate(dot(bx, float4(h00, h10, h01, h11)));
+                // Distance outside the puddle (negative inside), as the looks below expect.
+                float d = -signedDist;
 
                 float t = _Time.y;
-                float flash = info.z;
-                float danger = info.y;
 
-                // Organic edge from smooth noise in world space, drifting slowly (fire flickers faster).
+                // Organic edge from smooth noise in world space, drifting slowly (fire flickers faster). Where two
+                // kinds meet, the edge is shared and does not wobble (each kind would wobble it its own way).
             #if defined(_KIND_FIRE)
                 float2 wobbleUv = p * 0.31 + float2(0.37, -t * 0.22);
             #else
                 float2 wobbleUv = p * 0.23 + float2(0.37, 0.11) + t * float2(0.010, 0.007);
             #endif
+                float wobbleAmount = _Pattern.z * (1.0 - saturate(other * 2.0));
                 float wobble = NOISE(wobbleUv).r;
-                float e = d + (wobble - 0.5) * _Pattern.z;
+                float e = d + (wobble - 0.5) * wobbleAmount;
                 float pixel = max(fwidth(e), 1e-4);
                 // Enemy surfaces: a pulsing red outline straddling the edge (the border itself, also under a soft fade).
                 float band = 1.0 - smoothstep(0.035, 0.035 + pixel * 1.5, abs(e - 0.01));
                 float outline = band * danger * (0.75 + 0.25 * sin(t * 8.8));
 
-                float4 edge = PROP(_Edge);
-                float feather = edge.x;
+                float feather = lerp(_SurfaceEdge.x, _SurfaceEdge.y, danger);
                 // Wet halo: liquids darken the ground just past their edge, so they sit on it.
                 float haloWidth = 0.16;
                 float rimWidth = max(0.02, _Pattern.w);
@@ -401,19 +421,20 @@ Shader "ProjectB/ElementSurface"
                     float soak = SAMPLE_TEXTURE2D_LOD(_NoiseTex, sampler_NoiseTex,
                         p * (0.06 / max(feather, 0.5)) + float2(0.71, 0.29), 3.0).g;
                 #endif
-                    e = d + (wobbleSoft - 0.5) * _Pattern.z * 0.6 + (soak - 0.5) * feather * 0.5;
+                    float soakAmount = 1.0 - saturate(other * 2.0);
+                    e = d + ((wobbleSoft - 0.5) * wobbleAmount * 0.6 + (soak - 0.5) * feather * 0.5 * soakAmount);
                     float x = saturate(0.5 - e / feather);
                     inside = x * x * (3.0 - 2.0 * x);
                     halo = _Gloss.w * (1.0 - smoothstep(-0.5 * feather, 0.5 * feather + haloWidth, e)) * (1.0 - inside);
                     rimWidth += 0.5 * feather;
-                    rimKept = edge.y;
+                    rimKept = _SurfaceEdge.z;
                 }
                 else
                 {
                     inside = saturate(0.5 - e / pixel);
                     halo = _Gloss.w * (1.0 - smoothstep(0.0, haloWidth, e)) * (1.0 - inside);
                 }
-                clip(inside + halo + outline - 0.001);
+                clip((inside + halo + outline) * shown - 0.001);
 
                 float depth = saturate(-e / max(0.05, _Shading.y));
                 float rim = (1.0 - smoothstep(0.0, rimWidth, -e)) * rimKept;
@@ -548,8 +569,8 @@ Shader "ProjectB/ElementSurface"
                 // of water surround each bolt, the caustics and the rim strobe with the current and everything flares
                 // when it arrives.
                 float cellM = max(0.3, _Arcs.x);
-                float2 c = p / cellM + info.x * float2(0.37, 0.61);
-                float2 corner = floor(c - 0.5);
+                float2 cc = p / cellM;
+                float2 corner = floor(cc - 0.5);
                 float pxCells = pxM / cellM;
                 float nearest = 1e3;
                 float core = 0.0;
@@ -558,9 +579,9 @@ Shader "ProjectB/ElementSurface"
                 // variant was 69 KB of GLSL and the browser spent ~0.4 s compiling it on the loading screen.
                 [loop]
                 for (int k = 0; k < 4; k++)
-                    CellBolt(corner + float2(k & 1, k >> 1), c, t, _Arcs, cellM, pxCells, nearest, core, boltGlow);
+                    CellBolt(corner + float2(k & 1, k >> 1), cc, t, _Arcs, cellM, pxCells, nearest, core, boltGlow);
                 float aura = exp2(-nearest / 0.06);
-                float strobe = 0.6 + 0.4 * Hash1(floor(t * 13.0) + info.x * 7.0);
+                float strobe = 0.6 + 0.4 * Hash1(floor(t * 13.0));
                 float charged = smoothstep(0.03, 0.2, depth);
                 float boost = (1.0 + flash * _Shading.w) * charged;
                 color += _Bright.rgb * 0.03 * strobe * charged;
@@ -638,11 +659,6 @@ Shader "ProjectB/ElementSurface"
                 emission += _Rim.rgb * flash * rim;
             #endif
 
-                // Enemy surfaces lean towards crimson, so enemy fire burns red against the hero's orange.
-                float3 crimson = lerp(float3(1.0, 1.0, 1.0), float3(1.15, 0.42, 0.5), danger * _Danger.a);
-                color *= crimson;
-                emission *= crimson;
-
                 // Nearby light pools (hero light, lanterns, burning ground) brighten the liquid, not its glow.
             #if defined(PROJECTB_FX_LITE)
                 float3 litColor = color;
@@ -659,7 +675,6 @@ Shader "ProjectB/ElementSurface"
                 premul = lerp(premul, _Danger.rgb * (0.8 + 0.4 * pulse), pulse);
                 alpha = lerp(alpha, 1.0, pulse);
 
-                float shown = circle.w;
                 premul *= shown;
                 alpha *= shown;
                 premul = MixFogColor(premul, unity_FogColor.rgb * alpha, input.fog);

@@ -78,8 +78,8 @@ namespace ProjectB.EditorScripts
         // GroundFX also has the cheap variants of the low graphics levels.
         private static readonly string[][] GroundFxKeywordSets = WithLiteVariants(CustomGroundKeywordSets);
 
-        // 21.7g: one variant family per surface kind (shader_feature_local). Surface materials are not instanced
-        // (SurfaceVisuals sets each puddle through a property block), so no INSTANCING_ON variants.
+        // 21.7g: one variant family per surface kind (shader_feature_local). The shader has no instancing variants:
+        // each kind is one mesh of map tiles (21.18).
         private static readonly string[] ElementSurfaceKinds =
             { "_KIND_FIRE", "_KIND_POISON", "_KIND_WATER", "_KIND_ELECTRIC", "_KIND_TAR", "_KIND_ICE" };
 

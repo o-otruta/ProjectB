@@ -262,7 +262,8 @@ namespace ProjectB.Core.Telemetry
         private void SampleReactions()
         {
             int locked = waveManager.CountActionLockedEnemies(out int controllable);
-            int surfaces = elementalSystem != null ? elementalSystem.Surfaces.ActiveCount : 0;
+            // 21.18: puddles are cells of any shape, so the sample is the covered ground in square metres.
+            int surfaces = elementalSystem != null ? Mathf.RoundToInt(elementalSystem.Surfaces.ActiveArea) : 0;
             int clouds = elementalSystem != null ? elementalSystem.Clouds.ActiveCount : 0;
             reactionSampler.AddSample(controllable, locked, surfaces, clouds);
         }

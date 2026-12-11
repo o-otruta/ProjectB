@@ -171,20 +171,33 @@ namespace ProjectB.Abilities
         protected float ScaleArea(float baseRadius) => baseRadius * AreaMultiplier;
 
         /// <summary>
-        /// Sprint 21.7d: a totem (Laser Turret, Shadow Decoy) steps onto a hero puddle near <paramref name="usual"/> (just inside its edge on the
-        /// near side), so it can take the puddle's element; otherwise it stays where it would be.
+        /// Sprint 21.7d: a totem (Laser Turret, Shadow Decoy) steps onto a hero puddle near <paramref name="usual"/>, so it can take the
+        /// puddle's element; otherwise it stays where it would be. Sprint 21.18: the nearest puddle cell is its near edge, and edge cells dry
+        /// and change first, so the totem walks on into the same puddle by up to <see cref="ReactionConfig.totemPuddleInset"/>.
         /// </summary>
         public Vector3 TotemSpot(Vector3 usual)
         {
             SurfaceSystem surfaces = Surfaces;
             if (surfaces == null || surfaces.ActiveCount == 0) return usual;
-            float search = elemental.ReactionConfig.totemPuddleSearchRadius;
-            if (!surfaces.TryFindNearest(usual, search, ElementOwner.Hero, out var puddle)) return usual;
-            Vector3 fromCenter = usual - puddle.Center;
-            fromCenter.y = 0f;
-            float inside = puddle.Radius * 0.5f;
-            if (fromCenter.sqrMagnitude <= inside * inside) return usual;
-            Vector3 spot = puddle.Center + fromCenter.normalized * inside;
+            if (surfaces.TryGetNewestAt(usual, out _, out ElementOwner under) && under == ElementOwner.Hero) return usual;
+            ReactionConfig config = elemental.ReactionConfig;
+            if (!surfaces.TryFindNearest(usual, config.totemPuddleSearchRadius, ElementOwner.Hero, out var puddle)) return usual;
+
+            Vector3 spot = puddle.Center;
+            Vector3 inward = puddle.Center - usual;
+            inward.y = 0f;
+            if (inward.sqrMagnitude > 0.0001f)
+            {
+                inward.Normalize();
+                int steps = Mathf.FloorToInt(config.totemPuddleInset / SurfaceCellMap.CellSize);
+                for (int i = 1; i <= steps; i++)
+                {
+                    Vector3 next = puddle.Center + inward * (i * SurfaceCellMap.CellSize);
+                    if (!surfaces.TryGetNewestAt(next, out SurfaceType type, out ElementOwner owner)
+                        || type != puddle.Type || owner != ElementOwner.Hero) break;
+                    spot = next;
+                }
+            }
             spot.y = usual.y;
             return spot;
         }

@@ -710,7 +710,7 @@ namespace ProjectB.Player
 
         /// <summary>
         /// Sprint 21.7d: a meteor's fire touches the surfaces in its blast (explodes poison, lights tar, boils water
-        /// into steam) and, unless water or ice spent it, leaves a fire puddle at the impact.
+        /// into steam) and, unless water or ice spent it, leaves fire at the impact.
         /// </summary>
         private void LeaveMeteorFire(Vector3 impactPos, float explosionRadius, float potency)
         {
@@ -722,7 +722,11 @@ namespace ProjectB.Player
             float radius = data != null ? data.meteorFirePuddleRadius : 2f;
             float duration = data != null ? data.meteorFirePuddleDuration : 3f;
             if (spent || radius <= 0f || duration <= 0f) return;
-            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, impactPos, ScaleArea(radius), duration, hero, potency,
+            // Sprint 21.18: a burning crater and small fires thrown round it; area bonuses add fires, not size.
+            float scaled = ScaleArea(radius);
+            ProjectB.Elements.SurfaceShape shape = data != null ? data.meteorFirePuddleShape : ProjectB.Elements.SurfaceShape.Blob;
+            shape = shape.GrownFor(scaled, scaled / radius, out float reach);
+            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, impactPos, reach, in shape, duration, hero, potency,
                 DamageSourceIds.Ultimate);
         }
 

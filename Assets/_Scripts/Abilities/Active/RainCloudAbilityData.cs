@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -18,6 +19,9 @@ namespace ProjectB.Abilities
         [Min(0.1f)] public float tickInterval = 0.5f;
         [Tooltip("The water puddle under the cloud lives this long and is refreshed while it rains")]
         [Min(0.5f)] public float puddleDuration = 7f;
+        [Tooltip("Sprint 21.18: each rain tick drops an uneven blot round the middle of the cloud; a bigger cloud wets a wider patch, but not its whole radius")]
+        public SurfaceShape puddleShape = SurfaceShape.Make(SurfaceShapeKind.Splat, 3, 4, 0.4f, 0.6f, 1.6f,
+            countGrowth: 0.5f, sizeGrowth: 0.35f, reachGrowth: 0.6f);
         [Tooltip("Clouds appear over the densest enemy groups within this distance of the hero")]
         [Min(1f)] public float searchRadius = 10f;
         [Min(0.5f)] public float clusterRadius = 2.6f;

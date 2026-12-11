@@ -170,6 +170,12 @@ namespace ProjectB.Elements
             eventBus?.Publish(new ReactionTriggeredEvent(reaction, position, staggered, radius));
         }
 
+        /// <summary>Visuals of a reaction front reaching more cells (21.18); nothing is counted.</summary>
+        internal void PublishSurfaceBurst(ReactionId reaction, Vector3 position, float radius)
+        {
+            if (reaction != ReactionId.None) eventBus?.Publish(new SurfaceReactionBurstEvent(reaction, position, radius));
+        }
+
         /// <summary>Damage Breakdown row of a reaction (<c>reaction_*</c>).</summary>
         internal void RecordReactionDamage(ReactionId reaction, int damage)
         {

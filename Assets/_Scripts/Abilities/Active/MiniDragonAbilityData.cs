@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -23,6 +24,9 @@ namespace ProjectB.Abilities
         [Min(0f)] public float burnPuddleRadius = 1f;
         [Min(0f)] public float burnPuddleDuration = 2f;
         [Min(0.05f)] public float burnPuddleInterval = 0.5f;
+        [Tooltip("Sprint 21.18: a burning spot under the enemy and a couple of embers round it")]
+        public SurfaceShape burnPuddleShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 2, 3, 0.4f, 0.6f,
+            countGrowth: 0.5f, sizeGrowth: 0.3f, reachGrowth: 1f);
 
         public override AbilityBase CreateAbility(Transform parent)
         {

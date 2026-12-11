@@ -260,8 +260,8 @@ namespace ProjectB.EditorScripts
                 if (i == (int)kind) material.EnableKeyword(KindKeywords[i]);
                 else material.DisableKeyword(KindKeywords[i]);
             }
-            // No GPU instancing: every puddle carries its own property block (a handful of quads), and an instanced
-            // material compiles twice in the browser (instance arrays of 2 and of 32), on the loading screen.
+            // No GPU instancing: each kind is one mesh of map tiles (21.18), and an instanced material compiles twice in
+            // the browser (instance arrays of 2 and of 32), on the loading screen.
             material.enableInstancing = false;
             material.renderQueue = -1;
             if (created || resetLook) ApplyLook(material, DefaultLook(kind));

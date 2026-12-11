@@ -388,6 +388,7 @@ namespace ProjectB.Visuals
             eventBus.Subscribe<SeismicSlamEvent>(OnSeismicSlam);
             eventBus.Subscribe<AbilityVfxEvent>(OnAbilityVfx);
             eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
+            eventBus.Subscribe<SurfaceReactionBurstEvent>(OnSurfaceReactionBurst);
         }
 
         private void Unsubscribe()
@@ -408,6 +409,7 @@ namespace ProjectB.Visuals
             eventBus.Unsubscribe<SeismicSlamEvent>(OnSeismicSlam);
             eventBus.Unsubscribe<AbilityVfxEvent>(OnAbilityVfx);
             eventBus.Unsubscribe<ReactionTriggeredEvent>(OnReactionTriggered);
+            eventBus.Unsubscribe<SurfaceReactionBurstEvent>(OnSurfaceReactionBurst);
         }
 
         private void OnBarrelExploded(BarrelExplodedEvent evt)
@@ -421,6 +423,13 @@ namespace ProjectB.Visuals
         {
             if (evt.IsSurfaceReaction && evt.Reaction == ProjectB.Elements.ReactionId.Explosion)
                 Spawn(ShockwaveSource.Barrel, evt.Position, evt.Radius, 0.8f);
+        }
+
+        /// <summary>The explosion running on through the poison (21.18): smaller waves where it reaches.</summary>
+        private void OnSurfaceReactionBurst(SurfaceReactionBurstEvent evt)
+        {
+            if (evt.Reaction == ProjectB.Elements.ReactionId.Explosion)
+                Spawn(ShockwaveSource.Barrel, evt.Position, evt.Radius, 0.6f);
         }
 
         private void OnEnemyExploded(EnemyExplodedEvent evt) =>

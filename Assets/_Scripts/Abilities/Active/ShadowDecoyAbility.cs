@@ -220,7 +220,10 @@ namespace ProjectB.Abilities
             bool spent = surfaces.Touch(blast, position, radius, ElementOwner.Hero, potency, potency);
             if (spread == SurfaceType.None || spent) return;
             var d = DecoyData;
-            surfaces.Create(spread, position, radius * d.puddleRadiusFactor, d.puddleDuration, ElementOwner.Hero, potency,
+            // Sprint 21.18: the puddle is splashed round the decoy; a bigger blast flings more drops.
+            float growth = d.explosionRadius > 0f ? radius / d.explosionRadius : AreaMultiplier;
+            SurfaceShape shape = d.puddleShape.GrownFor(radius * d.puddleRadiusFactor, growth, out float reach);
+            surfaces.Create(spread, position, reach, in shape, d.puddleDuration, ElementOwner.Hero, potency,
                 cachedAbilityId);
         }
 

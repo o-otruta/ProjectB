@@ -12,7 +12,11 @@ namespace ProjectB.Abilities
         [Header("Poison Flask Specs")]
         public GameObject flaskPrefab;
         public Material puddleMaterial;
+        [Tooltip("Radius of the puddle at level 1 (× area); the landing splash and the shape's reach")]
         public float puddleRadius = 2.5f;
+        [Tooltip("Sprint 21.18: how the flask lays its puddle; a bigger flask flings more drops round a body that grows slowly")]
+        public SurfaceShape puddleShape = SurfaceShape.Make(SurfaceShapeKind.Splash, 3, 5, 0.35f, 0.8f,
+            countGrowth: 0.75f, sizeGrowth: 0.4f, reachGrowth: 1f);
         [Tooltip("How long the poison surface stays (Sprint 21.7c: enemies in it are Poisoned, fire explodes it).")]
         public float puddleDuration = 4f;
         public int flaskCount = 1;

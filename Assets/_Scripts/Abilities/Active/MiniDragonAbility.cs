@@ -288,7 +288,9 @@ namespace ProjectB.Abilities
             if (Time.time < nextBurnPuddleTime) return false;
 
             nextBurnPuddleTime = Time.time + d.burnPuddleInterval;
-            return surfaces.Create(SurfaceType.Fire, position, ScaleArea(d.burnPuddleRadius), d.burnPuddleDuration,
+            // Sprint 21.18: a burning spot under the enemy and embers round it; area bonuses add embers.
+            SurfaceShape shape = d.burnPuddleShape.GrownFor(ScaleArea(d.burnPuddleRadius), AreaMultiplier, out float reach);
+            return surfaces.Create(SurfaceType.Fire, position, reach, in shape, d.burnPuddleDuration,
                 ElementOwner.Hero, potency, cachedAbilityId) != 0;
         }
 

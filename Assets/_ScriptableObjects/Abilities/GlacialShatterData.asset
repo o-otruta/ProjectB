@@ -33,3 +33,11 @@ MonoBehaviour:
   shatterDelay: 0.8
   iceRadiusFactor: 0.6
   iceDuration: 3
+  iceShape:
+    kind: 1
+    pieces: {x: 4, y: 6}
+    pieceScale: {x: 0.32, y: 0.5}
+    stretch: 1
+    countGrowth: 0.7
+    sizeGrowth: 0.3
+    reachGrowth: 1

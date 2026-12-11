@@ -420,7 +420,7 @@ namespace ProjectB.Core.BalanceBot
                           "(sampled once per second). Surfaces and clouds: each run's 90th percentile, then the median and the maximum.");
             sb.AppendLine("Targets: Elemental reaction + status damage 20–40%, control <= 30%, surfaces <= 40, clouds <= 10.");
             sb.AppendLine();
-            sb.AppendLine("| Strategy | Meta | Runs | Median Wave | Reactions / min | Unique | Reaction + status dmg | Control | Surfaces p90 (max) | Clouds p90 (max) | Top reactions |");
+            sb.AppendLine("| Strategy | Meta | Runs | Median Wave | Reactions / min | Unique | Reaction + status dmg | Control | Puddles m2 p90 (max) | Clouds p90 (max) | Top reactions |");
             sb.AppendLine("|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|");
 
             var groups = new Dictionary<string, List<CompletedRunSummary>>(StringComparer.Ordinal);

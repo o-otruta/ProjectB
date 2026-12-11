@@ -412,25 +412,17 @@ namespace ProjectB.Core
             }
         }
 
+        private const float EnemySurfaceAvoidRadius = 2.5f;
+
         /// <summary>Enemy surfaces (Frost Wisp ice, boss fire) are avoided like the slowing zones (Sprint 21.7c).</summary>
         private static void AddEnemySurfaceAvoidance(Vector3 heroPos, in CombatSteeringParams p, WaveManager waveManager, ref Vector3 repulsion)
         {
             SurfaceSystem surfaces = waveManager != null && waveManager.Elemental != null ? waveManager.Elemental.Surfaces : null;
             if (surfaces == null || surfaces.ActiveCount == 0) return;
 
-            for (int slot = 0; slot < surfaces.Capacity; slot++)
-            {
-                if (!surfaces.TryGetSurface(slot, out SurfaceInfo surface) || surface.Owner != ElementOwner.Enemy) continue;
-
-                Vector3 diff = heroPos - surface.Center;
-                diff.y = 0f;
-                float safeR = surface.Radius + 0.9f;
-                if (diff.sqrMagnitude < safeR * safeR)
-                {
-                    Vector3 away = diff.sqrMagnitude > 0.001f ? diff.normalized : Vector3.forward;
-                    repulsion += away * p.FrostZoneAvoidWeight;
-                }
-            }
+            // Cells of enemy surfaces within reach push the hero out, the nearer the stronger (21.18: puddles of any shape).
+            if (surfaces.TryGetAvoidance(heroPos, EnemySurfaceAvoidRadius, ElementOwner.Enemy, out Vector3 away))
+                repulsion += away * p.FrostZoneAvoidWeight;
         }
 
         private Vector3 ComputePickupAttraction(Vector3 heroPos, in CombatSteeringParams p)

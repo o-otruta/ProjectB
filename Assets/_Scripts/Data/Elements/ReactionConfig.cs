@@ -52,16 +52,22 @@ namespace ProjectB.Elements
         [Tooltip("Burning damage multiplier while the fire feeds on tar")]
         [Min(1f)] public float wildfireBurnMultiplier = 3f;
 
-        [Header("Surfaces (21.7c)")]
-        [Tooltip("Surfaces at once. A new one over the limit puts out the oldest hero surface")]
-        [Range(1, 64)] public int maxSurfaces = 40;
+        [Header("Surfaces (21.7c; cells since 21.18)")]
+        [Tooltip("Chunks of 16 × 16 cells (8 × 8 m) the ground map may use at once; a fight needs a few dozen")]
+        [Range(16, 4624)] public int maxSurfaceChunks = 768;
+        [Tooltip("How far the edge of a new puddle wanders in and out of its round shape, metres (smaller drops wander less)")]
+        [Min(0f)] public float surfaceEdgeWobble = 0.4f;
+        [Tooltip("Size of the bulges of that edge: cells of noise per metre")]
+        [Min(0.05f)] public float surfaceEdgeNoiseScale = 0.8f;
+        [Tooltip("A tornado draws in the puddle cells this far around it, metres")]
+        [Min(0f)] public float vortexAbsorbRadius = 1.8f;
         [Tooltip("Enemies inside a surface or cloud get its effect this often (and at once when they step into a new one)")]
         [Min(0.05f)] public float surfaceTickInterval = 0.5f;
         [Tooltip("Each enemy looks up the surface grid every N frames, staggered between enemies")]
         [Range(1, 8)] public int enemyPollFrames = 4;
-        [Tooltip("Two surfaces of the same type and owner merge when their overlap covers this share of the smaller one")]
+        [Tooltip("Two clouds of the same type and owner merge when their overlap covers this share of the smaller one")]
         [Range(0f, 1f)] public float mergeOverlap = 0.4f;
-        [Tooltip("A merged surface grows to √(r1² + r2²), but at most this many times the larger radius")]
+        [Tooltip("A merged cloud grows to √(r1² + r2²), but at most this many times the larger radius")]
         [Min(1f)] public float mergeMaxGrowth = 1.5f;
         [Tooltip("Burning from a fire surface: the surface potency counts as an igniting hit of potency × this")]
         [Min(0f)] public float fireSurfaceStrength = 1f;
@@ -74,7 +80,7 @@ namespace ProjectB.Elements
         [Min(0f)] public float iceSlipDuration = 0.5f;
 
         [Header("Explosion — fire touches a poison surface")]
-        [Tooltip("The puddle explodes in its radius plus this many metres")]
+        [Tooltip("Enemies this close to an exploding poison cell are hit, metres")]
         [Min(0f)] public float explosionExtraRadius = 1f;
         [Tooltip("Explosion damage = potency × this + triggering hit × explosionTriggerMultiplier")]
         [Min(0f)] public float explosionPotencyMultiplier = 4f;
@@ -83,9 +89,9 @@ namespace ProjectB.Elements
         [Min(0f)] public float explosionKnockback = 0.8f;
         [Tooltip("A fire surface burns where the puddle was for this long")]
         [Min(0f)] public float explosionFireDuration = 3f;
-        [Tooltip("Poison surfaces caught by an explosion explode this much later")]
-        [Min(0f)] public float explosionChainDelay = 0.12f;
-        [Tooltip("Explosions per second at most; the rest wait in the queue")]
+        [Tooltip("The explosion rolls through connected poison this fast, metres per second")]
+        [Min(0.5f)] public float explosionSpreadSpeed = 16f;
+        [Tooltip("Explosion bursts (rings, shockwave, scorch) per second at most along all fronts; the cells still explode")]
         [Range(1, 30)] public int explosionsPerSecond = 8;
 
         [Header("Wildfire — fire touches a tar surface")]
@@ -93,21 +99,29 @@ namespace ProjectB.Elements
         [Min(1f)] public float wildfirePotencyMultiplier = 2.5f;
         [Tooltip("The burning tar keeps at least this long")]
         [Min(0f)] public float wildfireMinDuration = 2f;
-        [Tooltip("Tar surfaces touching a burning one catch fire this much later")]
-        [Min(0f)] public float wildfireChainDelay = 0.15f;
+        [Tooltip("Fire races across connected tar this fast, metres per second")]
+        [Min(0.5f)] public float wildfireSpreadSpeed = 8f;
 
         [Header("Steam and current")]
-        [Tooltip("Fire and water: the surface turns into a steam cloud of the same radius for this long")]
+        [Tooltip("Fire and water: the touched cells turn into a steam cloud for this long")]
         [Min(0f)] public float steamDuration = 4f;
         [Tooltip("Lightning on water or steam: electrified for this long, then plain water or steam again")]
         [Min(0f)] public float electrifyDuration = 4f;
-        [Tooltip("The current jumps to touching water surfaces at most this many times")]
-        [Range(0, 8)] public int electrifySteps = 4;
-        [Min(0f)] public float electrifyStepDelay = 0.08f;
+        [Tooltip("The current runs through connected water this fast, metres per second")]
+        [Min(0.5f)] public float electrifySpreadSpeed = 30f;
+        [Tooltip("Lightning on water already under current renews the touched cells; the current runs on through the " +
+                 "sheet only where less than this share of electrifyDuration is left, so lightning striking a live sheet " +
+                 "again and again does not walk the whole sheet each time")]
+        [Range(0f, 1f)] public float electrifyRenewBelow = 0.5f;
+        [Tooltip("Frost freezes connected water this fast, metres per second")]
+        [Min(0.5f)] public float freezeSpreadSpeed = 14f;
+        [Tooltip("A front shows a burst of visuals (and a ground mark) at most this often")]
+        [Min(0.02f)] public float spreadBurstInterval = 0.15f;
+        [Tooltip("Cells all fronts may convert in one frame; the rest wait for the next frame (the front lags a little " +
+                 "instead of the frame stretching)")]
+        [Min(64)] public int spreadStepsPerFrame = 2048;
 
-        [Header("Chains and budgets")]
-        [Tooltip("Steps of one chain (Explosion → Explosion, Wildfire → Wildfire)")]
-        [Range(0, 12)] public int maxChainDepth = 6;
+        [Header("Budgets")]
         [Tooltip("Clouds at once. A new one over the limit replaces the oldest")]
         [Range(1, 32)] public int maxClouds = 10;
 
@@ -131,6 +145,8 @@ namespace ProjectB.Elements
         [Min(0.05f)] public float continuousTouchInterval = 0.5f;
         [Tooltip("Totems (Laser Turret, Shadow Decoy) step onto a hero puddle this close to their usual spot")]
         [Min(0f)] public float totemPuddleSearchRadius = 5f;
+        [Tooltip("A totem walks this far past the near edge into the puddle it found: edge cells dry and change first")]
+        [Min(0f)] public float totemPuddleInset = 1f;
         [Tooltip("Guardian Shield knockback bends towards a hero puddle this close to the enemy")]
         [Min(0f)] public float knockIntoPuddleRadius = 4f;
 

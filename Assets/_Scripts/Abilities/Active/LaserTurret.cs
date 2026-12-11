@@ -36,6 +36,12 @@ namespace ProjectB.Abilities
         private ElementalSystem elemental;
         private ElementTint tint;
         private float nextTouchTime;
+        private SurfaceType dripType;
+        private float dripInterval;
+        private float dripRadius;
+        private float dripDuration;
+        private SurfaceShape dripShape;
+        private float nextDripTime;
         private bool isReturned;
         private AbilityVisualScale visualSize;
 
@@ -67,6 +73,8 @@ namespace ProjectB.Abilities
         {
             this.elemental = elemental;
             nextTouchTime = 0f;
+            dripType = SurfaceType.None;
+            nextDripTime = 0f;
             visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
             this.searchRadius = searchRadius;
@@ -158,6 +166,7 @@ namespace ProjectB.Abilities
                 lineRenderer.SetPosition(0, origin);
                 lineRenderer.SetPosition(1, targetPos + Vector3.up * 0.5f);
                 TouchAtBeamEnd(targetPos);
+                DripAlongBeam(targetPos);
 
                 meshAnimator?.Play();
 
@@ -229,6 +238,41 @@ namespace ProjectB.Abilities
             nextTouchTime = Time.time + rc.continuousTouchInterval;
             float potency = runtimeStats != null ? dps * runtimeStats.AbilityDamageMultiplier : dps;
             elemental.Surfaces.Touch(element, point, rc.projectileTouchRadius, ElementOwner.Hero, potency, potency);
+        }
+
+        /// <summary>
+        /// Sprint 21.18: a beam that took a liquid (water, poison, tar) from the puddle under the turret drips it along
+        /// its path. Fire, frost and current do not drip. Call after <see cref="Initialize"/>; 0 interval = never.
+        /// </summary>
+        public void ConfigureDrips(float interval, float radius, float duration, in SurfaceShape shape)
+        {
+            dripType = LiquidOf(element);
+            dripInterval = interval;
+            dripRadius = radius;
+            dripDuration = duration;
+            dripShape = shape;
+            if (interval <= 0f || radius <= 0f || duration <= 0f) dripType = SurfaceType.None;
+            nextDripTime = Time.time + interval;
+        }
+
+        /// <summary>Liquid the beam drips, if any.</summary>
+        public SurfaceType DripType => dripType;
+
+        private static SurfaceType LiquidOf(Element beam) => beam switch
+        {
+            Element.Water => SurfaceType.Water,
+            Element.Poison => SurfaceType.Poison,
+            Element.Tar => SurfaceType.Tar,
+            _ => SurfaceType.None
+        };
+
+        private void DripAlongBeam(Vector3 target)
+        {
+            if (dripType == SurfaceType.None || elemental == null || !elemental.HasEnvironment || Time.time < nextDripTime) return;
+            nextDripTime = Time.time + dripInterval;
+            float potency = runtimeStats != null ? dps * runtimeStats.AbilityDamageMultiplier : dps;
+            elemental.Surfaces.CreateTrail(dripType, transform.position, target, dripRadius, in dripShape, dripDuration,
+                ElementOwner.Hero, potency, damageSourceId);
         }
 
         private void FindTarget()

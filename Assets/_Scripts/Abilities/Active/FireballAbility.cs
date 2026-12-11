@@ -63,6 +63,8 @@ namespace ProjectB.Abilities
             int foundCount = FindClosestTargets(currentRange, ProjectileData.targetLayer, currentCount, targetBuffer);
             if (foundCount == 0) return;
 
+            ProjectB.Elements.SurfaceShape fireShape = FireShape(out float fireRadius);
+
             for (int i = 0; i < currentCount; i++)
             {
                 var p = projectilePool.Get() as FireballProjectile;
@@ -88,8 +90,30 @@ namespace ProjectB.Abilities
                     VisualScaleMultiplier,
                     Element);
                 p.AttachElements(elemental);
-                p.ConfigurePuddle(ScaleArea(ProjectileData.firePuddleRadius), ProjectileData.firePuddleDuration);
+                p.ConfigurePuddle(fireRadius, ProjectileData.firePuddleDuration, in fireShape);
             }
+        }
+
+        /// <summary>
+        /// Sprint 21.18: the fire grows with the blast (modifiers, Overdrive, area) as more small fires, not one big one.
+        /// </summary>
+        private ProjectB.Elements.SurfaceShape FireShape(out float reach)
+        {
+            float growth = ProjectileData.explosionRadius > 0f ? ReadoutRadius / ProjectileData.explosionRadius : AreaMultiplier;
+            return ProjectileData.firePuddleShape.GrownFor(ProjectileData.firePuddleRadius * growth, growth, out reach);
+        }
+
+        /// <summary>
+        /// The small fires one blast of the current level leaves at <paramref name="position"/>, without a projectile
+        /// (Visual Benchmark and tests). Returns the cells placed.
+        /// </summary>
+        public int SpillFireAt(Vector3 position)
+        {
+            ProjectB.Elements.SurfaceSystem surfaces = Surfaces;
+            if (surfaces == null || ProjectileData.firePuddleRadius <= 0f || ProjectileData.firePuddleDuration <= 0f) return 0;
+            ProjectB.Elements.SurfaceShape shape = FireShape(out float reach);
+            return surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, reach, in shape,
+                ProjectileData.firePuddleDuration, ProjectB.Elements.ElementOwner.Hero, GetScaledDamage(currentDamage), cachedAbilityId);
         }
     }
 }

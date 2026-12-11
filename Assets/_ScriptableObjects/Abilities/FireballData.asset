@@ -34,5 +34,13 @@ MonoBehaviour:
   projectileSpeed: 8
   searchRadius: 12
   explosionRadius: 3
-  firePuddleRadius: 1.2
+  firePuddleRadius: 1.8
   firePuddleDuration: 2.5
+  firePuddleShape:
+    kind: 1
+    pieces: {x: 3, y: 4}
+    pieceScale: {x: 0.2, y: 0.32}
+    stretch: 1
+    countGrowth: 0.3
+    sizeGrowth: 0.1
+    reachGrowth: 0.75

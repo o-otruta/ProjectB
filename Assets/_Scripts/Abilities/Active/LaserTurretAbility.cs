@@ -180,6 +180,8 @@ namespace ProjectB.Abilities
                 under != ProjectB.Elements.Element.None ? under : Element,
                 elemental,
                 Element);
+            t.ConfigureDrips(TurretData.beamDripInterval, ScaleArea(TurretData.beamDripRadius), TurretData.beamDripDuration,
+                in TurretData.beamDripShape);
             return t;
         }
 

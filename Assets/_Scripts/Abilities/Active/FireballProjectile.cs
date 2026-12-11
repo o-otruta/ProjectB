@@ -17,12 +17,23 @@ namespace ProjectB.Abilities
         private HeroAbilities heroAbilities;
         private float puddleRadius;
         private float puddleDuration;
+        private ProjectB.Elements.SurfaceShape puddleShape;
 
-        /// <summary>Sprint 21.7d: the fire puddle left where the fireball explodes (0 radius = none).</summary>
-        public void ConfigurePuddle(float radius, float duration)
+        /// <summary>
+        /// Sprint 21.7d: the fire left where the fireball explodes (0 radius = none). Sprint 21.18: spilled in
+        /// <paramref name="shape"/> over <paramref name="radius"/> (already grown with the ability).
+        /// </summary>
+        public void ConfigurePuddle(float radius, float duration, in ProjectB.Elements.SurfaceShape shape)
         {
             puddleRadius = radius;
             puddleDuration = duration;
+            puddleShape = shape;
+        }
+
+        /// <summary>A plain round fire puddle.</summary>
+        public void ConfigurePuddle(float radius, float duration)
+        {
+            ConfigurePuddle(radius, duration, ProjectB.Elements.SurfaceShape.Blob);
         }
 
         public void InitializeFireball(
@@ -112,7 +123,7 @@ namespace ProjectB.Abilities
 
         /// <summary>
         /// Sprint 21.7d: the blast touches every surface in its radius with fire (poison explodes, tar catches, water
-        /// boils), then leaves a small fire puddle unless it boiled water or melted ice.
+        /// boils), then leaves small fires unless it boiled water or melted ice.
         /// </summary>
         private void LeaveFire(Vector3 position)
         {
@@ -120,7 +131,7 @@ namespace ProjectB.Abilities
             ProjectB.Elements.SurfaceSystem surfaces = elemental.Surfaces;
             bool doused = surfaces.Touch(element, position, explosionRadius, ProjectB.Elements.ElementOwner.Hero, damage, damage);
             if (doused || element != ProjectB.Elements.Element.Fire || puddleRadius <= 0f || puddleDuration <= 0f) return;
-            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, puddleRadius, puddleDuration,
+            surfaces.Create(ProjectB.Elements.SurfaceType.Fire, position, puddleRadius, in puddleShape, puddleDuration,
                 ProjectB.Elements.ElementOwner.Hero, damage, sourceId);
         }
     }

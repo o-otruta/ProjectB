@@ -24,7 +24,9 @@ namespace ProjectB.Core.Benchmark
         GroundFxBase = 5,
         GroundFxLv20 = 6,
         GroundFxDanger = 7,
-        Abilities = 8
+        Abilities = 8,
+        /// <summary>Sprint 21.18: no enemies; the puddle shape of each spilling ability at Lv 1 and Lv 20, then the four reaction fronts frame by frame. Runs last: it unbinds the bot.</summary>
+        Surfaces = 9
     }
 
     /// <summary>One capture variant: an orientation (render resolution) and, in landscape, a FOV override.</summary>
@@ -220,6 +222,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.GroundFxBase: return "06_groundfx_lv1";
                 case VisualBenchmarkScene.GroundFxLv20: return "07_groundfx_lv20_radius_x3";
                 case VisualBenchmarkScene.GroundFxDanger: return "08_groundfx_danger";
+                case VisualBenchmarkScene.Surfaces: return "09_surfaces";
                 default: return scene.ToString();
             }
         }

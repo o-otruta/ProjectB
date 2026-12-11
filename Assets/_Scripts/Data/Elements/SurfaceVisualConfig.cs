@@ -3,8 +3,8 @@ using UnityEngine;
 namespace ProjectB.Elements
 {
     /// <summary>
-    /// Sprint 21.7g: how surfaces look — one <c>ProjectB/ElementSurface</c> material per kind, the shape and animation
-    /// of the puddles, the particles above them (pixel flames, voxel embers, sparks, toxic fumes, drops) and the lights of burning
+    /// Sprint 21.7g, 21.18: how surfaces look — one <c>ProjectB/ElementSurface</c> material per kind, the map window
+    /// and animation of the puddle cells, the particles above them (pixel flames, voxel embers, sparks, toxic fumes, drops) and the lights of burning
     /// ground and live current. Colours of the puddles themselves live in the materials.
     /// </summary>
     [CreateAssetMenu(menuName = "ProjectB/Elements/Surface Visual Config", fileName = "SurfaceVisualConfig")]
@@ -21,12 +21,10 @@ namespace ProjectB.Elements
         public Material tarMaterial;
 
         [Header("Shape")]
-        [Tooltip("Height of the surface quads above the floor, metres")]
+        [Tooltip("Height of the surface meshes above the floor, metres")]
         [Min(0f)] public float height = 0.02f;
-        [Tooltip("Puddles of one kind closer than this melt into one shape, metres. Must match _Shading.x of the materials")]
-        [Min(0.05f)] public float mergeRadius = 0.7f;
-        [Tooltip("Largest edge wobble of the materials plus the outline, metres: the quad reaches this far past the disc")]
-        [Min(0f)] public float edgeMargin = 0.45f;
+        [Tooltip("Cells (0.5 m) along each side of the map window around the camera that the puddles are drawn from; a multiple of 16, larger than the widest view (boss fights zoom out)")]
+        [Range(64, 256)] public int mapWindowCells = 160;
 
         [Header("Edge")]
         [Tooltip("The hero's puddles fade out over a band this wide, metres, centred on their border (half opaque on it); 0 = a crisp edge with a light rim")]
@@ -37,16 +35,14 @@ namespace ProjectB.Elements
         [Range(0f, 1f)] public float softEdgeRim = 0f;
 
         [Header("Animation")]
-        [Tooltip("A new puddle splashes out to its size over this time")]
+        [Tooltip("A new puddle cell splashes out over this time")]
         [Min(0.01f)] public float growSeconds = 0.24f;
-        [Tooltip("A removed puddle shrinks away over this time")]
+        [Tooltip("A drying cell shrinks away over this time before it is gone")]
         [Min(0.01f)] public float fadeSeconds = 0.5f;
         [Tooltip("Cross-fade when a puddle turns into another kind (water under current, current running out)")]
         [Min(0.01f)] public float restyleSeconds = 0.3f;
         [Tooltip("A new or transformed puddle flares for this long")]
         [Min(0.01f)] public float flashSeconds = 0.45f;
-        [Tooltip("How fast a merged or resized puddle reaches its new size, metres per second")]
-        [Min(0.1f)] public float resizeSpeed = 4f;
 
         [Header("Particles")]
         [Tooltip("Additive pixel flames: a horizontal flipbook of flame frames (ProjectB/ElementGlowParticle)")]
@@ -92,8 +88,6 @@ namespace ProjectB.Elements
         public Vector2 dropSize = new(0.05f, 0.09f);
         [Tooltip("Tint of the flame sprites (their own colours come from the flipbook)")]
         public Color flameColor = new(1f, 1f, 1f, 0.9f);
-        [Tooltip("Flames of enemy fire: crimson, like the enemy surface itself")]
-        public Color dangerFlameColor = new(1f, 0.42f, 0.38f, 0.9f);
         public Color emberColor = new(1f, 0.62f, 0.24f, 1f);
         public Color sparkColor = new(0.8f, 0.9f, 1f, 1f);
         public Color fumeColor = new(0.62f, 1f, 0.24f, 0.4f);

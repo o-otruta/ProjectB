@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -11,10 +12,13 @@ namespace ProjectB.Abilities
         public float projectileSpeed = 8f;
         public float searchRadius = 12f;
         public float explosionRadius = 3f;
-        [Tooltip("Sprint 21.7d: radius of the fire puddle left where a fireball explodes (× Area Tome)")]
-        public float firePuddleRadius = 1.2f;
-        [Tooltip("Sprint 21.7d: how long that fire puddle burns")]
+        [Tooltip("Sprint 21.18: radius the fire spills over where a fireball explodes, at level 1 (0 = no fire). Grows with the explosion as the shape's growth says")]
+        public float firePuddleRadius = 1.8f;
+        [Tooltip("Sprint 21.7d: how long that fire burns")]
         public float firePuddleDuration = 2.5f;
+        [Tooltip("Sprint 21.18: a few small fires thrown round the blast; a bigger blast throws more of them, not bigger ones")]
+        public SurfaceShape firePuddleShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 3, 4, 0.2f, 0.32f,
+            countGrowth: 0.3f, sizeGrowth: 0.1f, reachGrowth: 0.75f);
 
         public override AbilityBase CreateAbility(Transform parent)
         {

@@ -1,0 +1,193 @@
+using UnityEngine;
+
+namespace ProjectB.Elements
+{
+    /// <summary>
+    /// Sprint 21.18: turns a <see cref="SurfaceShape"/> into discs (x, z, radius) that <see cref="SurfaceSystem"/>
+    /// paints into cells with an organic edge. Pure functions with a caller-owned random state; no allocations.
+    /// </summary>
+    public static class SurfaceShapes
+    {
+        public const int MaxPieces = 24;
+
+        /// <summary>Discs of a shape around <paramref name="center"/>, within <paramref name="radius"/>.</summary>
+        public static int Build(in SurfaceShape shape, Vector2 center, float radius, ref uint rng, Vector3[] discs)
+        {
+            if (discs == null || discs.Length == 0 || radius <= 0f) return 0;
+            if (shape.IsUnset || shape.kind == SurfaceShapeKind.Blob)
+            {
+                discs[0] = new Vector3(center.x, center.y, radius);
+                return 1;
+            }
+
+            int max = Mathf.Min(discs.Length, MaxPieces);
+            int pieces = Mathf.Clamp(Range(ref rng, shape.pieces.x, shape.pieces.y), 1, max);
+            switch (shape.kind)
+            {
+                case SurfaceShapeKind.Scatter:
+                {
+                    // The biggest piece where it hit, the rest thrown around it: area-uniform spots inside the
+                    // radius, a few tries each to land clear of the pieces already there.
+                    discs[0] = new Vector3(center.x, center.y, radius * shape.pieceScale.y);
+                    for (int i = 1; i < pieces; i++)
+                    {
+                        float r = radius * Range(ref rng, shape.pieceScale.x, shape.pieceScale.y);
+                        float reach = Mathf.Max(0f, radius - r);
+                        Vector2 p = center;
+                        for (int attempt = 0; attempt < ScatterAttempts; attempt++)
+                        {
+                            float distance = Mathf.Sqrt(Next01(ref rng)) * reach;
+                            float angle = Next01(ref rng) * Mathf.PI * 2f;
+                            p = new Vector2(center.x + Mathf.Cos(angle) * distance, center.y + Mathf.Sin(angle) * distance);
+                            if (IsClear(p, r, discs, i)) break;
+                        }
+                        discs[i] = new Vector3(p.x, p.y, r);
+                    }
+                    return pieces;
+                }
+                case SurfaceShapeKind.Splat:
+                {
+                    // The biggest blob at the centre, then blobs stepping out to both sides along a random axis,
+                    // each overlapping the one before: one uneven stretched blot.
+                    float angle = Next01(ref rng) * Mathf.PI * 2f;
+                    Vector2 axis = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    Vector2 side = new Vector2(-axis.y, axis.x);
+                    float stretch = Mathf.Max(1f, shape.stretch);
+                    float step = Mathf.Min(1.3f, 0.5f + 0.5f * stretch);
+                    float core = radius * shape.pieceScale.y;
+                    discs[0] = new Vector3(center.x, center.y, core);
+                    Vector2 headA = Vector2.zero, headB = Vector2.zero; // (offset along, offset across) of each end
+                    float radiusA = core, radiusB = core;
+                    for (int i = 1; i < pieces; i++)
+                    {
+                        bool a = (i & 1) == 1;
+                        int ring = (i + 1) >> 1;
+                        float r = radius * Range(ref rng, shape.pieceScale.x, shape.pieceScale.y) * Mathf.Max(0.5f, 1f - 0.12f * ring);
+                        Vector2 head = a ? headA : headB;
+                        float last = a ? radiusA : radiusB;
+                        float room = Mathf.Max(0f, radius - r);
+                        float across = Mathf.Clamp(Range(ref rng, -1f, 1f) * r * 0.35f / stretch, -room, room);
+                        float along = head.x + (last + r) * Range(ref rng, 0.25f, 0.45f) * step;
+                        // The whole blob stays inside the radius.
+                        along = Mathf.Min(along, Mathf.Sqrt(Mathf.Max(0f, room * room - across * across)));
+                        Vector2 offset = new Vector2(along, across);
+                        Vector2 p = center + axis * (a ? along : -along) + side * across;
+                        discs[i] = new Vector3(p.x, p.y, r);
+                        if (a) { headA = offset; radiusA = r; }
+                        else { headB = offset; radiusB = r; }
+                    }
+                    return pieces;
+                }
+                case SurfaceShapeKind.Splash:
+                {
+                    // The body, then drops flung round it out to the radius, spread round the circle.
+                    float body = radius * Mathf.Max(0.2f, shape.pieceScale.y);
+                    discs[0] = new Vector3(center.x, center.y, body);
+                    int drops = Mathf.Min(pieces, max - 1);
+                    float start = Next01(ref rng) * Mathf.PI * 2f;
+                    for (int i = 0; i < drops; i++)
+                    {
+                        float r = radius * Range(ref rng, shape.pieceScale.x * 0.35f, shape.pieceScale.x);
+                        float distance = Mathf.Lerp(body, Mathf.Max(body, radius - r), Range(ref rng, 0.15f, 1f));
+                        float angle = start + (i + Range(ref rng, -0.4f, 0.4f)) * (Mathf.PI * 2f / drops);
+                        discs[i + 1] = new Vector3(center.x + Mathf.Cos(angle) * distance,
+                            center.y + Mathf.Sin(angle) * distance, r);
+                    }
+                    return drops + 1;
+                }
+                default:
+                    discs[0] = new Vector3(center.x, center.y, radius);
+                    return 1;
+            }
+        }
+
+        private const int ScatterAttempts = 4;
+
+        /// <summary>True when a piece at <paramref name="p"/> keeps most of its own ground among the first <paramref name="count"/> discs.</summary>
+        private static bool IsClear(Vector2 p, float r, Vector3[] discs, int count)
+        {
+            for (int j = 0; j < count; j++)
+            {
+                Vector3 d = discs[j];
+                float min = (r + d.z) * 0.85f;
+                float dx = p.x - d.x;
+                float dz = p.y - d.y;
+                if (dx * dx + dz * dz < min * min) return false;
+            }
+            return true;
+        }
+
+        /// <summary>Drops of radius about <paramref name="dropRadius"/> along the line from one point to the other.</summary>
+        public static int BuildTrail(in SurfaceShape shape, Vector2 from, Vector2 to, float dropRadius, ref uint rng,
+            Vector3[] discs)
+        {
+            if (discs == null || discs.Length == 0 || dropRadius <= 0f) return 0;
+            Vector2 delta = to - from;
+            float length = delta.magnitude;
+            int max = Mathf.Min(discs.Length, MaxPieces);
+            int min = Mathf.Max(1, shape.IsUnset ? 1 : shape.pieces.x);
+            int most = Mathf.Max(min, shape.IsUnset ? max : shape.pieces.y);
+            int count = Mathf.Clamp(Mathf.RoundToInt(length / Mathf.Max(0.1f, dropRadius * 2.2f)) + 1, min, Mathf.Min(most, max));
+            Vector2 dir = length > 0.001f ? delta / length : Vector2.right;
+            Vector2 side = new Vector2(-dir.y, dir.x);
+            float jitter = shape.IsUnset ? 0.5f : shape.stretch;
+            for (int i = 0; i < count; i++)
+            {
+                float t = count == 1 ? 0.5f : (i + Range(ref rng, -0.3f, 0.3f)) / (count - 1f);
+                float scale = shape.IsUnset ? Range(ref rng, 0.7f, 1.1f) : Range(ref rng, shape.pieceScale.x, shape.pieceScale.y);
+                float r = dropRadius * scale;
+                Vector2 p = from + delta * Mathf.Clamp01(t) + side * (Range(ref rng, -1f, 1f) * dropRadius * jitter);
+                discs[i] = new Vector3(p.x, p.y, r);
+            }
+            return count;
+        }
+
+        // ── Random (xorshift32, caller-owned state) ──────────────────────────────────────────
+
+        public static uint NextUInt(ref uint state)
+        {
+            uint x = state == 0 ? 0x9E3779B9u : state;
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            state = x;
+            return x;
+        }
+
+        public static float Next01(ref uint state) => (NextUInt(ref state) >> 8) * (1f / 16777216f);
+
+        public static float Range(ref uint state, float min, float max) => min + (max - min) * Next01(ref state);
+
+        public static int Range(ref uint state, int min, int maxInclusive)
+        {
+            if (maxInclusive <= min) return min;
+            return min + (int)(NextUInt(ref state) % (uint)(maxInclusive - min + 1));
+        }
+
+        /// <summary>Smooth value noise in [0, 1] at world point <paramref name="p"/> (cells of 1/<paramref name="scale"/> metres).</summary>
+        public static float Noise(Vector2 p, float scale, uint seed)
+        {
+            float x = p.x * scale + (seed & 1023) * 0.618f;
+            float z = p.y * scale + ((seed >> 10) & 1023) * 0.414f;
+            int ix = Mathf.FloorToInt(x);
+            int iz = Mathf.FloorToInt(z);
+            float fx = x - ix;
+            float fz = z - iz;
+            fx = fx * fx * (3f - 2f * fx);
+            fz = fz * fz * (3f - 2f * fz);
+            float a = Hash(ix, iz, seed);
+            float b = Hash(ix + 1, iz, seed);
+            float c = Hash(ix, iz + 1, seed);
+            float d = Hash(ix + 1, iz + 1, seed);
+            return Mathf.Lerp(Mathf.Lerp(a, b, fx), Mathf.Lerp(c, d, fx), fz);
+        }
+
+        private static float Hash(int x, int z, uint seed)
+        {
+            uint h = (uint)x * 374761393u + (uint)z * 668265263u + seed * 2246822519u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            h ^= h >> 16;
+            return (h & 0xFFFFFF) * (1f / 16777215f);
+        }
+    }
+}

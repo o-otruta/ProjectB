@@ -657,6 +657,12 @@ namespace ProjectB.Core.Benchmark
             float captureAt = settings.MeasureSeconds; // seconds into the measure window
             Action<float> cue = null;                  // called once per frame with seconds into the window
 
+            if (scene == VisualBenchmarkScene.Surfaces)
+            {
+                yield return RunSurfacesScene(pass);
+                yield break;
+            }
+
             switch (scene)
             {
                 case VisualBenchmarkScene.GroundFxBase:

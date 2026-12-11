@@ -599,6 +599,7 @@ namespace ProjectB.Visuals
                 eventBus.Subscribe<BarrelExplodedEvent>(OnBarrelExploded);
                 eventBus.Subscribe<BarrelIgnitedEvent>(OnBarrelIgnited);
                 eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
+                eventBus.Subscribe<SurfaceReactionBurstEvent>(OnSurfaceReactionBurst);
                 eventBus.Subscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnetCollected);
                 eventBus.Subscribe<ChallengeShrineEvent>(OnChallengeShrine);
                 eventBus.Subscribe<ShieldShockwaveEvent>(OnShieldShockwave);
@@ -659,6 +660,7 @@ namespace ProjectB.Visuals
                 eventBus.Unsubscribe<BarrelExplodedEvent>(OnBarrelExploded);
                 eventBus.Unsubscribe<BarrelIgnitedEvent>(OnBarrelIgnited);
                 eventBus.Unsubscribe<ReactionTriggeredEvent>(OnReactionTriggered);
+                eventBus.Unsubscribe<SurfaceReactionBurstEvent>(OnSurfaceReactionBurst);
                 eventBus.Unsubscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnetCollected);
                 eventBus.Unsubscribe<ChallengeShrineEvent>(OnChallengeShrine);
                 eventBus.Unsubscribe<ShieldShockwaveEvent>(OnShieldShockwave);
@@ -1253,16 +1255,26 @@ namespace ProjectB.Visuals
             if (look.soundVolume > 0f && audioManager != null)
                 audioManager.PlaySfx(look.sound, volumeScale: look.soundVolume * ComputeWorldSfxScale(p, 0.3f), randomizePitch: true);
 
-            if (!evt.IsSurfaceReaction) return;
-            float radius = evt.Radius;
+            if (evt.IsSurfaceReaction) SurfaceReactionVisuals(evt.Reaction, p, evt.Radius, 1f);
+        }
+
+        /// <summary>
+        /// A spreading reaction (21.18) reached more cells of a puddle: the same burst where it runs now, with a
+        /// lighter shake (the first cells already shook the camera; the label and sound played once).
+        /// </summary>
+        private void OnSurfaceReactionBurst(SurfaceReactionBurstEvent evt) =>
+            SurfaceReactionVisuals(evt.Reaction, evt.Position, evt.Radius, 0.4f);
+
+        private void SurfaceReactionVisuals(ReactionId reaction, Vector3 p, float radius, float shake)
+        {
             ElementConfig colors = ElementConfig.Default;
-            switch (evt.Reaction)
+            switch (reaction)
             {
                 case ReactionId.Explosion:
                     groundMarks?.Scorch(p, radius, mainCamera);
                     EmitExplosionRing(p + Vector3.up * 0.45f, Mathf.Max(1.2f, radius), BarrelPrimaryColor,
                         colors.GetElementColor(Element.Poison), speed: 6.8f, size: 0.38f);
-                    cameraController?.Shake(0.2f, 0.16f);
+                    cameraController?.Shake(0.2f * shake, 0.16f);
                     break;
                 case ReactionId.Wildfire:
                     groundFx?.SpawnWave(p, radius, GroundFxPalette.Fire, 0.45f);

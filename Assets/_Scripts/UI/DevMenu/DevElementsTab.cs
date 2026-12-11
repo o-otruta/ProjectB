@@ -66,7 +66,7 @@ namespace ProjectB.UI.DevMenu
                 Elemental?.Clouds.Clear();
             }, DevMenuStyle.Neutral);
             b.Text(() => Elemental == null ? "No elemental system"
-                : $"Surfaces {Elemental.Surfaces.ActiveCount}  |  clouds {Elemental.Clouds.ActiveCount}", DevMenuStyle.Status);
+                : $"Puddles {Elemental.Surfaces.ActiveArea:0} m2  |  fronts {Elemental.Surfaces.ActiveFronts}  |  clouds {Elemental.Clouds.ActiveCount}", DevMenuStyle.Status);
             b.Note("Chain scene: poison explodes, the fire spreads through tar, then lightning runs along the water.");
         }
 

@@ -39,3 +39,11 @@ MonoBehaviour:
   deployDistance: 2.5
   puddleRadiusFactor: 0.75
   puddleDuration: 4
+  puddleShape:
+    kind: 3
+    pieces: {x: 3, y: 5}
+    pieceScale: {x: 0.35, y: 0.8}
+    stretch: 1
+    countGrowth: 0.7
+    sizeGrowth: 0.4
+    reachGrowth: 1

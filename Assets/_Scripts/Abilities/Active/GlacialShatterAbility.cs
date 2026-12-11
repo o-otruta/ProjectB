@@ -159,7 +159,11 @@ namespace ProjectB.Abilities
             float iceRadius = radius * d.iceRadiusFactor;
             if (iceRadius > 0f && currentIceDuration > 0f)
             {
-                surfaces.Create(SurfaceType.Ice, center, iceRadius, currentIceDuration, ElementOwner.Hero, potency, cachedAbilityId);
+                // Sprint 21.18: ice under the hero and patches round it; a wider wave leaves more patches, not one sheet.
+                float growth = d.waveRadius > 0f ? radius / d.waveRadius : AreaMultiplier;
+                SurfaceShape shape = d.iceShape.GrownFor(iceRadius, growth, out float reach);
+                surfaces.Create(SurfaceType.Ice, center, reach, in shape, currentIceDuration, ElementOwner.Hero, potency,
+                    cachedAbilityId);
             }
         }
 

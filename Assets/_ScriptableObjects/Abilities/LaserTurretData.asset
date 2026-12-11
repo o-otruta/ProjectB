@@ -33,3 +33,14 @@ MonoBehaviour:
   turretLifetime: 5
   searchRadius: 8
   dps: 22
+  beamDripInterval: 0.7
+  beamDripRadius: 0.45
+  beamDripDuration: 4
+  beamDripShape:
+    kind: 4
+    pieces: {x: 2, y: 4}
+    pieceScale: {x: 0.7, y: 1.1}
+    stretch: 0.6
+    countGrowth: 0
+    sizeGrowth: 1
+    reachGrowth: 1

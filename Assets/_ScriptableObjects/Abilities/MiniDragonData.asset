@@ -43,3 +43,11 @@ MonoBehaviour:
   burnPuddleRadius: 1
   burnPuddleDuration: 2
   burnPuddleInterval: 0.5
+  burnPuddleShape:
+    kind: 1
+    pieces: {x: 2, y: 3}
+    pieceScale: {x: 0.4, y: 0.6}
+    stretch: 1
+    countGrowth: 0.5
+    sizeGrowth: 0.3
+    reachGrowth: 1

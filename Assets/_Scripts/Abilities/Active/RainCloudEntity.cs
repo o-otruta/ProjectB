@@ -33,10 +33,13 @@ namespace ProjectB.Abilities
         /// <summary>Overdrive: where the cloud drifts (the middle of its group).</summary>
         public Vector3 FollowTarget { get; set; }
         public ParticleSystem Rain => rain;
+        /// <summary>Sprint 21.18: every tick of this cloud spills the same uneven blot (<see cref="ProjectB.Elements.SurfaceSystem.CreateSeeded"/>).</summary>
+        public uint ShapeSeed { get; private set; }
 
         public void Activate(Vector3 ground, float duration, float radius, float height, float visualScale)
         {
             CacheParts();
+            ShapeSeed = (uint)UnityEngine.Random.Range(1, int.MaxValue);
             this.height = height;
             Remaining = duration;
             NextTickTime = 0f;

@@ -300,6 +300,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.Boss: return "Boss";
                 case VisualBenchmarkScene.Reactions: return "Reactions Lv 20";
                 case VisualBenchmarkScene.Barrels: return "Barrels";
+                case VisualBenchmarkScene.Surfaces: return "Puddle shapes and fronts";
                 default: return scene.ToString();
             }
         }

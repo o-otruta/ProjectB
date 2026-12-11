@@ -34,6 +34,14 @@ MonoBehaviour:
   rainDuration: 3.5
   tickInterval: 0.5
   puddleDuration: 7
+  puddleShape:
+    kind: 2
+    pieces: {x: 3, y: 4}
+    pieceScale: {x: 0.4, y: 0.6}
+    stretch: 1.6
+    countGrowth: 0.5
+    sizeGrowth: 0.35
+    reachGrowth: 0.6
   searchRadius: 10
   clusterRadius: 2.6
   cloudCount: 1

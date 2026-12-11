@@ -237,10 +237,12 @@ namespace ProjectB.Abilities
             eventBus?.Publish(new AbilitySfxEvent(SfxType.PoisonSplash, 0.65f));
 
             SurfaceSystem surfaces = Surfaces;
-            return surfaces != null
-                ? surfaces.Create(FlaskData.surfaceType, position, radius, currentPuddleDuration, ElementOwner.Hero,
-                    GetScaledDamage(currentDamage), cachedAbilityId)
-                : 0;
+            if (surfaces == null) return 0;
+            // Sprint 21.18: a bigger flask flings more drops round a body that grows slowly, instead of one wide pool.
+            float growth = FlaskData.puddleRadius > 0f ? radius / FlaskData.puddleRadius : AreaMultiplier;
+            SurfaceShape shape = FlaskData.puddleShape.GrownFor(radius, growth, out float reach);
+            return surfaces.Create(FlaskData.surfaceType, position, reach, in shape, currentPuddleDuration,
+                ElementOwner.Hero, GetScaledDamage(currentDamage), cachedAbilityId);
         }
 
         private void Splash(Vector3 position, float radius)

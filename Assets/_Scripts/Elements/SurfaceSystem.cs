@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ProjectB.Enemies;
 using ProjectB.Player;
 using Unity.Profiling;
@@ -19,7 +20,7 @@ namespace ProjectB.Elements
         public int Key;
     }
 
-    /// <summary>Read-only view of one surface (bot avoidance, debug, tests).</summary>
+    /// <summary>Read-only view of a surface spot (totems, knockback, debug, tests).</summary>
     public readonly struct SurfaceInfo
     {
         public readonly SurfaceType Type;
@@ -44,63 +45,125 @@ namespace ProjectB.Elements
     }
 
     /// <summary>
-    /// Sprint 21.7c: puddles on the ground in the spirit of Divinity: Original Sin 2. Round surfaces live in a fixed
-    /// array (<see cref="ReactionConfig.maxSurfaces"/>) indexed by a 4 m grid of bit masks, so an enemy or a projectile
-    /// finds the surfaces under it without physics queries. Elements touching a surface transform it (fire + water →
-    /// steam, frost + water → ice, lightning + water → current, fire + poison → explosion, fire + tar → wildfire);
-    /// chains run through <see cref="ReactionQueue"/> with a delay per step and a depth limit. Surfaces of the same
-    /// type and owner merge. Hero surfaces affect only enemies (see <see cref="ElementalSystem.PollEnvironment"/>),
-    /// enemy surfaces only the hero (this class). Zero allocations after construction.
+    /// Sprint 21.7c, cells since 21.18: puddles on the ground as in Divinity: Original Sin 2. The ground is a map of
+    /// 0.5 m cells (<see cref="SurfaceCellMap"/>); a cell holds one kind of liquid, so neighbouring cells of one kind
+    /// are one puddle of any shape and puddles merge by touching. Every cell dries on its own clock, so an old drop
+    /// dries while rain keeps falling next to it. Elements transform what they touch: fire boils water into steam and
+    /// melts ice where it lands; frost freezes, lightning electrifies, fire explodes poison and sets tar alight through
+    /// the whole connected puddle, as a front that moves from cell to cell (<see cref="SurfaceSpread"/>) with no depth
+    /// limit. A new liquid takes the cells it lands on ("the latest wins"); the same liquid refreshes them. Hero
+    /// surfaces affect only enemies (<see cref="ElementalSystem.PollEnvironment"/>), enemy surfaces only the hero.
+    /// Zero allocations once the pools have grown.
     /// </summary>
     public sealed class SurfaceSystem : IDisposable
     {
         private static readonly ProfilerMarker TickMarker = new("Elements.Surfaces");
         private static readonly ProfilerMarker ExplosionMarker = new("Elements.Explosion");
-        private const int QueueCapacity = 64;
-        private const int MaxExplosionHits = 96;
+        private static readonly ProfilerMarker EdgeMarker = new("Elements.SurfaceEdges");
+        private const int MaxExplosionHits = 256;
+        private const int MaxDirtyRects = 6;
+        private const int DirtyJoinDistance = 12;
         private const string HeroDamageSource = "reaction_surface";
+        private static readonly int[] NeighbourDx = { 1, -1, 0, 0, 1, 1, -1, -1 };
+        private static readonly int[] NeighbourDz = { 0, 0, 1, -1, 1, -1, 1, -1 };
+        private static readonly float[] NeighbourCost = { 1f, 1f, 1f, 1f, 1.41421356f, 1.41421356f, 1.41421356f, 1.41421356f };
 
-        private struct Surface
+        /// <summary>Things one placement or touch did on the way: steam to puff, ice that melted, fronts it started.</summary>
+        private struct Operation
         {
-            public bool Active;
-            public SurfaceType Type;
+            public int Waves0;
+            public int Waves1;
+            public int Waves2;
+            public int Waves3;
             public ElementOwner Owner;
-            public Vector2 Center;
-            public float Radius;
             public float Potency;
-            /// <summary>Potency before the Wildfire boost: what a burning tar passes on, so chains do not compound.</summary>
-            public float BasePotency;
-            public float Remaining;
-            public float ElectrifiedRemaining;
-            public float Age;
-            public int Key;
-            public int Visual;
-            public float HeroSlow;
-            public float HeroSlowRefresh;
-            public string SourceId;
+            public float Trigger;
+            public int SteamCells;
+            public bool SteamElectrified;
+            public ElementOwner SteamOwner;
+            public float SteamPotency;
+            public float SteamSumX;
+            public float SteamSumZ;
+            public int ThawCells;
+            public float ThawSumX;
+            public float ThawSumZ;
+            public ushort ThawSpill;
+            public bool Consumed;
+            public int Placed;
+            public int RefreshedKey;
+
+            public static Operation Start(ElementOwner owner, float potency, float trigger) => new Operation
+            {
+                Waves0 = -1, Waves1 = -1, Waves2 = -1, Waves3 = -1,
+                Owner = owner, Potency = potency, Trigger = trigger
+            };
+
+            public int GetWave(SpreadKind kind) => kind switch
+            {
+                SpreadKind.Explode => Waves0,
+                SpreadKind.Ignite => Waves1,
+                SpreadKind.Electrify => Waves2,
+                _ => Waves3
+            };
+
+            public void SetWave(SpreadKind kind, int wave)
+            {
+                switch (kind)
+                {
+                    case SpreadKind.Explode: Waves0 = wave; break;
+                    case SpreadKind.Ignite: Waves1 = wave; break;
+                    case SpreadKind.Electrify: Waves2 = wave; break;
+                    default: Waves3 = wave; break;
+                }
+            }
         }
 
         private readonly ElementalSystem host;
         private readonly CloudSystem clouds;
         private readonly ReactionConfig rc;
         private readonly SurfaceVisuals visuals;
-        private readonly Surface[] surfaces;
-        private readonly SurfaceGrid grid = new SurfaceGrid();
-        private readonly ReactionQueue queue = new ReactionQueue(QueueCapacity);
+        private readonly SurfaceCellMap map;
+        private readonly SurfaceSpills spills;
+        private readonly SurfaceSpread spread;
+        private readonly SurfaceDistanceField edges = new SurfaceDistanceField();
+        private readonly int[] dirty = new int[MaxDirtyRects * 4];
+        private int dirtyCount;
+        private readonly Vector3[] discs = new Vector3[SurfaceShapes.MaxPieces];
         private readonly float[] explosionTimes;
         private readonly Collider[] explosionHits = new Collider[MaxExplosionHits];
+        private readonly Dictionary<EntityId, int> lastWaveHit = new Dictionary<EntityId, int>(512);
+        private readonly HashSet<int> islandSeen = new HashSet<int>();
+        private readonly Queue<int> islandQueue = new Queue<int>(256);
         private int explosionHead;
         private int explosionCount;
-        private int nextKey;
+        private uint rng = 0x6C8E9CF5u;
         private float now;
         private float heroTimer;
         private float heroDamageTimer;
         private bool disposed;
 
-        public int ActiveCount { get; private set; }
-        public int Capacity => surfaces.Length;
-        public int QueuedSteps => queue.Count;
+        /// <summary>Cells holding a surface.</summary>
+        public int ActiveCount => map.OccupiedCells;
+        /// <summary>Square metres covered by surfaces.</summary>
+        public float ActiveArea => map.OccupiedCells * SurfaceCellMap.CellSize * SurfaceCellMap.CellSize;
+        /// <summary>Cells the map can hold at once.</summary>
+        public int Capacity => map.MaxChunks * SurfaceCellMap.ChunkCells;
+        /// <summary>Cells waiting on a spreading front.</summary>
+        public int QueuedSteps => spread.StepCount;
+        /// <summary>Fronts running now.</summary>
+        public int ActiveFronts => spread.WaveCount;
+
+        /// <summary>Cells all fronts have converted (or passed through) since the start; a cost counter for tests.</summary>
+        public long StepsProcessed { get; private set; }
+        /// <summary>Poison explosions started (one per front, however many cells it ran through).</summary>
         public int ExplosionsTotal { get; private set; }
+        /// <summary>Chunks of the map in use.</summary>
+        public int ActiveChunks => map.ActiveChunks;
+        /// <summary>Seconds of the surface clock (cells dry and fronts move on it).</summary>
+        public float Now => now;
+
+        internal SurfaceCellMap Map => map;
+        internal SurfaceSpills Spills => spills;
 
         internal SurfaceSystem(ElementalSystem host, CloudSystem clouds, ReactionConfig config, SurfaceVisuals visuals)
         {
@@ -108,17 +171,20 @@ namespace ProjectB.Elements
             this.clouds = clouds;
             rc = config != null ? config : ReactionConfig.Default;
             this.visuals = visuals;
-            surfaces = new Surface[Mathf.Clamp(rc.maxSurfaces, 1, SurfaceGrid.MaxSlots)];
+            map = new SurfaceCellMap(rc.maxSurfaceChunks, 24);
+            spills = new SurfaceSpills(1024);
+            spread = new SurfaceSpread(48, 2048);
             explosionTimes = new float[Mathf.Max(1, rc.explosionsPerSecond)];
+            visuals?.Bind(this);
         }
 
-        // ── Creating and touching ─────────────────────────────────────────────────────────────
+        // ── Creating ──────────────────────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Places a surface. Its element first touches what is already there: fire landing on water boils it into
-        /// steam and is not placed itself, water landing on fire does the same, frost freezes water, poison or tar
-        /// landing in fire explodes or catches fire. A surface of the same type and owner that overlaps enough
-        /// merges with it. Returns the surface key, or 0 when nothing was placed.
+        /// Spills one puddle with an organic edge. The liquid first meets what is already there: fire landing on water
+        /// boils it into steam and is not placed there, frost landing on water freezes the whole connected water,
+        /// poison or tar landing in fire explodes or catches fire. The same liquid refreshes the cells it lands on.
+        /// Returns the key of the new spill, or 0 when nothing was placed.
         /// </summary>
         /// <param name="potency">Damage of one hit of the ability that made it (<c>GetScaledDamage</c>); reactions and statuses scale from it.</param>
         /// <param name="sourceId">Damage source id for the hero's death cause (enemy surfaces).</param>
@@ -126,47 +192,63 @@ namespace ProjectB.Elements
         public int Create(SurfaceType type, Vector3 center, float radius, float duration, ElementOwner owner,
             float potency, string sourceId = null, float heroSlow = 0f, float heroSlowRefresh = 0f)
         {
+            SurfaceShape blob = SurfaceShape.Blob;
+            return Create(type, center, radius, in blob, duration, owner, potency, sourceId, heroSlow, heroSlowRefresh);
+        }
+
+        /// <summary>Spills liquid in a shape (<see cref="SurfaceShape"/>) bounded by <paramref name="radius"/>.</summary>
+        public int Create(SurfaceType type, Vector3 center, float radius, in SurfaceShape shape, float duration,
+            ElementOwner owner, float potency, string sourceId = null, float heroSlow = 0f, float heroSlowRefresh = 0f)
+        {
             if (disposed || type == SurfaceType.None || radius <= 0f || duration <= 0f) return 0;
-            Vector2 c = ToXZ(center);
+            int count = SurfaceShapes.Build(in shape, ToXZ(center), radius, ref rng, discs);
+            return Paint(type, count, duration, owner, potency, sourceId, heroSlow, heroSlowRefresh, ref rng);
+        }
+
+        /// <summary>
+        /// A shape with its own random seed: the same seed gives the same pieces and the same edge, so a source that
+        /// spills again and again in one place (a rain cloud) keeps one uneven blot instead of filling its whole reach.
+        /// </summary>
+        public int CreateSeeded(SurfaceType type, Vector3 center, float radius, in SurfaceShape shape, uint seed,
+            float duration, ElementOwner owner, float potency, string sourceId = null)
+        {
+            if (disposed || type == SurfaceType.None || radius <= 0f || duration <= 0f) return 0;
+            uint random = seed != 0u ? seed : 0x9E3779B9u; // xorshift needs a non-zero state
+            int count = SurfaceShapes.Build(in shape, ToXZ(center), radius, ref random, discs);
+            return Paint(type, count, duration, owner, potency, sourceId, 0f, 0f, ref random);
+        }
+
+        /// <summary>Drops of liquid along a line (a beam carrying water, a wave).</summary>
+        public int CreateTrail(SurfaceType type, Vector3 from, Vector3 to, float dropRadius, in SurfaceShape shape,
+            float duration, ElementOwner owner, float potency, string sourceId = null)
+        {
+            if (disposed || type == SurfaceType.None || dropRadius <= 0f || duration <= 0f) return 0;
+            int count = SurfaceShapes.BuildTrail(in shape, ToXZ(from), ToXZ(to), dropRadius, ref rng, discs);
+            return Paint(type, count, duration, owner, potency, sourceId, 0f, 0f, ref rng);
+        }
+
+        private int Paint(SurfaceType type, int count, float duration, ElementOwner owner, float potency,
+            string sourceId, float heroSlow, float heroSlowRefresh, ref uint random)
+        {
+            if (count <= 0) return 0;
             potency = Mathf.Max(0f, potency);
+            ushort spill = spills.Allocate(owner, potency, sourceId, heroSlow, heroSlowRefresh);
+            if (spill == 0) return 0;
 
-            if (TouchInternal(SurfaceRules.ElementOf(type), c, radius, owner, potency, 0f, 0, -1)) return 0;
-
-            int slot = FindMergeTarget(type, owner, c, radius);
-            if (slot >= 0)
+            var op = Operation.Start(owner, potency, 0f);
+            uint seed = SurfaceShapes.NextUInt(ref random);
+            for (int i = 0; i < count; i++)
             {
-                Merge(slot, c, radius, duration, potency, heroSlow, heroSlowRefresh);
-            }
-            else
-            {
-                slot = AllocateSlot();
-                ref Surface s = ref surfaces[slot];
-                s.Active = true;
-                s.Type = type;
-                s.Owner = owner;
-                s.Center = c;
-                s.Radius = radius;
-                s.Potency = potency;
-                s.BasePotency = potency;
-                s.Remaining = duration;
-                // Water created under current (a storm, 21.7d) keeps it for the usual time.
-                s.ElectrifiedRemaining = type == SurfaceType.ElectrifiedWater ? rc.electrifyDuration : 0f;
-                s.Age = 0f;
-                s.Key = NextKey();
-                s.HeroSlow = heroSlow;
-                s.HeroSlowRefresh = heroSlowRefresh;
-                s.SourceId = sourceId;
-                ActiveCount++;
-                grid.Add(slot, c, radius);
-                SpawnVisual(slot);
+                Vector3 d = discs[i];
+                PaintDisc(type, new Vector2(d.x, d.y), d.z, seed + (uint)i * 7919u, spill, duration, ref op);
             }
 
-            // Poison or tar landing in fire reacts as if the fire touched it; new water picks up a nearby current.
-            if (type == SurfaceType.Poison || type == SurfaceType.Tar) ReactWithFireUnder(slot);
-            else if (type == SurfaceType.Water) PickUpCurrent(slot);
+            if (type == SurfaceType.Water && op.Placed > 0) PickUpCurrent(spill, ref op);
+            Finish(ref op);
 
-            int key = surfaces[slot].Active ? surfaces[slot].Key : 0;
-            if (owner == ElementOwner.Enemy)
+            int key = spills.IsActive(spill) && spills.Get(spill).Refs > 0 ? spills.Get(spill).Key : op.RefreshedKey;
+            spills.ReleaseIfUnused(spill);
+            if (owner == ElementOwner.Enemy && key != 0)
             {
                 // Enemy surfaces act on the hero at once (a Frost Wisp dying next to the hero slows straight away).
                 heroTimer = 0f;
@@ -175,418 +257,697 @@ namespace ProjectB.Elements
             return key;
         }
 
+        private void PaintDisc(SurfaceType type, Vector2 c, float r, uint seed, ushort spill, float duration, ref Operation op)
+        {
+            float wobble = rc.surfaceEdgeWobble * Mathf.Clamp01(r / 1.2f);
+            float reach = r + wobble;
+            int x0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.x - reach));
+            int x1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.x + reach));
+            int z0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.y - reach));
+            int z1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.y + reach));
+            int cx = SurfaceCellMap.CellOf(c.x);
+            int cz = SurfaceCellMap.CellOf(c.y);
+            float scale = rc.surfaceEdgeNoiseScale;
+            for (int z = z0; z <= z1; z++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    Vector2 p = SurfaceCellMap.CellCenter(x, z);
+                    float limit = r;
+                    if (wobble > 0f) limit += wobble * (SurfaceShapes.Noise(p, scale, seed) * 2f - 1f);
+                    float inside = limit - (p - c).magnitude;
+                    byte depth;
+                    if (inside >= 0f) depth = SurfaceCellMap.EncodeDepth(inside * SurfaceCellMap.InvCellSize);
+                    else if (x == cx && z == cz) depth = SurfaceCellMap.EncodeDepth(Mathf.Max(0.2f, r * SurfaceCellMap.InvCellSize));
+                    else continue;
+                    PaintCell(type, x, z, spill, duration, depth, ref op);
+                }
+            }
+        }
+
+        private void PaintCell(SurfaceType type, int x, int z, ushort spill, float duration, byte depth, ref Operation op)
+        {
+            SurfaceCellMap.Chunk chunk = map.Obtain(x, z);
+            if (chunk == null) return;
+            int local = SurfaceCellMap.Local(x, z);
+            var under = (SurfaceType)chunk.Type[local];
+            if (under == SurfaceType.None)
+            {
+                Place(chunk, local, x, z, type, spill, duration, depth);
+                op.Placed++;
+                return;
+            }
+
+            ref SurfaceSpills.Record old = ref spills.Get(chunk.Spill[local]);
+            ref SurfaceSpills.Record fresh = ref spills.Get(spill);
+            if (under == type || (type == SurfaceType.Water && under == SurfaceType.ElectrifiedWater))
+            {
+                // The same liquid refreshes the cell; a stronger spill or the other side takes it over.
+                float expire = now + duration;
+                if (expire > chunk.Expire[local]) SetExpire(chunk, local, expire);
+                if (depth > chunk.Depth[local])
+                {
+                    chunk.Depth[local] = depth;
+                    MarkDirty(x, z);
+                }
+                if (under == type && (fresh.Potency >= old.Potency || fresh.Owner != old.Owner))
+                {
+                    bool sideChanged = fresh.Owner != old.Owner;
+                    AssignSpill(chunk, local, spill);
+                    if (sideChanged) MarkDirty(x, z);
+                }
+                else
+                {
+                    op.RefreshedKey = old.Key;
+                }
+                op.Placed++;
+                return;
+            }
+
+            Element element = SurfaceRules.ElementOf(type);
+            SurfaceChange change = SurfaceRules.Resolve(under, element);
+            switch (change)
+            {
+                case SurfaceChange.Steam:
+                    Evaporate(chunk, local, x, z, under, SurfaceRules.Combine(old.Owner, fresh.Owner),
+                        Mathf.Max(old.Potency, fresh.Potency), ref op);
+                    return;
+                case SurfaceChange.Thaw:
+                    Thaw(chunk, local, x, z, fresh.Owner, fresh.Potency, ref op);
+                    return;
+                case SurfaceChange.Freeze:
+                    Seed(SpreadKind.Freeze, x, z, SurfaceRules.Combine(old.Owner, fresh.Owner),
+                        Mathf.Max(old.Potency, fresh.Potency), 0f, ref op);
+                    return;
+                case SurfaceChange.Electrify:
+                    Seed(SpreadKind.Electrify, x, z, SurfaceRules.Combine(old.Owner, fresh.Owner),
+                        Mathf.Max(old.Potency, fresh.Potency), 0f, ref op);
+                    return;
+                case SurfaceChange.Explode:
+                    Seed(SpreadKind.Explode, x, z, SurfaceRules.Combine(old.Owner, fresh.Owner),
+                        Mathf.Max(old.Potency, fresh.Potency), 0f, ref op);
+                    return;
+                case SurfaceChange.Wildfire:
+                    Seed(SpreadKind.Ignite, x, z, SurfaceRules.Combine(old.Owner, fresh.Owner),
+                        Mathf.Max(old.BasePotency, fresh.Potency), 0f, ref op);
+                    return;
+            }
+
+            if (under == SurfaceType.Fire && (type == SurfaceType.Poison || type == SurfaceType.Tar))
+            {
+                // Poison or tar landing in fire: it lands, then the fire under it sets it off.
+                ElementOwner fireOwner = old.Owner;
+                float firePotency = old.BasePotency;
+                Place(chunk, local, x, z, type, spill, duration, depth);
+                op.Placed++;
+                Seed(type == SurfaceType.Poison ? SpreadKind.Explode : SpreadKind.Ignite, x, z,
+                    SurfaceRules.Combine(fireOwner, fresh.Owner), firePotency, 0f, ref op);
+                return;
+            }
+
+            // Pairs without a reaction: the new liquid takes the cell.
+            Place(chunk, local, x, z, type, spill, duration, depth);
+            op.Placed++;
+        }
+
+        /// <summary>New water next to water under current is electrified too.</summary>
+        private void PickUpCurrent(ushort spill, ref Operation op)
+        {
+            if (map.CountKind(SurfaceType.ElectrifiedWater) == 0) return;
+            for (int i = 0; i < map.ActiveChunks; i++)
+            {
+                SurfaceCellMap.Chunk chunk = map.GetActive(i);
+                if (chunk.KindCount[(int)SurfaceType.Water] == 0) continue;
+                int bx = chunk.X << SurfaceCellMap.ChunkShift;
+                int bz = chunk.Z << SurfaceCellMap.ChunkShift;
+                for (int local = 0; local < SurfaceCellMap.ChunkCells; local++)
+                {
+                    if (chunk.Spill[local] != spill || chunk.Type[local] != (byte)SurfaceType.Water) continue;
+                    int x = bx + (local & SurfaceCellMap.ChunkMask);
+                    int z = bz + (local >> SurfaceCellMap.ChunkShift);
+                    for (int n = 0; n < 4; n++)
+                    {
+                        int nx = x + NeighbourDx[n];
+                        int nz = z + NeighbourDz[n];
+                        SurfaceCellMap.Chunk other = map.Find(nx, nz);
+                        if (other == null) continue;
+                        int ol = SurfaceCellMap.Local(nx, nz);
+                        if (other.Type[ol] != (byte)SurfaceType.ElectrifiedWater) continue;
+                        ref SurfaceSpills.Record current = ref spills.Get(other.Spill[ol]);
+                        Seed(SpreadKind.Electrify, x, z, current.Owner, current.Potency, 0f, ref op);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // ── Touching ──────────────────────────────────────────────────────────────────────────
+
         /// <summary>
-        /// An element touches every surface and cloud the disc overlaps: fire boils water and melts ice, explodes
-        /// poison and sets tar alight; frost freezes water and boils fire into steam; lightning electrifies water and
-        /// steam. Nothing happens for pairs without a reaction.
+        /// An element touches every cell and cloud in the disc: fire boils water and melts ice where it touches,
+        /// explodes poison and sets tar alight through the whole connected puddle; frost freezes and lightning
+        /// electrifies the whole connected water; water and frost boil fire into steam. Nothing happens for pairs
+        /// without a reaction.
         /// </summary>
         /// <param name="trigger">Damage of the hit that touched; explosions add a share of it.</param>
         /// <returns>True when the touch boiled a surface into steam or melted ice (the touching fire or water is spent).</returns>
         public bool Touch(Element element, Vector3 center, float radius, ElementOwner owner, float potency, float trigger = 0f)
         {
             if (disposed) return false;
-            return TouchInternal(element, ToXZ(center), radius, owner, Mathf.Max(0f, potency), Mathf.Max(0f, trigger), 0, -1);
-        }
-
-        // ── Queries ───────────────────────────────────────────────────────────────────────────
-
-        /// <summary>Surfaces containing the point, written from <paramref name="start"/>; returns how many were written.</summary>
-        public int Query(Vector3 point, EnvironmentContact[] buffer, int start)
-        {
-            if (ActiveCount == 0 || buffer == null) return 0;
-            Vector2 p = ToXZ(point);
-            int written = 0;
-            ulong mask = grid.MaskAt(p);
-            while (mask != 0 && start + written < buffer.Length)
-            {
-                int slot = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                ref Surface s = ref surfaces[slot];
-                if (!s.Active || !SurfaceRules.Contains(s.Center, s.Radius, p)) continue;
-                buffer[start + written] = new EnvironmentContact
-                {
-                    Surface = s.Type,
-                    Cloud = CloudType.None,
-                    Owner = s.Owner,
-                    Potency = s.Potency,
-                    Key = s.Key
-                };
-                written++;
-            }
-            return written;
-        }
-
-        /// <summary>Element of the newest surface under the point.</summary>
-        public bool TryGetElementAt(Vector3 point, out Element element, out ElementOwner owner)
-        {
-            bool found = TryGetNewestAt(point, out SurfaceType type, out owner);
-            element = found ? SurfaceRules.ElementOf(type) : Element.None;
-            return found;
-        }
-
-        /// <summary>The newest surface under the point (projectile imbue, totems, 21.7d).</summary>
-        public bool TryGetNewestAt(Vector3 point, out SurfaceType type, out ElementOwner owner)
-        {
-            type = SurfaceType.None;
-            owner = ElementOwner.Hero;
-            int slot = NewestSlotAt(ToXZ(point));
-            if (slot < 0) return false;
-            type = surfaces[slot].Type;
-            owner = surfaces[slot].Owner;
-            return true;
-        }
-
-        /// <summary>True when a surface of this type covers the point (Seismic Hammer topples enemies on ice).</summary>
-        public bool HasSurfaceAt(Vector3 point, SurfaceType type)
-        {
-            if (ActiveCount == 0) return false;
-            Vector2 p = ToXZ(point);
-            ulong mask = grid.MaskAt(p);
-            while (mask != 0)
-            {
-                int slot = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                ref Surface s = ref surfaces[slot];
-                if (s.Active && s.Type == type && SurfaceRules.Contains(s.Center, s.Radius, p)) return true;
-            }
-            return false;
+            return TouchInternal(element, ToXZ(center), radius, owner, Mathf.Max(0f, potency), Mathf.Max(0f, trigger), false);
         }
 
         /// <summary>
-        /// The surface of <paramref name="owner"/> whose edge is closest to <paramref name="from"/>, within
-        /// <paramref name="maxDistance"/> of it (totems step onto a nearby puddle, shields knock enemies into one).
-        /// </summary>
-        public bool TryFindNearest(Vector3 from, float maxDistance, ElementOwner owner, out SurfaceInfo info)
-        {
-            info = default;
-            if (ActiveCount == 0 || maxDistance < 0f) return false;
-            Vector2 p = ToXZ(from);
-            int best = -1;
-            float bestGap = float.MaxValue;
-            ulong mask = grid.MaskInArea(p, maxDistance);
-            while (mask != 0)
-            {
-                int slot = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                ref Surface s = ref surfaces[slot];
-                if (!s.Active || s.Owner != owner) continue;
-                float gap = Mathf.Max(0f, Vector2.Distance(p, s.Center) - s.Radius);
-                if (gap > maxDistance || gap >= bestGap) continue;
-                bestGap = gap;
-                best = slot;
-            }
-            return best >= 0 && TryGetSurface(best, out info);
-        }
-
-        /// <summary>
-        /// Elemental Vortex (21.7d): a tornado draws in the newest surface under it. Returns its type, or
-        /// <see cref="SurfaceType.None"/> when there is nothing under the point.
-        /// </summary>
-        public SurfaceType AbsorbAt(Vector3 point, out ElementOwner owner, out float radius)
-        {
-            owner = ElementOwner.Hero;
-            radius = 0f;
-            int slot = NewestSlotAt(ToXZ(point));
-            if (slot < 0) return SurfaceType.None;
-            ref Surface s = ref surfaces[slot];
-            SurfaceType type = s.Type;
-            owner = s.Owner;
-            radius = s.Radius;
-            Remove(slot);
-            return type;
-        }
-
-        /// <summary>
-        /// Frost that spares fire (Ice Aura, 21.7d): water and electrified water under the disc freeze into ice, the
-        /// "Ice" reaction. Fire surfaces stay: the aura must not put out the fire around the hero.
+        /// Frost that spares fire (Ice Aura, 21.7d): water under the disc freezes into ice, with the whole connected
+        /// water. Fire stays: the aura must not put out the fire around the hero. Returns cells it froze directly.
         /// </summary>
         public int FreezeWater(Vector3 center, float radius, ElementOwner owner, float potency)
         {
-            if (disposed || ActiveCount == 0 || radius <= 0f) return 0;
+            if (disposed || map.OccupiedCells == 0 || radius <= 0f) return 0;
+            if (map.CountKind(SurfaceType.Water) == 0 && map.CountKind(SurfaceType.ElectrifiedWater) == 0) return 0;
             Vector2 c = ToXZ(center);
-            int frozen = 0;
-            ulong mask = grid.MaskInArea(c, radius);
-            while (mask != 0)
+            var op = Operation.Start(owner, Mathf.Max(0f, potency), 0f);
+            int seeded = 0;
+            int x0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.x - radius));
+            int x1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.x + radius));
+            int z0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.y - radius));
+            int z1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.y + radius));
+            float r2 = radius * radius;
+            for (int z = z0; z <= z1; z++)
             {
-                int slot = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                ref Surface s = ref surfaces[slot];
-                if (!s.Active || (s.Type != SurfaceType.Water && s.Type != SurfaceType.ElectrifiedWater)) continue;
-                if (!SurfaceRules.Touches(c, radius, s.Center, s.Radius)) continue;
-                ApplyChange(slot, SurfaceChange.Freeze, owner, Mathf.Max(0f, potency), 0f, 0);
-                frozen++;
-            }
-            return frozen;
-        }
-
-        private int NewestSlotAt(Vector2 p)
-        {
-            if (ActiveCount == 0) return -1;
-            int best = -1;
-            float youngest = float.MaxValue;
-            ulong mask = grid.MaskAt(p);
-            while (mask != 0)
-            {
-                int slot = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                ref Surface s = ref surfaces[slot];
-                if (!s.Active || s.Age >= youngest || !SurfaceRules.Contains(s.Center, s.Radius, p)) continue;
-                youngest = s.Age;
-                best = slot;
-            }
-            return best;
-        }
-
-        public bool TryGetSurface(int slot, out SurfaceInfo info)
-        {
-            if (slot < 0 || slot >= surfaces.Length || !surfaces[slot].Active)
-            {
-                info = default;
-                return false;
-            }
-            ref Surface s = ref surfaces[slot];
-            info = new SurfaceInfo(s.Type, s.Owner, new Vector3(s.Center.x, 0f, s.Center.y), s.Radius, s.Potency,
-                s.Remaining, s.Key);
-            return true;
-        }
-
-        /// <summary>Slot of the surface with this key, or −1.</summary>
-        public int FindByKey(int key)
-        {
-            if (key == 0) return -1;
-            for (int i = 0; i < surfaces.Length; i++)
-            {
-                if (surfaces[i].Active && surfaces[i].Key == key) return i;
-            }
-            return -1;
-        }
-
-        public int CountOf(SurfaceType type, ElementOwner? owner = null)
-        {
-            int count = 0;
-            for (int i = 0; i < surfaces.Length; i++)
-            {
-                ref Surface s = ref surfaces[i];
-                if (s.Active && s.Type == type && (owner == null || s.Owner == owner.Value)) count++;
-            }
-            return count;
-        }
-
-        // ── Frame ─────────────────────────────────────────────────────────────────────────────
-
-        public void Tick(float deltaTime)
-        {
-            if (disposed || deltaTime <= 0f) return;
-            using var sample = TickMarker.Auto();
-            now += deltaTime;
-            if (queue.Count > 0) ProcessQueue();
-            if (ActiveCount == 0) return;
-
-            for (int slot = 0; slot < surfaces.Length; slot++)
-            {
-                ref Surface s = ref surfaces[slot];
-                if (!s.Active) continue;
-                s.Age += deltaTime;
-                s.Remaining -= deltaTime;
-                if (s.Remaining <= 0f)
+                for (int x = x0; x <= x1; x++)
                 {
-                    Remove(slot);
-                    continue;
+                    if ((SurfaceCellMap.CellCenter(x, z) - c).sqrMagnitude > r2) continue;
+                    SurfaceCellMap.Chunk chunk = map.Find(x, z);
+                    if (chunk == null) continue;
+                    byte t = chunk.Type[SurfaceCellMap.Local(x, z)];
+                    if (t != (byte)SurfaceType.Water && t != (byte)SurfaceType.ElectrifiedWater) continue;
+                    Seed(SpreadKind.Freeze, x, z, owner, op.Potency, 0f, ref op);
+                    seeded++;
                 }
+            }
+            Finish(ref op);
+            return seeded;
+        }
 
-                if (s.Type == SurfaceType.ElectrifiedWater)
+        private bool TouchInternal(Element element, Vector2 c, float radius, ElementOwner owner, float potency,
+            float trigger, bool fromSpread)
+        {
+            if (element == Element.None || radius <= 0f) return false;
+            var op = Operation.Start(owner, potency, trigger);
+
+            if (map.OccupiedCells > 0)
+            {
+                int x0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.x - radius));
+                int x1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.x + radius));
+                int z0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.y - radius));
+                int z1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.y + radius));
+                int cx = SurfaceCellMap.CellOf(c.x);
+                int cz = SurfaceCellMap.CellOf(c.y);
+                float r2 = radius * radius;
+                for (int z = z0; z <= z1; z++)
                 {
-                    s.ElectrifiedRemaining -= deltaTime;
-                    // The current runs out: plain water again.
-                    if (s.ElectrifiedRemaining <= 0f) Retype(slot, SurfaceType.Water, s.Owner, s.Potency, -1f);
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        if ((SurfaceCellMap.CellCenter(x, z) - c).sqrMagnitude > r2 && (x != cx || z != cz)) continue;
+                        SurfaceCellMap.Chunk chunk = map.Find(x, z);
+                        if (chunk == null) continue;
+                        int local = SurfaceCellMap.Local(x, z);
+                        var under = (SurfaceType)chunk.Type[local];
+                        if (under == SurfaceType.None) continue;
+                        SurfaceChange change = SurfaceRules.Resolve(under, element);
+                        if (change == SurfaceChange.None) continue;
+                        ApplyChange(chunk, local, x, z, under, change, ref op);
+                    }
                 }
             }
 
-            TickHero(deltaTime);
+            Finish(ref op);
+            if (!fromSpread) clouds.Touch(element, c, radius, owner, potency);
+            return op.Consumed;
         }
 
-        /// <summary>Removes every surface and pending chain step.</summary>
-        public void Clear()
+        private void ApplyChange(SurfaceCellMap.Chunk chunk, int local, int x, int z, SurfaceType under,
+            SurfaceChange change, ref Operation op)
         {
-            for (int slot = 0; slot < surfaces.Length; slot++)
-            {
-                if (surfaces[slot].Active) Remove(slot);
-            }
-            queue.Clear();
-        }
-
-        /// <summary>Removes one side's surfaces (a wave jump or a revive clears the enemy hazards).</summary>
-        public void ClearOwner(ElementOwner owner)
-        {
-            for (int slot = 0; slot < surfaces.Length; slot++)
-            {
-                if (surfaces[slot].Active && surfaces[slot].Owner == owner) Remove(slot);
-            }
-        }
-
-        public void Dispose()
-        {
-            if (disposed) return;
-            Clear();
-            disposed = true;
-        }
-
-        // ── Transformations ───────────────────────────────────────────────────────────────────
-
-        /// <returns>True when a touched surface boiled or melted (a new surface of that element is not placed).</returns>
-        private bool TouchInternal(Element element, Vector2 center, float radius, ElementOwner owner, float potency,
-            float trigger, int depth, int excludeSlot)
-        {
-            if (element == Element.None || radius <= 0f || depth > rc.maxChainDepth) return false;
-            bool consumed = false;
-
-            if (ActiveCount > 0)
-            {
-                ulong mask = grid.MaskInArea(center, radius);
-                while (mask != 0)
-                {
-                    int slot = SurfaceGrid.LowestBit(mask);
-                    mask &= mask - 1;
-                    if (slot == excludeSlot) continue;
-                    ref Surface s = ref surfaces[slot];
-                    if (!s.Active || !SurfaceRules.Touches(center, radius, s.Center, s.Radius)) continue;
-
-                    SurfaceChange change = SurfaceRules.Resolve(s.Type, element);
-                    if (change == SurfaceChange.None) continue;
-                    if (SurfaceRules.ConsumesNewSurface(change)) consumed = true;
-                    ApplyChange(slot, change, owner, potency, trigger, depth);
-                }
-            }
-
-            clouds.Touch(element, center, radius, owner, potency);
-            return consumed;
-        }
-
-        private void ApplyChange(int slot, SurfaceChange change, ElementOwner owner, float potency, float trigger, int depth)
-        {
-            ref Surface s = ref surfaces[slot];
+            ref SurfaceSpills.Record cell = ref spills.Get(chunk.Spill[local]);
+            ElementOwner owner = SurfaceRules.Combine(cell.Owner, op.Owner);
             switch (change)
             {
                 case SurfaceChange.Steam:
-                    ToSteam(slot, owner, potency);
+                    Evaporate(chunk, local, x, z, under, owner, Mathf.Max(cell.Potency, op.Potency), ref op);
                     break;
                 case SurfaceChange.Thaw:
-                    Retype(slot, SurfaceType.Water, SurfaceRules.Combine(s.Owner, owner), Mathf.Max(s.Potency, potency), -1f);
-                    Record(ReactionId.Thaw, slot);
+                    Thaw(chunk, local, x, z, op.Owner, op.Potency, ref op);
                     break;
                 case SurfaceChange.Freeze:
-                    Retype(slot, SurfaceType.Ice, SurfaceRules.Combine(s.Owner, owner), Mathf.Max(s.Potency, potency), -1f);
-                    Record(ReactionId.Ice, slot);
+                    Seed(SpreadKind.Freeze, x, z, owner, Mathf.Max(cell.Potency, op.Potency), op.Trigger, ref op);
                     break;
                 case SurfaceChange.Electrify:
-                    Electrify(slot, owner, potency, depth);
+                    Seed(SpreadKind.Electrify, x, z, owner, Mathf.Max(cell.Potency, op.Potency), op.Trigger, ref op);
                     break;
                 case SurfaceChange.Explode:
-                    if (!queue.Contains(ReactionStepKind.Explode, slot, s.Key))
-                    {
-                        Enqueue(ReactionStepKind.Explode, slot, depth == 0 ? 0f : rc.explosionChainDelay, depth, owner,
-                            potency, trigger);
-                    }
+                    Seed(SpreadKind.Explode, x, z, owner, Mathf.Max(cell.Potency, op.Potency), op.Trigger, ref op);
                     break;
                 case SurfaceChange.Wildfire:
-                    Ignite(slot, owner, potency, depth);
+                    Seed(SpreadKind.Ignite, x, z, owner, Mathf.Max(cell.BasePotency, op.Potency), op.Trigger, ref op);
                     break;
             }
         }
 
-        /// <summary>Fire and water: the surface is gone, a steam cloud of the same size takes its place.</summary>
-        private void ToSteam(int slot, ElementOwner owner, float potency)
+        // ── Local changes: steam and melting ──────────────────────────────────────────────────
+
+        private void Evaporate(SurfaceCellMap.Chunk chunk, int local, int x, int z, SurfaceType under, ElementOwner owner,
+            float potency, ref Operation op)
         {
-            ref Surface s = ref surfaces[slot];
-            CloudType cloud = s.Type == SurfaceType.ElectrifiedWater ? CloudType.ElectrifiedSteam : CloudType.Steam;
-            Vector2 center = s.Center;
-            float radius = s.Radius;
-            ElementOwner result = SurfaceRules.Combine(s.Owner, owner);
-            float strength = Mathf.Max(s.Potency, potency);
-            Remove(slot);
-            clouds.Create(cloud, center, radius, rc.steamDuration, result, strength);
-            host?.RecordReaction(ReactionId.Steam, new Vector3(center.x, 0f, center.y), radius);
+            if (op.SteamCells == 0)
+            {
+                op.SteamOwner = owner;
+                op.SteamPotency = potency;
+            }
+            else
+            {
+                op.SteamOwner = SurfaceRules.Combine(op.SteamOwner, owner);
+                op.SteamPotency = Mathf.Max(op.SteamPotency, potency);
+            }
+            if (under == SurfaceType.ElectrifiedWater) op.SteamElectrified = true;
+            op.SteamCells++;
+            op.SteamSumX += SurfaceCellMap.CellCenter(x);
+            op.SteamSumZ += SurfaceCellMap.CellCenter(z);
+            op.Consumed = true;
+            RemoveCell(chunk, local, x, z);
         }
 
-        private void Electrify(int slot, ElementOwner owner, float potency, int depth)
+        private void Thaw(SurfaceCellMap.Chunk chunk, int local, int x, int z, ElementOwner owner, float potency, ref Operation op)
         {
-            ref Surface s = ref surfaces[slot];
-            ElementOwner result = SurfaceRules.Combine(s.Owner, owner);
-            float strength = Mathf.Max(s.Potency, potency);
-            if (s.Type == SurfaceType.ElectrifiedWater)
+            ref SurfaceSpills.Record ice = ref spills.Get(chunk.Spill[local]);
+            if (op.ThawSpill == 0 || !spills.IsActive(op.ThawSpill))
             {
-                // Already under current: the current lasts longer, no new reaction.
-                s.ElectrifiedRemaining = Mathf.Max(s.ElectrifiedRemaining, rc.electrifyDuration);
-                s.Owner = result;
-                s.Potency = strength;
-                s.BasePotency = strength;
-                return;
+                op.ThawSpill = spills.Allocate(SurfaceRules.Combine(ice.Owner, owner), Mathf.Max(ice.Potency, potency));
+            }
+            if (op.ThawSpill == 0) return;
+            Retype(chunk, local, x, z, SurfaceType.Water, op.ThawSpill, -1f);
+            op.ThawCells++;
+            op.ThawSumX += SurfaceCellMap.CellCenter(x);
+            op.ThawSumZ += SurfaceCellMap.CellCenter(z);
+            op.Consumed = true;
+        }
+
+        /// <summary>Steam clouds over boiled cells and the labels of what changed on the spot.</summary>
+        private void Finish(ref Operation op)
+        {
+            if (op.SteamCells > 0)
+            {
+                float area = op.SteamCells * SurfaceCellMap.CellSize * SurfaceCellMap.CellSize;
+                float radius = Mathf.Max(0.6f, Mathf.Sqrt(area / Mathf.PI) + 0.25f);
+                var center = new Vector2(op.SteamSumX / op.SteamCells, op.SteamSumZ / op.SteamCells);
+                clouds.Create(op.SteamElectrified ? CloudType.ElectrifiedSteam : CloudType.Steam, center, radius,
+                    rc.steamDuration, op.SteamOwner, op.SteamPotency);
+                host?.RecordReaction(ReactionId.Steam, new Vector3(center.x, 0f, center.y), radius);
+                op.SteamCells = 0;
+            }
+            if (op.ThawCells > 0)
+            {
+                float area = op.ThawCells * SurfaceCellMap.CellSize * SurfaceCellMap.CellSize;
+                host?.RecordReaction(ReactionId.Thaw, new Vector3(op.ThawSumX / op.ThawCells, 0f, op.ThawSumZ / op.ThawCells),
+                    Mathf.Max(0.5f, Mathf.Sqrt(area / Mathf.PI)));
+                op.ThawCells = 0;
+            }
+            if (op.ThawSpill != 0)
+            {
+                spills.ReleaseIfUnused(op.ThawSpill);
+                op.ThawSpill = 0;
+            }
+        }
+
+        // ── Spreading reactions ───────────────────────────────────────────────────────────────
+
+        private float StepTime(SpreadKind kind)
+        {
+            float speed = kind switch
+            {
+                SpreadKind.Explode => rc.explosionSpreadSpeed,
+                SpreadKind.Ignite => rc.wildfireSpreadSpeed,
+                SpreadKind.Electrify => rc.electrifySpreadSpeed,
+                _ => rc.freezeSpreadSpeed
+            };
+            return SurfaceCellMap.CellSize / Mathf.Max(0.5f, speed);
+        }
+
+        /// <summary>Starts (or joins) the front of this operation and puts a cell on it, due now.</summary>
+        private void Seed(SpreadKind kind, int x, int z, ElementOwner owner, float potency, float trigger, ref Operation op)
+        {
+            int wave = op.GetWave(kind);
+            if (!spread.IsActive(wave))
+            {
+                wave = BeginWave(kind, owner, potency, trigger);
+                op.SetWave(kind, wave);
+                if (wave < 0)
+                {
+                    // Every front slot is busy: the cell changes at once.
+                    ConvertNow(kind, x, z, owner, potency, trigger);
+                    return;
+                }
+            }
+            else
+            {
+                ref SurfaceSpread.Wave w = ref spread.Get(wave);
+                w.Owner = SurfaceRules.Combine(w.Owner, owner);
+                w.Potency = Mathf.Max(w.Potency, potency);
+                w.BasePotency = Mathf.Max(w.BasePotency, potency);
+                w.Trigger = Mathf.Max(w.Trigger, trigger);
+            }
+            PushCell(wave, x, z, now);
+        }
+
+        private int BeginWave(SpreadKind kind, ElementOwner owner, float potency, float trigger)
+        {
+            int wave = spread.Begin(kind, owner, potency, trigger, StepTime(kind));
+            if (wave >= 0) spread.Get(wave).NextBurst = now;
+            return wave;
+        }
+
+        private void PushCell(int wave, int x, int z, float due)
+        {
+            SurfaceCellMap.Chunk chunk = map.Find(x, z);
+            if (chunk == null) return;
+            int local = SurfaceCellMap.Local(x, z);
+            ref SurfaceSpread.Wave w = ref spread.Get(wave);
+            if (chunk.Stamp[local] == w.Id) return;
+            chunk.Stamp[local] = w.Id;
+            if (spread.Push(wave, SurfaceSpread.Pack(x, z), due)) return;
+            // The queue is full (a guard, not a game rule): the cell changes on the spot and the front stops here.
+            ConvertNow(w.Kind, x, z, w.Owner, w.Kind == SpreadKind.Explode ? w.BasePotency : w.Potency, w.Trigger);
+        }
+
+        /// <summary>No free front: convert one cell on the spot (rare; keeps the rules without the motion).</summary>
+        private void ConvertNow(SpreadKind kind, int x, int z, ElementOwner owner, float potency, float trigger)
+        {
+            SurfaceCellMap.Chunk chunk = map.Find(x, z);
+            if (chunk == null) return;
+            int local = SurfaceCellMap.Local(x, z);
+            ushort spill = spills.Allocate(owner, kind == SpreadKind.Ignite ? potency * rc.wildfirePotencyMultiplier : potency);
+            if (spill == 0) return;
+            switch (kind)
+            {
+                case SpreadKind.Explode:
+                    if (chunk.Type[local] == (byte)SurfaceType.Poison)
+                        Retype(chunk, local, x, z, SurfaceType.Fire, spill, now + rc.explosionFireDuration);
+                    break;
+                case SpreadKind.Ignite:
+                    if (chunk.Type[local] == (byte)SurfaceType.Tar)
+                    {
+                        spills.Get(spill).BasePotency = potency;
+                        Retype(chunk, local, x, z, SurfaceType.Fire, spill,
+                            now + Mathf.Max(rc.wildfireMinDuration, (chunk.Expire[local] - now) * rc.wildfireDurationMultiplier));
+                    }
+                    break;
+                case SpreadKind.Electrify:
+                    if (IsWater(chunk.Type[local])) Electrify(chunk, local, x, z, spill);
+                    break;
+                default:
+                    if (IsWater(chunk.Type[local])) Retype(chunk, local, x, z, SurfaceType.Ice, spill, -1f);
+                    break;
+            }
+            spills.ReleaseIfUnused(spill);
+        }
+
+        private static bool IsWater(byte type) =>
+            type == (byte)SurfaceType.Water || type == (byte)SurfaceType.ElectrifiedWater;
+
+        private void ProcessSpread()
+        {
+            // A frame converts at most spreadStepsPerFrame cells; the rest stay due and go first next frame.
+            int budget = rc.spreadStepsPerFrame;
+            while (budget-- > 0 && spread.TryPeek(out SurfaceSpread.Step next) && next.Due <= now)
+            {
+                SurfaceSpread.Step step = spread.Pop();
+                SurfaceSpread.Unpack(step.Cell, out int x, out int z);
+                StepsProcessed++;
+                ConvertStep(step.Wave, x, z, step.Due);
             }
 
-            Retype(slot, SurfaceType.ElectrifiedWater, result, strength, -1f);
-            surfaces[slot].ElectrifiedRemaining = rc.electrifyDuration;
-            Record(ReactionId.Electrify, slot);
-            if (depth < rc.electrifySteps)
+            for (int i = 0; i < spread.Capacity; i++)
             {
-                EnqueueTouching(slot, SurfaceType.Water, ReactionStepKind.Electrify, rc.electrifyStepDelay, depth + 1,
-                    result, strength, 0f);
+                if (!spread.IsActive(i)) continue;
+                ref SurfaceSpread.Wave w = ref spread.Get(i);
+                if (w.FrameBlasts > 0) DealBlast(ref w);
+                if (w.Pending > 0 && (now >= w.NextBurst || w.Steps == 0)) Burst(ref w);
+                if (w.Steps == 0)
+                {
+                    // The front lets go of its record; the cells it converted keep it alive.
+                    if (w.Spill != 0) spills.Release(w.Spill);
+                    spread.End(i);
+                }
             }
         }
 
-        /// <summary>
-        /// Wildfire: the tar burns longer and hotter than plain fire and sets touching tar alight. The chain carries
-        /// the potency before the boost: every tar in it burns at ×<see cref="ReactionConfig.wildfirePotencyMultiplier"/>,
-        /// not ×1.5 per step.
-        /// </summary>
-        private void Ignite(int slot, ElementOwner owner, float potency, int depth)
+        private void ConvertStep(int wave, int x, int z, float due)
         {
-            ref Surface s = ref surfaces[slot];
-            ElementOwner result = SurfaceRules.Combine(s.Owner, owner);
-            float basePotency = Mathf.Max(s.Potency, potency);
-            float remaining = Mathf.Max(rc.wildfireMinDuration, s.Remaining * rc.wildfireDurationMultiplier);
-            Retype(slot, SurfaceType.Fire, result, basePotency * rc.wildfirePotencyMultiplier, remaining);
-            surfaces[slot].BasePotency = basePotency;
-            Record(ReactionId.Wildfire, slot);
-            EnqueueTouching(slot, SurfaceType.Tar, ReactionStepKind.Ignite, rc.wildfireChainDelay, depth + 1, result,
-                basePotency, 0f);
+            SurfaceCellMap.Chunk chunk = map.Find(x, z);
+            if (chunk == null) return;
+            int local = SurfaceCellMap.Local(x, z);
+            ref SurfaceSpread.Wave w = ref spread.Get(wave);
+            byte type = chunk.Type[local];
+            switch (w.Kind)
+            {
+                case SpreadKind.Explode:
+                {
+                    if (type != (byte)SurfaceType.Poison) return;
+                    if (!EnsureWaveSpill(ref w, w.Potency)) return;
+                    if (w.Damage == 0)
+                    {
+                        w.Damage = Mathf.Max(1, Mathf.RoundToInt(w.Potency * rc.explosionPotencyMultiplier +
+                                                                 w.Trigger * rc.explosionTriggerMultiplier));
+                    }
+                    // The poison burns on as fire, so nothing can set it off again.
+                    Retype(chunk, local, x, z, SurfaceType.Fire, w.Spill, now + rc.explosionFireDuration);
+                    chunk.Blast[local] = w.Id;
+                    float wx = SurfaceCellMap.CellCenter(x);
+                    float wz = SurfaceCellMap.CellCenter(z);
+                    w.FrameBlasts++;
+                    w.FrameMinX = Mathf.Min(w.FrameMinX, wx);
+                    w.FrameMaxX = Mathf.Max(w.FrameMaxX, wx);
+                    w.FrameMinZ = Mathf.Min(w.FrameMinZ, wz);
+                    w.FrameMaxZ = Mathf.Max(w.FrameMaxZ, wz);
+                    Converted(ref w, ReactionId.Explosion, x, z);
+                    if (w.Converted == 1) ExplosionsTotal++;
+                    SpreadToNeighbours(wave, x, z, due);
+                    return;
+                }
+                case SpreadKind.Ignite:
+                {
+                    if (type != (byte)SurfaceType.Tar) return;
+                    if (!EnsureWaveSpill(ref w, w.BasePotency * rc.wildfirePotencyMultiplier)) return;
+                    spills.Get(w.Spill).BasePotency = w.BasePotency;
+                    float remaining = Mathf.Max(rc.wildfireMinDuration, (chunk.Expire[local] - now) * rc.wildfireDurationMultiplier);
+                    Retype(chunk, local, x, z, SurfaceType.Fire, w.Spill, now + remaining);
+                    Converted(ref w, ReactionId.Wildfire, x, z);
+                    SpreadToNeighbours(wave, x, z, due);
+                    return;
+                }
+                case SpreadKind.Electrify:
+                {
+                    if (!IsWater(type)) return;
+                    if (type == (byte)SurfaceType.Water)
+                    {
+                        if (!EnsureWaveSpill(ref w, w.Potency)) return;
+                        Electrify(chunk, local, x, z, w.Spill);
+                        Converted(ref w, ReactionId.Electrify, x, z);
+                    }
+                    else
+                    {
+                        // Already under current: it lasts longer, no new reaction. The front runs on only where the
+                        // current was running low. Otherwise every lightning hit on a live sheet walked the whole
+                        // sheet, and the fronts kept re-queuing each other's cells: 20–45 ms per frame and a 2 GB heap
+                        // on phones (21.18 device gate).
+                        float left = chunk.TimerEnd[local] - now;
+                        float end = now + rc.electrifyDuration;
+                        if (end > chunk.TimerEnd[local])
+                        {
+                            chunk.TimerEnd[local] = end;
+                            if (end < chunk.NextEvent) chunk.NextEvent = end;
+                        }
+                        if (left >= rc.electrifyDuration * rc.electrifyRenewBelow) return;
+                    }
+                    SpreadToNeighbours(wave, x, z, due);
+                    return;
+                }
+                default:
+                {
+                    if (!IsWater(type)) return;
+                    if (!EnsureWaveSpill(ref w, w.Potency)) return;
+                    Retype(chunk, local, x, z, SurfaceType.Ice, w.Spill, -1f);
+                    Converted(ref w, ReactionId.Ice, x, z);
+                    SpreadToNeighbours(wave, x, z, due);
+                    return;
+                }
+            }
         }
 
-        private bool ExecuteExplosion(in ReactionStep step)
+        private bool EnsureWaveSpill(ref SurfaceSpread.Wave w, float potency)
         {
-            ref Surface s = ref surfaces[step.Slot];
-            if (!s.Active || s.Key != step.Generation || s.Type != SurfaceType.Poison) return true;
-            if (!TryConsumeExplosionBudget()) return false;
-            using var sample = ExplosionMarker.Auto();
-
-            ElementOwner owner = SurfaceRules.Combine(s.Owner, step.Owner);
-            float potency = Mathf.Max(s.Potency, step.Potency);
-            Vector2 c = s.Center;
-            float radius = s.Radius + rc.explosionExtraRadius;
-            int damage = Mathf.Max(1, Mathf.RoundToInt(potency * rc.explosionPotencyMultiplier +
-                                                        step.Trigger * rc.explosionTriggerMultiplier));
-
-            // The puddle burns on as fire, so the chain below cannot set it off again.
-            Retype(step.Slot, SurfaceType.Fire, owner, potency, rc.explosionFireDuration);
-            ExplosionsTotal++;
-
-            Vector3 center = new Vector3(c.x, 0f, c.y);
-            DealExplosion(center, radius, damage, owner);
-            host?.RecordReaction(ReactionId.Explosion, center, radius);
-
-            // Fire reaches what the blast touches: poison explodes next, tar catches fire, water boils, ice melts.
-            TouchInternal(Element.Fire, c, radius, owner, potency, 0f, step.Depth + 1, step.Slot);
+            if (w.Spill != 0 && spills.IsActive(w.Spill)) return true;
+            w.Spill = spills.Allocate(w.Owner, potency);
+            if (w.Spill == 0) return false;
+            // The front holds its record until it ends, so cells drying meanwhile cannot free it.
+            spills.AddRef(w.Spill);
             return true;
         }
 
-        private void DealExplosion(Vector3 center, float radius, int damage, ElementOwner owner)
+        private void Electrify(SurfaceCellMap.Chunk chunk, int local, int x, int z, ushort spill)
         {
-            if (owner == ElementOwner.Enemy)
+            Retype(chunk, local, x, z, SurfaceType.ElectrifiedWater, spill, -1f);
+            float end = now + rc.electrifyDuration;
+            chunk.TimerEnd[local] = end;
+            if (end < chunk.NextEvent) chunk.NextEvent = end;
+        }
+
+        /// <summary>The front moves on to the neighbouring cells it can change; fire also reaches what it touches.</summary>
+        private void SpreadToNeighbours(int wave, int x, int z, float due)
+        {
+            ref SurfaceSpread.Wave w = ref spread.Get(wave);
+            SpreadKind kind = w.Kind;
+            for (int n = 0; n < 8; n++)
+            {
+                int nx = x + NeighbourDx[n];
+                int nz = z + NeighbourDz[n];
+                SurfaceCellMap.Chunk chunk = map.Find(nx, nz);
+                if (chunk == null) continue;
+                int local = SurfaceCellMap.Local(nx, nz);
+                byte t = chunk.Type[local];
+                if (t == 0) continue;
+                float next = due + w.StepTime * NeighbourCost[n];
+                switch (kind)
+                {
+                    case SpreadKind.Explode:
+                        if (t == (byte)SurfaceType.Poison) PushCell(wave, nx, nz, next);
+                        else if (t == (byte)SurfaceType.Tar) PushChild(wave, SpreadKind.Ignite, nx, nz, next);
+                        else if (IsWater(t)) BoilFromFront(wave, chunk, local, nx, nz);
+                        else if (t == (byte)SurfaceType.Ice) Retype(chunk, local, nx, nz, SurfaceType.Water, chunk.Spill[local], -1f);
+                        break;
+                    case SpreadKind.Ignite:
+                        if (t == (byte)SurfaceType.Tar) PushCell(wave, nx, nz, next);
+                        else if (t == (byte)SurfaceType.Poison) PushChild(wave, SpreadKind.Explode, nx, nz, next);
+                        break;
+                    default:
+                        if (IsWater(t)) PushCell(wave, nx, nz, next);
+                        break;
+                }
+                // The wave record may have moved: re-read after a child front started.
+                w = ref spread.Get(wave);
+            }
+        }
+
+        /// <summary>An explosion reaching tar lights it; Wildfire reaching poison sets it off (one child front each).</summary>
+        private void PushChild(int wave, SpreadKind kind, int x, int z, float due)
+        {
+            ref SurfaceSpread.Wave w = ref spread.Get(wave);
+            int child = kind == SpreadKind.Ignite ? w.ChildIgnite : w.ChildExplode;
+            if (!spread.IsActive(child) || spread.Get(child).Kind != kind)
+            {
+                float potency = kind == SpreadKind.Explode ? w.BasePotency : w.Potency;
+                child = BeginWave(kind, w.Owner, potency, 0f);
+                w = ref spread.Get(wave);
+                if (kind == SpreadKind.Ignite) w.ChildIgnite = child;
+                else w.ChildExplode = child;
+                if (child < 0)
+                {
+                    ConvertNow(kind, x, z, w.Owner, potency, 0f);
+                    return;
+                }
+            }
+            PushCell(child, x, z, due);
+        }
+
+        private void BoilFromFront(int wave, SurfaceCellMap.Chunk chunk, int local, int x, int z)
+        {
+            ref SurfaceSpread.Wave w = ref spread.Get(wave);
+            var op = Operation.Start(w.Owner, w.Potency, 0f);
+            ref SurfaceSpills.Record cell = ref spills.Get(chunk.Spill[local]);
+            Evaporate(chunk, local, x, z, (SurfaceType)chunk.Type[local], SurfaceRules.Combine(cell.Owner, w.Owner),
+                Mathf.Max(cell.Potency, w.Potency), ref op);
+            Finish(ref op);
+        }
+
+        private void Converted(ref SurfaceSpread.Wave w, ReactionId reaction, int x, int z)
+        {
+            w.Converted++;
+            float wx = SurfaceCellMap.CellCenter(x);
+            float wz = SurfaceCellMap.CellCenter(z);
+            if (!w.Recorded)
+            {
+                // The reaction counts once per front: label, sound, achievements, the first burst of visuals.
+                w.Recorded = true;
+                float radius = reaction == ReactionId.Explosion ? Mathf.Max(1.2f, rc.explosionExtraRadius + 0.5f) : 1f;
+                if (reaction == ReactionId.Explosion) ConsumeExplosionBurst();
+                host?.RecordReaction(reaction, new Vector3(wx, 0f, wz), radius);
+                w.NextBurst = now + rc.spreadBurstInterval;
+                return;
+            }
+            w.Pending++;
+            w.SumX += wx;
+            w.SumZ += wz;
+            w.MinX = Mathf.Min(w.MinX, wx);
+            w.MaxX = Mathf.Max(w.MaxX, wx);
+            w.MinZ = Mathf.Min(w.MinZ, wz);
+            w.MaxZ = Mathf.Max(w.MaxZ, wz);
+        }
+
+        /// <summary>Visuals of the cells a front reached since the last burst (no new reaction is counted).</summary>
+        private void Burst(ref SurfaceSpread.Wave w)
+        {
+            ReactionId reaction = w.Kind switch
+            {
+                SpreadKind.Explode => ReactionId.Explosion,
+                SpreadKind.Ignite => ReactionId.Wildfire,
+                SpreadKind.Electrify => ReactionId.Electrify,
+                _ => ReactionId.Ice
+            };
+            if (reaction == ReactionId.Explosion && !ConsumeExplosionBurst() && w.Steps > 0) return;
+            var center = new Vector3(w.SumX / w.Pending, 0f, w.SumZ / w.Pending);
+            float radius = Mathf.Max(SurfaceCellMap.CellSize,
+                0.5f * Mathf.Max(w.MaxX - w.MinX, w.MaxZ - w.MinZ) + SurfaceCellMap.CellSize);
+            host?.PublishSurfaceBurst(reaction, center, radius);
+            w.Pending = 0;
+            w.SumX = w.SumZ = 0f;
+            w.MinX = w.MinZ = float.MaxValue;
+            w.MaxX = w.MaxZ = float.MinValue;
+            w.NextBurst = now + rc.spreadBurstInterval;
+        }
+
+        private bool ConsumeExplosionBurst()
+        {
+            int capacity = explosionTimes.Length;
+            if (explosionCount >= capacity && now - explosionTimes[explosionHead] < 1f) return false;
+            explosionTimes[explosionHead] = now;
+            explosionHead = (explosionHead + 1) % capacity;
+            if (explosionCount < capacity) explosionCount++;
+            return true;
+        }
+
+        /// <summary>Everyone next to a cell that exploded this frame takes the explosion once per front.</summary>
+        private void DealBlast(ref SurfaceSpread.Wave w)
+        {
+            using var sample = ExplosionMarker.Auto();
+            float extra = rc.explosionExtraRadius;
+            var center = new Vector3((w.FrameMinX + w.FrameMaxX) * 0.5f, 0f, (w.FrameMinZ + w.FrameMaxZ) * 0.5f);
+            float half = 0.5f * Mathf.Sqrt((w.FrameMaxX - w.FrameMinX) * (w.FrameMaxX - w.FrameMinX) +
+                                           (w.FrameMaxZ - w.FrameMinZ) * (w.FrameMaxZ - w.FrameMinZ));
+            float radius = half + extra + SurfaceCellMap.CellSize;
+            w.FrameBlasts = 0;
+            w.FrameMinX = w.FrameMinZ = float.MaxValue;
+            w.FrameMaxX = w.FrameMaxZ = float.MinValue;
+
+            if (w.Owner == ElementOwner.Enemy)
             {
                 HeroHealth hero = host != null ? host.Hero : null;
                 if (hero == null || hero.IsDead) return;
-                Vector3 delta = hero.transform.position - center;
-                delta.y = 0f;
-                if (delta.sqrMagnitude <= radius * radius) hero.TakeDamage(damage, ReactionIds.DamageSourceId(ReactionId.Explosion));
+                EntityId heroKey = hero.GetEntityId();
+                if (lastWaveHit.TryGetValue(heroKey, out int hit) && hit == w.Id) return;
+                if (!BlastNear(hero.transform.position, w.Id, extra)) return;
+                lastWaveHit[heroKey] = w.Id;
+                hero.TakeDamage(w.Damage, ReactionIds.DamageSourceId(ReactionId.Explosion));
                 return;
             }
 
@@ -599,250 +960,496 @@ namespace ProjectB.Elements
                 if (col == null) continue;
                 if (!col.TryGetComponent(out EnemyBase enemy)) enemy = col.GetComponentInParent<EnemyBase>();
                 if (enemy == null || enemy.IsDead) continue;
-                total += enemy.TakeDamageFrom(damage, false, center, isAoE: true, knockbackScale: rc.explosionKnockback,
-                    element: Element.Fire, elementSource: ElementSource.Reaction);
+                EntityId id = enemy.GetEntityId();
+                if (lastWaveHit.TryGetValue(id, out int last) && last == w.Id) continue;
+                Vector3 position = enemy.transform.position;
+                if (!BlastNear(position, w.Id, extra)) continue;
+                lastWaveHit[id] = w.Id;
+                total += enemy.TakeDamageFrom(w.Damage, false, center, isAoE: true, knockbackScale: rc.explosionKnockback, element: Element.Fire,
+                    elementSource: ElementSource.Reaction);
             }
+            w.DamageDealt += total;
             host?.RecordReactionDamage(ReactionId.Explosion, total);
         }
 
-        /// <summary>A new poison or tar surface landed in fire.</summary>
-        private void ReactWithFireUnder(int slot)
+        private bool BlastNear(Vector3 position, int waveId, float extra)
         {
-            ref Surface s = ref surfaces[slot];
-            if (!s.Active) return;
-            ulong mask = grid.MaskInArea(s.Center, s.Radius);
-            while (mask != 0)
+            Vector2 p = ToXZ(position);
+            int reach = Mathf.CeilToInt(extra * SurfaceCellMap.InvCellSize);
+            int px = SurfaceCellMap.CellOf(p.x);
+            int pz = SurfaceCellMap.CellOf(p.y);
+            float limit = (extra + SurfaceCellMap.CellSize * 0.5f) * (extra + SurfaceCellMap.CellSize * 0.5f);
+            for (int z = pz - reach; z <= pz + reach; z++)
             {
-                int other = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                if (other == slot) continue;
-                ref Surface fire = ref surfaces[other];
-                if (!fire.Active || fire.Type != SurfaceType.Fire ||
-                    !SurfaceRules.Touches(s.Center, s.Radius, fire.Center, fire.Radius)) continue;
-
-                ApplyChange(slot, s.Type == SurfaceType.Poison ? SurfaceChange.Explode : SurfaceChange.Wildfire,
-                    fire.Owner, fire.BasePotency, 0f, 0);
-                return;
-            }
-        }
-
-        /// <summary>New water touching water under current is electrified too.</summary>
-        private void PickUpCurrent(int slot)
-        {
-            ref Surface s = ref surfaces[slot];
-            if (!s.Active || s.Type != SurfaceType.Water) return;
-            ulong mask = grid.MaskInArea(s.Center, s.Radius);
-            while (mask != 0)
-            {
-                int other = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                if (other == slot) continue;
-                ref Surface current = ref surfaces[other];
-                if (!current.Active || current.Type != SurfaceType.ElectrifiedWater ||
-                    !SurfaceRules.Touches(s.Center, s.Radius, current.Center, current.Radius)) continue;
-
-                // The new puddle joins at the end of the chain: it does not pass the current further.
-                Electrify(slot, current.Owner, current.Potency, rc.electrifySteps);
-                return;
-            }
-        }
-
-        // ── Queue ─────────────────────────────────────────────────────────────────────────────
-
-        private void ProcessQueue()
-        {
-            for (int i = queue.Count - 1; i >= 0; i--)
-            {
-                if (i >= queue.Count) continue;
-                ReactionStep step = queue.Get(i);
-                if (step.Due > now) continue;
-
-                bool done;
-                switch (step.Kind)
+                for (int x = px - reach; x <= px + reach; x++)
                 {
-                    case ReactionStepKind.Explode:
-                        done = ExecuteExplosion(in step);
-                        break;
-                    case ReactionStepKind.Ignite:
-                        done = true;
-                        if (IsCurrent(in step, SurfaceType.Tar)) Ignite(step.Slot, step.Owner, step.Potency, step.Depth);
-                        break;
-                    default:
-                        done = true;
-                        if (IsCurrent(in step, SurfaceType.Water)) Electrify(step.Slot, step.Owner, step.Potency, step.Depth);
-                        break;
-                }
-                if (done) RemoveStep(in step);
-            }
-        }
-
-        private void RemoveStep(in ReactionStep step)
-        {
-            // Executing a step may have appended or moved others: find it again by identity.
-            for (int i = queue.Count - 1; i >= 0; i--)
-            {
-                ReactionStep queued = queue.Get(i);
-                if (queued.Kind == step.Kind && queued.Slot == step.Slot && queued.Generation == step.Generation &&
-                    queued.Depth == step.Depth)
-                {
-                    queue.RemoveAt(i);
-                    return;
+                    SurfaceCellMap.Chunk chunk = map.Find(x, z);
+                    if (chunk == null || chunk.Blast[SurfaceCellMap.Local(x, z)] != waveId) continue;
+                    if ((SurfaceCellMap.CellCenter(x, z) - p).sqrMagnitude <= limit) return true;
                 }
             }
+            return false;
         }
 
-        private bool IsCurrent(in ReactionStep step, SurfaceType expected)
-        {
-            ref Surface s = ref surfaces[step.Slot];
-            return s.Active && s.Key == step.Generation && s.Type == expected;
-        }
+        // ── Queries ───────────────────────────────────────────────────────────────────────────
 
-        private void Enqueue(ReactionStepKind kind, int slot, float delay, int depth, ElementOwner owner, float potency,
-            float trigger)
+        /// <summary>The surface at the point (one per cell), written at <paramref name="start"/>; returns 0 or 1.</summary>
+        public int Query(Vector3 point, EnvironmentContact[] buffer, int start)
         {
-            queue.TryEnqueue(new ReactionStep
+            if (map.OccupiedCells == 0 || buffer == null || start >= buffer.Length) return 0;
+            int x = SurfaceCellMap.CellOf(point.x);
+            int z = SurfaceCellMap.CellOf(point.z);
+            SurfaceCellMap.Chunk chunk = map.Find(x, z);
+            if (chunk == null) return 0;
+            int local = SurfaceCellMap.Local(x, z);
+            byte type = chunk.Type[local];
+            if (type == 0) return 0;
+            ref SurfaceSpills.Record s = ref spills.Get(chunk.Spill[local]);
+            buffer[start] = new EnvironmentContact
             {
-                Kind = kind,
-                Slot = slot,
-                Generation = surfaces[slot].Key,
-                Due = now + Mathf.Max(0f, delay),
-                Depth = depth,
-                Owner = owner,
-                Potency = potency,
-                Trigger = trigger
-            });
+                Surface = (SurfaceType)type,
+                Cloud = CloudType.None,
+                Owner = s.Owner,
+                Potency = s.Potency,
+                Key = s.Key | type
+            };
+            return 1;
         }
 
-        /// <summary>Queues a chain step for every surface of <paramref name="type"/> touching the one in <paramref name="slot"/>.</summary>
-        private void EnqueueTouching(int slot, SurfaceType type, ReactionStepKind kind, float delay, int depth,
-            ElementOwner owner, float potency, float trigger)
+        /// <summary>Element of the surface under the point.</summary>
+        public bool TryGetElementAt(Vector3 point, out Element element, out ElementOwner owner)
         {
-            if (depth > rc.maxChainDepth) return;
-            ref Surface s = ref surfaces[slot];
-            ulong mask = grid.MaskInArea(s.Center, s.Radius);
-            while (mask != 0)
-            {
-                int other = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                if (other == slot) continue;
-                ref Surface t = ref surfaces[other];
-                if (!t.Active || t.Type != type || !SurfaceRules.Touches(s.Center, s.Radius, t.Center, t.Radius)) continue;
-                if (queue.Contains(kind, other, t.Key)) continue;
-                Enqueue(kind, other, delay, depth, owner, potency, trigger);
-            }
+            bool found = TryGetNewestAt(point, out SurfaceType type, out owner);
+            element = found ? SurfaceRules.ElementOf(type) : Element.None;
+            return found;
         }
 
-        private bool TryConsumeExplosionBudget()
+        /// <summary>The surface under the point (projectile imbue, totems, 21.7d).</summary>
+        public bool TryGetNewestAt(Vector3 point, out SurfaceType type, out ElementOwner owner)
         {
-            int capacity = explosionTimes.Length;
-            if (explosionCount >= capacity && now - explosionTimes[explosionHead] < 1f) return false;
-            explosionTimes[explosionHead] = now;
-            explosionHead = (explosionHead + 1) % capacity;
-            if (explosionCount < capacity) explosionCount++;
+            type = SurfaceType.None;
+            owner = ElementOwner.Hero;
+            if (map.OccupiedCells == 0) return false;
+            int x = SurfaceCellMap.CellOf(point.x);
+            int z = SurfaceCellMap.CellOf(point.z);
+            SurfaceCellMap.Chunk chunk = map.Find(x, z);
+            if (chunk == null) return false;
+            int local = SurfaceCellMap.Local(x, z);
+            if (chunk.Type[local] == 0) return false;
+            type = (SurfaceType)chunk.Type[local];
+            owner = spills.Get(chunk.Spill[local]).Owner;
             return true;
         }
 
-        // ── Slots, merging, eviction ──────────────────────────────────────────────────────────
+        /// <summary>True when a surface of this type covers the point (Seismic Hammer topples enemies on ice).</summary>
+        public bool HasSurfaceAt(Vector3 point, SurfaceType type) =>
+            TryGetNewestAt(point, out SurfaceType found, out _) && found == type;
 
-        private int FindMergeTarget(SurfaceType type, ElementOwner owner, Vector2 center, float radius)
+        /// <summary>True when any cell of this kind exists.</summary>
+        public bool HasAny(SurfaceType type) => type != SurfaceType.None && map.CountKind(type) > 0;
+
+        /// <summary>Cells of this kind on the map.</summary>
+        public int CellsOf(SurfaceType type) => type == SurfaceType.None ? 0 : map.CountKind(type);
+
+        /// <summary>Square metres of this kind (optionally of one side).</summary>
+        public float AreaOf(SurfaceType type, ElementOwner? owner = null)
         {
-            if (ActiveCount == 0) return -1;
-            int best = -1;
-            float bestOverlap = rc.mergeOverlap;
-            ulong mask = grid.MaskInArea(center, radius);
-            while (mask != 0)
+            if (owner == null) return CellsOf(type) * SurfaceCellMap.CellSize * SurfaceCellMap.CellSize;
+            int cells = 0;
+            for (int i = 0; i < map.ActiveChunks; i++)
             {
-                int slot = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                ref Surface s = ref surfaces[slot];
-                if (!s.Active || s.Type != type || s.Owner != owner) continue;
-                float overlap = SurfaceRules.OverlapFraction(center, radius, s.Center, s.Radius);
-                if (overlap >= bestOverlap && overlap > 0f)
+                SurfaceCellMap.Chunk chunk = map.GetActive(i);
+                if (chunk.KindCount[(int)type] == 0) continue;
+                for (int local = 0; local < SurfaceCellMap.ChunkCells; local++)
                 {
-                    bestOverlap = overlap;
-                    best = slot;
+                    if (chunk.Type[local] == (byte)type && spills.Get(chunk.Spill[local]).Owner == owner.Value) cells++;
                 }
             }
-            return best;
+            return cells * SurfaceCellMap.CellSize * SurfaceCellMap.CellSize;
         }
 
-        private void Merge(int slot, Vector2 center, float radius, float duration, float potency, float heroSlow,
-            float heroSlowRefresh)
+        /// <summary>
+        /// The surface cell of <paramref name="owner"/> nearest to <paramref name="from"/>, within
+        /// <paramref name="maxDistance"/> (totems step onto a nearby puddle, shields knock enemies into one).
+        /// </summary>
+        public bool TryFindNearest(Vector3 from, float maxDistance, ElementOwner owner, out SurfaceInfo info)
         {
-            ref Surface s = ref surfaces[slot];
-            grid.Remove(slot, s.Center, s.Radius);
-            float overlapArea = SurfaceRules.OverlapArea(s.Center, s.Radius, center, radius);
-            s.Center = SurfaceRules.MergedCenter(s.Center, s.Radius, center, radius);
-            s.Radius = SurfaceRules.MergedRadius(s.Radius, radius, overlapArea, rc.mergeMaxGrowth);
-            s.Remaining = Mathf.Max(s.Remaining, duration);
-            s.Potency = Mathf.Max(s.Potency, potency);
-            s.BasePotency = Mathf.Max(s.BasePotency, potency);
-            if (heroSlow > 0f) s.HeroSlow = s.HeroSlow > 0f ? Mathf.Min(s.HeroSlow, heroSlow) : heroSlow;
-            if (heroSlowRefresh > 0f) s.HeroSlowRefresh = Mathf.Max(s.HeroSlowRefresh, heroSlowRefresh);
-            grid.Add(slot, s.Center, s.Radius);
-            ResizeVisual(slot);
-        }
-
-        /// <summary>A free slot; when all are taken, the oldest hero surface (or the oldest of all) goes out.</summary>
-        private int AllocateSlot()
-        {
-            for (int i = 0; i < surfaces.Length; i++)
+            info = default;
+            if (map.OccupiedCells == 0 || maxDistance < 0f) return false;
+            Vector2 p = ToXZ(from);
+            int px = SurfaceCellMap.CellOf(p.x);
+            int pz = SurfaceCellMap.CellOf(p.y);
+            int rings = Mathf.CeilToInt(maxDistance * SurfaceCellMap.InvCellSize) + 1;
+            float best = (maxDistance + SurfaceCellMap.CellSize) * (maxDistance + SurfaceCellMap.CellSize);
+            int bx = -1, bz = -1;
+            for (int ring = 0; ring <= rings; ring++)
             {
-                if (!surfaces[i].Active) return i;
+                // A cell in a further ring is at least (ring - 1) cells away: stop once that beats the best.
+                float ringNear = Mathf.Max(0, ring - 1) * SurfaceCellMap.CellSize;
+                if (bx >= 0 && ringNear * ringNear > best) break;
+                for (int z = pz - ring; z <= pz + ring; z++)
+                {
+                    bool edgeRow = z == pz - ring || z == pz + ring;
+                    for (int x = px - ring; x <= px + ring; x += edgeRow ? 1 : Mathf.Max(1, 2 * ring))
+                    {
+                        SurfaceCellMap.Chunk chunk = map.Find(x, z);
+                        if (chunk == null) continue;
+                        int local = SurfaceCellMap.Local(x, z);
+                        if (chunk.Type[local] == 0 || spills.Get(chunk.Spill[local]).Owner != owner) continue;
+                        float d = (SurfaceCellMap.CellCenter(x, z) - p).sqrMagnitude;
+                        if (d >= best) continue;
+                        best = d;
+                        bx = x;
+                        bz = z;
+                    }
+                }
             }
+            if (bx < 0) return false;
+            SurfaceCellMap.Chunk found = map.Find(bx, bz);
+            int l = SurfaceCellMap.Local(bx, bz);
+            ref SurfaceSpills.Record s = ref spills.Get(found.Spill[l]);
+            Vector2 c = SurfaceCellMap.CellCenter(bx, bz);
+            info = new SurfaceInfo((SurfaceType)found.Type[l], s.Owner, new Vector3(c.x, 0f, c.y),
+                SurfaceCellMap.CellSize * 0.5f, s.Potency, found.Expire[l] - now, s.Key | found.Type[l]);
+            return true;
+        }
 
-            int oldestHero = -1;
-            int oldest = 0;
-            for (int i = 0; i < surfaces.Length; i++)
+        /// <summary>
+        /// Direction away from the surface cells of <paramref name="owner"/> within <paramref name="radius"/> of the
+        /// point, weighted by how close they are (the bot steps out of enemy ice and fire). False when there are none.
+        /// </summary>
+        public bool TryGetAvoidance(Vector3 point, float radius, ElementOwner owner, out Vector3 away)
+        {
+            away = Vector3.zero;
+            if (map.OccupiedCells == 0 || radius <= 0f) return false;
+            Vector2 p = ToXZ(point);
+            int reach = Mathf.CeilToInt(radius * SurfaceCellMap.InvCellSize);
+            int px = SurfaceCellMap.CellOf(p.x);
+            int pz = SurfaceCellMap.CellOf(p.y);
+            float r2 = radius * radius;
+            Vector2 sum = Vector2.zero;
+            bool any = false;
+            for (int z = pz - reach; z <= pz + reach; z++)
             {
-                ref Surface s = ref surfaces[i];
-                if (s.Age > surfaces[oldest].Age) oldest = i;
-                if (s.Owner == ElementOwner.Hero && (oldestHero < 0 || s.Age > surfaces[oldestHero].Age)) oldestHero = i;
+                for (int x = px - reach; x <= px + reach; x++)
+                {
+                    SurfaceCellMap.Chunk chunk = map.Find(x, z);
+                    if (chunk == null) continue;
+                    int local = SurfaceCellMap.Local(x, z);
+                    if (chunk.Type[local] == 0 || spills.Get(chunk.Spill[local]).Owner != owner) continue;
+                    Vector2 delta = p - SurfaceCellMap.CellCenter(x, z);
+                    float d2 = delta.sqrMagnitude;
+                    if (d2 > r2) continue;
+                    any = true;
+                    float d = Mathf.Sqrt(d2);
+                    sum += (d > 0.001f ? delta / d : Vector2.up) * (1f - d / radius + 0.1f);
+                }
             }
-            int victim = oldestHero >= 0 ? oldestHero : oldest;
-            Remove(victim);
-            return victim;
+            if (!any) return false;
+            if (sum.sqrMagnitude < 1e-6f) sum = Vector2.up;
+            sum.Normalize();
+            away = new Vector3(sum.x, 0f, sum.y);
+            return true;
         }
 
-        private void Retype(int slot, SurfaceType type, ElementOwner owner, float potency, float remaining)
+        /// <summary>
+        /// Elemental Vortex (21.7d): a tornado draws in the surface under it, with its cells within
+        /// <see cref="ReactionConfig.vortexAbsorbRadius"/>. Returns the type, or <see cref="SurfaceType.None"/>.
+        /// </summary>
+        public SurfaceType AbsorbAt(Vector3 point, out ElementOwner owner, out float radius) =>
+            AbsorbAt(point, rc.vortexAbsorbRadius, out owner, out radius);
+
+        public SurfaceType AbsorbAt(Vector3 point, float reach, out ElementOwner owner, out float radius)
         {
-            ref Surface s = ref surfaces[slot];
-            s.Type = type;
-            s.Owner = owner;
-            s.Potency = potency;
-            s.BasePotency = potency;
-            if (remaining >= 0f) s.Remaining = remaining;
-            if (type != SurfaceType.ElectrifiedWater) s.ElectrifiedRemaining = 0f;
-            if (type != SurfaceType.Ice)
+            radius = 0f;
+            if (!TryGetNewestAt(point, out SurfaceType type, out owner)) return SurfaceType.None;
+            Vector2 c = ToXZ(point);
+            int removed = 0;
+            int x0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.x - reach));
+            int x1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.x + reach));
+            int z0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.y - reach));
+            int z1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.y + reach));
+            int cx = SurfaceCellMap.CellOf(c.x);
+            int cz = SurfaceCellMap.CellOf(c.y);
+            float r2 = reach * reach;
+            for (int z = z0; z <= z1; z++)
             {
-                s.HeroSlow = 0f;
-                s.HeroSlowRefresh = 0f;
+                for (int x = x0; x <= x1; x++)
+                {
+                    if ((SurfaceCellMap.CellCenter(x, z) - c).sqrMagnitude > r2 && (x != cx || z != cz)) continue;
+                    SurfaceCellMap.Chunk chunk = map.Find(x, z);
+                    if (chunk == null) continue;
+                    int local = SurfaceCellMap.Local(x, z);
+                    if (chunk.Type[local] != (byte)type) continue;
+                    RemoveCell(chunk, local, x, z);
+                    removed++;
+                }
             }
-            s.Key = NextKey();
-            RestyleVisual(slot);
+            radius = Mathf.Sqrt(removed * SurfaceCellMap.CellSize * SurfaceCellMap.CellSize / Mathf.PI);
+            return type;
         }
 
-        private void Remove(int slot)
+        /// <summary>Separate puddles (connected areas) of a kind, optionally of one side. For tests and debug: walks the cells.</summary>
+        public int CountOf(SurfaceType type, ElementOwner? owner = null)
         {
-            ref Surface s = ref surfaces[slot];
-            if (!s.Active) return;
-            grid.Remove(slot, s.Center, s.Radius);
-            if (visuals != null && s.Visual != 0) visuals.Release(ref s.Visual);
-            s = default;
-            ActiveCount--;
+            if (type == SurfaceType.None || map.CountKind(type) == 0) return 0;
+            islandSeen.Clear();
+            int islands = 0;
+            for (int i = 0; i < map.ActiveChunks; i++)
+            {
+                SurfaceCellMap.Chunk chunk = map.GetActive(i);
+                if (chunk.KindCount[(int)type] == 0) continue;
+                int bx = chunk.X << SurfaceCellMap.ChunkShift;
+                int bz = chunk.Z << SurfaceCellMap.ChunkShift;
+                for (int local = 0; local < SurfaceCellMap.ChunkCells; local++)
+                {
+                    if (!Matches(chunk, local, type, owner)) continue;
+                    int x = bx + (local & SurfaceCellMap.ChunkMask);
+                    int z = bz + (local >> SurfaceCellMap.ChunkShift);
+                    int key = SurfaceSpread.Pack(x, z);
+                    if (!islandSeen.Add(key)) continue;
+                    islands++;
+                    islandQueue.Clear();
+                    islandQueue.Enqueue(key);
+                    while (islandQueue.Count > 0)
+                    {
+                        SurfaceSpread.Unpack(islandQueue.Dequeue(), out int qx, out int qz);
+                        for (int n = 0; n < 8; n++)
+                        {
+                            int nx = qx + NeighbourDx[n];
+                            int nz = qz + NeighbourDz[n];
+                            SurfaceCellMap.Chunk other = map.Find(nx, nz);
+                            if (other == null || !Matches(other, SurfaceCellMap.Local(nx, nz), type, owner)) continue;
+                            int nk = SurfaceSpread.Pack(nx, nz);
+                            if (islandSeen.Add(nk)) islandQueue.Enqueue(nk);
+                        }
+                    }
+                }
+            }
+            return islands;
         }
 
-        private void Record(ReactionId reaction, int slot)
+        private bool Matches(SurfaceCellMap.Chunk chunk, int local, SurfaceType type, ElementOwner? owner) =>
+            chunk.Type[local] == (byte)type && (owner == null || spills.Get(chunk.Spill[local]).Owner == owner.Value);
+
+        /// <summary>The surface at a cell of the point, with its remaining time (tests, debug).</summary>
+        public bool TryGetSurfaceAt(Vector3 point, out SurfaceInfo info)
         {
-            ref Surface s = ref surfaces[slot];
-            host?.RecordReaction(reaction, new Vector3(s.Center.x, 0f, s.Center.y), s.Radius);
+            info = default;
+            int x = SurfaceCellMap.CellOf(point.x);
+            int z = SurfaceCellMap.CellOf(point.z);
+            SurfaceCellMap.Chunk chunk = map.Find(x, z);
+            if (chunk == null) return false;
+            int local = SurfaceCellMap.Local(x, z);
+            if (chunk.Type[local] == 0) return false;
+            ref SurfaceSpills.Record s = ref spills.Get(chunk.Spill[local]);
+            Vector2 c = SurfaceCellMap.CellCenter(x, z);
+            info = new SurfaceInfo((SurfaceType)chunk.Type[local], s.Owner, new Vector3(c.x, 0f, c.y),
+                SurfaceCellMap.CellSize * 0.5f, s.Potency, chunk.Expire[local] - now, s.Key | chunk.Type[local]);
+            return true;
         }
 
-        private int NextKey()
+        // ── Frame ─────────────────────────────────────────────────────────────────────────────
+
+        public void Tick(float deltaTime)
         {
-            // Even keys for surfaces, odd for clouds (see CloudSystem).
-            nextKey = nextKey >= int.MaxValue - 2 ? 2 : nextKey + 2;
-            return nextKey;
+            if (disposed || deltaTime <= 0f) return;
+            using var sample = TickMarker.Auto();
+            now += deltaTime;
+            if (spread.StepCount > 0 || spread.WaveCount > 0) ProcessSpread();
+            if (map.OccupiedCells > 0) DryOut();
+            FlushEdges();
+            TickHero(deltaTime);
+        }
+
+        /// <summary>Cells whose time ran out dry up; water whose current ran out is plain water again.</summary>
+        private void DryOut()
+        {
+            for (int i = 0; i < map.ActiveChunks; i++)
+            {
+                SurfaceCellMap.Chunk chunk = map.GetActive(i);
+                if (chunk.Occupied == 0 || chunk.NextEvent > now) continue;
+                float next = float.MaxValue;
+                int bx = chunk.X << SurfaceCellMap.ChunkShift;
+                int bz = chunk.Z << SurfaceCellMap.ChunkShift;
+                for (int local = 0; local < SurfaceCellMap.ChunkCells; local++)
+                {
+                    byte type = chunk.Type[local];
+                    if (type == 0) continue;
+                    int x = bx + (local & SurfaceCellMap.ChunkMask);
+                    int z = bz + (local >> SurfaceCellMap.ChunkShift);
+                    if (chunk.Expire[local] <= now)
+                    {
+                        RemoveCell(chunk, local, x, z);
+                        continue;
+                    }
+                    if (type == (byte)SurfaceType.ElectrifiedWater)
+                    {
+                        if (chunk.TimerEnd[local] <= now)
+                        {
+                            Retype(chunk, local, x, z, SurfaceType.Water, chunk.Spill[local], -1f);
+                            chunk.TimerEnd[local] = 0f;
+                        }
+                        else if (chunk.TimerEnd[local] < next)
+                        {
+                            next = chunk.TimerEnd[local];
+                        }
+                    }
+                    if (chunk.Expire[local] < next) next = chunk.Expire[local];
+                }
+                chunk.NextEvent = next;
+            }
+        }
+
+        /// <summary>Recomputes the edge distances around everything that changed (the look reads them).</summary>
+        internal void FlushEdges()
+        {
+            if (dirtyCount == 0) return;
+            using var sample = EdgeMarker.Auto();
+            for (int i = 0; i < dirtyCount; i++)
+            {
+                int b = i * 4;
+                edges.Recompute(map, spills, dirty[b], dirty[b + 1], dirty[b + 2], dirty[b + 3]);
+            }
+            dirtyCount = 0;
+        }
+
+        /// <summary>Removes every surface and pending front.</summary>
+        public void Clear()
+        {
+            spread.Clear();
+            // Always the last chunk, so the swap-remove of the pool keeps the loop valid.
+            while (map.ActiveChunks > 0)
+            {
+                SurfaceCellMap.Chunk chunk = map.GetActive(map.ActiveChunks - 1);
+                chunk.Occupied = 0;
+                chunk.Labelled = 0;
+                map.ReleaseIfEmpty(chunk);
+            }
+            map.ResetCounters();
+            spills.Clear();
+            dirtyCount = 0;
+            lastWaveHit.Clear();
+        }
+
+        /// <summary>Removes one side's surfaces (a wave jump or a revive clears the enemy hazards).</summary>
+        public void ClearOwner(ElementOwner owner)
+        {
+            for (int i = 0; i < map.ActiveChunks; i++)
+            {
+                SurfaceCellMap.Chunk chunk = map.GetActive(i);
+                if (chunk.Occupied == 0) continue;
+                int bx = chunk.X << SurfaceCellMap.ChunkShift;
+                int bz = chunk.Z << SurfaceCellMap.ChunkShift;
+                for (int local = 0; local < SurfaceCellMap.ChunkCells; local++)
+                {
+                    if (chunk.Type[local] == 0 || spills.Get(chunk.Spill[local]).Owner != owner) continue;
+                    RemoveCell(chunk, local, bx + (local & SurfaceCellMap.ChunkMask), bz + (local >> SurfaceCellMap.ChunkShift));
+                }
+            }
+            FlushEdges();
+        }
+
+        public void Dispose()
+        {
+            if (disposed) return;
+            Clear();
+            disposed = true;
+        }
+
+        // ── Cells ─────────────────────────────────────────────────────────────────────────────
+
+        private void Place(SurfaceCellMap.Chunk chunk, int local, int x, int z, SurfaceType type, ushort spill, float duration,
+            byte depth)
+        {
+            byte old = chunk.Type[local];
+            chunk.Depth[local] = depth;
+            AssignSpill(chunk, local, spill);
+            map.SetType(chunk, local, type);
+            if (old == 0) chunk.Born[local] = now;
+            chunk.PrevType[local] = old;
+            chunk.Changed[local] = now;
+            chunk.LastChange = now;
+            SetExpire(chunk, local, now + duration);
+            if (type == SurfaceType.ElectrifiedWater)
+            {
+                chunk.TimerEnd[local] = now + rc.electrifyDuration;
+                if (chunk.TimerEnd[local] < chunk.NextEvent) chunk.NextEvent = chunk.TimerEnd[local];
+            }
+            else
+            {
+                chunk.TimerEnd[local] = 0f;
+            }
+            MarkDirty(x, z);
+        }
+
+        /// <summary>The cell turns into another kind; a negative <paramref name="expire"/> keeps its drying time.</summary>
+        private void Retype(SurfaceCellMap.Chunk chunk, int local, int x, int z, SurfaceType type, ushort spill, float expire)
+        {
+            byte old = chunk.Type[local];
+            if (chunk.Spill[local] != spill) AssignSpill(chunk, local, spill);
+            map.SetType(chunk, local, type);
+            chunk.PrevType[local] = old;
+            chunk.Changed[local] = now;
+            chunk.LastChange = now;
+            if (type != SurfaceType.ElectrifiedWater) chunk.TimerEnd[local] = 0f;
+            if (expire >= 0f) SetExpire(chunk, local, expire);
+            MarkDirty(x, z);
+        }
+
+        private void RemoveCell(SurfaceCellMap.Chunk chunk, int local, int x, int z)
+        {
+            if (chunk.Type[local] == 0) return;
+            spills.Release(chunk.Spill[local]);
+            chunk.Spill[local] = 0;
+            chunk.PrevType[local] = chunk.Type[local];
+            chunk.Changed[local] = now;
+            chunk.LastChange = now;
+            chunk.TimerEnd[local] = 0f;
+            map.SetType(chunk, local, SurfaceType.None);
+            MarkDirty(x, z);
+        }
+
+        private void AssignSpill(SurfaceCellMap.Chunk chunk, int local, ushort spill)
+        {
+            ushort old = chunk.Spill[local];
+            if (old == spill) return;
+            spills.AddRef(spill);
+            chunk.Spill[local] = spill;
+            if (old != 0) spills.Release(old);
+        }
+
+        private void SetExpire(SurfaceCellMap.Chunk chunk, int local, float expire)
+        {
+            chunk.Expire[local] = expire;
+            if (expire < chunk.NextEvent) chunk.NextEvent = expire;
+        }
+
+        private void MarkDirty(int x, int z)
+        {
+            for (int i = 0; i < dirtyCount; i++)
+            {
+                int b = i * 4;
+                if (x < dirty[b] - DirtyJoinDistance || x > dirty[b + 2] + DirtyJoinDistance ||
+                    z < dirty[b + 1] - DirtyJoinDistance || z > dirty[b + 3] + DirtyJoinDistance) continue;
+                if (x < dirty[b]) dirty[b] = x;
+                if (z < dirty[b + 1]) dirty[b + 1] = z;
+                if (x > dirty[b + 2]) dirty[b + 2] = x;
+                if (z > dirty[b + 3]) dirty[b + 3] = z;
+                return;
+            }
+            if (dirtyCount < MaxDirtyRects)
+            {
+                int b = dirtyCount++ * 4;
+                dirty[b] = dirty[b + 2] = x;
+                dirty[b + 1] = dirty[b + 3] = z;
+                return;
+            }
+            // Full: grow the first rectangle (rare: changes in many far-apart places in one frame).
+            if (x < dirty[0]) dirty[0] = x;
+            if (z < dirty[1]) dirty[1] = z;
+            if (x > dirty[2]) dirty[2] = x;
+            if (z > dirty[3]) dirty[3] = z;
         }
 
         // ── Hero ──────────────────────────────────────────────────────────────────────────────
@@ -856,139 +1463,41 @@ namespace ProjectB.Elements
             heroTimer = rc.heroTickInterval;
 
             HeroHealth hero = host != null ? host.Hero : null;
-            if (hero == null || hero.IsDead || ActiveCount == 0) return;
+            if (hero == null || hero.IsDead || map.OccupiedCells == 0) return;
 
-            Vector2 p = ToXZ(hero.transform.position);
-            bool damaged = false;
-            ulong mask = grid.MaskAt(p);
-            while (mask != 0)
+            Vector3 position = hero.transform.position;
+            int x = SurfaceCellMap.CellOf(position.x);
+            int z = SurfaceCellMap.CellOf(position.z);
+            SurfaceCellMap.Chunk chunk = map.Find(x, z);
+            if (chunk == null) return;
+            int local = SurfaceCellMap.Local(x, z);
+            byte type = chunk.Type[local];
+            if (type == 0) return;
+            ref SurfaceSpills.Record s = ref spills.Get(chunk.Spill[local]);
+            if (s.Owner != ElementOwner.Enemy) return;
+
+            switch ((SurfaceType)type)
             {
-                int slot = SurfaceGrid.LowestBit(mask);
-                mask &= mask - 1;
-                ref Surface s = ref surfaces[slot];
-                if (!s.Active || s.Owner != ElementOwner.Enemy || !SurfaceRules.Contains(s.Center, s.Radius, p)) continue;
-
-                switch (s.Type)
-                {
-                    case SurfaceType.Ice:
-                        host.SlowHero(s.HeroSlow > 0f ? s.HeroSlow : rc.enemyIceHeroSlow,
-                            s.HeroSlowRefresh > 0f ? s.HeroSlowRefresh : rc.heroSlowRefresh);
-                        break;
-                    case SurfaceType.Tar:
-                        host.SlowHero(rc.enemyTarHeroSlow, rc.heroSlowRefresh);
-                        break;
-                    case SurfaceType.Fire:
-                    case SurfaceType.Poison:
-                    case SurfaceType.ElectrifiedWater:
-                        int damage = Mathf.RoundToInt(s.Potency);
-                        if (!damaged && heroDamageTimer <= 0f && damage > 0)
-                        {
-                            hero.TakeDamage(damage, !string.IsNullOrEmpty(s.SourceId) ? s.SourceId : HeroDamageSource);
-                            damaged = true;
-                        }
-                        break;
-                }
+                case SurfaceType.Ice:
+                    host.SlowHero(s.HeroSlow > 0f ? s.HeroSlow : rc.enemyIceHeroSlow,
+                        s.HeroSlowRefresh > 0f ? s.HeroSlowRefresh : rc.heroSlowRefresh);
+                    break;
+                case SurfaceType.Tar:
+                    host.SlowHero(rc.enemyTarHeroSlow, rc.heroSlowRefresh);
+                    break;
+                case SurfaceType.Fire:
+                case SurfaceType.Poison:
+                case SurfaceType.ElectrifiedWater:
+                    int damage = Mathf.RoundToInt(s.Potency);
+                    if (heroDamageTimer <= 0f && damage > 0)
+                    {
+                        hero.TakeDamage(damage, !string.IsNullOrEmpty(s.SourceId) ? s.SourceId : HeroDamageSource);
+                        heroDamageTimer = rc.heroDamageInterval;
+                    }
+                    break;
             }
-            if (damaged) heroDamageTimer = rc.heroDamageInterval;
-        }
-
-        // ── Look (SurfaceVisuals, 21.7g) ──────────────────────────────────────────────────────
-
-        private void SpawnVisual(int slot)
-        {
-            if (visuals == null) return;
-            ref Surface s = ref surfaces[slot];
-            s.Visual = visuals.Spawn(s.Type, s.Owner, s.Center, s.Radius);
-        }
-
-        private void RestyleVisual(int slot)
-        {
-            if (visuals == null) return;
-            ref Surface s = ref surfaces[slot];
-            if (s.Visual != 0) s.Visual = visuals.Restyle(s.Visual, s.Type, s.Owner);
-            if (s.Visual == 0) SpawnVisual(slot);
-        }
-
-        private void ResizeVisual(int slot)
-        {
-            if (visuals == null) return;
-            ref Surface s = ref surfaces[slot];
-            if (s.Visual == 0)
-            {
-                SpawnVisual(slot);
-                return;
-            }
-            visuals.Resize(s.Visual, s.Center, s.Radius);
         }
 
         internal static Vector2 ToXZ(Vector3 v) => new Vector2(v.x, v.z);
-    }
-
-    /// <summary>
-    /// Uniform grid of 4 m cells over the arena; each cell keeps a bit mask of the surface slots overlapping it.
-    /// Points outside fall into the border cells, so lookups stay correct (the exact distance check follows).
-    /// </summary>
-    internal sealed class SurfaceGrid
-    {
-        public const int MaxSlots = 64;
-        public const float CellSize = 4f;
-        private const int Cells = 136;
-        private const float Origin = -Cells * CellSize * 0.5f;
-
-        private readonly ulong[] masks = new ulong[Cells * Cells];
-
-        public void Add(int slot, Vector2 center, float radius) => Set(slot, center, radius, true);
-
-        public void Remove(int slot, Vector2 center, float radius) => Set(slot, center, radius, false);
-
-        public ulong MaskAt(Vector2 point) => masks[Cell(point.y) * Cells + Cell(point.x)];
-
-        /// <summary>Union of the masks of every cell the square around the disc covers.</summary>
-        public ulong MaskInArea(Vector2 center, float radius)
-        {
-            int x0 = Cell(center.x - radius), x1 = Cell(center.x + radius);
-            int z0 = Cell(center.y - radius), z1 = Cell(center.y + radius);
-            ulong mask = 0;
-            for (int z = z0; z <= z1; z++)
-            {
-                int row = z * Cells;
-                for (int x = x0; x <= x1; x++) mask |= masks[row + x];
-            }
-            return mask;
-        }
-
-        public static int LowestBit(ulong mask)
-        {
-            int index = 0;
-            if ((mask & 0xFFFFFFFFUL) == 0) { index += 32; mask >>= 32; }
-            if ((mask & 0xFFFFUL) == 0) { index += 16; mask >>= 16; }
-            if ((mask & 0xFFUL) == 0) { index += 8; mask >>= 8; }
-            if ((mask & 0xFUL) == 0) { index += 4; mask >>= 4; }
-            if ((mask & 0x3UL) == 0) { index += 2; mask >>= 2; }
-            if ((mask & 0x1UL) == 0) index += 1;
-            return index;
-        }
-
-        private void Set(int slot, Vector2 center, float radius, bool add)
-        {
-            ulong bit = 1UL << slot;
-            int x0 = Cell(center.x - radius), x1 = Cell(center.x + radius);
-            int z0 = Cell(center.y - radius), z1 = Cell(center.y + radius);
-            for (int z = z0; z <= z1; z++)
-            {
-                int row = z * Cells;
-                for (int x = x0; x <= x1; x++)
-                {
-                    if (add) masks[row + x] |= bit;
-                    else masks[row + x] &= ~bit;
-                }
-            }
-        }
-
-        private static int Cell(float value)
-        {
-            int cell = Mathf.FloorToInt((value - Origin) / CellSize);
-            return cell < 0 ? 0 : cell >= Cells ? Cells - 1 : cell;
-        }
     }
 }

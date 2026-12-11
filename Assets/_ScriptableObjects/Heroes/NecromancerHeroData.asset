@@ -52,6 +52,16 @@ MonoBehaviour:
   meteorSearchRadius: 7
   meteorExplosionRadius: 3.5
   meteorBaseDamage: 80
+  meteorFirePuddleRadius: 2
+  meteorFirePuddleDuration: 3
+  meteorFirePuddleShape:
+    kind: 1
+    pieces: {x: 2, y: 4}
+    pieceScale: {x: 0.35, y: 0.55}
+    stretch: 1
+    countGrowth: 0.6
+    sizeGrowth: 0.3
+    reachGrowth: 1
   arrowRainWaveCount: 3
   arrowRainRadius: 8
   arrowRainWaveDamage: 50

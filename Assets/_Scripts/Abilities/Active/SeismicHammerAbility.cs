@@ -100,7 +100,7 @@ namespace ProjectB.Abilities
             int found = Physics.OverlapSphereNonAlloc(transform.position, EffectiveRadius, hitBuffer, HammerData.targetLayer);
             int enemiesHit = 0;
             LastSlippedCount = 0;
-            SurfaceSystem surfaces = Surfaces != null && Surfaces.CountOf(SurfaceType.Ice) > 0 ? Surfaces : null;
+            SurfaceSystem surfaces = Surfaces != null && Surfaces.HasAny(SurfaceType.Ice) ? Surfaces : null;
 
             for (int i = 0; i < found; i++)
             {

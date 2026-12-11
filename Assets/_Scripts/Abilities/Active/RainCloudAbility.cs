@@ -203,8 +203,19 @@ namespace ProjectB.Abilities
             cloud.SetRadius(radius);
 
             SurfaceSystem surfaces = Surfaces;
-            surfaces?.Create(SurfaceType.Water, center, radius, d.puddleDuration, ElementOwner.Hero,
-                GetScaledDamage(currentDamage), cachedAbilityId);
+            if (surfaces != null)
+            {
+                // Sprint 21.18: an uneven blot round the middle of the cloud; a bigger cloud wets a wider patch, but
+                // ticks no longer pour a full disc of its whole radius: every tick repeats the cloud's own blot.
+                // Rain falls on the whole cloud, so fire anywhere under it goes out into steam, not only where the
+                // water collects.
+                float potency = GetScaledDamage(currentDamage);
+                surfaces.Touch(Element.Water, center, radius, ElementOwner.Hero, potency, potency);
+                float growth = d.rainRadius > 0f ? radius / d.rainRadius : AreaMultiplier;
+                SurfaceShape shape = d.puddleShape.GrownFor(radius, growth, out float reach);
+                surfaces.CreateSeeded(SurfaceType.Water, center, reach, in shape, cloud.ShapeSeed, d.puddleDuration,
+                    ElementOwner.Hero, potency, cachedAbilityId);
+            }
 
             // With Overdrive the cloud also looks a little past its edge, to drift after the group.
             bool follow = OverdriveTier >= 1 && d.followSpeed > 0f;
