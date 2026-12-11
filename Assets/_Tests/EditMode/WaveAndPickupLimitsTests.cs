@@ -82,8 +82,7 @@ namespace ProjectB.Tests.EditMode
                     minWave = 1,
                     maxWave = 0,
                     spawnWeight = 1f,
-                    packSize = 1,
-                    triggerIntroWave = false
+                    packSize = 1
                 }
             };
 

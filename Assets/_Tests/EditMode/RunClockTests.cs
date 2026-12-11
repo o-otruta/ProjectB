@@ -157,10 +157,10 @@ namespace ProjectB.Tests.EditMode
             director.TickWithDeltaTime(0.1f);
             Assert.AreEqual(density.EvaluateTargetAlive(5f), director.CurrentTargetAlive, 0.01f);
 
-            // A wave jump sets the clock to the wave's start, as the old density floor did.
+            // A wave jump sets the clock to the wave's start on the wave clock (22.1c: the scaling follows it).
             clock.Reset();
             director.OnJumpToWave(11);
-            float waveStart = 10 * density.EvaluateWavePhaseDuration(11, false);
+            float waveStart = density.EvaluateWaveStartSeconds(11);
             Assert.AreEqual(waveStart, clock.Seconds, 1e-3f);
             director.TickWithDeltaTime(0.1f);
             Assert.AreEqual(density.EvaluateTargetAlive(waveStart / 60f), director.CurrentTargetAlive, 0.01f);
@@ -243,7 +243,7 @@ namespace ProjectB.Tests.EditMode
             cfg.bosses = new List<BossData>();
             cfg.enemySchedule = new List<EnemyWaveEntry>
             {
-                new EnemyWaveEntry { enemy = enemy, minWave = 1, maxWave = 0, spawnWeight = 1f, packSize = 1, triggerIntroWave = false }
+                new EnemyWaveEntry { enemy = enemy, minWave = 1, maxWave = 0, spawnWeight = 1f, packSize = 1 }
             };
 
             var bus = new GameEventBus();
@@ -255,6 +255,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(cfgField);
             cfgField.SetValue(wm, cfg);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
+            wm.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
             wm.EnsurePoolsInitialized();
             wm.BeginCurrentWavePhase();
             return (wm, bus);

@@ -262,7 +262,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void IntroWaves_ScheduleAvoidsMiniBossWaves_AndGuaranteesFiftyPercentNewEnemyShare()
+        public void EnemyDebuts_AvoidMiniBossWaves()
         {
             var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(config);
@@ -284,21 +284,16 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(9, bombEntry.minWave);
             Assert.IsFalse(WaveManager.IsMiniBossWave(bombEntry.minWave, config.miniBossInterval, config.bossInterval));
 
-            Assert.AreSame(batEntry, config.GetIntroEntryForWave(3));
-            Assert.AreSame(skeletonEntry, config.GetIntroEntryForWave(6));
-            Assert.AreSame(bombEntry, config.GetIntroEntryForWave(9));
-            Assert.AreSame(orcEntry, config.GetIntroEntryForWave(12));
-            Assert.AreSame(goblinEntry, config.GetIntroEntryForWave(18));
+            Assert.AreEqual(3, batEntry.minWave);
+            Assert.AreEqual(12, orcEntry.minWave);
+            Assert.AreEqual(18, goblinEntry.minWave);
             foreach (var entry in config.enemySchedule)
             {
-                if (entry != null && entry.triggerIntroWave)
+                if (entry != null && entry.minWave > 1)
                     Assert.IsFalse(WaveManager.IsMiniBossWave(entry.minWave, config.miniBossInterval, config.bossInterval),
                         $"{entry.enemy.name} debut W{entry.minWave} collides with a mini-boss wave");
             }
-            Assert.IsNull(config.GetIntroEntryForWave(1));
-            Assert.IsNull(config.GetIntroEntryForWave(5));
-            Assert.IsNull(config.GetIntroEntryForWave(10));
-            // The ~50 % debut share itself is checked on the real spawner: SpawnDirectorTests.IntroWave_SpawnsAboutHalfNewEnemy.
+            // 22.1c: no intro share any more; a new enemy joins by its weight (RunScheduleTests).
         }
 
         [Test]

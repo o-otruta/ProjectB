@@ -237,8 +237,7 @@ namespace ProjectB.Tests.EditMode
                     minWave = 1,
                     maxWave = 0,
                     spawnWeight = 1f,
-                    packSize = 1,
-                    triggerIntroWave = false
+                    packSize = 1
                 }
             };
 
@@ -267,6 +266,7 @@ namespace ProjectB.Tests.EditMode
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivate(waveMgr, "waveConfig", testConfig);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, sm, null, null, density);
+            waveMgr.SetRunSchedule(TestRunSchedules.FromWaveConfig(testConfig, density));
             waveMgr.EnsurePoolsInitialized();
             waveMgr.BeginCurrentWavePhase();
             Assert.IsTrue(waveMgr.IsFtueRun);
@@ -300,7 +300,8 @@ namespace ProjectB.Tests.EditMode
             foreach (EnemyBase e in waveMgr.ActiveEnemies)
             {
                 Assert.IsFalse(e.IsElite, "FTUE wave 1 must not spawn elites even when minWaveForElites=1");
-                Assert.AreEqual(75, e.MaxHp, "FTUE wave 1 HP multiplier 0.75 should yield 75 HP on 100-HP enemy");
+                // 0.75 of 100 HP; the HP curve is smooth by run time (22.1c), so a few seconds in it is up to ~1 % higher.
+                Assert.That(e.MaxHp, Is.InRange(75, 77), "FTUE window 1 HP multiplier 0.75 should yield ~75 HP on 100-HP enemy");
             }
         }
 

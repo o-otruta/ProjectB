@@ -25,13 +25,6 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Number of enemies spawned together in one cluster")]
         public int packSize = 1;
 
-        [Tooltip("First wave (minWave) acts as an intro wave with a guaranteed spawn share of this enemy")]
-        public bool triggerIntroWave = true;
-
-        [Range(0f, 1f)]
-        [Tooltip("Fraction of enemies in the intro wave that will be this newly introduced enemy")]
-        public float introSpawnShare = 0.5f;
-
         [Tooltip("Increase packSize on high waves using WaveConfig pack scaling")]
         public bool scalePackSizeWithWave = false;
 
@@ -459,23 +452,6 @@ namespace ProjectB.Data.Enemies
                 mult = Mathf.Min(mult, maxCoinMultiplier);
             }
             return Mathf.Max(1f, mult);
-        }
-
-        public EnemyWaveEntry GetIntroEntryForWave(int wave)
-        {
-            if (enemySchedule == null || wave <= 0) return null;
-
-            for (int i = 0; i < enemySchedule.Count; i++)
-            {
-                EnemyWaveEntry entry = enemySchedule[i];
-                if (entry == null || !entry.triggerIntroWave || entry.introSpawnShare <= 0f) continue;
-                if (Mathf.Max(1, entry.minWave) == wave && entry.IsEligibleForWave(wave))
-                {
-                    return entry;
-                }
-            }
-
-            return null;
         }
 
         public EnemyWaveEntry SelectEnemyEntryForWave(int wave, float normalizedRoll)

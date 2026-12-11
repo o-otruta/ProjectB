@@ -76,8 +76,7 @@ namespace ProjectB.Tests.EditMode
                     minWave = 1,
                     maxWave = 0,
                     spawnWeight = 1f,
-                    packSize = 1,
-                    triggerIntroWave = false
+                    packSize = 1
                 }
             };
             return cfg;
@@ -94,6 +93,7 @@ namespace ProjectB.Tests.EditMode
             var wm = wmGo.GetComponent<WaveManager>();
             SetPrivate(wm, "waveConfig", cfg);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
+            wm.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
             wm.EnsurePoolsInitialized();
             wm.BeginCurrentWavePhase();
             return (wm, hh, bus);
@@ -292,8 +292,7 @@ namespace ProjectB.Tests.EditMode
                 minWave = 1,
                 maxWave = 0,
                 spawnWeight = 10f,
-                packSize = 1,
-                triggerIntroWave = false
+                packSize = 1
             });
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
@@ -309,7 +308,7 @@ namespace ProjectB.Tests.EditMode
 
             // 1. FTUE wave target
             wm.SetFtueRun(true);
-            Assert.AreEqual(6f, director.EvaluateTargetAliveForState(0.5f, 1), 1e-4f);
+            Assert.AreEqual(6f, director.EvaluateTargetAliveForState(0.1f, 1), 1e-4f, "First FTUE window (0:00-0:16.5) by run time");
             wm.SetFtueRun(false);
 
             // 2. Boss wave applies bossWaveFodderShare (~0.5) and spawns Fodder only
@@ -443,8 +442,8 @@ namespace ProjectB.Tests.EditMode
             var b = CreateTestEnemy("SeedSlimeB");
             var c = CreateTestEnemy("SeedSlimeC", EnemyTier.Regular);
             var cfg = CreateMinimalWaveConfig(a, maxActive: 300);
-            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = b, minWave = 1, spawnWeight = 1f, packSize = 1, triggerIntroWave = false });
-            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = c, minWave = 1, spawnWeight = 1f, packSize = 1, triggerIntroWave = false });
+            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = b, minWave = 1, spawnWeight = 1f, packSize = 1 });
+            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = c, minWave = 1, spawnWeight = 1f, packSize = 1 });
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 60f), new Keyframe(10f, 60f));
@@ -489,48 +488,6 @@ namespace ProjectB.Tests.EditMode
             CollectionAssert.AreNotEqual(first, other, "Another seed must give another spawn");
             Assert.AreEqual(SpawnRandom.DeriveSeed(123), SpawnRandom.DeriveSeed(123));
             Assert.AreNotEqual(123, SpawnRandom.DeriveSeed(123), "The spawn stream must differ from the arena stream of the same seed");
-        }
-
-        [Test]
-        public void IntroWave_SpawnsAboutHalfNewEnemy()
-        {
-            var old = CreateTestEnemy("IntroOldSlime");
-            var debut = CreateTestEnemy("IntroDebutSkeleton");
-            var cfg = CreateMinimalWaveConfig(old, maxActive: 300);
-            cfg.enemySchedule.Add(new EnemyWaveEntry
-            {
-                enemy = debut,
-                minWave = 3,
-                // Small regular weight, as one type among many in the real schedule: the share comes from the intro rule.
-                spawnWeight = 0.2f,
-                packSize = 1,
-                triggerIntroWave = true,
-                introSpawnShare = 0.5f
-            });
-
-            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
-            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 200f), new Keyframe(10f, 200f));
-            density.fodderPackMin = 1;
-            density.fodderPackMax = 1;
-            density.patterns = new List<SpawnPatternData>();
-
-            var (wm, _, _) = CreateWaveManager(cfg, density);
-            SetPrivate(wm, "currentWave", 3);
-            wm.BeginCurrentWavePhase();
-            wm.SpawnRng.Reseed(2110);
-            var director = new SpawnDirector(wm, density);
-            director.Initialize();
-
-            for (int i = 0; i < 60 && wm.EnemiesAlive < 200; i++) director.TickWithDeltaTime(0.1f);
-
-            int debutCount = 0;
-            foreach (EnemyBase e in wm.ActiveEnemies)
-            {
-                if (e.EnemyData == debut) debutCount++;
-            }
-            Assert.GreaterOrEqual(wm.EnemiesAlive, 150);
-            float share = debutCount / (float)wm.EnemiesAlive;
-            Assert.AreEqual(0.5f, share, 0.1f, $"Debut wave must spawn ~50 % of the new enemy, got {share:P0} of {wm.EnemiesAlive}");
         }
 
         [Test]

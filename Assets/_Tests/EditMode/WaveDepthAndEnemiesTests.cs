@@ -134,7 +134,6 @@ namespace ProjectB.Tests.EditMode
                     maxWave = 0,
                     spawnWeight = 1f,
                     packSize = 1,
-                    triggerIntroWave = false,
                     scalePackSizeWithWave = true
                 }
             };
@@ -223,12 +222,11 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 10, false), "Must not fire before W19");
             Assert.IsTrue(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 19, false), "W19 is clean regular wave");
-            Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 22, false), "Intro wave W22 must be skipped");
             Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 25, false), "Boss wave W25 must be skipped");
             Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 30, false), "Mini-boss wave W30 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 32, false), "Intro wave W32 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 46, false), "Intro wave W46 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 61, false), "Intro wave W61 must be skipped");
+            // Intro waves are gone (22.1c): a former debut wave is a regular wave.
+            Assert.IsTrue(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 22, false), "Former intro wave W22 is a regular wave");
+            Assert.IsTrue(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 32, false), "Former intro wave W32 is a regular wave");
 
             var hordeMob = Track(ScriptableObject.CreateInstance<EnemyData>());
             hordeMob.hp = 100;
@@ -507,9 +505,10 @@ namespace ProjectB.Tests.EditMode
             var cfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(cfg);
             Assert.AreEqual(11, cfg.enemySchedule.Count);
-            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is SplitterEnemyData && e.minWave == 32 && e.triggerIntroWave));
-            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is FrostWispEnemyData && e.minWave == 46 && e.triggerIntroWave));
-            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is SiegeGolemiteEnemyData && e.minWave == 61 && e.triggerIntroWave));
+            // 22.1c: in the run they debut by the run schedule (Splitter 9:30, Frost Wisp 10:30, Golemite 12:00), RunScheduleTests.
+            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is SplitterEnemyData && e.minWave == 32));
+            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is FrostWispEnemyData && e.minWave == 46));
+            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is SiegeGolemiteEnemyData && e.minWave == 61));
 
             foreach (string guid in AssetDatabase.FindAssets("t:EnemyData", new[] { "Assets/_ScriptableObjects/Enemies" }))
             {
@@ -650,7 +649,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveMutators_Scheduling_StartsAtW30_AllowsMiniBoss_SkipsBossAndIntroWaves()
+        public void WaveMutators_Scheduling_StartsAtW30_AllowsMiniBoss_SkipsBossWaves()
         {
             var realCfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(realCfg);
@@ -660,9 +659,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 30), "W30 (mini-boss) must allow mutators");
             Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 31));
             Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 35), "W35 (mini-boss) must allow mutators");
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 32), "Intro wave W32 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 46), "Intro wave W46 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 61), "Intro wave W61 must be skipped");
+            // Intro waves are gone (22.1c): a former debut wave is a regular wave.
+            Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 32), "Former intro wave W32 is a regular wave");
+            Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 46), "Former intro wave W46 is a regular wave");
             Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 50), "Boss wave W50 must be skipped");
             Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 75), "Boss wave W75 must be skipped");
             Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 100), "Boss wave W100 must be skipped");
@@ -895,6 +894,7 @@ namespace ProjectB.Tests.EditMode
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivateField(waveMgr, "waveConfig", cfg);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, null, null, null, density);
+            waveMgr.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
             waveMgr.EnsurePoolsInitialized();
 
             var evtGo = Track(new GameObject("GlassEventMgr", typeof(WaveEventManager)));

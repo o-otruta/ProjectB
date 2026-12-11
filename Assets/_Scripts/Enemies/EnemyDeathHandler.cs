@@ -28,6 +28,7 @@ namespace ProjectB.Enemies
         private readonly RunRulesConfig _runRulesConfig;
         private readonly DensityCurveConfig _densityConfig;
         private readonly BossEncounterConfig _bossEncounterConfig;
+        private EnemyScaling _scaling;
         private readonly bool _isAttract;
 
         [Inject]
@@ -44,8 +45,10 @@ namespace ProjectB.Enemies
             RunRulesConfig runRulesConfig = null,
             DensityCurveConfig densityConfig = null,
             BossEncounterConfig bossEncounterConfig = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            EnemyScaling scaling = null)
         {
+            _scaling = scaling;
             _runRulesConfig = runRulesConfig;
             _densityConfig = densityConfig;
             _bossEncounterConfig = bossEncounterConfig;
@@ -81,16 +84,19 @@ namespace ProjectB.Enemies
             {
                 float xpMult = _waveEventManager != null ? _waveEventManager.ActiveXpMultiplier : 1f;
                 float coinMult = _waveEventManager != null ? _waveEventManager.ActiveCoinMultiplier : 1f;
-                float waveCoinMult = _waveManager?.Config != null && _waveManager.CurrentWave > 0
-                    ? _waveManager.Config.GetCoinMultiplier(_waveManager.CurrentWave)
-                    : 1f;
-                int waveNumber = _waveManager != null ? Mathf.Max(1, _waveManager.CurrentWave) : 1;
+                // Drops grow with run time (22.1c): the run schedule's curves at the moment of death.
+                EnemyScaling scaling = _scaling ??= _waveManager != null ? _waveManager.Scaling : null;
+                float waveCoinMult = scaling != null ? scaling.CoinMultiplier : 1f;
                 bool applyTierDropScaling = _densityConfig != null
                     && !evt.WasBoss
                     && !evt.WasMiniBoss
                     && !evt.EnemyData.bypassTierScaling;
-                float tierXpMult = applyTierDropScaling ? _densityConfig.GetXpMultiplier(evt.EnemyData.tier, waveNumber) : 1f;
-                float tierCoinChanceMult = applyTierDropScaling ? _densityConfig.GetCoinChanceMultiplier(evt.EnemyData.tier, waveNumber) : 1f;
+                float tierXpMult = applyTierDropScaling
+                    ? _densityConfig.GetTierXpMultiplier(evt.EnemyData.tier) * (scaling != null ? scaling.XpMultiplier : 1f)
+                    : 1f;
+                float tierCoinChanceMult = applyTierDropScaling
+                    ? _densityConfig.GetTierCoinChanceMultiplier(evt.EnemyData.tier) * (scaling != null ? scaling.CoinChanceMultiplier : 1f)
+                    : 1f;
 
                 int xpAmount;
                 if (evt.EnemyData.xpDrop <= 0)

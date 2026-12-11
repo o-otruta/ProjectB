@@ -31,6 +31,9 @@ namespace ProjectB.Enemies
         private VacuumMagnetSpawner vacuumMagnetSpawner;
         private IObjectResolver objectResolver;
         private EnemyRuntimeModifiers enemyRuntimeModifiers;
+        private EnemyScaling enemyScaling;
+        private bool hasInjectedScaling;
+        private RunScheduleProvider fallbackScheduleProvider;
         private RunRulesConfig runRulesConfig;
         private DensityCurveConfig densityConfig;
         private ProjectB.Meta.SaveManager saveManager;
@@ -112,6 +115,21 @@ namespace ProjectB.Enemies
         public int TotalEnemiesSpawned => totalEnemiesSpawned;
         public int ActiveSummonedCount => activeSummonedCount;
         public EnemyRuntimeModifiers RuntimeModifiers => ResolveEnemyModifiers();
+
+        /// <summary>
+        /// Roster and enemy multipliers at the run's moment (22.1c). Without a game scope (tests) it reads the forest
+        /// schedule (or the one given to <see cref="SetRunSchedule"/>) on the director's clock.
+        /// </summary>
+        public EnemyScaling Scaling => enemyScaling ??= new EnemyScaling(
+            fallbackScheduleProvider ??= new RunScheduleProvider(), Director.Clock, ResolveEnemyModifiers());
+
+        /// <summary>Runs this manager on <paramref name="schedule"/> (tests and standalone setups without a game scope).</summary>
+        public void SetRunSchedule(RunScheduleConfig schedule)
+        {
+            fallbackScheduleProvider = new RunScheduleProvider(schedule);
+            enemyScaling = null;
+            hasInjectedScaling = false;
+        }
         private bool tookDamageInCurrentWave = false;
         private int consecutiveNoDamageWaves = 0;
         private Coroutine leashCoroutine;
@@ -171,8 +189,14 @@ namespace ProjectB.Enemies
             HitFeelOptions hitFeelOptions = null,
             RunLaunchContext launchContext = null,
             AttractModeConfig attractConfig = null,
-            ProjectB.Elements.ElementalSystem elemental = null)
+            ProjectB.Elements.ElementalSystem elemental = null,
+            EnemyScaling enemyScaling = null)
         {
+            if (enemyScaling != null)
+            {
+                this.enemyScaling = enemyScaling;
+                hasInjectedScaling = true;
+            }
             this.heroHealth = heroHealth;
             this.groundFx = groundFx;
             this.elemental = elemental;
@@ -248,12 +272,15 @@ namespace ProjectB.Enemies
                 isFtueRun = saveManager.IsFirstRun;
             }
 
-            if (densityConfig == null)
-            {
-                densityConfig = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
-            }
+            ResolveDensityConfig();
 
             EnsurePoolsInitialized();
+
+            if (IsAttractMode && densityConfig != null)
+            {
+                // The attract fight keeps the roster and scaling of its staged wave for the whole session (22.1c).
+                Scaling.PinSeconds(densityConfig.EvaluateWaveStartSeconds(currentWave));
+            }
 
             eventBus?.Subscribe<GameOverEvent>(OnGameOver);
             if (heroHealth != null)
@@ -274,7 +301,12 @@ namespace ProjectB.Enemies
 
         internal void UseScopedEnemyTick() => hasScopedEnemyTick = true;
         internal void UseScopedSpawnDirector() => hasScopedSpawnDirector = true;
-        internal void SetSpawnDirector(SpawnDirector director) => spawnDirector = director;
+        internal void SetSpawnDirector(SpawnDirector director)
+        {
+            spawnDirector = director;
+            // A fallback scaling follows the clock of the director that runs this manager.
+            if (!hasInjectedScaling) enemyScaling = null;
+        }
 
         private void Update()
         {
@@ -974,30 +1006,29 @@ namespace ProjectB.Enemies
             return GetValidPositionNear(center, legacyMin, legacyMax);
         }
 
+        // Enemy HP and damage by run time (22.1c): the run schedule's curves, FTUE windows and the mutator.
         private void GetWaveDifficultyMultipliers(out float hpMult, out float dmgMult, bool applyMutatorHp = true)
         {
-            GetWaveDifficultyMultipliersForWave(currentWave, out hpMult, out dmgMult, applyMutatorHp);
+            Scaling.GetDifficulty(isFtueRun, out hpMult, out dmgMult, applyMutatorHp);
+        }
+
+        /// <summary>Multipliers of the moment wave <paramref name="wave"/> starts at (legacy wave-addressed spawns).</summary>
+        private DensityCurveConfig ResolveDensityConfig()
+        {
+            if (densityConfig == null)
+            {
+                densityConfig = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
+            }
+            return densityConfig;
         }
 
         private void GetWaveDifficultyMultipliersForWave(int wave, out float hpMult, out float dmgMult, bool applyMutatorHp = true)
         {
-            int targetWave = Mathf.Max(1, wave);
-            if (waveConfig != null)
-            {
-                hpMult = waveConfig.GetHpDifficultyMultiplier(targetWave, isFtueRun);
-                dmgMult = waveConfig.GetDamageDifficultyMultiplier(targetWave, isFtueRun);
-            }
-            else
-            {
-                float fallback = 1f + (targetWave - 1) * 0.1f;
-                hpMult = fallback;
-                dmgMult = fallback;
-            }
-
-            if (applyMutatorHp)
-            {
-                hpMult = Mathf.Max(0.1f, hpMult * ResolveEnemyModifiers().MutatorEnemyHpMultiplier);
-            }
+            DensityCurveConfig density = ResolveDensityConfig();
+            float seconds = density != null
+                ? density.EvaluateWaveStartSeconds(Mathf.Max(1, wave))
+                : Scaling.Seconds;
+            Scaling.GetDifficultyAt(seconds, isFtueRun, out hpMult, out dmgMult, applyMutatorHp);
         }
 
         public EnemyBase SpawnDirectedEnemy(
@@ -1029,12 +1060,10 @@ namespace ProjectB.Enemies
                 enemy.SetFormationSpeedMultiplier(formationSpeedMultiplier);
             }
 
-            bool elitesAllowed = waveConfig != null && !waveConfig.IsFtueProtectedWave(currentWave, isFtueRun);
-            if (allowElite && elitesAllowed && currentWave >= waveConfig.minWaveForElites)
+            if (allowElite && waveConfig != null)
             {
-                float eliteMult = ResolveEnemyModifiers().MutatorEliteChanceMultiplier;
-                float chance = Mathf.Clamp01(waveConfig.GetEliteChanceForWave(currentWave) * eliteMult);
-                if (spawnRandom.Value < chance)
+                float chance = Scaling.GetEliteChance(isFtueRun);
+                if (chance > 0f && spawnRandom.Value < chance)
                 {
                     enemy.MakeElite(PickEliteArchetype(spawnRandom.Value), waveConfig);
                 }
@@ -1265,7 +1294,7 @@ namespace ProjectB.Enemies
         {
             if (waveConfig == null || !CanSpawnMoreEnemies) return;
 
-            EnemyData selectedType = waveConfig.SelectMiniBossEnemyForWave(currentWave, spawnRandom.Value);
+            EnemyData selectedType = Scaling.Roster.SelectMiniBossEnemy(Scaling.Seconds, spawnRandom.Value);
             if (selectedType == null) return;
 
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
@@ -1283,7 +1312,7 @@ namespace ProjectB.Enemies
         {
             if (waveConfig == null) return null;
 
-            EnemyData selectedType = waveConfig.SelectMiniBossEnemyForWave(currentWave, spawnRandom.Value);
+            EnemyData selectedType = Scaling.Roster.SelectMiniBossEnemy(Scaling.Seconds, spawnRandom.Value);
             if (selectedType == null) return null;
 
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
@@ -1354,7 +1383,7 @@ namespace ProjectB.Enemies
 
             EnemyData dataToSpawn = minionData != null
                 ? minionData
-                : waveConfig?.SelectEnemyEntryForWave(currentWave, 0f)?.enemy;
+                : Scaling.Roster.Select(Scaling.Seconds, 0f)?.enemy;
             if (dataToSpawn == null) return;
 
             if (cachedEnemyDiedHandler == null) cachedEnemyDiedHandler = HandleEnemyDied;

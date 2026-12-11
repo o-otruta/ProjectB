@@ -181,15 +181,46 @@ namespace ProjectB.Data.Enemies
             }
         }
 
-        public float GetXpMultiplier(EnemyTier tier, int wave)
+        /// <summary>
+        /// Run second wave <paramref name="wave"/> starts at on the wave clock, without stops on boss fights: the start
+        /// delay plus the phases of the waves before it. Wave jumps and the timed-run parity use it (plan 22.1c);
+        /// it goes with the wave clock in 22.1d.
+        /// </summary>
+        public float EvaluateWaveStartSeconds(int wave)
         {
-            float tierMult;
+            float seconds = Mathf.Max(0f, initialStartDelay);
+            for (int w = 1; w < wave; w++)
+            {
+                seconds += EvaluateWavePhaseDuration(w, false);
+            }
+            return seconds;
+        }
+
+        /// <summary>XP multiplier of a tier (the run-time part comes from the run schedule).</summary>
+        public float GetTierXpMultiplier(EnemyTier tier)
+        {
             switch (tier)
             {
-                case EnemyTier.Fodder: tierMult = Mathf.Max(0f, fodderXpMultiplier); break;
-                case EnemyTier.Heavy: tierMult = Mathf.Max(0f, heavyXpMultiplier); break;
-                default: tierMult = Mathf.Max(0f, regularXpMultiplier); break;
+                case EnemyTier.Fodder: return Mathf.Max(0f, fodderXpMultiplier);
+                case EnemyTier.Heavy: return Mathf.Max(0f, heavyXpMultiplier);
+                default: return Mathf.Max(0f, regularXpMultiplier);
             }
+        }
+
+        /// <summary>Coin drop chance multiplier of a tier (the run-time part comes from the run schedule).</summary>
+        public float GetTierCoinChanceMultiplier(EnemyTier tier)
+        {
+            switch (tier)
+            {
+                case EnemyTier.Fodder: return Mathf.Max(0f, fodderCoinChanceMultiplier);
+                case EnemyTier.Heavy: return Mathf.Max(0f, heavyCoinChanceMultiplier);
+                default: return Mathf.Max(0f, regularCoinChanceMultiplier);
+            }
+        }
+
+        public float GetXpMultiplier(EnemyTier tier, int wave)
+        {
+            float tierMult = GetTierXpMultiplier(tier);
 
             float waveMult = waveXpMultiplierByWave != null && waveXpMultiplierByWave.length > 0
                 ? Mathf.Max(0.05f, waveXpMultiplierByWave.Evaluate(Mathf.Max(1, wave)))
@@ -199,13 +230,7 @@ namespace ProjectB.Data.Enemies
 
         public float GetCoinChanceMultiplier(EnemyTier tier, int wave)
         {
-            float tierMult;
-            switch (tier)
-            {
-                case EnemyTier.Fodder: tierMult = Mathf.Max(0f, fodderCoinChanceMultiplier); break;
-                case EnemyTier.Heavy: tierMult = Mathf.Max(0f, heavyCoinChanceMultiplier); break;
-                default: tierMult = Mathf.Max(0f, regularCoinChanceMultiplier); break;
-            }
+            float tierMult = GetTierCoinChanceMultiplier(tier);
 
             float waveMult = waveCoinChanceMultiplierByWave != null && waveCoinChanceMultiplierByWave.length > 0
                 ? Mathf.Max(0.05f, waveCoinChanceMultiplierByWave.Evaluate(Mathf.Max(1, wave)))

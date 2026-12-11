@@ -100,6 +100,9 @@ namespace ProjectB.Tests.EditMode
                 const int sampleKills = 500;
                 float expectedMult25 = config.GetCoinMultiplier(25);
                 waveField.SetValue(waveMgr, 25);
+                // The coin multiplier follows run time since 22.1c: put the run at the start of W25.
+                var density = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
+                waveMgr.Scaling.PinSeconds(density.EvaluateWaveStartSeconds(25));
 
                 int beforeW25 = runStats.CoinsEarned;
                 for (int i = 0; i < sampleKills; i++)

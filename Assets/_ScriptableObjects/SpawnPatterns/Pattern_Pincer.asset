@@ -15,14 +15,14 @@ MonoBehaviour:
   patternId: pincer
   formationType: 2
   enemyTier: 0
-  minWave: 4
-  maxWave: 0
+  minMinute: 0.933
+  maxMinute: 0
   weight: 1.2
-  countByWave:
+  countByMinute:
     serializedVersion: 2
     m_Curve:
     - serializedVersion: 3
-      time: 4
+      time: 0.93
       value: 12
       inSlope: 0
       outSlope: 0
@@ -31,7 +31,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 20
+      time: 5.95
       value: 22
       inSlope: 0
       outSlope: 0
@@ -40,7 +40,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 45
+      time: 12.92
       value: 28
       inSlope: 0
       outSlope: 0

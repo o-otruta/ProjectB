@@ -20,16 +20,17 @@ namespace ProjectB.Data.Enemies
         public EnemyTier enemyTier = EnemyTier.Fodder;
 
         [Header("Schedule & Weight")]
-        [Min(1)] public int minWave = 1;
-        [Tooltip("0 = no upper wave limit.")]
-        [Min(0)] public int maxWave = 0;
+        [Tooltip("Run minute from which this formation can appear.")]
+        [Min(0f)] public float minMinute = 0f;
+        [Tooltip("Run minute after which this formation no longer appears (0 = no upper limit).")]
+        [Min(0f)] public float maxMinute = 0f;
         [Min(0f)] public float weight = 1f;
 
-        [Tooltip("Count of enemies spawned in this formation as a function of wave number.")]
-        public AnimationCurve countByWave = new AnimationCurve(
-            new Keyframe(1f, 10f),
-            new Keyframe(20f, 18f),
-            new Keyframe(45f, 26f));
+        [Tooltip("Count of enemies spawned in this formation as a function of run minute.")]
+        public AnimationCurve countByMinute = new AnimationCurve(
+            new Keyframe(0f, 10f),
+            new Keyframe(6f, 18f),
+            new Keyframe(13f, 26f));
 
         [Header("Geometry")]
         [Range(15f, 180f)] public float arcAngleDegrees = 115f;
@@ -43,15 +44,15 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Optional explicit enemy override; otherwise SpawnDirector picks an eligible scheduled enemy for the tier.")]
         public EnemyData overrideEnemy;
 
-        public bool IsActiveOnWave(int wave)
+        public bool IsActiveAt(float minutes)
         {
-            return wave >= Mathf.Max(1, minWave) && (maxWave <= 0 || wave <= maxWave);
+            return minutes >= minMinute && (maxMinute <= 0f || minutes <= maxMinute);
         }
 
-        public int EvaluateCount(int wave)
+        public int EvaluateCount(float minutes)
         {
-            float raw = countByWave != null && countByWave.length > 0
-                ? countByWave.Evaluate(Mathf.Max(1, wave))
+            float raw = countByMinute != null && countByMinute.length > 0
+                ? countByMinute.Evaluate(Mathf.Max(0f, minutes))
                 : 12f;
             return Mathf.Max(1, Mathf.RoundToInt(raw));
         }

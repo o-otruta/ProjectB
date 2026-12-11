@@ -30,9 +30,11 @@ namespace ProjectB.Enemies
         // A standalone director (bare WaveManager without a game scope, tests) has no GameManager to run the clock.
         private readonly bool ownsRunClock;
 
+        private EnemyScaling scaling;
+
         private readonly Vector3[] formationPointsBuffer = new Vector3[300];
-        private readonly List<EnemyWaveEntry> eligibleEntriesBuffer = new List<EnemyWaveEntry>(32);
-        private readonly List<EnemyWaveEntry> tierEntriesBuffer = new List<EnemyWaveEntry>(16);
+        private readonly List<RunEnemyEntry> eligibleEntriesBuffer = new List<RunEnemyEntry>(32);
+        private readonly List<RunEnemyEntry> tierEntriesBuffer = new List<RunEnemyEntry>(16);
         private readonly List<SpawnPatternData> eligiblePatternsBuffer = new List<SpawnPatternData>(16);
         private readonly List<EnemyBase> stampedeTracked = new List<EnemyBase>(128);
 
@@ -43,15 +45,18 @@ namespace ProjectB.Enemies
         private float spawnAccumulator;
         private float nextFormationTimer = 18f;
 
-        private EnemyWaveEntry pendingPackEntry;
+        private RunEnemyEntry pendingPackEntry;
         private int pendingPackSize;
         private int trackedWaveNumber = -1;
-        private EnemyWaveEntry activeIntroEntry;
-        private int waveTotalPicks;
-        private int waveIntroPicks;
         private int totalFormationSpawns;
         private int lastFormationCount;
         private SpawnFormationType lastFormationType;
+
+        /// <summary>The run clock this director reads (its own when it runs without a game scope).</summary>
+        public RunClock Clock => runClock;
+
+        /// <summary>Roster and multipliers at the run's moment (22.1c); the wave manager's when not injected.</summary>
+        private EnemyScaling Scaling => scaling ??= waveManager.Scaling;
 
         public float SpawnAccumulator => spawnAccumulator;
         public float CurrentTargetAlive { get; private set; }
@@ -73,8 +78,10 @@ namespace ProjectB.Enemies
             RunLaunchContext launchContext = null,
             AttractModeConfig attractConfig = null,
             RunStartGate startGate = null,
-            RunClock runClock = null)
+            RunClock runClock = null,
+            EnemyScaling scaling = null)
         {
+            this.scaling = scaling;
             this.runClock = runClock ?? runStatistics?.Clock;
             if (this.runClock == null)
             {
@@ -193,13 +200,14 @@ namespace ProjectB.Enemies
             }
 
             bool isAttract = launchContext != null && launchContext.IsAttract;
-            bool isFtueWave = !isAttract && waveManager.Config != null && waveManager.Config.IsFtueProtectedWave(wave, waveManager.IsFtueRun);
-            if (!isAttract && !isFtueWave && !waveManager.IsCurrentWaveBoss)
+            float seconds = Scaling.Seconds;
+            bool isFtueWindow = !isAttract && Scaling.IsFtueWindow(waveManager.IsFtueRun);
+            if (!isAttract && !isFtueWindow && !waveManager.IsCurrentWaveBoss)
             {
-                TickFormationScheduler(dt, wave, targetAlive);
+                TickFormationScheduler(dt, seconds, targetAlive);
             }
 
-            DrainPackSpawner(wave, targetAlive);
+            DrainPackSpawner(seconds, isFtueWindow, targetAlive);
         }
 
         public float EvaluateTargetAliveForState(float playTimeMinutes, int wave)
@@ -211,25 +219,31 @@ namespace ProjectB.Enemies
                 return Mathf.Clamp(plateau * AttractPopulationScale, 10f, Mathf.Max(1, maxActive));
             }
 
-            WaveConfig cfg = waveManager != null ? waveManager.Config : null;
-            bool isFtueWave = cfg != null && cfg.IsFtueProtectedWave(wave, waveManager.IsFtueRun);
             bool isBossWave = waveManager != null && waveManager.IsCurrentWaveBoss;
             float mutatorMult = waveManager != null && waveManager.RuntimeModifiers != null
                 ? waveManager.RuntimeModifiers.MutatorEnemyCountMultiplier
                 : 1f;
+
+            // The first run's FTUE windows keep their own small crowd (22.1c: by run time, not by wave).
+            if (waveManager != null
+                && Scaling.TryGetFtueWindowAt(playTimeMinutes * 60f, waveManager.IsFtueRun, out RunFtueWindow ftue))
+            {
+                float ftueTarget = Mathf.Max(1, ftue.targetAlive) * Mathf.Max(0.1f, mutatorMult);
+                return Mathf.Clamp(ftueTarget, 0f, Mathf.Max(1, maxActive));
+            }
 
             if (densityConfig != null)
             {
                 return densityConfig.EvaluateEffectiveTargetAlive(
                     playTimeMinutes,
                     wave,
-                    isFtueWave,
+                    false,
                     isBossWave,
                     mutatorMult,
                     maxActive);
             }
 
-            float fallbackTarget = isFtueWave ? (wave <= 1 ? 6f : 10f) : Mathf.Clamp(12f + playTimeMinutes * 24f, 12f, 230f);
+            float fallbackTarget = Mathf.Clamp(12f + playTimeMinutes * 24f, 12f, 230f);
             if (isBossWave) fallbackTarget *= 0.5f;
             fallbackTarget *= Mathf.Max(0.1f, mutatorMult);
             return Mathf.Clamp(fallbackTarget, 0f, Mathf.Max(1, maxActive));
@@ -237,10 +251,11 @@ namespace ProjectB.Enemies
 
         public void OnJumpToWave(int targetWave)
         {
-            // The density after a wave jump follows the wave's start time: the jump moves the run clock there
-            // (never backwards), as the old density floor did.
-            float estWaveSec = densityConfig != null ? densityConfig.EvaluateWavePhaseDuration(targetWave, false) : 18f;
-            float waveStartSeconds = Mathf.Max(0f, (targetWave - 1) * estWaveSec);
+            // A wave jump moves the run clock to the wave's start on the wave clock (never backwards), so the density,
+            // the roster and the enemy scaling (all by run time since 22.1c) match that wave.
+            float waveStartSeconds = densityConfig != null
+                ? densityConfig.EvaluateWaveStartSeconds(Mathf.Max(1, targetWave))
+                : Mathf.Max(0f, (targetWave - 1) * 18f);
             if (waveStartSeconds > runClock.Seconds)
             {
                 runClock.JumpTo(waveStartSeconds);
@@ -271,16 +286,16 @@ namespace ProjectB.Enemies
                 return 0;
             }
 
-            int wave = Mathf.Max(1, waveManager.CurrentWave);
+            float seconds = Scaling.Seconds;
             EnemyData enemyData = pattern.overrideEnemy != null
                 ? pattern.overrideEnemy
-                : SelectEnemyForTier(wave, pattern.enemyTier);
+                : SelectEnemyForTier(seconds, pattern.enemyTier);
             if (enemyData == null)
             {
                 return 0;
             }
 
-            int requestedCount = pattern.EvaluateCount(wave);
+            int requestedCount = pattern.EvaluateCount(seconds / 60f);
             return SpawnFormation(
                 pattern.formationType,
                 enemyData,
@@ -401,7 +416,7 @@ namespace ProjectB.Enemies
             return spawned;
         }
 
-        private void TickFormationScheduler(float dt, int wave, float targetAlive)
+        private void TickFormationScheduler(float dt, float seconds, float targetAlive)
         {
             if (densityConfig == null || densityConfig.patterns == null || densityConfig.patterns.Count == 0)
             {
@@ -424,14 +439,14 @@ namespace ProjectB.Enemies
                 return;
             }
 
-            SpawnPatternData chosen = SelectPatternForWave(wave);
+            SpawnPatternData chosen = SelectPatternAt(seconds / 60f);
             if (chosen != null)
             {
                 SpawnPattern(chosen);
             }
         }
 
-        private void DrainPackSpawner(int wave, float targetAlive)
+        private void DrainPackSpawner(float seconds, bool isFtueWindow, float targetAlive)
         {
             int targetCap = Mathf.Min(waveManager.MaxActiveEnemies, Mathf.CeilToInt(targetAlive));
             if (waveManager.EnemiesAlive >= targetCap || !waveManager.CanSpawnMoreEnemies || spawnAccumulator < 1f)
@@ -442,9 +457,9 @@ namespace ProjectB.Enemies
             int safetyIterations = 0;
             while (spawnAccumulator >= 1f && waveManager.CanSpawnMoreEnemies && waveManager.EnemiesAlive < targetCap && safetyIterations++ < 16)
             {
-                if (pendingPackEntry == null || !IsEntryValidForCurrentState(pendingPackEntry, wave))
+                if (pendingPackEntry == null || !IsEntryValidForCurrentState(pendingPackEntry, seconds))
                 {
-                    pendingPackEntry = SelectPackEntry(wave, out pendingPackSize);
+                    pendingPackEntry = SelectPackEntry(seconds, isFtueWindow, out pendingPackSize);
                     if (pendingPackEntry == null || pendingPackEntry.enemy == null)
                     {
                         break;
@@ -466,18 +481,12 @@ namespace ProjectB.Enemies
                 }
 
                 spawnAccumulator -= spawned;
-                waveTotalPicks++;
-                if (ReferenceEquals(pendingPackEntry, activeIntroEntry))
-                {
-                    waveIntroPicks++;
-                }
-
                 pendingPackEntry = null;
                 pendingPackSize = 0;
             }
         }
 
-        private int SpawnPack(EnemyWaveEntry entry, int count)
+        private int SpawnPack(RunEnemyEntry entry, int count)
         {
             if (entry == null || entry.enemy == null || count <= 0) return 0;
 
@@ -557,11 +566,10 @@ namespace ProjectB.Enemies
             return waveManager.GetValidSpawnPosition(extraMargin);
         }
 
-        private EnemyWaveEntry SelectPackEntry(int wave, out int packSize)
+        private RunEnemyEntry SelectPackEntry(float seconds, bool isFtueWindow, out int packSize)
         {
             packSize = 1;
-            WaveConfig cfg = waveManager.Config;
-            if (cfg == null || cfg.GetEligibleEntriesForWave(wave, eligibleEntriesBuffer) == 0)
+            if (Scaling.Roster.Collect(seconds, eligibleEntriesBuffer) == 0)
             {
                 return null;
             }
@@ -579,34 +587,22 @@ namespace ProjectB.Enemies
                         tierEntriesBuffer.Add(e);
                     }
                 }
-                List<EnemyWaveEntry> source = tierEntriesBuffer.Count > 0 ? tierEntriesBuffer : eligibleEntriesBuffer;
-                EnemyWaveEntry selectedBossFodder = PickWeightedEntry(source, excludeEntry: null, applyTierWeights: false);
-                packSize = EvaluatePackSize(selectedBossFodder, wave, bossWave);
+                List<RunEnemyEntry> source = tierEntriesBuffer.Count > 0 ? tierEntriesBuffer : eligibleEntriesBuffer;
+                RunEnemyEntry selectedBossFodder = PickWeightedEntry(source, applyTierWeights: false);
+                packSize = EvaluatePackSize(selectedBossFodder, isFtueWindow);
                 return selectedBossFodder;
             }
 
-            // Intro wave rule (Decision #3): ~introSpawnShare of pack picks go to newly unlocked enemy.
-            if (activeIntroEntry != null && activeIntroEntry.enemy != null)
-            {
-                float targetShare = Mathf.Clamp01(activeIntroEntry.introSpawnShare);
-                int denom = Mathf.Max(1, waveTotalPicks + 1);
-                float currentShare = waveIntroPicks / (float)denom;
-                if (currentShare < targetShare && waveManager.SpawnRng.Value < Mathf.Clamp01(targetShare + 0.15f))
-                {
-                    packSize = EvaluatePackSize(activeIntroEntry, wave, false);
-                    return activeIntroEntry;
-                }
-            }
-
-            EnemyWaveEntry selected = PickWeightedEntry(eligibleEntriesBuffer, excludeEntry: null, applyTierWeights: true);
-            packSize = EvaluatePackSize(selected, wave, false);
+            // No intro share since 22.1c: a new enemy joins the mix by its weight from its debut.
+            RunEnemyEntry selected = PickWeightedEntry(eligibleEntriesBuffer, applyTierWeights: true);
+            packSize = EvaluatePackSize(selected, isFtueWindow);
             return selected;
         }
 
-        private int EvaluatePackSize(EnemyWaveEntry entry, int wave, bool bossWave)
+        private int EvaluatePackSize(RunEnemyEntry entry, bool isFtueWindow)
         {
             if (entry == null || entry.enemy == null) return 1;
-            if (waveManager.Config != null && waveManager.Config.IsFtueProtectedWave(wave, waveManager.IsFtueRun))
+            if (isFtueWindow)
             {
                 return 1;
             }
@@ -617,13 +613,12 @@ namespace ProjectB.Enemies
                 return waveManager.SpawnRng.Range(min, max + 1);
             }
 
-            return waveManager.Config != null ? waveManager.Config.GetEffectivePackSize(entry, wave) : 1;
+            return 1;
         }
 
-        private EnemyData SelectEnemyForTier(int wave, EnemyTier tier)
+        private EnemyData SelectEnemyForTier(float seconds, EnemyTier tier)
         {
-            WaveConfig cfg = waveManager.Config;
-            if (cfg == null || cfg.GetEligibleEntriesForWave(wave, eligibleEntriesBuffer) == 0)
+            if (Scaling.Roster.Collect(seconds, eligibleEntriesBuffer) == 0)
             {
                 return null;
             }
@@ -650,11 +645,11 @@ namespace ProjectB.Enemies
                 }
             }
 
-            List<EnemyWaveEntry> source = tierEntriesBuffer.Count > 0 ? tierEntriesBuffer : eligibleEntriesBuffer;
-            return PickWeightedEntry(source, excludeEntry: null, applyTierWeights: false)?.enemy;
+            List<RunEnemyEntry> source = tierEntriesBuffer.Count > 0 ? tierEntriesBuffer : eligibleEntriesBuffer;
+            return PickWeightedEntry(source, applyTierWeights: false)?.enemy;
         }
 
-        private SpawnPatternData SelectPatternForWave(int wave)
+        private SpawnPatternData SelectPatternAt(float minutes)
         {
             eligiblePatternsBuffer.Clear();
             float totalWeight = 0f;
@@ -662,7 +657,7 @@ namespace ProjectB.Enemies
             for (int i = 0; i < list.Count; i++)
             {
                 SpawnPatternData p = list[i];
-                if (p == null || p.weight <= 0f || !p.IsActiveOnWave(wave)) continue;
+                if (p == null || p.weight <= 0f || !p.IsActiveAt(minutes)) continue;
                 eligiblePatternsBuffer.Add(p);
                 totalWeight += p.weight;
             }
@@ -684,16 +679,15 @@ namespace ProjectB.Enemies
             return eligiblePatternsBuffer[eligiblePatternsBuffer.Count - 1];
         }
 
-        private EnemyWaveEntry PickWeightedEntry(List<EnemyWaveEntry> entries, EnemyWaveEntry excludeEntry, bool applyTierWeights)
+        private RunEnemyEntry PickWeightedEntry(List<RunEnemyEntry> entries, bool applyTierWeights)
         {
             if (entries == null || entries.Count == 0) return null;
 
             float totalWeight = 0f;
             for (int i = 0; i < entries.Count; i++)
             {
-                EnemyWaveEntry e = entries[i];
+                RunEnemyEntry e = entries[i];
                 if (e == null || e.enemy == null) continue;
-                if (excludeEntry != null && ReferenceEquals(e, excludeEntry)) continue;
                 float tierMult = applyTierWeights && densityConfig != null ? densityConfig.GetSpawnWeightMultiplier(e.enemy.tier) : 1f;
                 totalWeight += Mathf.Max(0f, e.spawnWeight) * tierMult;
             }
@@ -705,12 +699,11 @@ namespace ProjectB.Enemies
 
             float target = waveManager.SpawnRng.Value * totalWeight;
             float acc = 0f;
-            EnemyWaveEntry last = null;
+            RunEnemyEntry last = null;
             for (int i = 0; i < entries.Count; i++)
             {
-                EnemyWaveEntry e = entries[i];
+                RunEnemyEntry e = entries[i];
                 if (e == null || e.enemy == null) continue;
-                if (excludeEntry != null && ReferenceEquals(e, excludeEntry)) continue;
                 last = e;
                 float tierMult = applyTierWeights && densityConfig != null ? densityConfig.GetSpawnWeightMultiplier(e.enemy.tier) : 1f;
                 acc += Mathf.Max(0f, e.spawnWeight) * tierMult;
@@ -720,9 +713,9 @@ namespace ProjectB.Enemies
             return last ?? entries[0];
         }
 
-        private bool IsEntryValidForCurrentState(EnemyWaveEntry entry, int wave)
+        private bool IsEntryValidForCurrentState(RunEnemyEntry entry, float seconds)
         {
-            if (entry == null || entry.enemy == null || !entry.IsEligibleForWave(wave))
+            if (entry == null || entry.enemy == null || !entry.IsAvailableAt(seconds))
             {
                 return false;
             }
@@ -830,13 +823,8 @@ namespace ProjectB.Enemies
         private void RefreshWaveContext(int wave)
         {
             trackedWaveNumber = wave;
-            waveTotalPicks = 0;
-            waveIntroPicks = 0;
             pendingPackEntry = null;
             pendingPackSize = 0;
-            activeIntroEntry = waveManager != null && waveManager.Config != null
-                ? waveManager.Config.GetIntroEntryForWave(wave)
-                : null;
         }
     }
 }

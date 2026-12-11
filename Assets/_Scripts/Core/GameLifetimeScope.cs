@@ -66,6 +66,9 @@ namespace ProjectB.Core
             // Register Core Systems
             // The run's combat seconds (22.1a): GameManager ticks it, PlayTime, density, zoom and HUD read it.
             builder.Register<RunClock>(Lifetime.Scoped);
+            // The map's run schedule and the enemy roster and multipliers by run time (22.1c).
+            builder.Register<RunScheduleProvider>(Lifetime.Scoped);
+            builder.Register<EnemyScaling>(Lifetime.Scoped);
             builder.Register<RunStatistics>(Lifetime.Scoped);
             builder.Register<RunComboTracker>(Lifetime.Scoped);
             builder.Register<GameEventBus>(Lifetime.Scoped);

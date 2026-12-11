@@ -238,8 +238,8 @@ namespace ProjectB.Tests.EditMode
             var waveConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(waveConfig);
             Assert.AreEqual(11, waveConfig.enemySchedule.Count);
-            Assert.IsTrue(waveConfig.enemySchedule.Exists(e => e.enemy is ShieldedEnemyData && e.minWave == 14 && e.triggerIntroWave));
-            Assert.IsTrue(waveConfig.enemySchedule.Exists(e => e.enemy is SummonerEnemyData && e.minWave == 22 && e.triggerIntroWave));
+            Assert.IsTrue(waveConfig.enemySchedule.Exists(e => e.enemy is ShieldedEnemyData && e.minWave == 14));
+            Assert.IsTrue(waveConfig.enemySchedule.Exists(e => e.enemy is SummonerEnemyData && e.minWave == 22));
 
             Assert.AreEqual(4, waveConfig.bosses.Count);
             Assert.AreEqual("demon_lord", waveConfig.bosses[3].bossId);
@@ -339,13 +339,14 @@ namespace ProjectB.Tests.EditMode
             WaveConfig realConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             WaveConfig cfg = Track(Object.Instantiate(realConfig));
 
-            // Skips early waves (1-3), mini-boss (5,10,15,20), intro (3,6,9,12,14,18,22), and boss (25,50,75,100)
-            int[] skippedWaves = { 1, 2, 3, 5, 6, 9, 10, 12, 14, 15, 18, 20, 22, 25, 50, 75, 100 };
+            // Skips early waves (1-3), mini-boss (5,10,15,20) and boss (25,50,75,100). Intro waves are gone (22.1c):
+            // a debut wave (6, 9, 12, 14, 18, 22) is a regular wave now.
+            int[] skippedWaves = { 1, 2, 3, 5, 10, 15, 20, 25, 50, 75, 100 };
             foreach (int w in skippedWaves)
             {
                 Assert.IsFalse(WaveEventManager.CanTriggerEventOnWave(cfg, w), $"Wave {w} must NOT trigger a Wave Event");
             }
-            int[] allowedWaves = { 4, 7, 8, 11, 16, 19, 23 };
+            int[] allowedWaves = { 4, 6, 7, 8, 9, 11, 12, 14, 16, 18, 19, 22, 23 };
             foreach (int w in allowedWaves)
             {
                 Assert.IsTrue(WaveEventManager.CanTriggerEventOnWave(cfg, w), $"Regular wave {w} should allow Wave Events");

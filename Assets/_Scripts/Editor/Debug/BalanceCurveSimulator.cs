@@ -86,8 +86,8 @@ namespace ProjectB.EditorScripts
     public class BalanceCurveSimulator : EditorWindow
     {
         /// <summary>
-        /// Run minutes the reports sample (plan 22.1b). While waves still exist the simulation runs wave by wave and
-        /// every sample reads the wave active at that run time; 22.1c moves the data itself onto the run schedule.
+        /// Run minutes the reports sample (plan 22.1b). While waves still time mini-bosses, bosses and events the
+        /// simulation steps wave by wave; scaling, roster and drops come from the run schedule by run time (22.1c).
         /// </summary>
         public static readonly float[] DefaultSampleMinutes = { 1f, 3f, 5f, 8f, 10f, 12f, 15f };
         public static readonly float[] ExtendedSampleMinutes = { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f, 11f, 12f, 13f, 14f, 15f, 17.5f, 20f };
@@ -244,6 +244,13 @@ namespace ProjectB.EditorScripts
             return Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
         }
 
+        /// <summary>The run schedule the simulation reads scaling, roster and drops from (22.1c); never null.</summary>
+        public static RunScheduleConfig LoadDefaultRunSchedule()
+        {
+            RunScheduleConfig schedule = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
+            return schedule != null ? schedule : ScriptableObject.CreateInstance<RunScheduleConfig>();
+        }
+
         public static void GetDefaultXpCurveParameters(out int baseXp, out float xpExponent)
         {
             baseXp = 9;
@@ -309,11 +316,9 @@ namespace ProjectB.EditorScripts
                     $"Density: {DensityCurveConfig.DEFAULT_RESOURCE_PATH} not found, SpawnDirector fallback target (12 + 24/min, max 230), " +
                     $"{KILL_MODEL_LABEL}");
             }
-            sb.AppendLine(
-                $"HpLinear={config.hpLinearPerWave:F3}, HpQuad={config.hpQuadraticPerWave:F4}, " +
-                $"DmgLinear={config.damageLinearPerWave:F3}, MaxDmgMult={config.maxDamageMultiplier:F2}, " +
-                $"CoinLinear={config.coinLinearPerWave:F3}, MaxCoinMult={config.maxCoinMultiplier:F2}");
-            sb.AppendLine("Each sample reads the wave active at that run time (waves stand in for the run schedule until 22.1c).");
+            RunScheduleConfig schedule = LoadDefaultRunSchedule();
+            sb.AppendLine($"Scaling, roster and drops: run schedule '{schedule.name}' by run time (22.1c); " +
+                "waves still time mini-bosses, bosses and events.");
             sb.AppendLine();
 
             for (int i = 0; i < sampleMinutes.Length; i++)
@@ -321,35 +326,30 @@ namespace ProjectB.EditorScripts
                 float sampleSeconds = Mathf.Max(0f, sampleMinutes[i] * 60f);
                 WaveSimRow row = rows[FindRowAt(rows, sampleSeconds)];
                 int wave = row.Wave;
-                float hpMult = config.GetHpDifficultyMultiplier(wave);
-                float dmgMult = config.GetDamageDifficultyMultiplier(wave);
-                float coinMult = config.GetCoinMultiplier(wave);
-                float elitePct = config.GetEliteChanceForWave(wave) * 100f;
+                float hpMult = schedule.EvaluateHp(sampleSeconds);
+                float dmgMult = schedule.EvaluateDamage(sampleSeconds);
+                float coinMult = schedule.EvaluateCoin(sampleSeconds);
+                float elitePct = schedule.EvaluateEliteChance(sampleSeconds) * 100f;
                 int clock = Mathf.RoundToInt(sampleSeconds);
                 float killsPerMinute = row.DurationSeconds > 0f ? row.Kills * 60f / row.DurationSeconds : 0f;
 
                 bool isBoss = row.IsBoss;
                 bool isMiniBoss = WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval);
-                EnemyWaveEntry intro = config.GetIntroEntryForWave(wave);
 
                 sb.Append(
                     $"t {clock / 60,2}:{clock % 60:00} | W{wave,3} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | " +
                     $"Alive {row.AvgTargetAlive,3:F0} | Kills/min {killsPerMinute,4:F0} | Lv {LevelAtSeconds(rows, sampleSeconds, baseXp, xpExp),2} | Elite {elitePct,2:F0}%");
-                if (intro != null && intro.enemy != null)
-                {
-                    sb.Append($" | INTRO: {intro.enemy.name} ({Mathf.RoundToInt(intro.introSpawnShare * 100f)}%)");
-                }
                 if (isMiniBoss) sb.Append(" | MINI-BOSS");
                 if (isBoss) sb.Append(" | BOSS");
                 sb.AppendLine();
 
                 EnemyData highestNonExploder = null;
-                if (config.enemySchedule != null)
+                if (schedule.enemies != null)
                 {
-                    for (int e = 0; e < config.enemySchedule.Count; e++)
+                    for (int e = 0; e < schedule.enemies.Length; e++)
                     {
-                        EnemyWaveEntry entry = config.enemySchedule[e];
-                        if (entry == null || !entry.IsEligibleForWave(wave)) continue;
+                        RunEnemyEntry entry = schedule.enemies[e];
+                        if (entry == null || !entry.IsAvailableAt(sampleSeconds)) continue;
 
                         EnemyData ed = entry.enemy;
                         int scaledHp = Mathf.Max(1, Mathf.RoundToInt(ed.hp * hpMult));
@@ -364,7 +364,7 @@ namespace ProjectB.EditorScripts
                     }
                 }
 
-                if (wave >= config.minWaveForElites && highestNonExploder != null)
+                if (elitePct > 0f && highestNonExploder != null)
                 {
                     int berserkerHp = Mathf.Max(1, Mathf.RoundToInt(highestNonExploder.hp * hpMult * config.eliteHpMultiplier));
                     int berserkerDmg = Mathf.Max(1, Mathf.RoundToInt(highestNonExploder.contactDamage * dmgMult * config.eliteDamageMultiplier));
@@ -580,10 +580,10 @@ namespace ProjectB.EditorScripts
             return new DpsSimulationSummary
             {
                 Archetypes = entries,
-                GolemHp = GetBossScaledHp(config, 25),
-                NecromancerHp = GetBossScaledHp(config, 50),
-                FrostLichHp = GetBossScaledHp(config, 75),
-                DemonLordHp = GetBossScaledHp(config, 100),
+                GolemHp = GetBossScaledHp(config, rows, 25),
+                NecromancerHp = GetBossScaledHp(config, rows, 50),
+                FrostLichHp = GetBossScaledHp(config, rows, 75),
+                DemonLordHp = GetBossScaledHp(config, rows, 100),
                 GolemArrivalMinutes = WaveStartMinutes(rows, 25),
                 NecromancerArrivalMinutes = WaveStartMinutes(rows, 50),
                 FrostLichArrivalMinutes = WaveStartMinutes(rows, 75),
@@ -793,13 +793,15 @@ namespace ProjectB.EditorScripts
             public float TotalMinutes;
         }
 
-        private static int GetBossScaledHp(WaveConfig config, int wave)
+        /// <summary>Boss HP at its arrival: the run schedule's HP multiplier at the start of its wave (22.1c).</summary>
+        private static int GetBossScaledHp(WaveConfig config, List<WaveSimRow> rows, int wave)
         {
             if (config == null || config.bosses == null || config.bosses.Count == 0) return 0;
             int idx = WaveManager.GetBossIndexForWave(wave, config.bossInterval, config.bosses.Count);
             BossData boss = config.bosses[idx];
             if (boss == null) return 0;
-            return Mathf.Max(1, Mathf.RoundToInt(boss.hp * config.GetHpDifficultyMultiplier(wave)));
+            float arrivalSeconds = wave >= 1 && wave <= rows.Count ? rows[wave - 1].StartSeconds : rows[rows.Count - 1].StartSeconds;
+            return Mathf.Max(1, Mathf.RoundToInt(boss.hp * LoadDefaultRunSchedule().EvaluateHp(arrivalSeconds)));
         }
 
         private static float CoinsPerHour(RunAggregate run)
@@ -1005,6 +1007,9 @@ namespace ProjectB.EditorScripts
             if (config == null || maxWave <= 0) return rows;
 
             DensityCurveConfig density = LoadDefaultDensityConfig();
+            RunScheduleConfig schedule = LoadDefaultRunSchedule();
+            // The game's run clock runs from the first frame, the wave clock after the start delay.
+            float startDelay = density != null ? Mathf.Max(0f, density.initialStartDelay) : 0f;
 
             float cumCoins = 0f;
             float cumShards = 0f;
@@ -1021,10 +1026,11 @@ namespace ProjectB.EditorScripts
                 bool isBoss = hasBosses && WaveManager.IsBossWave(wave, config.bossInterval);
                 bool isMiniBoss = WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval);
 
-                float hpMult = config.GetHpDifficultyMultiplier(wave);
-                float coinMult = config.GetCoinMultiplier(wave);
-
                 float waveStartSeconds = runSeconds;
+                // Scaling by run time (22.1c): bosses and mini-bosses at their arrival, the horde below at mid-wave.
+                float arrivalSeconds = waveStartSeconds + startDelay;
+                float hpMult = schedule.EvaluateHp(arrivalSeconds);
+                float coinMult = schedule.EvaluateCoin(arrivalSeconds);
                 float shardsBefore = cumShards;
                 float waveHp;
                 float waveXp;
@@ -1055,8 +1061,14 @@ namespace ProjectB.EditorScripts
                     avgTargetAlive = AverageTargetAlive(config, density, waveStartSeconds, waveDuration);
                     kills = EstimateKillsPerSecond(avgTargetAlive) * waveDuration;
 
-                    WaveKillProfile profile = BuildKillProfile(config, density, wave, coinMult);
-                    float eliteChance = config.GetEliteChanceForWave(wave);
+                    // The curves rise linearly through a wave: mid-wave is the wave's mean.
+                    float midSeconds = arrivalSeconds + waveDuration * 0.5f;
+                    float miniBossHpMult = hpMult;
+                    float miniBossCoinMult = coinMult;
+                    hpMult = schedule.EvaluateHp(midSeconds);
+                    coinMult = schedule.EvaluateCoin(midSeconds);
+                    WaveKillProfile profile = BuildKillProfile(schedule, density, midSeconds, coinMult, miniBossCoinMult);
+                    float eliteChance = schedule.EvaluateEliteChance(midSeconds);
                     float effectiveHpMult = hpMult * (1f - eliteChance + eliteChance * avgEliteHpMult);
 
                     // HP the build must chew through to keep up with the turnover.
@@ -1067,7 +1079,7 @@ namespace ProjectB.EditorScripts
                     if (isMiniBoss)
                     {
                         // Mini-bosses skip tier drop scaling: burst count x full xpDrop / coinDrop (EnemyDeathHandler).
-                        waveHp += profile.MiniBossBaseHp * hpMult * config.miniBossHpMultiplier;
+                        waveHp += profile.MiniBossBaseHp * miniBossHpMult * config.miniBossHpMultiplier;
                         waveXp += config.miniBossXpBurstCount * profile.MiniBossXpPerCrystal;
                         waveCoins += config.miniBossCoinBurstCount * profile.MiniBossCoinsPerDrop;
                         cumShards += config.miniBossShardReward;
@@ -1076,7 +1088,7 @@ namespace ProjectB.EditorScripts
                     if (includeEvents && config.waveEventsEnabled && wave >= config.firstWaveEventWave && !isMiniBoss)
                     {
                         float swarmAvgCount = (config.swarmRushMinCount + config.swarmRushMaxCount) * 0.5f;
-                        GetEnemyDropsPerKill(config.swarmRushEnemyData, density, wave, coinMult, profile,
+                        GetEnemyDropsPerKill(config.swarmRushEnemyData, density, schedule, midSeconds, coinMult, profile,
                             out float swarmXpPerKill, out float swarmCoinsPerKill);
                         float swarmCoins = swarmAvgCount * swarmCoinsPerKill;
                         float goblinCoins = config.goldGoblinData != null
@@ -1184,19 +1196,20 @@ namespace ProjectB.EditorScripts
         /// Share of spawned enemies per schedule entry: SpawnDirector picks packs by spawnWeight x tier weight,
         /// and each pick spawns a tier-sized pack.
         /// </summary>
-        private static float GetEnemyShareWeight(WaveConfig config, DensityCurveConfig density, EnemyWaveEntry entry, int wave)
+        private static float GetEnemyShareWeight(DensityCurveConfig density, RunEnemyEntry entry)
         {
             float pickWeight = Mathf.Max(0f, entry.spawnWeight);
             if (density == null)
             {
-                return pickWeight * config.GetEffectivePackSize(entry, wave);
+                return pickWeight;
             }
 
             density.GetPackSizeRange(entry.enemy.tier, out int packMin, out int packMax);
             return pickWeight * density.GetSpawnWeightMultiplier(entry.enemy.tier) * (packMin + packMax) * 0.5f;
         }
 
-        private static WaveKillProfile BuildKillProfile(WaveConfig config, DensityCurveConfig density, int wave, float coinMult)
+        private static WaveKillProfile BuildKillProfile(
+            RunScheduleConfig schedule, DensityCurveConfig density, float seconds, float coinMult, float miniBossCoinMult)
         {
             float shareSum = 0f;
             float hpSum = 0f;
@@ -1207,31 +1220,31 @@ namespace ProjectB.EditorScripts
             float miniXpSum = 0f;
             float miniCoinSum = 0f;
 
-            if (config.enemySchedule != null)
+            if (schedule.enemies != null)
             {
-                for (int i = 0; i < config.enemySchedule.Count; i++)
+                for (int i = 0; i < schedule.enemies.Length; i++)
                 {
-                    EnemyWaveEntry entry = config.enemySchedule[i];
-                    if (entry == null || !entry.IsEligibleForWave(wave)) continue;
+                    RunEnemyEntry entry = schedule.enemies[i];
+                    if (entry == null || !entry.IsAvailableAt(seconds)) continue;
 
                     EnemyData enemy = entry.enemy;
                     bool tierScaled = density != null && !enemy.bypassTierScaling;
-                    float share = GetEnemyShareWeight(config, density, entry, wave);
+                    float share = GetEnemyShareWeight(density, entry);
                     float hp = enemy.hp * (tierScaled ? density.GetHpMultiplier(enemy.tier) : 1f);
-                    GetEnemyDropsPerKill(enemy, density, wave, coinMult, default, out float xpPerKill, out float coinsPerKill);
+                    GetEnemyDropsPerKill(enemy, density, schedule, seconds, coinMult, default, out float xpPerKill, out float coinsPerKill);
 
                     shareSum += share;
                     hpSum += share * hp;
                     xpSum += share * xpPerKill;
                     coinSum += share * coinsPerKill;
 
-                    // WaveConfig.SelectMiniBossEnemyForWave: raw spawnWeight, exploders excluded.
+                    // EnemyRoster.SelectMiniBossEnemy: raw spawnWeight, exploders excluded.
                     if (enemy is ExploderEnemyData) continue;
                     float w = Mathf.Max(0f, entry.spawnWeight);
                     miniWeightSum += w;
                     miniHpSum += w * enemy.hp;
                     miniXpSum += w * Mathf.Max(0, enemy.xpDrop);
-                    miniCoinSum += w * (enemy.coinDrop > 0 ? enemy.coinDrop * coinMult : 0f);
+                    miniCoinSum += w * (enemy.coinDrop > 0 ? enemy.coinDrop * miniBossCoinMult : 0f);
                 }
             }
 
@@ -1242,19 +1255,21 @@ namespace ProjectB.EditorScripts
                 CoinsPerKill = shareSum > 0f ? coinSum / shareSum : 0.07f,
                 MiniBossBaseHp = miniWeightSum > 0f ? miniHpSum / miniWeightSum : 20f,
                 MiniBossXpPerCrystal = miniWeightSum > 0f ? miniXpSum / miniWeightSum : 2f,
-                MiniBossCoinsPerDrop = miniWeightSum > 0f ? miniCoinSum / miniWeightSum : coinMult
+                MiniBossCoinsPerDrop = miniWeightSum > 0f ? miniCoinSum / miniWeightSum : miniBossCoinMult
             };
         }
 
         /// <summary>
         /// Expected drops of one regular kill, as in <c>EnemyDeathHandler</c>: XP = xpDrop x tier XP multiplier;
-        /// coins = clamp01(coinDropChance x tier coin-chance multiplier) x coinDrop x wave coin multiplier.
+        /// coins = clamp01(coinDropChance x tier coin-chance multiplier) x coinDrop x coin multiplier, the run-time parts
+        /// from the run schedule at <paramref name="seconds"/>.
         /// Falls back to <paramref name="fallback"/> when <paramref name="enemy"/> is missing.
         /// </summary>
         private static void GetEnemyDropsPerKill(
             EnemyData enemy,
             DensityCurveConfig density,
-            int wave,
+            RunScheduleConfig schedule,
+            float seconds,
             float coinMult,
             WaveKillProfile fallback,
             out float xpPerKill,
@@ -1268,8 +1283,10 @@ namespace ProjectB.EditorScripts
             }
 
             bool tierScaled = density != null && !enemy.bypassTierScaling;
-            float tierXpMult = tierScaled ? density.GetXpMultiplier(enemy.tier, wave) : 1f;
-            float tierCoinChanceMult = tierScaled ? density.GetCoinChanceMultiplier(enemy.tier, wave) : 1f;
+            float tierXpMult = tierScaled ? density.GetTierXpMultiplier(enemy.tier) * schedule.EvaluateXp(seconds) : 1f;
+            float tierCoinChanceMult = tierScaled
+                ? density.GetTierCoinChanceMultiplier(enemy.tier) * schedule.EvaluateCoinChance(seconds)
+                : 1f;
             xpPerKill = Mathf.Max(0, enemy.xpDrop) * tierXpMult;
             float coinChance = Mathf.Clamp01(enemy.coinDropChance * tierCoinChanceMult);
             coinsPerKill = enemy.coinDrop > 0 ? coinChance * enemy.coinDrop * coinMult : 0f;

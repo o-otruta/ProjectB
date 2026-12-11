@@ -153,11 +153,6 @@ namespace ProjectB.Enemies
                 return false;
             }
 
-            if (config.GetIntroEntryForWave(wave) != null)
-            {
-                return false;
-            }
-
             return true;
         }
 
@@ -183,11 +178,6 @@ namespace ProjectB.Enemies
                 return false;
             }
 
-            if (config.GetIntroEntryForWave(wave) != null)
-            {
-                return false;
-            }
-
             return true;
         }
 
@@ -209,11 +199,6 @@ namespace ProjectB.Enemies
             }
 
             if (config.bosses != null && config.bosses.Count > 0 && WaveManager.IsBossWave(wave, config.bossInterval))
-            {
-                return false;
-            }
-
-            if (config.GetIntroEntryForWave(wave) != null)
             {
                 return false;
             }

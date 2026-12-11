@@ -15,14 +15,14 @@ MonoBehaviour:
   patternId: cluster
   formationType: 4
   enemyTier: 0
-  minWave: 2
-  maxWave: 0
+  minMinute: 0.316
+  maxMinute: 0
   weight: 1
-  countByWave:
+  countByMinute:
     serializedVersion: 2
     m_Curve:
     - serializedVersion: 3
-      time: 1
+      time: 0
       value: 8
       inSlope: 0
       outSlope: 0
@@ -31,7 +31,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 15
+      time: 4.38
       value: 14
       inSlope: 0
       outSlope: 0
@@ -40,7 +40,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 35
+      time: 10.38
       value: 20
       inSlope: 0
       outSlope: 0
@@ -49,7 +49,7 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 60
+      time: 16.49
       value: 24
       inSlope: 0
       outSlope: 0
