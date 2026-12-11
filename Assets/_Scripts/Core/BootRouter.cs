@@ -30,6 +30,23 @@ namespace ProjectB.Core
         public const int START_SCENE_FRAMES = 3;
         public const float FADE_OUT_SECONDS = 0.3f;
 
+        /// <summary>
+        /// True from Boot's first frame until the start scene is loaded and shown. Tools that load scenes themselves
+        /// (BalanceBot, Visual Benchmark) wait for it: the start scene is requested a frame or more after Play Mode
+        /// begins, so it would land after their Gameplay and replace it.
+        /// </summary>
+        public static bool IsRouting { get; private set; }
+
+        private void Awake()
+        {
+            IsRouting = true;
+        }
+
+        private void OnDestroy()
+        {
+            IsRouting = false;
+        }
+
         private IEnumerator Start()
         {
             RootServices.TryResolve(out SaveManager saveManager);
@@ -83,6 +100,7 @@ namespace ProjectB.Core
             }
             WebBrowserBridge.HideLoader();
             screen.FadeOutAndDestroy(FADE_OUT_SECONDS);
+            IsRouting = false;
             Destroy(gameObject);
         }
 
