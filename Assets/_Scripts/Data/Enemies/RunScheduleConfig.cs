@@ -44,10 +44,40 @@ namespace ProjectB.Data.Enemies
         public int targetAlive;
     }
 
+    /// <summary>What a slot of the event stream starts (22.1d1): an event from the pool or a mutator.</summary>
+    public enum RunEventSlotKind
+    {
+        Event = 0,
+        Mutator = 1
+    }
+
+    /// <summary>One slot of the run's single stream of events and mutators.</summary>
+    [Serializable]
+    public struct RunEventSlot
+    {
+        [Min(0f)]
+        [Tooltip("Run second of the slot before the jitter")]
+        public float seconds;
+
+        public RunEventSlotKind kind;
+    }
+
+    /// <summary>An event of the map's pool and the run second from which a slot may pick it.</summary>
+    [Serializable]
+    public struct RunEventPoolEntry
+    {
+        public WaveEventType type;
+
+        [Min(0f)]
+        [Tooltip("Run second from which an event slot may pick this event")]
+        public float fromSeconds;
+    }
+
     /// <summary>
     /// The schedule of one map's run by run time (plan 22.1c): who can spawn when, and how enemy HP, damage, drops and
     /// elite chance grow with the minutes. Curves are keyed in minutes of run time (<c>RunClock</c>).
-    /// Mini-bosses, events, the living arena and the boss join this asset in 22.1d.
+    /// Since 22.1d1 it also holds the run's moments: mini-bosses, the stream of events and mutators and the living
+    /// arena (<c>RunTimeline</c> fires them). The boss joins in 22.1d2.
     /// </summary>
     [CreateAssetMenu(fileName = "RunSchedule", menuName = "ProjectB/Data/Enemies/RunSchedule")]
     public class RunScheduleConfig : ScriptableObject
@@ -80,6 +110,26 @@ namespace ProjectB.Data.Enemies
         [Header("First Run (FTUE)")]
         [Tooltip("Lighter windows at the start of a player's first run, in order. Outside the first run they do nothing.")]
         public RunFtueWindow[] ftueWindows = Array.Empty<RunFtueWindow>();
+
+        [Header("Mini-Bosses")]
+        [Tooltip("Run seconds a mini-boss arrives at. It waits while the boss is alive.")]
+        public float[] miniBossSeconds = Array.Empty<float>();
+
+        [Header("Event Stream")]
+        [Tooltip("One stream of events and mutators: each slot starts an event or a mutator, never both at once. " +
+                 "A slot waits while another event or mutator runs or the boss is alive; a newer slot drops a waiting one.")]
+        public RunEventSlot[] eventSlots = Array.Empty<RunEventSlot>();
+
+        [Min(0f)]
+        [Tooltip("Each slot moves by a seeded random offset in ±this many seconds")]
+        public float eventSlotJitterSeconds = 10f;
+
+        [Tooltip("Events an event slot picks from (never the same one twice in a row when another fits)")]
+        public RunEventPoolEntry[] eventPool = Array.Empty<RunEventPoolEntry>();
+
+        [Header("Living Arena")]
+        [Tooltip("Run seconds new barrels and a Challenge Shrine appear near the hero (no banner)")]
+        public float[] livingArenaSeconds = Array.Empty<float>();
 
         public float EvaluateHp(float seconds) => Evaluate(hpByMinute, seconds, 1f, 0.1f);
         public float EvaluateDamage(float seconds) => Evaluate(damageByMinute, seconds, 1f, 0.1f);

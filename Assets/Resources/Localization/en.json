@@ -477,8 +477,6 @@
   "mutator.fog.title": "DENSE FOG!",
   "mutator.glass_horde.subtitle": "x0.5 ENEMY HP  •  x2 ENEMY COUNT",
   "mutator.glass_horde.title": "GLASS HORDE!",
-  "mutator.waves_left.many": "{0} WAVES",
-  "mutator.waves_left.one": "{0} WAVE",
   "reaction.electrify.desc": "Lightning charges water or steam: enemies in it are stunned.",
   "reaction.electrify.label": "SHOCK",
   "reaction.electrify.name": "Electrify",

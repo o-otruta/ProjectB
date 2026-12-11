@@ -20,6 +20,13 @@ namespace ProjectB.Core
 
         public float Minutes => Seconds / 60f;
 
+        /// <summary>
+        /// Counts <see cref="JumpTo"/> and <see cref="Reset"/> calls. A reader that sees it change knows the seconds
+        /// moved without being played (a DEV jump, a staged scene, a new run): <see cref="RunTimeline"/> treats the
+        /// moments it skipped as passed instead of firing them.
+        /// </summary>
+        public int JumpCount { get; private set; }
+
         [Inject]
         public RunClock(RunStartGate startGate)
         {
@@ -50,12 +57,14 @@ namespace ProjectB.Core
         public void JumpTo(float seconds)
         {
             Seconds = Mathf.Max(0f, seconds);
+            JumpCount++;
         }
 
         /// <summary>Back to 0:00 (a new run on the same objects, tests).</summary>
         public void Reset()
         {
             Seconds = 0f;
+            JumpCount++;
         }
     }
 }

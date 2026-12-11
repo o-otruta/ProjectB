@@ -143,24 +143,23 @@ namespace ProjectB.Arena
         private void SubscribeToEvents()
         {
             if (_isSubscribed || _eventBus == null) return;
-            _eventBus.Subscribe<WaveCompletedEvent>(OnWaveCompleted);
+            _eventBus.Subscribe<RunBeatEvent>(OnRunBeat);
             _isSubscribed = true;
         }
 
         private void UnsubscribeFromEvents()
         {
             if (!_isSubscribed || _eventBus == null) return;
-            _eventBus.Unsubscribe<WaveCompletedEvent>(OnWaveCompleted);
+            _eventBus.Unsubscribe<RunBeatEvent>(OnRunBeat);
             _isSubscribed = false;
         }
 
-        private void OnWaveCompleted(WaveCompletedEvent evt)
+        /// <summary>Living arena (22.1d1): new barrels and a Challenge Shrine at the run schedule's moments, no banner.</summary>
+        private void OnRunBeat(RunBeatEvent evt)
         {
-            if (_config == null || _config.DynamicRespawnWaveInterval <= 0) return;
-            if (evt.CompletedWave > 0 && evt.CompletedWave % _config.DynamicRespawnWaveInterval == 0)
-            {
-                RespawnInteractablesNearHero(null, out _);
-            }
+            if (evt.Kind != RunBeatKind.LivingArena || _config == null) return;
+            if (_heroHealth != null && _heroHealth.IsDead) return;
+            RespawnInteractablesNearHero(null, out _);
         }
 
         public void GenerateArena(int? overrideSeed = null)

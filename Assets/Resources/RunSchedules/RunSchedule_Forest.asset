@@ -2748,3 +2748,39 @@ MonoBehaviour:
     hpMultiplier: 0.85
     damageMultiplier: 0.9
     targetAlive: 10
+  miniBossSeconds:
+  - 240
+  - 480
+  - 720
+  eventSlots:
+  - seconds: 70
+    kind: 0
+  - seconds: 150
+    kind: 0
+  - seconds: 315
+    kind: 0
+  - seconds: 395
+    kind: 0
+  - seconds: 555
+    kind: 1
+  - seconds: 635
+    kind: 0
+  - seconds: 780
+    kind: 1
+  - seconds: 840
+    kind: 0
+  eventSlotJitterSeconds: 10
+  eventPool:
+  - type: 1
+    fromSeconds: 56.03
+  - type: 2
+    fromSeconds: 56.03
+  - type: 3
+    fromSeconds: 56.03
+  - type: 4
+    fromSeconds: 56.03
+  - type: 5
+    fromSeconds: 330
+  livingArenaSeconds:
+  - 300
+  - 600

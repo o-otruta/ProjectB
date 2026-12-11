@@ -114,7 +114,6 @@ MonoBehaviour:
   hasteAuraDamageMultiplier: 1.5
   hasteAuraRadius: 3.5
   hasteAuraSpeedBonus: 0.2
-  miniBossInterval: 5
   miniBossHpMultiplier: 5
   miniBossDamageMultiplier: 2
   miniBossScale: 1.85
@@ -145,9 +144,6 @@ MonoBehaviour:
   arenaPadding: 3
   maxActiveEnemies: 300
   waveEventsEnabled: 1
-  firstWaveEventWave: 4
-  minWavesBetweenEvents: 3
-  maxWavesBetweenEvents: 4
   swarmRushEnemyData: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
   swarmRushMinCount: 24
   swarmRushMaxCount: 32
@@ -171,8 +167,6 @@ MonoBehaviour:
   packSizeBonusWaveInterval: 20
   maxPackSizeBonus: 2
   corridorHordeEnabled: 1
-  firstCorridorHordeWave: 19
-  corridorHordeInterval: 10
   corridorHordeDuration: 12
   corridorHordeSpawnInterval: 0.3
   corridorHordeBatchSize: 2
@@ -180,9 +174,6 @@ MonoBehaviour:
   corridorHordeCorridorHalfWidth: 3.5
   corridorHordeEnemyData: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
   waveMutatorsEnabled: 1
-  firstWaveMutatorWave: 30
-  minWavesBetweenMutators: 3
-  maxWavesBetweenMutators: 5
   waveMutators:
   - {fileID: 11400000, guid: 9cbbac016adb78e4b830b8731fc99106, type: 2}
   - {fileID: 11400000, guid: 8af9f0bba59529341ac857ffc9c77b4c, type: 2}

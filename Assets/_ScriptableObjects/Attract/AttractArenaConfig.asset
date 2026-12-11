@@ -90,7 +90,6 @@ MonoBehaviour:
   MinPropDecorations: 140
   MaxPropDecorations: 180
   PropLawnBias: 0.82
-  DynamicRespawnWaveInterval: 0
   DynamicRespawnMinBarrels: 0
   DynamicRespawnMaxBarrels: 0
   DynamicRespawnMinRadius: 22

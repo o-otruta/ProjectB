@@ -2,15 +2,18 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 using VContainer;
+using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Enemies;
 
 namespace ProjectB.UI
 {
     /// <summary>
-    /// HUD wave track (UI redesign, variant A): "WAVE ① ② ③ ④ ☠" — the current block of waves up to the next
-    /// mini-boss / boss, so the player sees how far the next big fight is. Done waves green, current gold and
-    /// slightly bigger, upcoming dark; the last node is the mini-boss (orange) or boss (red) wave.
+    /// HUD wave track (UI redesign, variant A): "WAVE ① ② ③ ④ ☠" — the current block of waves, so the player sees
+    /// how far the next big fight is. Done waves green, current gold and slightly bigger, upcoming dark. The last node
+    /// shows the skull when the block ends with the boss wave (red) or holds a mini-boss moment of the run schedule
+    /// (orange, 22.1d1: mini-bosses come by run time, the block's waves are mapped to time by the wave clock);
+    /// otherwise it is a plain node. Replaced by the boss track in 22.1f.
     /// Updates only on <see cref="WaveCompletedEvent"/>; Zero-GC (preallocated nodes, char buffers).
     /// </summary>
     public class WaveTrackUI : MonoBehaviour
@@ -31,16 +34,18 @@ namespace ProjectB.UI
 
         private WaveManager waveManager;
         private GameEventBus eventBus;
+        private RunTimeline timeline;
         private bool isSubscribed;
         private int lastWave = int.MinValue;
         private readonly char[] buffer = new char[8];
 
         [Inject]
-        public void Construct(WaveManager waveManager, GameEventBus eventBus)
+        public void Construct(WaveManager waveManager, GameEventBus eventBus, RunTimeline timeline = null)
         {
             Unsubscribe();
             this.waveManager = waveManager;
             this.eventBus = eventBus;
+            this.timeline = timeline;
             if (isActiveAndEnabled) Subscribe();
         }
 
@@ -88,10 +93,14 @@ namespace ProjectB.UI
             if (wave == lastWave || nodes == null || nodes.Length == 0) return;
             lastWave = wave;
 
-            int miniInterval = waveManager != null && waveManager.Config != null ? waveManager.Config.miniBossInterval : nodes.Length;
             int bossInterval = waveManager != null && waveManager.Config != null ? waveManager.Config.bossInterval : 0;
-            int blockSize = Mathf.Max(1, miniInterval);
+            int blockSize = Mathf.Max(1, nodes.Length);
             int start = GetBlockStart(wave, blockSize);
+            int blockEnd = start + blockSize - 1;
+            bool blockHasBoss = WaveManager.IsBossWave(blockEnd, bossInterval);
+            bool blockHasMiniBoss = !blockHasBoss && timeline != null
+                && timeline.HasBeatBetween(RunBeatKind.MiniBoss, WaveStartSeconds(start), WaveStartSeconds(blockEnd + 1));
+            bool marked = blockHasBoss || blockHasMiniBoss;
             UiTheme theme = UiTheme.Current;
 
             for (int i = 0; i < nodes.Length; i++)
@@ -106,9 +115,8 @@ namespace ProjectB.UI
                 if (!visible) continue;
 
                 NodeState state = GetNodeState(nodeWave, wave);
-                bool isBoss = last && WaveManager.IsBossWave(nodeWave, bossInterval);
                 Color fill;
-                if (last) fill = state == NodeState.Upcoming ? (isBoss ? theme.danger : theme.warning) : (state == NodeState.Current ? theme.gold : theme.xpFill);
+                if (last && marked) fill = state == NodeState.Upcoming ? (blockHasBoss ? theme.danger : theme.warning) : (state == NodeState.Current ? theme.gold : theme.xpFill);
                 else fill = state == NodeState.Done ? theme.xpFill : state == NodeState.Current ? theme.gold : theme.surfaceRaised;
                 node.color = fill;
                 float s = state == NodeState.Current ? currentScale : 1f;
@@ -120,7 +128,11 @@ namespace ProjectB.UI
                     nodeLabels[i].SetCharArray(buffer, 0, len);
                     nodeLabels[i].color = state == NodeState.Upcoming ? theme.textSecondary : theme.background;
                 }
-                if (last && bossIcon != null) bossIcon.color = state == NodeState.Upcoming ? theme.white : theme.background;
+                if (last && bossIcon != null)
+                {
+                    bossIcon.enabled = marked;
+                    bossIcon.color = state == NodeState.Upcoming ? theme.white : theme.background;
+                }
             }
 
             for (int i = 0; i < connectors.Length; i++)
@@ -132,6 +144,12 @@ namespace ProjectB.UI
             }
 
             if (Application.isPlaying && wave > 1) UiTween.Punch(transform, 0.08f, 0.3f);
+        }
+
+        private float WaveStartSeconds(int wave)
+        {
+            ProjectB.Data.Enemies.DensityCurveConfig density = waveManager != null ? waveManager.DensityConfig : null;
+            return density != null ? density.EvaluateWaveStartSeconds(wave) : Mathf.Max(0, wave - 1) * 18f;
         }
 
 #if UNITY_EDITOR

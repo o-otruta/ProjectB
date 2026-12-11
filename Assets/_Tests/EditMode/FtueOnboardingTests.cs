@@ -220,7 +220,6 @@ namespace ProjectB.Tests.EditMode
             testConfig.minWaveForElites = 1;
             testConfig.eliteChancePerWave = 1f;
             testConfig.maxEliteChance = 1f;
-            testConfig.firstWaveEventWave = 1;
             testConfig.waveEventsEnabled = true;
 
             EnemyData dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
@@ -241,10 +240,7 @@ namespace ProjectB.Tests.EditMode
                 }
             };
 
-            Assert.IsFalse(WaveEventManager.CanTriggerEventOnWave(testConfig, 1, isFtueRun: true));
-            Assert.IsFalse(WaveEventManager.CanTriggerEventOnWave(testConfig, 2, isFtueRun: true));
-            Assert.IsTrue(WaveEventManager.CanTriggerEventOnWave(testConfig, 3, isFtueRun: true));
-            Assert.IsTrue(WaveEventManager.CanTriggerEventOnWave(testConfig, 1, isFtueRun: false));
+            // Events in the FTUE windows: RunTimelineTests (the event stream waits there since 22.1d1).
 
             SaveManager sm = CreateSaveManager();
             Assert.IsTrue(sm.IsFirstRun);

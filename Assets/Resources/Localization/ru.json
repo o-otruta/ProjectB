@@ -477,8 +477,6 @@
   "mutator.fog.title": "ГУСТОЙ ТУМАН!",
   "mutator.glass_horde.subtitle": "x0.5 HP ВРАГОВ  •  x2 КОЛИЧЕСТВО ВРАГОВ",
   "mutator.glass_horde.title": "СТЕКЛЯННАЯ ОРДА!",
-  "mutator.waves_left.many": "{0} ВОЛНЫ",
-  "mutator.waves_left.one": "{0} ВОЛНА",
   "reaction.electrify.desc": "Молния пускает ток по воде и пару: враги в них оглушены.",
   "reaction.electrify.label": "ТОК",
   "reaction.electrify.name": "Электризация",

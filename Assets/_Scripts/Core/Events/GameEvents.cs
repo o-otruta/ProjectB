@@ -810,28 +810,52 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Sprint 16.3: A wave mutator (Fog, Elite Surge, Glass Horde) started for N waves.
+    /// Sprint 16.3: A wave mutator (Fog, Elite Surge, Glass Horde) started; since 22.1d1 it lasts combat seconds.
     /// </summary>
     public struct WaveMutatorStartedEvent
     {
         public WaveMutatorType MutatorType;
         public string Title;
         public string Subtitle;
-        public int DurationWaves;
-        public int StartWave;
+        public float DurationSeconds;
 
         public WaveMutatorStartedEvent(
             WaveMutatorType mutatorType,
             string title,
             string subtitle,
-            int durationWaves,
-            int startWave)
+            float durationSeconds)
         {
             MutatorType = mutatorType;
             Title = title;
             Subtitle = subtitle;
-            DurationWaves = durationWaves;
-            StartWave = startWave;
+            DurationSeconds = durationSeconds;
+        }
+    }
+
+    /// <summary>A kind of scheduled moment of the run (22.1d1).</summary>
+    public enum RunBeatKind : byte
+    {
+        MiniBoss = 0,
+        EventSlot = 1,
+        LivingArena = 2
+    }
+
+    /// <summary>
+    /// 22.1d1: a moment of the run schedule has come (<see cref="ProjectB.Core.RunTimeline"/>). The service of that
+    /// kind does the action: the mini-boss spawner, the event stream, the arena. <see cref="Index"/> is the entry's
+    /// index in its schedule block, <see cref="Seconds"/> the moment's run second (with the slot jitter).
+    /// </summary>
+    public struct RunBeatEvent
+    {
+        public RunBeatKind Kind;
+        public int Index;
+        public float Seconds;
+
+        public RunBeatEvent(RunBeatKind kind, int index, float seconds)
+        {
+            Kind = kind;
+            Index = index;
+            Seconds = seconds;
         }
     }
 

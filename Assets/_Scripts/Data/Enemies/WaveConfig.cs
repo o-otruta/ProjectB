@@ -141,10 +141,7 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Бонус к скорости союзных врагов в ауре HasteAura (0.2 = +20%)")]
         public float hasteAuraSpeedBonus = 0.2f;
 
-        [Header("Mini-Bosses (Every N Waves)")]
-        [Tooltip("Интервал волн для появления мини-босса (каждые 5 волн, кроме босс-волн)")]
-        public int miniBossInterval = 5;
-
+        [Header("Mini-Bosses (moments: RunScheduleConfig.miniBossSeconds)")]
         [Tooltip("Множитель HP мини-босса относительно обычного врага")]
         public float miniBossHpMultiplier = 5f;
 
@@ -228,21 +225,9 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Глобальный лимит одновременно живых врагов на арене (волны, события, призывы).")]
         public int maxActiveEnemies = 300;
 
-        [Header("Wave Events (Sprint 10)")]
-        [Tooltip("Включить случайные события волн каждые 3-4 обычные волны")]
+        [Header("Wave Events (Sprint 10; slots: RunScheduleConfig.eventSlots)")]
+        [Tooltip("Включить события из пула карты (Swarm Rush, Gold Goblin, Blood Moon, Elite Ambush)")]
         public bool waveEventsEnabled = true;
-
-        [Min(1)]
-        [Tooltip("Минимальный номер волны, начиная с которого могут запускаться события волн")]
-        public int firstWaveEventWave = 4;
-
-        [Min(1)]
-        [Tooltip("Минимальный интервал обычных волн между событиями")]
-        public int minWavesBetweenEvents = 3;
-
-        [Min(1)]
-        [Tooltip("Максимальный интервал обычных волн между событиями")]
-        public int maxWavesBetweenEvents = 4;
 
         [Tooltip("Враг, спавнящийся кольцом во время Swarm Rush (по умолчанию SkeletonData)")]
         public EnemyData swarmRushEnemyData;
@@ -288,16 +273,8 @@ namespace ProjectB.Data.Enemies
         public int maxPackSizeBonus = 2;
 
         [Header("Corridor Horde Event (Sprint 16.1)")]
-        [Tooltip("Enable periodic one-sided Corridor Horde waves roughly every 10 waves")]
+        [Tooltip("Let event slots pick the one-sided Corridor Horde from the map's event pool")]
         public bool corridorHordeEnabled = true;
-
-        [Min(1)]
-        [Tooltip("First eligible wave for Corridor Horde (keeps early FTUE/intro runs W1-W12 untouched)")]
-        public int firstCorridorHordeWave = 19;
-
-        [Min(2)]
-        [Tooltip("Target interval in waves between Corridor Horde events")]
-        public int corridorHordeInterval = 10;
 
         [Min(3f)]
         [Tooltip("Duration in seconds of the directional Corridor Horde stream")]
@@ -323,20 +300,8 @@ namespace ProjectB.Data.Enemies
         public EnemyData corridorHordeEnemyData;
 
         [Header("Wave Mutators (Sprint 16.3)")]
-        [Tooltip("Enable periodic Wave Mutators on W30+ (Fog, Elite Surge, Glass Horde)")]
+        [Tooltip("Let mutator slots of the run schedule start Wave Mutators (Fog, Elite Surge, Glass Horde)")]
         public bool waveMutatorsEnabled = true;
-
-        [Min(1)]
-        [Tooltip("Minimum wave number on which Wave Mutators can trigger")]
-        public int firstWaveMutatorWave = 30;
-
-        [Min(1)]
-        [Tooltip("Minimum waves between Wave Mutators")]
-        public int minWavesBetweenMutators = 3;
-
-        [Min(1)]
-        [Tooltip("Maximum waves between Wave Mutators")]
-        public int maxWavesBetweenMutators = 5;
 
         [Tooltip("Configured Wave Mutator SO assets")]
         public List<WaveMutatorData> waveMutators = new List<WaveMutatorData>();

@@ -143,11 +143,7 @@ namespace ProjectB.Data
         [Tooltip("Bias placing flowers, mushrooms and small ruins inside/near lawns (0 = uniform, 1 = strong lawn preference).")]
         [Range(0f, 1f)] public float PropLawnBias = 0.82f;
 
-        [Header("Dynamic Arena Respawn")]
-        [Min(0)]
-        [Tooltip("Respawn fresh barrels and a Challenge Shrine near the hero every N completed waves (0 = disabled)")]
-        public int DynamicRespawnWaveInterval = 12;
-
+        [Header("Dynamic Arena Respawn (moments: RunScheduleConfig.livingArenaSeconds)")]
         [Min(0)]
         public int DynamicRespawnMinBarrels = 2;
 

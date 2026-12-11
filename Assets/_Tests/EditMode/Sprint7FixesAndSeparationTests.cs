@@ -280,19 +280,11 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(orcEntry);
 
             Assert.AreEqual(6, skeletonEntry.minWave);
-            Assert.IsFalse(WaveManager.IsMiniBossWave(skeletonEntry.minWave, config.miniBossInterval, config.bossInterval));
             Assert.AreEqual(9, bombEntry.minWave);
-            Assert.IsFalse(WaveManager.IsMiniBossWave(bombEntry.minWave, config.miniBossInterval, config.bossInterval));
 
             Assert.AreEqual(3, batEntry.minWave);
             Assert.AreEqual(12, orcEntry.minWave);
             Assert.AreEqual(18, goblinEntry.minWave);
-            foreach (var entry in config.enemySchedule)
-            {
-                if (entry != null && entry.minWave > 1)
-                    Assert.IsFalse(WaveManager.IsMiniBossWave(entry.minWave, config.miniBossInterval, config.bossInterval),
-                        $"{entry.enemy.name} debut W{entry.minWave} collides with a mini-boss wave");
-            }
             // 22.1c: no intro share any more; a new enemy joins by its weight (RunScheduleTests).
         }
 

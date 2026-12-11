@@ -18,9 +18,9 @@ MonoBehaviour:
   subtitleFallback: "x2 ELITE CHANCE  \u2022  x2 MINI-BOSS SHARDS"
   titleKey: mutator.elite_surge.title
   subtitleKey: mutator.elite_surge.subtitle
-  minWave: 30
+  minSeconds: 537.55
   selectionWeight: 1
-  durationWaves: 1
+  durationSeconds: 18
   enemyHpMultiplier: 1
   enemyCountMultiplier: 1
   eliteChanceMultiplier: 2

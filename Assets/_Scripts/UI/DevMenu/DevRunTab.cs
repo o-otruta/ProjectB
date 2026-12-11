@@ -21,7 +21,7 @@ namespace ProjectB.UI.DevMenu
             b.Section("Waves and bosses");
             b.Button("+1 Wave", () => c.Waves?.JumpToWave(c.Waves.CurrentWave + 1), DevMenuStyle.Action);
             b.Button("+1 min", () => c.Clock?.JumpTo(c.Clock.Seconds + 60f), DevMenuStyle.Action);
-            b.Button("W5 mini-boss", () => c.Waves?.JumpToWave(5), DevMenuStyle.Warn);
+            b.Button("Mini-boss now", () => c.Waves?.SpawnMiniBoss(), DevMenuStyle.Warn);
             b.Button("W25 Golem", () => c.Waves?.JumpToWave(25), DevMenuStyle.Boss);
             b.Button("W50 Necro", () => c.Waves?.JumpToWave(50), DevMenuStyle.Boss);
             b.Button("W75 Lich", () => c.Waves?.JumpToWave(75), DevMenuStyle.Boss);
@@ -43,7 +43,7 @@ namespace ProjectB.UI.DevMenu
             Event(b, "Elite Ambush", WaveEventType.EliteAmbush, DevMenuStyle.Magic);
             Event(b, "Corridor Horde", WaveEventType.CorridorHorde, DevMenuStyle.Warn);
 
-            b.Section("Mutators (one wave)");
+            b.Section("Mutators");
             Mutator(b, "Fog", WaveMutatorType.Fog, DevMenuStyle.Action);
             Mutator(b, "Elite Surge", WaveMutatorType.EliteSurge, DevMenuStyle.Magic);
             Mutator(b, "Glass Horde", WaveMutatorType.GlassHorde, DevMenuStyle.Warn);

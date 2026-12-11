@@ -9,24 +9,13 @@ namespace ProjectB.Tests.EditMode
     public class BossWaveTests
     {
         [Test]
-        public void WaveClassification_IdentifiesMiniBossAndBossWavesCorrectly()
+        public void WaveClassification_IdentifiesBossWavesCorrectly()
         {
-            // Normal waves
+            // Mini-bosses come by run time since 22.1d1 (RunTimelineTests); only the boss still comes by wave.
             Assert.IsFalse(WaveManager.IsBossWave(1, 25));
-            Assert.IsFalse(WaveManager.IsMiniBossWave(1, 5, 25));
-            Assert.IsFalse(WaveManager.IsMiniBossWave(4, 5, 25));
-
-            // Mini-boss waves (5, 10, 15, 20, 30)
-            Assert.IsTrue(WaveManager.IsMiniBossWave(5, 5, 25));
-            Assert.IsTrue(WaveManager.IsMiniBossWave(10, 5, 25));
-            Assert.IsTrue(WaveManager.IsMiniBossWave(20, 5, 25));
-            Assert.IsTrue(WaveManager.IsMiniBossWave(30, 5, 25));
-
-            // Boss waves (25, 50, 75, 100) are NOT mini-boss waves
+            Assert.IsFalse(WaveManager.IsBossWave(5, 25));
             Assert.IsTrue(WaveManager.IsBossWave(25, 25));
-            Assert.IsFalse(WaveManager.IsMiniBossWave(25, 5, 25));
             Assert.IsTrue(WaveManager.IsBossWave(50, 25));
-            Assert.IsFalse(WaveManager.IsMiniBossWave(50, 5, 25));
 
             // Alternating Golem (0) and Necromancer (1)
             Assert.AreEqual(0, WaveManager.GetBossIndexForWave(25, 25, 2));

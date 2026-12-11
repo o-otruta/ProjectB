@@ -117,8 +117,6 @@ namespace ProjectB.Tests.EditMode
             cfg.maxWaveDuration = 0f;
             cfg.maxActiveEnemies = 300;
             cfg.corridorHordeEnabled = true;
-            cfg.firstCorridorHordeWave = 19;
-            cfg.corridorHordeInterval = 10;
             cfg.corridorHordeDuration = 12f;
             cfg.corridorHordeSpawnInterval = 0.30f;
             cfg.corridorHordeBatchSize = 2;
@@ -215,19 +213,9 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveEventManager_CorridorHorde_StartsAtW19_SkipsBlockedWaves_AndSpawnsFromSingleCorridor()
+        public void WaveEventManager_CorridorHorde_SpawnsFromSingleCorridor_AndEndsCleanly()
         {
-            var realCfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(realCfg);
-
-            Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 10, false), "Must not fire before W19");
-            Assert.IsTrue(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 19, false), "W19 is clean regular wave");
-            Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 25, false), "Boss wave W25 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 30, false), "Mini-boss wave W30 must be skipped");
-            // Intro waves are gone (22.1c): a former debut wave is a regular wave.
-            Assert.IsTrue(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 22, false), "Former intro wave W22 is a regular wave");
-            Assert.IsTrue(WaveEventManager.CanTriggerCorridorHordeOnWave(realCfg, 32, false), "Former intro wave W32 is a regular wave");
-
+            // When Corridor Horde may start (the event pool from 5:30) is RunTimelineTests' part since 22.1d1.
             var hordeMob = Track(ScriptableObject.CreateInstance<EnemyData>());
             hordeMob.hp = 100;
             hordeMob.speed = 3f;
@@ -254,11 +242,8 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(evtMgr, "overrideConfig", cfg);
             evtMgr.Construct(waveMgr, heroHealth, null, null, null, bus, null, new EnemyRuntimeModifiers());
 
-            // Wave 18 -> nothing yet; Wave 19 -> CorridorHorde triggers!
-            bus.Publish(new WaveCompletedEvent(17, 18));
             Assert.AreEqual(WaveEventType.None, evtMgr.ActiveEventType);
-
-            bus.Publish(new WaveCompletedEvent(18, 19));
+            Assert.IsTrue(evtMgr.StartEvent(WaveEventType.CorridorHorde));
             Assert.AreEqual(WaveEventType.CorridorHorde, evtMgr.ActiveEventType);
             Assert.AreEqual(3, evtMgr.CorridorSpawnedTotal);
             Assert.AreEqual(3, waveMgr.EnemiesAlive);
@@ -280,12 +265,6 @@ namespace ProjectB.Tests.EditMode
             // Tick past remaining duration -> event ends cleanly
             evtMgr.TickEvent(6.0f);
             Assert.AreEqual(WaveEventType.None, evtMgr.ActiveEventType);
-
-            // While another event is already active, Corridor Horde must not interrupt/overlap it
-            Assert.IsTrue(evtMgr.StartEvent(WaveEventType.BloodMoon));
-            SetPrivateField(evtMgr, "nextCorridorHordeWave", 29);
-            bus.Publish(new WaveCompletedEvent(28, 29));
-            Assert.AreEqual(WaveEventType.BloodMoon, evtMgr.ActiveEventType);
         }
 
         // --- Sprint 16.2: Splitter Slime, Frost Wisp, Siege Golemite ---
@@ -524,9 +503,9 @@ namespace ProjectB.Tests.EditMode
         {
             var m = Track(ScriptableObject.CreateInstance<WaveMutatorData>());
             m.mutatorType = type;
-            m.minWave = 30;
+            m.minSeconds = 0f;
             m.selectionWeight = 1f;
-            m.durationWaves = 1;
+            m.durationSeconds = 18f;
             switch (type)
             {
                 case WaveMutatorType.Fog:
@@ -586,7 +565,9 @@ namespace ProjectB.Tests.EditMode
             var cfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(cfg);
             Assert.IsTrue(cfg.waveMutatorsEnabled);
-            Assert.AreEqual(30, cfg.firstWaveMutatorWave);
+            Assert.AreEqual(18f, fog.durationSeconds, 0.001f);
+            Assert.AreEqual(18f, elite.durationSeconds, 0.001f);
+            Assert.AreEqual(18f, glass.durationSeconds, 0.001f);
             Assert.AreEqual(3, cfg.waveMutators.Count);
             Assert.AreSame(fog, cfg.FindMutatorByType(WaveMutatorType.Fog));
             Assert.AreSame(elite, cfg.FindMutatorByType(WaveMutatorType.EliteSurge));
@@ -649,25 +630,6 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveMutators_Scheduling_StartsAtW30_AllowsMiniBoss_SkipsBossWaves()
-        {
-            var realCfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(realCfg);
-
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 1));
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 29));
-            Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 30), "W30 (mini-boss) must allow mutators");
-            Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 31));
-            Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 35), "W35 (mini-boss) must allow mutators");
-            // Intro waves are gone (22.1c): a former debut wave is a regular wave.
-            Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 32), "Former intro wave W32 is a regular wave");
-            Assert.IsTrue(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 46), "Former intro wave W46 is a regular wave");
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 50), "Boss wave W50 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 75), "Boss wave W75 must be skipped");
-            Assert.IsFalse(WaveEventManager.CanTriggerMutatorOnWave(realCfg, 100), "Boss wave W100 must be skipped");
-        }
-
-        [Test]
         public void WaveMutator_Fog_BoostsXp_DrivesFogVisualsAndOverlay_AndRestoresCleanlyWithoutLeaks()
         {
             RenderSettings.fog = false;
@@ -684,7 +646,6 @@ namespace ProjectB.Tests.EditMode
             cfg.waveEventsEnabled = false;
             cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
-            cfg.firstWaveMutatorWave = 30;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.Fog) };
 
             var (heroGo, heroHealth, _, bus) = CreateHero();
@@ -728,7 +689,7 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                bus.Publish(new WaveCompletedEvent(29, 30));
+                Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.Fog));
                 Assert.AreEqual(WaveMutatorType.Fog, evtMgr.ActiveMutatorType);
                 Assert.AreEqual(1.5f, evtMgr.ActiveXpMultiplier, 0.001f);
 
@@ -752,8 +713,10 @@ namespace ProjectB.Tests.EditMode
                 int boostedXp = (int)typeof(XpCrystal).GetField("xpAmount", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(spawnedCrystal);
                 Assert.AreEqual(15, boostedXp, "Fog mutator must grant 1.5x XP");
 
-                // Completing wave 30 ends 1-wave Fog and fades visuals + restores RenderSettings
-                bus.Publish(new WaveCompletedEvent(30, 31));
+                // 18 combat seconds end Fog (22.1d1: seconds, not waves); visuals fade and RenderSettings come back
+                evtMgr.TickEvent(16.5f);
+                Assert.AreEqual(WaveMutatorType.Fog, evtMgr.ActiveMutatorType, "Fog still runs at 17.5 s of 18");
+                evtMgr.TickEvent(0.6f);
                 Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
                 evtMgr.TickEvent(1.0f);
                 overlay.TickOverlay();
@@ -778,7 +741,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveMutator_EliteSurge_DoublesEliteChance_AndDoublesMiniBossShardsAcrossWaveOverlap()
+        public void WaveMutator_EliteSurge_DoublesEliteChance_AndDoublesMiniBossShardsPastItsEnd()
         {
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemyData.hp = 100;
@@ -789,11 +752,9 @@ namespace ProjectB.Tests.EditMode
             cfg.waveEventsEnabled = false;
             cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
-            cfg.firstWaveMutatorWave = 30;
             cfg.minWaveForElites = 10;
             cfg.eliteChancePerWave = 0.025f;
             cfg.maxEliteChance = 0.35f;
-            cfg.miniBossInterval = 5;
             cfg.bossInterval = 25;
             cfg.miniBossShardReward = 1;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.EliteSurge) };
@@ -816,14 +777,13 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                bus.Publish(new WaveCompletedEvent(29, 30));
+                Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.EliteSurge));
                 Assert.AreEqual(WaveMutatorType.EliteSurge, evtMgr.ActiveMutatorType);
                 Assert.AreEqual(2f, waveMgr.RuntimeModifiers.MutatorEliteChanceMultiplier, 0.001f);
                 Assert.AreEqual(2, waveMgr.RuntimeModifiers.MutatorMiniBossShardMultiplier);
 
-                // Spawn W30 mini-boss while Elite Surge is active
-                SetPrivateField(waveMgr, "currentWave", 30);
-                typeof(WaveManager).GetMethod("SpawnMiniBoss", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(waveMgr, null);
+                // Spawn a mini-boss while Elite Surge is active
+                waveMgr.SpawnMiniBoss();
                 EnemyBase miniBossA = null;
                 foreach (var e in waveMgr.ActiveEnemies)
                 {
@@ -832,8 +792,8 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(miniBossA);
                 Assert.AreEqual(2, miniBossA.ShardRewardMultiplier);
 
-                // Even if wave 30 ends via wave overlap before mini-boss dies, its stamped ShardRewardMultiplier yields 2 shards!
-                bus.Publish(new WaveCompletedEvent(30, 31));
+                // Even if Elite Surge ends before the mini-boss dies, its stamped ShardRewardMultiplier yields 2 shards!
+                evtMgr.TickEvent(18.5f);
                 Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
                 Assert.AreEqual(1, waveMgr.RuntimeModifiers.MutatorMiniBossShardMultiplier);
 
@@ -841,8 +801,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(2, runStats.BossShardsEarned, "Mini-boss spawned during Elite Surge must still drop 2x shards");
 
                 // Pooled reuse outside Elite Surge must reset ShardRewardMultiplier to 1
-                SetPrivateField(waveMgr, "currentWave", 35);
-                typeof(WaveManager).GetMethod("SpawnMiniBoss", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(waveMgr, null);
+                waveMgr.SpawnMiniBoss();
                 EnemyBase miniBossB = null;
                 foreach (var e in waveMgr.ActiveEnemies)
                 {
@@ -876,7 +835,6 @@ namespace ProjectB.Tests.EditMode
             cfg.waveEventsEnabled = false;
             cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
-            cfg.firstWaveMutatorWave = 30;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.GlassHorde) };
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
@@ -902,7 +860,7 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(evtMgr, "overrideConfig", cfg);
             evtMgr.Construct(waveMgr, heroHealth, null, null, null, bus, null, waveMgr.RuntimeModifiers);
 
-            bus.Publish(new WaveCompletedEvent(30, 31));
+            Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.GlassHorde));
             Assert.AreEqual(WaveMutatorType.GlassHorde, evtMgr.ActiveMutatorType);
 
             SetPrivateField(waveMgr, "currentWave", 31);
@@ -922,15 +880,11 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(50, e.MaxHp, "Glass Horde must halve enemy HP (100 * 0.5 = 50)");
             }
 
-            // Advance timer phase to W32 -> Glass Horde ends cleanly
-            for (int i = 0; i < 8; i++)
-            {
-                director.TickWithDeltaTime(1.0f);
-            }
-            Assert.AreEqual(32, waveMgr.CurrentWave);
+            // 18 combat seconds end Glass Horde cleanly (22.1d1: seconds, not waves)
+            evtMgr.TickEvent(18.5f);
             Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
 
-            // Despawn W31 enemies, then tick W32 -> target returns to 10
+            // Despawn the Glass Horde enemies, then tick -> target returns to 10
             var w31Enemies = new List<EnemyBase>(waveMgr.ActiveEnemies);
             for (int i = 0; i < w31Enemies.Count; i++)
             {
@@ -991,7 +945,8 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.GlassHorde));
             Assert.IsTrue(contentGo.activeSelf);
             Assert.AreEqual("GLASS HORDE!", titleGo.GetComponent<TextMeshProUGUI>().text);
-            Assert.AreEqual("1 WAVE", statusGo.GetComponent<TextMeshProUGUI>().text);
+            Assert.AreEqual(banner.GetCachedSecondsLabel(18), statusGo.GetComponent<TextMeshProUGUI>().text,
+                "a mutator counts down its seconds (22.1d1)");
 
             MethodInfo refreshMethod = typeof(WaveEventBannerUI).GetMethod("RefreshStatusText", BindingFlags.Instance | BindingFlags.NonPublic);
             // A bound delegate keeps reflection plumbing (MethodInfo.Invoke) out of the measured loop.
@@ -1020,45 +975,6 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(so.FindProperty("m_FogKeepLinear").boolValue, "Linear fog shader variants must be kept");
             Assert.IsFalse(so.FindProperty("m_FogKeepExp").boolValue, "Exp fog variants should be stripped");
             Assert.IsFalse(so.FindProperty("m_FogKeepExp2").boolValue, "Exp2 fog variants should be stripped");
-        }
-
-        [Test]
-        public void WaveMutators_EliteSurge_OnlySelectedOnMiniBossWaves()
-        {
-            var dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
-            var cfg = CreateMinimalWaveConfig(dummyEnemy);
-            cfg.miniBossInterval = 5;
-            cfg.bossInterval = 25;
-            cfg.firstWaveMutatorWave = 30;
-
-            WaveMutatorData eliteSurge = CreateTestMutator(WaveMutatorType.EliteSurge);
-            eliteSurge.selectionWeight = 100f;
-            WaveMutatorData fog = CreateTestMutator(WaveMutatorType.Fog);
-            fog.selectionWeight = 1f;
-            WaveMutatorData glass = CreateTestMutator(WaveMutatorType.GlassHorde);
-            glass.selectionWeight = 1f;
-
-            var evtGo = Track(new GameObject("EliteSurgeFilterMgr", typeof(WaveEventManager)));
-            var evtMgr = evtGo.AddComponent<WaveEventManager>();
-            MethodInfo pickMethod = typeof(WaveEventManager).GetMethod("PickNextMutator", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(pickMethod);
-
-            // Only EliteSurge configured -> returns null on non-mini-boss waves, EliteSurge on mini-boss waves
-            cfg.waveMutators = new List<WaveMutatorData> { eliteSurge };
-            Assert.IsNull(pickMethod.Invoke(evtMgr, new object[] { cfg, 31 }));
-            Assert.IsNull(pickMethod.Invoke(evtMgr, new object[] { cfg, 33 }));
-            Assert.IsNull(pickMethod.Invoke(evtMgr, new object[] { cfg, 34 }));
-            Assert.AreSame(eliteSurge, pickMethod.Invoke(evtMgr, new object[] { cfg, 30 }));
-            Assert.AreSame(eliteSurge, pickMethod.Invoke(evtMgr, new object[] { cfg, 35 }));
-
-            // With all 3 mutators and overwhelming weight (100 vs 1), EliteSurge must never be chosen on a non-mini-boss wave
-            cfg.waveMutators = new List<WaveMutatorData> { eliteSurge, fog, glass };
-            for (int i = 0; i < 50; i++)
-            {
-                var picked = pickMethod.Invoke(evtMgr, new object[] { cfg, 31 }) as WaveMutatorData;
-                Assert.IsNotNull(picked);
-                Assert.AreNotEqual(WaveMutatorType.EliteSurge, picked.mutatorType, "Elite Surge must not be selected on non-mini-boss waves");
-            }
         }
     }
 }

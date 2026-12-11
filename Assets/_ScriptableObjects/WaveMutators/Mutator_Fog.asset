@@ -18,9 +18,9 @@ MonoBehaviour:
   subtitleFallback: "REDUCED VISIBILITY  \u2022  +50% XP"
   titleKey: mutator.fog.title
   subtitleKey: mutator.fog.subtitle
-  minWave: 30
+  minSeconds: 537.55
   selectionWeight: 1
-  durationWaves: 1
+  durationSeconds: 18
   enemyHpMultiplier: 1
   enemyCountMultiplier: 1
   eliteChanceMultiplier: 1

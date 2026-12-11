@@ -17,17 +17,17 @@ namespace ProjectB.Data.Enemies
         public string subtitleKey;
 
         [Header("Scheduling")]
-        [Min(1)]
-        [Tooltip("First wave on which this mutator may trigger")]
-        public int minWave = 30;
+        [Min(0f)]
+        [Tooltip("Run second from which a mutator slot may pick this mutator")]
+        public float minSeconds = 535f;
 
         [Min(0.01f)]
         [Tooltip("Relative weighted selection probability among eligible mutators")]
         public float selectionWeight = 1f;
 
-        [Min(1)]
-        [Tooltip("How many waves this mutator stays active")]
-        public int durationWaves = 1;
+        [Min(1f)]
+        [Tooltip("Combat seconds this mutator stays active")]
+        public float durationSeconds = 18f;
 
         [Header("Gameplay Multipliers")]
         [Min(0.1f)]
@@ -57,11 +57,11 @@ namespace ProjectB.Data.Enemies
         public Color directionalLightTint = new Color(0.68f, 0.78f, 0.96f, 1f);
         [Range(0.2f, 1.2f)] public float directionalLightIntensityScale = 0.68f;
 
-        public bool IsEligibleForWave(int wave)
+        public bool IsEligibleAt(float runSeconds)
         {
             return mutatorType != WaveMutatorType.None
                 && selectionWeight > 0f
-                && wave >= Mathf.Max(1, minWave);
+                && runSeconds >= minSeconds;
         }
     }
 }

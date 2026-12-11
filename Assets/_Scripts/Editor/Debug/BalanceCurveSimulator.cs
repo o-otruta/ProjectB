@@ -318,7 +318,7 @@ namespace ProjectB.EditorScripts
             }
             RunScheduleConfig schedule = LoadDefaultRunSchedule();
             sb.AppendLine($"Scaling, roster and drops: run schedule '{schedule.name}' by run time (22.1c); " +
-                "waves still time mini-bosses, bosses and events.");
+                "mini-bosses and event slots by run time (22.1d1); waves still time the boss.");
             sb.AppendLine();
 
             for (int i = 0; i < sampleMinutes.Length; i++)
@@ -334,7 +334,7 @@ namespace ProjectB.EditorScripts
                 float killsPerMinute = row.DurationSeconds > 0f ? row.Kills * 60f / row.DurationSeconds : 0f;
 
                 bool isBoss = row.IsBoss;
-                bool isMiniBoss = WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval);
+                bool isMiniBoss = row.MiniBosses > 0;
 
                 sb.Append(
                     $"t {clock / 60,2}:{clock % 60:00} | W{wave,3} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | " +
@@ -766,10 +766,37 @@ namespace ProjectB.EditorScripts
             return sb.ToString();
         }
 
+        /// <summary>Moments of a run-schedule block in [from, to).</summary>
+        private static int CountMoments(float[] moments, float from, float to)
+        {
+            if (moments == null) return 0;
+            int count = 0;
+            for (int i = 0; i < moments.Length; i++)
+            {
+                if (moments[i] >= from && moments[i] < to) count++;
+            }
+            return count;
+        }
+
+        /// <summary>Event-stream slots (events and mutators) whose nominal moment lies in [from, to).</summary>
+        private static int CountEventSlots(RunScheduleConfig schedule, float from, float to)
+        {
+            if (schedule == null || schedule.eventSlots == null) return 0;
+            int count = 0;
+            for (int i = 0; i < schedule.eventSlots.Length; i++)
+            {
+                float t = schedule.eventSlots[i].seconds;
+                if (t >= from && t < to) count++;
+            }
+            return count;
+        }
+
         private struct WaveSimRow
         {
             public int Wave;
             public bool IsBoss;
+            /// <summary>Mini-bosses whose run-schedule moment falls in this wave (22.1d1).</summary>
+            public int MiniBosses;
             public float TotalHp;
             public float RequiredAoeDps;
             public float DurationSeconds;
@@ -1018,17 +1045,17 @@ namespace ProjectB.EditorScripts
             float xpBuffer = 0f;
 
             float avgEliteHpMult = (config.eliteHpMultiplier + config.juggernautHpMultiplier + config.hasteAuraHpMultiplier) / 3f;
-            float eventInterval = Mathf.Max(1f, (config.minWavesBetweenEvents + config.maxWavesBetweenEvents) * 0.5f);
             bool hasBosses = config.bosses != null && config.bosses.Count > 0;
 
             for (int wave = 1; wave <= maxWave; wave++)
             {
                 bool isBoss = hasBosses && WaveManager.IsBossWave(wave, config.bossInterval);
-                bool isMiniBoss = WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval);
 
                 float waveStartSeconds = runSeconds;
                 // Scaling by run time (22.1c): bosses and mini-bosses at their arrival, the horde below at mid-wave.
                 float arrivalSeconds = waveStartSeconds + startDelay;
+                int miniBosses = 0;
+                int eventSlots = 0;
                 float hpMult = schedule.EvaluateHp(arrivalSeconds);
                 float coinMult = schedule.EvaluateCoin(arrivalSeconds);
                 float shardsBefore = cumShards;
@@ -1058,6 +1085,9 @@ namespace ProjectB.EditorScripts
                 else
                 {
                     waveDuration = EvaluateWavePhaseSeconds(config, density, wave);
+                    // Mini-bosses and event slots by run time (22.1d1): the ones whose moment falls in this wave.
+                    miniBosses = CountMoments(schedule.miniBossSeconds, arrivalSeconds, arrivalSeconds + waveDuration);
+                    eventSlots = CountEventSlots(schedule, arrivalSeconds, arrivalSeconds + waveDuration);
                     avgTargetAlive = AverageTargetAlive(config, density, waveStartSeconds, waveDuration);
                     kills = EstimateKillsPerSecond(avgTargetAlive) * waveDuration;
 
@@ -1076,16 +1106,16 @@ namespace ProjectB.EditorScripts
                     waveXp = kills * profile.XpPerKill;
                     waveCoins = kills * profile.CoinsPerKill;
 
-                    if (isMiniBoss)
+                    if (miniBosses > 0)
                     {
                         // Mini-bosses skip tier drop scaling: burst count x full xpDrop / coinDrop (EnemyDeathHandler).
-                        waveHp += profile.MiniBossBaseHp * miniBossHpMult * config.miniBossHpMultiplier;
-                        waveXp += config.miniBossXpBurstCount * profile.MiniBossXpPerCrystal;
-                        waveCoins += config.miniBossCoinBurstCount * profile.MiniBossCoinsPerDrop;
-                        cumShards += config.miniBossShardReward;
+                        waveHp += miniBosses * profile.MiniBossBaseHp * miniBossHpMult * config.miniBossHpMultiplier;
+                        waveXp += miniBosses * config.miniBossXpBurstCount * profile.MiniBossXpPerCrystal;
+                        waveCoins += miniBosses * config.miniBossCoinBurstCount * profile.MiniBossCoinsPerDrop;
+                        cumShards += miniBosses * config.miniBossShardReward;
                     }
 
-                    if (includeEvents && config.waveEventsEnabled && wave >= config.firstWaveEventWave && !isMiniBoss)
+                    if (includeEvents && config.waveEventsEnabled && eventSlots > 0)
                     {
                         float swarmAvgCount = (config.swarmRushMinCount + config.swarmRushMaxCount) * 0.5f;
                         GetEnemyDropsPerKill(config.swarmRushEnemyData, density, schedule, midSeconds, coinMult, profile,
@@ -1100,11 +1130,13 @@ namespace ProjectB.EditorScripts
                         float avgEventCoins = (swarmCoins + goblinCoins + bloodMoonExtraCoins + ambushCoins) * 0.25f;
                         float avgEventXp = (swarmAvgCount * swarmXpPerKill + 8f + waveXp * Mathf.Max(0f, config.bloodMoonXpMultiplier - 1f) + 12f) * 0.25f;
 
-                        waveCoins += avgEventCoins / eventInterval;
-                        waveXp += avgEventXp / eventInterval;
+                        // Mutator slots are counted as events: their XP / coin bonus is of the same order.
+                        waveCoins += avgEventCoins * eventSlots;
+                        waveXp += avgEventXp * eventSlots;
                     }
 
-                    if (shrineClearRate > 0f && wave % 12 == 0)
+                    if (shrineClearRate > 0f
+                        && CountMoments(schedule.livingArenaSeconds, arrivalSeconds, arrivalSeconds + waveDuration) > 0)
                     {
                         waveCoins += 100f * shrineClearRate;
                         cumShards += config.shrineShardReward * shrineClearRate;
@@ -1131,6 +1163,7 @@ namespace ProjectB.EditorScripts
                 {
                     Wave = wave,
                     IsBoss = isBoss,
+                    MiniBosses = miniBosses,
                     TotalHp = waveHp,
                     RequiredAoeDps = waveHp / Mathf.Max(1f, waveDuration),
                     DurationSeconds = waveDuration,

@@ -477,8 +477,6 @@
   "mutator.fog.title": "ГУСТИЙ ТУМАН!",
   "mutator.glass_horde.subtitle": "x0.5 HP ВОРОГІВ  •  x2 КІЛЬКІСТЬ ВОРОГІВ",
   "mutator.glass_horde.title": "СКЛЯНА ОРДА!",
-  "mutator.waves_left.many": "{0} ХВИЛІ",
-  "mutator.waves_left.one": "{0} ХВИЛЯ",
   "reaction.electrify.desc": "Блискавка пускає струм водою й парою: вороги в них оглушені.",
   "reaction.electrify.label": "СТРУМ",
   "reaction.electrify.name": "Електризація",

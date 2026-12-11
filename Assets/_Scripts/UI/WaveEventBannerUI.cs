@@ -20,7 +20,6 @@ namespace ProjectB.UI
     public class WaveEventBannerUI : MonoBehaviour, ILayoutModeConsumer
     {
         private readonly string[] cachedSecondsLabels = new string[61];
-        private readonly string[] cachedMutatorWaveLabels = new string[8];
         private readonly string[] cachedAmbushLabels =
         {
             "CLEARED!",
@@ -55,7 +54,6 @@ namespace ProjectB.UI
         private float punchScale = 1f;
         private int lastDisplayedSeconds = -1;
         private int lastDisplayedRemainingElites = -1;
-        private int lastDisplayedRemainingWaves = -1;
         private Action cachedLanguageChanged;
         private LayoutMode currentLayoutMode = LayoutMode.Portrait;
         private LayoutModeBinding layoutBinding;
@@ -78,28 +76,12 @@ namespace ProjectB.UI
             return cachedSecondsLabels[cachedSecondsLabels.Length - 1];
         }
 
-        public string GetCachedMutatorWaveLabel(int waves)
-        {
-            if (string.IsNullOrEmpty(cachedMutatorWaveLabels[0])) RefreshLocalizedLabels();
-            if (waves >= 0 && waves < cachedMutatorWaveLabels.Length)
-            {
-                return cachedMutatorWaveLabels[waves];
-            }
-            return cachedMutatorWaveLabels[cachedMutatorWaveLabels.Length - 1];
-        }
-
         private void RefreshLocalizedLabels()
         {
             string secUnit = Loc.Get("ui.unit.seconds", "s");
             for (int i = 0; i < cachedSecondsLabels.Length; i++)
             {
                 cachedSecondsLabels[i] = $"{i}{secUnit}";
-            }
-            for (int i = 0; i < cachedMutatorWaveLabels.Length; i++)
-            {
-                cachedMutatorWaveLabels[i] = i == 1
-                    ? Loc.Format("mutator.waves_left.one", i)
-                    : Loc.Format("mutator.waves_left.many", i);
             }
             cachedAmbushLabels[0] = Loc.Get("event.ambush.cleared", "CLEARED!");
             cachedAmbushLabels[1] = Loc.Format("event.ambush.left", 1);
@@ -112,7 +94,6 @@ namespace ProjectB.UI
             RefreshLocalizedLabels();
             lastDisplayedSeconds = -1;
             lastDisplayedRemainingElites = -1;
-            lastDisplayedRemainingWaves = -1;
         }
 
         [Inject]
@@ -217,7 +198,6 @@ namespace ProjectB.UI
             activeType = evt.EventType;
             lastDisplayedSeconds = -1;
             lastDisplayedRemainingElites = -1;
-            lastDisplayedRemainingWaves = -1;
             punchScale = currentLayoutMode == LayoutMode.Landscape ? 1.07f : 1.12f;
             isCompact = false;
             announceRemaining = announceDuration;
@@ -279,7 +259,6 @@ namespace ProjectB.UI
             activeMutatorType = evt.MutatorType;
             lastDisplayedSeconds = -1;
             lastDisplayedRemainingElites = -1;
-            lastDisplayedRemainingWaves = -1;
             punchScale = currentLayoutMode == LayoutMode.Landscape ? 1.07f : 1.12f;
             isCompact = false;
             announceRemaining = announceDuration;
@@ -328,8 +307,7 @@ namespace ProjectB.UI
             else
             {
                 activeMutatorType = WaveMutatorType.None;
-                lastDisplayedRemainingWaves = -1;
-            }
+                }
         }
 
         private void OnGameOver(GameOverEvent _)
@@ -553,16 +531,16 @@ namespace ProjectB.UI
 
             if (activeMutatorType != WaveMutatorType.None)
             {
-                int remaining = Mathf.Max(0, waveEventManager.MutatorWavesRemaining);
-                int total = Mathf.Max(1, waveEventManager.MutatorTotalWaves);
-                if (statusText != null && remaining != lastDisplayedRemainingWaves)
+                // A mutator lasts combat seconds since 22.1d1: the same countdown as a timed event.
+                int mutatorSecs = Mathf.Max(0, Mathf.CeilToInt(waveEventManager.MutatorRemainingSeconds));
+                if (statusText != null && mutatorSecs != lastDisplayedSeconds)
                 {
-                    lastDisplayedRemainingWaves = remaining;
-                    statusText.text = GetCachedMutatorWaveLabel(remaining);
+                    lastDisplayedSeconds = mutatorSecs;
+                    statusText.text = GetCachedSecondsLabel(mutatorSecs);
                 }
                 if (progressFillImage != null)
                 {
-                    progressFillImage.fillAmount = Mathf.Clamp01((float)remaining / total);
+                    UiFill.SetPixelStep(progressFillImage, waveEventManager.NormalizedMutatorRemaining);
                 }
                 return;
             }
@@ -602,7 +580,6 @@ namespace ProjectB.UI
             activeMutatorType = WaveMutatorType.None;
             lastDisplayedSeconds = -1;
             lastDisplayedRemainingElites = -1;
-            lastDisplayedRemainingWaves = -1;
             punchScale = 1f;
             isCompact = false;
             announceRemaining = 0f;

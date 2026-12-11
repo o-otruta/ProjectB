@@ -254,7 +254,6 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(arenaConfig);
             Assert.AreEqual(7, arenaConfig.ObstaclePrefabs.Length, "Existing 7 obstacle prefabs must remain unchanged");
             Assert.AreEqual(3, arenaConfig.PropDecorationPrefabs.Length);
-            Assert.AreEqual(12, arenaConfig.DynamicRespawnWaveInterval);
             Assert.Greater(arenaConfig.ObstacleClearancePadding, 0f);
 
             // 5. Boss Achievements (Wave 75 Frost Lich & Wave 100 Demon Lord)
@@ -339,18 +338,7 @@ namespace ProjectB.Tests.EditMode
             WaveConfig realConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             WaveConfig cfg = Track(Object.Instantiate(realConfig));
 
-            // Skips early waves (1-3), mini-boss (5,10,15,20) and boss (25,50,75,100). Intro waves are gone (22.1c):
-            // a debut wave (6, 9, 12, 14, 18, 22) is a regular wave now.
-            int[] skippedWaves = { 1, 2, 3, 5, 10, 15, 20, 25, 50, 75, 100 };
-            foreach (int w in skippedWaves)
-            {
-                Assert.IsFalse(WaveEventManager.CanTriggerEventOnWave(cfg, w), $"Wave {w} must NOT trigger a Wave Event");
-            }
-            int[] allowedWaves = { 4, 6, 7, 8, 9, 11, 12, 14, 16, 18, 19, 22, 23 };
-            foreach (int w in allowedWaves)
-            {
-                Assert.IsTrue(WaveEventManager.CanTriggerEventOnWave(cfg, w), $"Regular wave {w} should allow Wave Events");
-            }
+            // When events start comes from the run schedule's event stream since 22.1d1 (RunTimelineTests).
 
             var (heroGo, heroHealth, heroEconomy, heroExp, stats, bus) = CreateTestHero();
             var saveManager = new SaveManager();
@@ -801,27 +789,28 @@ namespace ProjectB.Tests.EditMode
             Assert.GreaterOrEqual(gen.DecorationRenderer.PropInstanceCount, 1400);
             Assert.LessOrEqual(gen.DecorationRenderer.PropInstanceCount, 1500);
 
-            // 3. Dynamic barrel & shrine respawn every 12 waves around hero's current position
+            // 3. Living arena (22.1d1): barrels & shrine respawn at the schedule's moments around the hero
             Vector3 heroPos = new Vector3(15f, 0f, -15f);
             heroGo.transform.position = heroPos;
             int barrelsBefore = gen.SpawnedBarrels.Count;
             ChallengeShrine initialShrine = gen.ActiveShrine;
 
-            // Mark initial shrine active/completed so Wave 12 triggers a fresh respawn, and first verify Wave 11 skips
+            // Mark initial shrine completed so the living-arena moment spawns a fresh one; other moments do nothing
             if (initialShrine != null)
             {
                 typeof(ChallengeShrine).GetProperty("State")?.SetValue(initialShrine, ShrineState.Completed);
             }
 
-            bus.Publish(new WaveCompletedEvent(11, 12));
-            Assert.AreEqual(barrelsBefore, gen.SpawnedBarrels.Count, "Wave 11 must NOT trigger 12-wave respawn");
+            bus.Publish(new RunBeatEvent(RunBeatKind.MiniBoss, 0, 240f));
+            bus.Publish(new RunBeatEvent(RunBeatKind.EventSlot, 0, 70f));
+            Assert.AreEqual(barrelsBefore, gen.SpawnedBarrels.Count, "Only a living-arena moment respawns barrels");
 
-            bus.Publish(new WaveCompletedEvent(12, 13));
+            bus.Publish(new RunBeatEvent(RunBeatKind.LivingArena, 0, 300f));
             int barrelsAdded = gen.SpawnedBarrels.Count - barrelsBefore;
             Assert.GreaterOrEqual(barrelsAdded, cfg.DynamicRespawnMinBarrels);
             Assert.LessOrEqual(barrelsAdded, cfg.DynamicRespawnMaxBarrels);
             Assert.IsNotNull(gen.ActiveShrine);
-            Assert.AreNotSame(initialShrine, gen.ActiveShrine, "Wave 12 should spawn a fresh ChallengeShrine near the hero");
+            Assert.AreNotSame(initialShrine, gen.ActiveShrine, "The living-arena moment should spawn a fresh ChallengeShrine near the hero");
 
             for (int i = barrelsBefore; i < gen.SpawnedBarrels.Count; i++)
             {

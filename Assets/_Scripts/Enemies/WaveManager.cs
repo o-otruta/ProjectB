@@ -86,7 +86,6 @@ namespace ProjectB.Enemies
         private float waveStartDelayRemaining;
         private float wavePhaseElapsed;
         private bool bossSpawnedForCurrentWave;
-        private bool miniBossSpawnedForCurrentWave;
         private EnemyBase activeBossEnemy;
 
         public int CurrentWave => currentWave;
@@ -145,13 +144,6 @@ namespace ProjectB.Enemies
         public static bool IsBossWave(int wave, int bossInterval)
         {
             return bossInterval > 0 && wave > 0 && wave % bossInterval == 0;
-        }
-
-        public static bool IsMiniBossWave(int wave, int miniBossInterval, int bossInterval)
-        {
-            if (miniBossInterval <= 0 || wave <= 0) return false;
-            if (IsBossWave(wave, bossInterval)) return false;
-            return wave % miniBossInterval == 0;
         }
 
         public static int GetBossIndexForWave(int wave, int bossInterval, int bossCount)
@@ -563,7 +555,6 @@ namespace ProjectB.Enemies
             currentWaveIsBoss = false;
             wavePhaseStarted = false;
             bossSpawnedForCurrentWave = false;
-            miniBossSpawnedForCurrentWave = false;
             activeBossEnemy = null;
             activeSummonedCount = 0;
             leashCoroutine = null;
@@ -622,14 +613,6 @@ namespace ProjectB.Enemies
                 return;
             }
 
-            if (miniBossSpawnedForCurrentWave == false
-                && IsMiniBossWaveForWave(currentWave)
-                && CanSpawnMoreEnemies)
-            {
-                SpawnMiniBoss();
-                miniBossSpawnedForCurrentWave = true;
-            }
-
             wavePhaseElapsed += dt;
             float targetDuration = GetCurrentWavePhaseDuration();
             if (wavePhaseElapsed >= targetDuration)
@@ -649,7 +632,6 @@ namespace ProjectB.Enemies
             currentWaveSpawnedCount = 0;
             PendingWaveEnemies = 0;
             bossSpawnedForCurrentWave = false;
-            miniBossSpawnedForCurrentWave = false;
             activeBossEnemy = null;
 
             if (IsAttractMode)
@@ -666,16 +648,6 @@ namespace ProjectB.Enemies
             if (currentWaveIsBoss)
             {
                 TrySpawnCurrentWaveBoss();
-                return;
-            }
-
-            if (!isFtueWave && IsMiniBossWave(waveNumber, waveConfig.miniBossInterval, waveConfig.bossInterval))
-            {
-                if (CanSpawnMoreEnemies)
-                {
-                    SpawnMiniBoss();
-                    miniBossSpawnedForCurrentWave = true;
-                }
             }
         }
 
@@ -688,13 +660,6 @@ namespace ProjectB.Enemies
             {
                 spawnRandom.Reseed(SpawnRandom.DeriveSeed(runSeed));
             }
-        }
-
-        private bool IsMiniBossWaveForWave(int waveNumber)
-        {
-            if (waveConfig == null) return false;
-            bool isFtueWave = waveConfig.IsFtueProtectedWave(waveNumber, isFtueRun);
-            return !isFtueWave && IsMiniBossWave(waveNumber, waveConfig.miniBossInterval, waveConfig.bossInterval);
         }
 
         private void TrySpawnCurrentWaveBoss()
@@ -1290,22 +1255,25 @@ namespace ProjectB.Enemies
             vacuumMagnetSpawner.SpawnVacuumMagnet(ClampToArena(pos));
         }
 
-        private void SpawnMiniBoss()
+        /// <summary>Spawns one mini-boss now (its moment comes from <see cref="MiniBossSpawner"/> since 22.1d1).</summary>
+        public EnemyBase SpawnMiniBoss()
         {
-            if (waveConfig == null || !CanSpawnMoreEnemies) return;
+            if (waveConfig == null || !CanSpawnMoreEnemies) return null;
+            EnsureSpawnRandomSeeded();
 
             EnemyData selectedType = Scaling.Roster.SelectMiniBossEnemy(Scaling.Seconds, spawnRandom.Value);
-            if (selectedType == null) return;
+            if (selectedType == null) return null;
 
             GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             EnemyBase enemy = SpawnEnemyInstance(selectedType, GetValidSpawnPosition(), hpMultiplier, damageMultiplier);
-            if (enemy == null) return;
+            if (enemy == null) return null;
 
             enemy.MakeMiniBoss(
                 waveConfig.miniBossHpMultiplier,
                 waveConfig.miniBossDamageMultiplier,
                 waveConfig.miniBossScale);
             enemy.SetShardRewardMultiplier(ResolveEnemyModifiers().MutatorMiniBossShardMultiplier);
+            return enemy;
         }
 
         public EnemyBase SpawnChallengeElite(Vector3 position, EliteArchetype? overrideArchetype = null)
@@ -1507,7 +1475,6 @@ namespace ProjectB.Enemies
             currentWaveSpawnedCount = 0;
             currentWaveIsBoss = false;
             bossSpawnedForCurrentWave = false;
-            miniBossSpawnedForCurrentWave = false;
             activeBossEnemy = null;
             activeSummonedCount = 0;
 
@@ -1725,7 +1692,7 @@ namespace ProjectB.Enemies
             CheckWaveEnd();
         }
 
-        [ContextMenu("Debug: Jump To Wave 5 (Mini-Boss)")]
+        [ContextMenu("Debug: Jump To Wave 5")]
         public void DebugJumpToWave5() => JumpToWave(5);
 
         [ContextMenu("Debug: Jump To Wave 25 (Golem Boss)")]

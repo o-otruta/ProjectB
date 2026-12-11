@@ -12,19 +12,12 @@ using ProjectB.Player;
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// Schedules and drives dynamic wave events every 3-4 regular waves (skipping Boss, Mini-Boss, and Intro waves):
-    /// Swarm Rush, Gold Goblin, Blood Moon, and Elite Ambush. Zero GC allocations during Update.
+    /// Drives wave events (Swarm Rush, Gold Goblin, Blood Moon, Elite Ambush, Corridor Horde) and wave mutators
+    /// (Fog, Elite Surge, Glass Horde) once started. Since 22.1d1 they start from the run schedule's event stream
+    /// (<see cref="RunEventScheduler"/>) or the DEV menu; a mutator lasts its combat seconds. Zero GC allocations during Update.
     /// </summary>
     public class WaveEventManager : MonoBehaviour
     {
-        private static readonly WaveEventType[] AllEventTypes =
-        {
-            WaveEventType.SwarmRush,
-            WaveEventType.GoldGoblin,
-            WaveEventType.BloodMoon,
-            WaveEventType.EliteAmbush
-        };
-
         private static readonly Color BloodMoonLightColor = new Color(1.0f, 0.28f, 0.24f, 1.0f);
 
         [SerializeField] private WaveConfig overrideConfig;
@@ -40,8 +33,6 @@ namespace ProjectB.Enemies
         private EnemyRuntimeModifiers enemyRuntimeModifiers;
 
         private readonly List<EnemyBase> ambushElites = new List<EnemyBase>(4);
-        private readonly WaveEventType[] eligibleTypesBuffer = new WaveEventType[4];
-        private readonly List<WaveMutatorData> eligibleMutatorsBuffer = new List<WaveMutatorData>(8);
         private Action<EnemyBase> cachedGoblinDiedHandler;
         private Action<EnemyBase> cachedAmbushEliteDiedHandler;
 
@@ -49,8 +40,6 @@ namespace ProjectB.Enemies
         private WaveEventType lastTriggeredEventType = WaveEventType.None;
         private float eventDuration;
         private float remainingTime;
-        private int nextScheduledEventWave = 4;
-        private int nextCorridorHordeWave = 19;
         private int ambushTotalElites;
         private float nextAmbushPruneTime;
         private FleeingLootEnemy activeGoldGoblin;
@@ -62,9 +51,8 @@ namespace ProjectB.Enemies
 
         private WaveMutatorData activeMutator;
         private WaveMutatorType lastTriggeredMutatorType = WaveMutatorType.None;
-        private int mutatorWavesRemaining;
-        private int mutatorTotalWaves;
-        private int nextScheduledMutatorWave = 30;
+        private float mutatorRemainingSeconds;
+        private float mutatorDurationSeconds;
 
         private bool hasSearchedForLight;
         private bool hasCapturedLightBase;
@@ -88,8 +76,7 @@ namespace ProjectB.Enemies
         public float EventDuration => eventDuration;
         public float RemainingTime => remainingTime;
         public float NormalizedRemainingTime => eventDuration > 0.001f ? Mathf.Clamp01(remainingTime / eventDuration) : 1f;
-        public int NextScheduledEventWave => nextScheduledEventWave;
-        public int NextCorridorHordeWave => nextCorridorHordeWave;
+        public WaveEventType LastTriggeredEventType => lastTriggeredEventType;
         public int AmbushTotalElites => ambushTotalElites;
         public int AmbushRemainingElites => ambushElites.Count;
         public FleeingLootEnemy ActiveGoldGoblin => activeGoldGoblin;
@@ -100,9 +87,10 @@ namespace ProjectB.Enemies
         public WaveMutatorData ActiveMutator => activeMutator;
         public WaveMutatorType ActiveMutatorType => activeMutator != null ? activeMutator.mutatorType : WaveMutatorType.None;
         public bool IsMutatorActive => activeMutator != null && activeMutator.mutatorType != WaveMutatorType.None;
-        public int MutatorWavesRemaining => mutatorWavesRemaining;
-        public int MutatorTotalWaves => mutatorTotalWaves;
-        public int NextScheduledMutatorWave => nextScheduledMutatorWave;
+        public WaveMutatorType LastTriggeredMutatorType => lastTriggeredMutatorType;
+        public float MutatorRemainingSeconds => mutatorRemainingSeconds;
+        public float MutatorDurationSeconds => mutatorDurationSeconds;
+        public float NormalizedMutatorRemaining => mutatorDurationSeconds > 0.001f ? Mathf.Clamp01(mutatorRemainingSeconds / mutatorDurationSeconds) : 0f;
         public float FogBlend => fogBlend;
         public float FogOverlayTargetAlpha => lastFogVisualMutator != null ? Mathf.Clamp01(lastFogVisualMutator.fogOverlayAlpha) * fogBlend : 0f;
 
@@ -131,80 +119,8 @@ namespace ProjectB.Enemies
 
         private WaveConfig ActiveConfig => overrideConfig != null ? overrideConfig : (waveManager != null ? waveManager.Config : null);
 
-        public static bool CanTriggerEventOnWave(WaveConfig config, int wave, bool isFtueRun = false)
-        {
-            if (config == null || !config.waveEventsEnabled || wave < Mathf.Max(1, config.firstWaveEventWave))
-            {
-                return false;
-            }
-
-            if (config.IsFtueProtectedWave(wave, isFtueRun))
-            {
-                return false;
-            }
-
-            if (config.bosses != null && config.bosses.Count > 0 && WaveManager.IsBossWave(wave, config.bossInterval))
-            {
-                return false;
-            }
-
-            if (WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval))
-            {
-                return false;
-            }
-
-            return true;
-        }
-
-        public static bool CanTriggerCorridorHordeOnWave(WaveConfig config, int wave, bool isFtueRun = false)
-        {
-            if (config == null || !config.corridorHordeEnabled || wave < Mathf.Max(1, config.firstCorridorHordeWave))
-            {
-                return false;
-            }
-
-            if (config.IsFtueProtectedWave(wave, isFtueRun))
-            {
-                return false;
-            }
-
-            if (config.bosses != null && config.bosses.Count > 0 && WaveManager.IsBossWave(wave, config.bossInterval))
-            {
-                return false;
-            }
-
-            if (WaveManager.IsMiniBossWave(wave, config.miniBossInterval, config.bossInterval))
-            {
-                return false;
-            }
-
-            return true;
-        }
-
-        public static bool CanTriggerMutatorOnWave(WaveConfig config, int wave, bool isFtueRun = false)
-        {
-            if (config == null || !config.waveMutatorsEnabled || config.waveMutators == null || config.waveMutators.Count == 0)
-            {
-                return false;
-            }
-
-            if (wave < Mathf.Max(1, config.firstWaveMutatorWave))
-            {
-                return false;
-            }
-
-            if (config.IsFtueProtectedWave(wave, isFtueRun))
-            {
-                return false;
-            }
-
-            if (config.bosses != null && config.bosses.Count > 0 && WaveManager.IsBossWave(wave, config.bossInterval))
-            {
-                return false;
-            }
-
-            return true;
-        }
+        /// <summary>The wave config this manager runs on (its override or the wave manager's).</summary>
+        public WaveConfig Config => ActiveConfig;
 
         [Inject]
         public void Construct(
@@ -228,14 +144,6 @@ namespace ProjectB.Enemies
             this.launchContext = launchContext;
             this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? waveManager?.RuntimeModifiers;
             this.waveManager?.SetVacuumMagnetSpawner(vacuumMagnetSpawner);
-
-            WaveConfig cfg = ActiveConfig;
-            if (cfg != null)
-            {
-                nextScheduledEventWave = Mathf.Max(1, cfg.firstWaveEventWave);
-                nextCorridorHordeWave = Mathf.Max(1, cfg.firstCorridorHordeWave);
-                nextScheduledMutatorWave = Mathf.Max(1, cfg.firstWaveMutatorWave);
-            }
 
             if (isActiveAndEnabled)
             {
@@ -273,13 +181,6 @@ namespace ProjectB.Enemies
 
         private void Start()
         {
-            WaveConfig cfg = ActiveConfig;
-            if (cfg != null)
-            {
-                nextScheduledEventWave = Mathf.Max(1, cfg.firstWaveEventWave);
-                nextCorridorHordeWave = Mathf.Max(1, cfg.firstCorridorHordeWave);
-                nextScheduledMutatorWave = Mathf.Max(1, cfg.firstWaveMutatorWave);
-            }
             ResolveDirectionalLight();
             Subscribe();
         }
@@ -312,7 +213,6 @@ namespace ProjectB.Enemies
         private void Subscribe()
         {
             if (isSubscribed || eventBus == null || (launchContext != null && launchContext.IsAttract)) return;
-            eventBus.Subscribe<WaveCompletedEvent>(OnWaveCompleted);
             eventBus.Subscribe<GameOverEvent>(OnGameOver);
             isSubscribed = true;
         }
@@ -322,7 +222,6 @@ namespace ProjectB.Enemies
         private void Unsubscribe()
         {
             if (!isSubscribed || eventBus == null) return;
-            eventBus.Unsubscribe<WaveCompletedEvent>(OnWaveCompleted);
             eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
             isSubscribed = false;
         }
@@ -341,6 +240,15 @@ namespace ProjectB.Enemies
 
             UpdateFogVisuals(deltaTime);
             UpdateAtmosphereLighting(deltaTime);
+
+            if (activeMutator != null)
+            {
+                mutatorRemainingSeconds -= deltaTime;
+                if (mutatorRemainingSeconds <= 0f)
+                {
+                    EndCurrentMutator(completed: true);
+                }
+            }
 
             if (activeEventType == WaveEventType.None) return;
 
@@ -381,125 +289,15 @@ namespace ProjectB.Enemies
             }
         }
 
-        private void OnWaveCompleted(WaveCompletedEvent evt)
-        {
-            if (heroHealth != null && heroHealth.IsDead) return;
-            WaveConfig cfg = ActiveConfig;
-            if (cfg == null) return;
-
-            bool isFtueRun = waveManager != null && waveManager.IsFtueRun;
-            bool nextIsBossWave = cfg.bosses != null && cfg.bosses.Count > 0 && WaveManager.IsBossWave(evt.NextWave, cfg.bossInterval);
-
-            if (activeMutator != null)
-            {
-                mutatorWavesRemaining--;
-                if (mutatorWavesRemaining <= 0 || nextIsBossWave)
-                {
-                    EndCurrentMutator(completed: true);
-                }
-            }
-
-            if (activeEventType != WaveEventType.None || activeMutator != null) return;
-
-            if (cfg.corridorHordeEnabled && evt.NextWave >= nextCorridorHordeWave)
-            {
-                if (CanTriggerCorridorHordeOnWave(cfg, evt.NextWave, isFtueRun) && StartEvent(WaveEventType.CorridorHorde))
-                {
-                    nextCorridorHordeWave = evt.NextWave + Mathf.Max(2, cfg.corridorHordeInterval);
-                    nextScheduledEventWave = Mathf.Max(nextScheduledEventWave, evt.NextWave + Mathf.Max(1, cfg.minWavesBetweenEvents));
-                    return;
-                }
-            }
-
-            if (cfg.waveMutatorsEnabled && evt.NextWave >= nextScheduledMutatorWave)
-            {
-                if (CanTriggerMutatorOnWave(cfg, evt.NextWave, isFtueRun))
-                {
-                    WaveMutatorData chosenMutator = PickNextMutator(cfg, evt.NextWave);
-                    if (chosenMutator != null && StartMutator(chosenMutator, evt.NextWave))
-                    {
-                        int minGap = Mathf.Max(1, cfg.minWavesBetweenMutators);
-                        int maxGap = Mathf.Max(minGap, cfg.maxWavesBetweenMutators);
-                        nextScheduledMutatorWave = evt.NextWave + UnityEngine.Random.Range(minGap, maxGap + 1);
-                        nextScheduledEventWave = Mathf.Max(nextScheduledEventWave, evt.NextWave + 1);
-                        return;
-                    }
-                }
-            }
-
-            if (evt.NextWave < nextScheduledEventWave) return;
-            if (!CanTriggerEventOnWave(cfg, evt.NextWave, isFtueRun)) return;
-
-            WaveEventType chosen = PickNextEventType(cfg);
-            if (chosen != WaveEventType.None && StartEvent(chosen))
-            {
-                int minGap = Mathf.Max(1, cfg.minWavesBetweenEvents);
-                int maxGap = Mathf.Max(minGap, cfg.maxWavesBetweenEvents);
-                nextScheduledEventWave = evt.NextWave + UnityEngine.Random.Range(minGap, maxGap + 1);
-            }
-        }
-
-        private WaveMutatorData PickNextMutator(WaveConfig cfg, int wave)
-        {
-            if (cfg == null || cfg.waveMutators == null || cfg.waveMutators.Count == 0) return null;
-
-            bool isMiniBossWave = WaveManager.IsMiniBossWave(wave, cfg.miniBossInterval, cfg.bossInterval);
-
-            eligibleMutatorsBuffer.Clear();
-            for (int i = 0; i < cfg.waveMutators.Count; i++)
-            {
-                WaveMutatorData candidate = cfg.waveMutators[i];
-                if (candidate == null || !candidate.IsEligibleForWave(wave)) continue;
-                if (candidate.mutatorType == WaveMutatorType.EliteSurge && !isMiniBossWave) continue;
-                if (candidate.mutatorType == lastTriggeredMutatorType) continue;
-                eligibleMutatorsBuffer.Add(candidate);
-            }
-
-            if (eligibleMutatorsBuffer.Count == 0)
-            {
-                for (int i = 0; i < cfg.waveMutators.Count; i++)
-                {
-                    WaveMutatorData candidate = cfg.waveMutators[i];
-                    if (candidate == null || !candidate.IsEligibleForWave(wave)) continue;
-                    if (candidate.mutatorType == WaveMutatorType.EliteSurge && !isMiniBossWave) continue;
-                    eligibleMutatorsBuffer.Add(candidate);
-                }
-            }
-
-            if (eligibleMutatorsBuffer.Count == 0) return null;
-
-            float totalWeight = 0f;
-            for (int i = 0; i < eligibleMutatorsBuffer.Count; i++)
-            {
-                totalWeight += Mathf.Max(0.01f, eligibleMutatorsBuffer[i].selectionWeight);
-            }
-
-            float roll = UnityEngine.Random.Range(0f, totalWeight);
-            float acc = 0f;
-            for (int i = 0; i < eligibleMutatorsBuffer.Count; i++)
-            {
-                WaveMutatorData m = eligibleMutatorsBuffer[i];
-                acc += Mathf.Max(0.01f, m.selectionWeight);
-                if (roll <= acc)
-                {
-                    return m;
-                }
-            }
-
-            return eligibleMutatorsBuffer[eligibleMutatorsBuffer.Count - 1];
-        }
-
         public bool StartMutator(WaveMutatorType type)
         {
             if (type == WaveMutatorType.None) return false;
             WaveConfig cfg = ActiveConfig;
             WaveMutatorData mutator = cfg != null ? cfg.FindMutatorByType(type) : null;
-            if (mutator == null) return false;
-            int currentWave = waveManager != null ? waveManager.CurrentWave : Mathf.Max(1, mutator.minWave);
-            return StartMutator(mutator, currentWave);
+            return StartMutator(mutator);
         }
 
-        public bool StartMutator(WaveMutatorData mutator, int startWaveOverride = -1)
+        public bool StartMutator(WaveMutatorData mutator)
         {
             if (mutator == null || mutator.mutatorType == WaveMutatorType.None) return false;
 
@@ -514,8 +312,8 @@ namespace ProjectB.Enemies
 
             activeMutator = mutator;
             lastTriggeredMutatorType = mutator.mutatorType;
-            mutatorTotalWaves = Mathf.Max(1, mutator.durationWaves);
-            mutatorWavesRemaining = mutatorTotalWaves;
+            mutatorDurationSeconds = Mathf.Max(1f, mutator.durationSeconds);
+            mutatorRemainingSeconds = mutatorDurationSeconds;
 
             EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
             if (mods != null)
@@ -535,10 +333,6 @@ namespace ProjectB.Enemies
                 lastFogVisualMutator = mutator;
             }
 
-            int startWave = startWaveOverride > 0
-                ? startWaveOverride
-                : (waveManager != null ? waveManager.CurrentWave : Mathf.Max(1, mutator.minWave));
-
             string title = !string.IsNullOrEmpty(mutator.titleKey)
                 ? Loc.Get(mutator.titleKey, mutator.titleFallback)
                 : mutator.titleFallback;
@@ -550,8 +344,7 @@ namespace ProjectB.Enemies
                 mutator.mutatorType,
                 title,
                 subtitle,
-                mutatorTotalWaves,
-                startWave));
+                mutatorDurationSeconds));
             return true;
         }
 
@@ -561,40 +354,15 @@ namespace ProjectB.Enemies
 
             WaveMutatorType endedType = activeMutator.mutatorType;
             activeMutator = null;
-            mutatorWavesRemaining = 0;
-            mutatorTotalWaves = 0;
+            mutatorRemainingSeconds = 0f;
+            mutatorDurationSeconds = 0f;
 
             ResolveEnemyModifiers()?.ResetMutatorModifiers();
             eventBus?.Publish(new WaveMutatorEndedEvent(endedType, completed));
         }
 
-        private WaveEventType PickNextEventType(WaveConfig cfg)
-        {
-            int count = 0;
-            for (int i = 0; i < AllEventTypes.Length; i++)
-            {
-                WaveEventType candidate = AllEventTypes[i];
-                if (candidate == lastTriggeredEventType) continue;
-                if (IsEventAvailable(cfg, candidate))
-                {
-                    eligibleTypesBuffer[count++] = candidate;
-                }
-            }
-
-            if (count == 0)
-            {
-                for (int i = 0; i < AllEventTypes.Length; i++)
-                {
-                    WaveEventType candidate = AllEventTypes[i];
-                    if (IsEventAvailable(cfg, candidate))
-                    {
-                        eligibleTypesBuffer[count++] = candidate;
-                    }
-                }
-            }
-
-            return count > 0 ? eligibleTypesBuffer[UnityEngine.Random.Range(0, count)] : WaveEventType.None;
-        }
+        /// <summary>True when <paramref name="type"/> can start with the current config (its enemy data exists).</summary>
+        public bool CanStartEvent(WaveEventType type) => IsEventAvailable(ActiveConfig, type);
 
         private bool IsEventAvailable(WaveConfig cfg, WaveEventType type)
         {
@@ -649,7 +417,7 @@ namespace ProjectB.Enemies
 
             int minCount = Mathf.Max(1, cfg.swarmRushMinCount);
             int maxCount = Mathf.Max(minCount, cfg.swarmRushMaxCount);
-            int count = UnityEngine.Random.Range(minCount, maxCount + 1);
+            int count = waveManager.SpawnRng.Range(minCount, maxCount + 1);
             float radius = Mathf.Max(5f, cfg.swarmRushRadius);
 
             waveManager.Director.SpawnFormation(
@@ -718,7 +486,7 @@ namespace ProjectB.Enemies
             Vector3 center = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             center.y = 0f;
             float radius = Mathf.Max(5f, cfg.eliteAmbushRadius);
-            float baseAngle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            float baseAngle = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
 
             if (cachedAmbushEliteDiedHandler == null) cachedAmbushEliteDiedHandler = HandleAmbushEliteDied;
 
@@ -765,7 +533,7 @@ namespace ProjectB.Enemies
             EnemyData hordeEnemy = ResolveCorridorHordeEnemy(cfg);
             if (hordeEnemy == null || waveManager == null) return false;
 
-            float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
+            float angle = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
             activeCorridorDirection = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
             activeCorridorPerp = new Vector3(-activeCorridorDirection.z, 0f, activeCorridorDirection.x);
             corridorSpawnTimer = Mathf.Max(0.05f, cfg.corridorHordeSpawnInterval);

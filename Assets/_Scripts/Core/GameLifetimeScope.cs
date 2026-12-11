@@ -106,6 +106,11 @@ namespace ProjectB.Core
                 // A run that starts in a hidden tab gets no blur or visibilitychange: pause it by polling (21.9).
                 builder.RegisterEntryPoint<HiddenPageRunGuard>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
+                // The run's moments by run time (22.1d1): the timeline fires them, each service does its own action.
+                // The attract fight has none of them (no mini-bosses, events or living arena behind the menu).
+                builder.RegisterEntryPoint<RunTimeline>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<MiniBossSpawner>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<RunEventScheduler>(Lifetime.Scoped).AsSelf();
                 // LevelUp, pause and the Game Over panel let the Web shader warmup's later part run (21.17).
                 builder.RegisterEntryPoint<GameplayQuietMoments>(Lifetime.Scoped);
                 builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
