@@ -147,9 +147,9 @@ namespace ProjectB.Tests.EditMode
             var ctx = new RunLaunchContext();
             ctx.SetAttract(null, 1);
             var director = new SpawnDirector(null, null, null, null, null, ctx, cfg);
-            float full = director.EvaluateTargetAliveForState(1f, cfg.attractWave);
+            float full = director.EvaluateTargetAliveForState(1f);
             director.AttractPopulationScale = cfg.calmPopulationScale;
-            float calm = director.EvaluateTargetAliveForState(1f, cfg.attractWave);
+            float calm = director.EvaluateTargetAliveForState(1f);
             Assert.AreEqual(full * cfg.calmPopulationScale, calm, 0.01f, "The calm fight keeps fewer enemies alive");
 
             // Attract has no HitStopService: the GameManager itself keeps the slow motion through a state change.

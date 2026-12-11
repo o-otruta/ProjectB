@@ -179,47 +179,13 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, allocated, $"LocalizationService.Get must not allocate on cached lookup (allocated {allocated} times)");
         }
 
-        [Test]
-        public void WaveConfigAsset_HasTwoFtueWavesConfigured_WithExpectedLighterStats()
-        {
-            WaveConfig waveConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(waveConfig);
-            Assert.AreEqual(2, waveConfig.FtueWaveCount, "WaveConfig.asset must define 2 FTUE waves");
-
-            Assert.AreEqual(0.75f, waveConfig.ftueWaves[0].hpMultiplier, 1e-4f);
-            Assert.AreEqual(0.85f, waveConfig.ftueWaves[0].damageMultiplier, 1e-4f);
-
-            Assert.AreEqual(0.85f, waveConfig.ftueWaves[1].hpMultiplier, 1e-4f);
-            Assert.AreEqual(0.90f, waveConfig.ftueWaves[1].damageMultiplier, 1e-4f);
-        }
-
-        [Test]
-        public void WaveConfig_FtueWaves_ApplyOnlyOnFirstRunWaves1And2_AndRevertFromWave3()
-        {
-            WaveConfig assetConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(assetConfig);
-
-            Assert.IsTrue(assetConfig.IsFtueProtectedWave(1, isFtueRun: true));
-            Assert.IsTrue(assetConfig.IsFtueProtectedWave(2, isFtueRun: true));
-            Assert.IsFalse(assetConfig.IsFtueProtectedWave(3, isFtueRun: true));
-            Assert.IsFalse(assetConfig.IsFtueProtectedWave(1, isFtueRun: false));
-
-            Assert.AreEqual(0.75f, assetConfig.GetHpDifficultyMultiplier(1, isFtueRun: true), 1e-4f);
-            Assert.AreEqual(1.00f, assetConfig.GetHpDifficultyMultiplier(1, isFtueRun: false), 1e-4f);
-            Assert.Less(assetConfig.GetHpDifficultyMultiplier(2, isFtueRun: true), assetConfig.GetHpDifficultyMultiplier(2, isFtueRun: false));
-            Assert.AreEqual(assetConfig.GetHpDifficultyMultiplier(3, isFtueRun: false), assetConfig.GetHpDifficultyMultiplier(3, isFtueRun: true), 1e-4f);
-        }
+        // The first run's lighter windows by run time (0.75 / 0.85 HP, 0.85 / 0.90 damage): RunScheduleTests.
 
         [Test]
         public void WaveManager_AndWaveEventManager_FtueRun_UsesLighterCounts_DisablesElitesAndEvents()
         {
             WaveConfig assetConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             WaveConfig testConfig = Track(UnityEngine.Object.Instantiate(assetConfig));
-            testConfig.waveDelay = 0.01f;
-            testConfig.maxWaveDuration = 0f;
-            testConfig.minWaveForElites = 1;
-            testConfig.eliteChancePerWave = 1f;
-            testConfig.maxEliteChance = 1f;
             testConfig.waveEventsEnabled = true;
 
             EnemyData dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
@@ -235,8 +201,7 @@ namespace ProjectB.Tests.EditMode
                     enemy = dummyEnemy,
                     minWave = 1,
                     maxWave = 0,
-                    spawnWeight = 1f,
-                    packSize = 1
+                    spawnWeight = 1f
                 }
             };
 
@@ -251,8 +216,6 @@ namespace ProjectB.Tests.EditMode
             heroHealth.Construct(new HeroRuntimeStats(), bus, null);
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
-            density.ftueWave1TargetAlive = 4;
-            density.ftueWave2TargetAlive = 8;
             density.regularHpMultiplier = 1f;
             density.fodderHpMultiplier = 1f;
             density.heavyHpMultiplier = 1f;
@@ -262,9 +225,11 @@ namespace ProjectB.Tests.EditMode
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivate(waveMgr, "waveConfig", testConfig);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, sm, null, null, density);
-            waveMgr.SetRunSchedule(TestRunSchedules.FromWaveConfig(testConfig, density));
+            RunScheduleConfig schedule = Track(TestRunSchedules.FromWaveConfig(testConfig, density, eliteChance: 1f));
+            schedule.ftueWindows[0].targetAlive = 4;
+            schedule.ftueWindows[1].targetAlive = 8;
+            waveMgr.SetRunSchedule(schedule);
             waveMgr.EnsurePoolsInitialized();
-            waveMgr.BeginCurrentWavePhase();
             Assert.IsTrue(waveMgr.IsFtueRun);
 
             // The first run waits for the player's first step (21.16): no spawn while the controls picture is up.
@@ -295,14 +260,14 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(4, waveMgr.EnemiesAlive, "FTUE wave 1 should reach FTUE target 4 enemies");
             foreach (EnemyBase e in waveMgr.ActiveEnemies)
             {
-                Assert.IsFalse(e.IsElite, "FTUE wave 1 must not spawn elites even when minWaveForElites=1");
+                Assert.IsFalse(e.IsElite, "FTUE window 1 must not spawn elites even at a 100 % elite chance");
                 // 0.75 of 100 HP; the HP curve is smooth by run time (22.1c), so a few seconds in it is up to ~1 % higher.
                 Assert.That(e.MaxHp, Is.InRange(75, 77), "FTUE window 1 HP multiplier 0.75 should yield ~75 HP on 100-HP enemy");
             }
         }
 
         [Test]
-        public void GameplayFtueUI_FirstRun_ShowsMoveHint_DismissesOnMove_ShowsLevelUpHint_AndShowsUltimateHintAfterLevelUpOrWave2()
+        public void GameplayFtueUI_FirstRun_ShowsMoveHint_DismissesOnMove_ShowsLevelUpHint_AndShowsUltimateHintAfterLevelUpOr0_16()
         {
             SaveManager sm = CreateSaveManager();
             Assert.IsTrue(sm.IsFirstRun);
@@ -352,7 +317,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(ftue.ControlsHint.AreKeysShown);
             Assert.AreEqual(loc.Get(LocalizationService.KEY_FTUE_CONTROLS_DRAG), ftue.ControlsHint.GestureCaption);
             Assert.IsFalse(ftue.IsLevelUpHintVisible);
-            Assert.IsFalse(ftue.IsUltimateHintVisible, "Ultimate hint must NOT appear on frame 1 before LevelUp or Wave 2");
+            Assert.IsFalse(ftue.IsUltimateHintVisible, "Ultimate hint must NOT appear on frame 1 before LevelUp or 0:16");
 
             // Simulate hero displacement -> movement hint disappears
             heroGo.transform.position = new Vector3(1.5f, 0f, 0f);
@@ -360,7 +325,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(ftue.HasDismissedMoveHint);
             Assert.IsFalse(ftue.IsMoveHintVisible);
             Assert.IsFalse(ftue.ControlsHint.IsVisible);
-            Assert.IsFalse(ftue.IsUltimateHintVisible, "Ultimate hint still waits for first LevelUp or Wave 2");
+            Assert.IsFalse(ftue.IsUltimateHintVisible, "Ultimate hint still waits for first LevelUp or 0:16");
 
             // Simulate first LevelUp -> LevelUp hint appears, then disappears on card selection, then Ultimate hint appears
             var dummyCard = Track(ScriptableObject.CreateInstance<StatUpgradeCardData>());
@@ -421,18 +386,51 @@ namespace ProjectB.Tests.EditMode
             ultRing.transform.SetParent(ultButton.transform, false);
             var ftue = ftueGo.GetComponent<GameplayFtueUI>();
             SetPrivate(ftue, "ultimateHighlightRing", ultRing);
-            ftue.Construct(sm, new LocalizationService(), null, null, null, null, heroUltimate, null, bus);
+            var clock = new RunClock();
+            ftue.Construct(sm, new LocalizationService(), null, null, null, null, heroUltimate, null, bus, runClock: clock);
             ftue.InitializeFtue();
 
             Assert.IsTrue(heroUltimate.TryActivate());
             Assert.IsTrue(ftue.HasDismissedUltimateHint);
 
-            bus.Publish(new WaveCompletedEvent(1, 2));
+            clock.JumpTo(30f);
             heroUltimate.ResetCooldown();
             ftue.TickFtue();
 
-            Assert.IsFalse(ftue.IsUltimateHintVisible, "Already-used ultimate must not re-trigger the FTUE hint on wave 2");
+            Assert.IsFalse(ftue.IsUltimateHintVisible, "Already-used ultimate must not re-trigger the FTUE hint at 0:16");
             Assert.IsFalse(ultRing.activeSelf);
+        }
+
+        [Test]
+        public void GameplayFtueUI_FirstRun_ShowsUltimateRing_From0_16_WithoutALevelUp()
+        {
+            SaveManager sm = CreateSaveManager();
+            var bus = new GameEventBus();
+            var heroGo = Track(new GameObject("FtueRingTimeHero"));
+            var heroHealth = heroGo.AddComponent<HeroHealth>();
+            heroHealth.Construct(new HeroRuntimeStats(), bus, null);
+            var heroUltimate = heroGo.AddComponent<HeroUltimate>();
+            heroUltimate.Construct(heroHealth, null, null, bus, new HeroRuntimeStats(), null);
+
+            var ftueGo = Track(new GameObject("GameplayFtueRingTime", typeof(RectTransform), typeof(GameplayFtueUI)));
+            var ultButton = new GameObject("UltButton", typeof(RectTransform));
+            ultButton.transform.SetParent(ftueGo.transform, false);
+            var ultRing = new GameObject("UltRing", typeof(RectTransform));
+            ultRing.transform.SetParent(ultButton.transform, false);
+            var ftue = ftueGo.GetComponent<GameplayFtueUI>();
+            SetPrivate(ftue, "ultimateHighlightRing", ultRing);
+            var clock = new RunClock();
+            ftue.Construct(sm, new LocalizationService(), null, null, null, null, heroUltimate, null, bus, runClock: clock);
+            ftue.InitializeFtue();
+
+            clock.JumpTo(15.9f);
+            ftue.TickFtue();
+            Assert.IsFalse(ftue.IsUltimateHintVisible, "Before 0:16 the ring waits for the first LevelUp");
+
+            clock.JumpTo(16f);
+            ftue.TickFtue();
+            Assert.IsTrue(ftue.IsUltimateHintVisible, "From 0:16 of run time the ring shows with a ready ultimate");
+            Assert.IsTrue(ultRing.activeSelf);
         }
 
         [Test]

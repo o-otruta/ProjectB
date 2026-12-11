@@ -65,8 +65,6 @@ namespace ProjectB.Tests.EditMode
 
             WaveConfig testConfig = Track(Object.Instantiate(assetConfig));
             testConfig.maxActiveEnemies = 300;
-            testConfig.waveDelay = 0.01f;
-            testConfig.maxWaveDuration = 0f; // Prevent StartCoroutine(WaveDurationCoroutine) during EditMode stepping
 
             EnemyData dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
             dummyEnemy.name = "LimitTestEnemy";
@@ -81,8 +79,7 @@ namespace ProjectB.Tests.EditMode
                     enemy = dummyEnemy,
                     minWave = 1,
                     maxWave = 0,
-                    spawnWeight = 1f,
-                    packSize = 1
+                    spawnWeight = 1f
                 }
             };
 
@@ -96,9 +93,9 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(waveMgr, "waveConfig", testConfig);
             waveMgr.Construct(heroHealth, null, bus, null, null);
             waveMgr.EnsurePoolsInitialized();
-            waveMgr.BeginCurrentWavePhase();
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            density.initialStartDelay = 0f;
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 300f), new Keyframe(10f, 300f));
             density.spawnRateGainK = 2f;
             density.maxSpawnRate = 120f;

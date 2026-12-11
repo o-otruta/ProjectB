@@ -36,61 +36,9 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveConfig_PhasedSchedule_UnlocksEnemiesByWaveRespectsMaxWaveAndExcludesExplodersForMiniBoss()
+        public void EliteArchetypes_CoverAllThree()
         {
-            var config = Track(ScriptableObject.CreateInstance<WaveConfig>());
-            var slime = Track(ScriptableObject.CreateInstance<EnemyData>());
-            slime.name = "Slime";
-            var earlyGoblin = Track(ScriptableObject.CreateInstance<ShootingEnemyData>());
-            earlyGoblin.name = "EarlyGoblin";
-            var skeleton = Track(ScriptableObject.CreateInstance<EnemyData>());
-            skeleton.name = "Skeleton";
-            var bomb = Track(ScriptableObject.CreateInstance<ExploderEnemyData>());
-            bomb.name = "BombBug";
-            var orc = Track(ScriptableObject.CreateInstance<ChargerEnemyData>());
-            orc.name = "OrcCharger";
-
-            config.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry { enemy = slime, minWave = 1, maxWave = 0, spawnWeight = 1f, packSize = 1 },
-                new EnemyWaveEntry { enemy = earlyGoblin, minWave = 3, maxWave = 6, spawnWeight = 1f, packSize = 1 },
-                new EnemyWaveEntry { enemy = skeleton, minWave = 5, maxWave = 0, spawnWeight = 1f, packSize = 4 },
-                new EnemyWaveEntry { enemy = bomb, minWave = 10, maxWave = 0, spawnWeight = 50f, packSize = 1 },
-                new EnemyWaveEntry { enemy = orc, minWave = 14, maxWave = 0, spawnWeight = 1f, packSize = 1 },
-            };
-
-            var eligible = new List<EnemyWaveEntry>();
-
-            // Wave 1: Slime only
-            Assert.AreEqual(1, config.GetEligibleEntriesForWave(1, eligible));
-            Assert.AreSame(slime, eligible[0].enemy);
-            Assert.AreSame(slime, config.SelectEnemyEntryForWave(1, 0.99f).enemy);
-
-            // Wave 3: Slime + EarlyGoblin
-            Assert.AreEqual(2, config.GetEligibleEntriesForWave(3, eligible));
-            Assert.AreSame(earlyGoblin, config.SelectEnemyEntryForWave(3, 0.99f).enemy);
-
-            // Wave 5: Slime + EarlyGoblin + Skeleton (packSize 4)
-            Assert.AreEqual(3, config.GetEligibleEntriesForWave(5, eligible));
-            var pickedWave5 = config.SelectEnemyEntryForWave(5, 0.95f);
-            Assert.AreSame(skeleton, pickedWave5.enemy);
-            Assert.AreEqual(4, pickedWave5.packSize);
-
-            // Wave 7: EarlyGoblin expired (maxWave=6) -> Slime + Skeleton
-            Assert.AreEqual(2, config.GetEligibleEntriesForWave(7, eligible));
-            Assert.IsFalse(eligible.Exists(e => e.enemy == earlyGoblin));
-
-            // Wave 10: BombBug eligible for regular wave, excluded for Mini-Boss when non-exploders exist
-            Assert.AreEqual(3, config.GetEligibleEntriesForWave(10, eligible));
-            Assert.AreSame(bomb, config.SelectEnemyEntryForWave(10, 0.5f).enemy);
-            EnemyData miniBossEnemy = config.SelectMiniBossEnemyForWave(10, 0.95f);
-            Assert.IsNotNull(miniBossEnemy);
-            Assert.IsFalse(miniBossEnemy is ExploderEnemyData, "Mini-boss should avoid ExploderEnemyData when other enemies are eligible");
-
-            // Wave 14: OrcCharger unlocked
-            Assert.AreEqual(4, config.GetEligibleEntriesForWave(14, eligible));
-            Assert.AreSame(orc, config.SelectEnemyEntryForWave(14, 0.999f).enemy);
-
+            // The roster by run time (debuts, ends, mini-boss picks without exploders): RunScheduleTests (22.1c).
             // Elite archetype distribution covers all 3 archetypes
             Assert.AreEqual(EliteArchetype.Berserker, WaveManager.PickEliteArchetype(0.05f));
             Assert.AreEqual(EliteArchetype.Juggernaut, WaveManager.PickEliteArchetype(0.5f));
@@ -445,14 +393,8 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FrostLichBoss_Wave75Selection_CrossIceSpikesAndBlizzardRing_DamageAndSlowHeroCorrectly()
+        public void FrostLichBoss_CrossIceSpikesAndBlizzardRing_DamageAndSlowHeroCorrectly()
         {
-            // Wave 75 -> index 2 (Frost Lich) in 3-boss rotation (25=Golem, 50=Necro, 75=Frost Lich, 100=Golem)
-            Assert.AreEqual(0, WaveManager.GetBossIndexForWave(25, 25, 3));
-            Assert.AreEqual(1, WaveManager.GetBossIndexForWave(50, 25, 3));
-            Assert.AreEqual(2, WaveManager.GetBossIndexForWave(75, 25, 3));
-            Assert.AreEqual(0, WaveManager.GetBossIndexForWave(100, 25, 3));
-
             var bus = new GameEventBus();
             int novaEvents = 0;
             bus.Subscribe<FrostLichNovaEvent>(_ => novaEvents++);

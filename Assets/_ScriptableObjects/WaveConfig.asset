@@ -12,97 +12,53 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4eb70a6f3c8d47a448a76e6c0e7dd88c, type: 3}
   m_Name: WaveConfig
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.WaveConfig
-  waveDelay: 2
   spawnRadiusMin: 10
   spawnRadiusMax: 15
-  hpLinearPerWave: 0.085
-  hpQuadraticPerWave: 0.0002
-  hpCurveMultiplier:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  damageLinearPerWave: 0.05
-  maxDamageMultiplier: 6
-  damageCurveMultiplier:
-    serializedVersion: 2
-    m_Curve: []
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
-  coinLinearPerWave: 0.007
-  maxCoinMultiplier: 1.65
   enemySchedule:
   - enemy: {fileID: 11400000, guid: edbd56fa5d7cbde47a45b21408a41300, type: 2}
     minWave: 1
     maxWave: 0
     spawnWeight: 1.4
-    packSize: 1
-    scalePackSizeWithWave: 1
   - enemy: {fileID: 11400000, guid: cddf28e2f636f834591c8101af197021, type: 2}
     minWave: 3
     maxWave: 0
     spawnWeight: 0.9
-    packSize: 1
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
     minWave: 6
     maxWave: 0
     spawnWeight: 0.85
-    packSize: 4
-    scalePackSizeWithWave: 1
   - enemy: {fileID: 11400000, guid: 25a0c720dfb26e846a0f3ed9c26bf25e, type: 2}
     minWave: 9
     maxWave: 0
     spawnWeight: 0.7
-    packSize: 1
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: 9b87d44779d63944c92a508b97ac792e, type: 2}
     minWave: 12
     maxWave: 0
     spawnWeight: 0.65
-    packSize: 1
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: a96a65b0a728c8a43bd18ebe89e0fd87, type: 2}
     minWave: 14
     maxWave: 0
     spawnWeight: 0.75
-    packSize: 1
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: ce3993e4a6d7430479db4af2e92e918f, type: 2}
     minWave: 18
     maxWave: 0
     spawnWeight: 0.6
-    packSize: 1
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: 585f18e4a1275584ea9fe4d593fe0cfd, type: 2}
     minWave: 22
     maxWave: 0
     spawnWeight: 0.55
-    packSize: 1
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: 25d0bd16ef89c074784b510140b1c58e, type: 2}
     minWave: 32
     maxWave: 0
     spawnWeight: 0.65
-    packSize: 1
-    scalePackSizeWithWave: 1
   - enemy: {fileID: 11400000, guid: cfe24c033315515489b6d2cd1c58975a, type: 2}
     minWave: 46
     maxWave: 0
     spawnWeight: 0.6
-    packSize: 1
-    scalePackSizeWithWave: 0
   - enemy: {fileID: 11400000, guid: 183b1fe6f5515cd42907ad65019589eb, type: 2}
     minWave: 61
     maxWave: 0
     spawnWeight: 0.5
-    packSize: 1
-    scalePackSizeWithWave: 0
-  minWaveForElites: 10
-  eliteChancePerWave: 0.025
-  maxEliteChance: 0.35
   eliteHpMultiplier: 3
   eliteDamageMultiplier: 2
   berserkerSpeedMultiplier: 1.25
@@ -119,7 +75,6 @@ MonoBehaviour:
   miniBossScale: 1.85
   miniBossXpBurstCount: 5
   miniBossCoinBurstCount: 5
-  bossInterval: 25
   bosses:
   - {fileID: 11400000, guid: d067f4be42e88eb498506c34a5f9f245, type: 2}
   - {fileID: 11400000, guid: e6e81c5c32537c0498d2e2732a59b77a, type: 2}
@@ -132,7 +87,6 @@ MonoBehaviour:
   miniBossShardReward: 1
   bossShardReward: 5
   shrineShardReward: 2
-  maxWaveDuration: 30
   leashDistance: 35
   leashCheckInterval: 2
   forwardSpawnChance: 0.45
@@ -158,14 +112,6 @@ MonoBehaviour:
   eliteAmbushRadius: 13
   eliteAmbushCoinReward: 50
   eliteAmbushCoinBurstCount: 10
-  ftueWaves:
-  - hpMultiplier: 0.75
-    damageMultiplier: 0.85
-  - hpMultiplier: 0.85
-    damageMultiplier: 0.9
-  packSizeScalingStartWave: 20
-  packSizeBonusWaveInterval: 20
-  maxPackSizeBonus: 2
   corridorHordeEnabled: 1
   corridorHordeDuration: 12
   corridorHordeSpawnInterval: 0.3

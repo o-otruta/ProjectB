@@ -1303,7 +1303,7 @@ namespace ProjectB.Tests.EditMode
             waveCfg.corridorHordeCorridorHalfWidth = 3.5f;
             waveCfg.enemySchedule = new List<EnemyWaveEntry>
             {
-                new EnemyWaveEntry { enemy = mob, minWave = 1, maxWave = 0, spawnWeight = 1f, packSize = 1 }
+                new EnemyWaveEntry { enemy = mob, minWave = 1, maxWave = 0, spawnWeight = 1f }
             };
 
             var bus = new GameEventBus();

@@ -71,6 +71,14 @@ namespace ProjectB.Tests.EditMode
             field.SetValue(target, value);
         }
 
+        /// <summary>Puts the run at the start of <paramref name="wave"/>: the wave number follows run time (22.1d2).</summary>
+        private static void SetWave(WaveManager waveMgr, int wave)
+        {
+            waveMgr.Director.OnJumpToWave(wave);
+            waveMgr.WaveCounter.Advance();
+            Assert.AreEqual(wave, waveMgr.CurrentWave);
+        }
+
         private (GameManager gm, HeroHealth heroHealth, WaveManager waveMgr, RunStatistics runStats, SaveManager saveManager, PauseMenuUI pauseUi) CreateRunRig(int startWave = 5)
         {
             var saveManager = new SaveManager();
@@ -86,7 +94,7 @@ namespace ProjectB.Tests.EditMode
 
             var waveGo = Track(new GameObject("LifecycleWaveMgr"));
             var waveMgr = waveGo.AddComponent<WaveManager>();
-            SetPrivateField(waveMgr, "currentWave", startWave);
+            SetWave(waveMgr, startWave);
 
             var gmGo = Track(new GameObject("LifecycleGameManager"));
             var gm = gmGo.AddComponent<GameManager>();
@@ -136,6 +144,30 @@ namespace ProjectB.Tests.EditMode
             }
             finally
             {
+                saveManager.Dispose();
+            }
+        }
+
+        [Test]
+        public void ApplicationBackgrounded_WhenRunsKeepGoingInBackground_DoesNotPause()
+        {
+            // BalanceBot batches and the DEV device probe set this: a bot's paused run is never resumed.
+            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig(4);
+            bool original = GameManager.DebugKeepRunningInBackground;
+            try
+            {
+                GameManager.DebugKeepRunningInBackground = true;
+
+                InvokeLifecycle(gm, "OnApplicationFocus", false);
+                InvokeLifecycle(gm, "OnApplicationPause", true);
+
+                Assert.AreEqual(GameState.Playing, gm.CurrentState);
+                Assert.IsFalse(gm.IsPaused);
+                Assert.IsFalse(pauseUi.IsPanelOpen);
+            }
+            finally
+            {
+                GameManager.DebugKeepRunningInBackground = original;
                 saveManager.Dispose();
             }
         }
@@ -291,7 +323,7 @@ namespace ProjectB.Tests.EditMode
 
                 // Resume, gain more progress, checkpoint again at wave 8
                 gm.ResumeGame();
-                SetPrivateField(waveMgr, "currentWave", 8);
+                SetWave(waveMgr, 8);
                 runStats.AddCoin(35);
                 runStats.AddBossShards(1);
                 for (int i = 0; i < 5; i++) runStats.AddKill();
@@ -308,7 +340,7 @@ namespace ProjectB.Tests.EditMode
 
                 // Resume, gain final progress, then die
                 gm.ResumeGame();
-                SetPrivateField(waveMgr, "currentWave", 9);
+                SetWave(waveMgr, 9);
                 runStats.AddCoin(15);
                 for (int i = 0; i < 3; i++) runStats.AddKill();
                 runStats.Clock.Tick(10f, GameState.Playing);
@@ -395,7 +427,7 @@ namespace ProjectB.Tests.EditMode
                 gm.ReviveHero();
                 Assert.AreEqual(GameState.Playing, gm.CurrentState);
 
-                SetPrivateField(waveMgr, "currentWave", 12);
+                SetWave(waveMgr, 12);
                 runStats.AddCoin(40);
                 runStats.AddBossShards(1);
                 InvokeLifecycle(gm, "OnApplicationFocus", false);

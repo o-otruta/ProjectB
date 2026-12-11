@@ -11,7 +11,7 @@ namespace ProjectB.Enemies
     /// <summary>
     /// The run's single stream of events and mutators (plan 22.1d1): each event slot of the run schedule starts either
     /// an event from the map's pool or a mutator, never both at once, through <see cref="WaveEventManager"/>.
-    /// A slot waits while another event or mutator runs, while the boss is alive, while the wave flow is frozen and
+    /// A slot waits while another event or mutator runs, in the map's boss fight, while the wave flow is frozen and
     /// during the first run's FTUE windows; the queue does not grow — a newer slot drops a waiting one.
     /// Picks draw from the timeline's seeded stream: one run seed with the same play gives the same events at the same
     /// moments. Zero-GC per tick.
@@ -23,6 +23,7 @@ namespace ProjectB.Enemies
         private readonly RunTimeline timeline;
         private readonly GameEventBus eventBus;
         private readonly EnemyScaling injectedScaling;
+        private readonly MapBossDirector bossDirector;
         private readonly Action<RunBeatEvent> cachedOnBeat;
         private readonly WaveEventType[] eventBuffer = new WaveEventType[8];
         private readonly List<WaveMutatorData> mutatorBuffer = new List<WaveMutatorData>(8);
@@ -34,8 +35,10 @@ namespace ProjectB.Enemies
             WaveManager waveManager,
             RunTimeline timeline,
             GameEventBus eventBus,
-            EnemyScaling scaling = null)
+            EnemyScaling scaling = null,
+            MapBossDirector bossDirector = null)
         {
+            this.bossDirector = bossDirector;
             this.events = events;
             this.waveManager = waveManager;
             this.timeline = timeline;
@@ -71,8 +74,8 @@ namespace ProjectB.Enemies
         {
             if (events == null) return;
 
-            // A mutator does not run into the boss fight (as before 22.1d1, when the boss wave ended it).
-            if (events.IsMutatorActive && waveManager != null && waveManager.IsCurrentWaveBoss)
+            // A mutator does not run into the boss fight.
+            if (events.IsMutatorActive && IsBossPhase)
             {
                 events.EndCurrentMutator(completed: true);
             }
@@ -123,10 +126,12 @@ namespace ProjectB.Enemies
             if (events == null || waveManager == null || timeline == null) return false;
             if (waveManager.IsHeroDead || waveManager.IsAttractMode || waveManager.IsWaveFrozen) return false;
             if (events.IsEventActive || events.IsMutatorActive) return false;
-            if (waveManager.IsCurrentWaveBoss) return false;
+            if (IsBossPhase) return false;
             EnemyScaling scaling = injectedScaling ?? waveManager.Scaling;
             return !scaling.IsFtueWindow(waveManager.IsFtueRun);
         }
+
+        private bool IsBossPhase => bossDirector != null && bossDirector.IsBossPhase;
 
         /// <summary>An event of the pool open at <paramref name="now"/>, not the last one when another fits.</summary>
         private WaveEventType PickEvent(RunScheduleConfig schedule, float now)

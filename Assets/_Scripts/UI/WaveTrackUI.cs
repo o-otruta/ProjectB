@@ -11,8 +11,8 @@ namespace ProjectB.UI
     /// <summary>
     /// HUD wave track (UI redesign, variant A): "WAVE ① ② ③ ④ ☠" — the current block of waves, so the player sees
     /// how far the next big fight is. Done waves green, current gold and slightly bigger, upcoming dark. The last node
-    /// shows the skull when the block ends with the boss wave (red) or holds a mini-boss moment of the run schedule
-    /// (orange, 22.1d1: mini-bosses come by run time, the block's waves are mapped to time by the wave clock);
+    /// shows the skull when the block holds the map boss's moment (red, 22.1d2) or a mini-boss moment (orange, 22.1d1)
+    /// of the run schedule; the block's waves are mapped to run time by <see cref="LegacyWaveCounter"/>;
     /// otherwise it is a plain node. Replaced by the boss track in 22.1f.
     /// Updates only on <see cref="WaveCompletedEvent"/>; Zero-GC (preallocated nodes, char buffers).
     /// </summary>
@@ -93,13 +93,16 @@ namespace ProjectB.UI
             if (wave == lastWave || nodes == null || nodes.Length == 0) return;
             lastWave = wave;
 
-            int bossInterval = waveManager != null && waveManager.Config != null ? waveManager.Config.bossInterval : 0;
             int blockSize = Mathf.Max(1, nodes.Length);
             int start = GetBlockStart(wave, blockSize);
             int blockEnd = start + blockSize - 1;
-            bool blockHasBoss = WaveManager.IsBossWave(blockEnd, bossInterval);
+            // The map's boss by run time (22.1d2): the block whose waves hold its moment ends with the boss mark.
+            float blockFrom = WaveStartSeconds(start);
+            float blockTo = WaveStartSeconds(blockEnd + 1);
+            float bossSeconds = BossSeconds();
+            bool blockHasBoss = bossSeconds >= 0f && bossSeconds >= blockFrom && bossSeconds < blockTo;
             bool blockHasMiniBoss = !blockHasBoss && timeline != null
-                && timeline.HasBeatBetween(RunBeatKind.MiniBoss, WaveStartSeconds(start), WaveStartSeconds(blockEnd + 1));
+                && timeline.HasBeatBetween(RunBeatKind.MiniBoss, blockFrom, blockTo);
             bool marked = blockHasBoss || blockHasMiniBoss;
             UiTheme theme = UiTheme.Current;
 
@@ -148,8 +151,15 @@ namespace ProjectB.UI
 
         private float WaveStartSeconds(int wave)
         {
-            ProjectB.Data.Enemies.DensityCurveConfig density = waveManager != null ? waveManager.DensityConfig : null;
-            return density != null ? density.EvaluateWaveStartSeconds(wave) : Mathf.Max(0, wave - 1) * 18f;
+            if (waveManager != null) return waveManager.WaveCounter.WaveStartSeconds(wave);
+            return Mathf.Max(0, wave - 1) * LegacyWaveCounter.FallbackWaveSeconds;
+        }
+
+        private float BossSeconds()
+        {
+            ProjectB.Data.Enemies.RunScheduleConfig schedule = timeline != null ? timeline.Schedule
+                : waveManager != null ? waveManager.Scaling.Schedule : null;
+            return schedule != null && schedule.boss != null ? Mathf.Max(0f, schedule.bossTimeSeconds) : -1f;
         }
 
 #if UNITY_EDITOR

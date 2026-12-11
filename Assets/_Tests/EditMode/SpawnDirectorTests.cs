@@ -29,7 +29,19 @@ namespace ProjectB.Tests.EditMode
                 }
             }
             tracked.Clear();
+
+            // EditMode does not run WaveManager.OnDestroy: drop the pooled enemies' and zones' root containers.
+            DestroyRoots("EnemyContainer");
+            DestroyRoots("FrostZoneContainer");
             Physics.SyncTransforms();
+        }
+
+        private static void DestroyRoots(string name)
+        {
+            for (GameObject root = GameObject.Find(name); root != null; root = GameObject.Find(name))
+            {
+                UnityEngine.Object.DestroyImmediate(root);
+            }
         }
 
         private T Track<T>(T obj) where T : UnityEngine.Object
@@ -63,10 +75,6 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(asset);
             WaveConfig cfg = Track(UnityEngine.Object.Instantiate(asset));
             cfg.maxActiveEnemies = maxActive;
-            cfg.waveDelay = 0f;
-            cfg.maxWaveDuration = 0f;
-            cfg.eliteChancePerWave = 0f;
-            cfg.maxEliteChance = 0f;
             cfg.bosses = new List<BossData>();
             cfg.enemySchedule = new List<EnemyWaveEntry>
             {
@@ -75,8 +83,7 @@ namespace ProjectB.Tests.EditMode
                     enemy = enemy,
                     minWave = 1,
                     maxWave = 0,
-                    spawnWeight = 1f,
-                    packSize = 1
+                    spawnWeight = 1f
                 }
             };
             return cfg;
@@ -95,7 +102,8 @@ namespace ProjectB.Tests.EditMode
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
             wm.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
             wm.EnsurePoolsInitialized();
-            wm.BeginCurrentWavePhase();
+            // The horde starts with the run clock (22.1d2), without the start delay in these tests.
+            if (density != null) density.initialStartDelay = 0f;
             return (wm, hh, bus);
         }
 
@@ -272,53 +280,56 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void SpawnDirector_RespectsFtueTarget_WaveFreeze_AndBossWaveFodderShare()
+        public void SpawnDirector_RespectsFtueTarget_WaveFreeze_AndBossPhaseFodderShare()
         {
             var fodder = CreateTestEnemy("FtueFodder", EnemyTier.Fodder);
             var heavy = CreateTestEnemy("HeavyGolemite", EnemyTier.Heavy);
-            var boss = Track(ScriptableObject.CreateInstance<BossData>());
-            boss.name = "TestBoss";
-            boss.bossDisplayName = "Test Boss";
-            boss.hp = 500;
-            boss.tier = EnemyTier.Heavy;
-            boss.bypassTierScaling = true;
+            // The forest's map boss (Stone Golem): the director spawns its real prefab at the boss moment.
+            BossData boss = RunScheduleProvider.LoadDefault().boss;
+            Assert.IsNotNull(boss);
 
             var cfg = CreateMinimalWaveConfig(fodder, maxActive: 300);
-            cfg.bossInterval = 25;
-            cfg.bosses = new List<BossData> { boss };
             cfg.enemySchedule.Add(new EnemyWaveEntry
             {
                 enemy = heavy,
                 minWave = 1,
                 maxWave = 0,
-                spawnWeight = 10f,
-                packSize = 1
+                spawnWeight = 10f
             });
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 100f), new Keyframe(10f, 200f));
-            density.ftueWave1TargetAlive = 6;
-            density.ftueWave2TargetAlive = 10;
-            density.bossWaveFodderShare = 0.5f;
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density);
-            var director = new SpawnDirector(wm, density);
+            var (wm, _, bus) = CreateWaveManager(cfg, density);
+            RunScheduleConfig schedule = Track(TestRunSchedules.FromWaveConfig(cfg, density));
+            schedule.ftueWindows = new[] { new RunFtueWindow { endSeconds = 16.5f, hpMultiplier = 1f, damageMultiplier = 1f, targetAlive = 6 } };
+            schedule.boss = boss;
+            schedule.bossTimeSeconds = 600f;
+            schedule.bossFodderShare = 0.5f;
+            wm.SetRunSchedule(schedule);
+            var clock = new RunClock();
+            var bossDirector = new MapBossDirector(wm, new RunScheduleProvider(schedule), clock, bus);
+            var director = new SpawnDirector(wm, density, runClock: clock, bossDirector: bossDirector);
             director.Initialize();
 
-            // 1. FTUE wave target
+            // 1. FTUE window target
             wm.SetFtueRun(true);
-            Assert.AreEqual(6f, director.EvaluateTargetAliveForState(0.1f, 1), 1e-4f, "First FTUE window (0:00-0:16.5) by run time");
+            Assert.AreEqual(6f, director.EvaluateTargetAliveForState(0.1f), 1e-4f, "First FTUE window (0:00-0:16.5) by run time");
             wm.SetFtueRun(false);
 
-            // 2. Boss wave applies bossWaveFodderShare (~0.5) and spawns Fodder only
-            SetPrivate(wm, "currentWave", 25);
-            wm.BeginCurrentWavePhase();
-            Assert.IsTrue(wm.IsCurrentWaveBoss);
-            float bossTarget = director.EvaluateTargetAliveForState(10f, 25);
-            Assert.AreEqual(100f, bossTarget, 0.5f, "Boss wave should scale 200 target by bossWaveFodderShare=0.5");
+            // 2. The boss phase keeps the schedule's fodder share (0.5) and spawns Fodder only
+            clock.JumpTo(600f);
+            bossDirector.Advance();
+            Assert.IsTrue(director.IsBossPhase);
+            float bossTarget = director.EvaluateTargetAliveForState(10f);
+            Assert.AreEqual(100f, bossTarget, 0.5f, "The boss phase should scale the 200 target by bossFodderShare=0.5");
 
-            for (int i = 0; i < 40; i++) director.TickWithDeltaTime(0.1f);
+            for (int i = 0; i < 40; i++)
+            {
+                clock.Tick(0.1f, GameState.Playing);
+                director.TickWithDeltaTime(0.1f);
+            }
             int nonBossFodder = 0;
             int nonBossHeavy = 0;
             foreach (EnemyBase e in wm.ActiveEnemies)
@@ -327,8 +338,8 @@ namespace ProjectB.Tests.EditMode
                 if (e.EnemyData.tier == EnemyTier.Fodder) nonBossFodder++;
                 else nonBossHeavy++;
             }
-            Assert.Greater(nonBossFodder, 0, "Boss wave must spawn Fodder support");
-            Assert.AreEqual(0, nonBossHeavy, "Boss wave must restrict support spawns to Fodder even when Heavy has higher weight");
+            Assert.Greater(nonBossFodder, 0, "The boss phase must spawn Fodder support");
+            Assert.AreEqual(0, nonBossHeavy, "The boss phase must restrict support spawns to Fodder even when Heavy has higher weight");
 
             // 3. Wave freeze halts director spawning
             int beforeFreeze = wm.EnemiesAlive;
@@ -442,8 +453,8 @@ namespace ProjectB.Tests.EditMode
             var b = CreateTestEnemy("SeedSlimeB");
             var c = CreateTestEnemy("SeedSlimeC", EnemyTier.Regular);
             var cfg = CreateMinimalWaveConfig(a, maxActive: 300);
-            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = b, minWave = 1, spawnWeight = 1f, packSize = 1 });
-            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = c, minWave = 1, spawnWeight = 1f, packSize = 1 });
+            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = b, minWave = 1, spawnWeight = 1f });
+            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = c, minWave = 1, spawnWeight = 1f });
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 60f), new Keyframe(10f, 60f));

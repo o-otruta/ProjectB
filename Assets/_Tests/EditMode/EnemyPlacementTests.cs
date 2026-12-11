@@ -55,7 +55,6 @@ namespace ProjectB.Tests.EditMode
         {
             var config = Track(ScriptableObject.CreateInstance<WaveConfig>());
             config.maxActiveEnemies = 300;
-            config.maxWaveDuration = 0f;
 
             // No model prefab: WaveManager builds a capsule with a kinematic Rigidbody, like the real enemy prefabs.
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());

@@ -639,10 +639,8 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void DemonLordBoss_Wave100SelectionTwoPhasesChargeFireballsMeteorsAndPoolReuse()
+        public void DemonLordBoss_TwoPhasesChargeFireballsMeteorsAndPoolReuse()
         {
-            Assert.AreEqual(3, WaveManager.GetBossIndexForWave(100, 25, 4), "Wave 100 must select index 3 (Demon Lord)");
-
             BossData realDemon = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/DemonLordBossData.asset");
             Assert.IsNotNull(realDemon);
             BossData cfg = Track(Object.Instantiate(realDemon));

@@ -35,6 +35,10 @@ namespace ProjectB.Core
         private int killsThisRun;
         private bool usedReroll;
         private string enragedBossId;
+        // Waves in a row without hero damage (moved from WaveManager in 22.1d2: waves follow run time now).
+        private bool tookDamageThisWave;
+        private int noDamageWaveStreak;
+        private Action<int> cachedOnHeroDamaged;
 
         public int KillsThisRun => killsThisRun;
         public bool UsedReroll => usedReroll;
@@ -78,6 +82,11 @@ namespace ProjectB.Core
             eventBus.Subscribe<SecondWindTriggeredEvent>(OnSecondWind);
             eventBus.Subscribe<GameOverEvent>(OnGameOver);
             eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
+            if (heroHealth != null)
+            {
+                cachedOnHeroDamaged ??= OnHeroDamaged;
+                heroHealth.OnDamageTaken += cachedOnHeroDamaged;
+            }
 
             // Reaction set keys are built here, at run start, not on the first reaction of each kind mid-fight.
             var reactions = ProjectB.Elements.ReactionIds.All;
@@ -107,6 +116,7 @@ namespace ProjectB.Core
             eventBus.Unsubscribe<SecondWindTriggeredEvent>(OnSecondWind);
             eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
             eventBus.Unsubscribe<ReactionTriggeredEvent>(OnReactionTriggered);
+            if (heroHealth != null && cachedOnHeroDamaged != null) heroHealth.OnDamageTaken -= cachedOnHeroDamaged;
         }
 
         /// <summary>Snapshot of the current run for constrained achievements.</summary>
@@ -156,8 +166,23 @@ namespace ProjectB.Core
 
         private void OnWaveCompleted(WaveCompletedEvent evt)
         {
+            // A played wave (not a clock jump) without hero damage extends the no-damage streak.
+            if (evt.NextWave == evt.CompletedWave + 1 && !tookDamageThisWave)
+            {
+                noDamageWaveStreak++;
+                achievementManager.OnNoDamageWaves(noDamageWaveStreak);
+            }
+            tookDamageThisWave = false;
+
             achievementManager.OnWaveReached(evt.NextWave, BuildContext());
             ReportDuration();
+        }
+
+        private void OnHeroDamaged(int amount)
+        {
+            if (amount <= 0) return;
+            tookDamageThisWave = true;
+            noDamageWaveStreak = 0;
         }
 
         private void OnCardOfferShown(CardOfferShownEvent evt)

@@ -22,7 +22,6 @@ namespace ProjectB.Enemies
         private readonly WaveManager waveManager;
         private readonly DensityCurveConfig densityConfig;
         private readonly GameManager gameManager;
-        private readonly GameEventBus eventBus;
         private readonly RunLaunchContext launchContext;
         private readonly AttractModeConfig attractConfig;
         private readonly RunStartGate startGate;
@@ -39,7 +38,7 @@ namespace ProjectB.Enemies
         private readonly List<EnemyBase> stampedeTracked = new List<EnemyBase>(128);
 
         private readonly Func<Vector3, float, float> cachedOffscreenResolver;
-        private readonly Action<WaveCompletedEvent> cachedOnWaveCompleted;
+        private readonly MapBossDirector bossDirector;
 
         private bool isInitialized;
         private float spawnAccumulator;
@@ -47,7 +46,7 @@ namespace ProjectB.Enemies
 
         private RunEnemyEntry pendingPackEntry;
         private int pendingPackSize;
-        private int trackedWaveNumber = -1;
+        private bool trackedBossPhase;
         private int totalFormationSpawns;
         private int lastFormationCount;
         private SpawnFormationType lastFormationType;
@@ -79,9 +78,11 @@ namespace ProjectB.Enemies
             AttractModeConfig attractConfig = null,
             RunStartGate startGate = null,
             RunClock runClock = null,
-            EnemyScaling scaling = null)
+            EnemyScaling scaling = null,
+            MapBossDirector bossDirector = null)
         {
             this.scaling = scaling;
+            this.bossDirector = bossDirector;
             this.runClock = runClock ?? runStatistics?.Clock;
             if (this.runClock == null)
             {
@@ -91,13 +92,11 @@ namespace ProjectB.Enemies
             this.waveManager = waveManager;
             this.densityConfig = densityConfig;
             this.gameManager = gameManager;
-            this.eventBus = eventBus;
             this.launchContext = launchContext;
             this.attractConfig = attractConfig;
             this.startGate = startGate;
 
             cachedOffscreenResolver = ResolveOffscreenDistance;
-            cachedOnWaveCompleted = OnWaveCompleted;
 
             float firstDelay = this.densityConfig != null ? Mathf.Max(1f, this.densityConfig.firstFormationDelay) : 18f;
             nextFormationTimer = firstDelay;
@@ -112,15 +111,14 @@ namespace ProjectB.Enemies
             {
                 waveManager.UseScopedSpawnDirector();
                 waveManager.SetSpawnDirector(this);
-                RefreshWaveContext(waveManager.CurrentWave);
             }
-
-            eventBus?.Subscribe(cachedOnWaveCompleted);
         }
+
+        /// <summary>True in the map boss fight (22.1d2): the horde keeps the schedule's share of fodder, no formations.</summary>
+        public bool IsBossPhase => bossDirector != null && bossDirector.IsBossPhase;
 
         public void Dispose()
         {
-            eventBus?.Unsubscribe(cachedOnWaveCompleted);
             stampedeTracked.Clear();
             eligibleEntriesBuffer.Clear();
             tierEntriesBuffer.Clear();
@@ -162,22 +160,10 @@ namespace ProjectB.Enemies
                 return;
             }
 
-            // First run: no spawn and no wave clock until the player moves (21.16).
+            // First run: no spawn and no run clock until the player moves (21.16).
             if (startGate != null && startGate.IsHolding)
             {
                 return;
-            }
-
-            waveManager.TickWavePhase(dt);
-            if (!waveManager.HasWavePhaseStarted)
-            {
-                return;
-            }
-
-            int wave = Mathf.Max(1, waveManager.CurrentWave);
-            if (wave != trackedWaveNumber)
-            {
-                RefreshWaveContext(wave);
             }
 
             if (ownsRunClock)
@@ -185,7 +171,24 @@ namespace ProjectB.Enemies
                 runClock.Tick(dt, GameState.Playing);
             }
 
-            float targetAlive = EvaluateTargetAliveForState(runClock.Minutes, wave);
+            bool isAttract = launchContext != null && launchContext.IsAttract;
+            // The horde starts a moment after the run (the attract fight almost at once).
+            float startDelay = isAttract ? 0.05f : (densityConfig != null ? Mathf.Max(0f, densityConfig.initialStartDelay) : 0f);
+            if (runClock.Seconds < startDelay)
+            {
+                return;
+            }
+            waveManager.EnsureSpawnRandomSeeded();
+
+            bool bossPhase = IsBossPhase;
+            if (bossPhase != trackedBossPhase)
+            {
+                // A pack picked for the horde does not walk into the boss fight (fodder only there), and back.
+                trackedBossPhase = bossPhase;
+                ClearPendingPack();
+            }
+
+            float targetAlive = EvaluateTargetAliveForState(runClock.Minutes);
             CurrentTargetAlive = targetAlive;
 
             float k = densityConfig != null ? densityConfig.spawnRateGainK : 1.0f;
@@ -199,10 +202,9 @@ namespace ProjectB.Enemies
                 spawnAccumulator = Mathf.Min(maxAcc, spawnAccumulator + rate * dt);
             }
 
-            bool isAttract = launchContext != null && launchContext.IsAttract;
             float seconds = Scaling.Seconds;
             bool isFtueWindow = !isAttract && Scaling.IsFtueWindow(waveManager.IsFtueRun);
-            if (!isAttract && !isFtueWindow && !waveManager.IsCurrentWaveBoss)
+            if (!isAttract && !isFtueWindow && !bossPhase)
             {
                 TickFormationScheduler(dt, seconds, targetAlive);
             }
@@ -210,7 +212,7 @@ namespace ProjectB.Enemies
             DrainPackSpawner(seconds, isFtueWindow, targetAlive);
         }
 
-        public float EvaluateTargetAliveForState(float playTimeMinutes, int wave)
+        public float EvaluateTargetAliveForState(float playTimeMinutes)
         {
             int maxActive = waveManager != null ? waveManager.MaxActiveEnemies : 300;
             if (launchContext != null && launchContext.IsAttract)
@@ -219,7 +221,7 @@ namespace ProjectB.Enemies
                 return Mathf.Clamp(plateau * AttractPopulationScale, 10f, Mathf.Max(1, maxActive));
             }
 
-            bool isBossWave = waveManager != null && waveManager.IsCurrentWaveBoss;
+            float share = bossDirector != null ? bossDirector.HordeTargetShare : 1f;
             float mutatorMult = waveManager != null && waveManager.RuntimeModifiers != null
                 ? waveManager.RuntimeModifiers.MutatorEnemyCountMultiplier
                 : 1f;
@@ -234,38 +236,31 @@ namespace ProjectB.Enemies
 
             if (densityConfig != null)
             {
-                return densityConfig.EvaluateEffectiveTargetAlive(
-                    playTimeMinutes,
-                    wave,
-                    false,
-                    isBossWave,
-                    mutatorMult,
-                    maxActive);
+                return densityConfig.EvaluateEffectiveTargetAlive(playTimeMinutes, share, mutatorMult, maxActive);
             }
 
             float fallbackTarget = Mathf.Clamp(12f + playTimeMinutes * 24f, 12f, 230f);
-            if (isBossWave) fallbackTarget *= 0.5f;
+            fallbackTarget *= share;
             fallbackTarget *= Mathf.Max(0.1f, mutatorMult);
             return Mathf.Clamp(fallbackTarget, 0f, Mathf.Max(1, maxActive));
         }
 
         public void OnJumpToWave(int targetWave)
         {
-            // A wave jump moves the run clock to the wave's start on the wave clock (never backwards), so the density,
-            // the roster and the enemy scaling (all by run time since 22.1c) match that wave.
-            float waveStartSeconds = densityConfig != null
-                ? densityConfig.EvaluateWaveStartSeconds(Mathf.Max(1, targetWave))
-                : Mathf.Max(0f, (targetWave - 1) * 18f);
-            if (waveStartSeconds > runClock.Seconds)
-            {
-                runClock.JumpTo(waveStartSeconds);
-            }
+            // A wave jump moves the run clock to the wave's start (22.1d2: also backwards), so the wave number, the
+            // density, the roster, the enemy scaling and the run's moments follow it.
+            // The wave grid is the wave counter's, so the jump lands exactly on the number it shows.
+            int wave = Mathf.Max(1, targetWave);
+            float waveStartSeconds = waveManager != null
+                ? waveManager.WaveCounter.WaveStartSeconds(wave)
+                : densityConfig != null
+                    ? densityConfig.EvaluateWaveStartSeconds(wave)
+                    : (wave - 1) * LegacyWaveCounter.FallbackWaveSeconds;
+            runClock.JumpTo(waveStartSeconds);
             spawnAccumulator = 0f;
-            pendingPackEntry = null;
-            pendingPackSize = 0;
+            ClearPendingPack();
             stampedeTracked.Clear();
             nextFormationTimer = 6f;
-            RefreshWaveContext(Mathf.Max(1, targetWave));
         }
 
         public void OnFreezeChanged(bool frozen)
@@ -574,10 +569,9 @@ namespace ProjectB.Enemies
                 return null;
             }
 
-            bool bossWave = waveManager.IsCurrentWaveBoss;
-            if (bossWave)
+            if (IsBossPhase)
             {
-                // M5: on boss waves spawn Fodder only.
+                // M5: in the boss fight spawn Fodder only.
                 tierEntriesBuffer.Clear();
                 for (int i = 0; i < eligibleEntriesBuffer.Count; i++)
                 {
@@ -719,7 +713,7 @@ namespace ProjectB.Enemies
             {
                 return false;
             }
-            if (waveManager.IsCurrentWaveBoss && entry.enemy.tier != EnemyTier.Fodder)
+            if (IsBossPhase && entry.enemy.tier != EnemyTier.Fodder)
             {
                 return false;
             }
@@ -815,14 +809,8 @@ namespace ProjectB.Enemies
             return waveManager.GetOffscreenSpawnDistance(dirXZ, extraMargin);
         }
 
-        private void OnWaveCompleted(WaveCompletedEvent evt)
+        private void ClearPendingPack()
         {
-            RefreshWaveContext(evt.NextWave);
-        }
-
-        private void RefreshWaveContext(int wave)
-        {
-            trackedWaveNumber = wave;
             pendingPackEntry = null;
             pendingPackSize = 0;
         }

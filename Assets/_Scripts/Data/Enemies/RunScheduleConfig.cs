@@ -77,12 +77,33 @@ namespace ProjectB.Data.Enemies
     /// The schedule of one map's run by run time (plan 22.1c): who can spawn when, and how enemy HP, damage, drops and
     /// elite chance grow with the minutes. Curves are keyed in minutes of run time (<c>RunClock</c>).
     /// Since 22.1d1 it also holds the run's moments: mini-bosses, the stream of events and mutators and the living
-    /// arena (<c>RunTimeline</c> fires them). The boss joins in 22.1d2.
+    /// arena (<c>RunTimeline</c> fires them). Since 22.1d2 the map's boss comes at <see cref="bossTimeSeconds"/>
+    /// (<c>MapBossDirector</c>).
     /// </summary>
     [CreateAssetMenu(fileName = "RunSchedule", menuName = "ProjectB/Data/Enemies/RunSchedule")]
     public class RunScheduleConfig : ScriptableObject
     {
         public const string DEFAULT_RESOURCE_PATH = "RunSchedules/RunSchedule_Forest";
+
+        [Header("Run")]
+        [Min(0f)]
+        [Tooltip("Run second the map's boss arrives at")]
+        public float bossTimeSeconds = 900f;
+
+        [Tooltip("The map's boss: one per run")]
+        public BossData boss;
+
+        [Range(0f, 1f)]
+        [Tooltip("Share of the alive target the horde keeps during the boss fight (fodder only)")]
+        public float bossFodderShare = 0.5f;
+
+        [Min(0.1f)]
+        [Tooltip("The boss's own HP multiplier (not the horde's curve)")]
+        public float bossHpMultiplier = 1f;
+
+        [Min(0.1f)]
+        [Tooltip("The boss's own damage multiplier (not the horde's curve)")]
+        public float bossDamageMultiplier = 1f;
 
         [Header("Roster")]
         [Tooltip("Enemies of this map with the moment they join the spawn mix. No intro share: a new enemy spawns by its weight.")]
@@ -112,12 +133,12 @@ namespace ProjectB.Data.Enemies
         public RunFtueWindow[] ftueWindows = Array.Empty<RunFtueWindow>();
 
         [Header("Mini-Bosses")]
-        [Tooltip("Run seconds a mini-boss arrives at. It waits while the boss is alive.")]
+        [Tooltip("Run seconds a mini-boss arrives at. None arrive in the boss fight.")]
         public float[] miniBossSeconds = Array.Empty<float>();
 
         [Header("Event Stream")]
         [Tooltip("One stream of events and mutators: each slot starts an event or a mutator, never both at once. " +
-                 "A slot waits while another event or mutator runs or the boss is alive; a newer slot drops a waiting one.")]
+                 "A slot waits while another event or mutator runs; a newer slot drops a waiting one. None start in the boss fight.")]
         public RunEventSlot[] eventSlots = Array.Empty<RunEventSlot>();
 
         [Min(0f)]

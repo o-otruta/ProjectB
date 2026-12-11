@@ -54,16 +54,10 @@ namespace ProjectB.EditorScripts
     public struct DpsSimulationSummary
     {
         public BuildDpsWallEntry[] Archetypes;
-        /// <summary>Scaled HP of each boss when it arrives (wave 25 / 50 / 75 / 100 while waves exist).</summary>
-        public int GolemHp;
-        public int NecromancerHp;
-        public int FrostLichHp;
-        public int DemonLordHp;
-        /// <summary>Run minute each boss arrives in the simulation (−1 past the simulated waves).</summary>
-        public float GolemArrivalMinutes;
-        public float NecromancerArrivalMinutes;
-        public float FrostLichArrivalMinutes;
-        public float DemonLordArrivalMinutes;
+        /// <summary>The map's boss (22.1d2): name, HP with the run schedule's own multiplier, arrival minute (−1 without one).</summary>
+        public string MapBossName;
+        public int MapBossHp;
+        public float MapBossArrivalMinutes;
     }
 
     public struct XpSimulationSummary
@@ -307,8 +301,8 @@ namespace ProjectB.EditorScripts
                 sb.AppendLine(
                     $"Density: TargetAlive 1m={density.EvaluateTargetAlive(1f):F0} / 3m={density.EvaluateTargetAlive(3f):F0} / " +
                     $"5m={density.EvaluateTargetAlive(5f):F0} / 10m={density.EvaluateTargetAlive(10f):F0} (cap {config.maxActiveEnemies}), " +
-                    $"Phase W1={density.EvaluateWavePhaseDuration(1, false):F1}s / W25={density.EvaluateWavePhaseDuration(25, false):F1}s / " +
-                    $"W50={density.EvaluateWavePhaseDuration(50, false):F1}s, {KILL_MODEL_LABEL}");
+                    $"Wave number W1={density.EvaluateWavePhaseDuration(1):F1}s / W25={density.EvaluateWavePhaseDuration(25):F1}s / " +
+                    $"W50={density.EvaluateWavePhaseDuration(50):F1}s, {KILL_MODEL_LABEL}");
             }
             else
             {
@@ -318,7 +312,7 @@ namespace ProjectB.EditorScripts
             }
             RunScheduleConfig schedule = LoadDefaultRunSchedule();
             sb.AppendLine($"Scaling, roster and drops: run schedule '{schedule.name}' by run time (22.1c); " +
-                "mini-bosses and event slots by run time (22.1d1); waves still time the boss.");
+                "mini-bosses and event slots by run time (22.1d1); the map's boss at its moment with its own multipliers (22.1d2).");
             sb.AppendLine();
 
             for (int i = 0; i < sampleMinutes.Length; i++)
@@ -380,16 +374,12 @@ namespace ProjectB.EditorScripts
                     sb.AppendLine($"    * Mini-Boss ({highestNonExploder.name}): HP {mbHp} | Dmg {mbDmg}");
                 }
 
-                if (isBoss)
+                if (isBoss && schedule.boss != null)
                 {
-                    int bossIdx = WaveManager.GetBossIndexForWave(wave, config.bossInterval, config.bosses.Count);
-                    BossData boss = config.bosses[bossIdx];
-                    if (boss != null)
-                    {
-                        int bossHp = Mathf.Max(1, Mathf.RoundToInt(boss.hp * hpMult));
-                        int bossDmg = Mathf.Max(1, Mathf.RoundToInt(boss.contactDamage * dmgMult));
-                        sb.AppendLine($"    # BOSS [{boss.bossDisplayName}]: HP {bossHp} | ContactDmg {bossDmg}");
-                    }
+                    BossData boss = schedule.boss;
+                    int bossHp = Mathf.Max(1, Mathf.RoundToInt(boss.hp * schedule.bossHpMultiplier));
+                    int bossDmg = Mathf.Max(1, Mathf.RoundToInt(boss.contactDamage * schedule.bossDamageMultiplier));
+                    sb.AppendLine($"    # BOSS [{boss.bossDisplayName}]: HP {bossHp} | ContactDmg {bossDmg}");
                 }
             }
 
@@ -580,14 +570,9 @@ namespace ProjectB.EditorScripts
             return new DpsSimulationSummary
             {
                 Archetypes = entries,
-                GolemHp = GetBossScaledHp(config, rows, 25),
-                NecromancerHp = GetBossScaledHp(config, rows, 50),
-                FrostLichHp = GetBossScaledHp(config, rows, 75),
-                DemonLordHp = GetBossScaledHp(config, rows, 100),
-                GolemArrivalMinutes = WaveStartMinutes(rows, 25),
-                NecromancerArrivalMinutes = WaveStartMinutes(rows, 50),
-                FrostLichArrivalMinutes = WaveStartMinutes(rows, 75),
-                DemonLordArrivalMinutes = WaveStartMinutes(rows, 100)
+                MapBossName = LoadDefaultRunSchedule().boss != null ? LoadDefaultRunSchedule().boss.bossDisplayName : null,
+                MapBossHp = GetMapBossHp(LoadDefaultRunSchedule()),
+                MapBossArrivalMinutes = LoadDefaultRunSchedule().boss != null ? LoadDefaultRunSchedule().bossTimeSeconds / 60f : -1f
             };
         }
 
@@ -730,10 +715,7 @@ namespace ProjectB.EditorScripts
             sb.AppendLine("=== Build DPS & Wall Minute Model (by run time) ===");
             sb.AppendLine("NOTE: Archetype DPS figures are analytical assumptions to be verified in playtests.");
             sb.AppendLine(
-                $"Boss Scaled HP at arrival: Golem {FormatClock(summary.GolemArrivalMinutes)}={summary.GolemHp} | " +
-                $"Necro {FormatClock(summary.NecromancerArrivalMinutes)}={summary.NecromancerHp} | " +
-                $"Lich {FormatClock(summary.FrostLichArrivalMinutes)}={summary.FrostLichHp} | " +
-                $"DemonLord {FormatClock(summary.DemonLordArrivalMinutes)}={summary.DemonLordHp}");
+                $"Map boss: {summary.MapBossName ?? "-"} at {FormatClock(summary.MapBossArrivalMinutes)}, HP {summary.MapBossHp}");
             sb.AppendLine();
             if (summary.Archetypes != null)
             {
@@ -820,15 +802,11 @@ namespace ProjectB.EditorScripts
             public float TotalMinutes;
         }
 
-        /// <summary>Boss HP at its arrival: the run schedule's HP multiplier at the start of its wave (22.1c).</summary>
-        private static int GetBossScaledHp(WaveConfig config, List<WaveSimRow> rows, int wave)
+        /// <summary>The map boss's HP: its base HP times the run schedule's own multiplier (22.1d2), not the horde's curve.</summary>
+        private static int GetMapBossHp(RunScheduleConfig schedule)
         {
-            if (config == null || config.bosses == null || config.bosses.Count == 0) return 0;
-            int idx = WaveManager.GetBossIndexForWave(wave, config.bossInterval, config.bosses.Count);
-            BossData boss = config.bosses[idx];
-            if (boss == null) return 0;
-            float arrivalSeconds = wave >= 1 && wave <= rows.Count ? rows[wave - 1].StartSeconds : rows[rows.Count - 1].StartSeconds;
-            return Mathf.Max(1, Mathf.RoundToInt(boss.hp * LoadDefaultRunSchedule().EvaluateHp(arrivalSeconds)));
+            if (schedule == null || schedule.boss == null) return 0;
+            return Mathf.Max(1, Mathf.RoundToInt(schedule.boss.hp * schedule.bossHpMultiplier));
         }
 
         private static float CoinsPerHour(RunAggregate run)
@@ -980,12 +958,6 @@ namespace ProjectB.EditorScripts
             return Mathf.Max(0, rows.Count - 1);
         }
 
-        /// <summary>Run minute wave <paramref name="wave"/> starts at in <paramref name="rows"/>; −1 past them.</summary>
-        private static float WaveStartMinutes(List<WaveSimRow> rows, int wave)
-        {
-            return wave >= 1 && wave <= rows.Count ? rows[wave - 1].StartSeconds / 60f : -1f;
-        }
-
         /// <summary>
         /// Hero level at <paramref name="seconds"/> of run time: a regular wave's XP arrives evenly over its phase,
         /// a boss wave pays out when the boss dies (as in <see cref="SimulateXpCurve"/>).
@@ -1045,11 +1017,14 @@ namespace ProjectB.EditorScripts
             float xpBuffer = 0f;
 
             float avgEliteHpMult = (config.eliteHpMultiplier + config.juggernautHpMultiplier + config.hasteAuraHpMultiplier) / 3f;
-            bool hasBosses = config.bosses != null && config.bosses.Count > 0;
+            // The map's boss comes once, at its run-schedule moment (22.1d2): an extra row before the wave it falls in.
+            bool bossPending = schedule.boss != null;
 
             for (int wave = 1; wave <= maxWave; wave++)
             {
-                bool isBoss = hasBosses && WaveManager.IsBossWave(wave, config.bossInterval);
+                bool isBoss = bossPending &&
+                    runSeconds + startDelay + EvaluateWavePhaseSeconds(config, density, wave) > schedule.bossTimeSeconds;
+                if (isBoss) bossPending = false;
 
                 float waveStartSeconds = runSeconds;
                 // Scaling by run time (22.1c): bosses and mini-bosses at their arrival, the horde below at mid-wave.
@@ -1068,13 +1043,12 @@ namespace ProjectB.EditorScripts
 
                 if (isBoss)
                 {
-                    int bossIdx = WaveManager.GetBossIndexForWave(wave, config.bossInterval, config.bosses.Count);
-                    BossData boss = config.bosses[bossIdx];
-                    float bossBaseHp = boss != null ? boss.hp : 1000f;
-                    int bossXp = boss != null ? boss.xpDrop : 6;
-                    int bossCoin = boss != null ? boss.coinDrop : 3;
+                    BossData boss = schedule.boss;
+                    float bossBaseHp = boss.hp;
+                    int bossXp = boss.xpDrop;
+                    int bossCoin = boss.coinDrop;
 
-                    waveHp = bossBaseHp * hpMult;
+                    waveHp = bossBaseHp * schedule.bossHpMultiplier;
                     waveXp = bossXp * Mathf.Max(1, config.bossXpBurstCount);
                     // Matches probabilistic rounding in EnemyDeathHandler: E[coins] = bossCoin * coinMult
                     waveCoins = Mathf.Max(1, config.bossCoinBurstCount) * (bossCoin * coinMult);
@@ -1178,6 +1152,8 @@ namespace ProjectB.EditorScripts
                     Coins = finalWaveCoins,
                     Shards = cumShards - shardsBefore
                 });
+                // The boss row does not use up a wave number: the same wave follows it.
+                if (isBoss) wave--;
             }
 
             return rows;
@@ -1201,11 +1177,11 @@ namespace ProjectB.EditorScripts
             return KILLS_PER_SECOND_AT_REFERENCE_ALIVE * Mathf.Pow(alive / REFERENCE_ALIVE, KILL_RATE_DENSITY_EXPONENT);
         }
 
-        /// <summary>Mirrors <c>WaveManager.GetCurrentWavePhaseDuration</c> for a regular (non-FTUE) wave.</summary>
+        /// <summary>Seconds of wave number <paramref name="wave"/> (<c>LegacyWaveCounter</c>).</summary>
         private static float EvaluateWavePhaseSeconds(WaveConfig config, DensityCurveConfig density, int wave)
         {
-            if (density != null) return density.EvaluateWavePhaseDuration(wave, false);
-            return config.maxWaveDuration > 0f ? config.maxWaveDuration : 18f;
+            if (density != null) return density.EvaluateWavePhaseDuration(wave);
+            return ProjectB.Core.LegacyWaveCounter.FallbackWaveSeconds;
         }
 
         /// <summary>Mean SpawnDirector target over the wave; play time drives the curve, the global cap clamps it.</summary>

@@ -185,12 +185,14 @@ namespace ProjectB.Tests.EditMode
             var ftue = host.gameObject.AddComponent<GameplayFtueUI>();
             typeof(GameplayFtueUI).GetField("ultimateHighlightRing", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
                 .SetValue(ftue, ring);
-            ftue.Construct(save, new LocalizationService(), game, heroUltimate: heroUltimate, eventBus: bus);
+            var clock = new RunClock();
+            ftue.Construct(save, new LocalizationService(), game, heroUltimate: heroUltimate, eventBus: bus, runClock: clock);
             ftue.InitializeFtue();
 
             Time.timeScale = 1f;
-            bus.Publish(new WaveCompletedEvent(1, 2));
-            Assert.IsTrue(ftue.IsUltimateHintVisible, "Wave 2 with a ready ultimate shows the hint");
+            clock.JumpTo(16f);
+            ftue.TickFtue();
+            Assert.IsTrue(ftue.IsUltimateHintVisible, "From 0:16 a ready ultimate shows the hint");
             Assert.IsTrue(ring.activeSelf);
             Assert.AreEqual(0, host.GetComponentsInChildren<FtueCaption>(true).Length, "No caption on the ultimate step");
             Assert.AreEqual(0, host.GetComponentsInChildren<FtueFocusDim>(true).Length, "No dim on the ultimate step");

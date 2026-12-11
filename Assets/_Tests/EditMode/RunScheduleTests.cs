@@ -51,37 +51,6 @@ namespace ProjectB.Tests.EditMode
             return (wave, density);
         }
 
-        // Parity of the forest schedule with the wave formulas it was converted from, 1:1 by run time.
-        // Removed when the schedule leaves the wave formulas (22.1d).
-        [Test]
-        public void ForestSchedule_MatchesTheWaveFormulas_AtEveryWaveStart()
-        {
-            RunScheduleConfig s = LoadForest();
-            var (wave, density) = LoadWaveData();
-
-            for (int w = 1; w <= 60; w++)
-            {
-                float t = density.EvaluateWaveStartSeconds(w);
-                // Keys sit on every wave start to W30 and every fifth wave after it; between keys the curve is linear.
-                AssertRelative(wave.GetHpDifficultyMultiplier(w), s.EvaluateHp(t), 0.005f, $"HP W{w}");
-                AssertRelative(wave.GetDamageDifficultyMultiplier(w), s.EvaluateDamage(t), 0.005f, $"Damage W{w}");
-                AssertRelative(wave.GetCoinMultiplier(w), s.EvaluateCoin(t), 0.005f, $"Coins W{w}");
-                AssertRelative(Mathf.Max(0.05f, density.waveXpMultiplierByWave.Evaluate(w)), s.EvaluateXp(t), 0.015f, $"XP W{w}");
-                AssertRelative(Mathf.Max(0.05f, density.waveCoinChanceMultiplierByWave.Evaluate(w)), s.EvaluateCoinChance(t), 0.015f, $"Coin chance W{w}");
-                Assert.AreEqual(wave.GetEliteChanceForWave(w), s.EvaluateEliteChance(t), 0.002f, $"Elite chance W{w}");
-            }
-
-            Assert.AreEqual(wave.ftueWaves.Count, s.ftueWindows.Length);
-            for (int i = 0; i < s.ftueWindows.Length; i++)
-            {
-                Assert.AreEqual(density.initialStartDelay + density.ftueWavePhaseDuration * (i + 1), s.ftueWindows[i].endSeconds, 0.01f);
-                Assert.AreEqual(wave.ftueWaves[i].hpMultiplier, s.ftueWindows[i].hpMultiplier, 1e-4f);
-                Assert.AreEqual(wave.ftueWaves[i].damageMultiplier, s.ftueWindows[i].damageMultiplier, 1e-4f);
-            }
-            Assert.AreEqual(density.ftueWave1TargetAlive, s.ftueWindows[0].targetAlive);
-            Assert.AreEqual(density.ftueWave2TargetAlive, s.ftueWindows[1].targetAlive);
-        }
-
         // Debuts 1:1 by run time, except the three late enemies the author pulled before the boss (22.1c).
         // Removed when the schedule leaves the wave formulas (22.1d).
         [Test]
@@ -246,12 +215,11 @@ namespace ProjectB.Tests.EditMode
             director.OnJumpToWave(20);
             Assert.AreEqual(density.EvaluateWaveStartSeconds(20), clock.Seconds, 1e-3f);
             wm.Scaling.GetDifficulty(false, out float hp, out float dmg);
-            Assert.AreEqual(wave.GetHpDifficultyMultiplier(20), hp, wave.GetHpDifficultyMultiplier(20) * 0.005f);
-            Assert.AreEqual(wave.GetDamageDifficultyMultiplier(20), dmg, wave.GetDamageDifficultyMultiplier(20) * 0.005f);
-
-            var buffer = new List<RunEnemyEntry>();
-            var eligible = new List<EnemyWaveEntry>();
-            Assert.AreEqual(wave.GetEligibleEntriesForWave(20, eligible), wm.Scaling.Roster.Collect(wm.Scaling.Seconds, buffer));
+            RunScheduleConfig s = wm.Scaling.Schedule;
+            Assert.AreEqual(s.EvaluateHp(clock.Seconds), hp, 1e-5f);
+            Assert.AreEqual(s.EvaluateDamage(clock.Seconds), dmg, 1e-5f);
+            wm.WaveCounter.Advance();
+            Assert.AreEqual(20, wm.CurrentWave, "The wave number follows the moved clock");
         }
 
         [Test]
@@ -303,6 +271,7 @@ namespace ProjectB.Tests.EditMode
             density.fodderPackMin = 1;
             density.fodderPackMax = 1;
             density.patterns = new List<SpawnPatternData>();
+            density.initialStartDelay = 0f;
 
             var bus = new GameEventBus();
             var hh = Track(new GameObject("MixHero")).AddComponent<HeroHealth>();
@@ -312,7 +281,6 @@ namespace ProjectB.Tests.EditMode
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
             wm.SetRunSchedule(schedule);
             wm.EnsurePoolsInitialized();
-            wm.BeginCurrentWavePhase();
             wm.SpawnRng.Reseed(2210);
 
             var clock = new RunClock();

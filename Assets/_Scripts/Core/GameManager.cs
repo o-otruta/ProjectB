@@ -232,9 +232,9 @@ namespace ProjectB.Core
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>
-        /// DEV device probe ("autopause 0"): the run keeps going when the page loses focus or is hidden. On a Galaxy S10
-        /// every debugger (CDP) that detaches blurs the page, so each probe command would pause a measured run. The
-        /// checkpoint is still written.
+        /// DEV device probe ("autopause 0") and BalanceBot batches: the run keeps going when the page or the editor
+        /// window loses focus or is hidden. On a Galaxy S10 every debugger (CDP) that detaches blurs the page, so each
+        /// probe command would pause a measured run; a bot's paused run is never resumed. The checkpoint is still written.
         /// </summary>
         public static bool DebugKeepRunningInBackground;
         private static bool KeepRunningInBackground => DebugKeepRunningInBackground;

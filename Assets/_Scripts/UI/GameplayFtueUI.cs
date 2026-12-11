@@ -16,7 +16,8 @@ namespace ProjectB.UI
     /// 1) the controls picture (<see cref="FtueControlsHint"/>) until the first movement; the run itself waits for it
     ///    (<see cref="RunStartGate"/>), so no enemy comes meanwhile;
     /// 2) the first LevelUp: the cards in the spotlight dim (<see cref="FtueFocusDim"/>), "Choose an upgrade";
-    /// 3) the first ready ultimate after the first LevelUp or wave 2+: the pulsing ring around the button only, without a
+    /// 3) the first ready ultimate after the first LevelUp or from 0:16 of run time (22.1d2; was wave 2): the pulsing ring
+    ///    around the button only, without a
     ///    dim, a caption or a stopped fight; hidden while not playing.
     /// The author's call (10.12.2026): only these steps; the barrel kick and the Boss Shard hint were dropped, the dim is
     /// kept for the steps that wait for a choice, and the ultimate needs no words. Zero-GC during <c>Update</c>.
@@ -33,16 +34,17 @@ namespace ProjectB.UI
         [Header("First Ready Ultimate Hint")]
         [Tooltip("The pulsing ring inside the ultimate button: the whole hint.")]
         [SerializeField] private GameObject ultimateHighlightRing;
+        [Tooltip("Run seconds after which the ring may show even before the first LevelUp (22.1d2: by run time, was wave 2).")]
+        [SerializeField, Min(0f)] private float ultimateHintFromSeconds = 16f;
 
         private SaveManager saveManager;
         private LocalizationService localization;
         private GameManager gameManager;
-        private WaveManager waveManager;
+        private RunClock runClock;
         private VirtualJoystick virtualJoystick;
         private HeroMovement heroMovement;
         private HeroUltimate heroUltimate;
         private CardSelectionUI cardSelectionUI;
-        private GameEventBus eventBus;
         private MoveInputService moveInputService;
         private InputModeService inputModeService;
         private RunStartGate startGate;
@@ -50,7 +52,6 @@ namespace ProjectB.UI
         private FtueControlsHint controlsHint;
         private FtueFocusDim levelUpDim;
 
-        private Action<WaveCompletedEvent> cachedWaveCompletedHandler;
         private Action cachedUltimateChangedHandler;
         private Action cachedCardsShownHandler;
         private Action cachedCardChosenHandler;
@@ -66,7 +67,6 @@ namespace ProjectB.UI
         private bool hasDismissedMoveHint;
         private bool hasCompletedFirstLevelUp;
         private bool hasDismissedUltimateHint;
-        private bool reachedWaveTwo;
 
         public bool IsFtueActive => isFtueActive;
         public bool IsMoveHintVisible => isShowingMoveHint;
@@ -92,17 +92,17 @@ namespace ProjectB.UI
             GameEventBus eventBus = null,
             MoveInputService moveInputService = null,
             InputModeService inputModeService = null,
-            RunStartGate startGate = null)
+            RunStartGate startGate = null,
+            RunClock runClock = null)
         {
             this.saveManager = saveManager;
             this.localization = localization;
             this.gameManager = gameManager;
-            this.waveManager = waveManager;
+            this.runClock = runClock;
             this.virtualJoystick = virtualJoystick;
             this.heroMovement = heroMovement;
             this.heroUltimate = heroUltimate;
             this.cardSelectionUI = cardSelectionUI;
-            this.eventBus = eventBus;
             this.moveInputService = moveInputService;
             this.inputModeService = inputModeService;
             this.startGate = startGate;
@@ -136,11 +136,6 @@ namespace ProjectB.UI
             {
                 heroStartPos = heroMovement.transform.position;
             }
-            if (waveManager != null && waveManager.CurrentWave >= 2)
-            {
-                reachedWaveTwo = true;
-            }
-
             ShowMoveHint();
         }
 
@@ -202,7 +197,6 @@ namespace ProjectB.UI
 
         private void CacheDelegates()
         {
-            cachedWaveCompletedHandler ??= HandleWaveCompleted;
             cachedUltimateChangedHandler ??= HandleUltimateStateChanged;
             cachedCardsShownHandler ??= HandleCardsShown;
             cachedCardChosenHandler ??= HandleCardChosen;
@@ -214,7 +208,6 @@ namespace ProjectB.UI
             if (subscribed) return;
             subscribed = true;
 
-            eventBus?.Subscribe(cachedWaveCompletedHandler);
             if (heroUltimate != null) heroUltimate.OnStateChanged += cachedUltimateChangedHandler;
             if (cardSelectionUI != null)
             {
@@ -228,7 +221,6 @@ namespace ProjectB.UI
             if (!subscribed) return;
             subscribed = false;
 
-            eventBus?.Unsubscribe(cachedWaveCompletedHandler);
             if (heroUltimate != null) heroUltimate.OnStateChanged -= cachedUltimateChangedHandler;
             if (cardSelectionUI != null)
             {
@@ -284,17 +276,6 @@ namespace ProjectB.UI
             }
         }
 
-        private void HandleWaveCompleted(WaveCompletedEvent evt)
-        {
-            if (!isFtueActive) return;
-
-            if (evt.NextWave >= 2)
-            {
-                reachedWaveTwo = true;
-                EvaluateUltimateHint();
-            }
-        }
-
         private void HandleUltimateStateChanged()
         {
             if (!isFtueActive) return;
@@ -314,7 +295,7 @@ namespace ProjectB.UI
         {
             if (!isFtueActive || hasDismissedUltimateHint) return;
 
-            bool unlockMet = hasCompletedFirstLevelUp || reachedWaveTwo || (waveManager != null && waveManager.CurrentWave >= 2);
+            bool unlockMet = hasCompletedFirstLevelUp || (runClock != null && runClock.Seconds >= ultimateHintFromSeconds);
             bool playing = gameManager == null || gameManager.CurrentState == GameState.Playing;
             bool ultReady = heroUltimate != null && heroUltimate.IsReady;
             bool shouldShow = unlockMet && playing && ultReady && UltimateButton != null;

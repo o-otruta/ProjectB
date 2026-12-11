@@ -184,7 +184,8 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Волна врагов завершена. Публикуется из WaveManager.CheckWaveEnd()
+    /// The wave number changed (22.1d2: <see cref="ProjectB.Core.LegacyWaveCounter"/>, a function of run time).
+    /// Played time publishes one event per wave, in order; a clock jump publishes one event from the old to the new wave.
     /// </summary>
     public struct WaveCompletedEvent
     {
@@ -855,6 +856,31 @@ namespace ProjectB.Core.Events
         {
             Kind = kind;
             Index = index;
+            Seconds = seconds;
+        }
+    }
+
+    /// <summary>The phase of a run (22.1d2): the horde, then the map's boss fight.</summary>
+    public enum RunPhase : byte
+    {
+        Horde = 0,
+        Boss = 1
+    }
+
+    /// <summary>
+    /// 22.1d2: the run's phase changed (<see cref="ProjectB.Enemies.MapBossDirector"/>): the map's boss arrived
+    /// (<see cref="RunPhase.Boss"/>) or is gone (back to <see cref="RunPhase.Horde"/>). <see cref="Seconds"/> is the run second.
+    /// </summary>
+    public struct RunPhaseChangedEvent
+    {
+        public RunPhase Previous;
+        public RunPhase Current;
+        public float Seconds;
+
+        public RunPhaseChangedEvent(RunPhase previous, RunPhase current, float seconds)
+        {
+            Previous = previous;
+            Current = current;
             Seconds = seconds;
         }
     }

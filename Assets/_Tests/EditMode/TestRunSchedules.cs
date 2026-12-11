@@ -5,13 +5,17 @@ using ProjectB.Data.Enemies;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Run schedules for tests that build their own WaveConfig (22.1c): the same roster, scaling and FTUE windows by
-    /// run time, keyed at each wave's start on the wave clock (the forest asset was built the same way, 1:1 by time).
+    /// Run schedules for tests that build their own WaveConfig (22.1c): the WaveConfig's enemy list as a roster (debuts at
+    /// the old wave starts), flat horde multipliers, the forest's XP and coin-chance curves and its first-run windows.
     /// Test-only: it never touches the shipped assets.
     /// </summary>
     public static class TestRunSchedules
     {
-        public static RunScheduleConfig FromWaveConfig(WaveConfig cfg, DensityCurveConfig density = null, int lastKeyWave = 120)
+        /// <summary>Length of each first-run window, as in the forest schedule.</summary>
+        public const float FtueWindowSeconds = 16f;
+
+        /// <param name="eliteChance">Flat elite chance of the schedule (0: no elites, as most rigs want).</param>
+        public static RunScheduleConfig FromWaveConfig(WaveConfig cfg, DensityCurveConfig density = null, float eliteChance = 0f)
         {
             DensityCurveConfig clock = density != null ? density : ScriptableObject.CreateInstance<DensityCurveConfig>();
             var schedule = ScriptableObject.CreateInstance<RunScheduleConfig>();
@@ -33,48 +37,34 @@ namespace ProjectB.Tests.EditMode
             }
             schedule.enemies = entries.ToArray();
 
-            schedule.hpByMinute = Curve(clock, lastKeyWave, cfg.GetHpDifficultyMultiplier);
-            schedule.damageByMinute = Curve(clock, lastKeyWave, cfg.GetDamageDifficultyMultiplier);
-            schedule.coinByMinute = Curve(clock, lastKeyWave, cfg.GetCoinMultiplier);
-            schedule.eliteChanceByMinute = Curve(clock, lastKeyWave, cfg.GetEliteChanceForWave);
-            schedule.xpByMinute = Curve(clock, lastKeyWave, w => Mathf.Max(0.05f, clock.waveXpMultiplierByWave.Evaluate(w)));
-            schedule.coinChanceByMinute = Curve(clock, lastKeyWave, w => Mathf.Max(0.05f, clock.waveCoinChanceMultiplierByWave.Evaluate(w)));
+            // Flat horde multipliers: the rigs check spawn flow, not the forest's growth (RunScheduleTests does).
+            schedule.hpByMinute = Flat(1f);
+            schedule.damageByMinute = Flat(1f);
+            schedule.coinByMinute = Flat(1f);
+            schedule.eliteChanceByMinute = Flat(eliteChance);
+            // XP and coin chance are already by run time in the forest schedule.
+            RunScheduleConfig forest = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
+            schedule.xpByMinute = forest != null ? new AnimationCurve(forest.xpByMinute.keys) : Flat(1f);
+            schedule.coinChanceByMinute = forest != null ? new AnimationCurve(forest.coinChanceByMinute.keys) : Flat(1f);
 
+            // The forest's two first-run windows (0.75 / 0.85 HP, 0.85 / 0.90 damage), timed from this density's delay.
             var windows = new List<RunFtueWindow>();
-            if (cfg.ftueWaves != null)
+            if (forest != null && forest.ftueWindows != null)
             {
-                for (int i = 0; i < cfg.ftueWaves.Count; i++)
+                for (int i = 0; i < forest.ftueWindows.Length; i++)
                 {
-                    windows.Add(new RunFtueWindow
-                    {
-                        endSeconds = Mathf.Max(0f, clock.initialStartDelay) + clock.ftueWavePhaseDuration * (i + 1),
-                        hpMultiplier = cfg.ftueWaves[i].hpMultiplier,
-                        damageMultiplier = cfg.ftueWaves[i].damageMultiplier,
-                        targetAlive = i == 0 ? clock.ftueWave1TargetAlive : clock.ftueWave2TargetAlive
-                    });
+                    RunFtueWindow w = forest.ftueWindows[i];
+                    w.endSeconds = Mathf.Max(0f, clock.initialStartDelay) + FtueWindowSeconds * (i + 1);
+                    windows.Add(w);
                 }
             }
             schedule.ftueWindows = windows.ToArray();
             return schedule;
         }
 
-        private static AnimationCurve Curve(DensityCurveConfig clock, int lastWave, System.Func<int, float> valueAt)
+        private static AnimationCurve Flat(float value)
         {
-            var keys = new Keyframe[lastWave];
-            float[] t = new float[lastWave];
-            float[] v = new float[lastWave];
-            for (int i = 0; i < lastWave; i++)
-            {
-                t[i] = clock.EvaluateWaveStartSeconds(i + 1) / 60f;
-                v[i] = valueAt(i + 1);
-            }
-            for (int i = 0; i < lastWave; i++)
-            {
-                float outSlope = i < lastWave - 1 ? (v[i + 1] - v[i]) / (t[i + 1] - t[i]) : 0f;
-                float inSlope = i > 0 ? (v[i] - v[i - 1]) / (t[i] - t[i - 1]) : outSlope;
-                keys[i] = new Keyframe(t[i], v[i], inSlope, outSlope);
-            }
-            return new AnimationCurve(keys);
+            return new AnimationCurve(new Keyframe(0f, value), new Keyframe(1f, value));
         }
     }
 }

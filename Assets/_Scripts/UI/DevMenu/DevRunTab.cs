@@ -22,10 +22,7 @@ namespace ProjectB.UI.DevMenu
             b.Button("+1 Wave", () => c.Waves?.JumpToWave(c.Waves.CurrentWave + 1), DevMenuStyle.Action);
             b.Button("+1 min", () => c.Clock?.JumpTo(c.Clock.Seconds + 60f), DevMenuStyle.Action);
             b.Button("Mini-boss now", () => c.Waves?.SpawnMiniBoss(), DevMenuStyle.Warn);
-            b.Button("W25 Golem", () => c.Waves?.JumpToWave(25), DevMenuStyle.Boss);
-            b.Button("W50 Necro", () => c.Waves?.JumpToWave(50), DevMenuStyle.Boss);
-            b.Button("W75 Lich", () => c.Waves?.JumpToWave(75), DevMenuStyle.Boss);
-            b.Button("W100 Demon", () => c.Waves?.JumpToWave(100), DevMenuStyle.Boss);
+            b.Button(BossLabel, JumpToBoss, () => DevMenuStyle.Boss);
 
             b.Section("Flow");
             b.Toggle("Test mode", () => c.TestMode, c.SetTestMode);
@@ -34,7 +31,7 @@ namespace ProjectB.UI.DevMenu
             b.Button(() => $"Speed: {c.GameplaySpeed:0}x", () =>
                 c.SetGameplaySpeed(c.GameplaySpeed < 1.5f ? 2f : c.GameplaySpeed < 2.5f ? 3f : 1f),
                 () => c.GameplaySpeed > 1.01f ? DevMenuStyle.On : DevMenuStyle.Neutral);
-            b.Note("Test mode stops the waves and clears the map; spawn enemies by hand in the Spawn tab.");
+            b.Note("Test mode stops the waves and clears the map; spawn enemies by hand in the Spawn tab (other maps' bosses too).");
 
             b.Section("Wave events");
             Event(b, "Swarm Rush", WaveEventType.SwarmRush, DevMenuStyle.Warn);
@@ -67,6 +64,24 @@ namespace ProjectB.UI.DevMenu
                 RunTelemetrySession.EnableManualSession();
                 DevLog.Log($"[RunTelemetry] Enabled -> {RunTelemetrySession.SessionDirectory}");
             });
+        }
+
+        private RunScheduleConfig Schedule => c.Waves != null ? c.Waves.Scaling.Schedule : null;
+
+        private string BossLabel()
+        {
+            RunScheduleConfig schedule = Schedule;
+            if (schedule == null || schedule.boss == null) return "Map boss";
+            int s = UnityEngine.Mathf.RoundToInt(schedule.bossTimeSeconds);
+            return $"{schedule.boss.bossDisplayName} {s / 60}:{s % 60:00}";
+        }
+
+        /// <summary>The map's boss (22.1d2): the clock jumps just before its moment, so it comes now (again, if it was fought).</summary>
+        private void JumpToBoss()
+        {
+            RunScheduleConfig schedule = Schedule;
+            if (schedule == null || schedule.boss == null || c.Clock == null) return;
+            c.Clock.JumpTo(UnityEngine.Mathf.Max(0f, schedule.bossTimeSeconds - 0.05f));
         }
 
         private void Event(DevMenuBuilder b, string label, WaveEventType type, UnityEngine.Color color) =>

@@ -18,7 +18,8 @@ namespace ProjectB.Tests.PlayMode
         [UnityTest]
         [Explicit]
         [Category("BalanceBot")]
-        [Timeout(1200000)]
+        // Runs go to the boss at 15:00 and past it (22.1d2): a batch of a dozen Mid runs needs more than 20 minutes.
+        [Timeout(5400000)]
         public IEnumerator RunBalanceBotBatch()
         {
             bool hadSaveBefore = PlayerPrefs.HasKey(SaveManager.SAVE_KEY);

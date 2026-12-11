@@ -92,6 +92,13 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<DeathDebrisSystem>(Lifetime.Scoped).AsSelf();
             // The first run waits for the player's first step before enemies come (21.16).
             builder.RegisterEntryPoint<RunStartGate>(Lifetime.Scoped).AsSelf();
+            // The wave number as a function of run time (22.1d2) for the HUD, wave achievements and telemetry until 22.6;
+            // the attract fight pins its staged wave.
+            builder.RegisterEntryPoint<LegacyWaveCounter>(Lifetime.Scoped).AsSelf();
+            // The map's boss at the schedule's moment and the run phase Horde -> Boss (22.1d2). Registered for the
+            // attract fight too: SpawnDirector asks the container for it, and VContainer has no optional parameters.
+            // Behind the menu it never brings the boss (MapBossDirector.CanSpawnNow).
+            builder.RegisterEntryPoint<MapBossDirector>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();
 
             if (isAttract)

@@ -8,7 +8,7 @@ namespace ProjectB.Enemies
 {
     /// <summary>
     /// Spawns a mini-boss at each mini-boss moment of the run schedule (plan 22.1d1), instead of every fifth wave.
-    /// A due mini-boss waits while the boss is alive, while the wave flow is frozen (DEV, staged scenes), during the
+    /// A due mini-boss waits in the map's boss fight (<see cref="MapBossDirector"/>), while the wave flow is frozen (DEV, staged scenes), during the
     /// first run's FTUE windows and while the arena is at the enemy cap; due ones are kept, so a run gets every
     /// scheduled mini-boss and its shard. Zero-GC per tick.
     /// </summary>
@@ -17,13 +17,16 @@ namespace ProjectB.Enemies
         private readonly WaveManager waveManager;
         private readonly GameEventBus eventBus;
         private readonly EnemyScaling injectedScaling;
+        private readonly MapBossDirector bossDirector;
         private readonly Action<RunBeatEvent> cachedOnBeat;
         private bool isSubscribed;
         private EnemyBase lastMiniBoss;
 
         [Inject]
-        public MiniBossSpawner(WaveManager waveManager, GameEventBus eventBus, EnemyScaling scaling = null)
+        public MiniBossSpawner(WaveManager waveManager, GameEventBus eventBus, EnemyScaling scaling = null,
+            MapBossDirector bossDirector = null)
         {
+            this.bossDirector = bossDirector;
             this.waveManager = waveManager;
             this.eventBus = eventBus;
             injectedScaling = scaling;
@@ -78,8 +81,8 @@ namespace ProjectB.Enemies
         {
             if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget) return false;
             if (waveManager.IsAttractMode || waveManager.IsWaveFrozen) return false;
-            // The boss fight comes first: a mini-boss waits for the boss's death (the future Boss phase).
-            if (waveManager.IsCurrentWaveBoss) return false;
+            // No mini-boss starts in the boss fight.
+            if (bossDirector != null && bossDirector.IsBossPhase) return false;
             if (!waveManager.CanSpawnMoreEnemies) return false;
             EnemyScaling scaling = injectedScaling ?? waveManager.Scaling;
             return !scaling.IsFtueWindow(waveManager.IsFtueRun);

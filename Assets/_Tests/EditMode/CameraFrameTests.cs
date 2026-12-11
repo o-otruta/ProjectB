@@ -111,24 +111,24 @@ namespace ProjectB.Tests.EditMode
         public void RunZoom_StartsClose_HoldsThenBacksOutToTheFullFraming()
         {
             Assert.That(config.runZoomEnabled, Is.True);
-            float start = config.EvaluateRunZoom(true, 0f, 1);
+            float start = config.EvaluateRunZoom(true, 0f);
             Assert.That(start, Is.EqualTo(config.landscapeRunZoomStart).Within(1e-4f));
             Assert.That(start, Is.InRange(0.7f, 0.85f), "hero ~1.2-1.4x larger at the start");
-            Assert.That(config.EvaluateRunZoom(false, 0f, 1), Is.EqualTo(config.portraitRunZoomStart).Within(1e-4f));
-            Assert.That(config.EvaluateRunZoom(true, config.runZoomHold, 1), Is.EqualTo(start).Within(1e-4f));
+            Assert.That(config.EvaluateRunZoom(false, 0f), Is.EqualTo(config.portraitRunZoomStart).Within(1e-4f));
+            Assert.That(config.EvaluateRunZoom(true, config.runZoomHold), Is.EqualTo(start).Within(1e-4f));
 
             float full = config.runZoomHold + config.runZoomRampDuration;
             Assert.That(full, Is.InRange(150f, 300f), "full framing between minute 3 and 5");
-            Assert.That(config.EvaluateRunZoom(true, full, 1), Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(config.EvaluateRunZoom(true, full), Is.EqualTo(1f).Within(1e-4f));
             float previous = start;
             for (float t = 0f; t <= full + 30f; t += 5f)
             {
-                float zoom = config.EvaluateRunZoom(true, t, 1);
+                float zoom = config.EvaluateRunZoom(true, t);
                 Assert.That(zoom, Is.GreaterThanOrEqualTo(previous - 1e-5f), $"monotonic at {t}s");
                 Assert.That(zoom, Is.LessThanOrEqualTo(1f));
                 previous = zoom;
             }
-            Assert.That(config.EvaluateRunZoom(true, 0f, config.runZoomFullWave), Is.EqualTo(1f), "debug jumps and late checkpoints use the full framing");
+            Assert.That(config.EvaluateRunZoom(true, full + 600f), Is.EqualTo(1f), "a DEV jump moves the clock: late run seconds use the full framing (22.1d2)");
         }
 
         [TestCase(9f / 16f)]
@@ -140,7 +140,7 @@ namespace ProjectB.Tests.EditMode
             Place(aspect);
             var step = RunZoomStep();
             step(1f / 60f);
-            Assert.That(controller.RunZoomScale, Is.EqualTo(config.EvaluateRunZoom(aspect >= 1f, 0f, 1)).Within(1e-4f), "no dolly in from the full framing on the first frame");
+            Assert.That(controller.RunZoomScale, Is.EqualTo(config.EvaluateRunZoom(aspect >= 1f, 0f)).Within(1e-4f), "no dolly in from the full framing on the first frame");
 
             float full = config.runZoomHold + config.runZoomRampDuration;
             float dt = 0.25f;

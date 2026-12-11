@@ -218,65 +218,16 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveConfig_CompletePhasedScheduleAndWaveProgression_MatchesSprint6BalanceTargets()
+        public void WaveConfig_EnemyList_MatchesTheRoster_AndConstellationCostsGrow()
         {
             var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(config, "WaveConfig.asset must exist");
             Assert.AreEqual(11, config.enemySchedule.Count);
 
-            var eligible = new List<EnemyWaveEntry>();
-
-            // Phased introduction verification across waves 1..20
-            Assert.AreEqual(1, config.GetEligibleEntriesForWave(1, eligible));
-            Assert.AreEqual("SlimeData", eligible[0].enemy.name);
-
-            Assert.AreEqual(2, config.GetEligibleEntriesForWave(3, eligible));
-            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "BatData"));
-            Assert.IsFalse(eligible.Exists(e => e.enemy.name == "GoblinData"), "GoblinData moved to Wave 18");
-
-            Assert.AreEqual(2, config.GetEligibleEntriesForWave(5, eligible));
-            Assert.IsFalse(eligible.Exists(e => e.enemy.name == "SkeletonData"), "SkeletonData shifted to Wave 6 to avoid Mini-Boss Wave 5");
-
-            Assert.AreEqual(3, config.GetEligibleEntriesForWave(6, eligible));
-            var skelEntry = eligible.Find(e => e.enemy.name == "SkeletonData");
-            Assert.IsNotNull(skelEntry);
-            Assert.AreEqual(4, skelEntry.packSize);
-
-            Assert.AreEqual(3, config.GetEligibleEntriesForWave(8, eligible));
-            Assert.IsFalse(eligible.Exists(e => e.enemy.name == "BombSlimeData"));
-
-            Assert.AreEqual(4, config.GetEligibleEntriesForWave(9, eligible));
-            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "BombSlimeData"));
-
-            Assert.AreEqual(5, config.GetEligibleEntriesForWave(12, eligible));
-            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "OrcChargerData"));
-
-            Assert.AreEqual(6, config.GetEligibleEntriesForWave(14, eligible));
-            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "ShieldBearerData"));
-
-            Assert.AreEqual(7, config.GetEligibleEntriesForWave(18, eligible));
-            Assert.IsTrue(eligible.Exists(e => e.enemy.name == "GoblinData"));
-
-            // Deterministic weighted distribution across 100 normalized rolls on Wave 40
-            var counts = new Dictionary<string, int>();
-            for (int i = 0; i < 100; i++)
-            {
-                float roll = i / 100f;
-                var picked = config.SelectEnemyEntryForWave(40, roll);
-                Assert.IsNotNull(picked);
-                Assert.IsNotNull(picked.enemy);
-                counts.TryGetValue(picked.enemy.name, out int c);
-                counts[picked.enemy.name] = c + 1;
-            }
-            Assert.AreEqual(9, counts.Count, "All 9 enemy archetypes (including W32 SplitterSlime) must be represented on Wave 40");
-
-            // Mini-boss selection across 50 rolls on Wave 40 must never pick ExploderEnemyData
-            for (int i = 0; i < 50; i++)
-            {
-                var miniBossData = config.SelectMiniBossEnemyForWave(40, i / 50f);
-                Assert.IsNotNull(miniBossData);
-                Assert.IsFalse(miniBossData is ExploderEnemyData);
-            }
+            // The roster by run time (debuts, weights, mini-boss picks): RunScheduleTests (22.1c).
+            RunScheduleConfig forest = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(forest);
+            Assert.AreEqual(config.enemySchedule.Count, forest.enemies.Length, "every listed enemy is in the forest roster");
 
             // Round Constellation stars (coin upgrades, Sprint 21.6) have increasing exponential costs.
             var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);

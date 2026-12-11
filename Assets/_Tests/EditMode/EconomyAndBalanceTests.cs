@@ -38,22 +38,19 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveConfig_CoinMultiplier_IsOneOnWaveOne_ScalesAndClampsAtCap()
+        public void RunSchedule_CoinMultiplier_IsOneAtTheStart_GrowsAndFlattensAfterTheBoss()
         {
             var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(config, "WaveConfig.asset must exist");
+            var schedule = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(schedule);
 
-            Assert.AreEqual(1f, config.GetCoinMultiplier(0), 0.0001f);
-            Assert.AreEqual(1f, config.GetCoinMultiplier(1), 0.0001f);
-
-            float w25 = config.GetCoinMultiplier(25);
-            float w50 = config.GetCoinMultiplier(50);
-            float w200 = config.GetCoinMultiplier(200);
-
-            Assert.Greater(w25, 1f);
-            Assert.Greater(w50, w25);
-            Assert.LessOrEqual(w200, config.maxCoinMultiplier + 0.0001f);
-            Assert.AreEqual(config.maxCoinMultiplier, w200, 0.0001f);
+            Assert.AreEqual(1f, schedule.EvaluateCoin(0f), 0.0001f);
+            float at7 = schedule.EvaluateCoin(420f);
+            float at15 = schedule.EvaluateCoin(900f);
+            Assert.Greater(at7, 1f);
+            Assert.Greater(at15, at7);
+            Assert.LessOrEqual(schedule.EvaluateCoin(3000f), at15 * 1.5f, "The coin curve stays bounded past the boss");
 
             // Verify EnemyDeathHandler applies waveCoinMult on wave 50 while preserving exact drop on wave 1
             var bus = new GameEventBus();
@@ -77,8 +74,6 @@ namespace ProjectB.Tests.EditMode
             var waveGo = Track(new GameObject("CoinScaleWaveMgr"));
             var waveMgr = waveGo.AddComponent<WaveManager>();
             typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(waveMgr, config);
-            FieldInfo waveField = typeof(WaveManager).GetField("currentWave", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(waveField);
 
             var deathHandler = new EnemyDeathHandler(xpMgr, coinMgr, runStats, null, bus, waveMgr);
             deathHandler.Start();
@@ -90,19 +85,16 @@ namespace ProjectB.Tests.EditMode
                 enemy.coinDrop = 1;
                 enemy.coinDropChance = 1f;
 
-                waveField.SetValue(waveMgr, 1);
+                waveMgr.Scaling.PinSeconds(0f);
                 bus.Publish(new EnemyDiedEvent(Vector3.zero, enemy, wasElite: false));
                 FlushAllCoins();
-                Assert.AreEqual(1, runStats.CoinsEarned, "Wave 1 must award exact coinDrop (1.0x multiplier)");
+                Assert.AreEqual(1, runStats.CoinsEarned, "The run start must award exact coinDrop (1.0x multiplier)");
 
-                // Probabilistic rounding check on Wave 25 (coinDrop = 1 * 1.36 = 1.36 expected coins/kill)
+                // Probabilistic rounding check at 15:00 (the coin multiplier follows run time since 22.1c).
                 Random.InitState(12345);
                 const int sampleKills = 500;
-                float expectedMult25 = config.GetCoinMultiplier(25);
-                waveField.SetValue(waveMgr, 25);
-                // The coin multiplier follows run time since 22.1c: put the run at the start of W25.
-                var density = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
-                waveMgr.Scaling.PinSeconds(density.EvaluateWaveStartSeconds(25));
+                float expectedMult25 = schedule.EvaluateCoin(900f);
+                waveMgr.Scaling.PinSeconds(900f);
 
                 int beforeW25 = runStats.CoinsEarned;
                 for (int i = 0; i < sampleKills; i++)
@@ -118,7 +110,7 @@ namespace ProjectB.Tests.EditMode
                 float avgPerKill = (float)(runStats.CoinsEarned - beforeW25) / sampleKills;
                 float expectedPerKill = enemy.coinDrop * expectedMult25;
                 Assert.AreEqual(expectedPerKill, avgPerKill, 0.08f,
-                    $"Average coin drop on Wave 25 should match probabilistic expectation {expectedPerKill:F2}");
+                    $"Average coin drop at 15:00 should match probabilistic expectation {expectedPerKill:F2}");
 
                 // Mini-boss burst drop also uses probabilistic rounding per coin
                 const int miniBossKills = 40;
@@ -132,7 +124,7 @@ namespace ProjectB.Tests.EditMode
                 float avgPerBurst = (float)(runStats.CoinsEarned - beforeMiniBoss) / miniBossKills;
                 float expectedPerBurst = config.miniBossCoinBurstCount * expectedPerKill;
                 Assert.AreEqual(expectedPerBurst, avgPerBurst, 0.45f,
-                    $"Mini-boss burst coins on Wave 25 should match expectation {expectedPerBurst:F2}");
+                    $"Mini-boss burst coins at 15:00 should match expectation {expectedPerBurst:F2}");
             }
             finally
             {
@@ -228,9 +220,10 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(dps.Archetypes);
             Assert.AreEqual(5, dps.Archetypes.Length);
 
-            Assert.Less(dps.GolemHp, dps.NecromancerHp);
-            Assert.Less(dps.NecromancerHp, dps.FrostLichHp);
-            Assert.Less(dps.FrostLichHp, dps.DemonLordHp);
+            // The map's boss (22.1d2): its base HP times the run schedule's own multiplier.
+            RunScheduleConfig schedule = BalanceCurveSimulator.LoadDefaultRunSchedule();
+            Assert.AreSame(golem, schedule.boss);
+            Assert.AreEqual(Mathf.RoundToInt(golem.hp * schedule.bossHpMultiplier), dps.MapBossHp);
 
             for (int i = 1; i < dps.Archetypes.Length; i++)
             {
@@ -272,10 +265,10 @@ namespace ProjectB.Tests.EditMode
                 StringAssert.Contains(clock, report);
             }
 
-            // Stone Golem arrives at W25, 7:28 of run time (brief 22.1, section 2), the 15:00 sample reads ~W54.
+            // The map's boss arrives at its run-schedule moment, 15:00 (22.1d2).
             DpsSimulationSummary dps = BalanceCurveSimulator.SimulateBuildDps(config);
-            Assert.That(dps.GolemArrivalMinutes, Is.InRange(7.2f, 7.7f));
-            Assert.Less(dps.GolemArrivalMinutes, dps.NecromancerArrivalMinutes);
+            Assert.AreEqual(15f, dps.MapBossArrivalMinutes, 1e-3f);
+            StringAssert.Contains("BOSS", BalanceCurveSimulator.BuildSimulationReport(config, new[] { 15f }));
             StringAssert.Contains("t  1:30 | W  5 |", BalanceCurveSimulator.BuildSimulationReport(config, new[] { 1.5f }), "1:30 falls in W5 (1:14–1:33)");
 
             // Level is non-decreasing over the sampled minutes.

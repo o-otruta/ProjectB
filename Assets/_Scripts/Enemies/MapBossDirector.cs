@@ -1,0 +1,120 @@
+using System;
+using VContainer;
+using VContainer.Unity;
+using ProjectB.Core;
+using ProjectB.Core.Events;
+using ProjectB.Data.Enemies;
+
+namespace ProjectB.Enemies
+{
+    /// <summary>
+    /// The map's boss (plan 22.1d2): one per run, at the run schedule's <see cref="RunScheduleConfig.bossTimeSeconds"/>,
+    /// with the schedule's own HP and damage multipliers instead of the horde's curve. It leads the run's phase
+    /// <see cref="RunPhase.Horde"/> → <see cref="RunPhase.Boss"/> and publishes <see cref="RunPhaseChangedEvent"/>.
+    /// In the boss phase the horde keeps <see cref="RunScheduleConfig.bossFodderShare"/> of the alive target (fodder only)
+    /// and no mini-boss, event or mutator starts. When the boss is gone the phase returns to the horde and the run goes
+    /// on (victory comes in 22.1e).
+    /// A clock jump past the boss moment brings the boss (DEV menu); a jump back before it lets it come again.
+    /// The boss waits while the hero is dead, outside Playing and while the wave flow is frozen (DEV, staged scenes).
+    /// The attract fight registers this director too (SpawnDirector asks for it) and never gets a boss. Zero-GC per tick.
+    /// </summary>
+    public sealed class MapBossDirector : ITickable
+    {
+        private readonly WaveManager waveManager;
+        private readonly RunScheduleProvider provider;
+        private readonly RunClock clock;
+        private readonly GameEventBus eventBus;
+        private readonly GameManager gameManager;
+
+        private RunPhase phase = RunPhase.Horde;
+        private EnemyBase activeBoss;
+        private int seenJumpCount;
+        private float lastSeconds;
+
+        [Inject]
+        public MapBossDirector(
+            WaveManager waveManager,
+            RunScheduleProvider provider,
+            RunClock clock,
+            GameEventBus eventBus = null,
+            GameManager gameManager = null)
+        {
+            this.waveManager = waveManager;
+            this.provider = provider ?? new RunScheduleProvider();
+            this.clock = clock ?? new RunClock();
+            this.eventBus = eventBus;
+            this.gameManager = gameManager;
+            seenJumpCount = this.clock.JumpCount;
+        }
+
+        public RunPhase Phase => phase;
+        public bool IsBossPhase => phase == RunPhase.Boss;
+        public RunScheduleConfig Schedule => provider.Schedule;
+
+        /// <summary>Run second the map's boss is due at (-1 without a boss in the schedule).</summary>
+        public float BossSeconds => Schedule.boss != null ? Math.Max(0f, Schedule.bossTimeSeconds) : -1f;
+
+        /// <summary>True once this run's boss has been put on the arena (one per run).</summary>
+        public bool HasSpawnedBoss { get; private set; }
+
+        /// <summary>The boss on the arena in the boss phase, or null.</summary>
+        public EnemyBase ActiveBoss => activeBoss;
+
+        /// <summary>Share of the alive target the horde keeps now: the schedule's fodder share in the boss phase, else 1.</summary>
+        public float HordeTargetShare => phase == RunPhase.Boss ? Math.Max(0f, Math.Min(1f, Schedule.bossFodderShare)) : 1f;
+
+        public void Tick()
+        {
+            Advance();
+        }
+
+        /// <summary>One step: ends the boss phase when the boss is gone, or brings the boss when it is due. Zero-GC.</summary>
+        public void Advance()
+        {
+            if (phase == RunPhase.Boss)
+            {
+                if (activeBoss == null || activeBoss.IsDead || !activeBoss.gameObject.activeInHierarchy)
+                {
+                    activeBoss = null;
+                    SetPhase(RunPhase.Horde);
+                }
+                return;
+            }
+
+            float now = clock.Seconds;
+            float bossSeconds = BossSeconds;
+            if (clock.JumpCount != seenJumpCount)
+            {
+                seenJumpCount = clock.JumpCount;
+                // A jump back before the boss moment (a new run, DEV) or across it from before lets the boss come again.
+                if (bossSeconds >= 0f && (now < bossSeconds || lastSeconds < bossSeconds)) HasSpawnedBoss = false;
+            }
+            lastSeconds = now;
+
+            if (HasSpawnedBoss || bossSeconds < 0f || now < bossSeconds || !CanSpawnNow()) return;
+
+            RunScheduleConfig schedule = Schedule;
+            EnemyBase boss = waveManager.SpawnMapBoss(schedule.boss, schedule.bossHpMultiplier, schedule.bossDamageMultiplier);
+            if (boss == null) return;
+
+            HasSpawnedBoss = true;
+            activeBoss = boss;
+            SetPhase(RunPhase.Boss);
+        }
+
+        private bool CanSpawnNow()
+        {
+            if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget) return false;
+            if (waveManager.IsAttractMode || waveManager.IsWaveFrozen) return false;
+            return gameManager == null || gameManager.CurrentState == GameState.Playing;
+        }
+
+        private void SetPhase(RunPhase next)
+        {
+            if (phase == next) return;
+            RunPhase previous = phase;
+            phase = next;
+            eventBus?.Publish(new RunPhaseChangedEvent(previous, next, clock.Seconds));
+        }
+    }
+}

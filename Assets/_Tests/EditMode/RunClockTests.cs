@@ -165,9 +165,9 @@ namespace ProjectB.Tests.EditMode
             director.TickWithDeltaTime(0.1f);
             Assert.AreEqual(density.EvaluateTargetAlive(waveStart / 60f), director.CurrentTargetAlive, 0.01f);
 
-            // It never runs the clock backwards.
+            // A jump to an earlier wave moves the clock back to that wave's start (DEV menu, 22.1d).
             director.OnJumpToWave(2);
-            Assert.AreEqual(waveStart, clock.Seconds, 1e-3f);
+            Assert.AreEqual(density.EvaluateWaveStartSeconds(2), clock.Seconds, 1e-3f);
         }
 
         [Test]
@@ -216,6 +216,7 @@ namespace ProjectB.Tests.EditMode
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f, 0f, 19f), new Keyframe(10f, 200f, 19f, 0f));
             density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 18f), new Keyframe(50f, 18f));
+            density.initialStartDelay = 0f;
             density.fodderPackMin = 1;
             density.fodderPackMax = 1;
             density.patterns = new List<SpawnPatternData>();
@@ -236,14 +237,10 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(asset);
             WaveConfig cfg = Track(UnityEngine.Object.Instantiate(asset));
             cfg.maxActiveEnemies = 300;
-            cfg.waveDelay = 0f;
-            cfg.maxWaveDuration = 0f;
-            cfg.eliteChancePerWave = 0f;
-            cfg.maxEliteChance = 0f;
             cfg.bosses = new List<BossData>();
             cfg.enemySchedule = new List<EnemyWaveEntry>
             {
-                new EnemyWaveEntry { enemy = enemy, minWave = 1, maxWave = 0, spawnWeight = 1f, packSize = 1 }
+                new EnemyWaveEntry { enemy = enemy, minWave = 1, maxWave = 0, spawnWeight = 1f }
             };
 
             var bus = new GameEventBus();
@@ -257,7 +254,6 @@ namespace ProjectB.Tests.EditMode
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
             wm.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
             wm.EnsurePoolsInitialized();
-            wm.BeginCurrentWavePhase();
             return (wm, bus);
         }
     }

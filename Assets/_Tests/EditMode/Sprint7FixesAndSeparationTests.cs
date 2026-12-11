@@ -234,10 +234,9 @@ namespace ProjectB.Tests.EditMode
 
             // Also verify WaveManager.RunSeparationStep() zero-GC integration
             var waveConfig = Track(ScriptableObject.CreateInstance<WaveConfig>());
-            waveConfig.waveDelay = 999f;
             waveConfig.enemySchedule = new List<EnemyWaveEntry>
             {
-                new EnemyWaveEntry { enemy = enemyData, minWave = 1, maxWave = 0, spawnWeight = 1f, packSize = 1 }
+                new EnemyWaveEntry { enemy = enemyData, minWave = 1, maxWave = 0, spawnWeight = 1f }
             };
 
             var waveGo = Track(new GameObject("SepWaveMgr", typeof(WaveManager)));
@@ -300,7 +299,9 @@ namespace ProjectB.Tests.EditMode
 
             var waveGo = Track(new GameObject("AbandonTestWaveMgr"));
             var waveMgr = waveGo.AddComponent<WaveManager>();
-            SetPrivateField(waveMgr, "currentWave", 7);
+            // The wave number follows run time (22.1d2): put the run at W7's start.
+            waveMgr.Director.OnJumpToWave(7);
+            waveMgr.WaveCounter.Advance();
 
             gm.Construct(null, waveMgr, saveManager, runStats, null, bus, null, null);
 
@@ -716,19 +717,14 @@ namespace ProjectB.Tests.EditMode
             var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(config);
 
-            float hp1 = config.GetHpDifficultyMultiplier(1);
-            float dmg1 = config.GetDamageDifficultyMultiplier(1);
-            float hp50 = config.GetHpDifficultyMultiplier(50);
-            float dmg50 = config.GetDamageDifficultyMultiplier(50);
-            float hp100 = config.GetHpDifficultyMultiplier(100);
-            float dmg100 = config.GetDamageDifficultyMultiplier(100);
-
-            Assert.AreEqual(1f, hp1, 0.001f);
-            Assert.AreEqual(1f, dmg1, 0.001f);
-            Assert.Greater(hp50, dmg50);
-            Assert.Greater(hp100, hp50);
-            Assert.Greater(hp100, dmg100);
-            Assert.LessOrEqual(dmg100, config.maxDamageMultiplier + 0.001f);
+            // Split HP and damage curves by run time (22.1d2): HP grows faster than damage, both flat after the boss.
+            RunScheduleConfig schedule = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
+            Assert.AreEqual(1f, schedule.EvaluateHp(0f), 0.001f);
+            Assert.AreEqual(1f, schedule.EvaluateDamage(0f), 0.001f);
+            Assert.Greater(schedule.EvaluateHp(450f), schedule.EvaluateDamage(450f));
+            Assert.Greater(schedule.EvaluateHp(900f), schedule.EvaluateHp(450f));
+            Assert.Greater(schedule.EvaluateHp(900f), schedule.EvaluateDamage(900f));
+            Assert.AreEqual(schedule.EvaluateDamage(900f), schedule.EvaluateDamage(1500f), 0.001f, "flat after 15:00");
 
             // EnemyBase applies split HP and Damage multipliers separately
             var bus = new GameEventBus();

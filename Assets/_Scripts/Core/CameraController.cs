@@ -131,7 +131,7 @@ namespace ProjectB.Core
             this.launchContext = launchContext;
             this.attractConfig = attractConfig;
             encounterConfig = bossEncounter;
-            if (runClock != null) BindRunProgress(runClock, eventBus);
+            if (runClock != null) BindRunProgress(runClock);
             BindServices(layoutModeService, cameraConfig);
         }
 
@@ -225,8 +225,6 @@ namespace ProjectB.Core
             trauma = 0f;
             UnsubscribeLayoutEvents();
         }
-
-        private void OnDestroy() => UnbindRunProgress();
 
         private void Start()
         {

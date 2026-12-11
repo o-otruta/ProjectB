@@ -10,103 +10,33 @@ namespace ProjectB.Data.Enemies
         public EnemyData enemy;
 
         [Min(1)]
-        [Tooltip("First wave on which this enemy can spawn (inclusive)")]
+        [Tooltip("Legacy debut wave: the DEV spawn list's label only (the debut is RunScheduleConfig.enemies)")]
         public int minWave = 1;
 
         [Min(0)]
-        [Tooltip("Last wave on which this enemy can spawn (0 = no upper limit)")]
+        [Tooltip("Legacy last wave (0 = no upper limit); test schedules only")]
         public int maxWave = 0;
 
         [Min(0.01f)]
-        [Tooltip("Relative weighted spawn probability among eligible enemies")]
+        [Tooltip("Legacy weight; test schedules only (the spawn weight is RunScheduleConfig.enemies)")]
         public float spawnWeight = 1f;
-
-        [Min(1)]
-        [Tooltip("Number of enemies spawned together in one cluster")]
-        public int packSize = 1;
-
-        [Tooltip("Increase packSize on high waves using WaveConfig pack scaling")]
-        public bool scalePackSizeWithWave = false;
-
-        public bool IsEligibleForWave(int wave)
-        {
-            if (enemy == null || spawnWeight <= 0f) return false;
-            int min = Mathf.Max(1, minWave);
-            if (wave < min) return false;
-            return maxWave <= 0 || wave <= maxWave;
-        }
-    }
-
-    [Serializable]
-    public class FtueWaveOverride
-    {
-        [Min(0.1f)]
-        [Tooltip("Enemy HP multiplier for this FTUE wave")]
-        public float hpMultiplier = 0.75f;
-
-        [Min(0.1f)]
-        [Tooltip("Enemy damage multiplier for this FTUE wave")]
-        public float damageMultiplier = 0.85f;
     }
 
     [CreateAssetMenu(fileName = "WaveConfig", menuName = "ProjectB/Data/Enemies/WaveConfig")]
     public class WaveConfig : ScriptableObject
     {
-        [Tooltip("Задержка перед первой волной забега, если больше 10 с; иначе берётся DensityCurveConfig.initialStartDelay. Волны идут без пауз")]
-        public float waveDelay = 3f;
-        
         [Tooltip("Мин. радиус спавна вокруг героя")]
         public float spawnRadiusMin = 15f;
         
         [Tooltip("Макс. радиус спавна вокруг героя")]
         public float spawnRadiusMax = 20f;
 
-        [Header("Difficulty Scaling Curves")]
-        [Min(0f)]
-        [Tooltip("Линейный прирост HP врагов за волну (0.12 = +12%/волна)")]
-        public float hpLinearPerWave = 0.12f;
-
-        [Min(0f)]
-        [Tooltip("Квадратичный прирост HP врагов на высоких волнах")]
-        public float hpQuadraticPerWave = 0.002f;
-
-        [Tooltip("Опциональный множитель кривой HP по номеру волны (если заданы ключи)")]
-        public AnimationCurve hpCurveMultiplier = new AnimationCurve();
-
-        [Min(0f)]
-        [Tooltip("Линейный прирост урона врагов за волну (0.05 = +5%/волна)")]
-        public float damageLinearPerWave = 0.05f;
-
-        [Min(0f)]
-        [Tooltip("Максимальный потолок множителя урона врагов (0 = без потолка)")]
-        public float maxDamageMultiplier = 6.0f;
-
-        [Tooltip("Опциональный множитель кривой урона по номеру волны (если заданы ключи)")]
-        public AnimationCurve damageCurveMultiplier = new AnimationCurve();
-
-        [Header("Coin Scaling (Sprint 12.1)")]
-        [Min(0f)]
-        [Tooltip("Линейный прирост монет с врагов и боссов за волну (0.015 = +1.5%/волна)")]
-        public float coinLinearPerWave = 0f;
-
-        [Min(0f)]
-        [Tooltip("Максимальный потолок множителя монет по волне (0 = без потолка)")]
-        public float maxCoinMultiplier = 2.5f;
-
-        [Header("Phased Enemy Schedule")]
-        [Tooltip("Фазовое расписание врагов: единый источник истины для WaveManager")]
+        [Header("Enemy List (pools, events, DEV menu)")]
+        [Tooltip("Enemies whose pools the run prepares, and the source of Swarm Rush / DEV spawn lists. " +
+                 "When and how often an enemy spawns is the run schedule's roster (RunScheduleConfig.enemies, 22.1c).")]
         public List<EnemyWaveEntry> enemySchedule = new List<EnemyWaveEntry>();
 
-        [Header("Elite Enemies")]
-        [Tooltip("С какой волны начинают появляться элитные враги")]
-        public int minWaveForElites = 10;
-
-        [Tooltip("Шанс появления элиты за каждую волну после minWaveForElites (0.02 = 2%)")]
-        public float eliteChancePerWave = 0.02f;
-
-        [Tooltip("Максимальный шанс появления элиты")]
-        public float maxEliteChance = 0.25f;
-
+        [Header("Elite Enemies (chance by run time: RunScheduleConfig.eliteChanceByMinute)")]
         [Tooltip("Множитель здоровья для элитных врагов (Berserker)")]
         public float eliteHpMultiplier = 3f;
 
@@ -157,11 +87,9 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Количество монет, выпадающих с мини-босса")]
         public int miniBossCoinBurstCount = 5;
 
-        [Header("Bosses (Every N Waves)")]
-        [Tooltip("Интервал волн для появления главного босса (каждые 25 волн)")]
-        public int bossInterval = 25;
-
-        [Tooltip("Список боссов, чередующихся каждые bossInterval волн (25 = [0], 50 = [1], ...)")]
+        [Header("Bosses (the map's boss: RunScheduleConfig.boss)")]
+        [Tooltip("All bosses of the game: their pools are prepared for the DEV menu and staged scenes. " +
+                 "A run gets only its map's boss (22.1d2); the other maps come in 22.5.")]
         public List<BossData> bosses = new List<BossData>();
 
         [Tooltip("Количество XP-кристаллов, выпадающих с босса")]
@@ -188,9 +116,6 @@ namespace ProjectB.Data.Enemies
         public int shrineShardReward = 2;
 
         [Header("Safety & Wave Flow")]
-        [Tooltip("Максимальная длительность волны в секундах. По истечении времени начинается следующая волна; оставшиеся враги не удаляются, а продолжают бой")]
-        public float maxWaveDuration = 30f;
-
         [Tooltip("Максимальное расстояние от героя до врага. Дальше этого враг считается отставшим/застрявшим и телепортируется к герою")]
         public float leashDistance = 35f;
 
@@ -255,23 +180,6 @@ namespace ProjectB.Data.Enemies
         public int eliteAmbushCoinReward = 50;
         public int eliteAmbushCoinBurstCount = 10;
 
-        [Header("FTUE First Run Waves (Sprint 12.2)")]
-        [Tooltip("Optional lighter wave overrides applied on waves 1..N during a player's first run (totalRuns == 0)")]
-        public List<FtueWaveOverride> ftueWaves = new List<FtueWaveOverride>();
-
-        [Header("Pack Size Scaling (Sprint 16.1)")]
-        [Min(1)]
-        [Tooltip("First wave on which packSize-scaled entries begin gaining bonus enemies per pack")]
-        public int packSizeScalingStartWave = 20;
-
-        [Min(1)]
-        [Tooltip("Interval in waves per +1 bonus enemy in packSize-scaled entries")]
-        public int packSizeBonusWaveInterval = 20;
-
-        [Min(0)]
-        [Tooltip("Maximum bonus enemies added to packSize on high waves")]
-        public int maxPackSizeBonus = 2;
-
         [Header("Corridor Horde Event (Sprint 16.1)")]
         [Tooltip("Let event slots pick the one-sided Corridor Horde from the map's event pool")]
         public bool corridorHordeEnabled = true;
@@ -318,209 +226,6 @@ namespace ProjectB.Data.Enemies
                 }
             }
             return null;
-        }
-
-        public int FtueWaveCount => ftueWaves != null ? ftueWaves.Count : 0;
-
-        public bool TryGetFtueWave(int wave, out FtueWaveOverride ftueWave)
-        {
-            if (wave >= 1 && ftueWaves != null && wave <= ftueWaves.Count)
-            {
-                ftueWave = ftueWaves[wave - 1];
-                return ftueWave != null;
-            }
-            ftueWave = null;
-            return false;
-        }
-
-        public bool IsFtueProtectedWave(int wave, bool isFtueRun)
-        {
-            return isFtueRun && TryGetFtueWave(wave, out _);
-        }
-
-        public int GetEffectivePackSize(EnemyWaveEntry entry, int wave)
-        {
-            if (entry == null) return 1;
-            int basePack = Mathf.Max(1, entry.packSize);
-            if (!entry.scalePackSizeWithWave || maxPackSizeBonus <= 0 || wave < packSizeScalingStartWave)
-            {
-                return basePack;
-            }
-
-            int interval = Mathf.Max(1, packSizeBonusWaveInterval);
-            int bonus = Mathf.Min(maxPackSizeBonus, 1 + (wave - packSizeScalingStartWave) / interval);
-            return basePack + bonus;
-        }
-
-        public float GetEliteChanceForWave(int wave)
-        {
-            if (wave < minWaveForElites || eliteChancePerWave <= 0f || maxEliteChance <= 0f)
-            {
-                return 0f;
-            }
-
-            return Mathf.Clamp01(Mathf.Min(maxEliteChance, (wave - minWaveForElites + 1) * eliteChancePerWave));
-        }
-
-        public float GetHpDifficultyMultiplier(int wave, bool isFtueRun)
-        {
-            float baseMult = GetHpDifficultyMultiplier(wave);
-            if (isFtueRun && TryGetFtueWave(wave, out FtueWaveOverride ftue))
-            {
-                return Mathf.Max(0.1f, baseMult * Mathf.Max(0.1f, ftue.hpMultiplier));
-            }
-            return baseMult;
-        }
-
-        public float GetDamageDifficultyMultiplier(int wave, bool isFtueRun)
-        {
-            float baseMult = GetDamageDifficultyMultiplier(wave);
-            if (isFtueRun && TryGetFtueWave(wave, out FtueWaveOverride ftue))
-            {
-                return Mathf.Max(0.1f, baseMult * Mathf.Max(0.1f, ftue.damageMultiplier));
-            }
-            return baseMult;
-        }
-
-        public float GetHpDifficultyMultiplier(int wave)
-        {
-            int w = Mathf.Max(0, wave - 1);
-            float mult = 1f + w * hpLinearPerWave + w * w * hpQuadraticPerWave;
-            if (hpCurveMultiplier != null && hpCurveMultiplier.length > 0)
-            {
-                mult *= Mathf.Max(0.1f, hpCurveMultiplier.Evaluate(wave));
-            }
-            return Mathf.Max(1f, mult);
-        }
-
-        public float GetDamageDifficultyMultiplier(int wave)
-        {
-            int w = Mathf.Max(0, wave - 1);
-            float mult = 1f + w * damageLinearPerWave;
-            if (damageCurveMultiplier != null && damageCurveMultiplier.length > 0)
-            {
-                mult *= Mathf.Max(0.1f, damageCurveMultiplier.Evaluate(wave));
-            }
-            if (maxDamageMultiplier > 0f)
-            {
-                mult = Mathf.Min(mult, maxDamageMultiplier);
-            }
-            return Mathf.Max(1f, mult);
-        }
-
-        public float GetCoinMultiplier(int wave)
-        {
-            int w = Mathf.Max(0, wave - 1);
-            float mult = 1f + w * Mathf.Max(0f, coinLinearPerWave);
-            if (maxCoinMultiplier > 0f)
-            {
-                mult = Mathf.Min(mult, maxCoinMultiplier);
-            }
-            return Mathf.Max(1f, mult);
-        }
-
-        public EnemyWaveEntry SelectEnemyEntryForWave(int wave, float normalizedRoll)
-        {
-            return SelectEnemyEntryForWave(wave, normalizedRoll, excludeEntry: null);
-        }
-
-        public EnemyWaveEntry SelectEnemyEntryForWave(int wave, float normalizedRoll, EnemyWaveEntry excludeEntry)
-        {
-            if (enemySchedule == null || enemySchedule.Count == 0) return null;
-
-            float totalWeight = 0f;
-            EnemyWaveEntry firstFallback = null;
-            for (int i = 0; i < enemySchedule.Count; i++)
-            {
-                EnemyWaveEntry entry = enemySchedule[i];
-                if (entry == null || entry.enemy == null) continue;
-                if (firstFallback == null) firstFallback = entry;
-                if (excludeEntry != null && ReferenceEquals(entry, excludeEntry)) continue;
-                if (entry.IsEligibleForWave(wave))
-                {
-                    totalWeight += entry.spawnWeight;
-                }
-            }
-
-            if (totalWeight <= 0f)
-            {
-                return excludeEntry != null ? SelectEnemyEntryForWave(wave, normalizedRoll, null) : firstFallback;
-            }
-
-            float target = Mathf.Clamp01(normalizedRoll) * totalWeight;
-            float accumulated = 0f;
-            EnemyWaveEntry lastEligible = null;
-            for (int i = 0; i < enemySchedule.Count; i++)
-            {
-                EnemyWaveEntry entry = enemySchedule[i];
-                if (entry == null || !entry.IsEligibleForWave(wave)) continue;
-                if (excludeEntry != null && ReferenceEquals(entry, excludeEntry)) continue;
-
-                lastEligible = entry;
-                accumulated += entry.spawnWeight;
-                if (accumulated >= target)
-                {
-                    return entry;
-                }
-            }
-
-            return lastEligible ?? firstFallback;
-        }
-
-        public EnemyData SelectMiniBossEnemyForWave(int wave, float normalizedRoll)
-        {
-            if (enemySchedule == null || enemySchedule.Count == 0) return null;
-
-            float totalWeight = 0f;
-            for (int i = 0; i < enemySchedule.Count; i++)
-            {
-                EnemyWaveEntry entry = enemySchedule[i];
-                if (entry == null || !entry.IsEligibleForWave(wave)) continue;
-                if (entry.enemy is ExploderEnemyData) continue;
-                totalWeight += entry.spawnWeight;
-            }
-
-            if (totalWeight > 0f)
-            {
-                float target = Mathf.Clamp01(normalizedRoll) * totalWeight;
-                float accumulated = 0f;
-                EnemyData lastEligible = null;
-                for (int i = 0; i < enemySchedule.Count; i++)
-                {
-                    EnemyWaveEntry entry = enemySchedule[i];
-                    if (entry == null || !entry.IsEligibleForWave(wave)) continue;
-                    if (entry.enemy is ExploderEnemyData) continue;
-
-                    lastEligible = entry.enemy;
-                    accumulated += entry.spawnWeight;
-                    if (accumulated >= target)
-                    {
-                        return entry.enemy;
-                    }
-                }
-
-                if (lastEligible != null) return lastEligible;
-            }
-
-            return SelectEnemyEntryForWave(wave, normalizedRoll)?.enemy;
-        }
-
-        public int GetEligibleEntriesForWave(int wave, List<EnemyWaveEntry> results)
-        {
-            if (results == null) return 0;
-            results.Clear();
-            if (enemySchedule == null) return 0;
-
-            for (int i = 0; i < enemySchedule.Count; i++)
-            {
-                EnemyWaveEntry entry = enemySchedule[i];
-                if (entry != null && entry.IsEligibleForWave(wave))
-                {
-                    results.Add(entry);
-                }
-            }
-
-            return results.Count;
         }
     }
 }

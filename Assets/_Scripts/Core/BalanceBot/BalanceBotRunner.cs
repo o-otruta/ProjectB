@@ -45,6 +45,8 @@ namespace ProjectB.Core.BalanceBot
         private float fixedStepDelta = 1f / 60f;
         private bool originalRunInBackground;
         private bool hasCapturedRunInBackground;
+        private bool originalKeepRunningInBackground;
+        private bool hasCapturedKeepRunningInBackground;
         private int originalVSyncCount;
         private bool hasCapturedVSync;
         private double totalGameSeconds;
@@ -141,6 +143,12 @@ namespace ProjectB.Core.BalanceBot
             originalRunInBackground = Application.runInBackground;
             hasCapturedRunInBackground = true;
             Application.runInBackground = true;
+
+            // A batch must not stop when the editor window loses focus: GameManager pauses a run on focus loss,
+            // and nothing resumes a bot's run (a batch stalled at 8 runs of 14 this way).
+            originalKeepRunningInBackground = GameManager.DebugKeepRunningInBackground;
+            hasCapturedKeepRunningInBackground = true;
+            GameManager.DebugKeepRunningInBackground = true;
 
             originalVSyncCount = QualitySettings.vSyncCount;
             hasCapturedVSync = true;
@@ -518,6 +526,11 @@ namespace ProjectB.Core.BalanceBot
             {
                 Application.runInBackground = originalRunInBackground;
                 hasCapturedRunInBackground = false;
+            }
+            if (hasCapturedKeepRunningInBackground)
+            {
+                GameManager.DebugKeepRunningInBackground = originalKeepRunningInBackground;
+                hasCapturedKeepRunningInBackground = false;
             }
 
             if (saveIsolation != null)

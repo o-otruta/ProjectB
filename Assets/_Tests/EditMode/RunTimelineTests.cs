@@ -207,13 +207,15 @@ namespace ProjectB.Tests.EditMode
             public RunTimeline Timeline;
             public MiniBossSpawner MiniBosses;
             public RunEventScheduler Scheduler;
+            public MapBossDirector Boss;
             public RunClock Clock => Timeline.Clock;
 
-            /// <summary>One combat step: clock, timeline, the stream and the event manager, like a frame of the run.</summary>
+            /// <summary>One combat step: clock, timeline, boss, the stream and the event manager, like a frame of the run.</summary>
             public void Step(float dt)
             {
                 Clock.Tick(dt, GameState.Playing);
                 Timeline.Advance();
+                Boss.Advance();
                 MiniBosses.Tick();
                 Scheduler.Tick();
                 Events.TickEvent(dt);
@@ -274,22 +276,35 @@ namespace ProjectB.Tests.EditMode
             // The wave manager's standalone scaling runs on its director's clock: the timeline shares it.
             rig.Timeline = new RunTimeline(new RunScheduleProvider(schedule), rig.Waves.Director.Clock, rig.Bus);
             rig.Timeline.Reseed(seed);
-            rig.MiniBosses = new MiniBossSpawner(rig.Waves, rig.Bus);
+            rig.Boss = new MapBossDirector(rig.Waves, new RunScheduleProvider(schedule), rig.Clock, rig.Bus);
+            rig.MiniBosses = new MiniBossSpawner(rig.Waves, rig.Bus, bossDirector: rig.Boss);
             rig.MiniBosses.Initialize();
-            rig.Scheduler = new RunEventScheduler(rig.Events, rig.Waves, rig.Timeline, rig.Bus);
+            rig.Scheduler = new RunEventScheduler(rig.Events, rig.Waves, rig.Timeline, rig.Bus, bossDirector: rig.Boss);
             rig.Scheduler.Initialize();
             return rig;
         }
 
-        private static void SetBossFight(WaveManager waves, bool active)
+        /// <summary>Brings the forest's map boss now (22.1d2): the run enters the boss phase.</summary>
+        private static void StartBossFight(Rig rig, RunScheduleConfig schedule)
         {
-            typeof(WaveManager).GetField("currentWaveIsBoss", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waves, active);
+            schedule.boss = RunScheduleProvider.LoadDefault().boss;
+            schedule.bossTimeSeconds = rig.Clock.Seconds;
+            rig.Boss.Advance();
+            Assert.IsTrue(rig.Boss.IsBossPhase, "the map boss is on the arena");
+        }
+
+        private static void EndBossFight(Rig rig)
+        {
+            rig.Waves.DespawnTrackedEnemy(rig.Boss.ActiveBoss);
+            rig.Boss.Advance();
+            Assert.IsFalse(rig.Boss.IsBossPhase, "the boss is gone: back to the horde");
         }
 
         [Test]
         public void Slot_WaitsForTheRunningEventMutatorAndBoss_AndTheQueueDoesNotGrow()
         {
-            Rig rig = CreateRig(CreateSchedule(), seed: 5);
+            RunScheduleConfig schedule = CreateSchedule();
+            Rig rig = CreateRig(schedule, seed: 5);
             var started = new List<WaveEventType>();
             rig.Bus.Subscribe<WaveEventStartedEvent>(e => started.Add(e.EventType));
 
@@ -311,14 +326,14 @@ namespace ProjectB.Tests.EditMode
 
             // While the boss is alive the next slot waits, and a newer slot drops it instead of queueing.
             rig.Events.EndCurrentEvent(false, Vector3.zero);
-            SetBossFight(rig.Waves, true);
+            StartBossFight(rig, schedule);
             while (rig.Clock.Seconds < 640f) rig.Step(0.5f);
             Assert.AreEqual(3, rig.Scheduler.PendingSlot, "only the newest slot (635 s) waits");
             Assert.AreEqual(2, rig.Scheduler.DroppedCount, "150 s and 555 s were dropped, not queued");
             Assert.AreEqual(1, started.Count, "nothing starts during the boss fight");
             Assert.IsFalse(rig.Events.IsMutatorActive);
 
-            SetBossFight(rig.Waves, false);
+            EndBossFight(rig);
             rig.Step(0.5f);
             Assert.AreEqual(2, started.Count, "the boss is dead: the waiting slot starts");
             Assert.AreEqual(2, rig.Scheduler.StartedCount);

@@ -67,8 +67,6 @@ namespace ProjectB.Data.Platform
         [Min(0f)] public float runZoomHold = 20f;
         [Tooltip("Run seconds from the end of the hold to the full framing (smoothstep). Run time stops on LevelUp and pause, so does the zoom.")]
         [Min(0f)] public float runZoomRampDuration = 200f;
-        [Tooltip("From this wave on the full framing is used regardless of run time (debug jumps, restored checkpoints). 0 = off.")]
-        [Min(0)] public int runZoomFullWave = 10;
         [Tooltip("Smoothing of zoom changes (s): the dolly never jumps, e.g. when a boss arrives mid-ramp.")]
         [Min(0.01f)] public float runZoomSmoothTime = 1.5f;
         [Tooltip("The spawn ring is reserved for the zoom this many run seconds ahead, so the frame never backs out over a fresh spawn.")]
@@ -137,10 +135,9 @@ namespace ProjectB.Data.Platform
         /// Sprint 20.7: camera distance as a share of the full framing at this point of the run (&lt;= 1).
         /// Driven by run time, not by alive enemies: a kill-driven zoom would pump in and out with every cleared pack.
         /// </summary>
-        public float EvaluateRunZoom(bool landscape, float playTime, int wave)
+        public float EvaluateRunZoom(bool landscape, float playTime)
         {
             if (!runZoomEnabled) return 1f;
-            if (runZoomFullWave > 0 && wave >= runZoomFullWave) return 1f;
             float start = Mathf.Clamp(landscape ? landscapeRunZoomStart : portraitRunZoomStart, 0.5f, 1f);
             float t = runZoomRampDuration > 0f ? Mathf.Clamp01((playTime - runZoomHold) / runZoomRampDuration) : (playTime >= runZoomHold ? 1f : 0f);
             t = t * t * (3f - 2f * t);

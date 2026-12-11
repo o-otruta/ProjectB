@@ -6,24 +6,8 @@ using ProjectB.Enemies;
 
 namespace ProjectB.Tests.EditMode
 {
-    public class BossWaveTests
+    public class MiniBossEnemyTests
     {
-        [Test]
-        public void WaveClassification_IdentifiesBossWavesCorrectly()
-        {
-            // Mini-bosses come by run time since 22.1d1 (RunTimelineTests); only the boss still comes by wave.
-            Assert.IsFalse(WaveManager.IsBossWave(1, 25));
-            Assert.IsFalse(WaveManager.IsBossWave(5, 25));
-            Assert.IsTrue(WaveManager.IsBossWave(25, 25));
-            Assert.IsTrue(WaveManager.IsBossWave(50, 25));
-
-            // Alternating Golem (0) and Necromancer (1)
-            Assert.AreEqual(0, WaveManager.GetBossIndexForWave(25, 25, 2));
-            Assert.AreEqual(1, WaveManager.GetBossIndexForWave(50, 25, 2));
-            Assert.AreEqual(0, WaveManager.GetBossIndexForWave(75, 25, 2));
-            Assert.AreEqual(1, WaveManager.GetBossIndexForWave(100, 25, 2));
-        }
-
         [Test]
         public void EnemyBase_MakeMiniBoss_ScalesStatsPublishesBossEventsAndResetsOnReuse()
         {

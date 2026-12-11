@@ -127,12 +127,15 @@ namespace ProjectB.UI.DevMenu
             WaveConfig config = c.Waves != null ? c.Waves.Config : null;
             if (config == null) return;
 
+            // The map's boss first (22.1d2), then the other maps' bosses, which only come by hand for now.
+            BossData mapBoss = c.Waves.Scaling.Schedule.boss;
+            if (mapBoss != null) Add(mapBoss, $"BOSS {mapBoss.bossDisplayName} (map)");
             if (config.bosses != null)
             {
                 for (int i = 0; i < config.bosses.Count; i++)
                 {
                     BossData boss = config.bosses[i];
-                    if (boss != null) Add(boss, $"BOSS {boss.bossDisplayName} W{config.bossInterval * (i + 1)}");
+                    if (boss != null) Add(boss, $"BOSS {boss.bossDisplayName}");
                 }
             }
             if (config.enemySchedule != null)

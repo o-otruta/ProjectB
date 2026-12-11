@@ -1,5 +1,3 @@
-using System;
-using ProjectB.Core.Events;
 using UnityEngine;
 
 namespace ProjectB.Core
@@ -11,9 +9,6 @@ namespace ProjectB.Core
     public partial class CameraController
     {
         private RunClock runClock;
-        private GameEventBus runZoomBus;
-        private Action<WaveCompletedEvent> cachedWaveHandler;
-        private int runZoomWave = 1;
         private float runZoomScale = 1f;
         private float runZoomVelocity;
         private float lastRunZoomTime;
@@ -28,33 +23,13 @@ namespace ProjectB.Core
         public float SpawnRingZoom => spawnRingZoom;
 
         /// <summary>
-        /// Binds the run clock (22.1a) and wave counter; without them (menus, tests) the camera keeps the full framing.
-        /// The wave counter still gives the full framing from <see cref="CameraConfig.runZoomFullWave"/> (W10 at 2:48,
-        /// before the clock's 3:40); it goes with the waves (22.1d / 22.1h).
+        /// Binds the run clock (22.1a); without it (menus, tests) the camera keeps the full framing. The zoom follows
+        /// the clock only (22.1d2): a DEV jump moves the clock, and the zoom with it.
         /// </summary>
-        public void BindRunProgress(RunClock clock, GameEventBus bus = null)
+        public void BindRunProgress(RunClock clock)
         {
             runClock = clock;
-            if (runZoomBus != bus)
-            {
-                if (runZoomBus != null && cachedWaveHandler != null) runZoomBus.Unsubscribe(cachedWaveHandler);
-                runZoomBus = bus;
-                if (runZoomBus != null)
-                {
-                    cachedWaveHandler ??= HandleWaveCompleted;
-                    runZoomBus.Subscribe(cachedWaveHandler);
-                }
-            }
-            runZoomWave = 1;
             hasRunZoomSample = false;
-        }
-
-        private void HandleWaveCompleted(WaveCompletedEvent evt) => runZoomWave = evt.NextWave;
-
-        private void UnbindRunProgress()
-        {
-            if (runZoomBus != null && cachedWaveHandler != null) runZoomBus.Unsubscribe(cachedWaveHandler);
-            runZoomBus = null;
         }
 
         private float RunZoomTarget(float playTime)
@@ -64,7 +39,7 @@ namespace ProjectB.Core
                 return attractConfig != null ? Mathf.Clamp(attractConfig.cameraDistanceMultiplier, 0.7f, 1.8f) : 1.15f;
             }
             if (runClock == null || framedBoss != null) return 1f;
-            return ResolveConfig().EvaluateRunZoom(CachedAspect >= 1f, playTime, runZoomWave);
+            return ResolveConfig().EvaluateRunZoom(CachedAspect >= 1f, playTime);
         }
 
         /// <param name="deltaTime">Scaled time: the zoom holds still on LevelUp and pause.</param>

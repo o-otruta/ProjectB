@@ -110,11 +110,6 @@ namespace ProjectB.Tests.EditMode
         private WaveConfig CreateMinimalWaveConfig(EnemyData enemy)
         {
             var cfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
-            cfg.packSizeScalingStartWave = 20;
-            cfg.packSizeBonusWaveInterval = 20;
-            cfg.maxPackSizeBonus = 2;
-            cfg.waveDelay = 0.05f;
-            cfg.maxWaveDuration = 0f;
             cfg.maxActiveEnemies = 300;
             cfg.corridorHordeEnabled = true;
             cfg.corridorHordeDuration = 12f;
@@ -130,34 +125,16 @@ namespace ProjectB.Tests.EditMode
                     enemy = enemy,
                     minWave = 1,
                     maxWave = 0,
-                    spawnWeight = 1f,
-                    packSize = 1,
-                    scalePackSizeWithWave = true
+                    spawnWeight = 1f
                 }
             };
             return cfg;
         }
 
-        // --- Sprint 16.1: Pack Scaling & Corridor Horde ---
+        // --- Sprint 16.1: Corridor Horde ---
 
         [Test]
-        public void WaveConfig_PackScaling_AppliesOnlyToFlaggedEntries()
-        {
-            var assetCfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(assetCfg);
-
-            // Pack scaling applies only to flagged entries
-            var scaledEntry = new EnemyWaveEntry { packSize = 2, scalePackSizeWithWave = true };
-            var unscaledEntry = new EnemyWaveEntry { packSize = 2, scalePackSizeWithWave = false };
-            Assert.AreEqual(2, assetCfg.GetEffectivePackSize(scaledEntry, 10));
-            Assert.AreEqual(3, assetCfg.GetEffectivePackSize(scaledEntry, 20));
-            Assert.AreEqual(4, assetCfg.GetEffectivePackSize(scaledEntry, 40));
-            Assert.AreEqual(4, assetCfg.GetEffectivePackSize(scaledEntry, 80));
-            Assert.AreEqual(2, assetCfg.GetEffectivePackSize(unscaledEntry, 80));
-        }
-
-        [Test]
-        public void WaveManager_TimerPhase_IgnoresDespawns_AndAdvancesWithSurvivorsAfterPhaseDuration()
+        public void WaveNumber_FollowsRunTime_IgnoresDespawns_AndAdvancesWithSurvivors()
         {
             var dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
             dummyEnemy.hp = 100;
@@ -173,6 +150,7 @@ namespace ProjectB.Tests.EditMode
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 15f), new Keyframe(50f, 15f));
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
+            density.initialStartDelay = 0f;
             density.patterns = new List<SpawnPatternData>();
 
             var waveGo = Track(new GameObject("OverlapWaveMgr", typeof(WaveManager)));
@@ -180,36 +158,43 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(waveMgr, "waveConfig", cfg);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, null, null, null, density);
             waveMgr.EnsurePoolsInitialized();
-            SetPrivateField(waveMgr, "currentWave", 14);
-            waveMgr.BeginCurrentWavePhase();
 
             var director = new SpawnDirector(waveMgr, density);
             director.Initialize();
+            // JumpToWave without Play Mode: the clock to W14's start, then the counter follows it.
+            director.OnJumpToWave(14);
+            waveMgr.WaveCounter.Advance();
+            Assert.AreEqual(14, waveMgr.CurrentWave);
+            completedEvents = 0;
 
             for (int step = 0; step < 40; step++)
             {
                 director.TickWithDeltaTime(0.1f);
+                waveMgr.WaveCounter.Advance();
             }
 
             Assert.AreEqual(10, waveMgr.EnemiesAlive);
             Assert.AreEqual(14, waveMgr.CurrentWave);
 
-            // Despawning 7 enemies does NOT advance a non-boss wave under Sprint 19.2 timer phases
+            // Kills never move the wave number: it is a function of run time (22.1d2).
             var buffer = new List<EnemyBase>(waveMgr.ActiveEnemies);
             for (int i = 0; i < 7; i++)
             {
                 waveMgr.DespawnTrackedEnemy(buffer[i]);
             }
+            waveMgr.WaveCounter.Advance();
             Assert.AreEqual(14, waveMgr.CurrentWave);
             Assert.AreEqual(0, completedEvents);
 
-            // Stepping past phase duration (15s total elapsed) advances to W15 with remaining enemies still alive
+            // Past the 15 s wave length the number moves to W15 with enemies still alive.
             for (int step = 0; step < 12; step++)
             {
                 director.TickWithDeltaTime(1.0f);
+                waveMgr.WaveCounter.Advance();
             }
             Assert.AreEqual(15, waveMgr.CurrentWave);
             Assert.AreEqual(1, completedEvents);
+            Assert.Greater(waveMgr.EnemiesAlive, 0);
         }
 
         [Test]
@@ -458,10 +443,10 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(coreTr.gameObject.activeSelf);
             Assert.AreEqual(phase1Speed, reused.EffectiveMoveSpeed, 0.01f);
 
-            // Shell HP scales with wave difficulty multiplier
+            // Shell HP scales with the horde's HP curve (W61 is past 15:00, where the forest curve stays at x3.16)
             var highWaveGolemite = waveMgr.SpawnEnemyForWave(siegeData, Vector3.right * 7f, waveNumber: 61) as SiegeGolemiteEnemy;
             Assert.IsNotNull(highWaveGolemite);
-            Assert.Greater(highWaveGolemite.MaxShellHp, initialShell * 4, "Shell durability must scale with wave HP multiplier");
+            Assert.Greater(highWaveGolemite.MaxShellHp, initialShell * 3, "Shell durability must scale with the HP curve");
         }
 
         [Test]
@@ -752,10 +737,6 @@ namespace ProjectB.Tests.EditMode
             cfg.waveEventsEnabled = false;
             cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
-            cfg.minWaveForElites = 10;
-            cfg.eliteChancePerWave = 0.025f;
-            cfg.maxEliteChance = 0.35f;
-            cfg.bossInterval = 25;
             cfg.miniBossShardReward = 1;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.EliteSurge) };
 
@@ -828,10 +809,6 @@ namespace ProjectB.Tests.EditMode
 
             var cfg = CreateMinimalWaveConfig(enemyData);
             cfg.maxActiveEnemies = 16; // test global cap enforcement under x2 count (10 * 2 = 20 -> capped to 16)
-            cfg.hpLinearPerWave = 0f;
-            cfg.hpQuadraticPerWave = 0f;
-            cfg.eliteChancePerWave = 0f;
-            cfg.maxEliteChance = 0f;
             cfg.waveEventsEnabled = false;
             cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
@@ -840,6 +817,7 @@ namespace ProjectB.Tests.EditMode
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
             density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 10f), new Keyframe(60f, 10f));
+            density.initialStartDelay = 0f;
             density.spawnRateGainK = 2f;
             density.maxSpawnRate = 60f;
             density.regularHpMultiplier = 1f;
@@ -862,9 +840,6 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.GlassHorde));
             Assert.AreEqual(WaveMutatorType.GlassHorde, evtMgr.ActiveMutatorType);
-
-            SetPrivateField(waveMgr, "currentWave", 31);
-            waveMgr.BeginCurrentWavePhase();
 
             var director = new SpawnDirector(waveMgr, density);
             director.Initialize();
