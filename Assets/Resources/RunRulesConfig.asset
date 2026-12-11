@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: RunRulesConfig
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.RunRulesConfig
   freeRerollsPerRun: 1
-  reactiveAbilityCardWeight: 3
+  reactiveAbilityCardWeight: 2
   autoPickRarityWeight: 1
   autoPickReactionBonus: 40
   autoPickActiveUpgradeBonus: 25

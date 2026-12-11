@@ -12,7 +12,7 @@ namespace ProjectB.Data
         public const float DEFAULT_AUTO_PICK_REACTION_BONUS = 40f;
         public const float DEFAULT_AUTO_PICK_ACTIVE_UPGRADE_BONUS = 25f;
         public const float DEFAULT_AUTO_PICK_NEW_RARE_BONUS = 12f;
-        public const float DEFAULT_REACTIVE_ABILITY_CARD_WEIGHT = 3f;
+        public const float DEFAULT_REACTIVE_ABILITY_CARD_WEIGHT = 2f;
         public const int DEFAULT_BASE_ABILITY_MAX_LEVEL = 3;
         public const float DEFAULT_POST_HIT_IFRAMES = 0.18f;
         public const float DEFAULT_SECOND_WIND_HP_PERCENT = 0.30f;
