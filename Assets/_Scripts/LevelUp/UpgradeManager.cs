@@ -128,6 +128,10 @@ namespace ProjectB.LevelUp
         private readonly CardRandom cardRandom = new CardRandom();
         private int cardRandomRunSeed;
 
+        // Built once: method groups passed to ShowCards made two new delegates on every LevelUp.
+        private System.Action<CardData> cachedOnCardSelected;
+        private System.Func<List<CardData>, bool, List<CardData>> cachedRerollHandler;
+
         /// <summary>The stream the offers draw from (tests, telemetry).</summary>
         public CardRandom CardRng => cardRandom;
 
@@ -345,7 +349,9 @@ namespace ProjectB.LevelUp
 
                     if (cardUI == null) continue;
                     if (gameManager != null && !gameManager.PauseForLevelUp()) return;
-                    cardUI.ShowCards(offer, OnCardSelected, HandleRerollRequested, freeRerollsRemaining);
+                    cachedOnCardSelected ??= OnCardSelected;
+                    cachedRerollHandler ??= HandleRerollRequested;
+                    cardUI.ShowCards(offer, cachedOnCardSelected, cachedRerollHandler, freeRerollsRemaining);
                     return;
                 }
 

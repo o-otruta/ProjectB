@@ -109,17 +109,37 @@ namespace ProjectB.Meta
             indexCache.Clear();
         }
 
-        public IEnumerator<KeyValuePair<TKey, TValue>> GetEnumerator()
-        {
-            for (int i = 0; i < keys.Count; i++)
-            {
-                yield return new KeyValuePair<TKey, TValue>(keys[i], values[i]);
-            }
-        }
+        /// <summary>
+        /// Struct enumerator: <c>foreach</c> over the dictionary allocates nothing (the old <c>yield</c> iterator
+        /// allocated one object per loop, e.g. on every <c>SaveManager.HasAnyTalent</c> check).
+        /// </summary>
+        public Enumerator GetEnumerator() => new Enumerator(this);
 
-        IEnumerator IEnumerable.GetEnumerator()
+        IEnumerator<KeyValuePair<TKey, TValue>> IEnumerable<KeyValuePair<TKey, TValue>>.GetEnumerator() => GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public struct Enumerator : IEnumerator<KeyValuePair<TKey, TValue>>
         {
-            return GetEnumerator();
+            private readonly SerializableDictionary<TKey, TValue> owner;
+            private int index;
+
+            internal Enumerator(SerializableDictionary<TKey, TValue> owner)
+            {
+                this.owner = owner;
+                index = -1;
+            }
+
+            public KeyValuePair<TKey, TValue> Current =>
+                new KeyValuePair<TKey, TValue>(owner.keys[index], owner.values[index]);
+
+            object IEnumerator.Current => Current;
+
+            public bool MoveNext() => ++index < owner.keys.Count;
+
+            public void Reset() => index = -1;
+
+            public void Dispose() { }
         }
     }
 }

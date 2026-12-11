@@ -55,5 +55,32 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(2, dict["second"]);
             Assert.AreEqual(3, dict["third"]);
         }
+
+        [Test]
+        public void Foreach_VisitsEveryEntryInOrder_WithoutAllocating()
+        {
+            var dict = new SerializableDictionary<string, int>();
+            dict["a"] = 1;
+            dict["b"] = 0;
+            dict["c"] = 3;
+
+            var seen = new System.Text.StringBuilder();
+            foreach (var kvp in dict) seen.Append(kvp.Key).Append(kvp.Value);
+            Assert.AreEqual("a1b0c3", seen.ToString());
+
+            // Through the interface (LINQ, IEnumerable callers) it still enumerates the same entries.
+            Assert.AreEqual(4, System.Linq.Enumerable.Sum(dict, kvp => kvp.Value));
+
+            Assert.IsTrue(GcAllocs.CanCount(), "GC.Alloc recorder must see a known allocation");
+            int sum = 0;
+            GcAllocs.Begin();
+            for (int pass = 0; pass < 10; pass++)
+            {
+                foreach (var kvp in dict) sum += kvp.Value;
+            }
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(40, sum);
+            Assert.AreEqual(0, allocations, "foreach over SerializableDictionary must use the struct enumerator");
+        }
     }
 }

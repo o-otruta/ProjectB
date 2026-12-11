@@ -287,6 +287,20 @@ namespace ProjectB.Core
             }
         }
 
+        // Three-argument overload: keeps the params array out of card badges ("Lv 2 → Lv 3 · OVERDRIVE").
+        public string Format(string key, object arg0, object arg1, object arg2)
+        {
+            string template = Get(key);
+            try
+            {
+                return string.Format(template, arg0, arg1, arg2);
+            }
+            catch (FormatException)
+            {
+                return template;
+            }
+        }
+
         public string Format(string key, params object[] args)
         {
             string template = Get(key);

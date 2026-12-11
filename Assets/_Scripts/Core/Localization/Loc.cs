@@ -17,6 +17,7 @@ namespace ProjectB.Core
 
         public static string Format(string key, object arg0) => LocalizationService.Current.Format(key, arg0);
         public static string Format(string key, object arg0, object arg1) => LocalizationService.Current.Format(key, arg0, arg1);
+        public static string Format(string key, object arg0, object arg1, object arg2) => LocalizationService.Current.Format(key, arg0, arg1, arg2);
         public static string Format(string key, params object[] args) => LocalizationService.Current.Format(key, args);
         public static string FormatInt(string key, int value) => LocalizationService.Current.FormatInt(key, value);
 

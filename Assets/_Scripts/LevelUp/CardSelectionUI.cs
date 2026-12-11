@@ -56,6 +56,8 @@ namespace ProjectB.LevelUp
         private GameEventBus eventBus;
         private System.Func<float> unscaledTimeProvider;
         private System.Func<bool> cachedIsInputLockedCheck;
+        private System.Action<CardData>[] cachedSlotClickHandlers;
+        private System.Action cachedRefreshSlots;
         private System.Action<InputMode> cachedInputModeHandler;
         private AbilityCardPopup abilityCard;
         private AutoPickToggleUI autoPickToggle;
@@ -676,7 +678,7 @@ namespace ProjectB.LevelUp
                     cardSlots[i].gameObject.SetActive(true);
                     cardSlots[i].Setup(
                         cardData,
-                        clickedCard => OnCardClicked(slotIndex, clickedCard),
+                        GetSlotClickHandler(slotIndex),
                         requiresAd,
                         canWatchAd,
                         badgeLabel,
@@ -858,10 +860,35 @@ namespace ProjectB.LevelUp
                 return;
             }
 
+            ShowAdForCard(card);
+        }
+
+        // One handler per slot, built once: a lambda in RefreshSlots allocated a closure per card on every LevelUp.
+        private System.Action<CardData> GetSlotClickHandler(int slotIndex)
+        {
+            if (cachedSlotClickHandlers == null || cachedSlotClickHandlers.Length != cardSlots.Length)
+            {
+                cachedSlotClickHandlers = new System.Action<CardData>[cardSlots.Length];
+            }
+
+            var handler = cachedSlotClickHandlers[slotIndex];
+            if (handler == null)
+            {
+                handler = clickedCard => OnCardClicked(slotIndex, clickedCard);
+                cachedSlotClickHandlers[slotIndex] = handler;
+            }
+            return handler;
+        }
+
+        // Kept apart from OnCardClicked: the lambda captures the card, and C# builds the closure on entry to the
+        // method that declares it — in OnCardClicked that was every free pick, not only the card behind an ad.
+        private void ShowAdForCard(CardData card)
+        {
+            cachedRefreshSlots ??= RefreshSlots;
             adManager.ShowRewarded(
                 AdPlacement.LevelUpThirdCard,
                 onRewardGranted: () => CompleteSelection(card),
-                onFailed: RefreshSlots);
+                onFailed: cachedRefreshSlots);
         }
 
         private void CompleteSelection(CardData card, bool wasAutoPicked = false)
