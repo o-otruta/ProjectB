@@ -673,6 +673,11 @@ namespace ProjectB.Core.Benchmark
                 yield return RunNumberColourScene(pass);
                 yield break;
             }
+            if (scene == VisualBenchmarkScene.Frozen)
+            {
+                yield return RunFrozenScene(pass);
+                yield break;
+            }
 
             switch (scene)
             {

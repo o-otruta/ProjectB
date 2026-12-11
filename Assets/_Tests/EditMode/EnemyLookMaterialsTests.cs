@@ -154,6 +154,27 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void FrozenEnemy_IsDrawnAsIce_AndPoolReuseClearsTheIce()
+        {
+            EnemyBase enemy = SpawnEnemy("Assets/_Prefabs/Enemies/GoblinShooter.prefab");
+            var look = enemy.GetComponent<EnemyLookMaterials>();
+            TrackCopies(look);
+            Material copy = enemy.transform.Find("Visuals").GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.AreEqual(0f, copy.GetFloat("_StatusIce"), 0.0001f);
+
+            enemy.ApplyEnvironmentElement(ProjectB.Elements.Element.Water, 1f);
+            Assert.AreEqual(0f, copy.GetFloat("_StatusIce"), 0.0001f, "Wet is a tint, not ice");
+            enemy.ApplyEnvironmentElement(ProjectB.Elements.Element.Frost, 1f);
+            Assert.IsTrue(enemy.IsFrozen, "Frost on a wet enemy freezes it at once");
+            Assert.AreEqual(1f, copy.GetFloat("_StatusIce"), 0.0001f, "A frozen enemy is drawn as ice");
+
+            var data = Track(ScriptableObject.CreateInstance<EnemyData>());
+            data.hp = 100;
+            enemy.Initialize(data, null, null, new GameEventBus(), 1f);
+            Assert.AreEqual(0f, copy.GetFloat("_StatusIce"), 0.0001f, "Pool reuse melts the ice");
+        }
+
+        [Test]
         public void Boss_KeepsPropertyBlock()
         {
             EnemyBase boss = SpawnEnemy("Assets/_Prefabs/Enemies/GolemBoss.prefab");

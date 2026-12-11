@@ -30,7 +30,9 @@ namespace ProjectB.Core.Benchmark
         /// <summary>Sprint 21.11: one staged fight shot frame by frame per hit-flash style. Runs last: it unbinds the bot.</summary>
         HitFlash = 10,
         /// <summary>Sprint 21.11: one ability per element plus swords with frequent crits, shot per damage-number colour style. Runs last: it unbinds the bot.</summary>
-        NumberColours = 11
+        NumberColours = 11,
+        /// <summary>Sprint 21.11: a frozen ring with an unfrozen one around it, wide and close up. Runs last: it unbinds the bot.</summary>
+        Frozen = 12
     }
 
     /// <summary>One capture variant: an orientation (render resolution) and, in landscape, a FOV override.</summary>
@@ -229,6 +231,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.Surfaces: return "09_surfaces";
                 case VisualBenchmarkScene.HitFlash: return "10_hit_flash";
                 case VisualBenchmarkScene.NumberColours: return "11_number_colours";
+                case VisualBenchmarkScene.Frozen: return "12_frozen";
                 default: return scene.ToString();
             }
         }

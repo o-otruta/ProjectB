@@ -112,7 +112,7 @@ namespace ProjectB.Elements
         public Sprite surfaceIcon;
 
         [Header("Status tint on enemies (VoxelLit _StatusTint, alpha = strength)")]
-        public Color frozenTint = new(0.82f, 0.96f, 1f, 0.78f);
+        public Color frozenTint = new(0.5f, 0.82f, 1f, 0.9f);
         public Color stunnedTint = new(1f, 0.88f, 0.35f, 0.5f);
         public Color burningTint = new(1f, 0.5f, 0.12f, 0.5f);
         public Color shockedTint = new(0.68f, 0.5f, 1f, 0.55f);

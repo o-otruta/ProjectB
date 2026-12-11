@@ -14,6 +14,7 @@ Shader "ProjectB/VoxelLit"
         [HDR] _RimColor("Rim Color", Color) = (0, 0, 0, 0)
         _RimPower("Rim Power", Range(0.5, 8.0)) = 2.6
         [HideInInspector] _StatusTint("Status Tint (element statuses, alpha = strength)", Color) = (0, 0, 0, 0)
+        [HideInInspector] _StatusIce("Status Ice (Frozen look, 0..1)", Range(0.0, 1.0)) = 0.0
         _HeightAO("Height AO Strength", Range(0.0, 0.8)) = 0.25
         _HeightAORange("Height AO Range", Range(0.05, 3.0)) = 0.75
 
@@ -74,6 +75,7 @@ Shader "ProjectB/VoxelLit"
             half _RimPower;
             half _HitFlash;
             half4 _StatusTint;
+            half _StatusIce;
         CBUFFER_END
 
         #define VOXEL_BASE_COLOR  _BaseColor
@@ -81,6 +83,14 @@ Shader "ProjectB/VoxelLit"
         #define VOXEL_RIM_POWER   _RimPower
         #define VOXEL_HIT_FLASH   _HitFlash
         #define VOXEL_STATUS_TINT _StatusTint
+
+        // Cheap 3D hash (no tables, no arrays: Mali / Adreno safe) for the frost patches of the Frozen look.
+        half VoxelHash13(float3 p)
+        {
+            p = frac(p * 0.1031);
+            p += dot(p, p.zyx + 31.32);
+            return half(frac((p.x + p.y) * p.z));
+        }
 
         // Pickup motion: zero-CPU vertical bob + spin around the object's Y axis, so collectible
         // XP crystals / coins read as interactive against static background props.
@@ -220,6 +230,18 @@ Shader "ProjectB/VoxelLit"
                 half albedoLum = dot(albedo, half3(0.299h, 0.587h, 0.114h));
                 albedo = lerp(albedo, statusTint.rgb * (0.35h + albedoLum * 1.3h), saturate(statusTint.a));
 
+                // Frozen (21.11): ice instead of a flat pale silhouette. The status colour becomes an ice ramp — deep
+                // blue in the voxel's dark shades, pale cyan in its light ones — and the upward faces get patches of
+                // white frost on a world grid of 0.16 m (a frozen enemy does not move, so the patches hold still).
+                half ice = saturate(_StatusIce);
+                half topFace = smoothstep(0.55h, 0.85h, normalWS.y);
+                half frost = topFace * step(VoxelHash13(floor(input.positionWS * 6.25)), 0.55h) * ice;
+                half3 icePale = lerp(statusTint.rgb, half3(1.0h, 1.0h, 1.0h), 0.4h);
+                half3 iceBody = lerp(statusTint.rgb * 0.32h, icePale, saturate(albedoLum * 1.5h));
+                albedo = lerp(albedo, iceBody, ice);
+                albedo = lerp(albedo, half3(0.92h, 0.96h, 1.0h), frost);
+                half iceGloss = ice * (1.0h - frost);
+
                 // Subtle MagicaVoxel-style ground ambient occlusion near model base
                 half heightFactor = saturate(half(input.positionOSY) / max(0.05h, _HeightAORange));
                 half ao = lerp(1.0h - saturate(_HeightAO), 1.0h, heightFactor);
@@ -241,6 +263,8 @@ Shader "ProjectB/VoxelLit"
                 half3 halfVec = SafeNormalize(mainLight.direction + viewDirWS);
                 half specPow = lerp(8.0h, 64.0h, saturate(_Smoothness));
                 half spec = pow(saturate(dot(normalWS, halfVec)), float(specPow)) * _Smoothness * 0.35h * mainAtten;
+                // Ice is glossy: a sharp, strong highlight on the bare (unfrosted) faces.
+                spec += pow(saturate(dot(normalWS, halfVec)), 40.0) * 1.1h * mainAtten * iceGloss;
                 half3 directSpec = mainLight.color * spec;
 
                 // Lanterns, braziers, the hero pool and puddle glow (see the pragma note: no URP light loop here).
@@ -260,6 +284,12 @@ Shader "ProjectB/VoxelLit"
                 color += rimCol.rgb * (rim * rimCol.a * 1.45h);
                 // The status hue also lights the silhouette, so statuses read at night.
                 color += statusTint.rgb * (rim * saturate(statusTint.a) * 0.9h);
+
+                // Ice glint: a thin bright band sweeping slowly across the frozen body. It needs no light, so the ice
+                // reads at night; a touch of inner light keeps it from looking chalky.
+                float glintPhase = dot(input.positionWS, float3(0.9, 0.6, 0.35)) * 0.8 - _Time.y * 0.45;
+                half glint = saturate(1.0h - abs(half(frac(glintPhase)) - 0.5h) * 10.0h);
+                color += icePale * (glint * 0.45h * iceGloss) + iceBody * (0.1h * ice);
 
                 // True bright white hit-flash controlled per-instance via MaterialPropertyBlock
                 half hitFlash = saturate(VOXEL_HIT_FLASH);

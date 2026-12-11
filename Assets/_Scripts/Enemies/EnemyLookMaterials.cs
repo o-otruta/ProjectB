@@ -19,6 +19,7 @@ namespace ProjectB.Enemies
         private static readonly int RimPowerId = Shader.PropertyToID("_RimPower");
         private static readonly int HitFlashId = Shader.PropertyToID("_HitFlash");
         private static readonly int StatusTintId = Shader.PropertyToID("_StatusTint");
+        private static readonly int StatusIceId = Shader.PropertyToID("_StatusIce");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
 
         /// <summary>A material copy and the source values that <see cref="Clear"/> restores.</summary>
@@ -30,6 +31,7 @@ namespace ProjectB.Enemies
             public float RimPower;
             public float HitFlash;
             public Color StatusTint;
+            public float StatusIce;
             public Color Emission;
         }
 
@@ -43,6 +45,7 @@ namespace ProjectB.Enemies
         private float lastRimPower;
         private float lastFlash;
         private Color lastStatus;
+        private float lastIce;
         private bool lastHasEmission;
         private Color lastEmission;
 
@@ -100,6 +103,7 @@ namespace ProjectB.Enemies
                     RimPower = ReadFloat(source, RimPowerId, 2.6f),
                     HitFlash = ReadFloat(source, HitFlashId, 0f),
                     StatusTint = ReadColor(source, StatusTintId, Color.clear),
+                    StatusIce = ReadFloat(source, StatusIceId, 0f),
                     Emission = ReadColor(source, EmissionColorId, Color.black)
                 };
             }
@@ -107,11 +111,11 @@ namespace ProjectB.Enemies
 
         /// <summary>Full look, same values on every copy (the property block it replaces covered whole renderers).</summary>
         public void Apply(Color baseColor, Color rimColor, float rimPower, float hitFlash, Color statusTint,
-            bool hasEmission, Color emission)
+            bool hasEmission, Color emission, float statusIce = 0f)
         {
             if (slots == null) return;
             if (!isClear && lookCached && baseColor == lastBase && rimColor == lastRim && rimPower == lastRimPower &&
-                hitFlash == lastFlash && statusTint == lastStatus && hasEmission == lastHasEmission &&
+                hitFlash == lastFlash && statusTint == lastStatus && statusIce == lastIce && hasEmission == lastHasEmission &&
                 (!hasEmission || emission == lastEmission))
             {
                 return;
@@ -127,6 +131,7 @@ namespace ProjectB.Enemies
                 copy.SetFloat(RimPowerId, rimPower);
                 copy.SetFloat(HitFlashId, hitFlash);
                 copy.SetColor(StatusTintId, statusTint);
+                copy.SetFloat(StatusIceId, statusIce);
                 if (hasEmission) copy.SetColor(EmissionColorId, emission);
                 else if (restoreEmission) copy.SetColor(EmissionColorId, slots[i].Emission);
             }
@@ -138,6 +143,7 @@ namespace ProjectB.Enemies
             lastRimPower = rimPower;
             lastFlash = hitFlash;
             lastStatus = statusTint;
+            lastIce = statusIce;
             lastHasEmission = hasEmission;
             lastEmission = emission;
         }
@@ -171,6 +177,7 @@ namespace ProjectB.Enemies
                 copy.SetFloat(RimPowerId, slots[i].RimPower);
                 copy.SetFloat(HitFlashId, slots[i].HitFlash);
                 copy.SetColor(StatusTintId, slots[i].StatusTint);
+                copy.SetFloat(StatusIceId, slots[i].StatusIce);
                 copy.SetColor(EmissionColorId, slots[i].Emission);
             }
 

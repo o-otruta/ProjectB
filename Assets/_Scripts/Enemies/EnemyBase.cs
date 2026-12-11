@@ -775,7 +775,7 @@ namespace ProjectB.Enemies
             if (lookMaterials != null)
             {
                 bool hasGlow = TryGetGlowEmission(out Color lookEmission);
-                lookMaterials.Apply(baseTint, rimColor, rimPower, clampedFlash, statusTint, hasGlow, lookEmission);
+                lookMaterials.Apply(baseTint, rimColor, rimPower, clampedFlash, statusTint, hasGlow, lookEmission, CurrentStatusIce);
                 return;
             }
 
@@ -784,6 +784,7 @@ namespace ProjectB.Enemies
             propBlock.SetFloat(RimPowerPropertyId, rimPower);
             propBlock.SetFloat(HitFlashPropertyId, clampedFlash);
             propBlock.SetColor(StatusTintPropertyId, statusTint);
+            propBlock.SetFloat(StatusIcePropertyId, CurrentStatusIce);
             // Only glow sub-meshes compile _EMISSION, so this pulses the glow without lighting the base material.
             if (TryGetGlowEmission(out Color glowEmission)) propBlock.SetColor(EmissionColorPropertyId, glowEmission);
 

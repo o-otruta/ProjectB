@@ -58,7 +58,7 @@ MonoBehaviour:
   tarIcon: {fileID: 21300000, guid: 401bc5787217db948b00317f65b3f7b2, type: 3}
   airIcon: {fileID: 21300000, guid: 8cf8f95bb0f5a694f9f7ecd267fa5ace, type: 3}
   surfaceIcon: {fileID: 21300000, guid: e583173cf924d9544a1fa2c179f667ed, type: 3}
-  frozenTint: {r: 0.82, g: 0.96, b: 1, a: 0.78}
+  frozenTint: {r: 0.5, g: 0.82, b: 1, a: 0.9}
   stunnedTint: {r: 1, g: 0.88, b: 0.35, a: 0.5}
   burningTint: {r: 1, g: 0.5, b: 0.12, a: 0.5}
   shockedTint: {r: 0.68, g: 0.5, b: 1, a: 0.55}

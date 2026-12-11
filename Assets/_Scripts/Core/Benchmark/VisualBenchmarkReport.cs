@@ -303,6 +303,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.Surfaces: return "Puddle shapes and fronts";
                 case VisualBenchmarkScene.HitFlash: return "Hit flash styles";
                 case VisualBenchmarkScene.NumberColours: return "Damage number colour styles";
+                case VisualBenchmarkScene.Frozen: return "Frozen look";
                 default: return scene.ToString();
             }
         }

@@ -30,6 +30,7 @@ namespace ProjectB.EditorScripts
         public bool sceneSurfaces;
         public bool sceneHitFlash;
         public bool sceneNumberColours;
+        public bool sceneFrozen;
         public bool landscape = true;
         public bool portrait = true;
         public string landscapeFovs = "50, 44, 40";
@@ -205,6 +206,7 @@ namespace ProjectB.EditorScripts
             if (o.sceneSurfaces) settings.Scenes.Add(VisualBenchmarkScene.Surfaces);
             if (o.sceneHitFlash) settings.Scenes.Add(VisualBenchmarkScene.HitFlash);
             if (o.sceneNumberColours) settings.Scenes.Add(VisualBenchmarkScene.NumberColours);
+            if (o.sceneFrozen) settings.Scenes.Add(VisualBenchmarkScene.Frozen);
 
             for (int i = 0; i < HordeMixAssets.Length; i++)
             {
@@ -291,6 +293,7 @@ namespace ProjectB.EditorScripts
             options.sceneSurfaces = EditorGUILayout.ToggleLeft("Puddle shapes Lv 1 / Lv 20 and reaction fronts (no enemies)", options.sceneSurfaces);
             options.sceneHitFlash = EditorGUILayout.ToggleLeft("Hit flash styles, frame by frame (for GIFs)", options.sceneHitFlash);
             options.sceneNumberColours = EditorGUILayout.ToggleLeft("Damage number colour styles (one ability per element, frequent crits)", options.sceneNumberColours);
+            options.sceneFrozen = EditorGUILayout.ToggleLeft("Frozen look (wide and close up)", options.sceneFrozen);
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Variants", EditorStyles.boldLabel);

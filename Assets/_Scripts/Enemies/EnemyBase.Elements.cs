@@ -14,6 +14,7 @@ namespace ProjectB.Enemies
     public partial class EnemyBase
     {
         private static readonly int StatusTintPropertyId = Shader.PropertyToID("_StatusTint");
+        private static readonly int StatusIcePropertyId = Shader.PropertyToID("_StatusIce");
 
         private ElementState elementState;
         private ElementalSystem elemental;
@@ -222,6 +223,9 @@ namespace ProjectB.Enemies
         private Color CurrentStatusTint => shownTintStatus == StatusFlags.None
             ? Color.clear
             : ElementCfg.GetStatusTint(shownTintStatus);
+
+        /// <summary>VoxelLit _StatusIce: the frozen enemy is drawn as ice (21.11), not as a flat tinted silhouette.</summary>
+        private float CurrentStatusIce => shownTintStatus == StatusFlags.Frozen ? 1f : 0f;
 
         /// <summary>
         /// Built with the other visual caches when the pool creates the enemy (<see cref="CacheVisuals"/>), so the
