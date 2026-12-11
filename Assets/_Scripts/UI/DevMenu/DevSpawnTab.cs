@@ -8,7 +8,8 @@ using UnityEngine;
 namespace ProjectB.UI.DevMenu
 {
     /// <summary>
-    /// Spawning by hand: any enemy type (bosses, the schedule, summons, event enemies) next to the hero, with count,
+    /// Spawning by hand: any enemy type (bosses, the schedule and the map's roster, formation enemies, summons, event
+    /// enemies; in the editor also enemies no map spawns yet) next to the hero, with count,
     /// elite and the wave whose HP / damage scaling they get; arena objects and secrets.
     /// </summary>
     public sealed class DevSpawnTab : IDevMenuTab
@@ -147,6 +148,26 @@ namespace ProjectB.UI.DevMenu
                 }
             }
 
+            // The map's roster by run time (22.1c) and the formations' own enemies.
+            RunScheduleConfig schedule = c.Waves.Scaling.Schedule;
+            if (schedule != null && schedule.enemies != null)
+            {
+                for (int i = 0; i < schedule.enemies.Length; i++)
+                {
+                    RunEnemyEntry entry = schedule.enemies[i];
+                    if (entry != null && entry.enemy != null) Add(entry.enemy, $"{Pretty(entry.enemy)} {Clock(entry.debutSeconds)}");
+                }
+            }
+            DensityCurveConfig density = c.Waves.DensityConfig;
+            if (density != null && density.patterns != null)
+            {
+                for (int i = 0; i < density.patterns.Count; i++)
+                {
+                    EnemyData own = density.patterns[i] != null ? density.patterns[i].overrideEnemy : null;
+                    Add(own, $"{Pretty(own)} (formation)");
+                }
+            }
+
             // Summons and special spawns outside the regular schedule.
             int scheduled = types.Count;
             for (int i = 0; i < scheduled; i++)
@@ -159,6 +180,22 @@ namespace ProjectB.UI.DevMenu
             Add(config.goldGoblinData, "Gold Goblin (event)");
             Add(config.swarmRushEnemyData, $"{Pretty(config.swarmRushEnemyData)} (swarm)");
             Add(config.corridorHordeEnemyData, $"{Pretty(config.corridorHordeEnemyData)} (corridor)");
+#if UNITY_EDITOR
+            // Enemies no map spawns yet (a new enemy before it joins a roster): editor only, players have no asset list.
+            string[] guids = UnityEditor.AssetDatabase.FindAssets("t:EnemyData", new[] { "Assets/_ScriptableObjects/Enemies" });
+            for (int i = 0; i < guids.Length; i++)
+            {
+                var data = UnityEditor.AssetDatabase.LoadAssetAtPath<EnemyData>(UnityEditor.AssetDatabase.GUIDToAssetPath(guids[i]));
+                if (data == null || data is BossData || data.modelPrefab == null) continue;
+                Add(data, $"{Pretty(data)} (not in run)");
+            }
+#endif
+        }
+
+        private static string Clock(float seconds)
+        {
+            int total = Mathf.Max(0, Mathf.RoundToInt(seconds));
+            return $"{total / 60}:{total % 60:00}";
         }
 
         private void Add(EnemyData data, string label)

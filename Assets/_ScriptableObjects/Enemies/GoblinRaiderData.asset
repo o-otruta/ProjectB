@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3c2754e271f3e7945b33da44921444cc, type: 3}
+  m_Name: GoblinRaiderData
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.EnemyData
+  hp: 22
+  speed: 4
+  contactDamage: 10
+  damageCooldown: 0.85
+  attackTimingJitter: 1
+  contactRadius: 1
+  biteSlowFactor: 0.85
+  biteSlowDuration: 0.4
+  xpDrop: 2
+  coinDropChance: 0.22
+  coinDrop: 1
+  tier: 0
+  bypassTierScaling: 0
+  modelPrefab: {fileID: 3888314449472401583, guid: dd4396daf23b3294d95caa46416e8392, type: 3}
+  castRealShadow: 0
+  deathColor: {r: 0.592, g: 0.659, b: 0.439, a: 1}
+  deathMark: 3
+  icon: {fileID: 21300000, guid: 93ca9c5d588804c409fd44a85172d3c2, type: 3}

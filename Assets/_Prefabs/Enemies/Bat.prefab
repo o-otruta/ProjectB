@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 7090801528238714718}
   - component: {fileID: 3447854043815185867}
   m_Layer: 8
-  m_Name: BatShooter
+  m_Name: Bat
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -44,9 +44,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 3304336603953750799}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ac73811ee94f2e040a22e8d3a4524601, type: 3}
+  m_Script: {fileID: 11500000, guid: e4e87c5ab23142c28f58b55eb16697e7, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectB.Enemies.ShootingEnemy
+  m_EditorClassIdentifier: Assembly-CSharp::ProjectB.Enemies.FlyingEnemy
   enemyData: {fileID: 0}
 --- !u!136 &7090801528238714718
 CapsuleCollider:
@@ -124,7 +124,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
   m_LocalPosition: {x: 0, y: 1, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4723798400723668960}

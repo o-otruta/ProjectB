@@ -9,7 +9,8 @@ namespace ProjectB.Tests.EditMode
     public class DeathDebriefTests
     {
         [TestCase("SkeletonData", "skeleton", "melee")]
-        [TestCase("BatData", "bat", "projectile")]
+        [TestCase("BatData", "bat", "melee")]
+        [TestCase("GoblinRaiderData", "goblin_raider", "melee")]
         [TestCase("BombSlimeData", "bomb_slime", "explosion")]
         [TestCase("StoneGolem_Slam", "golem_slam", "telegraph")]
         [TestCase("FrostLich_Blizzard", "blizzard", "ground")]

@@ -42,6 +42,12 @@ namespace ProjectB.Enemies
         private Transform enemyContainer;
         private Dictionary<EnemyData, IObjectPool<EnemyBase>> enemyPools;
         private Dictionary<BossData, IObjectPool<EnemyBase>> bossPools;
+        // The run's enemy types (22.3a1): collected once per schedule, density and wave config; pools built before the first spawn.
+        private readonly List<EnemyData> runEnemyTypes = new List<EnemyData>(24);
+        private RunScheduleConfig runEnemyTypesSchedule;
+        private DensityCurveConfig runEnemyTypesDensity;
+        private WaveConfig runEnemyTypesWaves;
+        private bool runEnemyTypesCollected;
         private readonly HashSet<EnemyBase> activeEnemies = new HashSet<EnemyBase>(300);
         private bool hasScopedEnemyTick;
         private EnemyTickSystem fallbackEnemyTick;
@@ -256,6 +262,7 @@ namespace ProjectB.Enemies
             ResolveDensityConfig();
 
             EnsurePoolsInitialized();
+            WarmEnemyPools();
 
             if (IsAttractMode)
             {
@@ -353,20 +360,10 @@ namespace ProjectB.Enemies
             enemyPools ??= new Dictionary<EnemyData, IObjectPool<EnemyBase>>();
             bossPools ??= new Dictionary<BossData, IObjectPool<EnemyBase>>();
 
-            if (waveConfig?.enemySchedule != null)
+            CollectRunEnemyTypes();
+            for (int i = 0; i < runEnemyTypes.Count; i++)
             {
-                for (int i = 0; i < waveConfig.enemySchedule.Count; i++)
-                {
-                    var entry = waveConfig.enemySchedule[i];
-                    if (entry != null && entry.enemy != null)
-                    {
-                        EnsureEnemyPool(entry.enemy);
-                        if (entry.enemy is SplitterEnemyData splitter && splitter.splitChildData != null)
-                        {
-                            EnsureEnemyPool(splitter.splitChildData);
-                        }
-                    }
-                }
+                EnsureEnemyPool(runEnemyTypes[i]);
             }
 
             EnsureBossPoolWithMinions(Scaling.Schedule.boss);
@@ -376,6 +373,43 @@ namespace ProjectB.Enemies
                 {
                     EnsureBossPoolWithMinions(waveConfig.bosses[i]);
                 }
+            }
+        }
+
+        /// <summary>
+        /// The run's enemy types come from the map's schedule (22.3a1): its roster, the formations' own enemies, the
+        /// event enemies and what they make in the fight (<see cref="EnemyPoolRoster"/>). Collected once per schedule,
+        /// density and wave config, so the check on every spawn stays a few reference compares.
+        /// </summary>
+        private void CollectRunEnemyTypes()
+        {
+            RunScheduleConfig schedule = Scaling.Schedule;
+            if (runEnemyTypesCollected && ReferenceEquals(schedule, runEnemyTypesSchedule) &&
+                ReferenceEquals(densityConfig, runEnemyTypesDensity) && ReferenceEquals(waveConfig, runEnemyTypesWaves)) return;
+
+            runEnemyTypesCollected = true;
+            runEnemyTypesSchedule = schedule;
+            runEnemyTypesDensity = densityConfig;
+            runEnemyTypesWaves = waveConfig;
+            EnemyPoolRoster.Collect(schedule, densityConfig, waveConfig, runEnemyTypes);
+        }
+
+        /// <summary>True when <paramref name="enemyData"/> already has its pool (tests, diagnostics).</summary>
+        public bool HasEnemyPool(EnemyData enemyData) =>
+            enemyData != null && enemyPools != null && enemyPools.ContainsKey(enemyData);
+
+        /// <summary>
+        /// Makes one instance of every pooled enemy type that has none (22.3a1), before the fight: the first enemy of a
+        /// type then comes from its pool instead of an Instantiate in the middle of the fight. Bosses are not warmed.
+        /// </summary>
+        public void WarmEnemyPools()
+        {
+            EnsurePoolsInitialized();
+            foreach (KeyValuePair<EnemyData, IObjectPool<EnemyBase>> pair in enemyPools)
+            {
+                IObjectPool<EnemyBase> pool = pair.Value;
+                if (pool == null || pool.CountInactive > 0) continue;
+                pool.Release(pool.Get());
             }
         }
 

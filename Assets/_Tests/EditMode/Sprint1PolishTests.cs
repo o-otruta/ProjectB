@@ -76,10 +76,12 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(goblin.modelPrefab);
             Assert.IsNotNull(goblin.weaponData);
 
-            var bat = AssetDatabase.LoadAssetAtPath<ShootingEnemyData>("Assets/_ScriptableObjects/Enemies/BatData.asset");
+            // 22.3a1: the bat no longer shoots — a fodder biter (FlyingEnemyTests checks the rest).
+            var bat = AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_ScriptableObjects/Enemies/BatData.asset");
             Assert.IsNotNull(bat);
-            Assert.AreEqual(38, bat.hp);
-            Assert.AreEqual(3.2f, bat.speed, 0.01f);
+            Assert.IsNotInstanceOf<ShootingEnemyData>(bat);
+            Assert.AreEqual(20, bat.hp);
+            Assert.AreEqual(4.4f, bat.speed, 0.01f);
 
             Scene alreadyLoaded = SceneManager.GetSceneByPath("Assets/_Scenes/Gameplay.unity");
             bool openedHere = !alreadyLoaded.isLoaded;

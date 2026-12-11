@@ -7,10 +7,10 @@ using ProjectB.Data.Enemies;
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// W46 Frost Wisp: flying crystalline enemy that glides over ground obstacles
+    /// Frost Wisp: a flying crystalline enemy that glides over ground obstacles (<see cref="FlyingEnemy"/>)
     /// and leaves behind a slowing frost zone when killed.
     /// </summary>
-    public class FrostWispEnemy : EnemyBase
+    public class FrostWispEnemy : FlyingEnemy
     {
         private FrostWispEnemyData wispData;
         private Action<Vector3, FrostWispEnemyData> frostZoneCallback;
@@ -30,33 +30,6 @@ namespace ProjectB.Enemies
         {
             base.Initialize(data, heroTarget, enemyPool, bus, difficultyMultiplier, damageDifficultyMultiplier);
             wispData = data as FrostWispEnemyData;
-        }
-
-        protected override void UpdateMovement()
-        {
-            if (target == null) return;
-
-            Vector3 direction;
-            if (IsStampeding)
-            {
-                direction = StampedeDirection;
-                if (direction.sqrMagnitude <= 1e-5f) return;
-            }
-            else if (UsesFlankApproach && IsTargetingHero && Mathf.Abs(FlankAngleDeg) > 0.01f)
-            {
-                direction = ComputeFlankApproachDirection(transform.position, target.position, FlankAngleDeg, 4f);
-                if (direction.sqrMagnitude <= 1e-5f) return;
-            }
-            else
-            {
-                direction = target.position - transform.position;
-                direction.y = 0f;
-                if (direction.sqrMagnitude <= 0.01f) return;
-                direction.Normalize();
-            }
-
-            transform.position += direction * (PursuitMoveSpeed * Time.deltaTime);
-            transform.rotation = Quaternion.LookRotation(direction);
         }
 
         protected override void OnBeforeDeathBroadcast()

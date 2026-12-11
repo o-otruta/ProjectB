@@ -291,6 +291,8 @@ namespace ProjectB.Enemies
         public bool StampedeExpired => stampedeExpired;
         public Vector3 StampedeDirection => stampedeDirection;
         public float FlankAngleDeg => flankAngleDeg;
+        /// <summary>Within this distance of the hero the flank approach heads straight at it.</summary>
+        protected float FlankDirectRadius => flankDirectRadius;
         public virtual string BossId => activeBossId;
 
         public void SetFlankApproach(float angleDeg, float directRadius = 4f)
@@ -1110,8 +1112,7 @@ namespace ProjectB.Enemies
 
         protected virtual void UpdateMovement()
         {
-            var enemyTransform = transform;
-            Vector3 position = enemyTransform.position;
+            Vector3 position = transform.position;
             Vector3 direction;
             if (isStampeding)
             {
@@ -1131,6 +1132,29 @@ namespace ProjectB.Enemies
                 direction.Normalize();
             }
 
+            StepAlong(position, direction, PursuitMoveSpeed * Time.deltaTime);
+        }
+
+        /// <summary>
+        /// One walking step toward <paramref name="point"/> (22.3a1): the same obstacle steering, hero-body stop and
+        /// facing as the chase of the hero, for enemies that walk somewhere else (the shaman to a puddle).
+        /// </summary>
+        protected void StepToward(Vector3 point)
+        {
+            Vector3 position = transform.position;
+            Vector3 direction = point - position;
+            direction.y = 0f;
+            if (direction.sqrMagnitude <= 0.01f) return;
+            StepAlong(position, direction.normalized, PursuitMoveSpeed * Time.deltaTime);
+        }
+
+        /// <summary>
+        /// A walking step of up to <paramref name="distance"/> along <paramref name="direction"/> (normalized, XZ):
+        /// slides along obstacles, escapes one it stands in and stops at the hero's body.
+        /// </summary>
+        private void StepAlong(Vector3 position, Vector3 direction, float distance)
+        {
+            var enemyTransform = transform;
             ObstacleGrid grid = MovementObstacleGrid;
             Vector3 currentEscapeDirection = Vector3.zero;
             bool escaping = grid != null && grid.TryGetEscapeDirection(position, out currentEscapeDirection);
@@ -1148,7 +1172,7 @@ namespace ProjectB.Enemies
                     grid.TrySlide(position, direction, 0.7f, out currentMoveDir);
                 }
                 else if (Physics.SphereCast(position + Vector3.up * 0.5f, 0.4f, direction, out RaycastHit hit, 0.7f, ObstacleMask)
-                         && !hit.transform.IsChildOf(target))
+                         && (target == null || !hit.transform.IsChildOf(target)))
                 {
                     currentMoveDir = Vector3.ProjectOnPlane(direction, hit.normal).normalized;
                     if (currentMoveDir.sqrMagnitude < 0.01f)
@@ -1156,7 +1180,7 @@ namespace ProjectB.Enemies
                 }
             }
 
-            float step = ClampStepToHeroBody(position, currentMoveDir, PursuitMoveSpeed * Time.deltaTime);
+            float step = ClampStepToHeroBody(position, currentMoveDir, distance);
             if (grid != null && !escaping) step = grid.ClampStep(position, currentMoveDir, step);
             if (step > 0f) enemyTransform.position = position + currentMoveDir * step;
             if (currentMoveDir.sqrMagnitude > 0.01f) enemyTransform.rotation = Quaternion.LookRotation(currentMoveDir);

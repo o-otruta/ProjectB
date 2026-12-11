@@ -28,7 +28,9 @@ namespace ProjectB.Tests.EditMode
         {
             var config = AssetDatabase.LoadAssetAtPath<WaveConfig>(WaveConfigPath);
             Assert.IsNotNull(config, WaveConfigPath);
-            Assert.Greater(config.enemySchedule.Count, 5, "The real schedule: one pool lookup per entry on every spawn");
+            var schedule = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(schedule);
+            Assert.Greater(schedule.enemies.Length, 5, "The real roster: every spawn checks the run's pools");
 
             var go = new GameObject("PoolLookupWaveManager", typeof(WaveManager));
             var manager = go.GetComponent<WaveManager>();
