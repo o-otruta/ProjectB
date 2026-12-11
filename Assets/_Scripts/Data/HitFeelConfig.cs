@@ -46,11 +46,11 @@ namespace ProjectB.Data
         [Tooltip("How an enemy shows a hit: Full — the whole model goes white; Soft — the model is lightened part way " +
                  "(no bloom); Rim — only the silhouette lights up, the model and its status hue stay readable; Off — no " +
                  "flash, knockback, squash and numbers carry the hit")]
-        public HitFlashStyle hitFlashStyle = HitFlashStyle.Full;
+        public HitFlashStyle hitFlashStyle = HitFlashStyle.Rim;
         [Min(0.01f)] public float hitFlashDuration = 0.08f;
         [Tooltip("An enemy hit again sooner than this does not flash again, so auras and fast multi-hits do not strobe " +
                  "the horde white (0 = every hit flashes)")]
-        [Min(0f)] public float hitFlashMinInterval = 0f;
+        [Min(0f)] public float hitFlashMinInterval = 0.25f;
         [Tooltip("Soft: how far the model goes towards white at the start of the flash")]
         [Range(0f, 1f)] public float softFlashStrength = 0.45f;
         [Tooltip("Rim: silhouette colour at the start of the flash (HDR, alpha = strength)")]

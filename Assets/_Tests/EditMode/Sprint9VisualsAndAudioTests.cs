@@ -125,10 +125,21 @@ namespace ProjectB.Tests.EditMode
             Track(enemyLook);
             Assert.AreEqual(0f, enemyLook.GetFloat("_HitFlash"), 0.01f);
 
-            enemy.TakeDamage(10);
-            Assert.IsTrue(enemy.IsHitFlashing);
-            Assert.IsFalse(enemyMr.HasPropertyBlock());
-            Assert.AreEqual(1f, enemyLook.GetFloat("_HitFlash"), 0.01f);
+            // The full white flash writes _HitFlash; the shipped Rim style is covered in EnemyLookMaterialsTests.
+            HitFeelConfig feel = HitFeelConfig.Default;
+            HitFlashStyle style = feel.hitFlashStyle;
+            feel.hitFlashStyle = HitFlashStyle.Full;
+            try
+            {
+                enemy.TakeDamage(10);
+                Assert.IsTrue(enemy.IsHitFlashing);
+                Assert.IsFalse(enemyMr.HasPropertyBlock());
+                Assert.AreEqual(1f, enemyLook.GetFloat("_HitFlash"), 0.01f);
+            }
+            finally
+            {
+                feel.hitFlashStyle = style;
+            }
 
             enemy.MakeElite(EliteArchetype.Juggernaut, null);
             Color juggernautRim = enemyLook.GetColor("_RimColor");

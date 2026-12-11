@@ -73,11 +73,22 @@ namespace ProjectB.Tests.EditMode
             Assert.AreNotSame(source, copy, "The renderer draws a per-enemy copy, not the prefab material");
             Assert.AreEqual(source.shader, copy.shader);
 
-            enemy.TakeDamage(10);
-            Assert.IsTrue(enemy.IsHitFlashing);
-            Assert.IsFalse(mr.HasPropertyBlock(), "A property block would take the enemy off the SRP Batcher");
-            Assert.AreEqual(1f, copy.GetFloat("_HitFlash"), 0.01f);
-            Assert.AreEqual(sourceFlash, source.GetFloat("_HitFlash"), 0.0001f, "The prefab material is never written");
+            // The full white flash writes _HitFlash; the shipped style (Rim) is covered by HitFlashStyles_* below.
+            HitFeelConfig feel = HitFeelConfig.Default;
+            HitFlashStyle style = feel.hitFlashStyle;
+            feel.hitFlashStyle = HitFlashStyle.Full;
+            try
+            {
+                enemy.TakeDamage(10);
+                Assert.IsTrue(enemy.IsHitFlashing);
+                Assert.IsFalse(mr.HasPropertyBlock(), "A property block would take the enemy off the SRP Batcher");
+                Assert.AreEqual(1f, copy.GetFloat("_HitFlash"), 0.01f);
+                Assert.AreEqual(sourceFlash, source.GetFloat("_HitFlash"), 0.0001f, "The prefab material is never written");
+            }
+            finally
+            {
+                feel.hitFlashStyle = style;
+            }
 
             enemy.MakeElite(EliteArchetype.Juggernaut, null);
             Color rim = copy.GetColor("_RimColor");

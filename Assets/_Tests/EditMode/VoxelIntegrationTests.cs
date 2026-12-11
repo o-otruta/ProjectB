@@ -189,9 +189,20 @@ namespace ProjectB.Tests.EditMode
                     Material lookMat = instMr.sharedMaterial;
                     Assert.AreEqual(0f, lookMat.GetFloat("_HitFlash"), 0.001f, $"{path} should clear tint on Initialize");
 
-                    enemy.TakeDamage(1);
-                    Assert.IsFalse(instMr.HasPropertyBlock(), $"{path} hit flash must not add a property block");
-                    Assert.Greater(lookMat.GetFloat("_HitFlash"), 0.5f, $"{path} should apply hit flash on TakeDamage");
+                    // The full white flash writes _HitFlash; the shipped Rim style is covered in EnemyLookMaterialsTests.
+                    HitFeelConfig feel = HitFeelConfig.Default;
+                    HitFlashStyle style = feel.hitFlashStyle;
+                    feel.hitFlashStyle = HitFlashStyle.Full;
+                    try
+                    {
+                        enemy.TakeDamage(1);
+                        Assert.IsFalse(instMr.HasPropertyBlock(), $"{path} hit flash must not add a property block");
+                        Assert.Greater(lookMat.GetFloat("_HitFlash"), 0.5f, $"{path} should apply hit flash on TakeDamage");
+                    }
+                    finally
+                    {
+                        feel.hitFlashStyle = style;
+                    }
 
                     enemy.MakeElite();
                     Assert.IsTrue(enemy.IsElite, $"{path} failed MakeElite");
