@@ -26,6 +26,8 @@ MonoBehaviour:
   fuseSwell: 0.18
   fuseRimColor: {r: 3.2, g: 1.2, b: 0.2, a: 1}
   boomLabelMinEnemies: 2
+  boomLabelMergeWindow: 0.5
+  boomLabelMergeRadius: 10
   baseShakeIntensity: 0.32
   chainShakeBonusPerLink: 0.08
   maxShakeIntensity: 0.6

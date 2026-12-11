@@ -216,6 +216,62 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("BOOM! x7", a);
             Assert.AreSame(a, b, "BOOM labels must be cached (Zero-GC)");
             Assert.IsNotNull(VfxFeedbackManager.GetBoomLabel(999), "Out-of-range counts must clamp instead of throwing");
+            Assert.AreEqual("BOOM! x120", VfxFeedbackManager.GetBoomLabel(120), "A burst can add up far more than one barrel");
+        }
+
+        [Test]
+        public void BoomTally_OneLabelPerBurst_SumsTheChain_AndSeparatesFarOrLaterExplosions()
+        {
+            var tally = new BoomLabelTally();
+            Vector3 first = new Vector3(5f, 0f, 5f);
+
+            int a = tally.Add(first, 3, 10f, 0.5f, 10f, out int total, out Vector3 anchor);
+            int b = tally.Add(first + new Vector3(3f, 0f, 0f), 4, 10f, 0.5f, 10f, out total, out anchor);
+            int c = tally.Add(first + new Vector3(6f, 0f, 2f), 1, 10.3f, 0.5f, 10f, out total, out anchor);
+            Assert.AreEqual(a, b);
+            Assert.AreEqual(a, c, "A chain within the window and radius is one burst");
+            Assert.AreEqual(8, total, "The burst label counts every enemy its barrels hit");
+            Assert.AreEqual(first, anchor, "The label stands where the burst began");
+
+            int far = tally.Add(first + new Vector3(30f, 0f, 0f), 2, 10.3f, 0.5f, 10f, out total, out _);
+            Assert.AreNotEqual(a, far, "A barrel across the arena is its own burst");
+            Assert.AreEqual(2, total);
+
+            int later = tally.Add(first, 5, 11.5f, 0.5f, 10f, out total, out anchor);
+            Assert.AreEqual(5, total, "After the window a new burst starts from zero");
+
+            tally.Add(first, 2, 20f, 0f, 10f, out total, out _);
+            tally.Add(first, 2, 20f, 0f, 10f, out total, out _);
+            Assert.AreEqual(2, total, "Window 0: every barrel keeps its own label");
+        }
+
+        [Test]
+        public void BoomTally_ForgetsALabelThePoolGaveToAnotherPopup()
+        {
+            var tally = new BoomLabelTally();
+            var go = new GameObject("BoomLabelItem", typeof(RectTransform));
+            try
+            {
+                var item = go.AddComponent<ProjectB.Visuals.DamageNumberItem>();
+                int burst = tally.Add(Vector3.zero, 3, 1f, 0.5f, 10f, out _, out _);
+                Assert.IsNull(tally.GetLabel(burst), "No label before it is shown");
+
+                item.ShowText(Vector3.zero, "BOOM! x3", Color.yellow, 1f, 1.5f, null, null);
+                tally.SetLabel(burst, item);
+                Assert.AreSame(item, tally.GetLabel(burst));
+
+                item.Retext("BOOM! x7", 1.2f);
+                Assert.AreSame(item, tally.GetLabel(burst), "Retext keeps the label");
+
+                item.ReturnToPool();
+                item.gameObject.SetActive(true);
+                item.ShowText(Vector3.zero, "+5 HP", Color.green, 1f, 1f, null, null);
+                Assert.IsNull(tally.GetLabel(burst), "The same pooled item now shows another popup");
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
         }
     }
 }

@@ -73,7 +73,9 @@ namespace ProjectB.Visuals
             "SHRINE: 5/6",
             "SHRINE: 6/6"
         };
-        private static readonly string[] CachedBoomLabels = new string[49];
+        // A burst adds up every enemy its barrels hit: up to the enemy cap.
+        private static readonly string[] CachedBoomLabels = new string[301];
+        private readonly BoomLabelTally boomTally = new BoomLabelTally();
         private const string CachedShrineStartText = "CHALLENGE! Defeat 6 Elites!";
         private const string CachedShrineCompleteText = "SHRINE CLEARED! +100 Coins";
 
@@ -1231,13 +1233,42 @@ namespace ProjectB.Visuals
             if (hitFeel != null && (evt.ChainDepth >= hitFeel.bigBarrelChainDepth || evt.Radius >= hitFeel.bigBarrelRadius))
                 TryTriggerHitStop(hitFeel.barrelStop, evt.Position);
 
+            ShowBoomLabel(evt.Position, evt.EnemiesHit);
+        }
+
+        /// <summary>
+        /// 21.11: one "BOOM! xN" per burst of barrels (<see cref="BoomLabelTally"/>), standing off the hero like the
+        /// reaction labels. Before, every barrel of a chain had its own label and a ring of barrels covered the hero.
+        /// </summary>
+        private void ShowBoomLabel(Vector3 position, int enemiesHit)
+        {
+            if (textPopupPool == null) return;
             int minEnemies = barrelConfig != null ? barrelConfig.boomLabelMinEnemies : 2;
-            if (evt.EnemiesHit >= minEnemies && textPopupPool != null)
+            float window = barrelConfig != null ? barrelConfig.boomLabelMergeWindow : 0.5f;
+            float radius = barrelConfig != null ? barrelConfig.boomLabelMergeRadius : 10f;
+            int burst = boomTally.Add(position, enemiesHit, Time.time, window, radius, out int total, out Vector3 anchor);
+            if (total < minEnemies) return;
+
+            string text = GetBoomLabel(total);
+            float scale = 1.35f + 0.04f * Mathf.Min(total, 10);
+            DamageNumberItem label = boomTally.GetLabel(burst);
+            if (label != null)
             {
-                var item = AcquireTextPopupItem();
-                float scale = 1.35f + 0.04f * Mathf.Min(evt.EnemiesHit, 10);
-                item?.ShowText(evt.Position, GetBoomLabel(evt.EnemiesHit), BarrelSecondaryColor, scale, 1.5f, mainCamera, textPopupPool);
+                label.Retext(text, scale);
+                return;
             }
+
+            label = AcquireTextPopupItem();
+            if (label == null) return;
+            // ShowText lifts the label by its own height: keep that point, not the barrel, off the hero.
+            Vector3 start = anchor + Vector3.up * DamageNumberItem.TextLift;
+            if (damageDisplay != null)
+            {
+                start = damageDisplay.PushOutOfHeroZone(start, Vector3.right);
+                start = damageDisplay.PushOutOfHeroScreenBox(start);
+            }
+            label.ShowText(start - Vector3.up * DamageNumberItem.TextLift, text, BarrelSecondaryColor, scale, 1.5f, mainCamera, textPopupPool);
+            boomTally.SetLabel(burst, label);
         }
 
         /// <summary>

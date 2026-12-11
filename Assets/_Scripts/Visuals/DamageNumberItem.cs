@@ -28,6 +28,13 @@ namespace ProjectB.Visuals
         private float baseScale = 1f;
         private bool isReleased = true;
 
+        /// <summary>How far above the given point <see cref="ShowText"/> starts a text popup.</summary>
+        public const float TextLift = 1.8f;
+
+        /// <summary>Changes on every show: tells a holder whether the pooled item still shows its popup.</summary>
+        public int ShowId { get; private set; }
+        public bool IsShowing => !isReleased;
+
         private static string[] BuildNumberCache(int count, string prefix, string suffix)
         {
             var arr = new string[count];
@@ -116,7 +123,7 @@ namespace ProjectB.Visuals
             IObjectPool<DamageNumberItem> ownerPool)
         {
             ShowInternal(
-                worldPos + Vector3.up * 1.8f,
+                worldPos + Vector3.up * TextLift,
                 new Vector3(0f, 1.3f, 0f),
                 text,
                 color,
@@ -124,6 +131,19 @@ namespace ProjectB.Visuals
                 Mathf.Max(0.4f, duration),
                 cam,
                 ownerPool);
+        }
+
+        /// <summary>
+        /// New text and scale for a popup that is still showing, where it stands now: it pops in again and its
+        /// lifetime restarts (a burst of barrels adding to its BOOM label).
+        /// </summary>
+        public void Retext(string text, float scale)
+        {
+            if (isReleased) return;
+            baseScale = scale;
+            elapsed = 0f;
+            if (textMesh != null && !ReferenceEquals(textMesh.text, text)) textMesh.text = text;
+            if (textMesh != null) ProjectB.UI.UiAlpha.SetText(textMesh, 1f);
         }
 
         private void ShowInternal(
@@ -148,6 +168,7 @@ namespace ProjectB.Visuals
             elapsed = 0f;
             lifetime = duration;
             isReleased = false;
+            ShowId++;
 
             currentWorldPos = startWorldPos;
             velocity = initialVelocity;

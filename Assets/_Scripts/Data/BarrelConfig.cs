@@ -69,6 +69,14 @@ namespace ProjectB.Data
         public int boomLabelMinEnemies = 2;
 
         [Min(0f)]
+        [Tooltip("Взрывы за это время (с) после последнего и ближе boomLabelMergeRadius к первому складываются в одну надпись BOOM ×N с общим числом врагов. 0 — у каждой бочки своя надпись.")]
+        public float boomLabelMergeWindow = 0.5f;
+
+        [Min(0f)]
+        [Tooltip("Радиус (м) от первой бочки серии, в котором взрывы прибавляются к её надписи BOOM ×N.")]
+        public float boomLabelMergeRadius = 10f;
+
+        [Min(0f)]
         public float baseShakeIntensity = 0.32f;
 
         [Min(0f)]
