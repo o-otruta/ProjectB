@@ -16,6 +16,7 @@ MonoBehaviour:
   speed: 2.4
   contactDamage: 14
   damageCooldown: 1
+  attackTimingJitter: 1
   contactRadius: 1.2
   biteSlowFactor: 0.85
   biteSlowDuration: 0.4
@@ -26,7 +27,7 @@ MonoBehaviour:
   bypassTierScaling: 0
   modelPrefab: {fileID: 2488475599238186541, guid: 6595e4d83d3566e4684f74fed3931658, type: 3}
   castRealShadow: 0
-  deathColor: {r: 0.22744933, g: 0.2431365, b: 0.29019225, a: 1}
+  deathColor: {r: 0.2901959, g: 0.38039193, b: 0.31372532, a: 1}
   deathMark: 3
   icon: {fileID: 21300000, guid: 16c3a74a1efc2cd42b01f110a1500419, type: 3}
   chargeTriggerRange: 7
