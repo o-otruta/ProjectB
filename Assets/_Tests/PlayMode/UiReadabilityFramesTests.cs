@@ -98,6 +98,7 @@ namespace ProjectB.Tests.PlayMode
                     yield return CaptureMenuFtue(save, suffix);
                     yield return CaptureMenu(save, suffix);
                     yield return CaptureRun(save, suffix);
+                    yield return CaptureVictory(save, suffix);
 
                     summary.AppendLine($"## {suffix}: {smallTexts.Count} texts below {MinReadablePx:0} px");
                     foreach (string line in smallTexts.Values) summary.AppendLine("  " + line);
@@ -346,6 +347,63 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(game.IsGameOverPresented, Is.True, "Game Over panel");
             yield return WaitRealtime(3.5f);
             yield return Capture($"run_gameover_{suffix}.png");
+        }
+
+        /// <summary>
+        /// 22.1e: the map's boss killed at 15:00 — the victory beat (the arena empties, slow motion) and the victory screen.
+        /// </summary>
+        private static IEnumerator CaptureVictory(SaveManager save, string suffix)
+        {
+            PrepareSave(save, BalanceBotMetaTier.Full, menuFtuePending: false);
+            UnityEngine.Random.InitState(Seed);
+            ArenaGenerator.SetNextRunSeedOverride(Seed);
+            if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+            yield return SceneManager.LoadSceneAsync("Gameplay");
+            var game = Object.FindAnyObjectByType<GameManager>();
+            for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+            Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            var stats = scope.Container.Resolve<RunStatistics>();
+            var clock = scope.Container.Resolve<RunClock>();
+            var director = scope.Container.Resolve<MapBossDirector>();
+            var waves = scope.Container.Resolve<WaveManager>();
+            var hero = Object.FindAnyObjectByType<HeroHealth>();
+            hero.SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            foreach (string asset in new[] { "FireballData", "ChainLightningData", "IceAuraData" })
+            {
+                AbilityData data = Load<AbilityData>(Abilities + asset + ".asset");
+                if (heroAbilities.GetActiveAbilityById(data.id) == null) heroAbilities.AddAbility(data);
+            }
+            yield return WaitRealtime(3f);
+
+            clock.JumpTo(director.BossSeconds);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (director.ActiveBoss == null && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(director.ActiveBoss, Is.Not.Null, "the map's boss at its moment");
+            yield return WaitRealtime(6f); // the intro, and a bit of a fight with the horde around
+
+            stats.AddCoin(1800);
+            stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Explosion), 48200);
+            stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.ThermalShock), 22800);
+            EnemyBase boss = director.ActiveBoss;
+            boss.TakeDamage(boss.CurrentHp + 100000, isCrit: false);
+            Assert.That(boss.IsDead, Is.True, "the boss dies from the hit");
+            deadline = Time.realtimeSinceStartup + 2f;
+            while (!game.IsVictory && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(game.IsVictory, Is.True, "killing the map's boss wins the run");
+            Assert.That(waves.EnemiesAlive, Is.Zero, "the arena empties at the victory");
+            Assert.That(stats.VictoryBonusCoins, Is.GreaterThan(0), "the victory reward");
+            yield return WaitRealtime(0.9f);
+            yield return Capture($"run_victory_beat_{suffix}.png");
+
+            deadline = Time.realtimeSinceStartup + 10f;
+            while (!game.IsGameOverPresented && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(game.IsGameOverPresented, Is.True, "victory screen");
+            yield return WaitRealtime(3.5f);
+            yield return Capture($"run_victory_{suffix}.png");
         }
 
         // ------------------------------------------------------------------ helpers

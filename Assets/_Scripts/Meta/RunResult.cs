@@ -7,6 +7,8 @@ namespace ProjectB.Meta
         public int coinsEarned;
         public float playTime;
         public int bossShardsEarned;
+        /// <summary>22.1e: the run was won (the map's boss killed).</summary>
+        public bool victory;
         
         // Можно добавить больше статистики позже
         public int abilitiesCollected;

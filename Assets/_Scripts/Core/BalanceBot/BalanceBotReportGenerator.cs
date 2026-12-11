@@ -204,7 +204,7 @@ namespace ProjectB.Core.BalanceBot
                 sumKills += r.TotalKills;
                 sumCoins += r.TotalCoins;
                 sumSeconds += r.RunTimeSeconds;
-                if (r.Outcome == RunTelemetryOutcome.TimeLimit) st.TimeLimit++;
+                if (r.Outcome == RunOutcome.TimeLimit) st.TimeLimit++;
                 if (IsStoppedRun(r))
                 {
                     st.Stopped++;
@@ -219,7 +219,7 @@ namespace ProjectB.Core.BalanceBot
                     st.BossKilled++;
                     if (r.BossFightSeconds >= 0f) fights.Add(r.BossFightSeconds);
                 }
-                if (r.Outcome == RunTelemetryOutcome.Victory) st.Victories++;
+                if (r.Outcome == RunOutcome.Victory) st.Victories++;
             }
 
             st.MedianEndSeconds = ends.Count > 0 ? Percentile(ends, 0.50) : -1.0;
@@ -248,10 +248,10 @@ namespace ProjectB.Core.BalanceBot
         /// Its end time is not "how long the hero lasted" (reaction medians leave it out).
         /// </summary>
         public static bool IsStalledRun(CompletedRunSummary run) =>
-            run.Outcome == RunTelemetryOutcome.TimeLimit || run.Outcome == RunTelemetryOutcome.Stopped;
+            run.Outcome == RunOutcome.TimeLimit || run.Outcome == RunOutcome.Stopped;
 
         /// <summary>Cut short for a reason other than the time limit (watchdog, benchmark pass, leaving the scene).</summary>
-        public static bool IsStoppedRun(CompletedRunSummary run) => run.Outcome == RunTelemetryOutcome.Stopped;
+        public static bool IsStoppedRun(CompletedRunSummary run) => run.Outcome == RunOutcome.Stopped;
 
         private static void AppendTopAbilitiesSection(StringBuilder sb, IReadOnlyList<CompletedRunSummary> runs)
         {

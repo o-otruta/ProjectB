@@ -12,8 +12,10 @@ namespace ProjectB.Enemies
     /// with the schedule's own HP and damage multipliers instead of the horde's curve. It leads the run's phase
     /// <see cref="RunPhase.Horde"/> → <see cref="RunPhase.Boss"/> and publishes <see cref="RunPhaseChangedEvent"/>.
     /// In the boss phase the horde keeps <see cref="RunScheduleConfig.bossFodderShare"/> of the alive target (fodder only)
-    /// and no mini-boss, event or mutator starts. When the boss is gone the phase returns to the horde and the run goes
-    /// on (victory comes in 22.1e).
+    /// and no mini-boss, event or mutator starts. When the boss dies from damage the run is won (22.1e): the phase becomes
+    /// <see cref="RunPhase.Victory"/> and <see cref="RunVictoryEvent"/> goes out once (<c>RunVictoryService</c> ends the
+    /// run). A victory waits for Playing (a LevelUp or a pause in the same frame) and loses to the hero's death. A boss
+    /// gone without dying (DEV clock jump, scene unload) is no victory: the phase returns to the horde.
     /// A clock jump past the boss moment brings the boss (DEV menu); a jump back before it lets it come again.
     /// The boss waits while the hero is dead, outside Playing and while the wave flow is frozen (DEV, staged scenes).
     /// The attract fight registers this director too (SpawnDirector asks for it) and never gets a boss. Zero-GC per tick.
@@ -28,6 +30,9 @@ namespace ProjectB.Enemies
 
         private RunPhase phase = RunPhase.Horde;
         private EnemyBase activeBoss;
+        private bool bossKilled;
+        private float bossSpawnSeconds;
+        private readonly Action<EnemyBase> handleBossDied;
         private int seenJumpCount;
         private float lastSeconds;
 
@@ -45,10 +50,15 @@ namespace ProjectB.Enemies
             this.eventBus = eventBus;
             this.gameManager = gameManager;
             seenJumpCount = this.clock.JumpCount;
+            handleBossDied = HandleBossDied;
         }
 
         public RunPhase Phase => phase;
         public bool IsBossPhase => phase == RunPhase.Boss;
+        /// <summary>The map's boss was killed: the run is won (22.1e).</summary>
+        public bool IsVictory => phase == RunPhase.Victory;
+        /// <summary>No mini-boss, event or mutator starts: in the boss fight and after the victory.</summary>
+        public bool HoldsRunMoments => phase != RunPhase.Horde;
         public RunScheduleConfig Schedule => provider.Schedule;
 
         /// <summary>Run second the map's boss is due at (-1 without a boss in the schedule).</summary>
@@ -60,22 +70,40 @@ namespace ProjectB.Enemies
         /// <summary>The boss on the arena in the boss phase, or null.</summary>
         public EnemyBase ActiveBoss => activeBoss;
 
-        /// <summary>Share of the alive target the horde keeps now: the schedule's fodder share in the boss phase, else 1.</summary>
-        public float HordeTargetShare => phase == RunPhase.Boss ? Math.Max(0f, Math.Min(1f, Schedule.bossFodderShare)) : 1f;
+        /// <summary>Share of the alive target the horde keeps now: the schedule's fodder share in the boss phase, none after the victory, else 1.</summary>
+        public float HordeTargetShare => phase == RunPhase.Victory ? 0f
+            : phase == RunPhase.Boss ? Math.Max(0f, Math.Min(1f, Schedule.bossFodderShare)) : 1f;
 
         public void Tick()
         {
             Advance();
         }
 
-        /// <summary>One step: ends the boss phase when the boss is gone, or brings the boss when it is due. Zero-GC.</summary>
+        /// <summary>
+        /// One step: wins the run when the boss was killed, ends the boss phase when the boss is gone, or brings the
+        /// boss when it is due. Nothing after the victory. Zero-GC.
+        /// </summary>
         public void Advance()
         {
+            if (phase == RunPhase.Victory) return;
             if (phase == RunPhase.Boss)
             {
+                if (bossKilled)
+                {
+                    if (IsRunLost())
+                    {
+                        ReleaseBoss();
+                        SetPhase(RunPhase.Horde);
+                    }
+                    else if (gameManager == null || gameManager.CurrentState == GameState.Playing)
+                    {
+                        Win();
+                    }
+                    return;
+                }
                 if (activeBoss == null || activeBoss.IsDead || !activeBoss.gameObject.activeInHierarchy)
                 {
-                    activeBoss = null;
+                    ReleaseBoss();
                     SetPhase(RunPhase.Horde);
                 }
                 return;
@@ -99,7 +127,40 @@ namespace ProjectB.Enemies
 
             HasSpawnedBoss = true;
             activeBoss = boss;
+            bossKilled = false;
+            bossSpawnSeconds = now;
+            // Only a death from damage raises OnDied; Despawn (clock jump, scene unload) does not.
+            boss.OnDied += handleBossDied;
             SetPhase(RunPhase.Boss);
+        }
+
+        private void HandleBossDied(EnemyBase boss)
+        {
+            if (!ReferenceEquals(boss, activeBoss)) return;
+            boss.OnDied -= handleBossDied;
+            bossKilled = true;
+        }
+
+        private bool IsRunLost()
+        {
+            if (waveManager != null && waveManager.IsHeroDead) return true;
+            return gameManager != null && gameManager.IsGameOver;
+        }
+
+        private void Win()
+        {
+            BossData boss = Schedule.boss;
+            float now = clock.Seconds;
+            ReleaseBoss();
+            SetPhase(RunPhase.Victory);
+            eventBus?.Publish(new RunVictoryEvent(boss, now, Math.Max(0f, now - bossSpawnSeconds)));
+        }
+
+        private void ReleaseBoss()
+        {
+            if (!ReferenceEquals(activeBoss, null)) activeBoss.OnDied -= handleBossDied;
+            activeBoss = null;
+            bossKilled = false;
         }
 
         private bool CanSpawnNow()

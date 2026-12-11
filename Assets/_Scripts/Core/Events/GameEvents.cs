@@ -248,17 +248,25 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Завершение игры (победа или поражение). Публикуется из GameManager.HandleHeroDeath()
+    /// The run ended: the hero died or (22.1e) the map's boss was killed — <see cref="Outcome"/>. Published once from
+    /// <see cref="GameManager.EndRun"/> at the moment of the end, after the save. <see cref="CoinsEarned"/> includes
+    /// the victory reward.
     /// </summary>
     public struct GameOverEvent
     {
         public int WaveReached;
         public int CoinsEarned;
+        public RunOutcome Outcome;
 
-        public GameOverEvent(int waveReached, int coinsEarned)
+        public GameOverEvent(int waveReached, int coinsEarned) : this(waveReached, coinsEarned, RunOutcome.Death)
+        {
+        }
+
+        public GameOverEvent(int waveReached, int coinsEarned, RunOutcome outcome)
         {
             WaveReached = waveReached;
             CoinsEarned = coinsEarned;
+            Outcome = outcome;
         }
     }
 
@@ -860,11 +868,30 @@ namespace ProjectB.Core.Events
         }
     }
 
-    /// <summary>The phase of a run (22.1d2): the horde, then the map's boss fight.</summary>
+    /// <summary>The phase of a run (22.1d2): the horde, then the map's boss fight, then (22.1e) the victory.</summary>
     public enum RunPhase : byte
     {
         Horde = 0,
-        Boss = 1
+        Boss = 1,
+        Victory = 2
+    }
+
+    /// <summary>
+    /// 22.1e: the map's boss was killed by damage (<see cref="ProjectB.Enemies.MapBossDirector"/>): the run is won.
+    /// <see cref="RunSeconds"/> is the run second of the victory, <see cref="FightSeconds"/> how long the fight lasted.
+    /// </summary>
+    public struct RunVictoryEvent
+    {
+        public BossData Boss;
+        public float RunSeconds;
+        public float FightSeconds;
+
+        public RunVictoryEvent(BossData boss, float runSeconds, float fightSeconds)
+        {
+            Boss = boss;
+            RunSeconds = runSeconds;
+            FightSeconds = fightSeconds;
+        }
     }
 
     /// <summary>

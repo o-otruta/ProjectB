@@ -105,6 +105,10 @@ namespace ProjectB.Data.Enemies
         [Tooltip("The boss's own damage multiplier (not the horde's curve)")]
         public float bossDamageMultiplier = 1f;
 
+        [Min(1f)]
+        [Tooltip("Victory reward (22.1e): the run's coins are multiplied by this once the boss is killed (1.5 = +50 %)")]
+        public float victoryCoinMultiplier = 1.5f;
+
         [Header("Roster")]
         [Tooltip("Enemies of this map with the moment they join the spawn mix. No intro share: a new enemy spawns by its weight.")]
         public RunEnemyEntry[] enemies = Array.Empty<RunEnemyEntry>();

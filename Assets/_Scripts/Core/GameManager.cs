@@ -22,9 +22,12 @@ namespace ProjectB.Core
 
     public class GameManager : MonoBehaviour
     {
-        /// <summary>Moment of death: save, telemetry, run cleanup. The panel listens to <see cref="OnGameOverPresented"/>.</summary>
+        /// <summary>
+        /// End of the run (death, or a victory since 22.1e — see <see cref="Outcome"/>): save, telemetry, run cleanup.
+        /// The panel listens to <see cref="OnGameOverPresented"/>.
+        /// </summary>
         public event System.Action<int, int> OnGameOver;
-        /// <summary>Sprint 20.10e: the Game Over panel may appear (after the hero death beat, or at once without it).</summary>
+        /// <summary>Sprint 20.10e: the Game Over panel may appear (after the death or victory beat, or at once without it).</summary>
         public event System.Action<int, int> OnGameOverPresented;
         public event System.Action OnHeroRevived;
         public event System.Action<int> OnCoinsDoubled;
@@ -55,6 +58,8 @@ namespace ProjectB.Core
         private float recordedPlayTimeThisRun;
         private int lastShownRunCoins;
         private HeroDeathSequence deathSequence;
+        private RunVictoryBeat victoryBeat;
+        private RunOutcome outcome = RunOutcome.Death;
         private System.Action cachedPresentGameOver;
         private int presentedWave;
         private float gameplaySpeed = 1f;
@@ -113,6 +118,10 @@ namespace ProjectB.Core
 
         public GameState CurrentState => currentState;
         public bool IsGameOver => currentState == GameState.GameOver;
+        /// <summary>How the run ended (22.1e); meaningful once <see cref="IsGameOver"/>.</summary>
+        public RunOutcome Outcome => outcome;
+        /// <summary>The run is over and was won: the map's boss was killed.</summary>
+        public bool IsVictory => currentState == GameState.GameOver && outcome == RunOutcome.Victory;
         public bool IsGameOverPresented { get; private set; }
         public bool IsPaused => currentState == GameState.Paused;
         public bool CanPause => currentState == GameState.Playing;
@@ -120,6 +129,7 @@ namespace ProjectB.Core
         public bool HasDoubledCoinsThisRun => hasDoubledCoinsThisRun;
         public bool IsAdsAvailable => adManager == null || adManager.IsAdsAvailable;
         public bool CanRevive => currentState == GameState.GameOver
+            && outcome == RunOutcome.Death
             && !hasRevivedThisRun
             && (adManager == null || adManager.CanShowRewarded());
         public bool CanDoubleCoins => currentState == GameState.GameOver
@@ -137,6 +147,7 @@ namespace ProjectB.Core
 
         internal void BindGameplayTime(HitStopService service) => gameplayTime = service;
         internal void BindDeathSequence(HeroDeathSequence sequence) => deathSequence = sequence;
+        internal void BindVictoryBeat(RunVictoryBeat beat) => victoryBeat = beat;
 
         public void SetGameplaySpeed(float scale)
         {
@@ -259,8 +270,22 @@ namespace ProjectB.Core
 
         private void HandleHeroDeath()
         {
-            if (IsAttractMode || currentState == GameState.GameOver) return;
+            EndRun(RunOutcome.Death);
+        }
 
+        /// <summary>
+        /// Ends the run as <see cref="RunOutcome.Death"/> (the hero died) or <see cref="RunOutcome.Victory"/> (22.1e: the
+        /// map's boss was killed, from <c>RunVictoryService</c>). Same path for both: GameOver state, save with the
+        /// checkpoint cleared, <see cref="OnGameOver"/> and <see cref="GameOverEvent"/> with the outcome, then the
+        /// death or victory beat before the panel. False when the run is already over, in the attract fight, or for
+        /// an outcome the game does not end runs with.
+        /// </summary>
+        public bool EndRun(RunOutcome runOutcome)
+        {
+            if (IsAttractMode || currentState == GameState.GameOver) return false;
+            if (runOutcome != RunOutcome.Death && runOutcome != RunOutcome.Victory) return false;
+
+            outcome = runOutcome;
             currentState = GameState.GameOver;
             ApplyGameStateTime();
             audioManager?.SetMusicDucked(true);
@@ -273,13 +298,17 @@ namespace ProjectB.Core
             RecordRunProgressToSave(wave, coins, notifyAdRunCompleted: true);
 
             OnGameOver?.Invoke(wave, coins);
-            eventBus?.Publish(new GameOverEvent(wave, coins));
+            eventBus?.Publish(new GameOverEvent(wave, coins, outcome));
 
-            // Sprint 20.10e: the panel waits for the hero death beat; everything above runs at the moment of death.
+            // Sprint 20.10e: the panel waits for the death (or victory) beat; everything above runs at the end moment.
             presentedWave = wave;
             IsGameOverPresented = false;
             cachedPresentGameOver ??= PresentGameOver;
-            if (deathSequence == null || !deathSequence.Play(cachedPresentGameOver)) PresentGameOver();
+            bool beatPlays = outcome == RunOutcome.Victory
+                ? victoryBeat != null && victoryBeat.Play(cachedPresentGameOver)
+                : deathSequence != null && deathSequence.Play(cachedPresentGameOver);
+            if (!beatPlays) PresentGameOver();
+            return true;
         }
 
         private void PresentGameOver()
@@ -345,7 +374,8 @@ namespace ProjectB.Core
                         enemiesKilled = deltaKills,
                         coinsEarned = deltaCoins,
                         playTime = deltaTime,
-                        bossShardsEarned = deltaShards
+                        bossShardsEarned = deltaShards,
+                        victory = outcome == RunOutcome.Victory && currentState == GameState.GameOver
                     };
 
                     saveManager.RecordRunResult(result);

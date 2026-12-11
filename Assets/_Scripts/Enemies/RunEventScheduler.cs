@@ -131,7 +131,8 @@ namespace ProjectB.Enemies
             return !scaling.IsFtueWindow(waveManager.IsFtueRun);
         }
 
-        private bool IsBossPhase => bossDirector != null && bossDirector.IsBossPhase;
+        // In the boss fight and after the victory (22.1e).
+        private bool IsBossPhase => bossDirector != null && bossDirector.HoldsRunMoments;
 
         /// <summary>An event of the pool open at <paramref name="now"/>, not the last one when another fits.</summary>
         private WaveEventType PickEvent(RunScheduleConfig schedule, float now)

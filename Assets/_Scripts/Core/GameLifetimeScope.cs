@@ -57,6 +57,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);
             RegisterResourceConfig<LightingConfig>(builder, LightingConfig.ResourcePath);
             RegisterResourceConfig<HeroDeathConfig>(builder, HeroDeathConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<RunVictoryConfig>(builder, RunVictoryConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ElementConfig>(builder, ElementConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ReactionConfig>(builder, ReactionConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<SurfaceVisualConfig>(builder, SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
@@ -123,6 +124,9 @@ namespace ProjectB.Core
                 builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<BossDeathSequence>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<HeroDeathSequence>(Lifetime.Scoped).AsSelf();
+                // 22.1e: the map's boss killed wins the run; the victory beat holds the screen.
+                builder.RegisterEntryPoint<RunVictoryService>(Lifetime.Scoped).AsSelf();
+                builder.RegisterEntryPoint<RunVictoryBeat>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
                 builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
                 builder.RegisterEntryPoint<ReactionDiscovery>().AsSelf();

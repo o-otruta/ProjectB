@@ -259,6 +259,36 @@ namespace ProjectB.LevelUp
             return magnetized;
         }
 
+        /// <summary>
+        /// 22.1e victory: every coin on the arena is credited at once (before the run is saved) and flies to the hero.
+        /// Returns the coins credited.
+        /// </summary>
+        public int AwardAllAndMagnetize(float speed)
+        {
+            if (activeCoins.Count == 0) return 0;
+
+            magnetizeBuffer.Clear();
+            for (int i = 0; i < activeCoins.Count; i++)
+            {
+                if (activeCoins[i] != null) magnetizeBuffer.Add(activeCoins[i]);
+            }
+
+            int credited = 0;
+            for (int i = 0; i < magnetizeBuffer.Count; i++)
+            {
+                CoinPickup coin = magnetizeBuffer[i];
+                if (!coin.gameObject.activeInHierarchy)
+                {
+                    UntrackActive(coin);
+                    continue;
+                }
+                credited += coin.CoinAmount;
+                coin.AwardNowAndMagnetize(speed);
+            }
+            magnetizeBuffer.Clear();
+            return credited;
+        }
+
         /// <summary>Returns all active coin pickups to the pool without awarding coins (used on Attract soft reset).</summary>
         public void ClearAllActive()
         {

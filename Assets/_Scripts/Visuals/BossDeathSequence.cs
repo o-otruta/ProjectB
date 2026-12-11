@@ -125,7 +125,8 @@ namespace ProjectB.Visuals
 
         internal void LateTick(float deltaTime)
         {
-            if (count == 0 || game.CurrentState != GameState.Playing) return;
+            // The collapse waits under a pause or LevelUp; it goes on after a victory (22.1e), in GameOver.
+            if (count == 0 || game.CurrentState == GameState.Paused || game.CurrentState == GameState.LevelUp) return;
             elapsed += deltaTime;
             float progress = Mathf.Clamp01(elapsed / config.deathCollapseDuration);
             float movement = progress * progress;

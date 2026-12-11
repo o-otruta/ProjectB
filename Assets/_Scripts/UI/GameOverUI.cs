@@ -114,6 +114,8 @@ namespace ProjectB.UI
         private ReactionDiscovery reactionDiscovery;
         private TextMeshProUGUI reactionSummary;
         private GameOverDebrief debrief;
+        private VictoryPresenter victory;
+        private bool isVictoryScreen;
         private Action<InputMode> cachedInputModeHandler;
         private int bestWaveBeforeRun = -1;
         private bool isFirstRunGameOver;
@@ -132,6 +134,9 @@ namespace ProjectB.UI
         public string ReactionSummaryText =>
             reactionSummary != null && reactionSummary.gameObject.activeSelf ? reactionSummary.text : string.Empty;
         public bool IsFirstRunGameOver => isFirstRunGameOver;
+        /// <summary>22.1e: the screen shows a won run (the map's boss killed).</summary>
+        public bool IsVictoryScreen => isVictoryScreen;
+        public VictoryPresenter Victory => victory;
         /// <summary>First run's Game Over: the screen is dimmed except the pulsing Menu button until a click elsewhere.</summary>
         public bool IsFirstRunStepActive => firstRunDim != null && firstRunDim.IsVisible;
         public FtueFocusDim FirstRunDim => firstRunDim;
@@ -267,7 +272,14 @@ namespace ProjectB.UI
 
         public void Show(int currentWave, int coinsEarned)
         {
+            Show(currentWave, coinsEarned, gameManager != null ? gameManager.Outcome : RunOutcome.Death);
+        }
+
+        /// <summary>The end-of-run screen; after a victory (22.1e) it is the victory screen (<see cref="VictoryPresenter"/>).</summary>
+        public void Show(int currentWave, int coinsEarned, RunOutcome outcome)
+        {
             StopCounters(snapToTarget: false);
+            isVictoryScreen = outcome == RunOutcome.Victory;
 
             if (panel != null)
             {
@@ -277,8 +289,7 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             if (titleText != null)
             {
-                titleText.text = Loc.Get("ui.gameover.defeated", "DEFEATED");
-                titleText.color = theme.danger;
+                VictoryPresenter.ApplyTitle(titleText, theme, isVictoryScreen);
                 UiTween.Scale(titleText.transform, Vector3.one * 1.6f, Vector3.one, theme.durationSlow, 0f, UiEase.OutBack);
             }
             if (panelGroup != null) UiTween.Fade(panelGroup, 0f, 1f, theme.durationSlow);
@@ -387,10 +398,18 @@ namespace ProjectB.UI
             if (debriefBefore != null && deathTipCatalog != null)
             {
                 debrief ??= new GameOverDebrief(debriefBefore);
-                debrief.SetDeath(deathTipCatalog, heroHealth?.LastDamageSourceId, isFirstRunGameOver,
-                    waveManager, currentWave, bestWaveBeforeRun);
+                if (isVictoryScreen)
+                {
+                    debrief.ClearDeath();
+                }
+                else
+                {
+                    debrief.SetDeath(deathTipCatalog, heroHealth?.LastDamageSourceId, isFirstRunGameOver,
+                        waveManager, currentWave, bestWaveBeforeRun);
+                }
                 RefreshUpgradeGoal();
             }
+            RefreshVictory();
             RefreshAdButtons();
             ApplyFirstRunNavigation();
             FocusPrimaryAction();
@@ -994,6 +1013,19 @@ namespace ProjectB.UI
             return row;
         }
 
+        /// <summary>22.1e: the victory block (boss, fight time, reward) right before the debrief, shown only after a victory.</summary>
+        private void RefreshVictory()
+        {
+            if (!isVictoryScreen)
+            {
+                victory?.Hide();
+                return;
+            }
+            RectTransform anchor = debrief != null ? debrief.Block : debriefBefore;
+            if (victory == null && anchor != null) victory = new VictoryPresenter(anchor);
+            victory?.Show(runStatistics);
+        }
+
         private void RefreshAdButtons()
         {
             bool adsSupported = !isFirstRunGameOver && (gameManager == null || gameManager.IsAdsAvailable);
@@ -1003,7 +1035,8 @@ namespace ProjectB.UI
 
             if (reviveButton != null)
             {
-                reviveButton.gameObject.SetActive(adsSupported);
+                // A won run has nothing to revive from (22.1e).
+                reviveButton.gameObject.SetActive(adsSupported && !isVictoryScreen);
                 if (adsSupported)
                 {
                     reviveButton.interactable = canRevive;

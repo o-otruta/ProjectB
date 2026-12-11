@@ -81,8 +81,8 @@ namespace ProjectB.Enemies
         {
             if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget) return false;
             if (waveManager.IsAttractMode || waveManager.IsWaveFrozen) return false;
-            // No mini-boss starts in the boss fight.
-            if (bossDirector != null && bossDirector.IsBossPhase) return false;
+            // No mini-boss starts in the boss fight or after the victory.
+            if (bossDirector != null && bossDirector.HoldsRunMoments) return false;
             if (!waveManager.CanSpawnMoreEnemies) return false;
             EnemyScaling scaling = injectedScaling ?? waveManager.Scaling;
             return !scaling.IsFtueWindow(waveManager.IsFtueRun);

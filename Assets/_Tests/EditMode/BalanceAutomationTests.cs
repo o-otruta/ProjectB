@@ -493,7 +493,7 @@ namespace ProjectB.Tests.EditMode
                 HeroId = "knight",
                 Strategy = strategy,
                 MetaProfile = "Fresh",
-                Outcome = RunTelemetryOutcome.Death,
+                Outcome = RunOutcome.Death,
                 DeathCause = "SlimeData",
                 RunTimeSeconds = seconds,
                 ReactionsTotal = Mathf.RoundToInt(seconds / 3f),
@@ -519,7 +519,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void BotReport_GroupStats_EndTimeBossAndVictoryShares_TimeLimitCountsAtTheLimit_StoppedLeftOut()
         {
-            CompletedRunSummary Run(RunTelemetryOutcome outcome, float seconds, float bossAt, float fight, int coins) => new CompletedRunSummary
+            CompletedRunSummary Run(RunOutcome outcome, float seconds, float bossAt, float fight, int coins) => new CompletedRunSummary
             {
                 HeroId = "knight",
                 Strategy = "Elemental",
@@ -538,10 +538,10 @@ namespace ProjectB.Tests.EditMode
 
             var runs = new[]
             {
-                Run(RunTelemetryOutcome.Death, 300f, -1f, -1f, 100),
-                Run(RunTelemetryOutcome.TimeLimit, 1200f, 450f, 70f, 1000),
-                Run(RunTelemetryOutcome.Victory, 900f, 850f, 50f, 800),
-                Run(RunTelemetryOutcome.Stopped, 60f, -1f, -1f, 20)
+                Run(RunOutcome.Death, 300f, -1f, -1f, 100),
+                Run(RunOutcome.TimeLimit, 1200f, 450f, 70f, 1000),
+                Run(RunOutcome.Victory, 900f, 850f, 50f, 800),
+                Run(RunOutcome.Stopped, 60f, -1f, -1f, 20)
             };
             BalanceBotReportGenerator.GroupStats st = BalanceBotReportGenerator.ComputeGroupStats(runs);
             Assert.AreEqual(4, st.Runs);
@@ -562,13 +562,13 @@ namespace ProjectB.Tests.EditMode
             StringAssert.Contains("| 67% (2/3) | 67% (2/3) | 33% (1/3) | 60 (n=2) |", md);
             StringAssert.Contains("## 4. LevelUp Intervals by Run Time", md);
 
-            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.TimeLimit }));
-            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.Stopped }));
-            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.Death }));
-            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunTelemetryOutcome.Victory }));
-            Assert.AreEqual(RunTelemetryOutcome.TimeLimit, RunTelemetrySession.OutcomeForStopReason(RunTelemetrySession.TIME_LIMIT_REASON));
-            Assert.AreEqual(RunTelemetryOutcome.Stopped, RunTelemetrySession.OutcomeForStopReason("WatchdogTimeout"));
-            Assert.AreEqual("victory", RunTelemetrySession.OutcomeId(RunTelemetryOutcome.Victory));
+            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunOutcome.TimeLimit }));
+            Assert.IsTrue(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunOutcome.Stopped }));
+            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunOutcome.Death }));
+            Assert.IsFalse(BalanceBotReportGenerator.IsStalledRun(new CompletedRunSummary { Outcome = RunOutcome.Victory }));
+            Assert.AreEqual(RunOutcome.TimeLimit, RunTelemetrySession.OutcomeForStopReason(RunTelemetrySession.TIME_LIMIT_REASON));
+            Assert.AreEqual(RunOutcome.Stopped, RunTelemetrySession.OutcomeForStopReason("WatchdogTimeout"));
+            Assert.AreEqual("victory", RunTelemetrySession.OutcomeId(RunOutcome.Victory));
         }
 
         [Test]
@@ -660,7 +660,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(string.Empty, run[Array.IndexOf(runHeader, "avg_levelup_interval_9m_plus_s")]);
 
                 CompletedRunSummary summary = RunTelemetrySession.CompletedRuns[0];
-                Assert.AreEqual(RunTelemetryOutcome.TimeLimit, summary.Outcome);
+                Assert.AreEqual(RunOutcome.TimeLimit, summary.Outcome);
                 Assert.AreEqual(250f, summary.RunTimeSeconds, 0.001f);
                 Assert.IsTrue(summary.BossReached && summary.BossDefeated);
                 Assert.AreEqual(60f, summary.BossFightSeconds, 0.001f);
@@ -680,7 +680,7 @@ namespace ProjectB.Tests.EditMode
                 bus2.Publish(new GameOverEvent(25, 0));
                 dying.Dispose();
                 CompletedRunSummary died = RunTelemetrySession.CompletedRuns[1];
-                Assert.AreEqual(RunTelemetryOutcome.Death, died.Outcome);
+                Assert.AreEqual(RunOutcome.Death, died.Outcome);
                 Assert.IsTrue(died.BossReached);
                 Assert.IsFalse(died.BossDefeated);
                 Assert.AreEqual(30f, died.BossFightSeconds, 0.001f);

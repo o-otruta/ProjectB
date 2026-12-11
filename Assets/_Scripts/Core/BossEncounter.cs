@@ -145,7 +145,16 @@ namespace ProjectB.Core
 
         private void OnGameOver(GameOverEvent evt)
         {
-            CancelDeath();
+            if (evt.Outcome == RunOutcome.Victory)
+            {
+                // 22.1e: the map's boss keeps crumbling under the victory beat, which owns time from here.
+                deathSlowMotionRemaining = 0f;
+                UpdateSlowMotion();
+            }
+            else
+            {
+                CancelDeath();
+            }
             StopIntro();
             SetTrackedBoss(null);
         }

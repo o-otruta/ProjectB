@@ -95,9 +95,16 @@ namespace ProjectB.LevelUp
             enabled = true;
         }
         
+        /// <summary>22.1e victory: the crystal flies to the hero for the look; the run is over, so it gives no XP.</summary>
+        public void MagnetizeWithoutReward(float speed)
+        {
+            xpAmount = 0;
+            Magnetize(speed);
+        }
+
         private void Collect()
         {
-            if (heroExperience != null)
+            if (heroExperience != null && xpAmount > 0)
             {
                 heroExperience.AddExperience(xpAmount);
             }

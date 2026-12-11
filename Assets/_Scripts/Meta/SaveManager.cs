@@ -325,6 +325,7 @@ namespace ProjectB.Meta
         public void RecordRunResult(RunResult result)
         {
             Data.totalRuns++;
+            if (result.victory) Data.victories++;
             if (result.coinsEarned > 0)
             {
                 Data.coins += result.coinsEarned;

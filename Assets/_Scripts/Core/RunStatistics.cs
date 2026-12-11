@@ -169,6 +169,35 @@ namespace ProjectB.Core
         }
         public long TotalDamageDealt => DamageTracker.TotalDamage;
 
+        // 22.1e: the run was won (the map's boss killed).
+        public bool IsVictory { get; private set; }
+        public ProjectB.Data.Enemies.BossData DefeatedBoss { get; private set; }
+        public float BossFightSeconds { get; private set; }
+        /// <summary>Coins the victory added on top of the run's coins (already in <see cref="CoinsEarned"/>).</summary>
+        public int VictoryBonusCoins { get; private set; }
+
+        /// <summary>The victory reward for <paramref name="coins"/> at <paramref name="multiplier"/>: the extra part, rounded.</summary>
+        public static int VictoryBonusFor(int coins, float multiplier)
+        {
+            if (coins <= 0 || multiplier <= 1f) return 0;
+            return Mathf.Max(0, Mathf.RoundToInt(coins * (multiplier - 1f)));
+        }
+
+        /// <summary>
+        /// Records the victory and pays its reward into <see cref="CoinsEarned"/>: once per run, later calls change nothing.
+        /// Called before the run's save so the reward is saved with the run.
+        /// </summary>
+        public bool RecordVictory(ProjectB.Data.Enemies.BossData boss, float fightSeconds, float coinMultiplier)
+        {
+            if (IsVictory) return false;
+            IsVictory = true;
+            DefeatedBoss = boss;
+            BossFightSeconds = Mathf.Max(0f, fightSeconds);
+            VictoryBonusCoins = VictoryBonusFor(CoinsEarned, coinMultiplier);
+            CoinsEarned += VictoryBonusCoins;
+            return true;
+        }
+
         [VContainer.Inject]
         public RunStatistics(RunClock clock)
         {
@@ -221,6 +250,10 @@ namespace ProjectB.Core
             BestCombo = 0;
             BossShardsEarned = 0;
             ShrinesCleared = 0;
+            IsVictory = false;
+            DefeatedBoss = null;
+            BossFightSeconds = 0f;
+            VictoryBonusCoins = 0;
             TotalReactions = 0;
             System.Array.Clear(reactionCounts, 0, reactionCounts.Length);
             DamageTracker.Reset();

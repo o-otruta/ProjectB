@@ -265,6 +265,33 @@ namespace ProjectB.LevelUp
             return magnetized;
         }
 
+        /// <summary>22.1e victory: every crystal on the arena flies to the hero without giving XP (the run is over).</summary>
+        public int MagnetizeAllWithoutReward(float speed)
+        {
+            if (activeCrystals.Count == 0) return 0;
+
+            magnetizeBuffer.Clear();
+            for (int i = 0; i < activeCrystals.Count; i++)
+            {
+                if (activeCrystals[i] != null) magnetizeBuffer.Add(activeCrystals[i]);
+            }
+
+            int pulled = 0;
+            for (int i = 0; i < magnetizeBuffer.Count; i++)
+            {
+                XpCrystal crystal = magnetizeBuffer[i];
+                if (!crystal.gameObject.activeInHierarchy)
+                {
+                    UntrackActive(crystal);
+                    continue;
+                }
+                crystal.MagnetizeWithoutReward(speed);
+                pulled++;
+            }
+            magnetizeBuffer.Clear();
+            return pulled;
+        }
+
         /// <summary>Returns all active XP crystals to the pool without awarding XP (used on Attract soft reset).</summary>
         public void ClearAllActive()
         {

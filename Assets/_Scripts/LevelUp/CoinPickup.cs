@@ -96,9 +96,19 @@ namespace ProjectB.LevelUp
             enabled = true;
         }
         
+        /// <summary>
+        /// 22.1e victory: credits the coins now (they go into the run's save) and only flies to the hero for the look.
+        /// </summary>
+        public void AwardNowAndMagnetize(float speed)
+        {
+            if (heroEconomy != null && coinAmount > 0) heroEconomy.AddCoin(coinAmount);
+            coinAmount = 0;
+            Magnetize(speed);
+        }
+
         private void Collect()
         {
-            if (heroEconomy != null)
+            if (heroEconomy != null && coinAmount > 0)
             {
                 heroEconomy.AddCoin(coinAmount);
             }

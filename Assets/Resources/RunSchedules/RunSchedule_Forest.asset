@@ -17,6 +17,7 @@ MonoBehaviour:
   bossFodderShare: 0.5
   bossHpMultiplier: 3.63
   bossDamageMultiplier: 2.45
+  victoryCoinMultiplier: 1.5
   enemies:
   - enemy: {fileID: 11400000, guid: edbd56fa5d7cbde47a45b21408a41300, type: 2}
     debutSeconds: 0

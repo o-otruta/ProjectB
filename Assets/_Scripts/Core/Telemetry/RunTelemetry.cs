@@ -338,8 +338,8 @@ namespace ProjectB.Core.Telemetry
         }
 
         /// <summary>
-        /// Ends a run that the game did not end: the bot's time limit ("TimeLimitReached" → <see cref="RunTelemetryOutcome.TimeLimit"/>),
-        /// its watchdog, a benchmark pass or leaving the scene (<see cref="RunTelemetryOutcome.Stopped"/>).
+        /// Ends a run that the game did not end: the bot's time limit ("TimeLimitReached" → <see cref="RunOutcome.TimeLimit"/>),
+        /// its watchdog, a benchmark pass or leaving the scene (<see cref="RunOutcome.Stopped"/>).
         /// <paramref name="stopReason"/> goes to the death_cause column.
         /// </summary>
         public void FinalizeRun(string stopReason)
@@ -349,9 +349,9 @@ namespace ProjectB.Core.Telemetry
 
         /// <summary>
         /// Ends the run with <paramref name="outcome"/>. A death resolves its cause from the hero's last hit when
-        /// <paramref name="cause"/> is empty. 22.1e: a victory passes <see cref="RunTelemetryOutcome.Victory"/>.
+        /// <paramref name="cause"/> is empty; a victory (22.1e) writes "Victory" as its end cause.
         /// </summary>
-        public void FinalizeRun(RunTelemetryOutcome outcome, string cause = null)
+        public void FinalizeRun(RunOutcome outcome, string cause = null)
         {
             if (isRunFinalized || !RunTelemetrySession.IsEnabled || IsStrayBatchRun) return;
             isRunFinalized = true;
@@ -365,7 +365,7 @@ namespace ProjectB.Core.Telemetry
             // The interrupted segment: the last minute or the boss fight the run ended in.
             WriteSegmentRow();
 
-            string endCause = outcome == RunTelemetryOutcome.Death ? ResolveDeathCause(cause)
+            string endCause = outcome == RunOutcome.Death ? ResolveDeathCause(cause)
                 : !string.IsNullOrEmpty(cause) ? cause
                 : outcome.ToString();
             WriteRunRow(outcome, endCause);
@@ -575,7 +575,8 @@ namespace ProjectB.Core.Telemetry
         private void HandleGameOver(GameOverEvent evt)
         {
             if (!RunTelemetrySession.IsEnabled) return;
-            FinalizeRun(RunTelemetryOutcome.Death);
+            // 22.1e: the game ends a run as a death or a victory (the map's boss killed).
+            FinalizeRun(evt.Outcome);
         }
 
         private void EndSegmentAndBegin(float now, bool boss, string bossId)
@@ -725,7 +726,7 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.EnsureHeaderAndAppendLine(path, MINUTES_HEADER, lineSb.ToString());
         }
 
-        private void WriteRunRow(RunTelemetryOutcome outcome, string deathCause)
+        private void WriteRunRow(RunOutcome outcome, string deathCause)
         {
             string path = RunTelemetrySession.RunsCsvPath;
             if (string.IsNullOrEmpty(path)) return;

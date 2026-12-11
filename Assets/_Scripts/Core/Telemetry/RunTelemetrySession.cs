@@ -7,19 +7,6 @@ using UnityEngine;
 
 namespace ProjectB.Core.Telemetry
 {
-    /// <summary>
-    /// How a run ended, as telemetry sees it (plan 22.1b). <see cref="Death"/> and <see cref="Victory"/> are the game's
-    /// own ends (22.1e starts setting Victory when the map's boss dies); <see cref="TimeLimit"/> is the bot's run limit;
-    /// <see cref="Stopped"/> is everything else that cut a run short (watchdog, benchmark pass, leaving the scene).
-    /// </summary>
-    public enum RunTelemetryOutcome
-    {
-        Death = 0,
-        Victory = 1,
-        TimeLimit = 2,
-        Stopped = 3
-    }
-
     public struct CompletedRunSummary
     {
         public string RunId;
@@ -27,7 +14,7 @@ namespace ProjectB.Core.Telemetry
         public string Strategy;
         public string MetaProfile;
         public int Seed;
-        public RunTelemetryOutcome Outcome;
+        public RunOutcome Outcome;
         public string DeathCause;
         /// <summary>Run clock seconds at the end of the run (<see cref="ProjectB.Core.RunClock"/>).</summary>
         public float RunTimeSeconds;
@@ -100,21 +87,21 @@ namespace ProjectB.Core.Telemetry
         public static string RunsCsvPath => string.IsNullOrEmpty(SessionDirectory) ? null : Path.Combine(SessionDirectory, "runs.csv");
         public static string CardsCsvPath => string.IsNullOrEmpty(SessionDirectory) ? null : Path.Combine(SessionDirectory, "cards.csv");
 
-        /// <summary>The bot's run limit ends a run as <see cref="RunTelemetryOutcome.TimeLimit"/>.</summary>
+        /// <summary>The bot's run limit ends a run as <see cref="RunOutcome.TimeLimit"/>.</summary>
         public const string TIME_LIMIT_REASON = "TimeLimitReached";
 
         /// <summary>Outcome of a run the game did not end: the bot's time limit, or a stop for any other reason.</summary>
-        public static RunTelemetryOutcome OutcomeForStopReason(string stopReason) =>
+        public static RunOutcome OutcomeForStopReason(string stopReason) =>
             string.Equals(stopReason, TIME_LIMIT_REASON, StringComparison.Ordinal)
-                ? RunTelemetryOutcome.TimeLimit
-                : RunTelemetryOutcome.Stopped;
+                ? RunOutcome.TimeLimit
+                : RunOutcome.Stopped;
 
         /// <summary>The outcome column of runs.csv.</summary>
-        public static string OutcomeId(RunTelemetryOutcome outcome) => outcome switch
+        public static string OutcomeId(RunOutcome outcome) => outcome switch
         {
-            RunTelemetryOutcome.Death => "death",
-            RunTelemetryOutcome.Victory => "victory",
-            RunTelemetryOutcome.TimeLimit => "time_limit",
+            RunOutcome.Death => "death",
+            RunOutcome.Victory => "victory",
+            RunOutcome.TimeLimit => "time_limit",
             _ => "stopped"
         };
 

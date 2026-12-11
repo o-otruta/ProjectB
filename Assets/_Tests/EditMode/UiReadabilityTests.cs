@@ -160,6 +160,34 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void VictoryBlock_BossFightAndRewardLines_UseTheFloor()
+        {
+            var canvas = Track(new GameObject("VictoryCanvas", typeof(RectTransform), typeof(Canvas)));
+            var panel = new GameObject("Panel", typeof(RectTransform), typeof(UnityEngine.UI.VerticalLayoutGroup));
+            panel.transform.SetParent(canvas.transform, false);
+            var before = new GameObject("Breakdown", typeof(RectTransform));
+            before.transform.SetParent(panel.transform, false);
+
+            var victory = (VictoryPresenter)Activator.CreateInstance(typeof(VictoryPresenter),
+                BindingFlags.Instance | BindingFlags.NonPublic, null, new object[] { (RectTransform)before.transform }, null);
+            var statistics = new RunStatistics();
+            statistics.AddCoin(240);
+            statistics.RecordVictory(RunScheduleProvider.LoadDefault().boss, 95f, 1.5f);
+            victory.Show(statistics);
+
+            Assert.AreEqual(0, victory.Block.GetSiblingIndex(), "the block goes right before its anchor");
+            TMP_Text[] texts = victory.Block.GetComponentsInChildren<TMP_Text>(true);
+            Assert.AreEqual(3, texts.Length, "boss, fight time and reward");
+            foreach (TMP_Text text in texts)
+            {
+                AssertReadable(text, "Victory");
+                Assert.IsTrue(text.gameObject.activeSelf, text.name + " is shown");
+                var element = text.GetComponent<UnityEngine.UI.LayoutElement>();
+                Assert.GreaterOrEqual(element.minHeight, text.fontSize * 1.2f - 0.01f, text.name + " box holds a full line");
+            }
+        }
+
+        [Test]
         public void AchievementPopup_CompactLandscapeStrip_KeepsTitleAndSubtitleOnTheFloor()
         {
             var go = Track(new GameObject("AchievementPopup", typeof(RectTransform), typeof(AchievementPopupUI)));

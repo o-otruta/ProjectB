@@ -36,6 +36,8 @@ namespace ProjectB.Meta
         public int totalKills;
         public int totalRuns;
         public int bestWave;
+        // 22.1e: runs won by killing the map's boss
+        public int victories;
         public float totalPlayTime; // секунды
         // Sprint 15.1: чекпоинт активного забега, чтобы при холодном старте после выгрузки ОС не задвоить totalRuns
         public bool runInProgress;

@@ -20,14 +20,19 @@ namespace ProjectB.UI
         private readonly TMP_Text nearMiss;
         private readonly TMP_Text goal;
         private readonly Image progress;
+        private readonly RectTransform block;
+
+        /// <summary>The debrief's own layout block (22.1e: the victory block goes right before it).</summary>
+        internal RectTransform Block => block;
 
         public GameOverDebrief(RectTransform before)
         {
             UiTheme theme = UiTheme.Current;
-            var block = new GameObject("Debrief", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            block.transform.SetParent(before.parent, false);
-            block.transform.SetSiblingIndex(before.GetSiblingIndex());
-            var layout = block.GetComponent<VerticalLayoutGroup>();
+            var blockObject = new GameObject("Debrief", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            block = (RectTransform)blockObject.transform;
+            block.SetParent(before.parent, false);
+            block.SetSiblingIndex(before.GetSiblingIndex());
+            var layout = blockObject.GetComponent<VerticalLayoutGroup>();
             layout.spacing = 4f;
             layout.childAlignment = TextAnchor.UpperCenter;
             layout.childControlWidth = true;
@@ -37,13 +42,13 @@ namespace ProjectB.UI
             layout.childForceExpandHeight = false;
             layout.padding = new RectOffset(0, 0, 0, ProgressBottomGap);
 
-            cause = AddText(block.transform, "Cause", theme.bodyBoldFont, theme.textPrimary, 36f);
-            tip = AddText(block.transform, "Tip", theme.bodyFont, theme.textSecondary, 33f);
-            nearMiss = AddText(block.transform, "NearMiss", theme.bodyFont, theme.textPrimary, 33f);
-            goal = AddText(block.transform, "UpgradeGoal", theme.bodyFont, theme.gold, 33f);
+            cause = AddText(block, "Cause", theme.bodyBoldFont, theme.textPrimary, 36f);
+            tip = AddText(block, "Tip", theme.bodyFont, theme.textSecondary, 33f);
+            nearMiss = AddText(block, "NearMiss", theme.bodyFont, theme.textPrimary, 33f);
+            goal = AddText(block, "UpgradeGoal", theme.bodyFont, theme.gold, 33f);
 
             var trackObject = new GameObject("UpgradeProgress", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            trackObject.transform.SetParent(block.transform, false);
+            trackObject.transform.SetParent(block, false);
             var trackLayout = trackObject.GetComponent<LayoutElement>();
             trackLayout.minHeight = ProgressHeight;
             trackLayout.preferredWidth = ProgressWidth;
@@ -83,6 +88,14 @@ namespace ProjectB.UI
                 }
             }
             SetText(nearMiss, firstRun ? null : GameOverUI.GetNearMissText(Loc.Name(boss), remaining, wave, record));
+        }
+
+        /// <summary>22.1e victory: no cause of death, tip or near miss; the upgrade goal stays.</summary>
+        public void ClearDeath()
+        {
+            SetText(cause, null);
+            SetText(tip, null);
+            SetText(nearMiss, null);
         }
 
         /// <summary>Goal line: the cheapest open round star of the Constellation (Sprint 21.6).</summary>
