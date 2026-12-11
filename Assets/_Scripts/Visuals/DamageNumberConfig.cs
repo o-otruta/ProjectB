@@ -159,9 +159,9 @@ namespace ProjectB.Visuals
 
         [Header("Element colours and crits (21.11)")]
         [Tooltip("Neutral: white numbers. Element: the hit's element colour from ElementConfig; physical stays white.")]
-        public DamageNumberColorStyle colorStyle = DamageNumberColorStyle.Neutral;
+        public DamageNumberColorStyle colorStyle = DamageNumberColorStyle.Element;
         [Tooltip("How a crit stands out. Orange was the crit colour before 21.11 and merges with fire.")]
-        public DamageNumberCritStyle critStyle = DamageNumberCritStyle.Orange;
+        public DamageNumberCritStyle critStyle = DamageNumberCritStyle.Size;
         [Tooltip("Share of the way from the ElementConfig colour's saturation to full: the pale ones (frost, lightning) read as white in small digits.")]
         [Range(0f, 1f)] public float elementSaturation = 0.4f;
         [Tooltip("Lowest brightness (HSV value) of an element number, so dark ones (water, tar) read on the night floor.")]

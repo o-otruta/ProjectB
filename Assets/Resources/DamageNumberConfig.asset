@@ -66,3 +66,9 @@ MonoBehaviour:
   blockedColor: {r: 0.68, g: 0.78, b: 0.88, a: 1}
   heroColor: {r: 1, g: 0.28, b: 0.28, a: 1}
   killColor: {r: 1, g: 0.93, b: 0.7, a: 1}
+  colorStyle: 1
+  critStyle: 1
+  elementSaturation: 0.4
+  elementMinBrightness: 0.9
+  critSizeStyleScale: 1.25
+  critOutlineColor: {r: 1, g: 0.9, b: 0.55, a: 1}
