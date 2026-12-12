@@ -179,6 +179,8 @@ namespace ProjectB.Enemies
                 plannedChargeDistance = Mathf.Max(0.35f, hit.distance - 0.3f);
             }
 
+            // The charge pose takes the model over: a bite lunge still running would hand the walk frames back.
+            StopAttackMotion();
             if (meshAnimator != null)
             {
                 meshAnimator.Pause();

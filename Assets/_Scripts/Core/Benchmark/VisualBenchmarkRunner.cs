@@ -711,6 +711,11 @@ namespace ProjectB.Core.Benchmark
                 yield return RunFrozenScene(pass);
                 yield break;
             }
+            if (scene == VisualBenchmarkScene.EnemyAttacks)
+            {
+                yield return RunEnemyAttacksScene(pass);
+                yield break;
+            }
 
             switch (scene)
             {

@@ -31,6 +31,7 @@ namespace ProjectB.EditorScripts
         public bool sceneHitFlash;
         public bool sceneNumberColours;
         public bool sceneFrozen;
+        public bool sceneEnemyAttacks;
         public bool landscape = true;
         public bool portrait = true;
         public string landscapeFovs = "50, 44, 40";
@@ -96,6 +97,13 @@ namespace ProjectB.EditorScripts
         private static readonly string[] HordeMixAssets =
         {
             "SkeletonData", "SlimeData", "SkeletonData", "OrcChargerData", "SlimeData", "ShieldOrcData", "BatData", "SkeletonData"
+        };
+
+        // Every biting type of the first map (22.3f); the Bomb Slime explodes instead of biting.
+        private static readonly string[] AttackBiterAssets =
+        {
+            "SlimeData", "BatData", "GoblinRaiderData", "OilSlimeData", "OrcChargerData", "ShieldOrcData",
+            "SplitterSlimeData", "SiegeGolemiteData"
         };
 
         static VisualBenchmarkLauncher()
@@ -210,12 +218,20 @@ namespace ProjectB.EditorScripts
             if (o.sceneHitFlash) settings.Scenes.Add(VisualBenchmarkScene.HitFlash);
             if (o.sceneNumberColours) settings.Scenes.Add(VisualBenchmarkScene.NumberColours);
             if (o.sceneFrozen) settings.Scenes.Add(VisualBenchmarkScene.Frozen);
+            if (o.sceneEnemyAttacks) settings.Scenes.Add(VisualBenchmarkScene.EnemyAttacks);
 
             for (int i = 0; i < HordeMixAssets.Length; i++)
             {
                 EnemyData data = LoadEnemy(HordeMixAssets[i]);
                 if (data != null) settings.HordeMix.Add(data);
             }
+            for (int i = 0; i < AttackBiterAssets.Length; i++)
+            {
+                EnemyData data = LoadEnemy(AttackBiterAssets[i]);
+                if (data != null) settings.AttackBiters.Add(data);
+            }
+            settings.AttackShooter = LoadEnemy("GoblinData");
+            settings.AttackShaman = LoadEnemy("GoblinShamanData");
             return settings;
         }
 
@@ -297,6 +313,7 @@ namespace ProjectB.EditorScripts
             options.sceneHitFlash = EditorGUILayout.ToggleLeft("Hit flash styles, frame by frame (for GIFs)", options.sceneHitFlash);
             options.sceneNumberColours = EditorGUILayout.ToggleLeft("Damage number colour styles (one ability per element, frequent crits)", options.sceneNumberColours);
             options.sceneFrozen = EditorGUILayout.ToggleLeft("Frozen look (wide and close up)", options.sceneFrozen);
+            options.sceneEnemyAttacks = EditorGUILayout.ToggleLeft("Enemy attack motion, frame by frame (for videos)", options.sceneEnemyAttacks);
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Variants", EditorStyles.boldLabel);

@@ -305,6 +305,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.HitFlash: return "Hit flash styles";
                 case VisualBenchmarkScene.NumberColours: return "Damage number colour styles";
                 case VisualBenchmarkScene.Frozen: return "Frozen look";
+                case VisualBenchmarkScene.EnemyAttacks: return "Enemy attack motion";
                 default: return scene.ToString();
             }
         }

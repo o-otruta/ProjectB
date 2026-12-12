@@ -53,6 +53,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<AbilityVisualConfig>(builder, AbilityVisualConfig.ResourcePath);
 
             RegisterResourceConfig<HitFeelConfig>(builder, HitFeelConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<AttackMotionConfig>(builder, AttackMotionConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ShockwaveConfig>(builder, ShockwaveConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<BossEncounterConfig>(builder, BossEncounterConfig.ResourcePath);
             RegisterResourceConfig<LightingConfig>(builder, LightingConfig.ResourcePath);

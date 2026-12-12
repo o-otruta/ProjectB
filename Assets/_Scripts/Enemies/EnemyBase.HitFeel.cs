@@ -11,6 +11,7 @@ namespace ProjectB.Enemies
     {
         private static readonly ProfilerMarker KnockbackMarker = new("HitFeel.Knockback");
         private static readonly ProfilerMarker SquashMarker = new("HitFeel.Squash");
+        private static readonly ProfilerMarker AttackMotionMarker = new("HitFeel.AttackMotion");
 
         private HitFeelConfig hitFeel;
         private HitFeelOptions hitFeelOptions;
@@ -25,6 +26,18 @@ namespace ProjectB.Enemies
         private float squashRemaining;
         private float squashCooldown;
         private float squashAmplitude;
+
+        // Attack motion (22.3f): the lunge and the windup lean move the model only; the windup stretch is folded into
+        // the squash scale so the model's scale keeps one writer.
+        private readonly EnemyAttackMotion attackMotion = new EnemyAttackMotion();
+        private bool attackStretchApplied;
+
+        public EnemyAttackMotion AttackMotion => attackMotion;
+
+        /// <summary>Size of this enemy's attack motion; bosses animate their own rigs.</summary>
+        protected float AttackMotionScale => IsBoss || enemyData == null ? 0f : enemyData.attackMotionScale;
+
+        internal void SetAttackMotion(AttackMotionConfig config) => attackMotion.SetConfig(config);
 
         private bool CanBeKnockedBack => isAlive && !IsBoss && !isMiniBoss &&
             (this is not ChargerEnemy charger || charger.CurrentState != ChargerEnemy.ChargeState.Charging);
@@ -191,15 +204,18 @@ namespace ProjectB.Enemies
 
         private void SetSquash(float amount)
         {
-            float y = 1f - amount;
+            float stretch = attackMotion.HeightStretch;
+            float y = (1f - amount) * (1f + stretch);
             float xz = 1f / Mathf.Sqrt(y);
             hitVisuals.localScale = new Vector3(hitVisualScale.x * xz, hitVisualScale.y * y, hitVisualScale.z * xz);
+            attackStretchApplied = stretch > 0f;
         }
 
         private void ResetSquash()
         {
             if (hitVisuals != null) hitVisuals.localScale = hitVisualScale;
             squashRemaining = 0f;
+            attackStretchApplied = false;
         }
 
         private void ResetHitFeel()
@@ -207,7 +223,30 @@ namespace ProjectB.Enemies
             ClearKnockback();
             impulseWindow = 0f;
             squashCooldown = 0f;
+            attackMotion.Stop();
             ResetSquash();
+        }
+
+        private void TickAttackMotion(float dt)
+        {
+            if (!attackMotion.IsPlaying && !attackStretchApplied) return;
+            using var sample = AttackMotionMarker.Auto();
+            if (attackMotion.IsPlaying)
+            {
+                // A frozen or stunned enemy stands still in its pose; the attack does not finish on its own.
+                if (!isAlive || IsActionLocked) attackMotion.Stop();
+                else attackMotion.Tick(dt);
+            }
+            // A running squash writes the scale itself, the stretch included.
+            if (hitVisuals != null && squashRemaining <= 0f && (attackStretchApplied || attackMotion.HeightStretch > 0f))
+                SetSquash(0f);
+        }
+
+        /// <summary>Drops the attack motion at once, for a pose that takes the model over (the orc's charge).</summary>
+        protected void StopAttackMotion()
+        {
+            attackMotion.Stop();
+            if (hitVisuals != null && squashRemaining <= 0f && attackStretchApplied) SetSquash(0f);
         }
     }
 }

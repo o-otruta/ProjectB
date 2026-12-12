@@ -32,7 +32,9 @@ namespace ProjectB.Core.Benchmark
         /// <summary>Sprint 21.11: one ability per element plus swords with frequent crits, shot per damage-number colour style. Runs last: it unbinds the bot.</summary>
         NumberColours = 11,
         /// <summary>Sprint 21.11: a frozen ring with an unfrozen one around it, wide and close up. Runs last: it unbinds the bot.</summary>
-        Frozen = 12
+        Frozen = 12,
+        /// <summary>22.3f: a ring of biters around the unarmed hero, frame by frame per lunge variant, then the default motion with a thrower and a shaman. Runs last: it unbinds the bot.</summary>
+        EnemyAttacks = 13
     }
 
     /// <summary>One capture variant: an orientation (render resolution) and, in landscape, a FOV override.</summary>
@@ -111,6 +113,10 @@ namespace ProjectB.Core.Benchmark
         public List<EnemyData> HordeMix = new List<EnemyData>();
         public EnemyData RingEnemy;
         public EnemyData Boss;
+        /// <summary>Enemy attacks scene (22.3f): every biting type of the map, one each in the ring.</summary>
+        public List<EnemyData> AttackBiters = new List<EnemyData>();
+        public EnemyData AttackShooter;
+        public EnemyData AttackShaman;
         public int HordeCount = 90;
         public int HordeTopUp = 110;
         public int BossRingCount = 24;
@@ -248,6 +254,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.HitFlash: return "10_hit_flash";
                 case VisualBenchmarkScene.NumberColours: return "11_number_colours";
                 case VisualBenchmarkScene.Frozen: return "12_frozen";
+                case VisualBenchmarkScene.EnemyAttacks: return "13_enemy_attacks";
                 default: return scene.ToString();
             }
         }

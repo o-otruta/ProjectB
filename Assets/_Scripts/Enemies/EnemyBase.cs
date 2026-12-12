@@ -537,6 +537,7 @@ namespace ProjectB.Enemies
             shadowRenderers = hitVisuals != null ? hitVisuals.GetComponentsInChildren<Renderer>(true) : enemyRenderers;
             propBlock = new MaterialPropertyBlock();
             CacheLockAnimators();
+            attackMotion.Bind(hitVisuals, lockAnimators);
         }
 
         private void SetShadowCasting(bool castRealShadow)
@@ -903,6 +904,7 @@ namespace ProjectB.Enemies
             TickElements(deltaTime);
             // Surfaces and clouds under the enemy (21.7c).
             PollEnvironment();
+            TickAttackMotion(deltaTime);
             if (!isAlive || target == null) return;
             UpdateHitFlash(deltaTime);
             UpdateHealGlow(deltaTime);
@@ -1225,6 +1227,7 @@ namespace ProjectB.Enemies
                         ApplyBiteSlow();
                     }
                     lastDamageTime = Time.time;
+                    attackMotion.Lunge(transform, target.position, AttackMotionScale);
                 }
             }
         }

@@ -74,6 +74,7 @@ namespace ProjectB.Enemies
         private ProjectB.Elements.ElementalSystem elemental;
         private HitFeelConfig hitFeel;
         private HitFeelOptions hitFeelOptions;
+        private AttackMotionConfig attackMotion;
 
         // Зоны обломков боссов (Golem): отдельный пул — у зоны свой визуал, созданный один раз на объект.
         private ObjectPool<FrostSlowZone> rubbleZonePool;
@@ -172,7 +173,8 @@ namespace ProjectB.Enemies
             AttractModeConfig attractConfig = null,
             ProjectB.Elements.ElementalSystem elemental = null,
             EnemyScaling enemyScaling = null,
-            LegacyWaveCounter waveCounter = null)
+            LegacyWaveCounter waveCounter = null,
+            AttackMotionConfig attackMotion = null)
         {
             if (enemyScaling != null)
             {
@@ -189,6 +191,7 @@ namespace ProjectB.Enemies
             this.elemental = elemental;
             this.hitFeel = hitFeel;
             this.hitFeelOptions = hitFeelOptions;
+            this.attackMotion = attackMotion;
             if (heroHealth != null)
             {
                 heroTarget = heroHealth.transform;
@@ -522,6 +525,7 @@ namespace ProjectB.Enemies
             enemy.SetGroundFx(groundFx);
             enemy.SetElementalSystem(elemental);
             enemy.SetHitFeel(hitFeel, hitFeelOptions);
+            enemy.SetAttackMotion(attackMotion);
             enemy.CacheVisuals();
             return enemy;
         }

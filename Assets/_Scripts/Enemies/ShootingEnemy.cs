@@ -40,7 +40,11 @@ namespace ProjectB.Enemies
         protected void ContactAttack() => base.UpdateAttack();
 
         /// <summary>Drops the shot being wound up without delaying the next one (the shaman left its puddle).</summary>
-        protected void CancelShot() => windupRemaining = -1f;
+        protected void CancelShot()
+        {
+            windupRemaining = -1f;
+            AttackMotion.Cancel();
+        }
 
         public override void Initialize(EnemyData data, Transform heroTarget,
             IObjectPool<EnemyBase> enemyPool, GameEventBus bus, float difficultyMultiplier = 1f, float damageDifficultyMultiplier = -1f)
@@ -109,7 +113,11 @@ namespace ProjectB.Enemies
             {
                 // The cooldown runs from the start of the windup, so the windup does not slow the rate of fire.
                 nextFireTime = Time.time + JitterCooldown(shootingData.weaponData.attackCooldown, 0.1f);
-                if (shootingData.windupSeconds > 0f) windupRemaining = shootingData.windupSeconds;
+                if (shootingData.windupSeconds > 0f)
+                {
+                    windupRemaining = shootingData.windupSeconds;
+                    AttackMotion.BeginWindup(transform, target.position, shootingData.windupSeconds, AttackMotionScale);
+                }
                 else Fire();
             }
         }
@@ -124,13 +132,21 @@ namespace ProjectB.Enemies
             windupRemaining -= deltaTime;
             if (windupRemaining > 0f) return;
             windupRemaining = -1f;
-            if (!IsBlinded) Fire();
+            if (IsBlinded)
+            {
+                AttackMotion.Cancel();
+                return;
+            }
+            Fire();
+            AttackMotion.Release();
         }
 
         /// <summary>Shock, Freeze or Stun (Sprint 21.7): the shot being lined up (or wound up) is lost and comes later.</summary>
         protected override void OnElementInterrupted()
         {
             windupRemaining = -1f;
+            // A shock eases the model back; a freeze or stun drops it (EnemyBase.TickAttackMotion).
+            AttackMotion.Cancel();
             nextFireTime = Mathf.Max(nextFireTime, Time.time + ElementCfg.shockInterruptDelay + RandomAttackDelay());
         }
 

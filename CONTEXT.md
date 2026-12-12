@@ -20,7 +20,7 @@
 | Движок | Unity 6000.5.5f1 (Unity 6.5) |
 | Рендер | URP 17.5.0, профиль `ProjectB_PostFX` (Tonemapping Neutral, Bloom только для эмиссии), дальность теней 56 м (Mobile и Web), 60 м (PC). Шейдеры `ProjectB/VoxelLit`, `ArenaGround`, `GroundFX`, `ElementSurface` |
 | Язык | C#. Документы — по-русски, код и коммиты — по-английски |
-| Архитектура | VContainer 1.19.0 (`RootLifetimeScope` → `MainMenuLifetimeScope` / `GameLifetimeScope`); все балансные и визуальные конфиги — ScriptableObject в `Resources/` (34 ассета), внедряются через DI |
+| Архитектура | VContainer 1.19.0 (`RootLifetimeScope` → `MainMenuLifetimeScope` / `GameLifetimeScope`); все балансные и визуальные конфиги — ScriptableObject в `Resources/` (35 ассетов), внедряются через DI |
 | Сборки | asmdef: `ProjectB.Data`, `ProjectB.Meta`, `ProjectB.Runtime`, `ProjectB.Editor`, `ProjectB.Tests.EditMode`, `ProjectB.Tests.PlayMode` |
 | UI | uGUI 2.5.0 + TextMeshPro, дизайн-система `UiTheme`, адаптивные компоненты (`LayoutModeService`, `AdaptiveCanvasScaler`, `ResponsiveRect`, `AdaptiveLayoutGroup`) |
 | Управление | Input System 1.19.0: `MoveInputService` складывает WASD, стрелки, геймпад, виртуальный джойстик и бег мышью (`PointerHoldMoveInput`); `InputModeService` следит за способом ввода |
@@ -416,7 +416,7 @@ Skeleton Runner (быстрые стаи), Void Summoner (держит 8 м, п�
 - Ночная арена в приглушённой палитре, светлые силуэты героя и врагов. Красный — только опасность.
 - Герои 16–24 воксела в высоту, враги 8–16, боссы — ≥ 3× площади героя.
 - Камера сверху под ~59° к земле, ландшафт на ПК, портрет на телефонах.
-- Анимация: покадровые `.obj` через `VoxelMeshAnimator` и процедурные покачивания; у боссов — процедурное движение частей.
+- Анимация: покадровые `.obj` через `VoxelMeshAnimator` и процедурные покачивания; у боссов — процедурное движение частей. Атака врагов (с 22.3f; `EnemyAttackMotion`, `AttackMotionConfig`) двигает только модель: укус — выпад к герою на 0,35 м за 0,2 с, бросок и каст — отклон назад с вытягиванием на замахе и толчок вперёд; у налётчика, орков, Goblin Shooter и шамана поверх идут кадры атаки модели. Замороженные и оглушённые враги стоят в покое, боссы и Bomb Slime так не двигаются.
 
 ### 7.2 Уроки арт-дирекции (решения автора, Спринт 20)
 - **Всё говорит воксельным языком:** объём и цвет меняются по граням и блокам, 3–4 дискретных оттенка. Попиксельный шум и «тайловые текстуры» не подходят.

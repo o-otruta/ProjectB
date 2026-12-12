@@ -59,6 +59,10 @@ namespace ProjectB.Data.Enemies
         public Color deathColor = Color.gray;
         public GroundMarkKind deathMark;
 
+        [Tooltip("Size of the attack motion (lunge on a bite, lean on a windup; AttackMotionConfig): " +
+                 "1 = as configured, heavy orcs more, small enemies less, 0 = none. Bosses never use it.")]
+        [Min(0f)] public float attackMotionScale = 1f;
+
         [Header("UI")]
         [Tooltip("64x64 voxel collection icon")]
         public Sprite icon;

@@ -209,6 +209,9 @@ MonoBehaviour:
   - {fileID: -2432090755550338912, guid: d7b58a9b093f45119448d444c8104baa, type: 3}
   - {fileID: -2432090755550338912, guid: c8240bcb5e5c40aab128a16406044d47, type: 3}
   - {fileID: -2432090755550338912, guid: 5548347e5cf44a6aa9ae2534206871eb, type: 3}
+  actionFrames:
+  - {fileID: -2432090755550338912, guid: 4db0267a779245ed868d4d91e8bd17e9, type: 3}
+  - {fileID: -2432090755550338912, guid: 253f6f55a1d846eeb579354230262ac5, type: 3}
   playOnEnable: 1
   framesPerSecond: 10
   loop: 1

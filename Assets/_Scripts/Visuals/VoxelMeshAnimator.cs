@@ -14,6 +14,9 @@ namespace ProjectB.Visuals
         [Tooltip("Default mesh displayed when idle / stopped")]
         [SerializeField] private Mesh idleMesh;
         [SerializeField] private Mesh[] frames;
+        [Tooltip("Attack frames (22.3f): wind-up, then strike. Shown on top of the loop by EnemyAttackMotion; the loop " +
+                 "keeps its time meanwhile and comes back where it would have been")]
+        [SerializeField] private Mesh[] actionFrames;
 
         [Header("Playback Settings")]
         [SerializeField] private bool playOnEnable = true;
@@ -35,6 +38,9 @@ namespace ProjectB.Visuals
         private Vector3 baseLocalPosition;
         private bool hasCachedBasePosition;
         private bool isPlaying = true;
+        private int heldActionFrame = -1;
+        private Vector3 bobOffset;
+        private Vector3 additionalOffset;
 
         public MeshFilter TargetMeshFilter
         {
@@ -63,6 +69,36 @@ namespace ProjectB.Visuals
                 frames = value;
                 currentFrameIndex = -1;
                 UpdateFrame();
+            }
+        }
+
+        public Mesh[] ActionFrames
+        {
+            get => actionFrames;
+            set => actionFrames = value;
+        }
+
+        public bool HasActionFrames => actionFrames != null && actionFrames.Length > 0;
+
+        /// <summary>An attack frame is on screen instead of the loop (<see cref="ShowActionFrame"/>).</summary>
+        public bool IsShowingAction => heldActionFrame >= 0;
+
+        /// <summary>
+        /// Offset added on top of the bobbing (22.3f: the lunge of a flying enemy). The animator owns the bobbing
+        /// transform's local position, so other motion goes through here instead of a second write.
+        /// </summary>
+        public Vector3 AdditionalOffset
+        {
+            get => additionalOffset;
+            set
+            {
+                additionalOffset = value;
+                if (!enableBobbing) return;
+                CacheBasePosition();
+                if (bobbingTransform != null && hasCachedBasePosition)
+                {
+                    bobbingTransform.localPosition = baseLocalPosition + bobOffset + additionalOffset;
+                }
             }
         }
 
@@ -129,9 +165,10 @@ namespace ProjectB.Visuals
 
         private void RestoreBasePosition()
         {
+            bobOffset = Vector3.zero;
             if (bobbingTransform != null && hasCachedBasePosition)
             {
-                bobbingTransform.localPosition = baseLocalPosition;
+                bobbingTransform.localPosition = baseLocalPosition + additionalOffset;
             }
         }
 
@@ -147,6 +184,7 @@ namespace ProjectB.Visuals
             }
 
             isPlaying = true;
+            heldActionFrame = -1;
 
             if (randomizeStartOffset)
             {
@@ -166,14 +204,17 @@ namespace ProjectB.Visuals
             RestoreBasePosition();
         }
 
-        private void Update()
+        private void Update() => Advance(Time.deltaTime);
+
+        /// <summary>One playback step; <see cref="Update"/> calls it with the frame time.</summary>
+        public void Advance(float deltaTime)
         {
-            if (!isPlaying || Time.deltaTime <= 0f) return;
+            if (!isPlaying || deltaTime <= 0f) return;
 
             bool hasFrames = frames != null && frames.Length > 1;
             if (hasFrames || enableBobbing)
             {
-                timer += Time.deltaTime;
+                timer += deltaTime;
             }
 
             if (hasFrames)
@@ -183,17 +224,17 @@ namespace ProjectB.Visuals
 
             if (enableBobbing && bobbingTransform != null)
             {
-                float yOffset = Mathf.Sin(timer * bobbingSpeed) * bobbingHeight;
-                bobbingTransform.localPosition = new Vector3(
-                    baseLocalPosition.x,
-                    baseLocalPosition.y + yOffset,
-                    baseLocalPosition.z
-                );
+                // Awake caches the rest position; a component that never woke (EditMode tests) caches it here.
+                CacheBasePosition();
+                bobOffset = new Vector3(0f, Mathf.Sin(timer * bobbingSpeed) * bobbingHeight, 0f);
+                bobbingTransform.localPosition = baseLocalPosition + bobOffset + additionalOffset;
             }
         }
 
         private void UpdateFrame()
         {
+            // An attack frame holds the mesh; the loop time runs on underneath.
+            if (heldActionFrame >= 0) return;
             if (frames == null || frames.Length == 0 || targetMeshFilter == null) return;
 
             int totalFrames = frames.Length;
@@ -223,8 +264,45 @@ namespace ProjectB.Visuals
             }
         }
 
+        /// <summary>
+        /// Shows attack frame <paramref name="index"/> (clamped) instead of the loop until <see cref="EndAction"/>. Works
+        /// while paused too; without attack frames nothing changes.
+        /// </summary>
+        public void ShowActionFrame(int index)
+        {
+            if (!HasActionFrames || targetMeshFilter == null) return;
+            index = Mathf.Clamp(index, 0, actionFrames.Length - 1);
+            Mesh mesh = actionFrames[index];
+            if (mesh == null) return;
+            heldActionFrame = index;
+            targetMeshFilter.sharedMesh = mesh;
+        }
+
+        /// <summary>
+        /// Back from an attack frame: the loop frame of the current time, also while paused (a frozen enemy keeps its
+        /// pose), or the idle mesh when stopped.
+        /// </summary>
+        public void EndAction()
+        {
+            if (heldActionFrame < 0) return;
+            heldActionFrame = -1;
+            if (targetMeshFilter == null) return;
+            // Stop() clears the frame index, Pause() keeps it.
+            bool stopped = !isPlaying && currentFrameIndex < 0;
+            if (!stopped && frames != null && frames.Length > 0)
+            {
+                currentFrameIndex = -1;
+                UpdateFrame();
+            }
+            else if (idleMesh != null)
+            {
+                targetMeshFilter.sharedMesh = idleMesh;
+            }
+        }
+
         public void Play()
         {
+            heldActionFrame = -1;
             if (!isPlaying)
             {
                 isPlaying = true;
@@ -242,6 +320,7 @@ namespace ProjectB.Visuals
         public void Stop()
         {
             isPlaying = false;
+            heldActionFrame = -1;
             currentFrameIndex = -1;
             timer = 0f;
             RestoreBasePosition();
