@@ -4,7 +4,8 @@ namespace ProjectB.Data.Enemies
 {
     /// <summary>
     /// Goblin Shaman (22.3a4): walks to the nearest puddle, stands in it and casts bolts of that puddle's element
-    /// (fire, water, frost, lightning on electrified water, poison, tar). Away from puddles it does not cast — it bites.
+    /// (fire, water, frost, lightning on electrified water, poison, tar). Away from puddles it throws the same bolt with no
+    /// element from range — plain physical damage.
     /// Cast range and cooldown are the weapon's (<see cref="ShootingEnemyData.weaponData"/>: range, attackCooldown).
     /// </summary>
     [CreateAssetMenu(fileName = "GoblinShamanEnemyData", menuName = "ProjectB/Data/Enemies/GoblinShamanEnemyData")]
@@ -16,11 +17,11 @@ namespace ProjectB.Data.Enemies
         public float searchRadius = 15f;
 
         [Min(0.1f)]
-        [Tooltip("Seconds between puddle searches while it has no puddle (biting the hero)")]
+        [Tooltip("Seconds between puddle searches while it has no puddle (throwing plain bolts from range)")]
         public float searchInterval = 0.75f;
 
         [Min(0.5f)]
-        [Tooltip("Seconds it walks to a puddle before giving up and going for the hero")]
+        [Tooltip("Seconds it walks to a puddle before giving up and throwing plain bolts from range again")]
         public float maxSeekSeconds = 6f;
 
         [Min(0.05f)]
@@ -42,7 +43,7 @@ namespace ProjectB.Data.Enemies
 
         [Header("Pools")]
         [Min(0)]
-        [Tooltip("Bolts made per element before the first spawn (6 elements), so the first cast of a kind does not " +
+        [Tooltip("Bolts made per element before the first spawn (6 elements and plain), so the first cast of a kind does not " +
                  "build a projectile mid-fight")]
         public int prewarmShotsPerElement = 3;
     }

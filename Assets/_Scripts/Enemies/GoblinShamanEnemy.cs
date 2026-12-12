@@ -9,8 +9,11 @@ namespace ProjectB.Enemies
     /// <summary>What the goblin shaman is doing (22.3a4).</summary>
     public enum ShamanState
     {
-        /// <summary>No puddle to stand in: walks at the hero and bites, looking for a puddle now and then.</summary>
-        Melee,
+        /// <summary>
+        /// No puddle to stand in: keeps its distance and throws plain bolts at the hero — physical damage, no status, no
+        /// touch of the ground (author, 12.12.2026) — looking for a puddle now and then.
+        /// </summary>
+        Ranged,
         /// <summary>Walks to the puddle it found (or waits a frame or two for the search to answer).</summary>
         Seek,
         /// <summary>Stands in a puddle and casts bolts of its element at the hero.</summary>
@@ -21,7 +24,8 @@ namespace ProjectB.Enemies
     /// Goblin Shaman (22.3a4). Walks to the nearest puddle (any kind, the hero's or the enemies'), stands in it and casts
     /// bolts of that puddle's element: fire, water, frost on ice, lightning on electrified water, poison, tar. A bolt is a
     /// real element hit (22.4i): statuses on the hero by the shared rules, a touch of the ground where it lands. Away from
-    /// puddles it does not cast; it walks at the hero and bites.
+    /// puddles it keeps its distance like any shooter and throws the same bolt without an element: plain physical damage
+    /// (author, 12.12.2026; it used to walk at the hero and bite).
     /// <para>
     /// Searches go through <see cref="PuddleFinder"/> (a few per frame for all shamans). A found puddle counts only when
     /// the hero is within cast range of it, so a shaman does not walk back to a puddle the hero has left. While casting it
@@ -77,7 +81,7 @@ namespace ProjectB.Enemies
             float damageDifficultyMultiplier = -1f)
         {
             // Reset before the base: it re-applies the look, which asks for the glow.
-            state = ShamanState.Melee;
+            state = ShamanState.Ranged;
             castElement = Element.None;
             hasSeekPoint = false;
             awaitingAnswer = false;
@@ -103,7 +107,7 @@ namespace ProjectB.Enemies
             Vector3 position = transform.position;
             switch (state)
             {
-                case ShamanState.Melee:
+                case ShamanState.Ranged:
                     searchTimer -= deltaTime;
                     if (searchTimer <= 0f && !awaitingAnswer)
                     {
@@ -140,7 +144,7 @@ namespace ProjectB.Enemies
                     if (seekTimer >= shamanData.maxSeekSeconds)
                     {
                         if (TryGetPuddleUnderFeet(out Element late) && HeroWithin(position, CastRange)) EnterCast(late);
-                        else EnterMelee(true);
+                        else EnterRanged(true);
                     }
                     break;
 
@@ -190,20 +194,27 @@ namespace ProjectB.Enemies
                     if (toHero.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toHero.normalized);
                     break;
                 default:
-                    ChaseHero();
+                    // Ranged: walks up to the shooter's stop distance and stands there, as Goblin Shooter does.
+                    base.UpdateMovement();
                     break;
             }
         }
 
         protected override void UpdateAttack()
         {
-            if (shamanData == null || state != ShamanState.Cast) { ContactAttack(); return; }
+            if (shamanData == null) { ContactAttack(); return; }
+            // On its way to a puddle it neither bites nor throws; a throw begun before still flies.
+            if (state == ShamanState.Seek && !IsWindingUp) return;
             base.UpdateAttack();
         }
 
-        /// <summary>The element of the cell under its feet at the moment of the shot; the last known one otherwise.</summary>
+        /// <summary>
+        /// Casting: the element of the cell under its feet at the moment of the shot, the last known one otherwise.
+        /// Away from a puddle: no element, a plain physical bolt.
+        /// </summary>
         protected override Element ShotElement =>
-            TryGetPuddleUnderFeet(out Element underFeet) ? underFeet : castElement;
+            state != ShamanState.Cast ? Element.None
+            : TryGetPuddleUnderFeet(out Element underFeet) ? underFeet : castElement;
 
         /// <summary>
         /// The current of live water does not stun a shaman that walks into it to cast or casts from it: otherwise water
@@ -258,13 +269,13 @@ namespace ProjectB.Enemies
             }
         }
 
-        private void EnterMelee(bool gaveUp)
+        private void EnterRanged(bool gaveUp)
         {
             bool wasCasting = state == ShamanState.Cast;
-            state = ShamanState.Melee;
+            state = ShamanState.Ranged;
             hasSeekPoint = false;
             seekTimer = 0f;
-            // A shaman that could not reach its puddle bites for a while before it tries again.
+            // A shaman that could not reach its puddle throws plain bolts for a while before it tries again.
             searchTimer = gaveUp ? shamanData.maxSeekSeconds * 0.5f : shamanData.searchInterval;
             footTimer = shamanData.footCheckInterval;
             if (wasCasting)
@@ -300,7 +311,7 @@ namespace ProjectB.Enemies
             if (!awaitingAnswer || query.Pending) return;
             awaitingAnswer = false;
             // Only a shaman that is still looking takes the answer.
-            bool looking = state == ShamanState.Melee || (state == ShamanState.Seek && !hasSeekPoint);
+            bool looking = state == ShamanState.Ranged || (state == ShamanState.Seek && !hasSeekPoint);
             if (!looking) return;
 
             if (query.Found && HeroWithin(query.Point, CastRange))
@@ -311,15 +322,16 @@ namespace ProjectB.Enemies
                 Vector3 inward = point - position;
                 inward.y = 0f;
                 if (inward.sqrMagnitude > 0.0001f) point += inward.normalized * SeekInset;
-                bool wasMelee = state == ShamanState.Melee;
+                bool wasRanged = state == ShamanState.Ranged;
+                if (wasRanged && IsWindingUp) CancelShot(); // a plain bolt is not worth standing for: off to the puddle
                 state = ShamanState.Seek;
                 seekPoint = point;
                 seekKind = query.Type;
                 hasSeekPoint = true;
-                if (wasMelee) seekTimer = 0f;
+                if (wasRanged) seekTimer = 0f;
                 return;
             }
-            if (state == ShamanState.Seek) EnterMelee(false);
+            if (state == ShamanState.Seek) EnterRanged(false);
         }
 
         private bool TryGetPuddleUnderFeet(out Element element)

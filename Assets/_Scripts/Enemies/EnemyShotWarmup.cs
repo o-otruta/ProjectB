@@ -9,7 +9,8 @@ namespace ProjectB.Enemies
     /// Readies the projectiles of the enemy types of a run before the fight (22.3a4), so the first shot of a kind comes
     /// from its pool instead of an Instantiate (and a material copy per element) in the middle of the fight. A shooter
     /// gets shots of its weapon's element; the goblin shaman, who casts the element of the puddle under it, gets
-    /// <see cref="GoblinShamanEnemyData.prewarmShotsPerElement"/> of each of the six puddle elements.
+    /// <see cref="GoblinShamanEnemyData.prewarmShotsPerElement"/> of each of the six puddle elements and as many plain
+    /// bolts, which it throws away from puddles.
     /// </summary>
     public static class EnemyShotWarmup
     {
@@ -32,6 +33,7 @@ namespace ProjectB.Enemies
                 if (shaman.prewarmShotsPerElement <= 0) return;
                 for (int i = 0; i < PuddleElements.Length; i++)
                     pool.Prewarm(weapon, PuddleElements[i], shaman.prewarmShotsPerElement);
+                pool.Prewarm(weapon, Element.None, shaman.prewarmShotsPerElement);
                 return;
             }
             pool.Prewarm(weapon, ShotsPerShooter);

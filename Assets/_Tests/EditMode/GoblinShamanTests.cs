@@ -16,7 +16,7 @@ namespace ProjectB.Tests.EditMode
 {
     /// <summary>
     /// Goblin Shaman (22.3a4): walks to the nearest puddle, stands in it and casts bolts of the puddle's element; with no
-    /// puddle it bites. A dried puddle sends it looking again, a hero out of range for a while sends it to a puddle near
+    /// puddle it throws the same bolt without an element from range (author, 12.12.2026), and never bites. A dried puddle sends it looking again, a hero out of range for a while sends it to a puddle near
     /// the hero, a puddle it cannot reach in time is given up. The orb glows in the element's colour in its own material
     /// copies, and the bolts of all six elements are pooled before the fight.
     /// </summary>
@@ -95,6 +95,8 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(2.5f, weapon.attackCooldown, 0.001f, "Cast cooldown");
             Assert.AreEqual(8, weapon.damage);
             Assert.IsNotNull(weapon.projectilePrefab);
+            Assert.AreEqual(Vector3.one * 1.5f, weapon.projectilePrefab.transform.Find("Visuals").localScale,
+                "The bolt model is 1.5x (author, 12.12.2026: small at the far zoom); the hit radius is the projectile's own");
 
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath);
             Assert.AreSame(prefab, data.modelPrefab);
@@ -107,21 +109,67 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- states
 
         [Test]
-        public void NoPuddles_BitesTheHero()
+        public void NoPuddles_ThrowsPlainBoltsFromRange()
         {
             Rig r = NewRig();
-            GoblinShamanEnemy shaman = Spawn(r, new Vector3(0f, 0f, 0.8f));
-            Assert.AreEqual(ShamanState.Melee, shaman.State);
+            GoblinShamanEnemy shaman = Spawn(r, new Vector3(0f, 0f, 8f));
+            Assert.AreEqual(ShamanState.Ranged, shaman.State);
 
             Think(shaman, 2f);
-            Assert.AreEqual(ShamanState.Melee, shaman.State, "Nothing to stand in");
+            Assert.AreEqual(ShamanState.Ranged, shaman.State, "Nothing to stand in");
             Assert.IsFalse(shaman.IsSearching, "Searches are answered");
+            Assert.AreEqual(Element.None, shaman.CastElement);
+
+            EnemyProjectile bolt = CastOnce(shaman, r);
+            Assert.AreEqual(Element.None, bolt.Element, "The same bolt with no element: plain physical damage");
+            Assert.AreEqual(0, r.Hero.DamageTaken, "Thrown from 8 m, not bitten");
+        }
+
+        [Test]
+        public void ItNeverBites_NotEvenWhenTheHeroIsRightThere()
+        {
+            Rig r = NewRig();
+            const BindingFlags priv = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo attack = typeof(GoblinShamanEnemy).GetMethod("UpdateAttack", priv);
+            FieldInfo lastBite = typeof(EnemyBase).GetField("lastDamageTime", priv);
+
+            GoblinShamanEnemy shaman = Spawn(r, new Vector3(0f, 0f, 0.8f));
+            lastBite.SetValue(shaman, Time.time - 10f);
+            attack.Invoke(shaman, null);
+            Assert.AreEqual(0, r.Hero.DamageTaken, "Away from puddles it throws, it does not bite");
+
+            // On its way to a puddle it neither bites nor throws.
+            r.System.Surfaces.Create(SurfaceType.Water, new Vector3(5f, 0f, 0f), 1f, 60f, ElementOwner.Hero);
+            GoblinShamanEnemy walker = Spawn(r, new Vector3(0f, 0f, 0.8f));
+            Think(walker, 1f);
+            Assert.AreEqual(ShamanState.Seek, walker.State);
+            lastBite.SetValue(walker, Time.time - 10f);
+            typeof(ShootingEnemy).GetField("nextFireTime", priv).SetValue(walker, Time.time - 5f);
+            int bolts = r.Pool.ActiveProjectiles.Count;
+            attack.Invoke(walker, null);
+            Assert.AreEqual(0, r.Hero.DamageTaken, "No bite on the way");
+            Assert.IsFalse(walker.IsWindingUp, "No throw on the way");
+            Assert.AreEqual(bolts, r.Pool.ActiveProjectiles.Count);
+        }
+
+        [Test]
+        public void APlainThrowInProgress_IsDroppedWhenAPuddleIsFound()
+        {
+            Rig r = NewRig();
+            GoblinShamanEnemy shaman = Spawn(r, new Vector3(0f, 0f, 8f));
+            Think(shaman, 1f);
+            Assert.AreEqual(ShamanState.Ranged, shaman.State);
 
             const BindingFlags priv = BindingFlags.Instance | BindingFlags.NonPublic;
-            typeof(EnemyBase).GetField("lastDamageTime", priv).SetValue(shaman, Time.time - 10f);
+            typeof(ShootingEnemy).GetField("nextFireTime", priv).SetValue(shaman, Time.time - 5f);
+            typeof(ShootingEnemy).GetField("wasInRange", priv).SetValue(shaman, true);
             typeof(GoblinShamanEnemy).GetMethod("UpdateAttack", priv).Invoke(shaman, null);
-            Assert.AreEqual(r.Data.contactDamage, r.Hero.DamageTaken, "It bites");
-            Assert.AreEqual(0, r.Pool.ActiveProjectiles.Count, "No bolts without a puddle");
+            Assert.IsTrue(shaman.IsWindingUp, "Winding up a plain bolt");
+
+            r.System.Surfaces.Create(SurfaceType.Fire, new Vector3(3f, 0f, 8f), 1f, 60f, ElementOwner.Hero);
+            Think(shaman, 1f);
+            Assert.AreEqual(ShamanState.Seek, shaman.State, "Off to the fire");
+            Assert.IsFalse(shaman.IsWindingUp, "A plain bolt is not worth standing for");
         }
 
         [TestCase(SurfaceType.Fire, Element.Fire)]
@@ -172,12 +220,12 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(shaman.IsActionLocked, "Not stunned");
             Assert.AreEqual(Element.Lightning, CastOnce(shaman, r).Element);
 
-            // A shaman that only bites is an enemy like any other: the current stuns it.
+            // A shaman away from puddles is an enemy like any other: the current stuns it.
             Assert.IsTrue(shaman.IgnoresGroundElement(Element.Lightning));
             Assert.IsFalse(shaman.IgnoresGroundElement(Element.Fire), "Fire under it still burns");
-            GoblinShamanEnemy biter = Spawn(r, new Vector3(-20f, 0f, 0f));
-            Assert.AreEqual(ShamanState.Melee, biter.State);
-            Assert.IsFalse(biter.IgnoresGroundElement(Element.Lightning));
+            GoblinShamanEnemy thrower = Spawn(r, new Vector3(-20f, 0f, 0f));
+            Assert.AreEqual(ShamanState.Ranged, thrower.State);
+            Assert.IsFalse(thrower.IgnoresGroundElement(Element.Lightning));
         }
 
         [Test]
@@ -192,7 +240,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void ThePuddleDries_SendsItLookingAgain_ThenBiting()
+        public void ThePuddleDries_SendsItLookingAgain_ThenThrowingPlainBolts()
         {
             Rig r = NewRig();
             Vector3 puddle = new Vector3(3f, 0f, 0f);
@@ -208,7 +256,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreNotEqual(ShamanState.Cast, shaman.State, "No puddle under its feet: it stops casting");
             Assert.AreEqual(Element.None, shaman.CastElement);
             Think(shaman, 0.5f);
-            Assert.AreEqual(ShamanState.Melee, shaman.State, "No other puddle: it bites");
+            Assert.AreEqual(ShamanState.Ranged, shaman.State, "No other puddle: plain bolts from range");
         }
 
         [Test]
@@ -232,10 +280,10 @@ namespace ProjectB.Tests.EditMode
                 shaman.TickBrain(Frame);
                 walked += Frame;
             }
-            Assert.AreEqual(ShamanState.Melee, shaman.State, "Gave up");
+            Assert.AreEqual(ShamanState.Ranged, shaman.State, "Gave up");
             Assert.AreEqual(r.Data.maxSeekSeconds, walked, 2f * Frame, "After maxSeekSeconds");
             Think(shaman, r.Data.maxSeekSeconds * 0.5f - 0.2f);
-            Assert.AreEqual(ShamanState.Melee, shaman.State, "Bites a while before it tries again");
+            Assert.AreEqual(ShamanState.Ranged, shaman.State, "Throws plain bolts a while before it tries again");
             Think(shaman, 1f);
             Assert.AreEqual(ShamanState.Seek, shaman.State, "Then looks again");
         }
@@ -271,7 +319,7 @@ namespace ProjectB.Tests.EditMode
             r.System.Surfaces.Create(SurfaceType.Water, new Vector3(0f, 0f, -3f), 1f, 60f, ElementOwner.Hero);
             GoblinShamanEnemy shaman = Spawn(r, Vector3.zero);
             Think(shaman, 2f);
-            Assert.AreEqual(ShamanState.Melee, shaman.State, "The hero is 23 m from that water, out of the 12 m cast range");
+            Assert.AreEqual(ShamanState.Ranged, shaman.State, "The hero is 23 m from that water, out of the 12 m cast range");
         }
 
         [Test]
@@ -284,7 +332,7 @@ namespace ProjectB.Tests.EditMode
 
             Think(shaman, 1f);
             Assert.IsTrue(shaman.IsSearching, "Queued, not answered on the spot");
-            Assert.AreEqual(ShamanState.Melee, shaman.State);
+            Assert.AreEqual(ShamanState.Ranged, shaman.State);
             finder.Tick();
             Think(shaman, Frame);
             Assert.AreEqual(ShamanState.Seek, shaman.State);
@@ -321,22 +369,32 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Warmup_ReadiesBoltsOfAllSixElements()
+        public void Warmup_ReadiesBoltsOfAllSixElements_AndPlainOnes()
         {
             Rig r = NewRig();
             EnemyShotWarmup.Warm(r.Pool, r.Data);
             Assert.AreEqual(6 * 2, r.Pool.ElementMaterialCount, "Six elements × two materials, made before the fight");
+            var container = (Transform)typeof(EnemyProjectilePool)
+                .GetField("_rootContainer", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(r.Pool);
+            var warmed = new HashSet<EnemyProjectile>(container.GetComponentsInChildren<EnemyProjectile>(true));
+            Assert.AreEqual(7 * r.Data.prewarmShotsPerElement, warmed.Count, "Six elements and plain bolts");
 
             int before = r.Pool.ElementMaterialCount;
             EnemyShotWarmup.Warm(r.Pool, r.Data);
             Assert.AreEqual(before, r.Pool.ElementMaterialCount, "Warming twice makes nothing new");
 
-            // A cast after the warm-up takes a ready bolt.
+            // A plain bolt and a cast after the warm-up take ready bolts.
+            GoblinShamanEnemy thrower = Spawn(r, new Vector3(0f, 0f, 8f));
+            EnemyProjectile plain = CastOnce(thrower, r);
+            Assert.AreEqual(Element.None, plain.Element);
+            Assert.IsTrue(warmed.Contains(plain), "The plain bolt came from the warm-up, not an Instantiate mid-fight");
+
             Vector3 puddle = new Vector3(3f, 0f, 0f);
             r.System.Surfaces.Create(SurfaceType.Poison, puddle, 1f, 60f, ElementOwner.Hero);
             GoblinShamanEnemy shaman = Spawn(r, puddle);
             Think(shaman, 0.3f);
-            CastOnce(shaman, r);
+            EnemyProjectile poison = CastOnce(shaman, r);
+            Assert.IsTrue(warmed.Contains(poison));
             Assert.AreEqual(before, r.Pool.ElementMaterialCount);
         }
 
