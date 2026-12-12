@@ -52,6 +52,12 @@ namespace ProjectB.Core.Attract
         private bool started;
         private bool disposed;
         private bool calmApplied;
+        // Where the hero stood when the fight began: soft resets put it back here, at its own height.
+        private Vector3 heroSpawn;
+        private bool heroSpawnKnown;
+
+        /// <summary>Where soft resets and hero switches put the hero back: its place when the fight began.</summary>
+        public Vector3 HeroSpawn => heroSpawn;
 
         public bool IsCalm => calmApplied;
 
@@ -106,6 +112,11 @@ namespace ProjectB.Core.Attract
             if (started || launchContext == null || !launchContext.IsAttract) return;
             started = true;
             cycleTimer = 0f;
+            if (heroHealth != null)
+            {
+                heroSpawn = heroHealth.transform.position;
+                heroSpawnKnown = true;
+            }
 
             AudioCatalog audioCatalog = Resources.Load<AudioCatalog>(AudioManager.CATALOG_RESOURCE_PATH);
             float sfxMult = audioCatalog != null ? audioCatalog.attractModeSfxMultiplier : 0f;
@@ -150,7 +161,7 @@ namespace ProjectB.Core.Attract
 
         /// <summary>
         /// The hub's hero card chose <paramref name="hero"/>: the menu calls this under its fade (22.10), and the new hero
-        /// starts a fresh fight at the centre, its weapon pool filled now rather than on its first shots.
+        /// starts a fresh fight where the first one began, its weapon pool filled now rather than on its first shots.
         /// </summary>
         public void SwitchHero(HeroData hero)
         {
@@ -173,16 +184,7 @@ namespace ProjectB.Core.Attract
                 xpManager?.ClearAllActive();
                 coinManager?.ClearAllActive();
 
-                if (heroHealth != null)
-                {
-                    Transform t = heroHealth.transform;
-                    t.position = Vector3.zero;
-                    if (t.TryGetComponent<Rigidbody>(out var rb) && !rb.isKinematic)
-                    {
-                        rb.linearVelocity = Vector3.zero;
-                        rb.angularVelocity = Vector3.zero;
-                    }
-                }
+                if (heroHealth != null) PlaceHeroAtSpawn(heroHealth.transform);
 
                 pilot?.ResetSteering();
 
@@ -207,6 +209,28 @@ namespace ProjectB.Core.Attract
                 cycleTimer = 0f;
                 isResetting = false;
             }
+        }
+
+        /// <summary>
+        /// The hero back where the fight began. Its own height matters: the body's Y is frozen (Rigidbody constraints),
+        /// and a reset to y = 0 left the hero sunk a metre into the floor for good - its lower half drawn as the
+        /// occluded silhouette, its collider in the ground. Body and transform both move: the Rigidbody interpolates and
+        /// writes the transform back from its own pose, so a transform-only move was mostly lost and sometimes kept
+        /// (the trap 21.15 found for enemies).
+        /// </summary>
+        private void PlaceHeroAtSpawn(Transform hero)
+        {
+            Vector3 target = heroSpawnKnown ? heroSpawn : new Vector3(0f, hero.position.y, 0f);
+            if (hero.TryGetComponent<Rigidbody>(out var rb))
+            {
+                if (!rb.isKinematic)
+                {
+                    rb.linearVelocity = Vector3.zero;
+                    rb.angularVelocity = Vector3.zero;
+                }
+                rb.position = target;
+            }
+            hero.position = target;
         }
 
         public void Dispose()

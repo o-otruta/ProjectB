@@ -5,7 +5,9 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using VContainer;
 using ProjectB.Core;
+using ProjectB.Core.Attract;
 using ProjectB.Data;
 using ProjectB.Enemies;
 using ProjectB.Meta;
@@ -140,6 +142,7 @@ namespace ProjectB.Tests.PlayMode
             string firstHeroId = hh.ActiveHeroData != null ? hh.ActiveHeroData.id : string.Empty;
             Assert.AreEqual("knight", firstHeroId);
             int changesBefore = host.SelectionChanges;
+            float heroYBefore = hh.transform.position.y;
 
             // Browsing the hero card (22.10): Mage, Ranger, then the locked Necromancer, which the card does not select.
             heroSel.SelectNext();
@@ -154,6 +157,19 @@ namespace ProjectB.Tests.PlayMode
             while (hh.ActiveHeroData.id == firstHeroId && Time.realtimeSinceStartup < switchDeadline) yield return null;
             Assert.AreEqual("ranger", hh.ActiveHeroData.id, "the last unlocked hero of the series fights behind the menu");
             Assert.AreEqual(changesBefore + 1, host.SelectionChanges, "a series of presses gives one switch");
+
+            // The new hero starts where the fight began, at its own height: the body's Y is frozen, and a reset to y = 0
+            // sank the hero a metre into the floor (its lower half drawn as the occluded silhouette, stuck in the ground).
+            var session = Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<AttractSessionController>();
+            Rigidbody heroBody = hh.GetComponent<Rigidbody>();
+            Assert.AreEqual(heroYBefore, session.HeroSpawn.y, 0.01f);
+            Vector3 fromSpawn = hh.transform.position - session.HeroSpawn;
+            Assert.AreEqual(0f, fromSpawn.y, 0.01f, "the hero keeps its height after the switch");
+            fromSpawn.y = 0f;
+            Assert.Less(fromSpawn.magnitude, 1.5f, "the switch puts the hero back where the fight began");
+            for (int i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
+            Assert.AreEqual(heroYBefore, hh.transform.position.y, 0.01f, "the hero stays at its height");
+            Assert.AreEqual(heroYBefore, heroBody.position.y, 0.01f, "the body is where the transform is");
 
             // The map card on to a locked map: the fight stays where it is.
             var mapSel = Object.FindAnyObjectByType<MapSelectionUI>();
