@@ -82,6 +82,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.menuBgSprite = UiKitGenerator.LoadFrame("kit_menu_bg");
             theme.pipSprite = UiKitGenerator.LoadFrame("kit_pip");
             theme.softPlateSprite = UiKitGenerator.LoadFrame("kit_soft_plate");
+            theme.levelRibbonSprite = UiKitGenerator.LoadFrame("kit_level_ribbon");
             theme.surfaceMaterial = UiKitGenerator.EnsureSurfaceMaterial();
             theme.buttonMaterial = UiKitGenerator.EnsureButtonMaterial();
 

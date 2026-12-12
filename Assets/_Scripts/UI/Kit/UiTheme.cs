@@ -92,7 +92,8 @@ namespace ProjectB.UI
         Shine = 21,
         RibbonTail = 22,
         MenuBg = 23,
-        Pip = 24
+        Pip = 24,
+        LevelRibbon = 25
     }
 
     [Serializable]
@@ -271,6 +272,8 @@ namespace ProjectB.UI
         public Sprite pipSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
         public Sprite softPlateSprite;
+        [Tooltip("Bookmark ribbon with swallowtail bottom notch hanging from the full-width XP bar.")]
+        public Sprite levelRibbonSprite;
         public Material surfaceMaterial;
         public Material buttonMaterial;
         [Tooltip("ProjectB/UI/Channel: UI/Default plus per-frame fill and tint values (UiChannelImage) for HUD images that animate every frame (cooldowns, the ultimate charge ring, Overdrive glows), shared with their neighbours so they still batch. A running cooldown or a pulse never re-batches the HUD canvas.")]
@@ -562,6 +565,7 @@ namespace ProjectB.UI
                 case UiSprite.RibbonTail: return ribbonTailSprite;
                 case UiSprite.MenuBg: return menuBgSprite;
                 case UiSprite.Pip: return pipSprite;
+                case UiSprite.LevelRibbon: return levelRibbonSprite;
                 default: return null;
             }
         }
@@ -623,6 +627,7 @@ namespace ProjectB.UI
                 case UiSprite.BarFill:
                 case UiSprite.RibbonTail:
                 case UiSprite.Pip:
+                case UiSprite.LevelRibbon:
                     return true;
                 default:
                     return false;
@@ -645,7 +650,8 @@ namespace ProjectB.UI
                 || sprite == barFrameSprite
                 || sprite == barFillSprite
                 || sprite == ribbonTailSprite
-                || sprite == pipSprite;
+                || sprite == pipSprite
+                || sprite == levelRibbonSprite;
         }
 
         public static Color Hex(int rgb, float alpha = 1f)

@@ -524,12 +524,17 @@ namespace ProjectB.Tests.EditMode
                 Assert.LessOrEqual(ringAlpha, 0.6f);
                 Assert.GreaterOrEqual(ringAlpha, 0.3f);
 
-                // Landscape top-bar optical centers align closely around Y = -51 px.
-                const float targetOpticalY = -51f;
-                AssertLandscapeOpticalCenter(hud.Find("PauseButton"), 4.5f, targetOpticalY);
-                AssertLandscapeOpticalCenter(hud.Find("XpBar"), 0f, targetOpticalY);
-                AssertLandscapeOpticalCenter(hud.Find("RunTimerHud"), 0f, targetOpticalY);
-                AssertLandscapeOpticalCenter(hud.Find("Counters"), 0f, targetOpticalY);
+                // 22.9 layout: full-width top XP bar + hanging gold bookmark ribbon + top row below it.
+                var xpRr = hud.Find("XpBar").GetComponent<ResponsiveRect>();
+                RectPreset xpLand = xpRr.GetPreset(LayoutMode.Landscape);
+                Assert.AreEqual(0f, xpLand.anchorMin.x, 0.001f);
+                Assert.AreEqual(1f, xpLand.anchorMax.x, 0.001f);
+                var ribbonImg = hud.Find("XpBar/LevelTag").GetComponent<Image>();
+                Assert.IsNotNull(ribbonImg);
+                Assert.AreSame(UiTheme.Current.levelRibbonSprite, ribbonImg.sprite, "LevelTag uses kit_level_ribbon sprite");
+
+                AssertLandscapeOpticalCenter(hud.Find("PauseButton"), 0f, -68f);
+                AssertLandscapeOpticalCenter(hud.Find("Counters"), 0f, -56f);
             }
             finally
             {

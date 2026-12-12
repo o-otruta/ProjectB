@@ -10,6 +10,8 @@ namespace ProjectB.UI
     {
         private static readonly string[] CachedLevelLabels = BuildLevelLabels("Lv ");
         private static SystemLanguage cachedLevelLabelsLang = SystemLanguage.English;
+        private static readonly string[] CachedUpperLevelLabels = BuildLevelLabels("LV ");
+        private static SystemLanguage cachedUpperLevelLabelsLang = SystemLanguage.English;
 
         private LevelUp.HeroExperience heroExperience;
         [SerializeField] private Slider xpSlider;
@@ -54,11 +56,33 @@ namespace ProjectB.UI
             return Loc.Format("ui.hud.lv_title", level);
         }
 
+        public static string GetCachedUpperLevelText(int level)
+        {
+            SystemLanguage lang = LocalizationService.Current.CurrentLanguage;
+            if (cachedUpperLevelLabelsLang != lang)
+            {
+                cachedUpperLevelLabelsLang = lang;
+                string prefix = Loc.Get("ui.hud.lv_upper_prefix", "LV ");
+                for (int i = 0; i < CachedUpperLevelLabels.Length; i++)
+                {
+                    CachedUpperLevelLabels[i] = $"{prefix}{i}";
+                }
+            }
+
+            int clamped = Mathf.Max(0, level);
+            if (clamped < CachedUpperLevelLabels.Length)
+            {
+                return CachedUpperLevelLabels[clamped];
+            }
+            return Loc.Get("ui.hud.lv_upper_prefix", "LV ") + clamped;
+        }
+
         [Inject]
         public void Construct(LevelUp.HeroExperience heroExperience)
         {
             this.heroExperience = heroExperience;
             isInitialized = true;
+            RefreshPrefix();
             if (gameObject.activeInHierarchy)
             {
                 Subscribe();
@@ -102,7 +126,12 @@ namespace ProjectB.UI
 
         private void RefreshPrefix()
         {
-            cachedLvUpperPrefix = Loc.Get("ui.hud.lv_upper_prefix", "LV ");
+            string nextPrefix = Loc.Get("ui.hud.lv_upper_prefix", "LV ");
+            if (!string.Equals(cachedLvUpperPrefix, nextPrefix, StringComparison.Ordinal))
+            {
+                cachedLvUpperPrefix = nextPrefix;
+                lastDisplayedLevel = int.MinValue;
+            }
         }
 
         private void Start()
@@ -144,24 +173,26 @@ namespace ProjectB.UI
 
         private void UpdateLevelText(int newLevel)
         {
-            if (levelText != null && newLevel != lastDisplayedLevel)
+            if (newLevel == lastDisplayedLevel) return;
+            lastDisplayedLevel = newLevel;
+
+            if (levelText != null)
             {
-                lastDisplayedLevel = newLevel;
                 levelText.text = GetCachedLevelText(newLevel);
             }
             if (levelBadgeText != null)
             {
-                int len = UiFormat.WriteString(levelBuffer, 0, cachedLvUpperPrefix);
-                len = UiFormat.WriteInt(levelBuffer, len, Mathf.Max(0, newLevel));
                 if (progressBar != null && progressBar.HasSplitLabel && progressBar.Label == levelBadgeText)
                 {
+                    int len = UiFormat.WriteString(levelBuffer, 0, cachedLvUpperPrefix);
+                    len = UiFormat.WriteInt(levelBuffer, len, Mathf.Max(0, newLevel));
                     // Split-colour label: white over the empty part, dark over the green fill.
                     progressBar.SetLabel(levelBuffer, len);
                     if (Application.isPlaying && newLevel > 1) progressBar.PunchLabel();
                 }
                 else
                 {
-                    levelBadgeText.SetCharArray(levelBuffer, 0, len);
+                    levelBadgeText.text = GetCachedUpperLevelText(newLevel);
                     if (Application.isPlaying && newLevel > 1) UiTween.Punch(levelBadgeText.transform, 0.3f, 0.3f);
                 }
             }

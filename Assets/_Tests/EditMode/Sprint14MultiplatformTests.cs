@@ -1553,7 +1553,8 @@ namespace ProjectB.Tests.EditMode
 
                 var xpRr = hud.Find("XpBar").GetComponent<ResponsiveRect>();
                 Assert.IsTrue(xpRr.HasPreset(LayoutMode.Landscape));
-                Assert.Less(xpRr.GetPreset(LayoutMode.Landscape).anchorMax.x, 0.2f, "XpBar sits in top-left hero block in Landscape");
+                Assert.AreEqual(0f, xpRr.GetPreset(LayoutMode.Landscape).anchorMin.x, 0.001f, "XpBar spans full width in Landscape (22.9)");
+                Assert.AreEqual(1f, xpRr.GetPreset(LayoutMode.Landscape).anchorMax.x, 0.001f, "XpBar spans full width in Landscape (22.9)");
 
                 var abilityVl = hud.Find("AbilityHud").GetComponent<VerticalLayoutGroup>();
                 Assert.IsNotNull(abilityVl, "AbilityHud keeps VerticalLayoutGroup for Portrait");

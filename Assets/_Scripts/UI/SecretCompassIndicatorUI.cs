@@ -98,6 +98,11 @@ namespace ProjectB.UI
         [SerializeField] private float pulseAmplitude = 0.08f;
         [SerializeField] private CameraConfig cameraConfig;
 
+        [Header("Top HUD Safe Bounds (Bug 18)")]
+        [SerializeField] private RectTransform[] topObstructions;
+        [SerializeField] private BossHealthBarUI bossHealthBar;
+        [SerializeField, Min(0f)] private float topClearancePadding = 16f;
+
         private SecretItemSpawner secretItemSpawner;
         private ArenaGenerator arenaGenerator;
         private VacuumMagnetSpawner vacuumMagnetSpawner;
@@ -637,6 +642,43 @@ namespace ProjectB.UI
                 out distanceMeters);
         }
 
+        public float GetTopIndicatorHalfExtent()
+        {
+            float baseExtent = 48f;
+            if (arrowRect != null)
+            {
+                float halfH = arrowRect.rect.height > 0f ? arrowRect.rect.height * 0.5f : arrowRect.sizeDelta.y * 0.5f;
+                if (halfH > 0f)
+                {
+                    baseExtent = Mathf.Max(24f, arrowRect.anchoredPosition.y + halfH);
+                }
+            }
+            return baseExtent * (1f + Mathf.Max(0f, pulseAmplitude));
+        }
+
+        public CompassMargins GetEffectiveMargins()
+        {
+            CompassMargins margins = ActiveMargins;
+            if (parentRect == null && indicatorRect != null)
+            {
+                parentRect = indicatorRect.parent as RectTransform;
+            }
+            if (parentRect != null && topObstructions != null && topObstructions.Length > 0)
+            {
+                float hudBottom = HudTopBounds.MeasureActiveBottom(parentRect, topObstructions);
+                if (bossHealthBar != null && bossHealthBar.IsDamageSummaryVisible && bossHealthBar.DamageSummaryText != null)
+                {
+                    float summaryBottom = HudTopBounds.MeasureBottomFromTop(parentRect, bossHealthBar.DamageSummaryText.rectTransform);
+                    if (summaryBottom > hudBottom) hudBottom = summaryBottom;
+                }
+                if (hudBottom > 0f)
+                {
+                    margins.top = Mathf.Max(margins.top, hudBottom + GetTopIndicatorHalfExtent() + topClearancePadding);
+                }
+            }
+            return margins;
+        }
+
         public bool EvaluateIndicatorState(
             Vector3 heroPos,
             Vector3 itemPos,
@@ -653,7 +695,7 @@ namespace ProjectB.UI
                 cam,
                 canvasSize,
                 maxDistance,
-                ActiveMargins,
+                GetEffectiveMargins(),
                 out anchoredPos,
                 out arrowAngleDeg,
                 out distanceMeters);
@@ -771,5 +813,14 @@ namespace ProjectB.UI
                 }
             }
         }
+
+#if UNITY_EDITOR
+        public void EditorSetupTopObstructions(RectTransform[] obstructions, float padding = 16f, BossHealthBarUI bossBar = null)
+        {
+            topObstructions = obstructions ?? Array.Empty<RectTransform>();
+            topClearancePadding = Mathf.Max(0f, padding);
+            bossHealthBar = bossBar;
+        }
+#endif
     }
 }

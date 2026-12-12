@@ -44,6 +44,17 @@ namespace ProjectB.UI
         [SerializeField, Min(0f)] private float landscapeSpacing = 12f;
         [SerializeField, Min(0f)] private float slideSpeed = 14f;
 
+        [Header("Top-band dynamic bounds (optional, 22.9)")]
+        [SerializeField] private RectTransform[] portraitTopBarRefs = Array.Empty<RectTransform>();
+        [SerializeField] private RectTransform landscapeTimerRef;
+        [SerializeField] private RectTransform bossTrackRef;
+        [SerializeField] private GameObject bossTrackContent;
+        [SerializeField] private RectTransform landscapeRightTopRef;
+        [SerializeField, Min(0f)] private float dynamicTopGap = 12f;
+        [SerializeField, Min(0f)] private float bossUnderTimerGap = 6f;
+        [SerializeField, Min(0f)] private float portraitBossTopGap = 8f;
+        [SerializeField, Min(0f)] private float landscapeRightGap = 12f;
+
         private bool[] wasVisible;
         private LayoutMode currentMode = LayoutMode.Portrait;
         private LayoutModeBinding layoutBinding;
@@ -105,11 +116,12 @@ namespace ProjectB.UI
 
             float t = snap ? 1f : 1f - Mathf.Exp(-slideSpeed * Time.unscaledDeltaTime);
             float gap = ActiveSpacing;
+            bool bossVisible = entries.Length > 0 && IsEntryVisible(entries[0]);
 
             if (currentMode == LayoutMode.Landscape)
             {
-                float centerCursor = landscapeTopOffset;
-                float rightCursor = landscapeRightTopOffset;
+                float centerCursor = ResolveLandscapeCenterTop(bossVisible);
+                float rightCursor = ResolveLandscapeRightTop();
 
                 for (int i = 0; i < entries.Length; i++)
                 {
@@ -132,7 +144,7 @@ namespace ProjectB.UI
                 return;
             }
 
-            float baseTop = topOffset;
+            float baseTop = ResolvePortraitBaseTop(bossVisible);
             float portraitCursor = baseTop;
             float followerY = baseTop;
 
@@ -167,6 +179,58 @@ namespace ProjectB.UI
             }
         }
 
+        public float ResolveLandscapeCenterTop(bool bossVisible)
+        {
+            if (landscapeTimerRef != null && transform is RectTransform hud)
+            {
+                if (bossVisible)
+                {
+                    float timerBottom = HudTopBounds.MeasureBottomFromTop(hud, landscapeTimerRef);
+                    if (timerBottom > 0f) return -(timerBottom + bossUnderTimerGap);
+                }
+                else if (bossTrackRef != null && bossTrackContent != null && bossTrackContent.activeInHierarchy)
+                {
+                    float trackBottom = HudTopBounds.MeasureBottomFromTop(hud, bossTrackRef);
+                    if (trackBottom > 0f) return -(trackBottom + dynamicTopGap);
+                }
+                else
+                {
+                    float timerBottom = HudTopBounds.MeasureBottomFromTop(hud, landscapeTimerRef);
+                    if (timerBottom > 0f) return -(timerBottom + dynamicTopGap);
+                }
+            }
+            return landscapeTopOffset;
+        }
+
+        public float ResolveLandscapeRightTop()
+        {
+            if (landscapeRightTopRef != null && landscapeRightTopRef.gameObject.activeInHierarchy && transform is RectTransform hud)
+            {
+                float bottom = HudTopBounds.MeasureBottomFromTop(hud, landscapeRightTopRef);
+                if (bottom > 0f) return -(bottom + landscapeRightGap);
+            }
+            return landscapeRightTopOffset;
+        }
+
+        public float ResolvePortraitBaseTop(bool bossVisible)
+        {
+            if (portraitTopBarRefs != null && portraitTopBarRefs.Length > 0 && transform is RectTransform hud)
+            {
+                float topRowBottom = HudTopBounds.MeasureActiveBottom(hud, portraitTopBarRefs);
+                if (topRowBottom > 0f)
+                {
+                    if (bossVisible) return -(topRowBottom + portraitBossTopGap);
+                    if (bossTrackRef != null && bossTrackContent != null && bossTrackContent.activeInHierarchy)
+                    {
+                        float trackBottom = HudTopBounds.MeasureBottomFromTop(hud, bossTrackRef);
+                        if (trackBottom > topRowBottom) topRowBottom = trackBottom;
+                    }
+                    return -(topRowBottom + dynamicTopGap);
+                }
+            }
+            return topOffset;
+        }
+
         private static void MoveY(RectTransform rt, float targetY, float t)
         {
             Vector2 p = rt.anchoredPosition;
@@ -189,6 +253,29 @@ namespace ProjectB.UI
             landscapeTopOffset = centerTop;
             landscapeRightTopOffset = rightTop;
             landscapeSpacing = gap;
+            wasVisible = null;
+        }
+
+        public void EditorSetupTopBand(
+            RectTransform[] portraitTopRefs,
+            RectTransform landTimer,
+            RectTransform track,
+            GameObject trackContent,
+            RectTransform landRight,
+            float topGap = 12f,
+            float bossTimerGap = 6f,
+            float portraitBossGap = 8f,
+            float rightGap = 12f)
+        {
+            portraitTopBarRefs = portraitTopRefs ?? Array.Empty<RectTransform>();
+            landscapeTimerRef = landTimer;
+            bossTrackRef = track;
+            bossTrackContent = trackContent;
+            landscapeRightTopRef = landRight;
+            dynamicTopGap = topGap;
+            bossUnderTimerGap = bossTimerGap;
+            portraitBossTopGap = portraitBossGap;
+            landscapeRightGap = rightGap;
             wasVisible = null;
         }
     }

@@ -11,6 +11,7 @@ using ProjectB.Abilities;
 using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.BalanceBot;
+using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Elements;
 using ProjectB.Enemies;
@@ -19,6 +20,7 @@ using ProjectB.Meta;
 using ProjectB.Player;
 using ProjectB.UI;
 using TMPro;
+using Unity.Profiling;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -55,15 +57,24 @@ namespace ProjectB.Tests.PlayMode
         private static bool runTimeOnly;
         private static bool codexOnly;
         private static bool achievementsOnly;
+        private static bool hud229Only;
+        private static StringBuilder drawCallLog;
         private const float MinReadablePx = 10f;
         private const string Abilities = "Assets/_ScriptableObjects/Abilities/";
         private const string Cards = "Assets/_ScriptableObjects/Cards/";
         private const int Seed = 1900;
 
+        private static readonly string[] SubmittedDrawCallCounters =
+        {
+            "SRP Batcher Draw Calls Count", "Standard Draw Calls Count", "Standard Instanced Draw Calls Count",
+            "Standard Indirect Draw Calls Count", "BRG Draw Calls Count", "BRG Indirect Draw Calls Count",
+            "Null Geometry Draw Calls Count", "Null Geometry Indirect Draw Calls Count"
+        };
+
         private static readonly Vector2Int[] Sizes =
         {
             new Vector2Int(800, 450), new Vector2Int(907, 510), new Vector2Int(1216, 684), new Vector2Int(1280, 720),
-            new Vector2Int(1920, 1080), new Vector2Int(1080, 1920)
+            new Vector2Int(1920, 1080), new Vector2Int(1080, 1920), new Vector2Int(1080, 2340), new Vector2Int(1080, 2520)
         };
 
         private static string outputDirectory;
@@ -82,6 +93,8 @@ namespace ProjectB.Tests.PlayMode
             runTimeOnly = screens == "runtime";
             codexOnly = screens == "codex";
             achievementsOnly = screens == "achievements";
+            hud229Only = screens == "hud229";
+            drawCallLog = hud229Only ? new StringBuilder() : null;
             logDirectory = Path.Combine("Logs", "UiReadability", label);
             Directory.CreateDirectory(outputDirectory);
             Directory.CreateDirectory(logDirectory);
@@ -121,6 +134,10 @@ namespace ProjectB.Tests.PlayMode
                     {
                         yield return CaptureAchievements(save, suffix);
                     }
+                    else if (hud229Only)
+                    {
+                        yield return CaptureHud229(save, suffix);
+                    }
                     else
                     {
                         if (!runTimeOnly) yield return CaptureMenuFtue(save, suffix);
@@ -144,6 +161,8 @@ namespace ProjectB.Tests.PlayMode
             }
 
             File.WriteAllText(Path.Combine(logDirectory, "summary.txt"), summary.ToString());
+            if (drawCallLog != null && drawCallLog.Length > 0)
+                File.WriteAllText(Path.Combine(logDirectory, "hud_draw_calls.txt"), drawCallLog.ToString());
             Debug.Log("[UiReadability] " + Path.Combine(logDirectory, "summary.txt") + "\n" + summary);
         }
 
@@ -611,6 +630,172 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(game.IsGameOverPresented, Is.True, "victory screen");
             yield return WaitRealtime(3.5f);
             yield return Capture($"run_victory_{suffix}.png");
+        }
+
+        // ------------------------------------------------------------------ 22.9 run HUD frames & draw calls
+
+        private static IEnumerator CaptureHud229(SaveManager save, string suffix)
+        {
+            // Mid-run (7:30): LV 12, XP fill ~65%, combo x35 (+15% XP & COINS), Reaction toast + North shrine compass (bugs 17 & 18).
+            PrepareSave(save, BalanceBotMetaTier.Full, menuFtuePending: false);
+            UnityEngine.Random.InitState(Seed);
+            ArenaGenerator.SetNextRunSeedOverride(Seed);
+            if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+            yield return SceneManager.LoadSceneAsync("Gameplay");
+            var game = Object.FindAnyObjectByType<GameManager>();
+            for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+            Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            var clock = scope.Container.Resolve<RunClock>();
+            var director = scope.Container.Resolve<MapBossDirector>();
+            var comboTracker = scope.Container.Resolve<RunComboTracker>();
+            var eventBus = scope.Container.Resolve<GameEventBus>();
+            var hero = Object.FindAnyObjectByType<HeroHealth>();
+            hero.SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            foreach (string asset in new[] { "FireballData", "ChainLightningData", "RainCloudData", "IceAuraData", "IronSkinData" })
+            {
+                AbilityData data = Load<AbilityData>(Abilities + asset + ".asset");
+                if (heroAbilities.GetActiveAbilityById(data.id) == null) heroAbilities.AddAbility(data);
+            }
+
+            clock.JumpTo(450f);
+            yield return WaitRealtime(0.5f);
+
+            var xpBar = Object.FindAnyObjectByType<XpBarUI>();
+            if (xpBar != null)
+            {
+                typeof(XpBarUI).GetMethod("UpdateLevelText", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(xpBar, new object[] { 12 });
+                typeof(XpBarUI).GetMethod("UpdateXpBar", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(xpBar, new object[] { 65, 100 });
+            }
+
+            yield return WaitRealtime(2f);
+            while (comboTracker.CurrentCombo < 35) comboTracker.RegisterKill();
+            yield return null;
+
+            yield return MeasureHudDrawCalls(suffix);
+
+            if (comboTracker.CurrentCombo < 35) while (comboTracker.CurrentCombo < 35) comboTracker.RegisterKill();
+            else comboTracker.RegisterKill();
+
+            eventBus.Publish(new ReactionDiscoveredEvent(ReactionId.ThermalShock, 1));
+            var northPoi = new GameObject("CompassNorthPoi");
+            northPoi.transform.position = hero.transform.position + new Vector3(0f, 0f, 30f);
+            SecretCompassIndicatorUI.RegisterDynamicPoi(northPoi.transform, CompassPoiType.ChallengeShrine, 80f);
+            yield return WaitRealtime(0.45f);
+            yield return Capture($"run_hud_mid_{suffix}.png");
+            SecretCompassIndicatorUI.UnregisterDynamicPoi(northPoi.transform);
+
+            // Boss fight frame: BossHealthBar + DamageSummary + Combo + North shrine compass.
+            clock.JumpTo(director.BossSeconds);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (director.ActiveBoss == null && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.That(director.ActiveBoss, Is.Not.Null, "the map's boss at its moment");
+            yield return WaitRealtime(4.5f);
+
+            int hit = Mathf.Max(500, director.ActiveBoss.MaxHp / 4);
+            director.ActiveBoss.TakeDamage(hit, isCrit: false);
+            while (comboTracker.CurrentCombo < 20) comboTracker.RegisterKill();
+            comboTracker.RegisterKill();
+            northPoi.transform.position = hero.transform.position + new Vector3(0f, 0f, 30f);
+            SecretCompassIndicatorUI.RegisterDynamicPoi(northPoi.transform, CompassPoiType.ChallengeShrine, 80f);
+            yield return WaitRealtime(0.35f);
+            yield return Capture($"run_boss_hud_{suffix}.png");
+            SecretCompassIndicatorUI.UnregisterDynamicPoi(northPoi.transform);
+            Object.Destroy(northPoi);
+
+            // First run (FTUE): controls hint at bottom + HUD at top.
+            SaveData ftueData = save.Data;
+            ftueData.totalRuns = 0;
+            ftueData.ftueMenuFlowCompleted = false;
+            save.ReplaceDataInMemory(ftueData, saveToActiveStorage: false);
+            UnityEngine.Random.InitState(Seed);
+            ArenaGenerator.SetNextRunSeedOverride(Seed);
+            if (RootServices.TryResolve<RunLaunchContext>(out var ftueLaunch)) ftueLaunch.SetNormal();
+            yield return SceneManager.LoadSceneAsync("Gameplay");
+            game = Object.FindAnyObjectByType<GameManager>();
+            for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+            Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+            Object.FindAnyObjectByType<HeroHealth>().SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            yield return WaitRealtime(1.2f);
+            yield return Capture($"run_ftue_{suffix}.png");
+        }
+
+        private static IEnumerator MeasureHudDrawCalls(string suffix)
+        {
+            GameObject hudObj = GameObject.Find("SafeAreaHUD");
+            if (hudObj == null) yield break;
+
+            Canvas[] hudCanvases = hudObj.GetComponentsInChildren<Canvas>(true);
+            bool[] prevEnabled = new bool[hudCanvases.Length];
+            for (int i = 0; i < hudCanvases.Length; i++) prevEnabled[i] = hudCanvases[i].enabled;
+
+            float prevScale = Time.timeScale;
+            Time.timeScale = 0f;
+            yield return WaitFrames(3);
+
+            var drawRecorders = new ProfilerRecorder[SubmittedDrawCallCounters.Length];
+            for (int i = 0; i < SubmittedDrawCallCounters.Length; i++)
+                drawRecorders[i] = ProfilerRecorder.StartNew(ProfilerCategory.Render, SubmittedDrawCallCounters[i], 16);
+            var setPassRecorder = ProfilerRecorder.StartNew(ProfilerCategory.Render, "SetPass Calls Count", 16);
+
+            try
+            {
+                const int sampleFrames = 10;
+                double drawsOn = 0, setPassOn = 0;
+                yield return WaitFrames(2);
+                for (int f = 0; f < sampleFrames; f++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    drawsOn += SumRecorders(drawRecorders);
+                    setPassOn += setPassRecorder.Valid ? setPassRecorder.LastValue : 0;
+                }
+
+                for (int i = 0; i < hudCanvases.Length; i++) hudCanvases[i].enabled = false;
+                yield return WaitFrames(2);
+                double drawsOff = 0, setPassOff = 0;
+                for (int f = 0; f < sampleFrames; f++)
+                {
+                    yield return new WaitForEndOfFrame();
+                    drawsOff += SumRecorders(drawRecorders);
+                    setPassOff += setPassRecorder.Valid ? setPassRecorder.LastValue : 0;
+                }
+
+                for (int i = 0; i < hudCanvases.Length; i++) hudCanvases[i].enabled = prevEnabled[i];
+                yield return WaitFrames(1);
+
+                double hudDraws = (drawsOn - drawsOff) / sampleFrames;
+                double hudSetPass = (setPassOn - setPassOff) / sampleFrames;
+                int activeNested = 0;
+                for (int i = 0; i < hudCanvases.Length; i++)
+                    if (prevEnabled[i] && hudCanvases[i].gameObject.activeInHierarchy) activeNested++;
+
+                string line = $"{suffix}: submittedDrawCalls={hudDraws:0.##} (on={drawsOn / sampleFrames:0.##}, off={drawsOff / sampleFrames:0.##}), "
+                    + $"setPass={hudSetPass:0.##}, activeHudCanvases={activeNested}";
+                drawCallLog?.AppendLine(line);
+                Debug.Log("[UiReadability][HUD DrawCalls] " + line);
+            }
+            finally
+            {
+                Time.timeScale = prevScale;
+                for (int i = 0; i < hudCanvases.Length; i++)
+                    if (hudCanvases[i] != null) hudCanvases[i].enabled = prevEnabled[i];
+                for (int i = 0; i < drawRecorders.Length; i++)
+                    if (drawRecorders[i].Valid) drawRecorders[i].Dispose();
+                if (setPassRecorder.Valid) setPassRecorder.Dispose();
+            }
+        }
+
+        private static long SumRecorders(ProfilerRecorder[] recorders)
+        {
+            long sum = 0;
+            for (int i = 0; i < recorders.Length; i++)
+                if (recorders[i].Valid) sum += recorders[i].LastValue;
+            return sum;
         }
 
         // ------------------------------------------------------------------ helpers

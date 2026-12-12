@@ -496,7 +496,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(Vector2.zero, abilityRect.anchorMax, "AbilityHud must be anchored to the bottom-left corner");
                 var bossBar = safeArea.Find("BossHealthBar") as RectTransform;
                 Assert.IsNotNull(bossBar);
-                Assert.LessOrEqual(bossBar.anchoredPosition.y, -225f, "BossHealthBar must sit cleanly below the HP bar");
+                Assert.LessOrEqual(bossBar.anchoredPosition.y, -118f, "BossHealthBar must sit cleanly below the top HUD row");
                 var combo = safeArea.GetComponentInChildren<ComboHudUI>(true);
                 Assert.IsNotNull(combo);
                 Transform comboContent = combo.transform.Find("Content");

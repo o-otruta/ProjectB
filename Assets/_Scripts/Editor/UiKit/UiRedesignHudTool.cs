@@ -22,31 +22,56 @@ namespace ProjectB.EditorScripts.UiKit
         public const string TIMER_HUD_NAME = "RunTimerHud";
         public const string LEGACY_TIMER_HUD_NAME = "WaveHud";
         public const string BOSS_TRACK_NAME = "BossTrack";
-        public const float BOSS_NODE_SIZE = 52f;
-        public const float BOSS_TRACK_HEIGHT = 56f;
-        public const float BOSS_BAR_HEIGHT = 18f;
-        public const float BOSS_MARK_SIZE = 24f;
-        public const float BOSS_RUNNER_SIZE = 32f;
-        public const float BOSS_TRACK_WIDTH_PORTRAIT = 600f;
-        /// <summary>Landscape: the bar starts this far right of the timer HUD's left edge (after the 206 px timer).</summary>
-        public const float BOSS_TRACK_LEFT_LANDSCAPE = 222f;
+        public const float BOSS_NODE_SIZE = 48f;
+        public const float BOSS_TRACK_HEIGHT = 52f;
+        public const float BOSS_BAR_HEIGHT = 16f;
+        public const float BOSS_MARK_SIZE = 22f;
+        public const float BOSS_RUNNER_SIZE = 30f;
+        public const float BOSS_TRACK_WIDTH_PORTRAIT = 440f;
+        public const float BOSS_TRACK_WIDTH_LANDSCAPE = 420f;
+        /// <summary>Offset below timer HUD top for BossTrack centered beneath the timer (22.9).</summary>
+        public const float BOSS_TRACK_LOCAL_Y_PORTRAIT = -74f;
+        public const float BOSS_TRACK_LOCAL_Y_LANDSCAPE = -70f;
         public const float LEVEL_BADGE_SIZE = 40f;
-        public const float LEVEL_TAG_WIDTH = 118f;
 
-        // Portrait top layout: row 1 = pause / timer / coins+kills, row 2 = XP bar, row 3 = bar to the boss.
-        public const float XP_TOP_Y = -132f;               // below the 96 px pause button
-        public const float TRACK_TOP_Y_PORTRAIT = -186f;   // relative to the screen top (the timer HUD sits at -6 -> -180 inside)
-        public const float TIMER_HEIGHT = 80f;
-        public const float TIMER_SCALE = 1.75f;
-        public const float PILL_HEIGHT = 50f;
-        public const float TOP_STACK_OFFSET = -266f;
-        public const float TOP_STACK_OFFSET_LANDSCAPE = -96f;
-        public const float RIGHT_RAIL_TOP_OFFSET_LANDSCAPE = -88f;
+        // 22.9 Run HUD layout (Portrait & Landscape follow the same structure):
+        // full-width thin XP bar at the very top, then row of Pause + hanging gold ribbon (left),
+        // RunTimer centered (with BossTrack directly beneath it), and Coins/Kills (right).
+        public const float XP_BAR_HEIGHT = 16f;
+        public const float PAUSE_TOP_Y = -26f;
+        public const float PAUSE_SIZE_PORTRAIT = 92f;
+        public const float PAUSE_SIZE_LANDSCAPE = 84f;
+        public const float LEVEL_RIBBON_X_PORTRAIT = 130f;
+        public const float LEVEL_RIBBON_WIDTH_PORTRAIT = 120f;
+        public const float LEVEL_RIBBON_HEIGHT_PORTRAIT = 74f;
+        public const float LEVEL_RIBBON_X_LANDSCAPE = 122f;
+        public const float LEVEL_RIBBON_WIDTH_LANDSCAPE = 118f;
+        public const float LEVEL_RIBBON_HEIGHT_LANDSCAPE = 72f;
+        public const float TIMER_HUD_TOP_Y = -18f;
+        public const float TIMER_WIDTH = 240f;
+        public const float TIMER_HEIGHT_PORTRAIT = 70f;
+        public const float TIMER_HEIGHT_LANDSCAPE = 68f;
+        public const float TIMER_SCALE = 1.65f;
+        public const float BOSS_BAR_TOP_Y_PORTRAIT = -126f;
+        public const float BOSS_BAR_WIDTH_PORTRAIT = 880f;
+        public const float BOSS_BAR_HEIGHT_PORTRAIT = 110f;
+        public const float BOSS_BAR_TOP_Y_LANDSCAPE = -90f;
+        public const float BOSS_BAR_WIDTH_LANDSCAPE = 600f;
+        public const float BOSS_BAR_HEIGHT_LANDSCAPE = 82f;
+        public const float COMBO_WIDTH_PORTRAIT = 260f;
+        public const float COMBO_HEIGHT_PORTRAIT = 112f;
+        public const float COMBO_WIDTH_LANDSCAPE = 226f;
+        public const float COMBO_HEIGHT_LANDSCAPE = 106f;
+        public const float ABILITY_HUD_TOP_Y_LANDSCAPE = PAUSE_TOP_Y - PAUSE_SIZE_LANDSCAPE - 16f;
+        public const float TOP_STACK_OFFSET = -156f;
+        public const float TOP_STACK_OFFSET_LANDSCAPE = -152f;
+        public const float RIGHT_RAIL_TOP_OFFSET_LANDSCAPE = -90f;
         public const float STACK_SPACING_LANDSCAPE = 12f;
+        public const float COMPASS_TOP_CLEARANCE = 16f;
         public const float TOP_GRADIENT_ALPHA = 0.52f;
         public const float TOP_GRADIENT_OVERBLEED = 4f;
-        public const float TOP_GRADIENT_HEIGHT_PORTRAIT = 300f;
-        public const float TOP_GRADIENT_HEIGHT_LANDSCAPE = 152f;
+        public const float TOP_GRADIENT_HEIGHT_PORTRAIT = 220f;
+        public const float TOP_GRADIENT_HEIGHT_LANDSCAPE = 188f;
 
         [MenuItem("ProjectB/UI/Redesign/Apply HUD (HP Under Hero, Boss Track)")]
         public static void ApplyMenu()
@@ -58,16 +83,19 @@ namespace ProjectB.EditorScripts.UiKit
             Debug.Log("[UiRedesignHudTool] HUD restyled.");
         }
 
+        [MenuItem("ProjectB/UI/Redesign/Apply Run HUD Sketch (22.9)")]
+        public static void ApplyRunHudMenu()
+        {
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Scene scene = EditorSceneManager.OpenScene(GAMEPLAY_SCENE, OpenSceneMode.Single);
+            ApplyRunHudLayout(scene);
+            EditorSceneManager.SaveScene(scene);
+            Debug.Log("[UiRedesignHudTool] 22.9 Run HUD layout applied.");
+        }
+
         public static void Apply(Scene scene)
         {
-            Transform hud = null;
-            foreach (GameObject root in scene.GetRootGameObjects())
-            {
-                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-                {
-                    if (t.name == "SafeAreaHUD") hud = t;
-                }
-            }
+            Transform hud = FindSafeAreaHud(scene);
             if (hud == null)
             {
                 Debug.LogError("[UiRedesignHudTool] SafeAreaHUD not found.");
@@ -75,43 +103,20 @@ namespace ProjectB.EditorScripts.UiKit
             }
 
             RestyleSlotPrefab();
-            BuildTopGradientScrim(hud);
             RestyleHpBar(hud.Find("HpBar"));
-            RestyleXpBar(hud.Find("XpBar"));
-            BuildBossTrack(FindTimerHud(hud));
             RemoveLockedChips(hud.Find("AbilityHud"));
             RestyleAbilityHud(hud.Find("AbilityHud"));
-            CompactTopRow(hud);
-            RestyleCombo(hud.Find("ComboHud"));
             RestyleUltimate(hud.Find("UltimateButton"));
-
-            var stack = hud.GetComponent<HudTopStack>();
-            if (stack != null)
-            {
-                SetFloat(stack, "topOffset", TOP_STACK_OFFSET);
-                SetFloat(stack, "landscapeTopOffset", TOP_STACK_OFFSET_LANDSCAPE);
-                SetFloat(stack, "landscapeRightTopOffset", RIGHT_RAIL_TOP_OFFSET_LANDSCAPE);
-                SetFloat(stack, "landscapeSpacing", STACK_SPACING_LANDSCAPE);
-                EditorUtility.SetDirty(stack);
-            }
-            EditorSceneManager.MarkSceneDirty(scene);
+            ApplyRunHudLayout(scene);
         }
 
         /// <summary>
-        /// Updates only the top-bar widgets in <c>Gameplay.unity</c> (adds the top gradient scrim, removes pill
-        /// capsules from CoinHud / KillsHud, tightens spacing, and aligns Landscape optical centerline
-        /// to Y = -51 px) without altering PauseButton, HpBar, AbilityHud, UltimateButton, or HudTopStack panels.
+        /// 22.9: Idempotently applies the Run HUD layout sketch and fixes bugs 17 & 18 in <c>Gameplay.unity</c>
+        /// without touching shared UI prefabs or <c>MainMenu.unity</c>. Ends with Portrait presets applied as default.
         /// </summary>
-        public static void ApplyTopBarFrameless(Scene scene)
+        public static void ApplyRunHudLayout(Scene scene)
         {
-            Transform hud = null;
-            foreach (GameObject root in scene.GetRootGameObjects())
-            {
-                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
-                {
-                    if (t.name == "SafeAreaHUD") hud = t;
-                }
-            }
+            Transform hud = FindSafeAreaHud(scene);
             if (hud == null)
             {
                 Debug.LogError("[UiRedesignHudTool] SafeAreaHUD not found.");
@@ -119,24 +124,51 @@ namespace ProjectB.EditorScripts.UiKit
             }
 
             BuildTopGradientScrim(hud);
+            RestyleXpBar(hud.Find("XpBar"));
+            BuildBossTrack(FindTimerHud(hud));
+            CompactTopRow(hud);
+            RestyleBossHealthBar(hud.Find("BossHealthBar"));
+            RestyleCombo(hud.Find("ComboHud"));
+            AlignLandscapeAbilityHud(hud.Find("AbilityHud"));
+            ConfigureTopStack(hud);
+            ConfigureCompassBounds(hud);
 
-            Transform xp = hud.Find("XpBar");
-            if (xp != null && xp.TryGetComponent(out ResponsiveRect xpRr))
+            foreach (GameObject root in scene.GetRootGameObjects())
             {
-                RectPreset landscape = xpRr.GetPreset(LayoutMode.Landscape);
-                landscape.captured = true;
-                landscape.anchoredPosition = new Vector2(242f, -34f);
-                landscape.sizeDelta = new Vector2(316f, 34f);
-                xpRr.SetPreset(LayoutMode.Landscape, landscape);
-                RectPreset portrait = xpRr.GetPreset(LayoutMode.Portrait);
-                if (portrait.captured) portrait.ApplyTo(Rt(xp));
-                EditorUtility.SetDirty(xpRr);
+                foreach (var rr in root.GetComponentsInChildren<ResponsiveRect>(true))
+                {
+                    rr.ApplyLayoutMode(LayoutMode.Portrait);
+                    EditorUtility.SetDirty(rr);
+                }
+                foreach (var ag in root.GetComponentsInChildren<AdaptiveLayoutGroup>(true))
+                {
+                    ag.ApplyLayoutMode(LayoutMode.Portrait);
+                    EditorUtility.SetDirty(ag);
+                }
             }
 
-            ApplyTimerHudLayout(FindTimerHud(hud));
-            ApplyFramelessCounters(hud);
-
             EditorSceneManager.MarkSceneDirty(scene);
+        }
+
+        private static Transform FindSafeAreaHud(Scene scene)
+        {
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "SafeAreaHUD") return t;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Re-applies the 22.9 top-bar geometry (full-width XP bar, hanging bookmark ribbon, centered timer + boss track,
+        /// frameless counters).
+        /// </summary>
+        public static void ApplyTopBarFrameless(Scene scene)
+        {
+            ApplyRunHudLayout(scene);
         }
 
         // ------------------------------------------------------------------ top gradient scrim
@@ -210,36 +242,87 @@ namespace ProjectB.EditorScripts.UiKit
             }
         }
 
-        // ------------------------------------------------------------------ XP + level tag
+        // ------------------------------------------------------------------ XP + level bookmark ribbon
 
         private static void RestyleXpBar(Transform xp)
         {
             if (xp == null) return;
-            Presets(Rt(xp),
-                P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(LEVEL_TAG_WIDTH * 0.5f, XP_TOP_Y), new Vector2(-48f - LEVEL_TAG_WIDTH, 38f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(242f, -34f), new Vector2(316f, 34f)));
+            RectPreset fullTop = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, XP_BAR_HEIGHT));
+            Presets(Rt(xp), fullTop, fullTop);
+
+            Transform frame = xp.Find("Frame");
+            if (frame != null)
+            {
+                frame.SetSiblingIndex(0);
+                Stretch(Rt(frame));
+                GetOrAdd<ThemedGraphic>(frame.gameObject).Configure(UiColor.SurfaceSunken, 0.95f, UiSprite.Solid);
+                if (frame.TryGetComponent(out Image fImg))
+                {
+                    fImg.sprite = Theme.solidSprite;
+                    fImg.type = Image.Type.Simple;
+                    fImg.material = null;
+                    fImg.raycastTarget = false;
+                    EditorUtility.SetDirty(fImg);
+                }
+                EditorUtility.SetDirty(frame.gameObject);
+            }
+
+            Transform fill = xp.Find("Fill");
+            Image fillImg = fill != null ? fill.GetComponent<Image>() : null;
+            if (fill != null)
+            {
+                fill.SetSiblingIndex(frame != null ? 1 : 0);
+                Stretch(Rt(fill), 0f, 2f, 0f, 0f);
+                GetOrAdd<ThemedGraphic>(fill.gameObject).Configure(UiColor.XpFill, 1f, UiSprite.BarFill);
+                if (fillImg != null)
+                {
+                    fillImg.sprite = Theme.barFillSprite;
+                    fillImg.type = Image.Type.Filled;
+                    fillImg.fillMethod = Image.FillMethod.Horizontal;
+                    fillImg.fillOrigin = (int)Image.OriginHorizontal.Left;
+                    fillImg.material = Theme.surfaceMaterial;
+                    fillImg.raycastTarget = false;
+                    EditorUtility.SetDirty(fillImg);
+                }
+                EditorUtility.SetDirty(fill.gameObject);
+            }
+
+            if (xp.TryGetComponent(out ProgressBarUI progress))
+            {
+                progress.EditorSetup(fillImg, null, null, ProgressLabelFormat.None, UiColor.XpFill);
+                progress.EditorSetupSplitLabel(null, null, null, null, 0f, UiColor.Background);
+                EditorUtility.SetDirty(progress);
+            }
 
             Transform old = xp.Find("LevelTag");
             if (old != null) Object.DestroyImmediate(old.gameObject);
-            var tag = Img(xp, "LevelTag", UiSprite.Squircle, UiColor.Gold, 1f, false, true);
-            Place(Rt(tag), new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(8f, 0f), new Vector2(LEVEL_TAG_WIDTH + 12f, 56f));
-            var text = Txt(tag.transform, "Text", "LV 1", UiTextStyle.Caption, UiColor.TextDark, TextAlignmentOptions.Center, true, 1.05f);
-            Object.DestroyImmediate(text.GetComponent<ThemedText>());
-            Stretch(Rt(text), 8f, 14f, 8f, 2f);
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.font = Theme.bodyBoldFont != null ? Theme.bodyBoldFont : (Theme.displayFont != null ? Theme.displayFont : text.font);
-            if (text.font != null)
-            {
-                text.fontSharedMaterial = (Theme.heavyFlatMaterial != null && Theme.bodyBoldFont != null)
-                    ? Theme.heavyFlatMaterial
-                    : text.font.material;
-            }
-            text.fontSize = Theme.captionSize * 1.05f;
+            var tag = Img(xp, "LevelTag", UiSprite.LevelRibbon, UiColor.Gold, 1f, false, true);
+            tag.type = Image.Type.Simple;
+            tag.material = Theme.surfaceMaterial;
+            tag.transform.SetAsLastSibling();
+            Presets(Rt(tag),
+                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(LEVEL_RIBBON_X_PORTRAIT, 0f), new Vector2(LEVEL_RIBBON_WIDTH_PORTRAIT, LEVEL_RIBBON_HEIGHT_PORTRAIT)),
+                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(LEVEL_RIBBON_X_LANDSCAPE, 0f), new Vector2(LEVEL_RIBBON_WIDTH_LANDSCAPE, LEVEL_RIBBON_HEIGHT_LANDSCAPE)));
 
-            // The tag now carries the level: the old in-bar label group goes away.
+            var text = Txt(tag.transform, "Text", "LV 1", UiTextStyle.Button, UiColor.TextDark, TextAlignmentOptions.Center, true, 0.7f);
+            text.gameObject.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 0.7f, setSize: true, heavyFlat: true);
+            Stretch(Rt(text), 8f, 24f, 8f, 4f);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Theme.minTextSize;
+            text.fontSizeMax = Theme.ReadableSize(Theme.buttonSize * 0.7f);
+            EditorUtility.SetDirty(text);
+
+            // No text inside the thin full-width bar; remove legacy LabelGroup so no orphaned TMP_Text remains.
             Transform labelGroup = xp.Find("LabelGroup");
-            if (labelGroup != null) labelGroup.gameObject.SetActive(false);
-            Set(xp.GetComponent<XpBarUI>(), "levelBadgeText", text);
+            if (labelGroup != null) Object.DestroyImmediate(labelGroup.gameObject);
+            if (xp.TryGetComponent(out XpBarUI xpUi))
+            {
+                Set(xpUi, "progressBar", progress);
+                Set(xpUi, "levelBadgeText", text);
+                EditorUtility.SetDirty(xpUi);
+            }
         }
 
         // ------------------------------------------------------------------ run timer + bar to the boss
@@ -319,40 +402,49 @@ namespace ProjectB.EditorScripts.UiKit
             ApplyTimerHudLayout(timerHud);
         }
 
-        /// <summary>Presets of the timer HUD, its timer and the bar to the boss in both orientations.</summary>
+        /// <summary>Presets of the timer HUD, its timer and the bar to the boss below it in both orientations (22.9).</summary>
         private static void ApplyTimerHudLayout(Transform timerHud)
         {
             if (timerHud == null) return;
 
             Presets(Rt(timerHud),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(420f, 128f)),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -15f), new Vector2(652f, 72f)));
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TIMER_HUD_TOP_Y), new Vector2(BOSS_TRACK_WIDTH_PORTRAIT, 126f)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TIMER_HUD_TOP_Y), new Vector2(BOSS_TRACK_WIDTH_LANDSCAPE, 122f)));
 
             Transform timer = timerHud.Find("TimerText");
             if (timer != null)
             {
                 GetOrAdd<ThemedText>(timer.gameObject).Configure(UiTextStyle.Number, TIMER_SCALE);
+                if (timer.TryGetComponent(out TMP_Text timerTmp))
+                {
+                    timerTmp.alignment = TextAlignmentOptions.Center;
+                    timerTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                    timerTmp.overflowMode = TextOverflowModes.Overflow;
+                    EditorUtility.SetDirty(timerTmp);
+                }
                 Presets(Rt(timer),
-                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(0f, TIMER_HEIGHT)),
-                    P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(206f, 72f)));
+                    P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(TIMER_WIDTH, TIMER_HEIGHT_PORTRAIT)),
+                    P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(TIMER_WIDTH, TIMER_HEIGHT_LANDSCAPE)));
             }
 
             Transform track = timerHud.Find(BOSS_TRACK_NAME);
             if (track == null) return;
             Presets(Rt(track),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TRACK_TOP_Y_PORTRAIT + 6f), new Vector2(BOSS_TRACK_WIDTH_PORTRAIT, BOSS_TRACK_HEIGHT)),
-                P(new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -2f), new Vector2(-BOSS_TRACK_LEFT_LANDSCAPE, BOSS_TRACK_HEIGHT)));
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, BOSS_TRACK_LOCAL_Y_PORTRAIT), new Vector2(BOSS_TRACK_WIDTH_PORTRAIT, BOSS_TRACK_HEIGHT)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, BOSS_TRACK_LOCAL_Y_LANDSCAPE), new Vector2(BOSS_TRACK_WIDTH_LANDSCAPE, BOSS_TRACK_HEIGHT)));
         }
 
         // ------------------------------------------------------------------ compact top row
 
-        /// <summary>Squircle pause button, timer, and frameless coin / kill counters.</summary>
+        /// <summary>Squircle pause button below XP bar, timer + boss track, and frameless coin / kill counters.</summary>
         private static void CompactTopRow(Transform hud)
         {
             Transform pause = hud.Find("PauseButton");
             if (pause != null)
             {
-                Rt(pause).sizeDelta = new Vector2(96f, 96f);
+                Presets(Rt(pause),
+                    P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, PAUSE_TOP_Y), new Vector2(PAUSE_SIZE_PORTRAIT, PAUSE_SIZE_PORTRAIT)),
+                    P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, PAUSE_TOP_Y), new Vector2(PAUSE_SIZE_LANDSCAPE, PAUSE_SIZE_LANDSCAPE)));
                 var pImg = pause.GetComponent<Image>();
                 if (pImg != null && Theme.squircleSprite != null)
                 {
@@ -403,8 +495,8 @@ namespace ProjectB.EditorScripts.UiKit
             if (kills != null) { kills.SetParent(counters, false); kills.SetSiblingIndex(coins != null ? 1 : 0); }
 
             Presets(Rt(counters),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -14f), new Vector2(196f, 88f)),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -29f), new Vector2(320f, 44f)));
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(196f, 88f)),
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -34f), new Vector2(320f, 44f)));
 
             AdaptiveLayoutGroup stack = GetOrAdd<AdaptiveLayoutGroup>(counters.gameObject);
             stack.childControlWidth = true;
@@ -494,14 +586,23 @@ namespace ProjectB.EditorScripts.UiKit
             LayoutRebuilder.ForceRebuildLayoutImmediate(Rt(counters));
         }
 
-        // ------------------------------------------------------------------ combo & ultimate & slots
+        // ------------------------------------------------------------------ boss bar, combo, stack & compass
+
+        private static void RestyleBossHealthBar(Transform bossBar)
+        {
+            if (bossBar == null) return;
+            Presets(Rt(bossBar),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, BOSS_BAR_TOP_Y_PORTRAIT), new Vector2(BOSS_BAR_WIDTH_PORTRAIT, BOSS_BAR_HEIGHT_PORTRAIT)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, BOSS_BAR_TOP_Y_LANDSCAPE), new Vector2(BOSS_BAR_WIDTH_LANDSCAPE, BOSS_BAR_HEIGHT_LANDSCAPE)));
+            EditorUtility.SetDirty(bossBar.gameObject);
+        }
 
         private static void RestyleCombo(Transform comboHud)
         {
             if (comboHud == null) return;
             Presets(Rt(comboHud),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, TOP_STACK_OFFSET), new Vector2(226f, 160f)),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, RIGHT_RAIL_TOP_OFFSET_LANDSCAPE), new Vector2(226f, 106f)));
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, TOP_STACK_OFFSET), new Vector2(COMBO_WIDTH_PORTRAIT, COMBO_HEIGHT_PORTRAIT)),
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, RIGHT_RAIL_TOP_OFFSET_LANDSCAPE), new Vector2(COMBO_WIDTH_LANDSCAPE, COMBO_HEIGHT_LANDSCAPE)));
 
             Transform content = comboHud.Find("Content");
             if (content == null) return;
@@ -523,13 +624,13 @@ namespace ProjectB.EditorScripts.UiKit
             if (comboText != null)
             {
                 GetOrAdd<ThemedText>(comboText.gameObject).Configure(UiTextStyle.Number, 1.3f);
-                Rt(comboText).anchoredPosition = new Vector2(0f, -10f);
-                Rt(comboText).sizeDelta = new Vector2(-20f, 62f);
+                Rt(comboText).anchoredPosition = new Vector2(0f, -4f);
+                Rt(comboText).sizeDelta = new Vector2(-16f, 62f);
             }
             Transform bonusText = content.Find("BonusText");
             if (bonusText != null)
             {
-                // H2 preset = outlined Rubik, readable over grass without a panel; size stays micro.
+                // H2 preset = legible over grass without a panel; right/center aligned cleanly inside ComboHud.
                 GetOrAdd<ThemedText>(bonusText.gameObject).Configure(UiTextStyle.H2, 1f, setSize: false);
                 if (bonusText.TryGetComponent(out TMP_Text bonusTmp))
                 {
@@ -537,15 +638,95 @@ namespace ProjectB.EditorScripts.UiKit
                     bonusTmp.enableAutoSizing = true;
                     bonusTmp.fontSizeMin = Theme.minTextSize;
                     bonusTmp.fontSizeMax = Theme.ReadableSize(Theme.microSize);
+                    bonusTmp.alignment = TextAlignmentOptions.MidlineRight;
+                    EditorUtility.SetDirty(bonusTmp);
                 }
-                Rt(bonusText).anchoredPosition = new Vector2(0f, -72f);
-                Rt(bonusText).sizeDelta = new Vector2(-24f, 34f);
+                Rt(bonusText).anchoredPosition = new Vector2(0f, -70f);
+                Rt(bonusText).sizeDelta = new Vector2(-16f, 34f);
             }
             Transform timerBg = content.Find("TimerBarBg");
             if (timerBg != null)
             {
                 Undo.DestroyObjectImmediate(timerBg.gameObject);
             }
+        }
+
+        private static void AlignLandscapeAbilityHud(Transform abilityHud)
+        {
+            if (abilityHud == null || !abilityHud.TryGetComponent(out ResponsiveRect rr)) return;
+            RectPreset l = rr.GetPreset(LayoutMode.Landscape);
+            if (!l.captured) return;
+            l.anchoredPosition = new Vector2(24f, ABILITY_HUD_TOP_Y_LANDSCAPE);
+            rr.SetPreset(LayoutMode.Landscape, l);
+            EditorUtility.SetDirty(rr);
+        }
+
+        private static void ConfigureTopStack(Transform hud)
+        {
+            var stack = hud.GetComponent<HudTopStack>();
+            if (stack == null) return;
+
+            SetFloat(stack, "topOffset", TOP_STACK_OFFSET);
+            SetFloat(stack, "landscapeTopOffset", TOP_STACK_OFFSET_LANDSCAPE);
+            SetFloat(stack, "landscapeRightTopOffset", RIGHT_RAIL_TOP_OFFSET_LANDSCAPE);
+            SetFloat(stack, "landscapeSpacing", STACK_SPACING_LANDSCAPE);
+
+            // Bug 17 fix: ComboHud becomes an active Portrait stack entry (immediately below BossHealthBar),
+            // so ReactionToast / WaveEventBanner / AchievementPopup / AutoPickToast stack cleanly below it without overlap.
+            var so = new SerializedObject(stack);
+            SerializedProperty entries = so.FindProperty("entries");
+            Transform comboTf = hud.Find("ComboHud");
+            if (entries != null && comboTf != null)
+            {
+                for (int i = 0; i < entries.arraySize; i++)
+                {
+                    SerializedProperty entry = entries.GetArrayElementAtIndex(i);
+                    if (entry.FindPropertyRelative("slot").objectReferenceValue == comboTf)
+                    {
+                        entry.FindPropertyRelative("landscapeOnly").boolValue = false;
+                        entry.FindPropertyRelative("landscapeChannel").enumValueIndex = (int)HudStackChannel.RightRail;
+                    }
+                }
+            }
+            SerializedProperty followers = so.FindProperty("priorityFollowers");
+            if (followers != null) followers.arraySize = 0;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            Transform pause = hud.Find("PauseButton");
+            Transform levelTag = hud.Find("XpBar/LevelTag");
+            Transform timerHud = FindTimerHud(hud);
+            Transform timerText = timerHud != null ? timerHud.Find("TimerText") : null;
+            Transform bossTrack = timerHud != null ? timerHud.Find(BOSS_TRACK_NAME) : null;
+            GameObject bossTrackContent = bossTrack != null ? bossTrack.Find("Content")?.gameObject : null;
+            Transform counters = hud.Find(COUNTERS_NAME);
+
+            stack.EditorSetupTopBand(
+                portraitTopRefs: new[] { pause as RectTransform, levelTag as RectTransform, timerText as RectTransform, counters as RectTransform },
+                landTimer: timerText as RectTransform,
+                track: bossTrack as RectTransform,
+                trackContent: bossTrackContent,
+                landRight: counters as RectTransform);
+            EditorUtility.SetDirty(stack);
+        }
+
+        private static void ConfigureCompassBounds(Transform hud)
+        {
+            var compass = hud.Find("SecretCompassIndicator")?.GetComponent<SecretCompassIndicatorUI>();
+            if (compass == null) return;
+
+            Transform timerHud = FindTimerHud(hud);
+            Transform bossBar = hud.Find("BossHealthBar");
+            compass.EditorSetupTopObstructions(new[]
+            {
+                hud.Find("XpBar") as RectTransform,
+                hud.Find("PauseButton") as RectTransform,
+                hud.Find("XpBar/LevelTag") as RectTransform,
+                timerHud != null ? timerHud.Find("TimerText") as RectTransform : null,
+                timerHud != null ? timerHud.Find(BOSS_TRACK_NAME + "/Content") as RectTransform : null,
+                hud.Find(COUNTERS_NAME) as RectTransform,
+                bossBar != null ? bossBar.Find("BarPanel") as RectTransform : null
+            }, COMPASS_TOP_CLEARANCE, bossBar != null ? bossBar.GetComponent<BossHealthBarUI>() : null);
+            EditorUtility.SetDirty(compass);
         }
 
         private static void RestyleAbilityHud(Transform abilityHud)

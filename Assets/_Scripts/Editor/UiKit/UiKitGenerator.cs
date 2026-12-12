@@ -117,6 +117,26 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary>
+        /// Single geometric specification for the <c>kit_level_ribbon</c> bookmark hanging below the full-width XP bar:
+        /// flat top joining the XP bar seamlessly, straight sides, swallowtail bottom notch, 3D lip and soft drop shadow
+        /// decoded by <c>ProjectB/UI/ToySurface</c>. Edit here and run <c>GenerateFramesOnly</c>.
+        /// </summary>
+        public static class BookmarkRibbonSpec
+        {
+            public const int Width = 128;
+            public const int Height = 84;
+            public const float PadX = 4f;
+            public const float PadTop = 0f;
+            public const float NotchDepth = 18f;
+            public const float Ledge = 6f;
+            public const float TopFoldShadow = 4f;
+            public const float ShadowSpace = 8f;
+            public const float ShadowOffsetY = 4f;
+            public const float ShadowBlur = 5f;
+            public const float ShadowAlpha = 0.34f;
+        }
+
+        /// <summary>
         /// Shape of the full-bleed menu scrims (<c>kit_grad_left</c> / <c>_top</c> / <c>_bottom</c>): darkest at the screen
         /// edge, then a smoothstep ease (zero slope at both ends) to fully transparent, so there is never a visible border.
         /// FadeStart = share of the scrim that keeps <see cref="MaxAlpha"/> under the menu content before the ease begins.
@@ -196,6 +216,11 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 name = "kit_soft_plate", width = SoftPlateSpec.Size, height = SoftPlateSpec.Size,
                 border = new Vector4(SoftPlateSpec.Fade, SoftPlateSpec.Fade, SoftPlateSpec.Fade, SoftPlateSpec.Fade)
+            },
+            new FrameSpec
+            {
+                name = "kit_level_ribbon", width = BookmarkRibbonSpec.Width, height = BookmarkRibbonSpec.Height,
+                border = Vector4.zero
             }
         };
 
@@ -446,6 +471,7 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_grad_top": FillScrimGradientTop(buf, w, h); break;
                 case "kit_grad_bottom": FillScrimGradientBottom(buf, w, h); break;
                 case "kit_soft_plate": FillSoftPlate(buf, w, h, SoftPlateSpec.Fade); break;
+                case "kit_level_ribbon": FillBookmarkRibbon(buf, w, h); break;
             }
             return buf;
         }
@@ -817,6 +843,65 @@ namespace ProjectB.EditorScripts.UiKit
                 float edgeFade = Mathf.Clamp01(1f - Mathf.Abs(nx) * 2f) * Mathf.Clamp01(1f - Mathf.Abs(ny) * 0.4f);
                 float a = beam * Mathf.Sqrt(edgeFade) * 0.34f;
                 buf[y * w + x] = a > 0.005f ? Lum(1f, a) : default;
+            }
+        }
+
+        private static void FillBookmarkRibbon(Color32[] buf, int w, int h)
+        {
+            float cx = w * 0.5f;
+            float halfW = (w - BookmarkRibbonSpec.PadX * 2f) * 0.5f;
+            float yTop = h - BookmarkRibbonSpec.PadTop;
+            float yBotTip = BookmarkRibbonSpec.ShadowSpace + 2f;
+            float yNotch = yBotTip + BookmarkRibbonSpec.NotchDepth;
+            float segLen = Mathf.Sqrt(halfW * halfW + BookmarkRibbonSpec.NotchDepth * BookmarkRibbonSpec.NotchDepth);
+
+            float BookmarkSdf(float px, float py, out float dSlantOut)
+            {
+                float dx = Mathf.Abs(px - cx);
+                float dSide = dx - halfW;
+                float dTop = py - yTop;
+                dSlantOut = ((yNotch - py) * halfW - dx * BookmarkRibbonSpec.NotchDepth) / segLen;
+                return Mathf.Max(Mathf.Max(dSide, dTop), dSlantOut);
+            }
+
+            float blur = Mathf.Max(1f, BookmarkRibbonSpec.ShadowBlur);
+            float faceRange = Mathf.Max(1f, yTop - (yBotTip + BookmarkRibbonSpec.Ledge));
+
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float px = x + 0.5f;
+                float py = y + 0.5f;
+
+                float dOuter = BookmarkSdf(px, py, out float dSlant);
+                float bodyAlpha = Mathf.Clamp01(0.5f - dOuter);
+
+                float dShadow = BookmarkSdf(px, py + BookmarkRibbonSpec.ShadowOffsetY, out _);
+                float sT = Mathf.Clamp01(1f - dShadow / blur);
+                float edgeFadeY = Mathf.Clamp01(py / 2f);
+                float edgeFadeX = Mathf.Clamp01(Mathf.Min(px, w - px) / 2f);
+                float shadowAlpha = sT * sT * BookmarkRibbonSpec.ShadowAlpha * edgeFadeY * edgeFadeX;
+
+                if (bodyAlpha <= 0f)
+                {
+                    buf[y * w + x] = shadowAlpha > 0.005f ? Lum(0.00f, shadowAlpha) : default;
+                    continue;
+                }
+
+                float faceAlpha = Mathf.Clamp01(0.5f - (dSlant + BookmarkRibbonSpec.Ledge));
+                float tY = Mathf.Clamp01((py - (yBotTip + BookmarkRibbonSpec.Ledge)) / faceRange);
+                float faceLum = Mathf.Lerp(0.72f, 0.78f, tY);
+
+                float topDist = yTop - py;
+                if (topDist < BookmarkRibbonSpec.TopFoldShadow)
+                {
+                    faceLum = Mathf.Lerp(0.60f, faceLum, Mathf.Clamp01(topDist / BookmarkRibbonSpec.TopFoldShadow));
+                }
+
+                float l = Mathf.Lerp(0.38f, faceLum, faceAlpha);
+                float outAlpha = Mathf.Max(bodyAlpha, shadowAlpha);
+                float outLum = Mathf.Lerp(0.00f, l, bodyAlpha / Mathf.Max(0.001f, outAlpha));
+                buf[y * w + x] = Lum(outLum, outAlpha);
             }
         }
 
