@@ -95,9 +95,10 @@ namespace ProjectB.Player
         public float ElementalDamageMultiplier { get; private set; } = 1f;
 
         /// <summary>
-        /// "Elemental Protection" (22.4c hook): the share of element damage on the hero — Burning, Poisoned, current,
-        /// Explosion — and of the Freeze / Stun slow time it takes away. 0 = no protection; the Constellation star
-        /// <c>def_elements</c> (5 × 10 %) sets it in 22.4g. Armour does not work against elements.
+        /// "Elemental Protection": the share of element damage on the hero — Burning, Poisoned, current, Explosion —
+        /// and of the Freeze / Stun slow time it takes away. 0 = no protection; the Constellation star
+        /// <c>def_elements</c> (5 × 10 %, 22.4g) sets it in <see cref="ApplyTalentBonuses"/>. Armour does not work
+        /// against elements.
         /// </summary>
         public float ElementalProtection { get; private set; }
 
@@ -167,6 +168,7 @@ namespace ProjectB.Player
                 ExecuteThresholdPercent = 0f;
                 MiniBossBonusShards = 0;
                 BanishCharges = 0;
+                SetElementalProtection(0f);
             }
             else
             {
@@ -194,6 +196,7 @@ namespace ProjectB.Player
                 ExecuteThresholdPercent = Mathf.Clamp(talentTree.GetTotalEffect(TalentEffectType.ExecuteThresholdPercent), 0f, 50f);
                 MiniBossBonusShards = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.MiniBossBonusShards)));
                 BanishCharges = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.BanishCharges)));
+                SetElementalProtection(talentTree.GetTotalEffect(TalentEffectType.ElementProtectionPercent) / 100f);
             }
 
             if (notify)

@@ -343,7 +343,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsEmpty(n.Validate(), n.Validate());
             }
             Assert.IsNotNull(origin);
-            Assert.AreEqual(35, tree.nodes.Count, "Start + 34 stars (21.7: the 12 synergy stars are gone)");
+            Assert.AreEqual(36, tree.nodes.Count, "Start + 35 stars (21.7: the 12 synergy stars are gone; 22.4g: + Elemental Protection)");
 
             var children = new Dictionary<string, List<string>>();
             foreach (TalentNodeData n in tree.nodes)
@@ -425,6 +425,119 @@ namespace ProjectB.Tests.EditMode
                 }
                 Assert.IsFalse(json.Contains("\"upgrade."), $"{lang}: old upgrade.* keys must be removed");
             }
+        }
+
+        /// <summary>
+        /// The shipped asset is what <see cref="ConstellationTreeBuilder"/> builds from its table, so re-running
+        /// "Rebuild Constellation" has nothing to change. Read-only: compares the assets with the table.
+        /// </summary>
+        [Test]
+        public void TreeAsset_MatchesTheBuilderTable()
+        {
+            TalentTreeData tree = LoadTree();
+            Assert.AreEqual(ConstellationTreeBuilder.Stars.Length + 1, tree.nodes.Count, "Start + every star of the table");
+            Assert.IsTrue(tree.nodes[0].IsOrigin, "Start comes first");
+            for (int i = 0; i < ConstellationTreeBuilder.Stars.Length; i++)
+            {
+                ConstellationTreeBuilder.StarSpec spec = ConstellationTreeBuilder.Stars[i];
+                TalentNodeData n = tree.nodes[i + 1];
+                Assert.AreEqual(spec.id, n.id, "Asset order follows the table");
+                Assert.AreEqual(spec.type, n.nodeType, spec.id);
+                Assert.AreEqual(spec.branch, n.branch, spec.id);
+                Assert.AreEqual(ConstellationTreeBuilder.ToCanvas(spec.mockupPosition), n.position, spec.id);
+                CollectionAssert.AreEqual(spec.parents, n.prerequisiteIds, spec.id);
+                Assert.AreEqual(spec.maxLevel, n.maxLevel, spec.id);
+                Assert.AreEqual(1, n.effects.Count, spec.id);
+                Assert.AreEqual(spec.effect, n.effects[0].type, spec.id);
+                Assert.AreEqual(spec.perLevel, n.effects[0].value, 1e-5f, spec.id);
+                Assert.AreEqual(spec.type == TalentNodeType.Leveled ? spec.coinBase : 0, n.coinBaseCost, spec.id);
+                Assert.AreEqual(spec.type == TalentNodeType.Leveled ? spec.coinMult : 1f, n.coinCostMultiplier, 1e-6f, spec.id);
+                Assert.AreEqual(spec.type == TalentNodeType.Key ? spec.shards : 0, n.shardCost, spec.id);
+                Assert.AreEqual($"talent.{spec.id}.name", n.nameKey, spec.id);
+                Assert.AreEqual($"talent.{spec.id}.desc", n.descriptionKey, spec.id);
+                Assert.IsNotNull(n.icon, spec.id);
+                Assert.AreEqual(spec.icon, n.icon.name, spec.id);
+            }
+        }
+
+        /// <summary>
+        /// Plan 22.4g: "Elemental Protection" — a round Defense star under Armor and Healing, 5 levels × 10 % (up to
+        /// −50 % element damage on the hero), priced like Armor.
+        /// </summary>
+        [Test]
+        public void ElementalProtectionStar_IsARoundDefenseStar_UnderArmorAndHealing_FiveLevelsOfTenPercent()
+        {
+            TalentTreeData tree = LoadTree();
+            TalentNodeData star = tree.GetById("def_elements");
+            TalentNodeData armor = tree.GetById("def_armor");
+            Assert.IsNotNull(star, "def_elements is in the tree");
+            Assert.IsTrue(star.IsLeveled, "Round star bought with coins");
+            Assert.AreEqual(TalentBranch.Defense, star.branch);
+            CollectionAssert.AreEquivalent(new[] { "def_armor", "def_healing" }, star.prerequisiteIds);
+            Assert.AreEqual(5, star.MaxLevel);
+            Assert.AreEqual(10f, star.GetEffectValue(TalentEffectType.ElementProtectionPercent), 1e-5f, "10 % a level");
+            Assert.AreEqual(29, (int)TalentEffectType.ElementProtectionPercent, "Enum values are never reused");
+            Assert.AreEqual(armor.coinBaseCost, star.coinBaseCost, "Priced like Armor");
+            Assert.AreEqual(armor.coinCostMultiplier, star.coinCostMultiplier, 1e-6f, "Priced like Armor");
+            int[] prices = new int[star.MaxLevel];
+            for (int l = 0; l < prices.Length; l++) prices[l] = star.GetCostForLevel(l);
+            CollectionAssert.AreEqual(new[] { 150, 195, 255, 330, 430 }, prices);
+            Assert.AreEqual("element_shield", star.icon.name);
+
+            var mgr = Manager(tree, out SaveManager save);
+            save.AddCoins(100000, saveImmediately: false);
+            Assert.AreEqual(TalentNodeVisibility.Hidden, mgr.GetVisibility("def_elements"), "Deep in the fog on a fresh save");
+            Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.TryBuy("def_elements"));
+
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("def_hp"));
+            Assert.AreEqual(TalentNodeVisibility.Glimpse, mgr.GetVisibility("def_elements"), "Burns like a distant star next to open Armor and Healing");
+            Assert.AreEqual(TalentNodeState.Locked, mgr.GetState("def_elements"));
+
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("def_healing"));
+            Assert.AreEqual(TalentNodeVisibility.Revealed, mgr.GetVisibility("def_elements"), "One bought parent is enough");
+            for (int l = 0; l < 5; l++) Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("def_elements"), $"level {l + 1}");
+            Assert.AreEqual(TalentUnlockResult.MaxLevel, mgr.TryBuy("def_elements"));
+            Assert.AreEqual(50f, mgr.GetTotalEffect(TalentEffectType.ElementProtectionPercent), 1e-4f, "−50 % at most");
+        }
+
+        /// <summary>Totals of the shipped map for the documents (CONTEXT 4.2). 22.4g: 20 → 21 round stars.</summary>
+        [Test]
+        public void ShippedTree_RoundAndKeyStarTotals()
+        {
+            TalentTreeData tree = LoadTree();
+            int round = 0, key = 0, levels = 0, coins = 0, shards = 0;
+            foreach (TalentNodeData n in tree.nodes)
+            {
+                if (n.IsLeveled)
+                {
+                    round++;
+                    levels += n.MaxLevel;
+                    for (int l = 0; l < n.MaxLevel; l++) coins += n.GetCostForLevel(l);
+                }
+                else if (n.IsKeyShaped)
+                {
+                    key++;
+                    shards += n.shardCost;
+                }
+            }
+            Assert.AreEqual(21, round, "Round stars");
+            Assert.AreEqual(14, key, "Key stars");
+            Assert.AreEqual(118, levels, "Levels of every round star");
+            Assert.AreEqual(51995, coins, "Coins for every round star level");
+            Assert.AreEqual(180, shards, "Shards for every key star");
+        }
+
+        /// <summary>The menu FTUE step "Buy your first star" still points at the same star: Health for 80 coins.</summary>
+        [Test]
+        public void ShippedTree_FreshSave_FtueFirstStarIsStillHealth()
+        {
+            var mgr = Manager(LoadTree(), out SaveManager save);
+            TalentNodeData first = mgr.GetCheapestLeveled(out int cost);
+            Assert.AreEqual("def_hp", first.id, "Cheapest open round star (tie with Magnet broken by id)");
+            Assert.AreEqual(80, cost);
+
+            save.AddCoins(80, saveImmediately: false);
+            Assert.AreEqual("def_hp", mgr.GetCheapestAffordableLeveled().id, "The star the FTUE opens for \"Buy\"");
         }
     }
 }

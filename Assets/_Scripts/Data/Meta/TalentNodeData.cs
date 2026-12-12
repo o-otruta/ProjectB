@@ -69,7 +69,12 @@ namespace ProjectB.Data
         /// <summary>Extra Boss Shards per mini-boss kill.</summary>
         MiniBossBonusShards = 27,
         /// <summary>Cards that can be banished from the level-up pool per run.</summary>
-        BanishCharges = 28
+        BanishCharges = 28,
+        /// <summary>
+        /// % less element damage on the hero (Burning, Poisoned, current, Explosion — own and enemy puddles alike) and
+        /// shorter Freeze / Stun slows (22.4g, star "Elemental Protection").
+        /// </summary>
+        ElementProtectionPercent = 29
     }
 
     [Serializable]

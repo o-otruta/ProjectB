@@ -71,6 +71,16 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Poly(B, V2(8, 2.8f), V2(12.2f, 4.3f), V2(11.9f, 8.8f), V2(8, 12.9f));
                 p.Rect(7, 4, 8, 11, W);
             });
+            // 22.4g "Elemental Protection": a shield in the Defense branch teal with a flame on its face.
+            yield return Coloured("element_shield", p =>
+            {
+                p.Poly(CD, V2(8, 1.2f), V2(13.8f, 3.2f), V2(13.4f, 9.2f), V2(8, 14.8f), V2(2.6f, 9.2f), V2(2.2f, 3.2f));
+                p.Poly(C, V2(8, 2.8f), V2(12.2f, 4.3f), V2(11.9f, 8.8f), V2(8, 12.9f), V2(4.1f, 8.8f), V2(3.8f, 4.3f));
+                p.Poly(O, V2(8.4f, 3.4f), V2(10.7f, 7.2f), V2(11.0f, 9.4f), V2(9.9f, 11.4f), V2(8, 12.2f), V2(6.1f, 11.4f),
+                    V2(5.0f, 9.4f), V2(5.4f, 7.4f), V2(6.6f, 6.0f), V2(7.0f, 7.4f));
+                p.Poly(Y, V2(8.2f, 6.2f), V2(9.7f, 8.8f), V2(9.5f, 10.7f), V2(8, 11.4f), V2(6.5f, 10.7f), V2(6.3f, 9.0f), V2(7.2f, 8.2f));
+                p.Circle(8, 10, 1.1f, YL);
+            });
             yield return Coloured("heal", p =>
             {
                 p.Circle(5.4f, 6, 3.3f, R);

@@ -324,6 +324,38 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(3, r.Lost - before, 1, "1.5 a second");
         }
 
+        /// <summary>
+        /// Plan 22.4g: the Constellation star "Elemental Protection" at its last level (5 × 10 %) halves the fire
+        /// under the hero — Burning 1.5 a second instead of 3 — through the run stats, not a hand-set share.
+        /// </summary>
+        [Test]
+        public void ProtectionStar_FiveLevels_HalveTheBurningUnderTheHero()
+        {
+            var tree = ConstellationTestUtil.Tree(created,
+                ConstellationTestUtil.Leveled(created, "def_elements", TalentEffectType.ElementProtectionPercent, 10f, maxLevel: 5));
+            var save = new ProjectB.Meta.SaveManager(new ProjectB.Meta.InMemorySaveStorage());
+            disposables.Add(save);
+            var talents = new ProjectB.Meta.TalentTreeManager(save, tree, null);
+            disposables.Add(talents);
+            save.SetTalentLevel("def_elements", 5, saveImmediately: false);
+
+            Rig plain = NewRig();
+            Rig shielded = NewRig(stats: new HeroRuntimeStats(null, talents));
+            Assert.AreEqual(0.5f, shielded.Stats.ElementalProtection, 1e-5f, "5 levels × 10 %");
+            Assert.AreEqual(3f, plain.Status.BurningPerSecond, 1e-4f);
+            Assert.AreEqual(1.5f, shielded.Status.BurningPerSecond, 1e-4f, "−50 % Burning");
+
+            plain.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 20f, ElementOwner.Enemy);
+            shielded.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 20f, ElementOwner.Enemy);
+            Advance(plain, 0.0625f);
+            Advance(shielded, 0.0625f);
+            int plainBefore = plain.Lost, shieldedBefore = shielded.Lost;
+            Advance(plain, 4f);
+            Advance(shielded, 4f);
+            Assert.AreEqual(12, plain.Lost - plainBefore, 1, "3 a second in the fire without the star");
+            Assert.AreEqual(6, shielded.Lost - shieldedBefore, 1, "1.5 a second with 5 levels of the star");
+        }
+
         [Test]
         public void StatusDamage_NeitherStartsNorRespectsIFrames()
         {
@@ -600,9 +632,9 @@ namespace ProjectB.Tests.EditMode
 
         // ---------------------------------------------------------------- plumbing
 
-        private Rig NewRig(float runSeconds = 0f, RunLaunchContext launch = null)
+        private Rig NewRig(float runSeconds = 0f, RunLaunchContext launch = null, HeroRuntimeStats stats = null)
         {
-            var r = new Rig { Bus = new GameEventBus(), Stats = new HeroRuntimeStats() };
+            var r = new Rig { Bus = new GameEventBus(), Stats = stats ?? new HeroRuntimeStats() };
             r.Bus.Subscribe<HeroDamagedEvent>(r.Damage.Add);
 
             var heroData = Track(ScriptableObject.CreateInstance<HeroData>());

@@ -231,6 +231,49 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, health.CurrentHp, "No regeneration after death");
         }
 
+        // ---------- Elemental protection (22.4g) ----------
+
+        [Test]
+        public void ElementalProtection_StarLevelsReachTheHeroInARun_TenPercentALevel()
+        {
+            HeroRuntimeStats none = StatsWithLeveled(TalentEffectType.ElementProtectionPercent, 10f, 0);
+            Assert.AreEqual(0f, none.ElementalProtection, "No level, no protection");
+            Assert.AreEqual(1f, none.ElementalDamageTakenMultiplier);
+
+            HeroRuntimeStats three = StatsWithLeveled(TalentEffectType.ElementProtectionPercent, 10f, 3);
+            Assert.AreEqual(0.3f, three.ElementalProtection, 1e-5f);
+            Assert.AreEqual(0.7f, three.ElementalDamageTakenMultiplier, 1e-5f);
+
+            HeroRuntimeStats five = StatsWithLeveled(TalentEffectType.ElementProtectionPercent, 10f, 5);
+            Assert.AreEqual(0.5f, five.ElementalProtection, 1e-5f, "−50 % at the last level");
+        }
+
+        [Test]
+        public void ElementalProtection_ReappliedNotStacked_ClearedWithoutATree_AndOffInTheMenuFight()
+        {
+            var tree = ConstellationTestUtil.Tree(created,
+                ConstellationTestUtil.Leveled(created, "elements", TalentEffectType.ElementProtectionPercent, 10f, maxLevel: 5));
+            var save = new SaveManager();
+            save.ResetAll();
+            disposables.Add(save);
+            var mgr = new TalentTreeManager(save, tree, null);
+            disposables.Add(mgr);
+            save.SetTalentLevel("elements", 4, saveImmediately: false);
+
+            var stats = new HeroRuntimeStats(null, mgr);
+            stats.ApplyTalentBonuses(mgr);
+            stats.ApplyTalentBonuses(mgr);
+            Assert.AreEqual(0.4f, stats.ElementalProtection, 1e-5f, "Applying the stars again replaces, not stacks");
+            stats.ApplyTalentBonuses(null);
+            Assert.AreEqual(0f, stats.ElementalProtection, "No tree, no protection");
+
+            // The menu fight takes no Constellation stars (hero statuses are off there anyway).
+            var attract = new RunLaunchContext();
+            attract.SetAttract();
+            var menuFight = new HeroRuntimeStats(null, mgr, attract);
+            Assert.AreEqual(0f, menuFight.ElementalProtection, "Attract mode ignores the stars");
+        }
+
         // ---------- Banish ----------
 
         private List<CardData> MakeCards(int count)

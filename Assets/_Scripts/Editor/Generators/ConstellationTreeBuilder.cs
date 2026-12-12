@@ -9,6 +9,7 @@ namespace ProjectB.Editor
     /// <summary>
     /// Sprint 21.6: builds the Constellation star map (Upgrades merged in) from the tables below.
     /// 21.7: the Synergies branch is gone — 35 stars in four branches, key stars cost 180 Shards in total.
+    /// 22.4g: + Elemental Protection — 36 stars (21 round, 14 key).
     /// Idempotent: re-running with unchanged tables leaves every asset untouched.
     /// Coordinates are mockup units (Origin at 0,0, Y down) and are converted to canvas units (Y up) × <see cref="LAYOUT_SCALE"/>.
     /// </summary>
@@ -83,6 +84,9 @@ namespace ProjectB.Editor
             L("def_healing", TalentBranch.Defense, -100, 155, P("def_hp"), "Healing", "heal", 5, 10, 150, 1.30f, TalentEffectType.HealingPercent),
             L("def_speed", TalentBranch.Defense, -250, 135, P("def_armor", "def_healing"), "Move Speed", "bolt", 5, 3, 200, 1.30f, TalentEffectType.MoveSpeedPercent),
             L("def_regen", TalentBranch.Defense, -185, 215, P("def_armor", "def_healing"), "Regeneration", "regen", 5, 0.2f, 250, 1.30f, TalentEffectType.RegenPerSecond),
+            // 22.4g: the third child of Armor and Healing. Speed and Regeneration fan out to the left, so it goes below
+            // Healing, clear of every star, name and the branch title and inside the map's present bounds.
+            L("def_elements", TalentBranch.Defense, -115, 270, P("def_armor", "def_healing"), "Elemental Protection", "element_shield", 5, 10, 150, 1.30f, TalentEffectType.ElementProtectionPercent),
             L("def_iframes", TalentBranch.Defense, -280, 240, P("def_speed", "def_regen"), "Invulnerability", "shield", 2, 0.05f, 600, 1.50f, TalentEffectType.IFrameSeconds),
             K("def_second_wind", TalentBranch.Defense, -345, 300, P("def_iframes"), "Second Wind", "revive", 12, TalentEffectType.SecondWind, 1),
 

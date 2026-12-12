@@ -244,7 +244,7 @@ namespace ProjectB.Tests.EditMode
 
             TalentTreeData tree = Resources.Load<TalentTreeData>("TalentTree");
             Assert.IsNotNull(tree, "Resources/TalentTree.asset is missing");
-            Assert.AreEqual(35, tree.nodes.Count, "Start + 20 coin stars + 14 key stars");
+            Assert.AreEqual(36, tree.nodes.Count, "Start + 21 coin stars + 14 key stars (22.4g: + Elemental Protection)");
             var branches = new HashSet<TalentBranch>();
             int shards = 0;
             foreach (TalentNodeData n in tree.nodes)
