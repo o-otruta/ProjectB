@@ -183,7 +183,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void SpawnFormationMath_AllFiveFormations_StrictlyOffscreen_AcrossAllFourAspectRatios()
+        public void SpawnFormationMath_AllFormations_StrictlyOffscreen_AcrossAllFourAspectRatios()
         {
             Vector2[] aspects =
             {
@@ -387,12 +387,13 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void AllEnemyDataAssets_HaveValidTier_AndDensityCurveConfigLoadsWithFivePatterns()
+        public void AllEnemyDataAssets_HaveValidTier_AndDensityCurveConfigLoadsWithSevenPatterns()
         {
             DensityCurveConfig density = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(density, "Assets/Resources/DensityCurveConfig.asset must exist");
             Assert.IsNotNull(density.patterns);
-            Assert.AreEqual(5, density.patterns.Count, "DensityCurveConfig must wire all 5 SpawnPatternData assets");
+            Assert.AreEqual(7, density.patterns.Count,
+                "DensityCurveConfig must wire the 5 horde patterns, the bat ring and the goblin corridor (22.3b)");
 
             HashSet<SpawnFormationType> types = new HashSet<SpawnFormationType>();
             foreach (SpawnPatternData p in density.patterns)
@@ -400,7 +401,8 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(p);
                 types.Add(p.formationType);
             }
-            Assert.AreEqual(5, types.Count, "All 5 formation types (Ring, ArcWall, Pincer, Stampede, Cluster) must be configured");
+            Assert.AreEqual(6, types.Count,
+                "All 6 formation types (Ring, ArcWall, Pincer, Stampede, Cluster, Corridor) must be configured");
 
             string[] guids = AssetDatabase.FindAssets("t:EnemyData", new[] { "Assets/_ScriptableObjects/Enemies" });
             Assert.GreaterOrEqual(guids.Length, 14, "Expected at least 14 EnemyData assets");
@@ -413,38 +415,139 @@ namespace ProjectB.Tests.EditMode
             }
         }
 
-        [Test]
-        public void WaveEventManager_SwarmRushAndCorridorHorde_RouteThroughSpawnDirectorFormations()
+        // --- 22.3b: formations with their own enemy and a pause ---
+
+        private (WaveManager wm, SpawnDirector director, RunClock clock, DensityCurveConfig density) CreatePatternRig(
+            EnemyData horde, EnemyData own, float ownDebutSeconds, SpawnPatternData pattern)
         {
-            var mob = CreateTestEnemy("FormationEventMob", EnemyTier.Fodder);
-            var cfg = CreateMinimalWaveConfig(mob, maxActive: 300);
-            cfg.waveEventsEnabled = true;
-            cfg.corridorHordeEnabled = true;
-            cfg.swarmRushMinCount = 10;
-            cfg.swarmRushMaxCount = 10;
-            cfg.swarmRushRadius = 10f;
-            cfg.swarmRushEnemyData = mob;
-            cfg.corridorHordeEnemyData = mob;
-            cfg.corridorHordeBatchSize = 6;
-            cfg.corridorHordeCorridorHalfWidth = 3.5f;
+            var cfg = CreateMinimalWaveConfig(horde, maxActive: 300);
+            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
+            // A tiny horde so formations are never held back by the crowd.
+            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 2f), new Keyframe(20f, 2f));
+            density.fodderPackMin = 1;
+            density.fodderPackMax = 1;
+            density.firstFormationDelay = 1f;
+            density.formationIntervalMin = 5f;
+            density.formationIntervalMax = 5f;
+            density.formationMaxOvershoot = 250f;
+            density.patterns = new List<SpawnPatternData> { pattern };
 
-            var (wm, hh, bus) = CreateWaveManager(cfg);
-            var evtGo = Track(new GameObject("EvtMgrFormations", typeof(WaveEventManager)));
-            var evtMgr = evtGo.GetComponent<WaveEventManager>();
-            SetPrivate(evtMgr, "overrideConfig", cfg);
-            evtMgr.Construct(wm, hh, null, null, null, bus, null, wm.RuntimeModifiers);
+            var (wm, _, _) = CreateWaveManager(cfg, density);
+            RunScheduleConfig schedule = Track(TestRunSchedules.FromWaveConfig(cfg, density));
+            schedule.enemies = new[]
+            {
+                new RunEnemyEntry { enemy = horde, debutSeconds = 0f, spawnWeight = 1f },
+                // A tiny weight: the horde hardly picks it, its formation brings it. Weight 0 would take it off the map.
+                new RunEnemyEntry { enemy = own, debutSeconds = ownDebutSeconds, spawnWeight = 0.001f }
+            };
+            wm.SetRunSchedule(schedule);
+            var clock = new RunClock();
+            var director = new SpawnDirector(wm, density, runClock: clock);
+            director.Initialize();
+            return (wm, director, clock, density);
+        }
 
-            int beforeSpawns = wm.Director.TotalFormationSpawns;
-            Assert.IsTrue(evtMgr.StartEvent(WaveEventType.SwarmRush));
-            Assert.AreEqual(SpawnFormationType.Ring, wm.Director.LastFormationType);
-            Assert.AreEqual(10, wm.Director.LastFormationCount);
-            Assert.AreEqual(beforeSpawns + 10, wm.Director.TotalFormationSpawns);
+        private SpawnPatternData CreateRingPattern(EnemyData own, float cooldownSeconds)
+        {
+            var p = Track(ScriptableObject.CreateInstance<SpawnPatternData>());
+            p.patternId = "test_ring";
+            p.formationType = SpawnFormationType.Ring;
+            p.weight = 1f;
+            p.overrideEnemy = own;
+            p.countByMinute = new AnimationCurve(new Keyframe(0f, 8f), new Keyframe(20f, 8f));
+            p.arcAngleDegrees = 360f;
+            p.spreadRadius = 0f;
+            p.cooldownSeconds = cooldownSeconds;
+            return p;
+        }
 
-            int afterSwarm = wm.Director.TotalFormationSpawns;
-            Assert.IsTrue(evtMgr.StartEvent(WaveEventType.CorridorHorde));
-            Assert.AreEqual(SpawnFormationType.ArcWall, wm.Director.LastFormationType);
-            Assert.AreEqual(6, wm.Director.LastFormationCount);
-            Assert.AreEqual(afterSwarm + 6, wm.Director.TotalFormationSpawns);
+        private static void Run(SpawnDirector director, RunClock clock, float seconds)
+        {
+            for (float t = 0f; t < seconds; t += 0.25f)
+            {
+                clock.Tick(0.25f, GameState.Playing);
+                director.TickWithDeltaTime(0.25f);
+            }
+        }
+
+        private static int Count(WaveManager wm, EnemyData data)
+        {
+            int count = 0;
+            foreach (EnemyBase e in wm.ActiveEnemies)
+            {
+                if (e.EnemyData == data) count++;
+            }
+            return count;
+        }
+
+        [Test]
+        public void Formation_WithItsOwnEnemy_WaitsForThatEnemysDebut()
+        {
+            var slime = CreateTestEnemy("DebutSlime");
+            var bat = CreateTestEnemy("DebutBat");
+            SpawnPatternData ring = CreateRingPattern(bat, cooldownSeconds: 0f);
+            var (wm, director, clock, _) = CreatePatternRig(slime, bat, ownDebutSeconds: 120f, ring);
+
+            clock.JumpTo(60f);
+            Assert.IsFalse(director.IsPatternAvailable(ring, 60f), "The bat is not on the map before 2:00");
+            Run(director, clock, 20f);
+            Assert.AreEqual(0, Count(wm, bat), "No bat ring before the bat's debut");
+
+            clock.JumpTo(130f);
+            Assert.IsTrue(director.IsPatternAvailable(ring, 130f));
+            Run(director, clock, 6f);
+            Assert.GreaterOrEqual(Count(wm, bat), 8, "The ring comes once the bat is on the map");
+            Assert.AreEqual(SpawnFormationType.Ring, director.LastFormationType);
+
+            // An enemy that is not on this map never brings its formation.
+            var stranger = CreateTestEnemy("StrangerWisp");
+            SpawnPatternData strangerRing = CreateRingPattern(stranger, cooldownSeconds: 0f);
+            Assert.IsFalse(director.IsPatternAvailable(strangerRing, 600f));
+        }
+
+        [Test]
+        public void Formation_Cooldown_KeepsItAwayForItsSeconds()
+        {
+            var slime = CreateTestEnemy("PauseSlime");
+            var bat = CreateTestEnemy("PauseBat");
+            SpawnPatternData ring = CreateRingPattern(bat, cooldownSeconds: 30f);
+            var (wm, director, clock, _) = CreatePatternRig(slime, bat, ownDebutSeconds: 0f, ring);
+
+            Run(director, clock, 2f);
+            Assert.AreEqual(8, director.TotalFormationSpawns, "The ring fires at 1 s");
+            Assert.Greater(director.CooldownRemaining(ring), 27f);
+            Assert.IsFalse(director.IsPatternAvailable(ring, clock.Seconds), "Paused right after it fired");
+
+            // The scheduler wakes every 5 s, but the ring sits out its 30 s.
+            Run(director, clock, 25f);
+            Assert.AreEqual(8, director.TotalFormationSpawns, "No ring during its pause");
+
+            Run(director, clock, 10f);
+            Assert.AreEqual(16, director.TotalFormationSpawns, "The ring comes back after its pause");
+        }
+
+        [Test]
+        public void Formation_UsesItsOwnRadiusHpAndElites()
+        {
+            var slime = CreateTestEnemy("OwnSlime");
+            var bat = CreateTestEnemy("OwnBat", EnemyTier.Fodder, hp: 40);
+            SpawnPatternData ring = CreateRingPattern(bat, cooldownSeconds: 0f);
+            ring.minRadius = 15f;
+            ring.ignoreTierMultipliers = true;
+            ring.allowElite = false;
+            var (wm, director, _, density) = CreatePatternRig(slime, bat, ownDebutSeconds: 0f, ring);
+            density.fodderHpMultiplier = 0.5f;
+
+            Assert.AreEqual(8, director.SpawnPattern(ring));
+            foreach (EnemyBase e in wm.ActiveEnemies)
+            {
+                if (e.EnemyData != bat) continue;
+                Assert.AreEqual(40, e.MaxHp, "The ring skips the tier multiplier");
+                Assert.IsFalse(e.IsElite);
+                Vector3 offset = e.transform.position - wm.HeroPosition;
+                offset.y = 0f;
+                Assert.GreaterOrEqual(offset.magnitude, 14.9f, "The ring stands at its minimum radius");
+            }
         }
 
         private List<string> RunSeededSpawn(int seed, int unityRandomNoiseSeed)

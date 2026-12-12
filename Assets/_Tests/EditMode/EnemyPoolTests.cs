@@ -81,7 +81,6 @@ namespace ProjectB.Tests.EditMode
             density.patterns = new List<SpawnPatternData> { ring, cluster, null };
             var waves = Track(ScriptableObject.CreateInstance<WaveConfig>());
             waves.goldGoblinData = (FleeingLootEnemyData)goldGoblin;
-            waves.swarmRushEnemyData = walker;
 
             var types = new List<EnemyData> { boss };
             EnemyPoolRoster.Collect(schedule, density, waves, types);
@@ -122,6 +121,39 @@ namespace ProjectB.Tests.EditMode
             // Boss minions have pools too (bosses keep theirs), so the container may hold a few more.
             Assert.GreaterOrEqual(EnemyContainer(waves).childCount, expected.Count,
                 "One ready instance of every enemy type, made before the fight");
+        }
+
+        [Test]
+        public void ForestRun_FormationEnemiesArePooled_AndEnemiesThatLeftTheForestAreNot()
+        {
+            var (waves, schedule, density, _) = CreateForestWaves();
+            waves.EnsurePoolsInitialized();
+            var types = new List<EnemyData>();
+            EnemyPoolRoster.Collect(schedule, density, waves.Config, types);
+
+            // The bat ring and the goblin corridor (22.3b) bring their own enemies.
+            foreach (string name in new[] { "BatData", "GoblinRaiderData" })
+            {
+                EnemyData data = LoadEnemy(name);
+                CollectionAssert.Contains(types, data, name);
+                Assert.IsTrue(waves.HasEnemyPool(data), $"{name}: no pool before the first spawn");
+            }
+
+            // Skeleton, Void Summoner and Frost Wisp left the first map (decision 23). The skeleton keeps a pool only as
+            // a minion of the other maps' bosses, which still sit in the wave config's boss list.
+            foreach (string name in new[] { "SkeletonData", "VoidSummonerData", "FrostWispData" })
+            {
+                CollectionAssert.DoesNotContain(types, LoadEnemy(name), $"{name} is not a forest enemy any more");
+            }
+            Assert.IsFalse(waves.HasEnemyPool(LoadEnemy("VoidSummonerData")), "No pool for the Void Summoner in the forest");
+            Assert.IsFalse(waves.HasEnemyPool(LoadEnemy("FrostWispData")), "No pool for the Frost Wisp in the forest");
+        }
+
+        private static EnemyData LoadEnemy(string name)
+        {
+            var data = AssetDatabase.LoadAssetAtPath<EnemyData>($"Assets/_ScriptableObjects/Enemies/{name}.asset");
+            Assert.IsNotNull(data, name);
+            return data;
         }
 
         [Test]

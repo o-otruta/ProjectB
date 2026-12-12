@@ -152,8 +152,7 @@ namespace ProjectB.Enemies
             {
                 RunEventPoolEntry entry = schedule.eventPool[i];
                 if (entry.type == WaveEventType.None || entry.type == skip || now < entry.fromSeconds) continue;
-                bool enabled = entry.type == WaveEventType.CorridorHorde ? cfg.corridorHordeEnabled : cfg.waveEventsEnabled;
-                if (!enabled || !events.CanStartEvent(entry.type)) continue;
+                if (!cfg.waveEventsEnabled || !events.CanStartEvent(entry.type)) continue;
                 eventBuffer[count++] = entry.type;
             }
             return count;

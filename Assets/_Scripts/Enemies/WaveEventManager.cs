@@ -12,7 +12,7 @@ using ProjectB.Player;
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// Drives wave events (Swarm Rush, Gold Goblin, Blood Moon, Elite Ambush, Corridor Horde) and wave mutators
+    /// Drives wave events (Gold Goblin, Blood Moon, Elite Ambush) and wave mutators
     /// (Fog, Elite Surge, Glass Horde) once started. Since 22.1d1 they start from the run schedule's event stream
     /// (<see cref="RunEventScheduler"/>) or the DEV menu; a mutator lasts its combat seconds. Zero GC allocations during Update.
     /// </summary>
@@ -43,10 +43,6 @@ namespace ProjectB.Enemies
         private int ambushTotalElites;
         private float nextAmbushPruneTime;
         private FleeingLootEnemy activeGoldGoblin;
-        private Vector3 activeCorridorDirection = Vector3.forward;
-        private Vector3 activeCorridorPerp = Vector3.right;
-        private float corridorSpawnTimer;
-        private int corridorSpawnedTotal;
         private bool isSubscribed;
 
         private WaveMutatorData activeMutator;
@@ -80,8 +76,6 @@ namespace ProjectB.Enemies
         public int AmbushTotalElites => ambushTotalElites;
         public int AmbushRemainingElites => ambushElites.Count;
         public FleeingLootEnemy ActiveGoldGoblin => activeGoldGoblin;
-        public Vector3 ActiveCorridorDirection => activeCorridorDirection;
-        public int CorridorSpawnedTotal => corridorSpawnedTotal;
         public Light ArenaDirectionalLight => arenaDirectionalLight;
 
         public WaveMutatorData ActiveMutator => activeMutator;
@@ -263,21 +257,6 @@ namespace ProjectB.Enemies
                 return;
             }
 
-            if (activeEventType == WaveEventType.CorridorHorde)
-            {
-                WaveConfig cfg = ActiveConfig;
-                if (cfg != null)
-                {
-                    corridorSpawnTimer -= deltaTime;
-                    float interval = Mathf.Max(0.05f, cfg.corridorHordeSpawnInterval);
-                    while (corridorSpawnTimer <= 0f)
-                    {
-                        corridorSpawnTimer += interval;
-                        SpawnCorridorHordeBatch(cfg);
-                    }
-                }
-            }
-
             if (eventDuration > 0f)
             {
                 remainingTime -= deltaTime;
@@ -369,11 +348,9 @@ namespace ProjectB.Enemies
             if (cfg == null) return false;
             return type switch
             {
-                WaveEventType.SwarmRush => ResolveSwarmRushEnemy(cfg) != null,
                 WaveEventType.GoldGoblin => cfg.goldGoblinData != null,
                 WaveEventType.BloodMoon => true,
                 WaveEventType.EliteAmbush => cfg.enemySchedule != null && cfg.enemySchedule.Count > 0,
-                WaveEventType.CorridorHorde => ResolveCorridorHordeEnemy(cfg) != null,
                 _ => false
             };
         }
@@ -395,50 +372,15 @@ namespace ProjectB.Enemies
 
             switch (type)
             {
-                case WaveEventType.SwarmRush:
-                    return StartSwarmRush(cfg);
                 case WaveEventType.GoldGoblin:
                     return StartGoldGoblin(cfg);
                 case WaveEventType.BloodMoon:
                     return StartBloodMoon(cfg);
                 case WaveEventType.EliteAmbush:
                     return StartEliteAmbush(cfg);
-                case WaveEventType.CorridorHorde:
-                    return StartCorridorHorde(cfg);
                 default:
                     return false;
             }
-        }
-
-        private bool StartSwarmRush(WaveConfig cfg)
-        {
-            EnemyData swarmEnemy = ResolveSwarmRushEnemy(cfg);
-            if (swarmEnemy == null || waveManager == null) return false;
-
-            int minCount = Mathf.Max(1, cfg.swarmRushMinCount);
-            int maxCount = Mathf.Max(minCount, cfg.swarmRushMaxCount);
-            int count = waveManager.SpawnRng.Range(minCount, maxCount + 1);
-            float radius = Mathf.Max(5f, cfg.swarmRushRadius);
-
-            waveManager.Director.SpawnFormation(
-                SpawnFormationType.Ring,
-                swarmEnemy,
-                count,
-                directionOverride: null,
-                arcAngleDeg: 360f,
-                spreadRadius: 0f,
-                extraMargin: 1.5f,
-                hpScaleOverride: 1f,
-                allowElite: false,
-                minRadiusOverride: radius,
-                ignoreTierHpMultiplier: true);
-
-            BeginEventState(
-                WaveEventType.SwarmRush,
-                cfg.swarmRushDuration,
-                Loc.Get("event.swarm_rush.title", "SWARM RUSH!"),
-                Loc.Get("event.swarm_rush.subtitle", "SURVIVE THE SURROUNDING HORDE!"));
-            return true;
         }
 
         private bool StartGoldGoblin(WaveConfig cfg)
@@ -526,54 +468,6 @@ namespace ProjectB.Enemies
                 Loc.Get("event.elite_ambush.title", "ELITE AMBUSH!"),
                 Loc.Get("event.elite_ambush.subtitle", "DEFEAT 3 ELITES FOR MAGNET & COINS!"));
             return true;
-        }
-
-        private bool StartCorridorHorde(WaveConfig cfg)
-        {
-            EnemyData hordeEnemy = ResolveCorridorHordeEnemy(cfg);
-            if (hordeEnemy == null || waveManager == null) return false;
-
-            float angle = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
-            activeCorridorDirection = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-            activeCorridorPerp = new Vector3(-activeCorridorDirection.z, 0f, activeCorridorDirection.x);
-            corridorSpawnTimer = Mathf.Max(0.05f, cfg.corridorHordeSpawnInterval);
-            corridorSpawnedTotal = 0;
-
-            BeginEventState(
-                WaveEventType.CorridorHorde,
-                cfg.corridorHordeDuration,
-                Loc.Get("event.corridor_horde.title", "HORDE CORRIDOR!"),
-                Loc.Get("event.corridor_horde.subtitle", "HOLD THE LINE AGAINST THE ONSLAUGHT!"));
-
-            SpawnCorridorHordeBatch(cfg);
-            return true;
-        }
-
-        private void SpawnCorridorHordeBatch(WaveConfig cfg)
-        {
-            if (cfg == null || waveManager == null || !waveManager.CanSpawnMoreEnemies) return;
-            EnemyData hordeEnemy = ResolveCorridorHordeEnemy(cfg);
-            if (hordeEnemy == null) return;
-
-            float halfWidth = Mathf.Max(1f, cfg.corridorHordeCorridorHalfWidth);
-            float baseDist = Mathf.Max(10f, cfg.spawnRadiusMax > 0f ? cfg.spawnRadiusMax : 15f);
-            int batch = Mathf.Max(1, cfg.corridorHordeBatchSize);
-            float hpScale = Mathf.Clamp(cfg.corridorHordeHpMultiplier, 0.2f, 1f);
-
-            int spawned = waveManager.Director.SpawnFormation(
-                SpawnFormationType.ArcWall,
-                hordeEnemy,
-                batch,
-                directionOverride: activeCorridorDirection,
-                arcAngleDeg: 28f,
-                spreadRadius: 1.2f,
-                extraMargin: halfWidth + 1.2f,
-                hpScaleOverride: hpScale,
-                allowElite: false,
-                minRadiusOverride: baseDist,
-                ignoreTierHpMultiplier: true);
-
-            corridorSpawnedTotal += spawned;
         }
 
         private void BeginEventState(WaveEventType type, float duration, string title, string subtitle)
@@ -706,7 +600,6 @@ namespace ProjectB.Enemies
             eventDuration = 0f;
             remainingTime = 0f;
             ambushTotalElites = 0;
-            corridorSpawnTimer = 0f;
 
             if (endedType == WaveEventType.BloodMoon)
             {
@@ -742,28 +635,6 @@ namespace ProjectB.Enemies
                 }
             }
             ambushElites.Clear();
-        }
-
-        private EnemyData ResolveSwarmRushEnemy(WaveConfig cfg)
-        {
-            if (cfg.swarmRushEnemyData != null) return cfg.swarmRushEnemyData;
-            if (cfg.enemySchedule == null || cfg.enemySchedule.Count == 0) return null;
-
-            for (int i = 0; i < cfg.enemySchedule.Count; i++)
-            {
-                EnemyWaveEntry entry = cfg.enemySchedule[i];
-                if (entry != null && entry.enemy != null && entry.enemy.name.Contains("Skeleton"))
-                {
-                    return entry.enemy;
-                }
-            }
-            return cfg.enemySchedule[0]?.enemy;
-        }
-
-        private EnemyData ResolveCorridorHordeEnemy(WaveConfig cfg)
-        {
-            if (cfg.corridorHordeEnemyData != null) return cfg.corridorHordeEnemyData;
-            return ResolveSwarmRushEnemy(cfg);
         }
 
         private void ResolveDirectionalLight()

@@ -95,7 +95,7 @@ namespace ProjectB.EditorScripts
 
         private static readonly string[] HordeMixAssets =
         {
-            "SkeletonData", "SlimeData", "SkeletonData", "OrcChargerData", "SlimeData", "ShieldBearerData", "BatData", "SkeletonData"
+            "SkeletonData", "SlimeData", "SkeletonData", "OrcChargerData", "SlimeData", "ShieldOrcData", "BatData", "SkeletonData"
         };
 
         static VisualBenchmarkLauncher()

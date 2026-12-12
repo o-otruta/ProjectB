@@ -31,8 +31,8 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Макс. радиус спавна вокруг героя")]
         public float spawnRadiusMax = 20f;
 
-        [Header("Enemy List (pools, events, DEV menu)")]
-        [Tooltip("Enemies whose pools the run prepares, and the source of Swarm Rush / DEV spawn lists. " +
+        [Header("Enemy List (events, DEV menu)")]
+        [Tooltip("The old enemy list: the DEV spawn list and Elite Ambush's check. Pools come from the run schedule. " +
                  "When and how often an enemy spawns is the run schedule's roster (RunScheduleConfig.enemies, 22.1c).")]
         public List<EnemyWaveEntry> enemySchedule = new List<EnemyWaveEntry>();
 
@@ -151,20 +151,8 @@ namespace ProjectB.Data.Enemies
         public int maxActiveEnemies = 300;
 
         [Header("Wave Events (Sprint 10; slots: RunScheduleConfig.eventSlots)")]
-        [Tooltip("Включить события из пула карты (Swarm Rush, Gold Goblin, Blood Moon, Elite Ambush)")]
+        [Tooltip("Включить события из пула карты (Gold Goblin, Blood Moon, Elite Ambush)")]
         public bool waveEventsEnabled = true;
-
-        [Tooltip("Враг, спавнящийся кольцом во время Swarm Rush (по умолчанию SkeletonData)")]
-        public EnemyData swarmRushEnemyData;
-
-        [Min(1)]
-        public int swarmRushMinCount = 24;
-
-        [Min(1)]
-        public int swarmRushMaxCount = 32;
-
-        public float swarmRushRadius = 12f;
-        public float swarmRushDuration = 12f;
 
         [Tooltip("Данные убегающего лут-гоблина для события Gold Goblin")]
         public FleeingLootEnemyData goldGoblinData;
@@ -179,33 +167,6 @@ namespace ProjectB.Data.Enemies
         public float eliteAmbushRadius = 12f;
         public int eliteAmbushCoinReward = 50;
         public int eliteAmbushCoinBurstCount = 10;
-
-        [Header("Corridor Horde Event (Sprint 16.1)")]
-        [Tooltip("Let event slots pick the one-sided Corridor Horde from the map's event pool")]
-        public bool corridorHordeEnabled = true;
-
-        [Min(3f)]
-        [Tooltip("Duration in seconds of the directional Corridor Horde stream")]
-        public float corridorHordeDuration = 12f;
-
-        [Min(0.05f)]
-        [Tooltip("Seconds between directional horde batches during Corridor Horde")]
-        public float corridorHordeSpawnInterval = 0.30f;
-
-        [Min(1)]
-        [Tooltip("Number of weak mobs spawned per batch during Corridor Horde")]
-        public int corridorHordeBatchSize = 2;
-
-        [Range(0.2f, 1f)]
-        [Tooltip("HP multiplier applied to Corridor Horde mobs so AoE builds mow them down")]
-        public float corridorHordeHpMultiplier = 0.55f;
-
-        [Min(1f)]
-        [Tooltip("Half-width in meters of the directional spawn corridor")]
-        public float corridorHordeCorridorHalfWidth = 3.5f;
-
-        [Tooltip("Weak horde enemy spawned during Corridor Horde (defaults to SwarmRush / Skeleton)")]
-        public EnemyData corridorHordeEnemyData;
 
         [Header("Wave Mutators (Sprint 16.3)")]
         [Tooltip("Let mutator slots of the run schedule start Wave Mutators (Fog, Elite Surge, Glass Horde)")]

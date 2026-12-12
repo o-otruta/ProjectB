@@ -98,11 +98,6 @@ MonoBehaviour:
   arenaPadding: 3
   maxActiveEnemies: 300
   waveEventsEnabled: 1
-  swarmRushEnemyData: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
-  swarmRushMinCount: 24
-  swarmRushMaxCount: 32
-  swarmRushRadius: 15
-  swarmRushDuration: 18
   goldGoblinData: {fileID: 11400000, guid: 76c735530ed44a647a527eb9ee34f91a, type: 2}
   goldGoblinDuration: 22
   bloodMoonDuration: 25
@@ -112,13 +107,6 @@ MonoBehaviour:
   eliteAmbushRadius: 13
   eliteAmbushCoinReward: 50
   eliteAmbushCoinBurstCount: 10
-  corridorHordeEnabled: 1
-  corridorHordeDuration: 12
-  corridorHordeSpawnInterval: 0.3
-  corridorHordeBatchSize: 2
-  corridorHordeHpMultiplier: 0.55
-  corridorHordeCorridorHalfWidth: 3.5
-  corridorHordeEnemyData: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
   waveMutatorsEnabled: 1
   waveMutators:
   - {fileID: 11400000, guid: 9cbbac016adb78e4b830b8731fc99106, type: 2}

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using ProjectB.Core;
 using ProjectB.Core.Events;
@@ -65,9 +66,10 @@ namespace ProjectB.Tests.EditMode
             schedule.livingArenaSeconds = new[] { 300f, 600f };
             schedule.eventPool = new[]
             {
-                new RunEventPoolEntry { type = WaveEventType.SwarmRush, fromSeconds = 0f },
+                new RunEventPoolEntry { type = WaveEventType.GoldGoblin, fromSeconds = 0f },
                 new RunEventPoolEntry { type = WaveEventType.BloodMoon, fromSeconds = 0f },
-                new RunEventPoolEntry { type = WaveEventType.CorridorHorde, fromSeconds = 330f },
+                // Elite Ambush lasts until its elites die: only the last event slot may pick it.
+                new RunEventPoolEntry { type = WaveEventType.EliteAmbush, fromSeconds = 330f },
             };
             return schedule;
         }
@@ -242,10 +244,8 @@ namespace ProjectB.Tests.EditMode
             var cfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
             cfg.maxActiveEnemies = 300;
             cfg.spawnRadiusMax = 15f;
-            cfg.swarmRushEnemyData = mob;
-            cfg.swarmRushMinCount = 4;
-            cfg.swarmRushMaxCount = 6;
-            cfg.corridorHordeEnemyData = mob;
+            cfg.goldGoblinData = AssetDatabase.LoadAssetAtPath<FleeingLootEnemyData>("Assets/_ScriptableObjects/Enemies/GoldGoblinData.asset");
+            Assert.IsNotNull(cfg.goldGoblinData);
             cfg.enemySchedule = new List<EnemyWaveEntry> { new EnemyWaveEntry { enemy = mob, minWave = 1, spawnWeight = 1f } };
             var fog = Track(ScriptableObject.CreateInstance<WaveMutatorData>());
             fog.mutatorType = WaveMutatorType.Fog;
@@ -394,14 +394,14 @@ namespace ProjectB.Tests.EditMode
             RunScheduleConfig forest = RunScheduleProvider.LoadDefault();
             Assert.IsNotNull(forest);
             CollectionAssert.AreEqual(new[] { 240f, 480f, 720f }, forest.miniBossSeconds, "3 mini-bosses: 4:00, 8:00, 12:00");
-            Assert.AreEqual(8, forest.eventSlots.Length);
+            Assert.AreEqual(6, forest.eventSlots.Length);
             int mutatorSlots = 0;
             for (int i = 0; i < forest.eventSlots.Length; i++)
             {
                 if (forest.eventSlots[i].kind == RunEventSlotKind.Mutator) mutatorSlots++;
             }
-            Assert.AreEqual(2, mutatorSlots, "6 events and 2 mutators in one stream");
-            Assert.AreEqual(5, forest.eventPool.Length, "all five events in one pool, Corridor Horde included");
+            Assert.AreEqual(2, mutatorSlots, "4 events and 2 mutators in one stream");
+            Assert.AreEqual(3, forest.eventPool.Length, "Gold Goblin, Blood Moon and Elite Ambush (22.3b)");
             CollectionAssert.AreEqual(new[] { 300f, 600f }, forest.livingArenaSeconds);
 
             Rig rig = CreateRig(forest, seed: 11);

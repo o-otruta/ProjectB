@@ -34,17 +34,16 @@ namespace ProjectB.UI.DevMenu
             b.Note("Test mode stops the waves and clears the map; spawn enemies by hand in the Spawn tab (other maps' bosses too).");
 
             b.Section("Wave events");
-            Event(b, "Swarm Rush", WaveEventType.SwarmRush, DevMenuStyle.Warn);
             Event(b, "Gold Goblin", WaveEventType.GoldGoblin, DevMenuStyle.Gold);
             Event(b, "Blood Moon", WaveEventType.BloodMoon, DevMenuStyle.Danger);
             Event(b, "Elite Ambush", WaveEventType.EliteAmbush, DevMenuStyle.Magic);
-            Event(b, "Corridor Horde", WaveEventType.CorridorHorde, DevMenuStyle.Warn);
 
             b.Section("Mutators");
             Mutator(b, "Fog", WaveMutatorType.Fog, DevMenuStyle.Action);
             Mutator(b, "Elite Surge", WaveMutatorType.EliteSurge, DevMenuStyle.Magic);
             Mutator(b, "Glass Horde", WaveMutatorType.GlassHorde, DevMenuStyle.Warn);
             b.Button("End mutator", () => c.Events?.EndCurrentMutator(false), DevMenuStyle.Neutral);
+            b.Note("The bat ring and the goblin corridor are formations of the horde now: Spawn tab.");
 
             b.Section("Run end and data");
             b.Button("Kill hero", () =>

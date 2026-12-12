@@ -111,13 +111,6 @@ namespace ProjectB.Tests.EditMode
         {
             var cfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
             cfg.maxActiveEnemies = 300;
-            cfg.corridorHordeEnabled = true;
-            cfg.corridorHordeDuration = 12f;
-            cfg.corridorHordeSpawnInterval = 0.30f;
-            cfg.corridorHordeBatchSize = 2;
-            cfg.corridorHordeHpMultiplier = 0.55f;
-            cfg.corridorHordeCorridorHalfWidth = 3.5f;
-            cfg.corridorHordeEnemyData = enemy;
             cfg.enemySchedule = new List<EnemyWaveEntry>
             {
                 new EnemyWaveEntry
@@ -131,7 +124,8 @@ namespace ProjectB.Tests.EditMode
             return cfg;
         }
 
-        // --- Sprint 16.1: Corridor Horde ---
+        // --- Sprint 16.1 ---
+        // Corridor Horde became the goblin corridor formation in 22.3b: FormationStreamTests.
 
         [Test]
         public void WaveNumber_FollowsRunTime_IgnoresDespawns_AndAdvancesWithSurvivors()
@@ -195,61 +189,6 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(15, waveMgr.CurrentWave);
             Assert.AreEqual(1, completedEvents);
             Assert.Greater(waveMgr.EnemiesAlive, 0);
-        }
-
-        [Test]
-        public void WaveEventManager_CorridorHorde_SpawnsFromSingleCorridor_AndEndsCleanly()
-        {
-            // When Corridor Horde may start (the event pool from 5:30) is RunTimelineTests' part since 22.1d1.
-            var hordeMob = Track(ScriptableObject.CreateInstance<EnemyData>());
-            hordeMob.hp = 100;
-            hordeMob.speed = 3f;
-            hordeMob.contactDamage = 5;
-
-            var cfg = CreateMinimalWaveConfig(hordeMob);
-            cfg.waveEventsEnabled = false;
-            cfg.spawnRadiusMax = 15f;
-            cfg.corridorHordeBatchSize = 3;
-            cfg.corridorHordeSpawnInterval = 0.25f;
-            cfg.corridorHordeDuration = 5f;
-            cfg.corridorHordeHpMultiplier = 0.50f;
-            cfg.corridorHordeCorridorHalfWidth = 3.0f;
-
-            var (_, heroHealth, _, bus) = CreateHero();
-            var waveGo = Track(new GameObject("CorridorWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
-            waveMgr.Construct(heroHealth, null, bus, null);
-            waveMgr.EnsurePoolsInitialized();
-
-            var evtGo = Track(new GameObject("CorridorEventMgr", typeof(WaveEventManager)));
-            var evtMgr = evtGo.GetComponent<WaveEventManager>();
-            SetPrivateField(evtMgr, "overrideConfig", cfg);
-            evtMgr.Construct(waveMgr, heroHealth, null, null, null, bus, null, new EnemyRuntimeModifiers());
-
-            Assert.AreEqual(WaveEventType.None, evtMgr.ActiveEventType);
-            Assert.IsTrue(evtMgr.StartEvent(WaveEventType.CorridorHorde));
-            Assert.AreEqual(WaveEventType.CorridorHorde, evtMgr.ActiveEventType);
-            Assert.AreEqual(3, evtMgr.CorridorSpawnedTotal);
-            Assert.AreEqual(3, waveMgr.EnemiesAlive);
-
-            // All spawned enemies must have reduced HP (100 * 0.50 = 50) and lie on the same side (dot > 0 with ActiveCorridorDirection)
-            Vector3 dir = evtMgr.ActiveCorridorDirection;
-            foreach (EnemyBase e in waveMgr.ActiveEnemies)
-            {
-                Assert.AreEqual(50, e.MaxHp, "Corridor Horde mobs must use corridorHordeHpMultiplier");
-                float forwardProj = Vector3.Dot(e.transform.position, dir);
-                Assert.Greater(forwardProj, 8f, "All Corridor Horde mobs should arrive from the chosen corridor direction");
-            }
-
-            // Tick 0.30s -> second batch spawns
-            evtMgr.TickEvent(0.30f);
-            Assert.AreEqual(6, evtMgr.CorridorSpawnedTotal);
-            Assert.AreEqual(6, waveMgr.EnemiesAlive);
-
-            // Tick past remaining duration -> event ends cleanly
-            evtMgr.TickEvent(6.0f);
-            Assert.AreEqual(WaveEventType.None, evtMgr.ActiveEventType);
         }
 
         // --- Sprint 16.2: Splitter Slime, Frost Wisp, Siege Golemite ---
@@ -634,7 +573,6 @@ namespace ProjectB.Tests.EditMode
 
             var cfg = CreateMinimalWaveConfig(enemyData);
             cfg.waveEventsEnabled = false;
-            cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.Fog) };
 
@@ -740,7 +678,6 @@ namespace ProjectB.Tests.EditMode
 
             var cfg = CreateMinimalWaveConfig(enemyData);
             cfg.waveEventsEnabled = false;
-            cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
             cfg.miniBossShardReward = 1;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.EliteSurge) };
@@ -815,7 +752,6 @@ namespace ProjectB.Tests.EditMode
             var cfg = CreateMinimalWaveConfig(enemyData);
             cfg.maxActiveEnemies = 16; // test global cap enforcement under x2 count (10 * 2 = 20 -> capped to 16)
             cfg.waveEventsEnabled = false;
-            cfg.corridorHordeEnabled = false;
             cfg.waveMutatorsEnabled = true;
             cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.GlassHorde) };
 

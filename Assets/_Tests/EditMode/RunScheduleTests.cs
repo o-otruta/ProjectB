@@ -51,29 +51,131 @@ namespace ProjectB.Tests.EditMode
             return (wave, density);
         }
 
-        // Debuts 1:1 by run time, except the three late enemies the author pulled before the boss (22.1c).
-        // Removed when the schedule leaves the wave formulas (22.1d).
+        // The first map's roster (22.3b, decision 23): asset, tier, debut (s), weight — brief 22.3, table 6.1.
+        private static readonly (string asset, EnemyTier tier, float debut, float weight)[] ForestRoster =
+        {
+            ("SlimeData", EnemyTier.Fodder, 0f, 1.4f),
+            ("BatData", EnemyTier.Fodder, 35f, 0.6f),
+            ("GoblinRaiderData", EnemyTier.Fodder, 70f, 0.8f),
+            ("OilSlimeData", EnemyTier.Regular, 105f, 1.6f),
+            ("BombSlimeData", EnemyTier.Regular, 140f, 1.0f),
+            ("OrcChargerData", EnemyTier.Heavy, 180f, 1.0f),
+            ("ShieldOrcData", EnemyTier.Heavy, 300f, 0.9f),
+            ("GoblinData", EnemyTier.Regular, 405f, 1.0f),
+            ("GoblinShamanData", EnemyTier.Regular, 525f, 0.8f),
+            ("SplitterSlimeData", EnemyTier.Regular, 630f, 0.9f),
+            ("SiegeGolemiteData", EnemyTier.Heavy, 705f, 0.8f),
+        };
+
         [Test]
-        public void ForestRoster_DebutsAtTheirWaveStart_ExceptTheThreeCompressedLateEnemies()
+        public void ForestRoster_ElevenEnemies_AtTheirMoments_WithTheirTiersAndWeights()
         {
             RunScheduleConfig s = LoadForest();
-            var (wave, density) = LoadWaveData();
-            var roster = new EnemyRoster(s);
-            Assert.AreEqual(wave.enemySchedule.Count, roster.Count);
-
-            foreach (EnemyWaveEntry e in wave.enemySchedule)
+            Assert.AreEqual(ForestRoster.Length, s.enemies.Length, "Eleven enemies on the first map");
+            for (int i = 0; i < ForestRoster.Length; i++)
             {
-                float expected = e.minWave <= 1 ? 0f : density.EvaluateWaveStartSeconds(e.minWave);
-                if (e.enemy is SplitterEnemyData) expected = 570f;
-                else if (e.enemy is FrostWispEnemyData) expected = 630f;
-                else if (e.enemy is SiegeGolemiteEnemyData) expected = 720f;
+                var (asset, tier, debut, weight) = ForestRoster[i];
+                RunEnemyEntry e = s.enemies[i];
+                Assert.IsNotNull(e.enemy, $"entry {i} ({asset})");
+                Assert.AreEqual(asset, e.enemy.name, $"entry {i}");
+                Assert.AreEqual(tier, e.enemy.tier, asset);
+                Assert.AreEqual(debut, e.debutSeconds, 1e-3f, asset);
+                Assert.AreEqual(0f, e.endSeconds, asset + " stays to the end of the run");
+                Assert.AreEqual(weight, e.spawnWeight, 1e-4f, asset);
+            }
 
-                Assert.IsTrue(roster.IsAvailable(e.enemy, expected + 0.01f), $"{e.enemy.name} must be in the mix from {expected:F1}s");
-                if (expected > 0f)
+            var roster = new EnemyRoster(s);
+            var buffer = new List<RunEnemyEntry>();
+            Assert.AreEqual(6, roster.Collect(180f, buffer), "Six types by 3:00");
+            Assert.AreEqual(11, roster.Collect(705f, buffer), "All eleven by 11:45");
+            Assert.AreEqual(5, roster.Collect(179.9f, buffer));
+        }
+
+        [Test]
+        public void ForestRoster_SkeletonVoidSummonerAndFrostWisp_LeftTheMap_ButStayInTheProject()
+        {
+            RunScheduleConfig s = LoadForest();
+            foreach (string gone in new[] { "SkeletonData", "VoidSummonerData", "FrostWispData" })
+            {
+                var data = AssetDatabase.LoadAssetAtPath<EnemyData>($"Assets/_ScriptableObjects/Enemies/{gone}.asset");
+                Assert.IsNotNull(data, $"{gone} stays for maps 2-4");
+                Assert.IsNotNull(data.modelPrefab, $"{gone} keeps its prefab");
+                foreach (RunEnemyEntry e in s.enemies)
                 {
-                    Assert.IsFalse(roster.IsAvailable(e.enemy, expected - 0.5f), $"{e.enemy.name} must not spawn before {expected:F1}s");
+                    Assert.AreNotSame(data, e.enemy, $"{gone} left the forest");
                 }
             }
+        }
+
+        [Test]
+        public void ForestFormations_BatRingAndGoblinCorridor_BringMapEnemies()
+        {
+            var density = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
+            RunScheduleConfig s = LoadForest();
+            var roster = new EnemyRoster(s);
+
+            SpawnPatternData ring = Find(density, "bat_ring");
+            Assert.AreEqual(SpawnFormationType.Ring, ring.formationType);
+            Assert.AreEqual("BatData", ring.overrideEnemy != null ? ring.overrideEnemy.name : null);
+            Assert.AreEqual(1f, ring.minMinute, 1e-4f);
+            Assert.AreEqual(1f, ring.weight, 1e-4f);
+            Assert.AreEqual(16, ring.EvaluateCount(1f));
+            Assert.AreEqual(32, ring.EvaluateCount(15f));
+            Assert.AreEqual(15f, ring.minRadius, 1e-4f);
+            Assert.IsTrue(ring.ignoreTierMultipliers);
+            Assert.IsFalse(ring.allowElite);
+            Assert.AreEqual(90f, ring.cooldownSeconds, 1e-4f);
+            Assert.IsTrue(roster.IsAvailable(ring.overrideEnemy, ring.minMinute * 60f), "The bat is on the map before its ring");
+
+            SpawnPatternData corridor = Find(density, "goblin_corridor");
+            Assert.AreEqual(SpawnFormationType.Corridor, corridor.formationType);
+            Assert.IsTrue(corridor.IsStream);
+            Assert.AreEqual("GoblinRaiderData", corridor.overrideEnemy != null ? corridor.overrideEnemy.name : null);
+            Assert.AreEqual(5.5f, corridor.minMinute, 1e-4f);
+            Assert.AreEqual(0.8f, corridor.weight, 1e-4f);
+            Assert.AreEqual(12f, corridor.streamDuration, 1e-4f);
+            Assert.AreEqual(0.3f, corridor.streamBatchInterval, 1e-4f);
+            Assert.AreEqual(2, corridor.streamBatchSize);
+            Assert.AreEqual(3.5f, corridor.corridorHalfWidth, 1e-4f);
+            Assert.AreEqual(0.55f, corridor.hpScale, 1e-4f);
+            Assert.IsFalse(corridor.allowElite);
+            Assert.AreEqual(120f, corridor.cooldownSeconds, 1e-4f);
+            Assert.IsTrue(roster.IsAvailable(corridor.overrideEnemy, corridor.minMinute * 60f), "The raider is on the map before its corridor");
+        }
+
+        [Test]
+        public void ForestEventStream_SixSlots_FourEventsAndTwoMutators_ThreeEventsInThePool()
+        {
+            RunScheduleConfig s = LoadForest();
+            float[] seconds = { 90f, 200f, 350f, 555f, 660f, 800f };
+            RunEventSlotKind[] kinds =
+            {
+                RunEventSlotKind.Event, RunEventSlotKind.Event, RunEventSlotKind.Event,
+                RunEventSlotKind.Mutator, RunEventSlotKind.Event, RunEventSlotKind.Mutator
+            };
+            Assert.AreEqual(seconds.Length, s.eventSlots.Length);
+            for (int i = 0; i < seconds.Length; i++)
+            {
+                Assert.AreEqual(seconds[i], s.eventSlots[i].seconds, 1e-3f, $"slot {i + 1}");
+                Assert.AreEqual(kinds[i], s.eventSlots[i].kind, $"slot {i + 1}");
+            }
+            Assert.AreEqual(10f, s.eventSlotJitterSeconds, 1e-4f);
+
+            Assert.AreEqual(3, s.eventPool.Length, "Gold Goblin, Blood Moon, Elite Ambush");
+            AssertPool(s, WaveEventType.GoldGoblin, 60f);
+            AssertPool(s, WaveEventType.BloodMoon, 60f);
+            AssertPool(s, WaveEventType.EliteAmbush, 300f);
+        }
+
+        private static void AssertPool(RunScheduleConfig s, WaveEventType type, float fromSeconds)
+        {
+            foreach (RunEventPoolEntry e in s.eventPool)
+            {
+                if (e.type != type) continue;
+                Assert.AreEqual(fromSeconds, e.fromSeconds, 1e-3f, type.ToString());
+                return;
+            }
+            Assert.Fail($"{type} missing from the event pool");
         }
 
         [Test]

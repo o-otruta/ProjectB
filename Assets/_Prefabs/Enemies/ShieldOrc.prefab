@@ -131,7 +131,7 @@ GameObject:
   - component: {fileID: 3264938812739418801}
   - component: {fileID: 143383209963947271}
   m_Layer: 8
-  m_Name: ShieldBearer
+  m_Name: ShieldOrc
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

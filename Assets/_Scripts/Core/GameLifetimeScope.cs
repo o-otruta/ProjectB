@@ -110,6 +110,9 @@ namespace ProjectB.Core
             // Behind the menu it never brings the boss (MapBossDirector.CanSpawnNow).
             builder.RegisterEntryPoint<MapBossDirector>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<SpawnDirector>().AsSelf();
+            // Stream formations (the goblin corridor, 22.3b). Every mode: it only runs what the director starts, and
+            // behind the menu the director starts no formation.
+            builder.RegisterEntryPoint<FormationStreamRunner>(Lifetime.Scoped).AsSelf();
 
             if (isAttract)
             {

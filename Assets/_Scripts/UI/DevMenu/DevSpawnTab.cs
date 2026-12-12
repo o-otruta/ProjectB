@@ -2,15 +2,16 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
+using ProjectB.Core;
 using ProjectB.Data.Enemies;
 using UnityEngine;
 
 namespace ProjectB.UI.DevMenu
 {
     /// <summary>
-    /// Spawning by hand: any enemy type (bosses, the schedule and the map's roster, formation enemies, summons, event
-    /// enemies; in the editor also enemies no map spawns yet) next to the hero, with count,
-    /// elite and the wave whose HP / damage scaling they get; arena objects and secrets.
+    /// Spawning by hand: any enemy type (bosses, the map's roster, formation enemies, summons, event enemies, the old
+    /// wave list; in the editor also enemies no map spawns yet) next to the hero, with count,
+    /// elite and the wave whose HP / damage scaling they get; the horde's formations (22.3b); arena objects and secrets.
     /// </summary>
     public sealed class DevSpawnTab : IDevMenuTab
     {
@@ -58,6 +59,10 @@ namespace ProjectB.UI.DevMenu
             b.Button("Shrine", () => Close(() => c.Arena?.SpawnShrineNearHero(5.5f)), DevMenuStyle.Magic);
             b.Button("All 3 secrets", () => Close(() => c.Secrets?.SpawnAllSecretsNearHero(5f)), DevMenuStyle.Magic);
 
+            b.Section("Formations");
+            FormationButtons(b);
+            b.Note("A formation comes now, around the hero, even before its enemy's debut; the corridor keeps coming for its seconds.");
+
             b.Section("Enemies");
             listRoot = b.Group("EnemyList");
             list = b.Into(listRoot, 3);
@@ -86,6 +91,28 @@ namespace ProjectB.UI.DevMenu
             c.Waves.JumpToWave(Mathf.Max(1, wave));
             if (c.TestMode) c.HideBossBar();
             notice = c.TestMode ? null : "Waves are running: turn on Test mode to stop spawns";
+        }
+
+        /// <summary>One button per formation of the density config: "Formation: bat ring", "Formation: goblin corridor"...</summary>
+        private void FormationButtons(DevMenuBuilder b)
+        {
+            DensityCurveConfig density = c.Waves != null ? c.Waves.DensityConfig : null;
+            if (density == null || density.patterns == null) return;
+            for (int i = 0; i < density.patterns.Count; i++)
+            {
+                SpawnPatternData pattern = density.patterns[i];
+                if (pattern == null) continue;
+                string label = "Formation: " + (string.IsNullOrEmpty(pattern.patternId) ? pattern.name : pattern.patternId.Replace('_', ' '));
+                b.Button(label, () => Close(() => SpawnFormation(pattern)),
+                    pattern.overrideEnemy != null ? DevMenuStyle.Warn : DevMenuStyle.Action);
+            }
+        }
+
+        private void SpawnFormation(SpawnPatternData pattern)
+        {
+            if (c.Waves == null) return;
+            int spawned = c.Waves.Director.SpawnPattern(pattern);
+            DevLog.Log($"[DevMenu] Formation {pattern.patternId}: {spawned} spawned at {c.Waves.Scaling.Seconds:0}s");
         }
 
         private string StatusLine()
@@ -139,15 +166,6 @@ namespace ProjectB.UI.DevMenu
                     if (boss != null) Add(boss, $"BOSS {boss.bossDisplayName}");
                 }
             }
-            if (config.enemySchedule != null)
-            {
-                for (int i = 0; i < config.enemySchedule.Count; i++)
-                {
-                    EnemyWaveEntry entry = config.enemySchedule[i];
-                    if (entry != null && entry.enemy != null) Add(entry.enemy, $"{Pretty(entry.enemy)} W{entry.minWave}");
-                }
-            }
-
             // The map's roster by run time (22.1c) and the formations' own enemies.
             RunScheduleConfig schedule = c.Waves.Scaling.Schedule;
             if (schedule != null && schedule.enemies != null)
@@ -167,6 +185,15 @@ namespace ProjectB.UI.DevMenu
                     Add(own, $"{Pretty(own)} (formation)");
                 }
             }
+            // The old wave list: enemies that left this map (Skeleton Runner, Void Summoner, Frost Wisp in 22.3b).
+            if (config.enemySchedule != null)
+            {
+                for (int i = 0; i < config.enemySchedule.Count; i++)
+                {
+                    EnemyWaveEntry entry = config.enemySchedule[i];
+                    if (entry != null && entry.enemy != null) Add(entry.enemy, $"{Pretty(entry.enemy)} (other maps)");
+                }
+            }
 
             // Summons and special spawns outside the regular schedule.
             int scheduled = types.Count;
@@ -178,8 +205,6 @@ namespace ProjectB.UI.DevMenu
                 else if (data is BossData boss) Add(boss.minionData, $"{Pretty(boss.minionData)} (boss summon)");
             }
             Add(config.goldGoblinData, "Gold Goblin (event)");
-            Add(config.swarmRushEnemyData, $"{Pretty(config.swarmRushEnemyData)} (swarm)");
-            Add(config.corridorHordeEnemyData, $"{Pretty(config.corridorHordeEnemyData)} (corridor)");
 #if UNITY_EDITOR
             // Enemies no map spawns yet (a new enemy before it joins a roster): editor only, players have no asset list.
             string[] guids = UnityEditor.AssetDatabase.FindAssets("t:EnemyData", new[] { "Assets/_ScriptableObjects/Enemies" });

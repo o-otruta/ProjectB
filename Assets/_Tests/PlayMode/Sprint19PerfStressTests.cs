@@ -169,7 +169,7 @@ namespace ProjectB.Tests.PlayMode
                 waves.SetWavesFrozen(true);
                 waves.DespawnAllActiveEnemies();
                 var mix = new EnemyData[4];
-                string[] names = { "SkeletonData", "SlimeData", "OrcChargerData", "ShieldBearerData" };
+                string[] names = { "SkeletonData", "SlimeData", "OrcChargerData", "ShieldOrcData" };
                 for (int type = 0; type < names.Length; type++)
                 {
                     mix[type] = originalConfig.enemySchedule.Find(entry => entry.enemy != null && entry.enemy.name == names[type]).enemy;

@@ -1091,18 +1091,15 @@ namespace ProjectB.EditorScripts
 
                     if (includeEvents && config.waveEventsEnabled && eventSlots > 0)
                     {
-                        float swarmAvgCount = (config.swarmRushMinCount + config.swarmRushMaxCount) * 0.5f;
-                        GetEnemyDropsPerKill(config.swarmRushEnemyData, density, schedule, midSeconds, coinMult, profile,
-                            out float swarmXpPerKill, out float swarmCoinsPerKill);
-                        float swarmCoins = swarmAvgCount * swarmCoinsPerKill;
+                        // Three events since 22.3b (the bat ring and the goblin corridor are formations, in the kills).
                         float goblinCoins = config.goldGoblinData != null
                             ? (config.goldGoblinData.deathCoinMin + config.goldGoblinData.deathCoinMax) * 0.4f
                             : 45f;
                         float bloodMoonExtraCoins = waveCoins * Mathf.Max(0f, config.bloodMoonCoinMultiplier - 1f);
                         float ambushCoins = config.eliteAmbushCoinReward;
 
-                        float avgEventCoins = (swarmCoins + goblinCoins + bloodMoonExtraCoins + ambushCoins) * 0.25f;
-                        float avgEventXp = (swarmAvgCount * swarmXpPerKill + 8f + waveXp * Mathf.Max(0f, config.bloodMoonXpMultiplier - 1f) + 12f) * 0.25f;
+                        float avgEventCoins = (goblinCoins + bloodMoonExtraCoins + ambushCoins) / 3f;
+                        float avgEventXp = (8f + waveXp * Mathf.Max(0f, config.bloodMoonXpMultiplier - 1f) + 12f) / 3f;
 
                         // Mutator slots are counted as events: their XP / coin bonus is of the same order.
                         waveCoins += avgEventCoins * eventSlots;

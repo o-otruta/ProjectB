@@ -213,7 +213,7 @@ namespace ProjectB.Tests.EditMode
             manager.OnWaveEventCompleted(WaveEventType.GoldGoblin);
             Assert.AreEqual(1, Progress("all_wave_events"));
             Assert.AreEqual(2, Progress("gold_goblin_5"), "Gold Goblin catches are counted, not deduplicated");
-            manager.OnWaveEventCompleted(WaveEventType.SwarmRush);
+            manager.OnWaveEventCompleted(WaveEventType.BloodMoon);
             Assert.AreEqual(2, Progress("all_wave_events"));
             Assert.AreEqual(2, Progress("gold_goblin_5"), "Other events don't count as goblins");
 

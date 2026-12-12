@@ -502,11 +502,9 @@ namespace ProjectB.Meta
         {
             switch (type)
             {
-                case WaveEventType.SwarmRush: return "SwarmRush";
                 case WaveEventType.GoldGoblin: return "GoldGoblin";
                 case WaveEventType.BloodMoon: return "BloodMoon";
                 case WaveEventType.EliteAmbush: return "EliteAmbush";
-                case WaveEventType.CorridorHorde: return "CorridorHorde";
                 default: return type.ToString();
             }
         }

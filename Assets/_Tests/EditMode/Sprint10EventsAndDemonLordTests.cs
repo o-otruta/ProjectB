@@ -213,7 +213,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/DemonMeteorTelegraphMat.mat"));
 
             // 3. Prefabs & ScriptableObjects
-            GameObject shieldPrefab = LoadPrefab("Assets/_Prefabs/Enemies/ShieldBearer.prefab");
+            GameObject shieldPrefab = LoadPrefab("Assets/_Prefabs/Enemies/ShieldOrc.prefab");
             GameObject summonerPrefab = LoadPrefab("Assets/_Prefabs/Enemies/VoidSummoner.prefab");
             GameObject goblinPrefab = LoadPrefab("Assets/_Prefabs/Enemies/GoldGoblin.prefab");
             GameObject demonPrefab = LoadPrefab("Assets/_Prefabs/Enemies/DemonLordBoss.prefab");
@@ -247,7 +247,6 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(waveConfig.bosses[3].demonFireballWeaponData);
             Assert.IsNotNull(waveConfig.bosses[3].demonFireballWeaponData.projectilePrefab);
             Assert.IsTrue(waveConfig.waveEventsEnabled);
-            Assert.IsNotNull(waveConfig.swarmRushEnemyData);
             Assert.IsNotNull(waveConfig.goldGoblinData);
 
             var arenaConfig = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
@@ -333,7 +332,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveEventManager_SchedulingSkipsSpecialWavesAndRunsAllFourEvents()
+        public void WaveEventManager_SchedulingSkipsSpecialWavesAndRunsAllThreeEvents()
         {
             WaveConfig realConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             WaveConfig cfg = Track(Object.Instantiate(realConfig));
@@ -382,15 +381,8 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                // A. Swarm Rush spawns 24-32 mobs
-                Assert.IsTrue(em.StartEvent(WaveEventType.SwarmRush));
-                Assert.AreEqual(WaveEventType.SwarmRush, em.ActiveEventType);
-                Assert.GreaterOrEqual(wm.EnemiesAlive, cfg.swarmRushMinCount);
-                Assert.LessOrEqual(wm.EnemiesAlive, cfg.swarmRushMaxCount);
-                em.EndCurrentEvent(completed: true, Vector3.zero);
-                wm.KillAllActiveEnemies();
-
-                // B. Gold Goblin: hit coins, kill burst 40-80 + Magnet, compass POI, and timeout escape without death loot
+                // Swarm Rush and Corridor Horde became formations of the horde in 22.3b (FormationStreamTests).
+                // A. Gold Goblin: hit coins, kill burst 40-80 + Magnet, compass POI, and timeout escape without death loot
                 Assert.IsTrue(em.StartEvent(WaveEventType.GoldGoblin));
                 FleeingLootEnemy goblin = em.ActiveGoldGoblin;
                 Assert.IsNotNull(goblin);
@@ -426,7 +418,7 @@ namespace ProjectB.Tests.EditMode
                     coin.Tick(1f);
                 }
 
-                // C. Blood Moon: +20% speed, red directional light, x2 XP & Coins, clean restore
+                // B. Blood Moon: +20% speed, red directional light, x2 XP & Coins, clean restore
                 var deterministicEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
                 deterministicEnemy.xpDrop = 5;
                 deterministicEnemy.coinDrop = 3;
@@ -462,7 +454,7 @@ namespace ProjectB.Tests.EditMode
                 em.TickEvent(2.0f);
                 Assert.AreEqual(Color.white.g, dirLight.color.g, 0.02f);
 
-                // D. Elite Ambush: 3 elites (Berserker, Juggernaut, HasteAura) & magnet+coins on final kill
+                // C. Elite Ambush: 3 elites (Berserker, Juggernaut, HasteAura) & magnet+coins on final kill
                 Assert.IsTrue(em.StartEvent(WaveEventType.EliteAmbush));
                 Assert.AreEqual(3, em.AmbushRemainingElites);
                 int ambushTypesMask = 0;
@@ -491,8 +483,8 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsFalse(em.IsEventActive);
                 Assert.IsTrue(lastEnded.Completed);
                 Assert.AreEqual(magnetsBeforeAmbush + 1, Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length);
-                Assert.GreaterOrEqual(startedCount, 5);
-                Assert.GreaterOrEqual(endedCount, 5);
+                Assert.GreaterOrEqual(startedCount, 4);
+                Assert.GreaterOrEqual(endedCount, 4);
             }
             finally
             {
@@ -504,7 +496,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ShieldedEnemy_Blocks65PercentFrontalNonAoEDamage_AllowsFlankRearAoEAndResetsOnPoolReuse()
         {
-            var data = AssetDatabase.LoadAssetAtPath<ShieldedEnemyData>("Assets/_ScriptableObjects/Enemies/ShieldBearerData.asset");
+            var data = AssetDatabase.LoadAssetAtPath<ShieldedEnemyData>("Assets/_ScriptableObjects/Enemies/ShieldOrcData.asset");
             Assert.IsNotNull(data);
 
             var (_, heroHealth, _, _, _, bus) = CreateTestHero();

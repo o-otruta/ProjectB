@@ -6,7 +6,7 @@ using ProjectB.Data.Enemies;
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// Armored ShieldBearer orc that blocks 65% of non-AoE damage arriving within its frontal +/-60 degree arc,
+    /// Armored Shield Orc that blocks 65% of non-AoE damage arriving within its frontal +/-60 degree arc,
     /// rewarding flanking, orbitals, boomerangs, and AoE explosions/spells.
     /// </summary>
     public class ShieldedEnemy : EnemyBase

@@ -24,45 +24,45 @@ MonoBehaviour:
     endSeconds: 0
     spawnWeight: 1.4
   - enemy: {fileID: 11400000, guid: cddf28e2f636f834591c8101af197021, type: 2}
-    debutSeconds: 37.507
+    debutSeconds: 35
+    endSeconds: 0
+    spawnWeight: 0.6
+  - enemy: {fileID: 11400000, guid: 903c620115419b64cb3da0f95853cfb0, type: 2}
+    debutSeconds: 70
+    endSeconds: 0
+    spawnWeight: 0.8
+  - enemy: {fileID: 11400000, guid: 266e6c1fb3b54e678c6805c75d13993e, type: 2}
+    debutSeconds: 105
+    endSeconds: 0
+    spawnWeight: 1.6
+  - enemy: {fileID: 11400000, guid: 25a0c720dfb26e846a0f3ed9c26bf25e, type: 2}
+    debutSeconds: 140
+    endSeconds: 0
+    spawnWeight: 1
+  - enemy: {fileID: 11400000, guid: 9b87d44779d63944c92a508b97ac792e, type: 2}
+    debutSeconds: 180
+    endSeconds: 0
+    spawnWeight: 1
+  - enemy: {fileID: 11400000, guid: a96a65b0a728c8a43bd18ebe89e0fd87, type: 2}
+    debutSeconds: 300
     endSeconds: 0
     spawnWeight: 0.9
-  - enemy: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
-    debutSeconds: 93.193
-    endSeconds: 0
-    spawnWeight: 0.85
-  - enemy: {fileID: 11400000, guid: 25a0c720dfb26e846a0f3ed9c26bf25e, type: 2}
-    debutSeconds: 149.285
-    endSeconds: 0
-    spawnWeight: 0.7
-  - enemy: {fileID: 11400000, guid: 9b87d44779d63944c92a508b97ac792e, type: 2}
-    debutSeconds: 205.844
-    endSeconds: 0
-    spawnWeight: 0.65
-  - enemy: {fileID: 11400000, guid: a96a65b0a728c8a43bd18ebe89e0fd87, type: 2}
-    debutSeconds: 243.757
-    endSeconds: 0
-    spawnWeight: 0.75
   - enemy: {fileID: 11400000, guid: ce3993e4a6d7430479db4af2e92e918f, type: 2}
-    debutSeconds: 319.617
+    debutSeconds: 405
     endSeconds: 0
-    spawnWeight: 0.6
-  - enemy: {fileID: 11400000, guid: 585f18e4a1275584ea9fe4d593fe0cfd, type: 2}
-    debutSeconds: 393.901
+    spawnWeight: 1
+  - enemy: {fileID: 11400000, guid: 8db8930604c077c4ba9f6105d74b349b, type: 2}
+    debutSeconds: 525
     endSeconds: 0
-    spawnWeight: 0.55
+    spawnWeight: 0.8
   - enemy: {fileID: 11400000, guid: 25d0bd16ef89c074784b510140b1c58e, type: 2}
-    debutSeconds: 570
-    endSeconds: 0
-    spawnWeight: 0.65
-  - enemy: {fileID: 11400000, guid: cfe24c033315515489b6d2cd1c58975a, type: 2}
     debutSeconds: 630
     endSeconds: 0
-    spawnWeight: 0.6
+    spawnWeight: 0.9
   - enemy: {fileID: 11400000, guid: 183b1fe6f5515cd42907ad65019589eb, type: 2}
-    debutSeconds: 720
+    debutSeconds: 705
     endSeconds: 0
-    spawnWeight: 0.5
+    spawnWeight: 0.8
   hpByMinute:
     serializedVersion: 2
     m_Curve:
@@ -1292,34 +1292,26 @@ MonoBehaviour:
   - 480
   - 720
   eventSlots:
-  - seconds: 70
+  - seconds: 90
     kind: 0
-  - seconds: 150
+  - seconds: 200
     kind: 0
-  - seconds: 315
-    kind: 0
-  - seconds: 395
+  - seconds: 350
     kind: 0
   - seconds: 555
     kind: 1
-  - seconds: 635
+  - seconds: 660
     kind: 0
-  - seconds: 780
+  - seconds: 800
     kind: 1
-  - seconds: 840
-    kind: 0
   eventSlotJitterSeconds: 10
   eventPool:
-  - type: 1
-    fromSeconds: 56.03
   - type: 2
-    fromSeconds: 56.03
+    fromSeconds: 60
   - type: 3
-    fromSeconds: 56.03
+    fromSeconds: 60
   - type: 4
-    fromSeconds: 56.03
-  - type: 5
-    fromSeconds: 330
+    fromSeconds: 300
   livingArenaSeconds:
   - 300
   - 600

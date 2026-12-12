@@ -609,11 +609,9 @@ namespace ProjectB.UI
             UiTheme theme = UiTheme.Current;
             return type switch
             {
-                WaveEventType.SwarmRush => theme.warning,
                 WaveEventType.GoldGoblin => theme.gold,
                 WaveEventType.BloodMoon => theme.danger,
                 WaveEventType.EliteAmbush => theme.rarityEpic,
-                WaveEventType.CorridorHorde => theme.accent,
                 _ => theme.textPrimary
             };
         }

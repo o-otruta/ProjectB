@@ -555,7 +555,7 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Началось динамическое событие волны (Swarm Rush, Gold Goblin, Blood Moon, Elite Ambush).
+    /// Началось динамическое событие волны (Gold Goblin, Blood Moon, Elite Ambush).
     /// </summary>
     public struct WaveEventStartedEvent
     {

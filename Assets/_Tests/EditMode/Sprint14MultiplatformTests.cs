@@ -1271,7 +1271,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveManager_AndWaveEventManager_OffscreenSpawns_ApplyToWavesCorridorSwarmAndSummons()
+        public void WaveManager_OffscreenSpawns_ApplyToWavesFormationRingCorridorAndSummons()
         {
             var camCfg = Track(ScriptableObject.CreateInstance<CameraConfig>());
             var camGo = Track(new GameObject("SpawnCam", typeof(Camera), typeof(CameraController)));
@@ -1294,13 +1294,6 @@ namespace ProjectB.Tests.EditMode
             waveCfg.spawnRadiusMin = 10f;
             waveCfg.spawnRadiusMax = 15f;
             waveCfg.waveEventsEnabled = false;
-            waveCfg.swarmRushMinCount = 12;
-            waveCfg.swarmRushMaxCount = 12;
-            waveCfg.swarmRushRadius = 10f;
-            waveCfg.swarmRushEnemyData = mob;
-            waveCfg.corridorHordeEnemyData = mob;
-            waveCfg.corridorHordeBatchSize = 6;
-            waveCfg.corridorHordeCorridorHalfWidth = 3.5f;
             waveCfg.enemySchedule = new List<EnemyWaveEntry>
             {
                 new EnemyWaveEntry { enemy = mob, minWave = 1, maxWave = 0, spawnWeight = 1f }
@@ -1354,29 +1347,43 @@ namespace ProjectB.Tests.EditMode
             }
             camCfg.spawnSummonsOffscreen = false;
 
-            // 3. CorridorHorde & SwarmRush in WaveEventManager must spawn strictly off-screen
-            var evtGo = Track(new GameObject("OffscreenEventMgr", typeof(WaveEventManager)));
-            var evtMgr = evtGo.GetComponent<WaveEventManager>();
-            typeof(WaveEventManager).GetField("overrideConfig", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(evtMgr, waveCfg);
-            evtMgr.Construct(waveMgr, heroHp, null, null, null, bus, null, new EnemyRuntimeModifiers());
-
-            Assert.IsTrue(evtMgr.StartEvent(WaveEventType.CorridorHorde));
-            Assert.AreEqual(6, waveMgr.EnemiesAlive);
-            foreach (EnemyBase e in waveMgr.ActiveEnemies)
-            {
-                Vector3 vp = cam.WorldToViewportPoint(e.transform.position);
-                bool inside = vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f;
-                Assert.IsFalse(inside, $"CorridorHorde enemy at {e.transform.position} (vp={vp}) spawned inside 16:9 viewport");
-            }
+            // 3. The ring and the corridor formations (22.3b, formerly the Swarm Rush and Corridor Horde events) spawn
+            // strictly off-screen.
+            var ring = Track(ScriptableObject.CreateInstance<SpawnPatternData>());
+            ring.formationType = SpawnFormationType.Ring;
+            ring.overrideEnemy = mob;
+            ring.countByMinute = AnimationCurve.Constant(0f, 20f, 12f);
+            ring.arcAngleDegrees = 360f;
+            ring.spreadRadius = 0f;
+            ring.extraOffscreenMargin = 1.5f;
+            ring.minRadius = 10f;
+            Assert.AreEqual(12, waveMgr.Director.SpawnPattern(ring));
+            AssertAllOffscreen(waveMgr, cam, "Ring");
 
             waveMgr.KillAllActiveEnemies();
-            Assert.IsTrue(evtMgr.StartEvent(WaveEventType.SwarmRush));
-            Assert.Greater(waveMgr.EnemiesAlive, 0);
+            var corridor = Track(ScriptableObject.CreateInstance<SpawnPatternData>());
+            corridor.formationType = SpawnFormationType.Corridor;
+            corridor.overrideEnemy = mob;
+            corridor.streamBatchSize = 6;
+            corridor.corridorHalfWidth = 3.5f;
+            corridor.arcAngleDegrees = 28f;
+            corridor.spreadRadius = 1.2f;
+            corridor.extraOffscreenMargin = 1.2f;
+            var runner = new FormationStreamRunner(waveMgr.Director, waveMgr, null);
+            runner.Initialize();
+            Assert.AreEqual(6, waveMgr.Director.SpawnPattern(corridor));
+            AssertAllOffscreen(waveMgr, cam, "Corridor");
+            runner.Stop();
+        }
+
+        private static void AssertAllOffscreen(WaveManager waveMgr, Camera cam, string label)
+        {
+            Assert.Greater(waveMgr.EnemiesAlive, 0, label);
             foreach (EnemyBase e in waveMgr.ActiveEnemies)
             {
                 Vector3 vp = cam.WorldToViewportPoint(e.transform.position);
                 bool inside = vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f;
-                Assert.IsFalse(inside, $"SwarmRush enemy at {e.transform.position} (vp={vp}) spawned inside 16:9 viewport");
+                Assert.IsFalse(inside, $"{label} enemy at {e.transform.position} (vp={vp}) spawned inside 16:9 viewport");
             }
         }
 

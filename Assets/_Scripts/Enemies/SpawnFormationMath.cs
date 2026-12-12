@@ -5,7 +5,8 @@ using UnityEngine;
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// Pure Zero-GC geometry calculator for Sprint 19.2 spawn formations (Ring, ArcWall, Pincer, Stampede, Cluster).
+    /// Pure Zero-GC geometry calculator for Sprint 19.2 spawn formations (Ring, ArcWall, Pincer, Stampede, Cluster;
+    /// a Corridor batch is placed as an arc wall).
     /// Guarantees all generated positions sit strictly off-screen outside any camera aspect ratio (9:16, 9:21, 16:9, 21:9).
     /// </summary>
     public static class SpawnFormationMath
@@ -52,6 +53,8 @@ namespace ProjectB.Enemies
                     return safeCount;
 
                 case SpawnFormationType.ArcWall:
+                // A batch of a stream (22.3b) is a narrow arc wall on the corridor's side.
+                case SpawnFormationType.Corridor:
                     ComputeArc(heroPos, fwdAngle, Mathf.Clamp(arcAngleDeg, 10f, 350f), safeCount, spread, margin, minRadiusOverride, baseAngleRad, getOffscreenDistance, outBuffer, 0, safeCount);
                     return safeCount;
 

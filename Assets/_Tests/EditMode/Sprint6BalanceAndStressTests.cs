@@ -218,7 +218,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveConfig_EnemyList_MatchesTheRoster_AndConstellationCostsGrow()
+        public void WaveConfig_EnemyList_AndForestRoster_AndConstellationCostsGrow()
         {
             var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             Assert.IsNotNull(config, "WaveConfig.asset must exist");
@@ -227,7 +227,8 @@ namespace ProjectB.Tests.EditMode
             // The roster by run time (debuts, weights, mini-boss picks): RunScheduleTests (22.1c).
             RunScheduleConfig forest = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(forest);
-            Assert.AreEqual(config.enemySchedule.Count, forest.enemies.Length, "every listed enemy is in the forest roster");
+            // The old list keeps the other maps' enemies for the DEV menu; the forest has its own eleven (22.3b).
+            Assert.AreEqual(11, forest.enemies.Length, "eleven enemies on the first map");
 
             // Round Constellation stars (coin upgrades, Sprint 21.6) have increasing exponential costs.
             var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);

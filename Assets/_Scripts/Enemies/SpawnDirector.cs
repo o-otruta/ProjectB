@@ -14,6 +14,8 @@ namespace ProjectB.Enemies
     /// <summary>
     /// Scoped population director (Sprint 19.2): maintains targetAlive(t) continuously,
     /// spawns cohesive Fodder packs and tactical formations off-screen with zero GC allocations in Tick.
+    /// A formation with its own enemy waits for that enemy's debut on the map and rests its pause after it fires;
+    /// a stream formation (Corridor) is fed over time by <see cref="FormationStreamRunner"/> (22.3b).
     /// </summary>
     public sealed class SpawnDirector : IInitializable, ITickable, IDisposable
     {
@@ -50,6 +52,9 @@ namespace ProjectB.Enemies
         private int totalFormationSpawns;
         private int lastFormationCount;
         private SpawnFormationType lastFormationType;
+        // Seconds before each pattern of densityConfig.patterns (same index) may be picked again.
+        private float[] patternCooldowns = Array.Empty<float>();
+        private FormationStreamRunner streamRunner;
 
         /// <summary>The run clock this director reads (its own when it runs without a game scope).</summary>
         public RunClock Clock => runClock;
@@ -66,6 +71,12 @@ namespace ProjectB.Enemies
         public int TotalFormationSpawns => totalFormationSpawns;
         public int LastFormationCount => lastFormationCount;
         public SpawnFormationType LastFormationType => lastFormationType;
+
+        /// <summary>Feeds stream formations (Corridor); null without a game scope, and then streams do not start.</summary>
+        public FormationStreamRunner StreamRunner => streamRunner;
+
+        /// <summary>Called by the runner when the scope builds it: the runner needs this director, not the other way round.</summary>
+        public void SetStreamRunner(FormationStreamRunner runner) => streamRunner = runner;
 
         [Inject]
         public SpawnDirector(
@@ -261,6 +272,9 @@ namespace ProjectB.Enemies
             ClearPendingPack();
             stampedeTracked.Clear();
             nextFormationTimer = 6f;
+            // A stream and the pauses belong to the moment the clock left.
+            streamRunner?.Stop();
+            ResetPatternCooldowns();
         }
 
         public void OnFreezeChanged(bool frozen)
@@ -271,9 +285,15 @@ namespace ProjectB.Enemies
             if (frozen)
             {
                 stampedeTracked.Clear();
+                streamRunner?.Stop();
             }
         }
 
+        /// <summary>
+        /// Spawns <paramref name="pattern"/> now (the scheduler and the DEV menu); a stream starts in
+        /// <see cref="StreamRunner"/>. The debut of its enemy is not checked here — the scheduler does that.
+        /// Starts the pattern's pause when it spawns.
+        /// </summary>
         public int SpawnPattern(SpawnPatternData pattern)
         {
             if (pattern == null || waveManager == null || !waveManager.CanSpawnMoreEnemies)
@@ -290,21 +310,48 @@ namespace ProjectB.Enemies
                 return 0;
             }
 
-            int requestedCount = pattern.EvaluateCount(seconds / 60f);
-            return SpawnFormation(
+            if (pattern.IsStream)
+            {
+                int firstBatch = streamRunner != null ? streamRunner.Begin(pattern, enemyData) : -1;
+                if (firstBatch < 0) return 0;
+                StartCooldown(pattern);
+                return firstBatch;
+            }
+
+            int spawned = SpawnFormation(
                 pattern.formationType,
                 enemyData,
-                requestedCount,
+                pattern.EvaluateCount(seconds / 60f),
                 directionOverride: null,
                 arcAngleDeg: pattern.arcAngleDegrees,
                 spreadRadius: pattern.spreadRadius,
                 extraMargin: pattern.extraOffscreenMargin,
-                hpScaleOverride: 1f,
-                allowElite: true,
-                minRadiusOverride: 0f,
-                ignoreTierHpMultiplier: false,
+                hpScaleOverride: pattern.hpScale,
+                allowElite: pattern.allowElite,
+                minRadiusOverride: pattern.minRadius,
+                ignoreTierMultipliers: pattern.ignoreTierMultipliers,
                 closingSpeedMultiplier: pattern.closingSpeedMultiplier,
                 stampedeDuration: pattern.stampedeDuration);
+            if (spawned > 0) StartCooldown(pattern);
+            return spawned;
+        }
+
+        /// <summary>
+        /// True when the scheduler may pick <paramref name="pattern"/> at <paramref name="seconds"/> of the run: its
+        /// minutes and weight, its pause, and — when it brings its own enemy — that enemy's debut on this map.
+        /// </summary>
+        public bool IsPatternAvailable(SpawnPatternData pattern, float seconds)
+        {
+            if (pattern == null || pattern.weight <= 0f || !pattern.IsActiveAt(seconds / 60f)) return false;
+            if (CooldownRemaining(pattern) > 0f) return false;
+            return pattern.overrideEnemy == null || Scaling.Roster.IsAvailable(pattern.overrideEnemy, seconds);
+        }
+
+        /// <summary>Seconds before <paramref name="pattern"/> may be picked again (0 when it is free).</summary>
+        public float CooldownRemaining(SpawnPatternData pattern)
+        {
+            int index = IndexOfPattern(pattern);
+            return index >= 0 && index < patternCooldowns.Length ? Mathf.Max(0f, patternCooldowns[index]) : 0f;
         }
 
         public int SpawnFormation(
@@ -318,7 +365,7 @@ namespace ProjectB.Enemies
             float hpScaleOverride = 1f,
             bool allowElite = false,
             float minRadiusOverride = 0f,
-            bool ignoreTierHpMultiplier = false,
+            bool ignoreTierMultipliers = false,
             float closingSpeedMultiplier = 1f,
             float stampedeDuration = 9f)
         {
@@ -387,7 +434,7 @@ namespace ProjectB.Enemies
                     flankAngleDeg: flankDeg,
                     flankDirectRadius: flankDirect,
                     formationSpeedMultiplier: closingSpeedMultiplier,
-                    ignoreTierHpMultiplier: ignoreTierHpMultiplier);
+                    ignoreTierHpMultiplier: ignoreTierMultipliers);
 
                 if (enemy == null) break;
 
@@ -418,6 +465,12 @@ namespace ProjectB.Enemies
                 return;
             }
 
+            EnsurePatternCooldowns();
+            for (int i = 0; i < patternCooldowns.Length; i++)
+            {
+                if (patternCooldowns[i] > 0f) patternCooldowns[i] -= dt;
+            }
+
             nextFormationTimer -= dt;
             if (nextFormationTimer > 0f)
             {
@@ -434,7 +487,7 @@ namespace ProjectB.Enemies
                 return;
             }
 
-            SpawnPatternData chosen = SelectPatternAt(seconds / 60f);
+            SpawnPatternData chosen = SelectPatternAt(seconds);
             if (chosen != null)
             {
                 SpawnPattern(chosen);
@@ -643,15 +696,18 @@ namespace ProjectB.Enemies
             return PickWeightedEntry(source, applyTierWeights: false)?.enemy;
         }
 
-        private SpawnPatternData SelectPatternAt(float minutes)
+        private SpawnPatternData SelectPatternAt(float seconds)
         {
             eligiblePatternsBuffer.Clear();
             float totalWeight = 0f;
+            float minutes = seconds / 60f;
             var list = densityConfig.patterns;
             for (int i = 0; i < list.Count; i++)
             {
                 SpawnPatternData p = list[i];
                 if (p == null || p.weight <= 0f || !p.IsActiveAt(minutes)) continue;
+                if (i < patternCooldowns.Length && patternCooldowns[i] > 0f) continue;
+                if (p.overrideEnemy != null && !Scaling.Roster.IsAvailable(p.overrideEnemy, seconds)) continue;
                 eligiblePatternsBuffer.Add(p);
                 totalWeight += p.weight;
             }
@@ -813,6 +869,39 @@ namespace ProjectB.Enemies
         {
             pendingPackEntry = null;
             pendingPackSize = 0;
+        }
+
+        private void EnsurePatternCooldowns()
+        {
+            int count = densityConfig != null && densityConfig.patterns != null ? densityConfig.patterns.Count : 0;
+            if (patternCooldowns.Length != count)
+            {
+                patternCooldowns = count > 0 ? new float[count] : Array.Empty<float>();
+            }
+        }
+
+        private void StartCooldown(SpawnPatternData pattern)
+        {
+            if (pattern.cooldownSeconds <= 0f) return;
+            EnsurePatternCooldowns();
+            int index = IndexOfPattern(pattern);
+            if (index >= 0) patternCooldowns[index] = pattern.cooldownSeconds;
+        }
+
+        private void ResetPatternCooldowns()
+        {
+            for (int i = 0; i < patternCooldowns.Length; i++) patternCooldowns[i] = 0f;
+        }
+
+        private int IndexOfPattern(SpawnPatternData pattern)
+        {
+            if (pattern == null || densityConfig == null || densityConfig.patterns == null) return -1;
+            var list = densityConfig.patterns;
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (ReferenceEquals(list[i], pattern)) return i;
+            }
+            return -1;
         }
     }
 }

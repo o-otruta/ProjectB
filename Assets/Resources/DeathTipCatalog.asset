@@ -32,8 +32,8 @@ MonoBehaviour:
   - id: GoldGoblinData
     nameKey: ui.gameover.source.gold_goblin
     category: melee
-  - id: ShieldBearerData
-    nameKey: ui.gameover.source.shield_bearer
+  - id: ShieldOrcData
+    nameKey: ui.gameover.source.shield_orc
     category: melee
   - id: SplitterSlimeData
     nameKey: ui.gameover.source.splitter

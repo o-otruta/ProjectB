@@ -36,8 +36,6 @@ namespace ProjectB.Enemies
             if (waves != null)
             {
                 Add(into, waves.goldGoblinData);
-                Add(into, waves.swarmRushEnemyData);
-                Add(into, waves.corridorHordeEnemyData);
             }
 
             // The list grows while it is walked, so a child's own child joins too.
