@@ -60,5 +60,32 @@ namespace ProjectB.Elements
         [Tooltip("The hero looks up puddles and clouds at its feet this often; their effect lands every " +
                  "ReactionConfig.surfaceTickInterval and at once on stepping into a new one")]
         [Min(0.02f)] public float queryInterval = 0.15f;
+
+        [Header("Feedback of status damage (22.4d)")]
+        [Tooltip("Full: a status tick plays like a hit (sound, shake, red vignette, white flash). Quiet: none of that, " +
+                 "a soft glow of the status colour at the screen edges instead. Badge only: the badge and the health bar. " +
+                 "Enemy hits and the Explosion always play in full")]
+        public HeroStatusFeedback statusFeedback = HeroStatusFeedback.Quiet;
+        [Tooltip("Quiet: opacity of the glow at the screen edges while Burning, Poisoned or current hurt the hero")]
+        [Range(0f, 0.5f)] public float glowAlpha = 0.1f;
+        [Tooltip("Quiet: seconds for the glow to come in and to go")]
+        [Min(0.01f)] public float glowFadeSeconds = 0.3f;
+        [Tooltip("Catching fire, and being Frozen or Stunned, sound at most this often (each kind on its own)")]
+        [Min(0f)] public float statusSoundInterval = 1f;
+        [Range(0f, 1f)] public float statusSoundVolume = 0.7f;
+        [Tooltip("Status particles on the hero: height of the body centre and spread around it, metres")]
+        [Min(0f)] public float particleHeight = 1.4f;
+        [Min(0f)] public float particleRadius = 0.45f;
+    }
+
+    /// <summary>How loud status damage on the hero is (22.4d, <see cref="HeroStatusConfig.statusFeedback"/>).</summary>
+    public enum HeroStatusFeedback : byte
+    {
+        /// <summary>A status tick plays like a hit: sound, camera shake, red vignette, white flash, a number.</summary>
+        Full = 0,
+        /// <summary>No sound, shake, vignette or flash on a tick; a soft edge glow of the status colour while it hurts.</summary>
+        Quiet = 1,
+        /// <summary>Only the status badge and the health bar.</summary>
+        BadgeOnly = 2
     }
 }

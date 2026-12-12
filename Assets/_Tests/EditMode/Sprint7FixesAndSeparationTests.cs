@@ -683,7 +683,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0.18f, health.PostHitInvulnerabilityDuration, 0.001f);
 
             int damageEvents = 0;
-            health.OnDamageTaken += _ => damageEvents++;
+            health.OnDamageTaken += (_, _) => damageEvents++;
 
             health.TakeDamage(20);
             Assert.AreEqual(180, health.CurrentHp);

@@ -5,12 +5,12 @@ using ProjectB.Data;
 using ProjectB.Meta;
 using VContainer;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 
 namespace ProjectB.Player
 {
     public class HeroHealth : MonoBehaviour, IDamageable
     {
-        private static readonly int HitFlashPropertyId = Shader.PropertyToID("_HitFlash");
         private const float HERO_HIT_FLASH_DURATION = 0.14f;
 
         [SerializeField] private HeroData heroData;
@@ -20,7 +20,8 @@ namespace ProjectB.Player
         private RunRulesConfig runRulesConfig;
 
         public event System.Action<int, int> OnHealthChanged;
-        public event System.Action<int> OnDamageTaken;
+        /// <summary>Damage after armour, and whether it was a hit or a status tick (22.4d).</summary>
+        public event System.Action<int, HeroDamageKind> OnDamageTaken;
         public event System.Action OnDied;
 
         private int currentHp;
@@ -33,7 +34,7 @@ namespace ProjectB.Player
         private float hitFlashTimer;
         private float talentRegenAccumulator;
         private Renderer[] heroRenderers;
-        private MaterialPropertyBlock hitFlashPropBlock;
+        private readonly HeroLook look = new HeroLook();
         private HeroRuntimeStats runtimeStats;
         private GameEventBus eventBus;
         private SelectedHeroService selectedHeroService;
@@ -57,6 +58,15 @@ namespace ProjectB.Player
             runRulesConfig = rules;
         }
         public bool IsGodMode => isGodMode;
+
+        /// <summary>Hit flash, status tint and ice of the model: one property block (22.4d).</summary>
+        public HeroLook Look => look;
+
+        /// <summary>
+        /// How loud status damage is (22.4d): set by <c>HeroElementStatus</c> from <c>HeroStatusConfig.statusFeedback</c>,
+        /// switched live by the DEV menu. Hits always play in full.
+        /// </summary>
+        public HeroStatusFeedback StatusFeedback { get; set; } = HeroStatusFeedback.Full;
         public int CurrentHp => currentHp;
         public int MaxHp => currentMaxHp;
         public float Armor => runtimeStats != null ? runtimeStats.Armor : 0f;
@@ -151,6 +161,7 @@ namespace ProjectB.Player
                     heroRenderers[idx++] = meshRenderers[i];
                 }
             }
+            look.Bind(heroRenderers);
         }
 
         private static bool IsHeroBodyRenderer(MeshRenderer mr)
@@ -159,34 +170,7 @@ namespace ProjectB.Player
             return !name.Contains("ShieldVisual") && !name.Contains("Telegraph");
         }
 
-        private void ApplyHitFlash(float amount)
-        {
-            if (heroRenderers == null || heroRenderers.Length == 0) return;
-
-            float clamped = Mathf.Clamp01(amount);
-            if (clamped <= 0.001f)
-            {
-                for (int i = 0; i < heroRenderers.Length; i++)
-                {
-                    if (heroRenderers[i] != null)
-                    {
-                        heroRenderers[i].SetPropertyBlock(null);
-                    }
-                }
-                return;
-            }
-
-            if (hitFlashPropBlock == null) hitFlashPropBlock = new MaterialPropertyBlock();
-            hitFlashPropBlock.Clear();
-            hitFlashPropBlock.SetFloat(HitFlashPropertyId, clamped);
-            for (int i = 0; i < heroRenderers.Length; i++)
-            {
-                if (heroRenderers[i] != null)
-                {
-                    heroRenderers[i].SetPropertyBlock(hitFlashPropBlock);
-                }
-            }
-        }
+        private void ApplyHitFlash(float amount) => look.SetHitFlash(amount);
 
         public void SetInvulnerable(bool invulnerable)
         {
@@ -259,7 +243,7 @@ namespace ProjectB.Player
             LastDamageSourceId = null;
             postHitInvulnerabilityTimer = 0f;
             hitFlashTimer = 0f;
-            ApplyHitFlash(0f);
+            look.Clear();
             reviveInvulnerabilityTimer = Mathf.Max(0f, invulnerabilityDuration);
             OnHealthChanged?.Invoke(currentHp, currentMaxHp);
         }
@@ -276,7 +260,7 @@ namespace ProjectB.Player
             int finalDamage = runtimeStats != null ? runtimeStats.CalculateMitigatedDamage(amount) : amount;
             if (finalDamage <= 0) return;
 
-            ApplyDamage(finalDamage, sourceId, startInvulnerability: true);
+            ApplyDamage(finalDamage, sourceId, startInvulnerability: true, HeroDamageKind.Hit);
         }
 
         /// <summary>
@@ -288,15 +272,17 @@ namespace ProjectB.Player
         /// <summary>
         /// The quiet way of element statuses (22.4c, <c>HeroElementStatus</c>): Burning, Poisoned, current, Explosion.
         /// Armour does not reduce it (elemental protection already did), i-frames neither block it nor start from it,
-        /// Aegis and revive invulnerability block it, Second Wind still saves. The usual feedback of a hit plays.
+        /// Aegis and revive invulnerability block it, Second Wind still saves. A tick of a status (<paramref name="kind"/>
+        /// <see cref="HeroDamageKind.Status"/>) plays the feedback of <see cref="StatusFeedback"/> (22.4d); the Explosion
+        /// passes <see cref="HeroDamageKind.Hit"/> and plays in full.
         /// </summary>
-        public void TakeStatusDamage(int amount, string sourceId)
+        public void TakeStatusDamage(int amount, string sourceId, HeroDamageKind kind = HeroDamageKind.Status)
         {
             if (isDead || IsStatusImmune || amount <= 0) return;
-            ApplyDamage(amount, sourceId, startInvulnerability: false);
+            ApplyDamage(amount, sourceId, startInvulnerability: false, kind);
         }
 
-        private void ApplyDamage(int finalDamage, string sourceId, bool startInvulnerability)
+        private void ApplyDamage(int finalDamage, string sourceId, bool startInvulnerability, HeroDamageKind kind)
         {
             string resolvedSource = !string.IsNullOrEmpty(sourceId) ? sourceId : "Unknown";
             LastDamageSourceId = resolvedSource;
@@ -306,9 +292,9 @@ namespace ProjectB.Player
 
             if (currentHp <= 0 && TryTriggerSecondWind())
             {
-                OnDamageTaken?.Invoke(finalDamage);
+                OnDamageTaken?.Invoke(finalDamage, kind);
                 OnHealthChanged?.Invoke(currentHp, currentMaxHp);
-                eventBus?.Publish(new HeroDamagedEvent(finalDamage, currentHp, currentMaxHp, resolvedSource));
+                eventBus?.Publish(new HeroDamagedEvent(finalDamage, currentHp, currentMaxHp, resolvedSource, kind));
                 return;
             }
 
@@ -322,15 +308,15 @@ namespace ProjectB.Player
             {
                 RefreshRenderers();
             }
-            if (currentHp > 0)
+            if (currentHp > 0 && HeroDamageFeedback.HitFeel(kind, StatusFeedback))
             {
                 hitFlashTimer = HERO_HIT_FLASH_DURATION;
                 ApplyHitFlash(1f);
             }
 
-            OnDamageTaken?.Invoke(finalDamage);
+            OnDamageTaken?.Invoke(finalDamage, kind);
             OnHealthChanged?.Invoke(currentHp, currentMaxHp);
-            eventBus?.Publish(new HeroDamagedEvent(finalDamage, currentHp, currentMaxHp, resolvedSource));
+            eventBus?.Publish(new HeroDamagedEvent(finalDamage, currentHp, currentMaxHp, resolvedSource, kind));
             
             if (currentHp <= 0)
             {
@@ -388,7 +374,7 @@ namespace ProjectB.Player
             postHitInvulnerabilityTimer = 0f;
             reviveInvulnerabilityTimer = 0f;
             hitFlashTimer = 0f;
-            ApplyHitFlash(0f);
+            look.Clear();
             DevLog.Log("[HeroHealth] Hero has died. Game Over!");
             OnDied?.Invoke();
             eventBus?.Publish(new HeroDiedEvent());

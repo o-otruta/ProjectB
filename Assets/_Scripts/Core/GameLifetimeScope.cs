@@ -121,6 +121,8 @@ namespace ProjectB.Core
                 // A run that starts in a hidden tab gets no blur or visibilitychange: pause it by polling (21.9).
                 builder.RegisterEntryPoint<HiddenPageRunGuard>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
+                // The hero's statuses on the model, in sound and particles (22.4d); the attract hero has none.
+                builder.RegisterEntryPoint<HeroStatusPresenter>(Lifetime.Scoped).AsSelf();
                 // The run's moments by run time (22.1d1): the timeline fires them, each service does its own action.
                 // The attract fight has none of them (no mini-bosses, events or living arena behind the menu).
                 builder.RegisterEntryPoint<RunTimeline>(Lifetime.Scoped).AsSelf();
@@ -175,6 +177,9 @@ namespace ProjectB.Core
                 builder.RegisterComponentInHierarchy<UltimateButtonUI>();
                 builder.RegisterComponentInHierarchy<SecretCompassIndicatorUI>();
                 builder.RegisterComponentInHierarchy<DamageVignetteUI>();
+                // The hero's status badges by the health bar and the quiet glow of a damaging status (22.4d).
+                builder.RegisterComponentInHierarchy<HeroStatusHudUI>();
+                builder.RegisterComponentInHierarchy<HeroStatusGlowUI>();
                 builder.RegisterComponentInHierarchy<WaveMutatorFogOverlayUI>();
                 builder.RegisterComponentInHierarchy<DebugCheatMenu>();
                 builder.RegisterComponentInHierarchy<AchievementPopupUI>();

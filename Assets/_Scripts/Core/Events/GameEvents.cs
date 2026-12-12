@@ -945,6 +945,17 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
+    /// Plan 22.4d: what kind of damage reached the hero. A <see cref="Hit"/> (an enemy, a projectile, a boss, a trap,
+    /// the Explosion) always plays its full feedback; a <see cref="Status"/> tick (Burning, Poisoned, current) plays
+    /// the feedback the hero status config allows (<c>HeroStatusConfig.statusFeedback</c>).
+    /// </summary>
+    public enum HeroDamageKind : byte
+    {
+        Hit = 0,
+        Status = 1
+    }
+
+    /// <summary>
     /// Герой получил урон от врага, снаряда, босса или ловушки.
     /// </summary>
     public struct HeroDamagedEvent
@@ -953,13 +964,17 @@ namespace ProjectB.Core.Events
         public int CurrentHp;
         public int MaxHp;
         public string SourceId;
+        /// <summary>A hit or a status tick (22.4d): subscribers need not guess by <see cref="SourceId"/>.</summary>
+        public HeroDamageKind Kind;
 
-        public HeroDamagedEvent(int damage, int currentHp, int maxHp, string sourceId)
+        public HeroDamagedEvent(int damage, int currentHp, int maxHp, string sourceId,
+            HeroDamageKind kind = HeroDamageKind.Hit)
         {
             Damage = damage;
             CurrentHp = currentHp;
             MaxHp = maxHp;
             SourceId = sourceId;
+            Kind = kind;
         }
     }
 

@@ -12,7 +12,8 @@ namespace ProjectB.UI.DevMenu
     /// Elements and reactions (21.7): statuses on the nearest enemies, hero surfaces and steam ahead of the hero, a
     /// scripted chain of reactions, clearing all surfaces, the element power table with its hero level (22.4a),
     /// enemy surfaces under the hero with what they do to him (22.4c), and whom puddles hurt: the switches of 22.4e
-    /// (own puddles on the hero, enemy puddles on enemies; for this run only) and own surfaces under the hero.
+    /// (own puddles on the hero, enemy puddles on enemies; for this run only) and own surfaces under the hero, and how
+    /// loud status damage on the hero is (22.4d: Full / Quiet / Badge only, for this run only).
     /// </summary>
     public sealed class DevElementsTab : IDevMenuTab
     {
@@ -68,6 +69,7 @@ namespace ProjectB.UI.DevMenu
 
             b.Section("Enemy surface under the hero");
             b.Button("Fire", () => SurfaceUnderHero(SurfaceType.Fire, ElementOwner.Enemy), DevMenuStyle.Fire);
+            b.Button("Water", () => SurfaceUnderHero(SurfaceType.Water, ElementOwner.Enemy), DevMenuStyle.Water);
             b.Button("Ice", () => SurfaceUnderHero(SurfaceType.Ice, ElementOwner.Enemy), DevMenuStyle.Frost);
             b.Button("Electrified", () => SurfaceUnderHero(SurfaceType.ElectrifiedWater, ElementOwner.Enemy),
                 DevMenuStyle.Lightning);
@@ -75,6 +77,14 @@ namespace ProjectB.UI.DevMenu
             b.Button("Tar", () => SurfaceUnderHero(SurfaceType.Tar, ElementOwner.Enemy), DevMenuStyle.Tar);
             b.Text(HeroLine, DevMenuStyle.Status);
             b.Text(HeroStatusLine, DevMenuStyle.Status);
+            b.Note("Water, then Ice: a Wet hero on ice is Frozen.");
+
+            b.Section("Status damage feedback (this run)");
+            FeedbackButton(b, "Full", HeroStatusFeedback.Full);
+            FeedbackButton(b, "Quiet", HeroStatusFeedback.Quiet);
+            FeedbackButton(b, "Badge only", HeroStatusFeedback.BadgeOnly);
+            b.Note("Full: a burn tick plays like a hit. Quiet: no sound, shake or vignette, a soft glow at the screen edges. " +
+                   "Badge only: the badge and the health bar.");
 
             b.Section("Whom puddles hurt (this run)");
             b.Toggle("Own puddles hurt the hero", () => Elemental != null && Elemental.OwnSurfacesHurtHero,
@@ -106,6 +116,12 @@ namespace ProjectB.UI.DevMenu
         }
 
         private ElementalSystem Elemental => c.Waves != null ? c.Waves.Elemental : null;
+
+        private void FeedbackButton(DevMenuBuilder b, string label, HeroStatusFeedback mode)
+        {
+            b.Button(() => label, () => { if (c.Health != null) c.Health.StatusFeedback = mode; },
+                () => c.Health != null && c.Health.StatusFeedback == mode ? DevMenuStyle.On : DevMenuStyle.Neutral);
+        }
 
         private ElementPower Power => Elemental?.Power;
 

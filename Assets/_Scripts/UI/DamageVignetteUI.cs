@@ -1,12 +1,14 @@
 using UnityEngine;
 using UnityEngine.UI;
 using VContainer;
+using ProjectB.Core.Events;
 using ProjectB.Player;
 
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Full-screen crimson vignette overlay that flashes on hero hit.
+    /// Full-screen crimson vignette overlay that flashes on hero hit. A tick of an element status flashes it only in
+    /// the Full status feedback (<see cref="HeroDamageFeedback"/>, 22.4d).
     /// Zero GC allocations in Update.
     /// </summary>
     public class DamageVignetteUI : MonoBehaviour
@@ -82,8 +84,9 @@ namespace ProjectB.UI
             isSubscribed = false;
         }
 
-        private void HandleHeroDamageTaken(int amount)
+        private void HandleHeroDamageTaken(int amount, HeroDamageKind kind)
         {
+            if (!HeroDamageFeedback.HitFeel(kind, heroHealth.StatusFeedback)) return;
             if (amount > 0 && heroHealth.MaxHp > 0)
             {
                 TriggerDamageFlash((float)amount / heroHealth.MaxHp);

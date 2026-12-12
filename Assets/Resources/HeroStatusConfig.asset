@@ -22,3 +22,10 @@ MonoBehaviour:
   stunnedDuration: 0.6
   controlImmunity: 4
   queryInterval: 0.15
+  statusFeedback: 1
+  glowAlpha: 0.1
+  glowFadeSeconds: 0.3
+  statusSoundInterval: 1
+  statusSoundVolume: 0.7
+  particleHeight: 1.4
+  particleRadius: 0.45

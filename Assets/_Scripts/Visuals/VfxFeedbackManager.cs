@@ -807,13 +807,25 @@ namespace ProjectB.Visuals
             };
         }
 
-        private void OnHeroDamaged(int amount)
+        /// <summary>
+        /// Times the hero's hit feedback (sound and camera shake) played (tests, Play Mode checks of 22.4d).
+        /// </summary>
+        public int HeroHitFeedbackCount { get; private set; }
+
+        /// <summary>
+        /// The red number, the hit sound and the camera shake of damage to the hero. A status tick plays only what
+        /// <see cref="HeroHealth.StatusFeedback"/> allows (<see cref="HeroDamageFeedback"/>, 22.4d).
+        /// </summary>
+        private void OnHeroDamaged(int amount, HeroDamageKind kind)
         {
-            if (heroHealth != null && damageDisplay != null && amount > 0)
+            HeroStatusFeedback mode = heroHealth != null ? heroHealth.StatusFeedback : HeroStatusFeedback.Full;
+            if (heroHealth != null && damageDisplay != null && amount > 0 && HeroDamageFeedback.ShowsNumber(kind, mode))
             {
                 damageDisplay.AddHeroDamage(heroHealth.transform.position, amount);
             }
 
+            if (!HeroDamageFeedback.HitFeel(kind, mode)) return;
+            HeroHitFeedbackCount++;
             audioManager?.PlaySfx(SfxType.HeroHit, volumeScale: 0.9f, randomizePitch: true);
             cameraController?.AddHeroHitTrauma();
         }

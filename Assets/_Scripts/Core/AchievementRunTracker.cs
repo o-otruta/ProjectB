@@ -38,7 +38,7 @@ namespace ProjectB.Core
         // Waves in a row without hero damage (moved from WaveManager in 22.1d2: waves follow run time now).
         private bool tookDamageThisWave;
         private int noDamageWaveStreak;
-        private Action<int> cachedOnHeroDamaged;
+        private Action<int, HeroDamageKind> cachedOnHeroDamaged;
 
         public int KillsThisRun => killsThisRun;
         public bool UsedReroll => usedReroll;
@@ -178,7 +178,8 @@ namespace ProjectB.Core
             ReportDuration();
         }
 
-        private void OnHeroDamaged(int amount)
+        /// <summary>Any damage breaks a "no damage" streak, quiet status ticks too (22.4d): <paramref name="kind"/> is ignored.</summary>
+        private void OnHeroDamaged(int amount, HeroDamageKind kind)
         {
             if (amount <= 0) return;
             tookDamageThisWave = true;

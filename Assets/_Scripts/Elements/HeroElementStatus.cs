@@ -1,4 +1,5 @@
 using ProjectB.Core;
+using ProjectB.Core.Events;
 using ProjectB.Player;
 using UnityEngine;
 using VContainer;
@@ -22,6 +23,9 @@ namespace ProjectB.Elements
     /// puddle; it goes the quiet way (<see cref="HeroHealth.TakeStatusDamage"/>): no armour, no i-frames either way,
     /// blocked by Aegis and revive invulnerability, Second Wind still saves.</item>
     /// <item>Under Aegis or revive invulnerability no new status lands; running timers go on.</item>
+    /// <item>Ticks of Burning, Poisoned and current are <see cref="HeroDamageKind.Status"/> damage and play the feedback of
+    /// <see cref="HeroStatusConfig.statusFeedback"/> (22.4d, quiet by default); the Explosion is a hit and plays in full.
+    /// The model, badges and sounds of the statuses — <see cref="HeroStatusPresenter"/>.</item>
     /// </list>
     /// Off in the attract fight (the hero there is in god mode and slows would spoil the menu's live background).
     /// No allocations in the frame.
@@ -68,7 +72,9 @@ namespace ProjectB.Elements
             this.stats = stats;
             this.config = config;
             Enabled = elemental != null && hero != null && (launchContext == null || !launchContext.IsAttract);
-            if (Enabled) elemental.AttachHeroStatus(this);
+            if (!Enabled) return;
+            elemental.AttachHeroStatus(this);
+            hero.StatusFeedback = Config.statusFeedback;
         }
 
         /// <summary>False in the attract fight and without a hero: nothing happens to the hero.</summary>
@@ -185,7 +191,8 @@ namespace ProjectB.Elements
                 damage = Mathf.Max(1, Mathf.RoundToInt(damage * outcome.DamageMultiplier));
             int before = hero.CurrentHp;
             if (damage > 0)
-                hero.TakeStatusDamage(damage, owner == ElementOwner.Hero ? ExplosionSelfSourceId : ExplosionSourceId);
+                hero.TakeStatusDamage(damage, owner == ElementOwner.Hero ? ExplosionSelfSourceId : ExplosionSourceId,
+                    HeroDamageKind.Hit);
             RefreshSpeed();
             return Mathf.Max(0, before - hero.CurrentHp);
         }

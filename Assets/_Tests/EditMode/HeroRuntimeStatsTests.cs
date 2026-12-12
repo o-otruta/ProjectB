@@ -141,7 +141,7 @@ namespace ProjectB.Tests.EditMode
             // Manually initialize via IncreaseMaxHealth / reflection-free path or Start equivalent:
             // Set invulnerable and verify TakeDamage does not trigger OnDamageTaken
             int damageEvents = 0;
-            health.OnDamageTaken += _ => damageEvents++;
+            health.OnDamageTaken += (_, _) => damageEvents++;
 
             health.SetInvulnerable(true);
             health.TakeDamage(50);
