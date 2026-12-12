@@ -25,11 +25,11 @@
 | UI | uGUI 2.5.0 + TextMeshPro, дизайн-система `UiTheme`, адаптивные компоненты (`LayoutModeService`, `AdaptiveCanvasScaler`, `ResponsiveRect`, `AdaptiveLayoutGroup`) |
 | Управление | Input System 1.19.0: `MoveInputService` складывает WASD, стрелки, геймпад, виртуальный джойстик и бег мышью (`PointerHoldMoveInput`); `InputModeService` следит за способом ввода |
 | Сцены | `Boot` → `MainMenu` → `Gameplay`. Первый забег нового игрока стартует из `Boot` сразу, без меню |
-| Локализация | EN + UK + RU, по 851 ключу: `LocalizationService` (`Resources/Localization/{en,uk,ru}.json`), `LocalizedText`; EN по умолчанию |
+| Локализация | EN + UK + RU, по 852 ключа: `LocalizationService` (`Resources/Localization/{en,uk,ru}.json`), `LocalizedText`; EN по умолчанию |
 | Звук | 24-голосный микшер без аллокаций (`AudioCatalog`): варианты без повтора, лимиты голосов, приглушение по плотности, кроссфейд музыки |
 | Сохранения | `ISaveStorage` (PlayerPrefs в JSON), `CURRENT_SAVE_VERSION = 3`, чекпоинт забега `runInProgress`. До выхода игры старые сейвы не мигрируем |
 | Реклама | `IAdProvider`: в релизной Web-сборке `NullAdProvider` (кнопки рекламы скрыты), `MockAdProvider` — только в редакторе и dev-сборках. Провайдер SDK CrazyGames — план 14.5.5 |
-| Тесты | Unity Test Framework 1.7.0: 114 файлов EditMode и 13 PlayMode (стресс на 300 врагов, attract mode, BalanceBot) |
+| Тесты | Unity Test Framework 1.7.0: 115 файлов EditMode и 13 PlayMode (стресс на 300 врагов, attract mode, BalanceBot) |
 | Разработчик / Bundle ID | Windbag (`com.windbag.starlithorde`) |
 | Ассеты | Blender (`ArtSources/Blender/`) → `.obj` в `Assets/_VoxelModels/`, общие материалы `Base_Mat` + `Glow_Mat` с `enableInstancing: 1` |
 
@@ -366,7 +366,7 @@ LevelUp → 1 из 3 карточек → новая способность / м
 | Siege Golemite | 12:00 | Двухфазный: «Каменный панцирь» (130 HP, −18 урона с удара) → быстрое Ядро (×2 скорости) |
 | Gold Goblin | Событие | Убегает, сыпет монетами |
 
-Goblin Raider / Гоблин-налётчик (ближний бой, фодер) готов и доступен в DEV-меню редактора; в расписание карты он войдёт в 22.3b вместе с новым составом (решение 23).
+Goblin Raider / Гоблин-налётчик (ближний бой, фодер) и Oil Slime / Нефтяной слайм готовы и доступны в DEV-меню редактора; в расписание карты они войдут в 22.3b вместе с новым составом (решение 23). Нефтяной слайм (HP 40, скорость 3,2, укус 9 раз в секунду, ярус Regular) после смерти оставляет лужу нефти радиусом 1 м на 6 с (у мини-босса и крупной элиты лужа больше). Нефть — это вражеская смола: герой в ней «В смоле», огонь героя превращает её в Пожар героя. Исчезнувший без смерти слайм (зачистка после победы) лужи не оставляет.
 
 **Элиты** (с 2:29, rim-подсветка и контур): базово ×3 HP, ×2 урона. Архетипы **Berserker** (×1,25 скорости), **Juggernaut** (×4,5 HP, ×1,35 размера, сопротивление притяжению), **Haste Aura** (аура +20 % скорости союзникам в 3,5 м).
 

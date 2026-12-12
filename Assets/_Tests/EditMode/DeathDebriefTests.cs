@@ -11,6 +11,7 @@ namespace ProjectB.Tests.EditMode
         [TestCase("SkeletonData", "skeleton", "melee")]
         [TestCase("BatData", "bat", "melee")]
         [TestCase("GoblinRaiderData", "goblin_raider", "melee")]
+        [TestCase("OilSlimeData", "oil_slime", "melee")]
         [TestCase("BombSlimeData", "bomb_slime", "explosion")]
         [TestCase("StoneGolem_Slam", "golem_slam", "telegraph")]
         [TestCase("FrostLich_Blizzard", "blizzard", "ground")]

@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73bb9bf69337478a8be3e057f763e586, type: 3}
+  m_Name: OilSlimeData
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.OilSlimeEnemyData
+  hp: 40
+  speed: 3.2
+  contactDamage: 9
+  damageCooldown: 1
+  attackTimingJitter: 1
+  contactRadius: 1
+  biteSlowFactor: 0.85
+  biteSlowDuration: 0.4
+  xpDrop: 3
+  coinDropChance: 0.25
+  coinDrop: 1
+  tier: 1
+  bypassTierScaling: 0
+  modelPrefab: {fileID: 4410287365519076101, guid: 9fbe6da2c3e44866af01fd671a5e2260, type: 3}
+  castRealShadow: 0
+  deathColor: {r: 0.541, g: 0.612, b: 0.753, a: 1}
+  deathMark: 2
+  icon: {fileID: 21300000, guid: 4fedba1334c8bd1419f2d6341655d0f8, type: 3}
+  puddleRadius: 1
+  puddleDuration: 6
+  puddleScalesWithBody: 1
