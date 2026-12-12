@@ -1357,7 +1357,8 @@ namespace ProjectB.Enemies
 
         // ---- Debug / test mode (used by DebugCheatMenu) ----
 
-        /// <summary>True while wave spawning and wave advancement are suspended for testing.</summary>
+        /// <summary>True while spawning is suspended for testing (<see cref="SetWavesFrozen"/>); the wave number still
+        /// follows the run clock - pin it with <see cref="LegacyWaveCounter.Pin"/> to hold it.</summary>
         public bool IsWaveFrozen { get; private set; }
 
         /// <summary>

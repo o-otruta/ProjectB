@@ -167,6 +167,11 @@ namespace ProjectB.Tests.PlayMode
 
                 waves.JumpToWave(Wave);
                 waves.SetWavesFrozen(true);
+                // Since 22.1d2 the wave number follows the run clock, which a frozen spawn flow does not stop: the
+                // warm-up and the measured frames (25 s) would cross into W35 and unlock "reach W35" mid-measurement
+                // (save commit, slot refresh, popup) - a one-off, not steady combat. Hold the number as the attract
+                // fight does.
+                waves.WaveCounter.Pin(Wave);
                 waves.DespawnAllActiveEnemies();
                 var mix = new EnemyData[4];
                 string[] names = { "SkeletonData", "SlimeData", "OrcChargerData", "ShieldOrcData" };
@@ -336,6 +341,7 @@ namespace ProjectB.Tests.PlayMode
             }
             finally
             {
+                if (waves != null) waves.WaveCounter.Unpin();
                 if (waves != null && runtimeConfig != null) configField.SetValue(waves, originalConfig);
                 UnityEngine.Object.Destroy(runtimeConfig);
                 UnityEngine.Object.Destroy(profile);
