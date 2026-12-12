@@ -17,8 +17,9 @@ namespace ProjectB.Tests.EditMode
     /// Plan 22.4c: element statuses on the hero (<see cref="HeroElementStatus"/>) on the shared rules. Damage in health
     /// points × the enemy damage of the run time (Burning 3/s, Poisoned 2/s, current 3 a tick, Explosion 15 at 0:00;
     /// ×2.2 at 15:00), Wildfire ×3, Freeze and Stun as strong slows, water puts fire out, elemental protection cuts
-    /// damage and control time, i-frames and armour stay out of it, Aegis blocks, Second Wind saves, own puddles stay
-    /// harmless until 22.4e, no allocations in the frame.
+    /// damage and control time, i-frames and armour stay out of it, Aegis blocks, Second Wind saves, no allocations in
+    /// the frame. 22.4e: own puddles, clouds and fronts hurt the hero by the same numbers under <c>_self</c> death
+    /// causes, while <see cref="ReactionConfig.ownSurfacesHurtHero"/> is on.
     /// </summary>
     public class HeroElementStatusTests
     {
@@ -393,8 +394,107 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- who hurts the hero
 
         [Test]
-        public void OwnPuddlesCloudsAndExplosions_LeaveTheHeroAlone_Until22_4e()
+        public void OwnFire_BurnsTheHeroThreeASecond_AsOwnFire()
         {
+            Rig r = NewRig();
+            Assert.IsTrue(r.Status.Hurts(ElementOwner.Hero), "22.4e: own puddles hurt the hero by default");
+            Assert.IsTrue(r.Status.Hurts(ElementOwner.Enemy));
+            r.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 20f, ElementOwner.Hero, "fireball");
+            Advance(r, 0.0625f);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Burning), "Own fire sets the hero alight at once");
+
+            int before = r.Lost;
+            Advance(r, 2f);
+            Assert.AreEqual(6, r.Lost - before, 1, "3 a second, the same as enemy fire");
+            Assert.AreEqual(r.Lost, r.DamageFrom(HeroElementStatus.BurningSelfSourceId), "Death cause: own fire");
+            Assert.AreEqual(0, r.DamageFrom("fireball"), "The ability that made the puddle is not a death cause");
+        }
+
+        [Test]
+        public void OwnPoison_TwoASecond_AsOwnPoison()
+        {
+            Rig r = NewRig();
+            r.System.Surfaces.Create(SurfaceType.Poison, Vector3.zero, 2f, 0.3f, ElementOwner.Hero, "poison_flask");
+            Advance(r, 0.0625f);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Poisoned));
+            Advance(r, cfg.poisonedDuration + 1f);
+            Assert.AreEqual(cfg.poisonedDuration * 2f, r.Lost, 1f, "2 a second for 4 s");
+            Assert.AreEqual(r.Lost, r.DamageFrom(HeroElementStatus.PoisonedSelfSourceId));
+        }
+
+        [Test]
+        public void OwnCurrent_StunsTheHero_AndJoltsThreeATick_AsOwnCurrent()
+        {
+            Rig r = NewRig();
+            r.System.Surfaces.Create(SurfaceType.ElectrifiedWater, Vector3.zero, 2f, 10f, ElementOwner.Hero, "rain_cloud");
+            Advance(r, 0.0625f);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Stunned), "Wet + lightning at once");
+            Assert.AreEqual(3, r.DamageFrom(HeroElementStatus.CurrentSelfSourceId), "One jolt on stepping in");
+            Assert.AreEqual(0, r.DamageFrom(HeroElementStatus.CurrentSourceId));
+
+            r.System.Surfaces.Clear();
+            r.System.Clouds.Create(CloudType.ElectrifiedSteam, Vector3.zero, 2f, 10f, ElementOwner.Hero);
+            Advance(r, 1f);
+            Assert.Greater(r.DamageFrom(HeroElementStatus.CurrentSelfSourceId), 3, "Own steam under current jolts too");
+        }
+
+        [Test]
+        public void OwnExplosion_HitsTheHeroOncePerFront_ForFifteen_AsOwnExplosion()
+        {
+            Rig r = NewRig();
+            r.System.Surfaces.Create(SurfaceType.Poison, new Vector3(0.6f, 0f, 0f), 1.4f, 10f, ElementOwner.Hero);
+            Advance(r, 0.0625f);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Poisoned), "The hero stands in his own poison");
+
+            r.System.Surfaces.Touch(Element.Fire, new Vector3(1.5f, 0f, 0f), 0.6f, ElementOwner.Hero);
+            Advance(r, 1f);
+            Assert.AreEqual(1, r.System.Surfaces.ExplosionsTotal);
+            Assert.AreEqual(15, r.DamageFrom(HeroElementStatus.ExplosionSelfSourceId), "15 once, however many cells blew up");
+            Assert.AreEqual(0, r.DamageFrom(ReactionIds.DamageSourceId(ReactionId.Explosion)));
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Burning), "The blast sets the hero alight");
+            Assert.Greater(r.DamageFrom(HeroElementStatus.BurningSelfSourceId), 0, "and that fire is his own");
+        }
+
+        [Test]
+        public void OwnWildfire_BurnsThreeTimesAsHard_AsOwnWildfire()
+        {
+            Rig r = NewRig();
+            r.System.Surfaces.Create(SurfaceType.Tar, Vector3.zero, 2f, 20f, ElementOwner.Hero, "tar_flask");
+            Advance(r, 0.25f);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Tarred), "Own tar sticks to the hero");
+
+            r.System.Surfaces.Touch(Element.Fire, new Vector3(1f, 0f, 0f), 0.6f, ElementOwner.Hero);
+            Advance(r, 2f);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Burning));
+            Assert.Greater(r.DamageFrom(HeroElementStatus.WildfireSelfSourceId), 0, "Death cause: own Wildfire");
+            Assert.AreEqual(0, r.DamageFrom(ReactionIds.DamageSourceId(ReactionId.Wildfire)));
+        }
+
+        [Test]
+        public void TheLastOwnerToFeedTheFire_NamesTheDeathCause()
+        {
+            Rig r = NewRig();
+            r.Status.ApplyElementHit(Element.Fire, 0, "shaman");
+            Advance(r, 1f);
+            int enemy = r.DamageFrom("shaman");
+            Assert.Greater(enemy, 0, "An enemy hit lit it: the enemy's burning");
+
+            r.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 0.5f, ElementOwner.Hero);
+            Advance(r, 1f);
+            Assert.Greater(r.DamageFrom(HeroElementStatus.BurningSelfSourceId), 0, "Own fire fed it: now his own");
+            int own = r.DamageFrom(HeroElementStatus.BurningSelfSourceId);
+
+            r.System.Surfaces.Clear();
+            r.Status.ApplyElementHit(Element.Fire, 0, "shaman");
+            Advance(r, 1f);
+            Assert.Greater(r.DamageFrom("shaman"), enemy, "The enemy fed it again: the enemy's again");
+            Assert.AreEqual(own, r.DamageFrom(HeroElementStatus.BurningSelfSourceId));
+        }
+
+        [Test]
+        public void SwitchedOff_OwnPuddlesCloudsAndExplosions_LeaveTheHeroAlone()
+        {
+            rc.ownSurfacesHurtHero = false;
             Rig r = NewRig();
             Assert.IsFalse(r.Status.Hurts(ElementOwner.Hero));
             Assert.IsTrue(r.Status.Hurts(ElementOwner.Enemy));
@@ -407,6 +507,16 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(StatusFlags.None, r.Status.Flags);
             Assert.AreEqual(0, r.Lost);
             Assert.AreEqual(1f, r.Status.SpeedFactor);
+
+            // The DEV menu switch overrides the asset for this run only.
+            r.System.OwnSurfacesHurtHero = true;
+            Assert.IsTrue(r.Status.Hurts(ElementOwner.Hero));
+            Assert.IsFalse(rc.ownSurfacesHurtHero, "The asset is untouched");
+            r.System.Surfaces.Clear();
+            r.System.Clouds.Clear();
+            r.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 10f, ElementOwner.Hero);
+            Advance(r, 0.25f);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Burning), "Switched on: own fire under him burns");
         }
 
         [Test]
@@ -453,7 +563,7 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- frame cost
 
         [Test]
-        public void StandingInEnemyPuddles_AllocatesNothingAfterWarmup()
+        public void StandingInEnemyAndOwnPuddles_AllocatesNothingAfterWarmup()
         {
             Rig r = NewRig();
             r.Damage.Capacity = 8192; // the test's own list must not grow while measured
@@ -462,6 +572,8 @@ namespace ProjectB.Tests.EditMode
                 switch (frame % 80)
                 {
                     case 0: r.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 1.5f, ElementOwner.Enemy, "fire"); break;
+                    case 10: r.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 0.4f, ElementOwner.Hero, "fireball"); break;
+                    case 30: r.System.Surfaces.Create(SurfaceType.ElectrifiedWater, Vector3.zero, 2f, 0.4f, ElementOwner.Hero); break;
                     case 20: r.System.Surfaces.Create(SurfaceType.Poison, Vector3.zero, 2f, 1.5f, ElementOwner.Enemy); break;
                     case 40: r.System.Surfaces.Create(SurfaceType.ElectrifiedWater, Vector3.zero, 2f, 1.5f, ElementOwner.Enemy); break;
                     case 50: r.System.Clouds.Create(CloudType.Steam, Vector3.zero, 2f, 1f, ElementOwner.Enemy); break;

@@ -51,9 +51,10 @@ namespace ProjectB.Elements
     /// dries while rain keeps falling next to it. Elements transform what they touch: fire boils water into steam and
     /// melts ice where it lands; frost freezes, lightning electrifies, fire explodes poison and sets tar alight through
     /// the whole connected puddle, as a front that moves from cell to cell (<see cref="SurfaceSpread"/>) with no depth
-    /// limit. A new liquid takes the cells it lands on ("the latest wins"); the same liquid refreshes them. Hero
-    /// surfaces affect only enemies (<see cref="ElementalSystem.PollEnvironment"/>), enemy surfaces only the hero
-    /// (<see cref="HeroElementStatus"/>, 22.4c: statuses on the shared rules).
+    /// limit. A new liquid takes the cells it lands on ("the latest wins"); the same liquid refreshes them. A surface
+    /// acts on enemies (<see cref="ElementalSystem.PollEnvironment"/>) and on the hero (<see cref="HeroElementStatus"/>)
+    /// whoever owns it (22.4e); the switches <see cref="ElementalSystem.OwnSurfacesHurtHero"/> and
+    /// <see cref="ElementalSystem.EnemySurfacesHurtEnemies"/> bring back the old split.
     /// A cell keeps only its owner, its death-cause source and whether it is burning tar (22.4a): how hard it hits
     /// comes from <see cref="ElementPower"/> at the moment it acts, not from the hit that made it.
     /// Zero allocations once the pools have grown.
@@ -245,8 +246,13 @@ namespace ProjectB.Elements
 
             int key = spills.IsActive(spill) && spills.Get(spill).Refs > 0 ? spills.Get(spill).Key : op.RefreshedKey;
             spills.ReleaseIfUnused(spill);
-            // Enemy surfaces act on the hero at once (a Frost Wisp dying next to the hero chills straight away).
-            if (owner == ElementOwner.Enemy && key != 0) host?.HeroStatus?.RequestPoll();
+            // Surfaces that hurt the hero act on him at once (a Frost Wisp dying next to the hero chills straight away,
+            // own fire dropped under the hero burns as soon as enemy fire would — 22.4e).
+            if (key != 0)
+            {
+                HeroElementStatus heroStatus = host != null ? host.HeroStatus : null;
+                if (heroStatus != null && heroStatus.Hurts(owner)) heroStatus.RequestPoll();
+            }
             return key;
         }
 
@@ -906,8 +912,9 @@ namespace ProjectB.Elements
             w.FrameMaxX = w.FrameMaxZ = float.MinValue;
 
             BlastHero(w.Id, w.Owner, extra);
-            // Enemy explosions do not hurt enemies (22.4e: enemySurfacesHurtEnemies).
-            if (w.Owner == ElementOwner.Enemy) return;
+            // Enemy explosions hurt enemies too, unless switched off (22.4e: enemySurfacesHurtEnemies).
+            ElementOwner owner = w.Owner;
+            if (host != null ? !host.ActsOnEnemies(owner) : owner == ElementOwner.Enemy) return;
 
             int found = Physics.OverlapSphereNonAlloc(center, radius, explosionHits, host != null ? host.EnemyMask : 1 << 8);
             int total = 0;
@@ -924,10 +931,11 @@ namespace ProjectB.Elements
                 if (!BlastNear(position, w.Id, extra)) continue;
                 lastWaveHit[id] = w.Id;
                 total += enemy.TakeDamageFrom(w.Damage, false, center, isAoE: true, knockbackScale: rc.explosionKnockback, element: Element.Fire,
-                    elementSource: ElementSource.Reaction);
+                    elementSource: ElementSource.Reaction, owner: owner);
             }
             w.DamageDealt += total;
-            host?.RecordReactionDamage(ReactionId.Explosion, total);
+            // An enemy Explosion is not the hero's damage: no Damage Breakdown row for it.
+            if (owner == ElementOwner.Hero) host?.RecordReactionDamage(ReactionId.Explosion, total);
         }
 
         /// <summary>
@@ -944,7 +952,7 @@ namespace ProjectB.Elements
             if (lastWaveHit.TryGetValue(heroKey, out int hit) && hit == waveId) return;
             if (!BlastNear(hero.transform.position, waveId, extra)) return;
             lastWaveHit[heroKey] = waveId;
-            heroStatus.ApplyExplosion();
+            heroStatus.ApplyExplosion(owner);
         }
 
         private bool BlastNear(Vector3 position, int waveId, float extra)

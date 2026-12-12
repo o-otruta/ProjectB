@@ -15,7 +15,9 @@ namespace ProjectB.Elements
     /// <list type="bullet">
     /// <item>Every <see cref="HeroStatusConfig.queryInterval"/> the hero looks up the puddle and the clouds at its feet;
     /// their effect lands every <see cref="ReactionConfig.surfaceTickInterval"/>, and at once on stepping into a new
-    /// one. Which owners hurt the hero is one rule, <see cref="Hurts"/>: the enemy's for now.</item>
+    /// one. Which owners hurt the hero is one rule, <see cref="Hurts"/>: the enemy's always, the hero's own while
+    /// <see cref="ElementalSystem.OwnSurfacesHurtHero"/> (22.4e). Own puddles hurt by the same numbers as enemy ones;
+    /// the death cause of an own status carries <c>_self</c> (<see cref="BurningSelfSourceId"/> and the rest).</item>
     /// <item>Damage is health points × the enemy damage of the run time × (1 − elemental protection), the same for any
     /// puddle; it goes the quiet way (<see cref="HeroHealth.TakeStatusDamage"/>): no armour, no i-frames either way,
     /// blocked by Aegis and revive invulnerability, Second Wind still saves.</item>
@@ -28,6 +30,12 @@ namespace ProjectB.Elements
     {
         /// <summary>Death cause of the current of electrified water or steam without a source of its own.</summary>
         public const string CurrentSourceId = "status_current";
+        /// <summary>Death causes of statuses the hero's own puddles put on him (22.4e).</summary>
+        public const string BurningSelfSourceId = "status_burning_self";
+        public const string PoisonedSelfSourceId = "status_poisoned_self";
+        public const string CurrentSelfSourceId = "status_current_self";
+        public const string ExplosionSelfSourceId = "reaction_explosion_self";
+        public const string WildfireSelfSourceId = "reaction_wildfire_self";
         private const int MaxContacts = 16;
         private static readonly string ExplosionSourceId = ReactionIds.DamageSourceId(ReactionId.Explosion);
         private static readonly string WildfireSourceId = ReactionIds.DamageSourceId(ReactionId.Wildfire);
@@ -44,8 +52,11 @@ namespace ProjectB.Elements
         private float nextEffectTime;
         private int signature;
         private float appliedSpeed = 1f;
+        // Who put the running Burning / Poisoned on the hero last: an enemy puddle (its source, if any) or his own.
         private string burningSource;
         private string poisonedSource;
+        private bool burningSelf;
+        private bool poisonedSelf;
 
         [Inject]
         public HeroElementStatus(ElementalSystem elemental, HeroHealth hero, HeroMovement movement,
@@ -80,10 +91,11 @@ namespace ProjectB.Elements
         private ReactionConfig ReactionCfg => elemental.ReactionConfig;
 
         /// <summary>
-        /// Whose puddles, clouds and explosions hurt the hero: the enemy's. Own puddles join in 22.4e
-        /// (<c>ownSurfacesHurtHero</c>) by changing this one rule.
+        /// Whose puddles, clouds and explosions hurt the hero: the enemy's, and his own while
+        /// <see cref="ElementalSystem.OwnSurfacesHurtHero"/> (22.4e, <c>ReactionConfig.ownSurfacesHurtHero</c>).
+        /// Direct hits of own abilities never reach the hero: only what lies on the ground.
         /// </summary>
-        public bool Hurts(ElementOwner owner) => owner == ElementOwner.Enemy;
+        public bool Hurts(ElementOwner owner) => owner == ElementOwner.Enemy || elemental.OwnSurfacesHurtHero;
 
         /// <summary>The enemy damage of the run time the hero's element damage is multiplied by.</summary>
         public float EnemyFactor => elemental.Power.Factor(ElementOwner.Enemy);
@@ -124,20 +136,17 @@ namespace ProjectB.Elements
             if (state.Active && !hero.IsDead)
             {
                 StatusTick tick = ElementRules.Tick(ref state, deltaTime, EnemyClass.Hero, ElementCfg, ReactionCfg, config);
-                if (tick.BurnDamage > 0)
-                {
-                    hero.TakeStatusDamage(tick.BurnDamage,
-                        burningSource ?? (tick.BurnFromWildfire ? WildfireSourceId : StatusDamageIds.Burning));
-                }
+                if (tick.BurnDamage > 0) hero.TakeStatusDamage(tick.BurnDamage, BurningSource(tick.BurnFromWildfire));
                 if (tick.PoisonDamage > 0 && !hero.IsDead)
                 {
-                    hero.TakeStatusDamage(tick.PoisonDamage, poisonedSource ?? StatusDamageIds.Poisoned);
+                    hero.TakeStatusDamage(tick.PoisonDamage,
+                        poisonedSelf ? PoisonedSelfSourceId : poisonedSource ?? StatusDamageIds.Poisoned);
                 }
             }
             RefreshSpeed();
         }
 
-        /// <summary>The ground under the hero changed (a new enemy puddle): look it up on the next tick.</summary>
+        /// <summary>The ground under the hero changed (a new puddle that hurts him): look it up on the next tick.</summary>
         public void RequestPoll() => queryTimer = 0f;
 
         /// <summary>
@@ -150,7 +159,7 @@ namespace ProjectB.Elements
             HitOutcome outcome = HitOutcome.None;
             if (!Enabled || hero.IsDead) return outcome;
             if (element != Element.None && !hero.IsStatusImmune)
-                outcome = Apply(element, ElementSource.Enemy, HitTraits.None, sourceId);
+                outcome = Apply(element, ElementSource.Enemy, HitTraits.None, sourceId, ElementOwner.Enemy);
             if (hitDamage > 0)
             {
                 int damage = Mathf.Approximately(outcome.DamageMultiplier, 1f)
@@ -164,17 +173,19 @@ namespace ProjectB.Elements
 
         /// <summary>
         /// An Explosion front reached the hero: <see cref="ExplosionDamage"/> once (× Thermal Shock on a Frozen hero),
-        /// then the fire of the blast (Burning, or a puff on a Wet hero). Returns the damage dealt.
+        /// then the fire of the blast (Burning, or a puff on a Wet hero). The same numbers for an enemy and an own front
+        /// (<paramref name="owner"/> names the death cause). Returns the damage dealt.
         /// </summary>
-        public int ApplyExplosion()
+        public int ApplyExplosion(ElementOwner owner = ElementOwner.Enemy)
         {
             if (!Enabled || hero.IsDead || hero.IsStatusImmune) return 0;
-            HitOutcome outcome = Apply(Element.Fire, ElementSource.Enemy, HitTraits.None, null);
+            HitOutcome outcome = Apply(Element.Fire, ElementSource.Enemy, HitTraits.None, null, owner);
             int damage = ExplosionDamage;
             if (damage > 0 && !Mathf.Approximately(outcome.DamageMultiplier, 1f))
                 damage = Mathf.Max(1, Mathf.RoundToInt(damage * outcome.DamageMultiplier));
             int before = hero.CurrentHp;
-            if (damage > 0) hero.TakeStatusDamage(damage, ExplosionSourceId);
+            if (damage > 0)
+                hero.TakeStatusDamage(damage, owner == ElementOwner.Hero ? ExplosionSelfSourceId : ExplosionSourceId);
             RefreshSpeed();
             return Mathf.Max(0, before - hero.CurrentHp);
         }
@@ -186,6 +197,8 @@ namespace ProjectB.Elements
             signature = 0;
             burningSource = null;
             poisonedSource = null;
+            burningSelf = false;
+            poisonedSelf = false;
             RefreshSpeed();
         }
 
@@ -227,26 +240,29 @@ namespace ProjectB.Elements
 
         private void ApplyContact(in EnvironmentContact contact)
         {
-            string source = string.IsNullOrEmpty(contact.SourceId) ? null : contact.SourceId;
+            ElementOwner owner = contact.Owner;
+            // An own puddle's source is the id of the ability that made it: not a death cause (the _self ids are).
+            string source = owner == ElementOwner.Hero || string.IsNullOrEmpty(contact.SourceId) ? null : contact.SourceId;
             switch (contact.Surface)
             {
                 case SurfaceType.Fire:
-                    Apply(Element.Fire, ElementSource.Surface, contact.Wildfire ? HitTraits.Wildfire : HitTraits.None, source);
+                    Apply(Element.Fire, ElementSource.Surface, contact.Wildfire ? HitTraits.Wildfire : HitTraits.None,
+                        source, owner);
                     return;
                 case SurfaceType.Water:
-                    Apply(Element.Water, ElementSource.Surface, HitTraits.None, null);
+                    Apply(Element.Water, ElementSource.Surface, HitTraits.None, null, owner);
                     return;
                 case SurfaceType.Ice:
-                    Apply(Element.Frost, ElementSource.Surface, HitTraits.None, null);
+                    Apply(Element.Frost, ElementSource.Surface, HitTraits.None, null, owner);
                     return;
                 case SurfaceType.ElectrifiedWater:
-                    ApplyCurrent(source);
+                    ApplyCurrent(source, owner);
                     return;
                 case SurfaceType.Poison:
-                    Apply(Element.Poison, ElementSource.Surface, HitTraits.None, source);
+                    Apply(Element.Poison, ElementSource.Surface, HitTraits.None, source, owner);
                     return;
                 case SurfaceType.Tar:
-                    Apply(Element.Tar, ElementSource.Surface, HitTraits.None, null);
+                    Apply(Element.Tar, ElementSource.Surface, HitTraits.None, null, owner);
                     return;
             }
 
@@ -254,24 +270,25 @@ namespace ProjectB.Elements
             {
                 case CloudType.Steam:
                     // Steam only wets the hero and puts out burning: the hero is never Blinded.
-                    Apply(Element.Water, ElementSource.Surface, HitTraits.None, null);
+                    Apply(Element.Water, ElementSource.Surface, HitTraits.None, null, owner);
                     break;
                 case CloudType.ElectrifiedSteam:
-                    ApplyCurrent(source);
+                    ApplyCurrent(source, owner);
                     break;
             }
         }
 
         /// <summary>Water and steam under current: Wet, then lightning on the Wet hero (Stun), and the jolt.</summary>
-        private void ApplyCurrent(string sourceId)
+        private void ApplyCurrent(string sourceId, ElementOwner owner)
         {
-            Apply(Element.Water, ElementSource.Surface, HitTraits.None, null);
-            Apply(Element.Lightning, ElementSource.Surface, HitTraits.None, null);
+            Apply(Element.Water, ElementSource.Surface, HitTraits.None, null, owner);
+            Apply(Element.Lightning, ElementSource.Surface, HitTraits.None, null, owner);
             int damage = CurrentPerTick;
-            if (damage > 0 && !hero.IsDead) hero.TakeStatusDamage(damage, sourceId ?? CurrentSourceId);
+            if (damage <= 0 || hero.IsDead) return;
+            hero.TakeStatusDamage(damage, owner == ElementOwner.Hero ? CurrentSelfSourceId : sourceId ?? CurrentSourceId);
         }
 
-        private HitOutcome Apply(Element element, int source, HitTraits traits, string sourceId)
+        private HitOutcome Apply(Element element, int source, HitTraits traits, string sourceId, ElementOwner owner)
         {
             float statusDps = element switch
             {
@@ -283,8 +300,18 @@ namespace ProjectB.Elements
                 ElementCfg, ReactionCfg, config);
             if (!outcome.Applied) return outcome;
 
-            if (element == Element.Fire && state.Has(StatusFlags.Burning)) burningSource = sourceId;
-            if (element == Element.Poison) poisonedSource = sourceId;
+            // The last owner to put a status on the hero names its death cause.
+            bool self = owner == ElementOwner.Hero;
+            if (element == Element.Fire && state.Has(StatusFlags.Burning))
+            {
+                burningSource = self ? null : sourceId;
+                burningSelf = self;
+            }
+            if (element == Element.Poison)
+            {
+                poisonedSource = self ? null : sourceId;
+                poisonedSelf = self;
+            }
 
             // Elemental protection shortens the strong slows of Freeze and Stun as it cuts the damage.
             float taken = TakenMultiplier;
@@ -294,6 +321,13 @@ namespace ProjectB.Elements
                 if ((outcome.Added & StatusFlags.Stunned) != 0) state.StunnedTime *= taken;
             }
             return outcome;
+        }
+
+        /// <summary>Death cause of a Burning tick: own fire or Wildfire, the enemy puddle's source, or the plain ids.</summary>
+        private string BurningSource(bool wildfire)
+        {
+            if (burningSelf) return wildfire ? WildfireSelfSourceId : BurningSelfSourceId;
+            return burningSource ?? (wildfire ? WildfireSourceId : StatusDamageIds.Burning);
         }
 
         private void RefreshSpeed()

@@ -101,6 +101,36 @@ MonoBehaviour:
   - id: demon_lord
     nameKey: boss.demon_lord.name
     category: melee
+  - id: status_burning
+    nameKey: ui.gameover.source.burning
+    category: element
+  - id: status_poisoned
+    nameKey: ui.gameover.source.poisoned
+    category: element
+  - id: status_current
+    nameKey: ui.gameover.source.current
+    category: element
+  - id: reaction_explosion
+    nameKey: ui.gameover.source.explosion
+    category: element
+  - id: reaction_wildfire
+    nameKey: ui.gameover.source.wildfire
+    category: element
+  - id: status_burning_self
+    nameKey: ui.gameover.source.own_fire
+    category: self_element
+  - id: status_poisoned_self
+    nameKey: ui.gameover.source.own_poison
+    category: self_element
+  - id: status_current_self
+    nameKey: ui.gameover.source.own_current
+    category: self_element
+  - id: reaction_explosion_self
+    nameKey: ui.gameover.source.own_explosion
+    category: self_element
+  - id: reaction_wildfire_self
+    nameKey: ui.gameover.source.own_wildfire
+    category: self_element
   categories:
   - id: melee
     tipKey: ui.gameover.tip.melee
@@ -114,3 +144,7 @@ MonoBehaviour:
     tipKey: ui.gameover.tip.explosion
   - id: ground
     tipKey: ui.gameover.tip.ground
+  - id: element
+    tipKey: ui.gameover.tip.element
+  - id: self_element
+    tipKey: ui.gameover.tip.self_element

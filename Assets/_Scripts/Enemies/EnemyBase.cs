@@ -1272,16 +1272,19 @@ namespace ProjectB.Enemies
         /// <paramref name="elementSource"/> (<see cref="ElementSource"/>), which runs the element rules — statuses,
         /// reactions, Shatter. <see cref="ElementSource.None"/> keeps the hit out of the element system (enemy friendly
         /// fire, debug kills). Returns the damage credited to the caller; the reaction part is credited to the reaction.
+        /// <paramref name="owner"/> is <see cref="ElementOwner.Enemy"/> only for an enemy Explosion reaching enemies
+        /// (22.4e): its status burns by the enemy side of the power table and is not the hero's damage.
         /// </summary>
         public virtual int TakeDamageFrom(int amount, bool isCrit, Vector3 sourcePosition, bool isAoE = false,
             float? knockbackScale = null, bool useSourceForMitigation = true,
-            Element element = Element.None, int elementSource = ElementSource.None, HitTraits traits = HitTraits.None)
+            Element element = Element.None, int elementSource = ElementSource.None, HitTraits traits = HitTraits.None,
+            ElementOwner owner = ElementOwner.Hero)
         {
             if (!isAlive || amount <= 0) return 0;
             if (elementSource != ElementSource.None)
             {
                 return ApplyElementalHit(amount, isCrit, sourcePosition, isAoE, knockbackScale, useSourceForMitigation,
-                    element, elementSource, traits);
+                    element, elementSource, traits, owner);
             }
             return ApplyIncomingDamage(amount, isCrit, hasSourcePosition: true, sourcePosition: sourcePosition,
                 isAoE: isAoE, knockbackScale: knockbackScale, useSourceForMitigation: useSourceForMitigation);

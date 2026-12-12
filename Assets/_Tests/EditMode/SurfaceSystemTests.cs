@@ -19,6 +19,7 @@ namespace ProjectB.Tests.EditMode
     /// Sprint 21.7c, cell map since 21.18: surfaces and clouds. Transformations on the cells they touch, reaction fronts
     /// running through whole connected puddles (no depth or puddle limit), merging by adjacency, the owner rule, the
     /// hero side, enemies standing in surfaces, the cell-map look, how spill shapes grow, and zero allocations in the tick.
+    /// 22.4e: own surfaces hurt the hero and enemy surfaces act on enemies, each with its switch in ReactionConfig.
     /// </summary>
     public class SurfaceSystemTests
     {
@@ -621,21 +622,96 @@ namespace ProjectB.Tests.EditMode
 
         // ---------------------------------------------------------------- hero side
 
-        [Test]
-        public void HeroSurfacesAndHeroExplosions_NeverHurtTheHero()
+        [TestCase(true)]
+        [TestCase(false)]
+        public void HeroSurfacesAndHeroExplosions_HurtTheHero_UnlessSwitchedOff(bool ownSurfacesHurtHero)
         {
-            var (hero, _, bus) = CreateHero();
+            // 22.4e: a puddle does not care whose it is, as in DOS2; ownSurfacesHurtHero brings back the old rule.
+            rc.ownSurfacesHurtHero = ownSurfacesHurtHero;
+            var (hero, movement, bus) = CreateHero();
+            var damage = new List<HeroDamagedEvent>();
+            bus.Subscribe<HeroDamagedEvent>(damage.Add);
             ElementalSystem system = NewSystem(bus: bus, hero: hero);
+            var heroCfg = Track(ScriptableObject.CreateInstance<HeroStatusConfig>());
+            var status = new HeroElementStatus(system, hero, movement, null, heroCfg, null);
+            status.Tick(0.01f); // the first look-up: nothing under the hero, the next one is 0.15 s away
 
-            system.Surfaces.Create(SurfaceType.Fire, X(0f), 2f, 10f, ElementOwner.Hero);
-            system.Surfaces.Create(SurfaceType.ElectrifiedWater, X(0f), 2f, 10f, ElementOwner.Hero);
-            Advance(system, 1f);
-            Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.ElectrifiedWater), "The hero stands in own fire and current");
-            system.Surfaces.Create(SurfaceType.Poison, X(3f), 2f, 10f, ElementOwner.Hero);
-            Advance(system, 1f);
+            system.Surfaces.Create(SurfaceType.Fire, X(0f), 2f, 10f, ElementOwner.Hero, "fireball");
+            status.Tick(0.01f);
+            Assert.AreEqual(ownSurfacesHurtHero, status.Flags.HasFlag(StatusFlags.Burning),
+                "A new own puddle under the hero asks for a look-up at once (RequestPoll)");
+
+            system.Surfaces.Create(SurfaceType.Poison, X(1.5f), 1.5f, 10f, ElementOwner.Hero); // right next to the hero
+            for (int i = 0; i < 40; i++)
+            {
+                system.TickEnvironment(0.05f);
+                status.Tick(0.05f);
+            }
 
             Assert.AreEqual(1, system.Surfaces.ExplosionsTotal, "Poison next to the hero's fire exploded");
-            Assert.AreEqual(200, hero.CurrentHp, "Own surfaces and own explosions never hurt the hero");
+            int explosion = 0;
+            for (int i = 0; i < damage.Count; i++)
+            {
+                if (damage[i].SourceId == HeroElementStatus.ExplosionSelfSourceId) explosion += damage[i].Damage;
+            }
+            if (ownSurfacesHurtHero)
+            {
+                Assert.Less(hero.CurrentHp, 200, "Own fire burns the hero");
+                Assert.AreEqual(status.ExplosionDamage, explosion, "Own Explosion once per front");
+            }
+            else
+            {
+                Assert.AreEqual(200, hero.CurrentHp, "Switched off: own surfaces and own explosions never hurt the hero");
+                Assert.AreEqual(StatusFlags.None, status.Flags);
+            }
+        }
+
+        [Test]
+        public void EnemySurfacesAndExplosions_ActOnEnemies_ByTheEnemyTable_OutOfTheHerosBreakdown()
+        {
+            var bus = new GameEventBus();
+            var stats = new RunStatistics();
+            var scaling = new EnemyScaling(new RunScheduleProvider(), new RunClock());
+            scaling.PinSeconds(900f);
+            ElementalSystem system = NewSystem(bus: bus, stats: stats, scaling: scaling);
+            float factor = system.Power.Factor(ElementOwner.Enemy);
+            Assert.AreEqual(2.2f, factor, 0.01f, "Enemy damage at 15:00");
+            Assert.IsTrue(system.EnemySurfacesHurtEnemies, "On by default (22.4e)");
+
+            EnemyBase burning = SpawnEnemy(1000, bus, X(0f), system);
+            system.Surfaces.Create(SurfaceType.Fire, X(0f), 1.5f, 10f, ElementOwner.Enemy, "DemonLord_FireCharge");
+            burning.Tick(0.01f);
+            Assert.IsTrue(burning.HasStatus(StatusFlags.Burning), "Enemy fire sets enemies alight");
+            Assert.AreEqual(power.burningPerSecond * factor, burning.ElementStateSnapshot.BurningBaseDps, 1e-3f,
+                "The enemy side of the table, not the hero's");
+            Assert.IsTrue(burning.ElementStateSnapshot.BurningFromEnemy);
+            Advance(system, 2f, burning);
+            Assert.Less(burning.CurrentHp, 1000, "and it burns");
+
+            EnemyBase tarred = SpawnEnemy(1000, bus, X(10f), system);
+            system.Surfaces.Create(SurfaceType.Tar, X(10f), 1.5f, 10f, ElementOwner.Enemy, "OilSlimeData");
+            tarred.Tick(0.01f);
+            Assert.IsTrue(tarred.HasStatus(StatusFlags.Tarred), "Oil of an oil slime slows enemies too");
+
+            EnemyBase shocked = SpawnEnemy(1000, bus, X(20f), system);
+            system.Surfaces.Create(SurfaceType.ElectrifiedWater, X(20f), 1.5f, 10f, ElementOwner.Enemy);
+            shocked.Tick(0.01f);
+            Assert.IsTrue(shocked.HasStatus(StatusFlags.Stunned), "Enemy current stuns enemies");
+            Assert.AreEqual(1000 - system.Power.CurrentPerTick(ElementOwner.Enemy), shocked.CurrentHp);
+
+            EnemyBase blasted = SpawnEnemy(1000, bus, X(30f), system);
+            Physics.SyncTransforms();
+            system.Surfaces.Create(SurfaceType.Poison, X(30f), 1.5f, 10f, ElementOwner.Enemy);
+            system.Surfaces.Touch(Element.Fire, X(30f), 0.5f, ElementOwner.Enemy);
+            system.TickEnvironment(0.02f);
+            Assert.AreEqual(1, system.Surfaces.ExplosionsTotal);
+            Assert.AreEqual(1000 - system.Power.ExplosionDamage(ElementOwner.Enemy), blasted.CurrentHp,
+                "An enemy Explosion hits enemies by the enemy table");
+
+            Assert.AreEqual(0, stats.GetDamageBySource(StatusDamageIds.Burning), "Not the hero's damage");
+            Assert.AreEqual(0, stats.GetDamageBySource(StatusDamageIds.Poisoned));
+            Assert.AreEqual(0, stats.GetDamageBySource(ReactionIds.DamageSourceId(ReactionId.Electrify)));
+            Assert.AreEqual(0, stats.GetDamageBySource(ReactionIds.DamageSourceId(ReactionId.Explosion)));
         }
 
         [Test]
@@ -659,7 +735,7 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- enemies standing in surfaces
 
         [Test]
-        public void Enemies_TakeTheStatusOfHeroSurfaces_OnEntryAndEveryHalfSecond_ButIgnoreEnemySurfaces()
+        public void Enemies_TakeTheStatusOfHeroSurfaces_OnEntryAndEveryHalfSecond_AndIgnoreEnemySurfacesWhenSwitchedOff()
         {
             var bus = new GameEventBus();
             ElementalSystem system = NewSystem(bus: bus);
@@ -704,10 +780,12 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(steamed.HasStatus(StatusFlags.Wet));
             Assert.IsTrue(steamed.HasStatus(StatusFlags.Blinded));
 
+            // 22.4e: enemy surfaces act on enemies by default; the switch brings back the old rule.
+            system.EnemySurfacesHurtEnemies = false;
             EnemyBase untouched = SpawnEnemy(1000, bus, X(40f), system);
             system.Surfaces.Create(SurfaceType.Fire, X(40f), 1.5f, 10f, ElementOwner.Enemy);
             untouched.Tick(0.01f);
-            Assert.AreEqual(StatusFlags.None, untouched.Statuses, "Enemy surfaces do not act on enemies");
+            Assert.AreEqual(StatusFlags.None, untouched.Statuses, "Switched off: enemy surfaces do not act on enemies");
         }
 
         [Test]
@@ -882,10 +960,11 @@ namespace ProjectB.Tests.EditMode
         }
 
         private ElementalSystem NewSystem(GameEventBus bus = null, RunStatistics stats = null, HeroHealth hero = null,
-            GroundFxSystem fx = null, SurfaceVisualConfig visuals = null, EffectLightBuffer lights = null)
+            GroundFxSystem fx = null, SurfaceVisualConfig visuals = null, EffectLightBuffer lights = null,
+            EnemyScaling scaling = null)
         {
             var system = new ElementalSystem(cfg, rc, bus, stats, null, fx, hero, visuals, lights,
-                new ElementPower(power, rc, null, null, null));
+                new ElementPower(power, rc, null, null, scaling));
             disposables.Insert(0, system);
             return system;
         }

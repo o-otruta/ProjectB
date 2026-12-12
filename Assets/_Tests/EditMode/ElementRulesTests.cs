@@ -708,6 +708,46 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void NoteOwner_AStatusOnlyEnemyPuddlesLit_IsTheEnemies_UntilTheHeroFeedsIt()
+        {
+            // 22.4e: enemy puddles act on enemies; their burning and poison are not the hero's damage.
+            var s = new ElementState();
+            HitOutcome o = Hit(ref s, Element.Fire, ElementSource.Surface);
+            ElementRules.NoteOwner(ref s, in o, Element.Fire, ElementOwner.Enemy);
+            Assert.IsTrue(s.BurningFromEnemy, "Lit by an enemy puddle");
+            Assert.IsTrue(TickUntilDamage(ref s).BurnFromEnemy, "Its ticks say so");
+
+            Advance(ref s, 0.5f, out _, out _);
+            o = Hit(ref s, Element.Fire, SourceA);
+            ElementRules.NoteOwner(ref s, in o, Element.Fire, ElementOwner.Hero);
+            Assert.IsFalse(s.BurningFromEnemy, "The hero fed it: the hero's");
+            Assert.IsFalse(TickUntilDamage(ref s).BurnFromEnemy);
+
+            Advance(ref s, 0.5f, out _, out _);
+            o = Hit(ref s, Element.Fire, ElementSource.Surface);
+            ElementRules.NoteOwner(ref s, in o, Element.Fire, ElementOwner.Enemy);
+            Assert.IsFalse(s.BurningFromEnemy, "Once the hero's, an enemy puddle feeding it does not take it back");
+
+            Hit(ref s, Element.Water, SourceB);
+            Assert.IsFalse(s.Has(StatusFlags.Burning));
+            o = Hit(ref s, Element.Poison, ElementSource.Surface);
+            ElementRules.NoteOwner(ref s, in o, Element.Poison, ElementOwner.Enemy);
+            Assert.IsTrue(s.PoisonedFromEnemy, "Poison works the same way");
+            Assert.IsTrue(TickUntilDamage(ref s).PoisonFromEnemy);
+            Advance(ref s, cfg.poisonedDuration + 0.5f, out _, out _);
+            Assert.IsFalse(s.Has(StatusFlags.Poisoned));
+            Assert.IsFalse(s.PoisonedFromEnemy, "Forgotten when the poison runs out");
+
+            s = new ElementState(); // dry again
+
+            o = Hit(ref s, Element.Fire, ElementSource.Surface);
+            ElementRules.NoteOwner(ref s, in o, Element.Fire, ElementOwner.Enemy);
+            Assert.IsTrue(s.BurningFromEnemy);
+            Hit(ref s, Element.Water, SourceB);
+            Assert.IsFalse(s.BurningFromEnemy, "Forgotten when the fire is put out");
+        }
+
+        [Test]
         public void Enemy_ReturnedToThePool_ForgetsItsStatuses()
         {
             var bus = new GameEventBus();
@@ -881,6 +921,18 @@ namespace ProjectB.Tests.EditMode
                 poison += tick.PoisonDamage;
                 left -= dt;
             }
+        }
+
+        /// <summary>Ticks in steps of 1/8 s until a tick deals burning or poison damage.</summary>
+        private StatusTick TickUntilDamage(ref ElementState s)
+        {
+            for (int i = 0; i < 40; i++)
+            {
+                StatusTick tick = ElementRules.Tick(ref s, 0.125f, EnemyClass.Normal, cfg, rc);
+                if (tick.BurnDamage > 0 || tick.PoisonDamage > 0) return tick;
+            }
+            Assert.Fail("No damage tick in 5 s");
+            return default;
         }
 
         private HitOutcome HeroHit(ref ElementState s, Element element, HeroStatusConfig h, int source = ElementSource.Enemy)

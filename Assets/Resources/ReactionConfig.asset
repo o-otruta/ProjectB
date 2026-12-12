@@ -30,6 +30,8 @@ MonoBehaviour:
   mergeMaxGrowth: 1.5
   iceSlipChance: 0.2
   iceSlipDuration: 0.5
+  ownSurfacesHurtHero: 1
+  enemySurfacesHurtEnemies: 1
   explosionExtraRadius: 1
   explosionKnockback: 0.8
   explosionFireDuration: 3

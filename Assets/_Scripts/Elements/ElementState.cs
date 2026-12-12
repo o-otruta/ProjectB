@@ -40,6 +40,13 @@ namespace ProjectB.Elements
         public bool BurnFromWildfire;
         public float PoisonedDps;
 
+        /// <summary>
+        /// 22.4e: the running Burning / Poisoned was lit by enemy puddles only (<see cref="ElementRules.NoteOwner"/>);
+        /// its damage is not the hero's and stays out of Damage Breakdown.
+        /// </summary>
+        public bool BurningFromEnemy;
+        public bool PoisonedFromEnemy;
+
         /// <summary>Who applied the current Chilled / Shocked — a second one from another source escalates.</summary>
         public int ChillSource;
         public int ShockSource;
@@ -100,7 +107,10 @@ namespace ProjectB.Elements
     {
         public int BurnDamage;
         public bool BurnFromWildfire;
+        /// <summary>22.4e: the burning of this tick was lit by enemy puddles only: not the hero's damage.</summary>
+        public bool BurnFromEnemy;
         public int PoisonDamage;
+        public bool PoisonFromEnemy;
         /// <summary>Some status started or ended: the enemy refreshes its look.</summary>
         public bool FlagsChanged;
     }

@@ -56,8 +56,8 @@ namespace ProjectB.Elements
     }
 
     /// <summary>
-    /// A puddle on the ground (Sprint 21.7c). Values are stable. Enemies standing in a hero surface get its status
-    /// every <see cref="ReactionConfig.surfaceTickInterval"/>; enemy surfaces affect only the hero.
+    /// A puddle on the ground (Sprint 21.7c). Values are stable. Anyone standing in a surface gets its status every
+    /// <see cref="ReactionConfig.surfaceTickInterval"/>, whoever owns it (22.4e, the switches in <see cref="ReactionConfig"/>).
     /// </summary>
     public enum SurfaceType : byte
     {
@@ -82,8 +82,10 @@ namespace ProjectB.Elements
     }
 
     /// <summary>
-    /// Who a surface or cloud belongs to. Hero surfaces affect only enemies, enemy surfaces only the hero. A reaction
-    /// with anything from the hero belongs to the hero.
+    /// Who a surface or cloud belongs to. Since 22.4e a puddle hurts anyone in it, as in DOS2; the owner picks the power
+    /// table (<see cref="ElementPower"/>), the death cause and whether the damage counts in the hero's Damage Breakdown.
+    /// The old split stays as two switches: <see cref="ReactionConfig.ownSurfacesHurtHero"/> and
+    /// <see cref="ReactionConfig.enemySurfacesHurtEnemies"/>. A reaction with anything from the hero belongs to the hero.
     /// </summary>
     public enum ElementOwner : byte
     {

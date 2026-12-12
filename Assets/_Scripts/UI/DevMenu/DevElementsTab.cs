@@ -10,8 +10,9 @@ namespace ProjectB.UI.DevMenu
 {
     /// <summary>
     /// Elements and reactions (21.7): statuses on the nearest enemies, hero surfaces and steam ahead of the hero, a
-    /// scripted chain of reactions, clearing all surfaces, the element power table with its hero level (22.4a), and
-    /// enemy surfaces under the hero with what they do to him (22.4c).
+    /// scripted chain of reactions, clearing all surfaces, the element power table with its hero level (22.4a),
+    /// enemy surfaces under the hero with what they do to him (22.4c), and whom puddles hurt: the switches of 22.4e
+    /// (own puddles on the hero, enemy puddles on enemies; for this run only) and own surfaces under the hero.
     /// </summary>
     public sealed class DevElementsTab : IDevMenuTab
     {
@@ -66,13 +67,26 @@ namespace ProjectB.UI.DevMenu
             }
 
             b.Section("Enemy surface under the hero");
-            b.Button("Fire", () => EnemySurface(SurfaceType.Fire), DevMenuStyle.Fire);
-            b.Button("Ice", () => EnemySurface(SurfaceType.Ice), DevMenuStyle.Frost);
-            b.Button("Electrified", () => EnemySurface(SurfaceType.ElectrifiedWater), DevMenuStyle.Lightning);
-            b.Button("Poison", () => EnemySurface(SurfaceType.Poison), DevMenuStyle.Poison);
-            b.Button("Tar", () => EnemySurface(SurfaceType.Tar), DevMenuStyle.Tar);
+            b.Button("Fire", () => SurfaceUnderHero(SurfaceType.Fire, ElementOwner.Enemy), DevMenuStyle.Fire);
+            b.Button("Ice", () => SurfaceUnderHero(SurfaceType.Ice, ElementOwner.Enemy), DevMenuStyle.Frost);
+            b.Button("Electrified", () => SurfaceUnderHero(SurfaceType.ElectrifiedWater, ElementOwner.Enemy),
+                DevMenuStyle.Lightning);
+            b.Button("Poison", () => SurfaceUnderHero(SurfaceType.Poison, ElementOwner.Enemy), DevMenuStyle.Poison);
+            b.Button("Tar", () => SurfaceUnderHero(SurfaceType.Tar, ElementOwner.Enemy), DevMenuStyle.Tar);
             b.Text(HeroLine, DevMenuStyle.Status);
             b.Text(HeroStatusLine, DevMenuStyle.Status);
+
+            b.Section("Whom puddles hurt (this run)");
+            b.Toggle("Own puddles hurt the hero", () => Elemental != null && Elemental.OwnSurfacesHurtHero,
+                on => { if (Elemental != null) Elemental.OwnSurfacesHurtHero = on; });
+            b.Toggle("Enemy puddles hurt enemies", () => Elemental != null && Elemental.EnemySurfacesHurtEnemies,
+                on => { if (Elemental != null) Elemental.EnemySurfacesHurtEnemies = on; });
+            b.Button("Own fire", () => SurfaceUnderHero(SurfaceType.Fire, ElementOwner.Hero), DevMenuStyle.Fire);
+            b.Button("Own poison", () => SurfaceUnderHero(SurfaceType.Poison, ElementOwner.Hero), DevMenuStyle.Poison);
+            b.Button("Own electrified", () => SurfaceUnderHero(SurfaceType.ElectrifiedWater, ElementOwner.Hero),
+                DevMenuStyle.Lightning);
+            b.Button("Own ice", () => SurfaceUnderHero(SurfaceType.Ice, ElementOwner.Hero), DevMenuStyle.Frost);
+            b.Note("Own surfaces under the hero hurt him by the same numbers as enemy ones while the first switch is on.");
 
             b.Section("Scenes");
             b.Button("Chain scene", () =>
@@ -124,13 +138,13 @@ namespace ProjectB.UI.DevMenu
             return $"Hero statuses: {h.Flags}  |  speed x{h.SpeedFactor:0.00}";
         }
 
-        /// <summary>An enemy surface right under the hero, to feel the hero side of the rules.</summary>
-        private void EnemySurface(SurfaceType type)
+        /// <summary>A surface of <paramref name="owner"/> right under the hero, to feel the hero side of the rules.</summary>
+        private void SurfaceUnderHero(SurfaceType type, ElementOwner owner)
         {
             if (Elemental == null || c.Health == null) return;
             Vector3 point = c.Health.transform.position;
             point.y = 0f;
-            Elemental.Surfaces.Create(type, point, SurfaceRadius, SurfaceDuration, ElementOwner.Enemy, Source);
+            Elemental.Surfaces.Create(type, point, SurfaceRadius, SurfaceDuration, owner, Source);
         }
 
         /// <summary>One elemental hit (1 damage) on the ten enemies nearest to the hero.</summary>

@@ -86,7 +86,7 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(system.Surfaces.TryGetSurfaceAt(at, out SurfaceInfo info), "Oil where the slime died");
             Assert.AreEqual(SurfaceType.Tar, info.Type, "Oil is the tar surface");
-            Assert.AreEqual(ElementOwner.Enemy, info.Owner, "Enemy oil: it slows the hero and does nothing to enemies");
+            Assert.AreEqual(ElementOwner.Enemy, info.Owner, "Enemy oil: it slows the hero, and enemies too (22.4e)");
             Assert.AreEqual(data.puddleDuration, info.Remaining, 0.001f);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Tar, ElementOwner.Enemy), "One puddle");
 

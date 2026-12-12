@@ -74,6 +74,14 @@ namespace ProjectB.Elements
         [Range(0f, 1f)] public float iceSlipChance = 0.2f;
         [Min(0f)] public float iceSlipDuration = 0.5f;
 
+        [Header("Whom puddles hurt (22.4e: a puddle does not care whose it is, as in DOS2)")]
+        [Tooltip("The hero's own puddles, clouds and reaction fronts give the hero their statuses and damage, by the " +
+                 "same numbers as enemy ones (HeroStatusConfig). Off: own puddles leave the hero alone (before 22.4e)")]
+        public bool ownSurfacesHurtHero = true;
+        [Tooltip("Enemy puddles, clouds and Explosions give enemies their statuses and damage, by the enemy side of the " +
+                 "element power table; the damage is not the hero's. Off: enemy puddles act only on the hero")]
+        public bool enemySurfacesHurtEnemies = true;
+
         [Header("Explosion — fire touches a poison surface")]
         [Tooltip("Enemies this close to an exploding poison cell are hit, metres")]
         [Min(0f)] public float explosionExtraRadius = 1f;

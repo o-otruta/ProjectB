@@ -217,6 +217,26 @@ namespace ProjectB.Tests.EditMode
                 AssertKeyPresent(mutator.titleKey, $"WaveMutatorData:{mutator.name}");
                 AssertKeyPresent(mutator.subtitleKey, $"WaveMutatorData:{mutator.name}");
             }
+
+            // Death causes and their tips on the Game Over screen (22.4e added the element ones).
+            var catalog = Resources.Load<DeathTipCatalog>(DeathTipCatalog.ResourcePath);
+            Assert.IsNotNull(catalog, "DeathTipCatalog");
+            var catalogObject = new SerializedObject(catalog);
+            AssertKeyPresent(catalogObject.FindProperty("unknownNameKey").stringValue, "DeathTipCatalog:unknown");
+            SerializedProperty sources = catalogObject.FindProperty("sources");
+            for (int i = 0; i < sources.arraySize; i++)
+            {
+                SerializedProperty source = sources.GetArrayElementAtIndex(i);
+                AssertKeyPresent(source.FindPropertyRelative("nameKey").stringValue,
+                    $"DeathTipCatalog:{source.FindPropertyRelative("id").stringValue}");
+            }
+            SerializedProperty categories = catalogObject.FindProperty("categories");
+            for (int i = 0; i < categories.arraySize; i++)
+            {
+                SerializedProperty category = categories.GetArrayElementAtIndex(i);
+                AssertKeyPresent(category.FindPropertyRelative("tipKey").stringValue,
+                    $"DeathTipCatalog:{category.FindPropertyRelative("id").stringValue}");
+            }
         }
 
         [Test]

@@ -117,12 +117,38 @@ namespace ProjectB.Elements
         internal HeroHealth Hero => heroHealth;
 
         /// <summary>
-        /// The hero's element statuses (22.4c): enemy puddles, clouds and explosions reach the hero through it. Null in
-        /// the attract fight and in tests without one — then nothing on the ground touches the hero.
+        /// The hero's element statuses (22.4c): puddles, clouds and explosions reach the hero through it. Null in the
+        /// attract fight and in tests without one — then nothing on the ground touches the hero.
         /// </summary>
         public HeroElementStatus HeroStatus { get; private set; }
 
         internal void AttachHeroStatus(HeroElementStatus status) => HeroStatus = status;
+
+        private bool? ownSurfacesHurtHeroOverride;
+        private bool? enemySurfacesHurtEnemiesOverride;
+
+        /// <summary>
+        /// 22.4e: the hero's own puddles, clouds and fronts act on the hero (<see cref="ReactionConfig.ownSurfacesHurtHero"/>).
+        /// Read from the config live; setting it (DEV menu, tests) overrides the config for this run only.
+        /// </summary>
+        public bool OwnSurfacesHurtHero
+        {
+            get => ownSurfacesHurtHeroOverride ?? ReactionConfig.ownSurfacesHurtHero;
+            set => ownSurfacesHurtHeroOverride = value;
+        }
+
+        /// <summary>
+        /// 22.4e: enemy puddles, clouds and Explosions act on enemies (<see cref="ReactionConfig.enemySurfacesHurtEnemies"/>).
+        /// Read from the config live; setting it (DEV menu, tests) overrides the config for this run only.
+        /// </summary>
+        public bool EnemySurfacesHurtEnemies
+        {
+            get => enemySurfacesHurtEnemiesOverride ?? ReactionConfig.enemySurfacesHurtEnemies;
+            set => enemySurfacesHurtEnemiesOverride = value;
+        }
+
+        /// <summary>Whether puddles, clouds and fronts of this owner act on enemies: the hero's always.</summary>
+        public bool ActsOnEnemies(ElementOwner owner) => owner == ElementOwner.Hero || EnemySurfacesHurtEnemies;
 
         /// <summary>True while any surface or cloud exists: enemies skip the look-up otherwise.</summary>
         public bool HasEnvironment => Surfaces.ActiveCount > 0 || Clouds.ActiveCount > 0;
@@ -198,8 +224,9 @@ namespace ProjectB.Elements
         /// <summary>
         /// Called by every enemy each frame. Every <see cref="ReactionConfig.enemyPollFrames"/> frames (staggered by
         /// <see cref="EnvironmentPoll.Phase"/>) the enemy looks up the surface grid and the clouds at its feet. Hero
-        /// surfaces and clouds apply their effect every <see cref="ReactionConfig.surfaceTickInterval"/>, and at once
-        /// when the enemy steps into a new one or the one it stands in transforms. No physics queries.
+        /// surfaces and clouds — and enemy ones while <see cref="EnemySurfacesHurtEnemies"/> (22.4e) — apply their
+        /// effect every <see cref="ReactionConfig.surfaceTickInterval"/>, and at once when the enemy steps into a new
+        /// one or the one it stands in transforms. No physics queries: the owner only filters the same look-up.
         /// </summary>
         public void PollEnvironment(EnemyBase enemy, ref EnvironmentPoll poll)
         {
@@ -220,12 +247,13 @@ namespace ProjectB.Elements
             count += Clouds.Query(position, contacts, count);
 
             int signature = 0;
-            int heroContacts = 0;
+            int acting = 0;
             bool onIce = false;
+            bool enemyOwned = EnemySurfacesHurtEnemies;
             for (int i = 0; i < count; i++)
             {
-                if (contacts[i].Owner != ElementOwner.Hero) continue;
-                heroContacts++;
+                if (contacts[i].Owner != ElementOwner.Hero && !enemyOwned) continue;
+                acting++;
                 signature ^= contacts[i].Key * -1640531535;
                 if (contacts[i].Surface == SurfaceType.Ice) onIce = true;
             }
@@ -233,13 +261,13 @@ namespace ProjectB.Elements
             bool changed = signature != poll.Signature;
             poll.Signature = signature;
             if (!onIce) poll.IceKey = 0;
-            if (heroContacts == 0) return;
+            if (acting == 0) return;
             if (!changed && environmentTime < poll.NextEffectTime) return;
             poll.NextEffectTime = environmentTime + rc.surfaceTickInterval;
 
             for (int i = 0; i < count; i++)
             {
-                if (contacts[i].Owner != ElementOwner.Hero) continue;
+                if (contacts[i].Owner != ElementOwner.Hero && !enemyOwned) continue;
                 ApplyContact(enemy, in contacts[i], ref poll, rc);
                 if (enemy.IsDead) return;
             }
@@ -293,7 +321,7 @@ namespace ProjectB.Elements
 
         /// <summary>
         /// Water and steam under current: Wet, then lightning on the wet enemy (Stun), and the current's damage per
-        /// tick from the element power table.
+        /// tick from the element power table of its owner. Enemy current is not the hero's damage (22.4e).
         /// </summary>
         private void ApplyCurrent(EnemyBase enemy, ElementOwner owner)
         {
@@ -302,7 +330,8 @@ namespace ProjectB.Elements
             enemy.ApplyEnvironmentElement(Element.Lightning, owner);
             int damage = Power.CurrentPerTick(owner);
             if (damage <= 0 || enemy.IsDead) return;
-            RecordReactionDamage(ReactionId.Electrify, enemy.ApplyEnvironmentDamage(damage, Element.Lightning));
+            int dealt = enemy.ApplyEnvironmentDamage(damage, Element.Lightning);
+            if (owner == ElementOwner.Hero) RecordReactionDamage(ReactionId.Electrify, dealt);
         }
 
         /// <summary>Damage Breakdown for damage over time: Burning, Wildfire-fed burning, Poisoned.</summary>

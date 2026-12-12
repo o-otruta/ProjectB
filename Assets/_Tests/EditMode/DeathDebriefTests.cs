@@ -16,6 +16,16 @@ namespace ProjectB.Tests.EditMode
         [TestCase("BombSlimeData", "bomb_slime", "explosion")]
         [TestCase("StoneGolem_Slam", "golem_slam", "telegraph")]
         [TestCase("FrostLich_Blizzard", "blizzard", "ground")]
+        [TestCase("status_burning", "burning", "element")]
+        [TestCase("status_poisoned", "poisoned", "element")]
+        [TestCase("status_current", "current", "element")]
+        [TestCase("reaction_explosion", "explosion", "element")]
+        [TestCase("reaction_wildfire", "wildfire", "element")]
+        [TestCase("status_burning_self", "own_fire", "self_element")]
+        [TestCase("status_poisoned_self", "own_poison", "self_element")]
+        [TestCase("status_current_self", "own_current", "self_element")]
+        [TestCase("reaction_explosion_self", "own_explosion", "self_element")]
+        [TestCase("reaction_wildfire_self", "own_wildfire", "self_element")]
         [TestCase("unmapped", "unknown", null)]
         public void CatalogResolvesSourceAndTip(string id, string name, string category)
         {
@@ -24,6 +34,29 @@ namespace ProjectB.Tests.EditMode
             var (nameKey, tipKey) = catalog.Resolve(id);
             Assert.AreEqual("ui.gameover.source." + name, nameKey);
             Assert.AreEqual(category == null ? null : "ui.gameover.tip." + category, tipKey);
+        }
+
+        [Test]
+        public void HeroStatusDeathCauses_AreAllInTheCatalog()
+        {
+            // 22.4c / 22.4e: every id HeroElementStatus can die from has a name and a tip.
+            var catalog = Resources.Load<DeathTipCatalog>(DeathTipCatalog.ResourcePath);
+            string[] ids =
+            {
+                ProjectB.Elements.StatusDamageIds.Burning, ProjectB.Elements.StatusDamageIds.Poisoned,
+                ProjectB.Elements.HeroElementStatus.CurrentSourceId,
+                ProjectB.Elements.ReactionIds.DamageSourceId(ProjectB.Elements.ReactionId.Explosion),
+                ProjectB.Elements.ReactionIds.DamageSourceId(ProjectB.Elements.ReactionId.Wildfire),
+                ProjectB.Elements.HeroElementStatus.BurningSelfSourceId, ProjectB.Elements.HeroElementStatus.PoisonedSelfSourceId,
+                ProjectB.Elements.HeroElementStatus.CurrentSelfSourceId, ProjectB.Elements.HeroElementStatus.ExplosionSelfSourceId,
+                ProjectB.Elements.HeroElementStatus.WildfireSelfSourceId
+            };
+            foreach (string id in ids)
+            {
+                var (nameKey, tipKey) = catalog.Resolve(id);
+                Assert.AreNotEqual("ui.gameover.source.unknown", nameKey, id);
+                Assert.IsNotNull(tipKey, id);
+            }
         }
 
         [Test]

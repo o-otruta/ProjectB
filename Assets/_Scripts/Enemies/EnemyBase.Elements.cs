@@ -78,7 +78,8 @@ namespace ProjectB.Enemies
         /// Effect of a surface or cloud the enemy stands in (21.7c): the element's status without damage. Like damage
         /// over time, it is not a hit — no Shatter, no Thermal Shock, no escalation — but Wet reactions happen:
         /// water under current stuns a wet enemy, ice freezes it. How hard Burning and Poisoned hit comes from the
-        /// element power table of the surface's <paramref name="owner"/> (22.4a), not from the puddle.
+        /// element power table of the surface's <paramref name="owner"/> (22.4a), not from the puddle. Damage of a
+        /// status only enemy puddles lit is not the hero's (22.4e, <see cref="ElementRules.NoteOwner"/>).
         /// </summary>
         public void ApplyEnvironmentElement(Element element, ElementOwner owner, HitTraits traits = HitTraits.None)
         {
@@ -86,6 +87,7 @@ namespace ProjectB.Enemies
             float statusDps = ElementPowerSource.StatusDps(element, owner);
             HitOutcome outcome = ElementRules.ApplyHit(ref elementState, element, ElementSource.Surface,
                 statusDps, ElementClass, traits, ElementCfg, ReactionCfg);
+            ElementRules.NoteOwner(ref elementState, in outcome, element, owner);
             // Interrupt first: a subclass resetting its attack may restart animations that the lock then pauses.
             if (outcome.Interrupt) OnElementInterrupted();
             if (outcome.Added != StatusFlags.None || outcome.Removed != StatusFlags.None) OnStatusesChanged();
@@ -116,14 +118,15 @@ namespace ProjectB.Enemies
         }
 
         private int ApplyElementalHit(int amount, bool isCrit, Vector3 sourcePosition, bool isAoE, float? knockbackScale,
-            bool useSourceForMitigation, Element element, int source, HitTraits traits)
+            bool useSourceForMitigation, Element element, int source, HitTraits traits, ElementOwner owner)
         {
             EnemyClass cls = ElementClass;
-            // Every hit with an element comes from the hero until enemy sources arrive (22.4c); the hit only says
-            // which element, the table says how hard its status burns.
-            float statusDps = ElementPowerSource.StatusDps(element, ElementOwner.Hero);
+            // The hit only says which element; the table of its owner says how hard its status burns. Hits are the
+            // hero's but for enemy Explosions reaching enemies (22.4e).
+            float statusDps = ElementPowerSource.StatusDps(element, owner);
             HitOutcome outcome = ElementRules.ApplyHit(ref elementState, element, source, statusDps, cls, traits,
                 ElementCfg, ReactionCfg);
+            ElementRules.NoteOwner(ref elementState, in outcome, element, owner);
 
             int scaled = Mathf.Approximately(outcome.DamageMultiplier, 1f)
                 ? amount
@@ -148,7 +151,9 @@ namespace ProjectB.Enemies
                 if (outcome.Added != StatusFlags.None || outcome.Removed != StatusFlags.None) OnStatusesChanged();
             }
 
-            elemental?.OnHitResolved(this, in outcome, position, amount, reactionDamage + executed);
+            // Reaction damage of an enemy hit is not the hero's: no Damage Breakdown row for it.
+            int credited = owner == ElementOwner.Hero ? reactionDamage + executed : 0;
+            elemental?.OnHitResolved(this, in outcome, position, amount, credited);
             return dealt - reactionDamage;
         }
 
@@ -175,14 +180,15 @@ namespace ProjectB.Enemies
             if (tick.BurnDamage > 0)
             {
                 int dealt = ApplyStatusDamage(tick.BurnDamage, Element.Fire);
-                elemental?.RecordStatusDamage(dealt, StatusFlags.Burning, tick.BurnFromWildfire);
+                // Burning only enemy puddles lit is not the hero's damage (22.4e).
+                if (!tick.BurnFromEnemy) elemental?.RecordStatusDamage(dealt, StatusFlags.Burning, tick.BurnFromWildfire);
                 if (!isAlive) return;
             }
 
             if (tick.PoisonDamage > 0)
             {
                 int dealt = ApplyStatusDamage(tick.PoisonDamage, Element.Poison);
-                elemental?.RecordStatusDamage(dealt, StatusFlags.Poisoned, false);
+                if (!tick.PoisonFromEnemy) elemental?.RecordStatusDamage(dealt, StatusFlags.Poisoned, false);
                 if (!isAlive) return;
             }
 

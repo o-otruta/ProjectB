@@ -114,12 +114,14 @@ namespace ProjectB.Elements
                         t.BurnDamage = (int)raw;
                         s.BurnCarry = raw - t.BurnDamage;
                         t.BurnFromWildfire = s.BurnFromWildfire;
+                        t.BurnFromEnemy = s.BurningFromEnemy;
                     }
                     if (poisoned)
                     {
                         float raw = s.PoisonedDps * interval + s.PoisonCarry;
                         t.PoisonDamage = (int)raw;
                         s.PoisonCarry = raw - t.PoisonDamage;
+                        t.PoisonFromEnemy = s.PoisonedFromEnemy;
                     }
                 }
             }
@@ -139,6 +141,7 @@ namespace ProjectB.Elements
                 s.Flags &= ~StatusFlags.Poisoned;
                 s.PoisonedDps = 0f;
                 s.PoisonCarry = 0f;
+                s.PoisonedFromEnemy = false;
             }
             if (s.Has(StatusFlags.Tarred) && Expire(ref s.TarredTime, dt)) s.Flags &= ~StatusFlags.Tarred;
             if (s.Has(StatusFlags.Blinded) && Expire(ref s.BlindedTime, dt)) s.Flags &= ~StatusFlags.Blinded;
@@ -191,6 +194,22 @@ namespace ProjectB.Elements
             // Stagger is the boss reaction itself, so its slow is not scaled down.
             if (s.StaggerSlowTime > 0f) slow = Mathf.Max(slow, cfg.staggerSlow);
             return 1f - Mathf.Clamp01(slow);
+        }
+
+        /// <summary>
+        /// 22.4e: whose the Burning / Poisoned is after <paramref name="o"/> (the outcome of an <see cref="ApplyHit"/>
+        /// of <paramref name="element"/>). A status lit by an enemy puddle is the enemies' until a hero source feeds it;
+        /// one the hero lit or fed stays the hero's (the higher damage of the two is kept either way). Damage of an
+        /// enemies' status is not the hero's: it stays out of Damage Breakdown.
+        /// </summary>
+        public static void NoteOwner(ref ElementState s, in HitOutcome o, Element element, ElementOwner owner)
+        {
+            if (!o.Applied) return;
+            bool enemy = owner == ElementOwner.Enemy;
+            if (element == Element.Fire && s.Has(StatusFlags.Burning))
+                s.BurningFromEnemy = enemy && ((o.Added & StatusFlags.Burning) != 0 || s.BurningFromEnemy);
+            else if (element == Element.Poison && s.Has(StatusFlags.Poisoned))
+                s.PoisonedFromEnemy = enemy && ((o.Added & StatusFlags.Poisoned) != 0 || s.PoisonedFromEnemy);
         }
 
         /// <summary>Damage taken multiplier from statuses (Staggered).</summary>
@@ -532,6 +551,7 @@ namespace ProjectB.Elements
             s.BurningTime = 0f;
             s.BurningBaseDps = 0f;
             s.BurnFromWildfire = false;
+            s.BurningFromEnemy = false;
             s.BurnCarry = 0f;
         }
 
