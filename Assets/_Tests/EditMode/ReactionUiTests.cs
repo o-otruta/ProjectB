@@ -258,8 +258,8 @@ namespace ProjectB.Tests.EditMode
                     }
                 }
 
-                Assert.AreEqual(50, PowerAtLevel(1).ExplosionDamage(ElementOwner.Hero), "Level 1: the table itself");
-                StringAssert.Contains(" 50 ", ReactionHints.Describe(ReactionId.Explosion, rc, PowerAtLevel(1)));
+                Assert.AreEqual(25, PowerAtLevel(1).ExplosionDamage(ElementOwner.Hero), "Level 1: the table itself");
+                StringAssert.Contains(" 25 ", ReactionHints.Describe(ReactionId.Explosion, rc, PowerAtLevel(1)));
                 StringAssert.Contains(" 5 ", ReactionHints.Describe(ReactionId.Electrify, rc, PowerAtLevel(1)),
                     "10 a second, 5 a tick of 0.5 s");
                 StringAssert.Contains(" 6 ", ReactionHints.Describe(ReactionId.Wildfire, rc, PowerAtLevel(1)),
@@ -324,7 +324,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(3f, start.HeroBurningPerSecond, 1e-4f, "Burning 3 a second at 0:00");
             Assert.AreEqual(2f, start.HeroPoisonedPerSecond, 1e-4f, "Poisoned 2 a second");
             Assert.AreEqual(3, start.HeroCurrentPerTick, "Current 3 a tick");
-            Assert.AreEqual(15, start.HeroExplosionDamage, "Explosion 15");
+            Assert.AreEqual(8, start.HeroExplosionDamage, "Explosion 8");
             Assert.AreEqual(0f, start.HeroProtection, 1e-4f, "The menu: no protection");
 
             float boss = schedule.bossTimeSeconds;
@@ -343,7 +343,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("Poison: 2 damage per second", codex.GetOnYouLine(1));
             Assert.AreEqual($"Electric current: 3 damage every {ReactionHints.Number(ReactionConfig.Default.surfaceTickInterval, 2)} s",
                 codex.GetOnYouLine(2));
-            Assert.AreEqual("Explosion: 15 damage", codex.GetOnYouLine(3));
+            Assert.AreEqual("Explosion: 8 damage", codex.GetOnYouLine(3));
             StringAssert.Contains(Mathf.RoundToInt(ElementConfig.Default.chilledSlow * 100f) + "%", codex.SlowText);
             StringAssert.Contains(Mathf.RoundToInt(ElementConfig.Default.tarredSlow * 100f) + "%", codex.SlowText);
             StringAssert.Contains(Mathf.RoundToInt((1f - hero.frozenSpeed) * 100f) + "%", codex.WetText);
@@ -352,7 +352,7 @@ namespace ProjectB.Tests.EditMode
 
             ReactionCodexFigures late = ReactionCodexFigures.At(ElementPower.Default, boss, schedule, hero, 1f, true, live: true);
             Assert.AreEqual(hero.burningPerSecond * factor, late.HeroBurningPerSecond, 1e-3f, "6.6 a second at 15:00");
-            Assert.AreEqual(Mathf.RoundToInt(hero.explosionDamage * factor), late.HeroExplosionDamage, "33 at 15:00");
+            Assert.AreEqual(Mathf.RoundToInt(hero.explosionDamage * factor), late.HeroExplosionDamage, "18 at 15:00");
             codex.Show(null, late);
             StringAssert.StartsWith("Numbers at 15:00 of the run", codex.OnYouTimeText);
             Assert.AreEqual($"Burning: {ReactionHints.Number(late.HeroBurningPerSecond)} damage per second", codex.GetOnYouLine(0));

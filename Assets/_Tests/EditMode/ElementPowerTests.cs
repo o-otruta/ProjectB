@@ -58,7 +58,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(2f, power.BurningPerSecond(ElementOwner.Hero), 1e-5f, "Fire 2 per second");
             Assert.AreEqual(4.5f, power.PoisonedPerSecond(ElementOwner.Hero), 1e-5f, "Poison 4.5 per second");
             Assert.AreEqual(5, power.CurrentPerTick(ElementOwner.Hero), "Current 5 per 0.5 s tick");
-            Assert.AreEqual(50, power.ExplosionDamage(ElementOwner.Hero), "Explosion 50");
+            Assert.AreEqual(25, power.ExplosionDamage(ElementOwner.Hero), "Explosion 25");
             Assert.AreEqual(0f, power.StatusDps(Element.Water, ElementOwner.Hero), "Wet has no damage");
         }
 
@@ -109,7 +109,7 @@ namespace ProjectB.Tests.EditMode
 
             Assert.AreEqual(1.5f * 1.2f, power.Factor(ElementOwner.Hero), 1e-4f);
             Assert.AreEqual(2f * 1.8f, power.BurningPerSecond(ElementOwner.Hero), 1e-4f);
-            Assert.AreEqual(90, power.ExplosionDamage(ElementOwner.Hero));
+            Assert.AreEqual(45, power.ExplosionDamage(ElementOwner.Hero));
             Assert.AreEqual(1f, power.Factor(ElementOwner.Enemy), 1e-5f, "Hero bonuses do not reach enemy puddles");
         }
 

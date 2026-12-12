@@ -44,7 +44,7 @@ namespace ProjectB.Elements
         [Tooltip("Water or steam under current: on every ReactionConfig.surfaceTickInterval while the hero stands in it")]
         [Min(0f)] public float currentPerTick = 3f;
         [Tooltip("Explosion of a poison puddle next to the hero: once per front")]
-        [Min(0f)] public float explosionDamage = 15f;
+        [Min(0f)] public float explosionDamage = 8f;
 
         [Header("Freeze and Stun: a strong slow instead of a stop (only on a Wet hero)")]
         [Tooltip("Speed multiplier while Frozen")]

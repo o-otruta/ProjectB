@@ -15,7 +15,7 @@ MonoBehaviour:
   burningPerSecond: 3
   poisonedPerSecond: 2
   currentPerTick: 3
-  explosionDamage: 15
+  explosionDamage: 8
   frozenSpeed: 0.3
   frozenDuration: 0.8
   stunnedSpeed: 0.4

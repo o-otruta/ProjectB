@@ -15,5 +15,5 @@ MonoBehaviour:
   burningPerSecond: 2
   poisonedPerSecond: 4.5
   currentPerSecond: 10
-  explosionDamage: 50
+  explosionDamage: 25
   growthPerHeroLevel: 0.05

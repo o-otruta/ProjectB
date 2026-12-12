@@ -15,7 +15,7 @@ namespace ProjectB.Tests.EditMode
 {
     /// <summary>
     /// Plan 22.4c: element statuses on the hero (<see cref="HeroElementStatus"/>) on the shared rules. Damage in health
-    /// points × the enemy damage of the run time (Burning 3/s, Poisoned 2/s, current 3 a tick, Explosion 15 at 0:00;
+    /// points × the enemy damage of the run time (Burning 3/s, Poisoned 2/s, current 3 a tick, Explosion 8 at 0:00;
     /// ×2.2 at 15:00), Wildfire ×3, Freeze and Stun as strong slows, water puts fire out, elemental protection cuts
     /// damage and control time, i-frames and armour stay out of it, Aegis blocks, Second Wind saves, no allocations in
     /// the frame. 22.4e: own puddles, clouds and fronts hurt the hero by the same numbers under <c>_self</c> death
@@ -91,7 +91,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(3f, start.Status.BurningPerSecond, 1e-4f);
             Assert.AreEqual(2f, start.Status.PoisonedPerSecond, 1e-4f);
             Assert.AreEqual(3, start.Status.CurrentPerTick);
-            Assert.AreEqual(15, start.Status.ExplosionDamage);
+            Assert.AreEqual(8, start.Status.ExplosionDamage);
 
             Rig boss = NewRig(runSeconds: 900f);
             float factor = boss.Scaling.Schedule.EvaluateDamage(900f);
@@ -100,7 +100,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(3f * factor, boss.Status.BurningPerSecond, 1e-3f, "6.6 a second at 15:00");
             Assert.AreEqual(2f * factor, boss.Status.PoisonedPerSecond, 1e-3f, "4.4 a second at 15:00");
             Assert.AreEqual(Mathf.RoundToInt(3f * factor), boss.Status.CurrentPerTick, "7 a tick at 15:00");
-            Assert.AreEqual(Mathf.RoundToInt(15f * factor), boss.Status.ExplosionDamage, "33 at 15:00");
+            Assert.AreEqual(Mathf.RoundToInt(8f * factor), boss.Status.ExplosionDamage, "18 at 15:00");
         }
 
         [Test]
@@ -283,7 +283,7 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- explosions
 
         [Test]
-        public void EnemyExplosion_HitsTheHeroOncePerFront_ForFifteen_AndSetsItAlight()
+        public void EnemyExplosion_HitsTheHeroOncePerFront_ForEight_AndSetsItAlight()
         {
             Rig r = NewRig();
             r.System.Surfaces.Create(SurfaceType.Poison, new Vector3(0.6f, 0f, 0f), 1.4f, 10f, ElementOwner.Enemy);
@@ -293,7 +293,7 @@ namespace ProjectB.Tests.EditMode
             r.System.Surfaces.Touch(Element.Fire, new Vector3(1.5f, 0f, 0f), 0.6f, ElementOwner.Enemy);
             Advance(r, 1f);
             Assert.AreEqual(1, r.System.Surfaces.ExplosionsTotal);
-            Assert.AreEqual(15, r.DamageFrom(ReactionIds.DamageSourceId(ReactionId.Explosion)), "15 once, however many cells blew up");
+            Assert.AreEqual(8, r.DamageFrom(ReactionIds.DamageSourceId(ReactionId.Explosion)), "8 once, however many cells blew up");
             Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Burning), "The blast sets the hero alight");
         }
 
@@ -310,7 +310,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1.5f, r.Status.BurningPerSecond, 1e-4f);
             Assert.AreEqual(1f, r.Status.PoisonedPerSecond, 1e-4f);
             Assert.AreEqual(2, r.Status.CurrentPerTick, "1.5 rounds to 2");
-            Assert.AreEqual(8, r.Status.ExplosionDamage, "7.5 rounds to 8");
+            Assert.AreEqual(4, r.Status.ExplosionDamage, "Half of 8");
 
             r.Status.ApplyElementHit(Element.Water, 0, null);
             r.Status.ApplyElementHit(Element.Frost, 0, null);
@@ -368,7 +368,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(3f, atStart.HeroBurningPerSecond, 1e-4f, "Burning 3 a second at 0:00");
             Assert.AreEqual(2f, atStart.HeroPoisonedPerSecond, 1e-4f);
             Assert.AreEqual(3, atStart.HeroCurrentPerTick);
-            Assert.AreEqual(15, atStart.HeroExplosionDamage);
+            Assert.AreEqual(8, atStart.HeroExplosionDamage);
             Assert.AreEqual(0f, atStart.HeroProtection, 1e-4f);
             Assert.IsTrue(atStart.OwnPuddlesHurtHero, "Own puddles hurt the hero by default (22.4e)");
             Assert.AreEqual(900f, atStart.BossSeconds, 1e-3f, "The boss of the forest at 15:00");
@@ -504,7 +504,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void OwnExplosion_HitsTheHeroOncePerFront_ForFifteen_AsOwnExplosion()
+        public void OwnExplosion_HitsTheHeroOncePerFront_ForEight_AsOwnExplosion()
         {
             Rig r = NewRig();
             r.System.Surfaces.Create(SurfaceType.Poison, new Vector3(0.6f, 0f, 0f), 1.4f, 10f, ElementOwner.Hero);
@@ -514,7 +514,7 @@ namespace ProjectB.Tests.EditMode
             r.System.Surfaces.Touch(Element.Fire, new Vector3(1.5f, 0f, 0f), 0.6f, ElementOwner.Hero);
             Advance(r, 1f);
             Assert.AreEqual(1, r.System.Surfaces.ExplosionsTotal);
-            Assert.AreEqual(15, r.DamageFrom(HeroElementStatus.ExplosionSelfSourceId), "15 once, however many cells blew up");
+            Assert.AreEqual(8, r.DamageFrom(HeroElementStatus.ExplosionSelfSourceId), "8 once, however many cells blew up");
             Assert.AreEqual(0, r.DamageFrom(ReactionIds.DamageSourceId(ReactionId.Explosion)));
             Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Burning), "The blast sets the hero alight");
             Assert.Greater(r.DamageFrom(HeroElementStatus.BurningSelfSourceId), 0, "and that fire is his own");

@@ -42,7 +42,7 @@ namespace ProjectB.Elements
                  "while the enemy stands in it (rounded per tick)")]
         [Min(0f)] public float currentPerSecond = 10f;
         [Tooltip("Explosion: damage once to everyone next to an exploding poison cell, once per front")]
-        [Min(0f)] public float explosionDamage = 50f;
+        [Min(0f)] public float explosionDamage = 25f;
 
         [Header("Growth")]
         [Tooltip("Hero side: power grows by this share per hero level after the first, linearly, without a cap")]
