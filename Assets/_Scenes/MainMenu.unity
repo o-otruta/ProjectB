@@ -28415,11 +28415,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.AdaptiveGridLayout
   portrait:
     columns: 1
-    cellSize: {x: 980, y: 248}
+    cellSize: {x: 980, y: 272}
     spacing: {x: 20, y: 18}
   landscape:
     columns: 2
-    cellSize: {x: 820, y: 248}
+    cellSize: {x: 820, y: 272}
     spacing: {x: 24, y: 18}
   ultraWideColumns: 3
   fitCellWidthToContainer: 1
@@ -28444,7 +28444,7 @@ MonoBehaviour:
   m_ChildAlignment: 0
   m_StartCorner: 0
   m_StartAxis: 0
-  m_CellSize: {x: 952, y: 248}
+  m_CellSize: {x: 952, y: 272}
   m_Spacing: {x: 20, y: 18}
   m_Constraint: 1
   m_ConstraintCount: 1

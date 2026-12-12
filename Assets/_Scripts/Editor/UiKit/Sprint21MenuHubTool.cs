@@ -1401,6 +1401,8 @@ namespace ProjectB.EditorScripts.UiKit
             }
         }
 
+        private const float ACHIEVEMENT_CARD_HEIGHT = 272f;
+
         private static void RestyleAchievementsGrid(Transform achievements)
         {
             if (achievements == null) return;
@@ -1424,8 +1426,8 @@ namespace ProjectB.EditorScripts.UiKit
             Transform content = achievements.Find("ScrollView/Viewport/Content");
             if (content != null && content.TryGetComponent<AdaptiveGridLayout>(out var agl))
             {
-                agl.SetSettings(LayoutMode.Portrait, new GridModeSettings { columns = 1, cellSize = new Vector2(980f, 248f), spacing = new Vector2(20f, 18f) });
-                agl.SetSettings(LayoutMode.Landscape, new GridModeSettings { columns = 2, cellSize = new Vector2(820f, 248f), spacing = new Vector2(24f, 18f) });
+                agl.SetSettings(LayoutMode.Portrait, new GridModeSettings { columns = 1, cellSize = new Vector2(980f, ACHIEVEMENT_CARD_HEIGHT), spacing = new Vector2(20f, 18f) });
+                agl.SetSettings(LayoutMode.Landscape, new GridModeSettings { columns = 2, cellSize = new Vector2(820f, ACHIEVEMENT_CARD_HEIGHT), spacing = new Vector2(24f, 18f) });
                 agl.UltraWideColumns = 3;
                 agl.FitCellWidthToContainer = true;
                 EditorUtility.SetDirty(agl);
@@ -1697,12 +1699,31 @@ namespace ProjectB.EditorScripts.UiKit
         /// <summary>Pair chip text on ability cards (two icons + arrow + name).</summary>
         private const float CHIP_TEXT_SIZE = 30f;
 
+        private static void UpdateAchievementCardLayout(RectTransform card)
+        {
+            card.sizeDelta = new Vector2(card.sizeDelta.x, ACHIEVEMENT_CARD_HEIGHT);
+
+            Transform top = card.Find("TopRow");
+            Transform progress = card.Find("ProgressRow");
+            Transform reward = top.Find("RewardChip");
+            if (reward != null) reward.SetParent(progress, false);
+
+            // The description uses the width next to the icon, and the progress and reward stay aligned at the bottom.
+            GetOrAdd<LayoutElement>(top.gameObject).flexibleHeight = 1f;
+            var title = top.Find("Texts/Title").GetComponent<TMP_Text>();
+            title.textWrappingMode = TextWrappingModes.Normal;
+            title.overflowMode = TextOverflowModes.Overflow;
+            GetOrAdd<TextKeepsWidth>(progress.Find("ProgressText").gameObject);
+        }
+
         private static void UpdatePrefabTypographyAndButtons(string prefabPath)
         {
             GameObject root = PrefabUtility.LoadPrefabContents(prefabPath);
             if (root == null) return;
             try
             {
+                if (prefabPath == ACHIEVEMENT_ITEM_PREFAB) UpdateAchievementCardLayout(Rt(root));
+
                 foreach (TMP_Text tmp in root.GetComponentsInChildren<TMP_Text>(true))
                 {
                     if (tmp == null) continue;
