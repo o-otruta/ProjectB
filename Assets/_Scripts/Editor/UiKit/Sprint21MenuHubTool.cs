@@ -818,7 +818,9 @@ namespace ProjectB.EditorScripts.UiKit
             lHl.childForceExpandWidth = false;
             lHl.childForceExpandHeight = false;
 
-            var bestGo = Go("BestValue", labelsRow.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement));
+            // TextKeepsWidth: the record keeps its width, the reward line gives way with an ellipsis (TMP min width is 0).
+            var bestGo = Go("BestValue", labelsRow.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LayoutElement),
+                typeof(TextKeepsWidth));
             var bestLe = bestGo.GetComponent<LayoutElement>();
             bestLe.flexibleWidth = 0f;
             var bestTmp = bestGo.GetComponent<TextMeshProUGUI>();

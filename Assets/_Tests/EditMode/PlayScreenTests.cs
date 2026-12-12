@@ -147,6 +147,8 @@ namespace ProjectB.Tests.EditMode
                     Assert.IsNotNull(GetPrivate(goal, field), $"PlayGoalCardUI.{field}");
                 }
                 Assert.AreEqual(Image.Type.Filled, ((Image)GetPrivate(goal, "progressFill")).type);
+                Assert.IsNotNull(((TMP_Text)GetPrivate(goal, "bestValueText")).GetComponent<TextKeepsWidth>(),
+                    "the record keeps its width in the labels row");
 
                 Transform hub = hero.transform.parent;
                 Transform currencyPill = hub.Find("CurrencyPill");
@@ -191,6 +193,66 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(Loc.Format("ui.play.best_time", "00:00"), PlayGoalCardUI.FormatRecord(0f));
             Assert.IsNotNull(card.CurrentGoalId, "the next reward is still a wave achievement (22.6 moves it to time)");
             StringAssert.Contains(Loc.Format("ui.play.wave_progress", 4, 5), reward.text);
+        }
+
+        [Test]
+        public void GoalCard_LongRewardLine_GivesWay_TheRecordKeepsItsWidth()
+        {
+            // The hub hero card on the tablet drew "Record: 08:" under the reward icon: TMP reports a minimum width
+            // of 0, so the labels row squeezed the record as much as the reward line.
+            var canvasGo = new GameObject("Canvas", typeof(RectTransform), typeof(Canvas));
+            created.Add(canvasGo);
+            var row = new GameObject("LabelsRow", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
+            row.SetParent(canvasGo.transform, false);
+            row.sizeDelta = new Vector2(420f, 38f);
+            var rowLayout = row.GetComponent<HorizontalLayoutGroup>();
+            rowLayout.spacing = 10f;
+            rowLayout.childControlWidth = true;
+            rowLayout.childControlHeight = true;
+            rowLayout.childForceExpandWidth = false;
+            rowLayout.childForceExpandHeight = false;
+
+            TextMeshProUGUI Label(string name, Transform parent, string text, TextOverflowModes overflow)
+            {
+                var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI), typeof(LayoutElement));
+                go.transform.SetParent(parent, false);
+                var tmp = go.GetComponent<TextMeshProUGUI>();
+                tmp.fontSize = 30f;
+                tmp.textWrappingMode = TextWrappingModes.NoWrap;
+                tmp.overflowMode = overflow;
+                tmp.text = text;
+                go.GetComponent<LayoutElement>().flexibleWidth = 0f;
+                return tmp;
+            }
+
+            TextMeshProUGUI best = Label("BestValue", row, "Record: 08:42", TextOverflowModes.Overflow);
+            best.gameObject.AddComponent<TextKeepsWidth>();
+            var rewardRow = new GameObject("RewardRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement))
+                .GetComponent<RectTransform>();
+            rewardRow.SetParent(row, false);
+            rewardRow.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            var rewardLayout = rewardRow.GetComponent<HorizontalLayoutGroup>();
+            rewardLayout.spacing = 8f;
+            rewardLayout.childControlWidth = true;
+            rewardLayout.childControlHeight = true;
+            rewardLayout.childForceExpandWidth = false;
+            var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image), typeof(LayoutElement)).GetComponent<LayoutElement>();
+            icon.transform.SetParent(rewardRow, false);
+            icon.minWidth = 28f;
+            icon.preferredWidth = 28f;
+            TextMeshProUGUI reward = Label("Reward", rewardRow, "Wave 34 / 35 - next: Vampiric Fang", TextOverflowModes.Ellipsis);
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(row);
+
+            float recordWidth = best.preferredWidth;
+            Assert.Greater(recordWidth, 0f, "the record has a width to keep");
+            Assert.Greater(recordWidth + 10f + 28f + 8f + reward.preferredWidth, row.rect.width, "the row is too narrow for both lines");
+            var bestRect = (RectTransform)best.transform;
+            Assert.AreEqual(recordWidth, bestRect.rect.width, 0.5f, "the record is not squeezed");
+            float bestRight = bestRect.anchoredPosition.x + bestRect.rect.width * (1f - bestRect.pivot.x);
+            float rewardRowLeft = rewardRow.anchoredPosition.x - rewardRow.rect.width * rewardRow.pivot.x;
+            Assert.GreaterOrEqual(rewardRowLeft + 0.5f, bestRight, "the reward icon starts after the record");
+            Assert.Less(((RectTransform)reward.transform).rect.width, reward.preferredWidth, "the reward line gives way (ellipsis)");
         }
 
         [Test]
