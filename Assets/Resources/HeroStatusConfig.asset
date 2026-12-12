@@ -23,7 +23,7 @@ MonoBehaviour:
   controlImmunity: 4
   queryInterval: 0.15
   statusFeedback: 1
-  glowAlpha: 0.1
+  glowAlpha: 0.03
   glowFadeSeconds: 0.3
   statusSoundInterval: 1
   statusSoundVolume: 0.7

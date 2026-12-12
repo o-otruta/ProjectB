@@ -88,7 +88,10 @@ namespace ProjectB.UI
 
             HeroStatusConfig c = Config;
             float goal = target != StatusFlags.None ? Mathf.Clamp01(c.glowAlpha) : 0f;
-            float speed = c.glowFadeSeconds > 0.001f ? Mathf.Clamp01(c.glowAlpha) / c.glowFadeSeconds : float.MaxValue;
+            // From the current strength too: a glow lowered mid-run (DEV, tests) still fades out in glowFadeSeconds.
+            float speed = c.glowFadeSeconds > 0.001f
+                ? Mathf.Max(Mathf.Clamp01(c.glowAlpha), alpha) / c.glowFadeSeconds
+                : float.MaxValue;
             alpha = Mathf.MoveTowards(alpha, goal, speed * Mathf.Max(0f, deltaTime));
             if (alpha <= 0f) shownStatus = StatusFlags.None;
             Apply(alpha);

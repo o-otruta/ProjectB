@@ -66,8 +66,9 @@ namespace ProjectB.Elements
                  "a soft glow of the status colour at the screen edges instead. Badge only: the badge and the health bar. " +
                  "Enemy hits and the Explosion always play in full")]
         public HeroStatusFeedback statusFeedback = HeroStatusFeedback.Quiet;
-        [Tooltip("Quiet: opacity of the glow at the screen edges while Burning, Poisoned or current hurt the hero")]
-        [Range(0f, 0.5f)] public float glowAlpha = 0.1f;
+        [Tooltip("Quiet: opacity of the glow at the screen edges while Burning, Poisoned or current hurt the hero. " +
+                 "A hint at the edges (author, 12.12.2026: 0.1 washed the edges of the screen)")]
+        [Range(0f, 0.5f)] public float glowAlpha = 0.03f;
         [Tooltip("Quiet: seconds for the glow to come in and to go")]
         [Min(0.01f)] public float glowFadeSeconds = 0.3f;
         [Tooltip("Catching fire, and being Frozen or Stunned, sound at most this often (each kind on its own)")]

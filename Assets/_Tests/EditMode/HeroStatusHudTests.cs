@@ -180,6 +180,9 @@ namespace ProjectB.Tests.EditMode
             glow.Tick(StatusFlags.Burning, HeroStatusFeedback.Quiet, heroCfg.glowFadeSeconds);
             Assert.AreEqual(heroCfg.glowAlpha, glow.CurrentAlpha, 1f / 255f, "then holds, quietly");
             Assert.LessOrEqual(heroCfg.glowAlpha, 0.3f, "a soft glow, not a flash");
+            var shipped = Resources.Load<HeroStatusConfig>("HeroStatusConfig");
+            Assert.IsNotNull(shipped);
+            Assert.AreEqual(0.03f, shipped.glowAlpha, 1e-4f, "Author, 12.12.2026: a hint at the edges; 0.1 washed them");
             Color c = glow.GlowImage.color;
             Assert.AreEqual(elements.fireColor.r, c.r, 1e-3f, "orange for Burning");
             Assert.AreEqual(elements.fireColor.g, c.g, 1e-3f);
@@ -202,6 +205,21 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0f, glow.CurrentAlpha, "Full: the red flash of each tick instead");
             glow.Tick(StatusFlags.Burning, HeroStatusFeedback.BadgeOnly, 1f);
             Assert.AreEqual(0f, glow.CurrentAlpha, "Badge only: nothing at the screen edges");
+        }
+
+        [Test]
+        public void Glow_LoweredWhileShown_StillFadesOut()
+        {
+            var heroCfg = Track(ScriptableObject.CreateInstance<HeroStatusConfig>());
+            heroCfg.glowAlpha = 0.1f;
+            HeroStatusGlowUI glow = NewGlow(heroCfg);
+            glow.Tick(StatusFlags.Burning, HeroStatusFeedback.Quiet, heroCfg.glowFadeSeconds * 2f);
+            Assert.AreEqual(0.1f, glow.CurrentAlpha, 1f / 255f);
+
+            heroCfg.glowAlpha = 0f; // the DEV menu or a test turns it off mid-run
+            glow.Tick(StatusFlags.None, HeroStatusFeedback.Quiet, heroCfg.glowFadeSeconds + 0.01f);
+            Assert.AreEqual(0f, glow.CurrentAlpha, "Fades from where it was, not at the speed of the new strength");
+            Assert.IsFalse(glow.GlowImage.enabled);
         }
 
         [Test]
