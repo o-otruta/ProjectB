@@ -69,6 +69,11 @@ namespace ProjectB.Visuals
         private float sceneSeconds;
         // A real run is on screen (not the menu, its pages or its attract fight). Tests have no scenes: always a run.
         private bool inRun = true;
+        // The main menu or its attract fight is on screen: the menu profile draws it lighter (22.10). Not the Boot scene:
+        // its loading screen warms the shader states of the scene that follows.
+        private bool inMenu;
+        // DEV: the menu profile switched off from the device probe, to measure the menu with and without it.
+        private bool menuProfileOff;
         private int startLevel;
         // The start level came from a saved calibration (not the level 0 of a first visit).
         private bool startLevelSaved;
@@ -169,6 +174,8 @@ namespace ProjectB.Visuals
         public float SceneSeconds => sceneSeconds;
         /// <summary>A real run is on screen (its frames can move the start level).</summary>
         public bool InRun => inRun;
+        /// <summary>The main menu or its attract fight is on screen and drawn with the menu profile (22.10).</summary>
+        public bool MenuProfileActive => inMenu && config.menuProfile && !menuProfileOff;
         /// <summary>Steps now still move the start level: the opening of a run.</summary>
         public bool InStartWindow => inRun && sceneSeconds <= config.startWindowSeconds;
 
@@ -269,8 +276,30 @@ namespace ProjectB.Visuals
         public void BeginScene(bool run)
         {
             inRun = run;
+            SetMenu(!run);
             BeginScene();
         }
+
+        /// <summary>
+        /// The menu (or its attract fight) is on screen: <paramref name="menu"/> applies the menu profile over the level,
+        /// false drops it. The level and the saved start level do not change.
+        /// </summary>
+        public void SetMenu(bool menu)
+        {
+            if (menu == inMenu) return;
+            inMenu = menu;
+            Apply();
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>DEV: the menu profile on or off (the config keeps its value), for an A/B of the menu on a device.</summary>
+        public void DevSetMenuProfile(bool on)
+        {
+            if (menuProfileOff == !on) return;
+            menuProfileOff = !on;
+            Apply();
+        }
+#endif
 
         private void BeginScene()
         {
@@ -345,8 +374,10 @@ namespace ProjectB.Visuals
         {
             // The menu loads Gameplay additively for its attract fight and makes it the active scene; only a run started
             // from Play (or the first run from Boot) has Gameplay active outside attract mode.
-            inRun = (launchContext == null || !launchContext.IsAttract) &&
-                    SceneManager.GetActiveScene().name == BootRouter.GAMEPLAY_SCENE;
+            string active = SceneManager.GetActiveScene().name;
+            bool attract = launchContext != null && launchContext.IsAttract;
+            inRun = !attract && active == BootRouter.GAMEPLAY_SCENE;
+            SetMenu(attract || active == BootRouter.MAIN_MENU_SCENE);
         }
 
         private void OnFrameMeasured(float intervalMs, float cpuMs)
@@ -541,6 +572,7 @@ namespace ProjectB.Visuals
         private void Apply()
         {
             GraphicsLevelState state = config.Resolve(Level, LoaderPixelRatio);
+            if (MenuProfileActive) state = config.ApplyMenuProfile(state);
             CurrentState = state;
             atBottom = config.IsBottom(Level, LoaderPixelRatio);
             // A bake made for an earlier stay on a baked level is gone (the driver releases it off those levels).

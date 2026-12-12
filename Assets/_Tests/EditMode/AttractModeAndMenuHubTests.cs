@@ -141,6 +141,78 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void HubCardChoice_ASeriesOfPresses_SettlesIntoOneChoice_TheLast()
+        {
+            var cfg = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
+            float settle = cfg.selectionSettleSeconds;
+            Assert.Greater(settle, 0f, "browsing must not switch the background on every press");
+            var mage = ScriptableObject.CreateInstance<HeroData>();
+            var ranger = ScriptableObject.CreateInstance<HeroData>();
+            try
+            {
+                var choice = new SettlingChoice<HeroData>();
+                Assert.IsFalse(choice.TryTake(0f, settle, out _), "nothing offered");
+
+                choice.Offer(mage, 10f);
+                choice.Offer(ranger, 10f + settle * 0.5f);
+                Assert.IsFalse(choice.TryTake(10f + settle * 1.2f, settle, out _), "each press starts the wait again");
+                Assert.IsTrue(choice.HasPending);
+                Assert.IsTrue(choice.TryTake(10f + settle * 1.6f, settle, out HeroData taken));
+                Assert.AreSame(ranger, taken, "the last press counts");
+                Assert.IsFalse(choice.TryTake(20f, settle, out _), "one change for the series");
+
+                choice.Offer(mage, 30f);
+                choice.Clear();
+                Assert.IsFalse(choice.TryTake(40f, settle, out _), "a dropped choice changes nothing");
+            }
+            finally
+            {
+                Object.DestroyImmediate(mage);
+                Object.DestroyImmediate(ranger);
+            }
+        }
+
+        [Test]
+        public void AttractLaunch_CarriesTheHubMap_AndTheRunScheduleFollowsAPlayableOne()
+        {
+            var forest = ScriptableObject.CreateInstance<MapData>();
+            var swamp = ScriptableObject.CreateInstance<MapData>();
+            var catalog = ScriptableObject.CreateInstance<MapCatalog>();
+            var save = new SaveManager(new InMemorySaveStorage());
+            try
+            {
+                forest.id = "forest";
+                forest.inGame = true;
+                forest.runSchedule = RunScheduleProvider.LoadDefault();
+                swamp.id = "swamp";
+                swamp.prerequisite = forest;
+                catalog.maps = new[] { forest, swamp };
+                var maps = new MapSelectionService(save, catalog);
+                var launch = new RunLaunchContext();
+
+                launch.SetAttract(null, 7, forest);
+                Assert.IsTrue(launch.IsAttract);
+                Assert.AreSame(forest, launch.MapOverride, "the menu fight runs on the hub's map");
+                Assert.AreSame(forest, new RunScheduleProvider(launch, maps).Map);
+
+                // A map that is not playable never reaches the fight: the schedule falls back to the campaign's first.
+                launch.SetAttract(null, 7, swamp);
+                Assert.AreSame(forest, new RunScheduleProvider(launch, maps).Map);
+
+                launch.SetAttract();
+                Assert.IsNull(launch.MapOverride);
+                Assert.AreSame(forest, new RunScheduleProvider(launch, maps).Map);
+            }
+            finally
+            {
+                save.Dispose();
+                Object.DestroyImmediate(catalog);
+                Object.DestroyImmediate(swamp);
+                Object.DestroyImmediate(forest);
+            }
+        }
+
+        [Test]
         public void AttractCalmPace_LowersPopulation_AndGameSpeedSurvivesStateChanges()
         {
             var cfg = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);

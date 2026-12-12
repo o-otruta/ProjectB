@@ -33,12 +33,15 @@ namespace ProjectB.Core
             MapOverride = map;
         }
 
-        public void SetAttract(HeroData heroOverride = null, int seed = 0)
+        /// <summary>
+        /// The menu's live background: <paramref name="map"/> is the hub's map card (22.10); null, the campaign's first.
+        /// </summary>
+        public void SetAttract(HeroData heroOverride = null, int seed = 0, MapData map = null)
         {
             Mode = RunLaunchMode.Attract;
             AttractHeroOverride = heroOverride;
             AttractSeed = seed;
-            MapOverride = null;
+            MapOverride = map;
         }
 
         public HeroData ResolveHero(SelectedHeroService selectedHeroService)

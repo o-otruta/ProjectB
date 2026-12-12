@@ -98,10 +98,10 @@ namespace ProjectB.Arena
             _runStatistics = runStatistics;
             _launchContext = launchContext;
             _attractConfig = attractConfig;
-            if (launchContext?.IsAttract != true && resolver != null &&
-                resolver.TryResolve(out RunScheduleProvider schedule) && schedule.Map?.arena != null)
+            _map = resolver != null && resolver.TryResolve(out RunScheduleProvider schedule) ? schedule.Map : null;
+            if (launchContext?.IsAttract != true && _map?.arena != null)
             {
-                _config = schedule.Map.arena;
+                _config = _map.arena;
             }
 
             SubscribeToEvents();
@@ -109,6 +109,7 @@ namespace ProjectB.Arena
 
         private RunLaunchContext _launchContext;
         private AttractModeConfig _attractConfig;
+        private MapData _map;
 
         private void ResolveDeferredDependencies()
         {
@@ -134,9 +135,13 @@ namespace ProjectB.Arena
 
         private void Start()
         {
-            if (_launchContext != null && _launchContext.IsAttract && _attractConfig != null && _attractConfig.attractArenaConfig != null)
+            if (_launchContext != null && _launchContext.IsAttract)
             {
-                _config = _attractConfig.attractArenaConfig;
+                // The menu's live background: the map's own light arena, else the night forest's (22.10).
+                ArenaConfig attractArena = _map != null && _map.attractArena != null
+                    ? _map.attractArena
+                    : _attractConfig != null ? _attractConfig.attractArenaConfig : null;
+                if (attractArena != null) _config = attractArena;
             }
             SubscribeToEvents();
             if (_generateOnStart)

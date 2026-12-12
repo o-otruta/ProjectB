@@ -15,9 +15,7 @@ MonoBehaviour:
   attractArenaConfig: {fileID: 11400000, guid: 223dbb72a13d27648a5aa224ee5fe133, type: 2}
   attractWave: 14
   heroLevel: 12
-  targetAliveMin: 65
-  targetAliveMax: 110
-  targetAlivePlateau: 85
+  targetAlivePlateau: 60
   cameraDistanceMultiplier: 1.15
   landscapeHorizontalFrameShift: -0.22
   portraitVerticalFrameShift: -0.1
@@ -29,6 +27,8 @@ MonoBehaviour:
   presetAbilityLevel: 7
   cycleDurationSeconds: 105
   fadeDurationSeconds: 0.45
+  selectionSettleSeconds: 0.35
+  veilHoldMaxSeconds: 0.6
   perfWarmupSeconds: 2
   perfSampleWindowSeconds: 3
   perfCalmAvgFrameMs: 34

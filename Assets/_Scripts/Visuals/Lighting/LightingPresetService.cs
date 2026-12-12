@@ -25,7 +25,6 @@ namespace ProjectB.Visuals
         private readonly LightingConfig config;
         private readonly WaveEventManager waveEvents;
         private readonly RunScheduleProvider schedule;
-        private readonly RunLaunchContext launch;
         private Light sun;
         private Volume grading;
 
@@ -35,17 +34,17 @@ namespace ProjectB.Visuals
         public event Action<LightingPreset> Changed;
 
         public LightingPresetService(LightingConfig config = null, WaveEventManager waveEvents = null,
-            RunScheduleProvider schedule = null, RunLaunchContext launch = null)
+            RunScheduleProvider schedule = null)
         {
             this.config = config;
             this.waveEvents = waveEvents;
             this.schedule = schedule;
-            this.launch = launch;
         }
 
         public void Start()
         {
-            LightingPreset mapPreset = launch?.IsAttract != true ? schedule?.Map?.lighting : null;
+            // The menu's live background lights the hub's map too (22.10).
+            LightingPreset mapPreset = schedule?.Map?.lighting;
             if (mapPreset != null)
             {
                 CurrentIndex = config?.presets != null ? Array.IndexOf(config.presets, mapPreset) : -1;

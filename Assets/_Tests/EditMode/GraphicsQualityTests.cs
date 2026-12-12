@@ -890,6 +890,80 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void MenuProfile_DrawsLighterThanEveryLevel_KeepingItsFloorEffectsAndCanvas()
+        {
+            foreach (float loaderRatio in new[] { 1f, 1.5f, 3f })
+            {
+                for (int level = 0; level < config.LevelCount; level++)
+                {
+                    GraphicsLevelState run = config.Resolve(level, loaderRatio);
+                    GraphicsLevelState menu = config.ApplyMenuProfile(run);
+                    string at = $"level {level}, loader ratio {loaderRatio}";
+                    // These switch shader variants: the menu would compile what the run's warmup did not.
+                    Assert.AreEqual(run.Floor, menu.Floor, at);
+                    Assert.AreEqual(run.LiteEffects, menu.LiteEffects, at);
+                    Assert.AreEqual(run.Shadows, menu.Shadows, at);
+                    // The hub's UI keeps its sharpness; physics is the fight's, not the picture's.
+                    Assert.AreEqual(run.PixelRatio, menu.PixelRatio, 1e-6f, at);
+                    Assert.AreEqual(run.PhysicsHz, menu.PhysicsHz, at);
+
+                    Assert.LessOrEqual(menu.LightCap, Mathf.Min(run.LightCap, config.menuLightCap), at);
+                    Assert.LessOrEqual(menu.RenderScale, run.RenderScale + 1e-6f, at);
+                    Assert.LessOrEqual(menu.RenderScale, Mathf.Max(run.RenderScale * config.menuRenderScale,
+                        config.minRenderDensity / run.PixelRatio) + 1e-4f, at);
+                    // Never blurrier than the ladder's floor, unless the level itself is.
+                    Assert.GreaterOrEqual(menu.RenderScale * menu.PixelRatio + 1e-4f,
+                        Mathf.Min(config.minRenderDensity, run.RenderScale * run.PixelRatio), at);
+                }
+            }
+
+            config.menuProfile = false;
+            GraphicsLevelState state = config.Resolve(0, 1.5f);
+            Assert.IsTrue(config.ApplyMenuProfile(state).SameAs(state), "off, the menu draws as the level");
+        }
+
+        [Test]
+        public void Service_MenuDrawsWithTheMenuProfile_TheRunDropsIt_LevelAndStartLevelKept()
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            float distanceBefore = asset != null ? asset.shadowDistance : 0f;
+            var service = new GraphicsQualityService(config);
+            try
+            {
+                service.SetLevel(1, persist: true);
+                GraphicsLevelState run = service.CurrentState;
+                Assert.IsFalse(service.MenuProfileActive);
+
+                service.BeginScene(run: false);
+                Assert.IsTrue(service.MenuProfileActive);
+                Assert.IsTrue(service.CurrentState.SameAs(config.ApplyMenuProfile(run)), "the menu draws lighter");
+                Assert.LessOrEqual(LocalLightService.LightCap, config.menuLightCap);
+                if (asset != null) Assert.AreEqual(distanceBefore, asset.shadowDistance, 1e-4f, "shadows stay the level's");
+                Assert.AreEqual(1, service.Level, "the menu profile is not a ladder step");
+                Assert.AreEqual(1, service.StartLevel, "nor does it move the saved start level");
+
+                service.BeginScene(run: true);
+                Assert.IsFalse(service.MenuProfileActive);
+                Assert.IsTrue(service.CurrentState.SameAs(run), "the run draws its level again");
+                Assert.AreEqual(Mathf.Min(LocalLightService.MaxLights, run.LightCap), LocalLightService.LightCap);
+                if (asset != null) Assert.AreEqual(distanceBefore, asset.shadowDistance, 1e-4f);
+                Assert.AreEqual(1, service.Level);
+                Assert.AreEqual(1, service.StartLevel);
+
+                // Off in the config: the menu draws as the run.
+                config.menuProfile = false;
+                service.BeginScene(run: false);
+                Assert.IsFalse(service.MenuProfileActive);
+                Assert.IsTrue(service.CurrentState.SameAs(run));
+            }
+            finally
+            {
+                service.Dispose();
+            }
+            if (asset != null) Assert.AreEqual(distanceBefore, asset.shadowDistance, 1e-6f, "Dispose restores the URP asset");
+        }
+
+        [Test]
         public void ResourcesConfig_LoadsWithTheLadder()
         {
             var loaded = Resources.Load<GraphicsQualityConfig>(GraphicsQualityConfig.RESOURCE_PATH);

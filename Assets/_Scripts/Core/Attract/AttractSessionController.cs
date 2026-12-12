@@ -17,7 +17,8 @@ namespace ProjectB.Core.Attract
     /// <summary>
     /// Orchestrates an isolated background attract fight in the main menu (Sprint 21.4b):
     /// mutes gameplay SFX, equips preset showcased abilities (excluding BlackHole),
-    /// supports live hero swapping, and performs a soft arena reset every ~90-120s.
+    /// switches the hero the hub's card chose (a fresh fight under the menu's fade, 22.10), and performs a soft arena
+    /// reset every ~90-120s.
     /// On a slow device (<see cref="MenuBackgroundState.IsLiveCalm"/>) the fight plays calm: slow motion and fewer
     /// enemies, switched behind the soft-reset fade.
     /// </summary>
@@ -147,6 +148,10 @@ namespace ProjectB.Core.Attract
             }
         }
 
+        /// <summary>
+        /// The hub's hero card chose <paramref name="hero"/>: the menu calls this under its fade (22.10), and the new hero
+        /// starts a fresh fight at the centre, its weapon pool filled now rather than on its first shots.
+        /// </summary>
         public void SwitchHero(HeroData hero)
         {
             if (disposed || hero == null) return;
@@ -154,6 +159,8 @@ namespace ProjectB.Core.Attract
             heroMovement?.SetAttractHero(hero);
             heroCombat?.SetAttractHero(hero);
             heroUltimate?.SetAttractHero(hero);
+            heroCombat?.PrewarmWeapons();
+            if (started) PerformSoftReset();
         }
 
         public void PerformSoftReset()

@@ -62,5 +62,13 @@ namespace ProjectB.Meta
             IsAutoStatic = true;
             Changed?.Invoke(EffectiveMode);
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>DEV: the calm step on or off while the live fight is shown (the attract fight follows behind its fade).</summary>
+        public void DevSetLiveCalm(bool calm)
+        {
+            if (!IsAutoStatic) IsLiveCalm = calm;
+        }
+#endif
     }
 }

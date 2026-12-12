@@ -22,6 +22,10 @@ namespace ProjectB.Core
             builder.RegisterComponentInHierarchy<ConstellationTreeUI>();
             builder.RegisterComponentInHierarchy<MenuAttractHost>();
             builder.RegisterEntryPoint<MenuQuietMoments>();
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // DEV: window.projectBProbe answers in the menu too, to measure its background on a device (22.10).
+            builder.RegisterBuildCallback(_ => ProjectB.UI.DevMenu.MenuDevProbe.Create(transform));
+#endif
         }
     }
 }

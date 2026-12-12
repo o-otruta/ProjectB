@@ -83,8 +83,9 @@ namespace ProjectB.UI
         }
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-        // Graphics switches shared by the Graphics tab and the device probe.
-        private readonly ProjectB.Visuals.GraphicsDebugToggles graphicsToggles = new ProjectB.Visuals.GraphicsDebugToggles();
+        // The device probe's commands that need no run; its graphics switches are shared with the Graphics tab.
+        private readonly DeviceProbeCore probeCore = new DeviceProbeCore(new ProjectB.Visuals.GraphicsDebugToggles());
+        private ProjectB.Visuals.GraphicsDebugToggles graphicsToggles => probeCore.Graphics;
         private DevMenuContext context;
         private DevAbilityGranter granter;
         private DevMenuView view;
@@ -158,8 +159,7 @@ namespace ProjectB.UI
 
         private void OnDestroy()
         {
-            graphicsToggles.RestoreAll();
-            StopProbeCpu();
+            probeCore.Dispose();
             if (context != null && Mathf.Abs(context.GameplaySpeed - 1f) > 0.01f &&
                 gameManager != null && gameManager.CurrentState == GameState.Playing)
             {

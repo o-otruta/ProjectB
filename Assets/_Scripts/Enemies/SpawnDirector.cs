@@ -228,7 +228,7 @@ namespace ProjectB.Enemies
             int maxActive = waveManager != null ? waveManager.MaxActiveEnemies : 300;
             if (launchContext != null && launchContext.IsAttract)
             {
-                float plateau = attractConfig != null ? attractConfig.targetAlivePlateau : 85f;
+                float plateau = attractConfig != null ? attractConfig.targetAlivePlateau : 60f;
                 return Mathf.Clamp(plateau * AttractPopulationScale, 10f, Mathf.Max(1, maxActive));
             }
 

@@ -138,12 +138,33 @@ namespace ProjectB.Tests.PlayMode
 
             var hh = Object.FindAnyObjectByType<HeroHealth>();
             string firstHeroId = hh.ActiveHeroData != null ? hh.ActiveHeroData.id : string.Empty;
+            Assert.AreEqual("knight", firstHeroId);
+            int changesBefore = host.SelectionChanges;
 
+            // Browsing the hero card (22.10): Mage, Ranger, then the locked Necromancer, which the card does not select.
             heroSel.SelectNext();
             yield return null;
+            heroSel.SelectNext();
             yield return null;
-            string secondHeroId = hh.ActiveHeroData != null ? hh.ActiveHeroData.id : string.Empty;
-            Assert.AreNotEqual(firstHeroId, secondHeroId, "HeroHealth in live Attract fight should swap immediately on hero switch");
+            heroSel.SelectNext();
+            yield return null;
+            Assert.AreEqual(firstHeroId, hh.ActiveHeroData.id, "the background waits until browsing settles");
+
+            float switchDeadline = Time.realtimeSinceStartup + 3f;
+            while (hh.ActiveHeroData.id == firstHeroId && Time.realtimeSinceStartup < switchDeadline) yield return null;
+            Assert.AreEqual("ranger", hh.ActiveHeroData.id, "the last unlocked hero of the series fights behind the menu");
+            Assert.AreEqual(changesBefore + 1, host.SelectionChanges, "a series of presses gives one switch");
+
+            // The map card on to a locked map: the fight stays where it is.
+            var mapSel = Object.FindAnyObjectByType<MapSelectionUI>();
+            Assert.IsNotNull(mapSel);
+            var mapBefore = host.AttractMap;
+            mapSel.SelectNext();
+            float settleEnd = Time.realtimeSinceStartup + 1.5f;
+            while (Time.realtimeSinceStartup < settleEnd) yield return null;
+            Assert.AreSame(mapBefore, host.AttractMap, "a locked map does not change the background");
+            Assert.AreEqual(changesBefore + 1, host.SelectionChanges);
+            Assert.IsTrue(host.IsAttractLoaded);
 
             // A device too slow even for the calm fight -> the static backdrop unloads Gameplay cleanly. The host gets a
             // state of its own, so the root one (shared by the next tests) keeps the live fight.

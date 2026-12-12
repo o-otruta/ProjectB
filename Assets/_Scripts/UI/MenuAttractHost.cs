@@ -15,7 +15,10 @@ namespace ProjectB.UI
     /// manages the static pre-rendered fallback backdrop, checks the fight's frame time after it appears
     /// (<see cref="AttractFrameGuard"/>; a slow device steps down for the session through
     /// <see cref="MenuBackgroundState.ReportLiveTooSlow"/>: calm fight first, backdrop only if even that is too slow),
-    /// and forwards live hero switches & soft-reset fades.
+    /// and runs the soft-reset fades. The fight follows the hub's cards (22.10): once browsing settles
+    /// (<see cref="AttractModeConfig.selectionSettleSeconds"/>) the hero card's hero takes over under the fade, and a
+    /// playable map other than the fight's reloads the fight on that map. A locked hero (the card does not select it) or
+    /// a map that is not playable leaves the background as it is.
     /// </summary>
     public sealed class MenuAttractHost : MonoBehaviour
     {
@@ -27,6 +30,7 @@ namespace ProjectB.UI
         private MenuBackgroundState backgroundState;
         private SelectedHeroService selectedHeroService;
         private AudioManager audioManager;
+        private MapSelectionService mapSelection;
         private AttractModeConfig attractConfig;
 
         private Scene attractScene;
@@ -37,23 +41,39 @@ namespace ProjectB.UI
         private bool isFadingReset;
         private bool transitioningToRun;
         private bool subscribed;
+        private bool reloadRequested;
+        // Run at the next peak of the fade (soft resets, calm switch, hero switch): requests made during a fade wait for it.
+        private Action peakActions;
+
+        // The hub's cards while browsing settles, and the map the loaded fight runs on (null: the campaign's first).
+        private readonly SettlingChoice<HeroData> heroChoice = new SettlingChoice<HeroData>();
+        private readonly SettlingChoice<MapData> mapChoice = new SettlingChoice<MapData>();
+        private MapData attractMap;
 
         private readonly AttractFrameGuard frameGuard = new AttractFrameGuard();
 
         private Action<MenuBackgroundMode> cachedBackgroundChangedHandler;
         private Action<HeroData> cachedHeroChangedHandler;
         private Action<Action> cachedFadeRequestHandler;
+        private Action<MapData> cachedMapChangedHandler;
 
         public bool IsAttractLoaded => attractScene.IsValid() && attractScene.isLoaded;
         public bool IsUsingStaticBackdrop { get; private set; }
 
+        /// <summary>Times the hub's cards changed the fight: hero switches and map reloads (tests, DEV probe).</summary>
+        public int SelectionChanges { get; private set; }
+
+        /// <summary>The map the loaded fight runs on (null: the campaign's first map).</summary>
+        public MapData AttractMap => attractMap;
+
         /// <summary>
-        /// The live background is loading, switching, fading or being timed (<see cref="AttractFrameGuard"/>), or a run
-        /// is starting: a long frame now would skew the calm / static verdict or delay the run. The menu's quiet moment
-        /// (<see cref="MenuQuietMoments"/>) waits for this to end.
+        /// The live background is loading, switching, fading or being timed (<see cref="AttractFrameGuard"/>), a hub card's
+        /// choice is settling into a switch, or a run is starting: a long frame now would skew the calm / static verdict
+        /// or delay the run. The menu's quiet moment (<see cref="MenuQuietMoments"/>) waits for this to end.
         /// </summary>
         public bool IsBusyForQuietWork =>
-            transitioningToRun || isLoadingAttract || isUnloadingAttract || isFadingReset ||
+            transitioningToRun || isLoadingAttract || isUnloadingAttract || isFadingReset || reloadRequested ||
+            (IsAttractLoaded && !IsUsingStaticBackdrop && (heroChoice.HasPending || mapChoice.HasPending)) ||
             (IsAttractLoaded && !IsUsingStaticBackdrop && frameGuard.Verdict == AttractFrameVerdict.Pending &&
              ActiveBackgroundState.CanStepDown);
 
@@ -64,13 +84,15 @@ namespace ProjectB.UI
             RunLaunchContext launchContext = null,
             MenuBackgroundState backgroundState = null,
             SelectedHeroService selectedHeroService = null,
-            AudioManager audioManager = null)
+            AudioManager audioManager = null,
+            MapSelectionService mapSelection = null)
         {
             Unsubscribe();
             this.launchContext = launchContext;
             this.backgroundState = backgroundState;
             this.selectedHeroService = selectedHeroService;
             this.audioManager = audioManager;
+            this.mapSelection = mapSelection;
             if (isActiveAndEnabled && !transitioningToRun)
             {
                 Subscribe();
@@ -103,6 +125,7 @@ namespace ProjectB.UI
             cachedBackgroundChangedHandler ??= HandleBackgroundModeChanged;
             cachedHeroChangedHandler ??= HandleHeroChanged;
             cachedFadeRequestHandler ??= HandleFadeRequested;
+            cachedMapChangedHandler ??= HandleMapChanged;
         }
 
         private void Start()
@@ -135,6 +158,9 @@ namespace ProjectB.UI
             transitionCoroutine = null;
             isLoadingAttract = false;
             isUnloadingAttract = false;
+            // The fade stopped with the coroutines: what waited for its peak runs now (the scene is going away).
+            isFadingReset = false;
+            RunPeakActions();
         }
 
         private void OnDestroy()
@@ -157,10 +183,12 @@ namespace ProjectB.UI
         {
             // Frames under a fade (soft reset, the switch to the calm fight) are not the fight's usual frames.
             if (transitioningToRun || !IsAttractLoaded || IsUsingStaticBackdrop || isLoadingAttract || isUnloadingAttract ||
-                isFadingReset)
+                isFadingReset || reloadRequested)
             {
                 return;
             }
+
+            if (TickSelection(Time.unscaledTime)) return;
 
             // One check per step: the live fight, then (if it turned calm) the calm fight.
             if (frameGuard.Verdict != AttractFrameVerdict.Pending) return;
@@ -230,6 +258,12 @@ namespace ProjectB.UI
             {
                 launchContext.BindAttractFadeHost(cachedFadeRequestHandler);
             }
+
+            if (mapSelection != null && cachedMapChangedHandler != null)
+            {
+                mapSelection.SelectionChanged -= cachedMapChangedHandler;
+                mapSelection.SelectionChanged += cachedMapChangedHandler;
+            }
         }
 
         private void Unsubscribe()
@@ -251,6 +285,11 @@ namespace ProjectB.UI
             if (launchContext != null && cachedFadeRequestHandler != null)
             {
                 launchContext.UnbindAttractFadeHost(cachedFadeRequestHandler);
+            }
+
+            if (mapSelection != null && cachedMapChangedHandler != null)
+            {
+                mapSelection.SelectionChanged -= cachedMapChangedHandler;
             }
         }
 
@@ -290,6 +329,10 @@ namespace ProjectB.UI
                     {
                         yield return LoadAttractAsync();
                     }
+                    else if (reloadRequested)
+                    {
+                        yield return ReloadAttractAsync();
+                    }
                     else
                     {
                         break;
@@ -299,11 +342,53 @@ namespace ProjectB.UI
             transitionCoroutine = null;
         }
 
+        // The hero card selects only unlocked heroes: a locked one never gets here.
         private void HandleHeroChanged(HeroData hero)
         {
             if (transitioningToRun || hero == null) return;
-            launchContext?.NotifyAttractHeroChanged(hero);
+            heroChoice.Offer(hero, Time.unscaledTime);
         }
+
+        private void HandleMapChanged(MapData map)
+        {
+            if (transitioningToRun) return;
+            // The newest choice counts: browsing on to a locked or coming map drops a playable one still settling.
+            if (map != null && mapSelection != null && mapSelection.GetAvailability(map) == MapAvailability.Playable)
+                mapChoice.Offer(map, Time.unscaledTime);
+            else
+                mapChoice.Clear();
+        }
+
+        /// <summary>
+        /// The hub's cards settled (<see cref="AttractModeConfig.selectionSettleSeconds"/> since the last press): another
+        /// map reloads the fight on it (with the selected hero), another hero takes over under the fade. True when a
+        /// change started.
+        /// </summary>
+        public bool TickSelection(float now)
+        {
+            float settle = attractConfig != null ? attractConfig.selectionSettleSeconds : 0.35f;
+            if (mapChoice.TryTake(now, settle, out MapData map) && map != ResolveAttractMap(attractMap))
+            {
+                // The reload brings the selected hero along.
+                heroChoice.Clear();
+                SelectionChanges++;
+                reloadRequested = true;
+                StartTransitionTo(MenuBackgroundMode.Live);
+                return true;
+            }
+
+            HeroData current = launchContext != null ? launchContext.ResolveHero(selectedHeroService) : null;
+            if (heroChoice.TryTake(now, settle, out HeroData hero) && hero != current)
+            {
+                SelectionChanges++;
+                HandleFadeRequested(() => launchContext?.NotifyAttractHeroChanged(hero));
+                return true;
+            }
+            return false;
+        }
+
+        // The map a launch without one runs on (the campaign's first): the same fight as an explicit choice of it.
+        private MapData ResolveAttractMap(MapData map) => map != null ? map : mapSelection?.DefaultMap;
 
         private void HandleFadeRequested(Action onPeak)
         {
@@ -312,25 +397,32 @@ namespace ProjectB.UI
                 onPeak?.Invoke();
                 return;
             }
-            if (isFadingReset)
-            {
-                return;
-            }
-            StartCoroutine(FadeResetCoroutine(onPeak));
+            // A request during a fade waits for its peak, or for the next fade once this one is past its peak: a soft
+            // reset of the cycle may come while a hero switch is fading, and neither may be lost.
+            peakActions += onPeak;
+            if (!isFadingReset) StartCoroutine(FadeResetCoroutine());
         }
 
-        private IEnumerator FadeResetCoroutine(Action onPeak)
+        private IEnumerator FadeResetCoroutine()
         {
             isFadingReset = true;
             float fadeSec = attractConfig != null ? Mathf.Max(0.05f, attractConfig.fadeDurationSeconds) : 0.45f;
-            yield return FadeVeil(0f, 1f, fadeSec);
-            if (!transitioningToRun)
+            while (peakActions != null && !transitioningToRun)
             {
-                onPeak?.Invoke();
-                yield return null;
+                yield return FadeVeil(GetVeilAlpha(), 1f, fadeSec);
+                if (transitioningToRun) break;
+                RunPeakActions();
+                yield return HoldVeilWhileFramesAreLong();
                 yield return FadeVeil(1f, 0f, fadeSec);
             }
             isFadingReset = false;
+        }
+
+        private void RunPeakActions()
+        {
+            Action actions = peakActions;
+            peakActions = null;
+            actions?.Invoke();
         }
 
         private IEnumerator LoadAttractAsync()
@@ -351,7 +443,11 @@ namespace ProjectB.UI
 
             HeroData hero = selectedHeroService != null ? selectedHeroService.GetSelectedHero() : null;
             int seed = UnityEngine.Random.Range(1, 999999);
-            launchContext?.SetAttract(hero, seed);
+            // The hub's map card: SelectedMap is always a playable map (null without maps: the campaign's first).
+            attractMap = mapSelection?.SelectedMap;
+            heroChoice.Clear();
+            mapChoice.Clear();
+            launchContext?.SetAttract(hero, seed, attractMap);
 
             AsyncOperation loadOp = SceneManager.LoadSceneAsync(BootRouter.GAMEPLAY_SCENE, LoadSceneMode.Additive);
             if (loadOp == null)
@@ -380,6 +476,7 @@ namespace ProjectB.UI
                 BeginFrameCheck();
 
                 float fadeSec = attractConfig != null ? Mathf.Max(0.05f, attractConfig.fadeDurationSeconds) : 0.45f;
+                yield return HoldVeilWhileFramesAreLong();
                 yield return FadeVeil(1f, 0f, fadeSec);
             }
             else
@@ -388,6 +485,36 @@ namespace ProjectB.UI
             }
 
             isLoadingAttract = false;
+        }
+
+        /// <summary>The fight on another map: out under the veil, unloaded, loaded again on the selected map.</summary>
+        private IEnumerator ReloadAttractAsync()
+        {
+            reloadRequested = false;
+            if (isUnloadingAttract || isLoadingAttract || transitioningToRun || !IsAttractLoaded) yield break;
+
+            isUnloadingAttract = true;
+            float fadeSec = attractConfig != null ? Mathf.Max(0.05f, attractConfig.fadeDurationSeconds) : 0.45f;
+            yield return FadeVeil(GetVeilAlpha(), 1f, fadeSec);
+            if (transitioningToRun)
+            {
+                isUnloadingAttract = false;
+                yield break;
+            }
+
+            if (gameObject.scene.IsValid() && gameObject.scene.isLoaded)
+            {
+                SceneManager.SetActiveScene(gameObject.scene);
+            }
+            AsyncOperation unloadOp = SceneManager.UnloadSceneAsync(attractScene);
+            if (unloadOp != null)
+            {
+                while (!unloadOp.isDone) yield return null;
+            }
+            attractScene = default;
+            isUnloadingAttract = false;
+
+            yield return LoadAttractAsync();
         }
 
         private IEnumerator SwitchToStaticAsync()
@@ -502,6 +629,35 @@ namespace ProjectB.UI
             {
                 fadeVeilGroup.alpha = Mathf.Clamp01(alpha);
             }
+        }
+
+        /// <summary>A frame this long or longer still counts as the reset's stall.</summary>
+        private const float LongFrameSeconds = 0.05f;
+
+        /// <summary>
+        /// How long frames must stay short before the veil opens. Counting frames is not enough: in the browser the
+        /// GPU runs two or three frames behind, and the tablet's 100-165 ms stall came after two short frames.
+        /// </summary>
+        private const float SettledSeconds = 0.15f;
+
+        /// <summary>
+        /// The veil stays shut after a reset or a load until frames have been short for <see cref="SettledSeconds"/>
+        /// (<see cref="AttractModeConfig.veilHoldMaxSeconds"/> at most): the respawned fight's first frames stall, and a
+        /// stall inside the fade-out would also jump the veil half open at once.
+        /// </summary>
+        private IEnumerator HoldVeilWhileFramesAreLong()
+        {
+            float limit = attractConfig != null ? attractConfig.veilHoldMaxSeconds : 0.6f;
+            float start = Time.realtimeSinceStartup;
+            float settled = 0f;
+            do
+            {
+                yield return null;
+                if (transitioningToRun) yield break;
+                float dt = Time.unscaledDeltaTime;
+                settled = dt < LongFrameSeconds ? settled + dt : 0f;
+            }
+            while (settled < SettledSeconds && Time.realtimeSinceStartup - start < limit);
         }
 
         private IEnumerator FadeVeil(float from, float to, float duration)

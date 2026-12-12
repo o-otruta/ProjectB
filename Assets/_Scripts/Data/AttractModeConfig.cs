@@ -20,9 +20,10 @@ namespace ProjectB.Data
         [Tooltip("Hero level the element power table uses behind the menu (22.4a): puddles, statuses and reactions " +
                  "hit as they would at this level, whatever the bot's own level")]
         [Min(1)] public int heroLevel = 12;
-        [Min(10)] public int targetAliveMin = 65;
-        [Min(10)] public int targetAliveMax = 110;
-        [Min(10)] public int targetAlivePlateau = 85;
+        [Tooltip("Live enemies the attract fight keeps (the calm fight keeps calmPopulationScale of them). 60 since 22.10 " +
+                 "(was 85; the brief's guide was 40): on the tablet 85 and 40 drew within a frame of each other once the " +
+                 "menu profile lowered the 3D resolution, so the number is a matter of look, not speed.")]
+        [Min(10)] public int targetAlivePlateau = 60;
 
         [Header("Camera Framing")]
         [Range(0.8f, 1.8f)] public float cameraDistanceMultiplier = 1.15f;
@@ -43,6 +44,13 @@ namespace ProjectB.Data
         [Header("Soft Cycle & Performance Guard")]
         [Min(15f)] public float cycleDurationSeconds = 105f;
         [Range(0.1f, 2f)] public float fadeDurationSeconds = 0.45f;
+        [Tooltip("The hub's hero and map cards change the fight behind the menu once browsing stops for this long (22.10): " +
+                 "several presses in a row run one change, for the last choice, under the fade.")]
+        [Range(0f, 2f)] public float selectionSettleSeconds = 0.35f;
+        [Tooltip("After a reset or a load under the veil the respawned fight's first frames stall (100-165 ms on the " +
+                 "tablet, two or three frames after the reset, 22.10): the veil stays shut until frames have been short " +
+                 "for 0.15 s, at most this long, so the fight never shows the stall.")]
+        [Range(0f, 1.5f)] public float veilHoldMaxSeconds = 0.6f;
         [Tooltip("Seconds of the live fight skipped before a frame check: the first shader compiles and pool fills.")]
         [Min(0.1f)] public float perfWarmupSeconds = 2f;
         [Tooltip("Length of a frame check, run once after the live fight appears (and once more after it turns calm).")]
@@ -82,9 +90,7 @@ namespace ProjectB.Data
         {
             attractWave = Mathf.Max(1, attractWave);
             heroLevel = Mathf.Max(1, heroLevel);
-            targetAliveMin = Mathf.Max(10, targetAliveMin);
-            targetAliveMax = Mathf.Max(targetAliveMin, targetAliveMax);
-            targetAlivePlateau = Mathf.Clamp(targetAlivePlateau, targetAliveMin, targetAliveMax);
+            targetAlivePlateau = Mathf.Max(10, targetAlivePlateau);
             presetAbilityLevel = Mathf.Clamp(presetAbilityLevel, 1, 20);
             perfStaticAvgFrameMs = Mathf.Max(perfCalmAvgFrameMs, perfStaticAvgFrameMs);
             staticBackdropZoomMax = Mathf.Max(staticBackdropZoomMin, staticBackdropZoomMax);

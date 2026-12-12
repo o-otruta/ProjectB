@@ -134,6 +134,20 @@ namespace ProjectB.Data.Platform
                  "iOS and low-memory Android). The same at every level: text above ratio 2 looks no sharper on a phone.")]
         [Range(1f, 4f)] public float maxPixelRatio = 2f;
 
+        [Header("Menu background (22.10)")]
+        [Tooltip("The main menu and its attract fight draw lighter than the run, whatever the ladder level (author's " +
+                 "decision 12.12.2026: the tablet's menu sat right on the calm-fight threshold with a 54 ms frame every " +
+                 "twentieth). Only parts that switch no shader variant, so the menu needs no other warmup than the run: " +
+                 "the floor path, the cheap-effects keyword and the sun shadows (_MAIN_LIGHT_SHADOWS) keep the level's. " +
+                 "Measured 13.12.2026 on the tablet, the 3D resolution is what counts there; shadows off saved ~4 ms of " +
+                 "the 95th-percentile frame. The run drops the profile.")]
+        public bool menuProfile = true;
+        [Tooltip("Most local lights in the menu (hero, effects, nearest lanterns); the ladder's cap applies when lower.")]
+        [Range(1, 8)] public int menuLightCap = 4;
+        [Tooltip("The menu's 3D resolution as a share of the ladder level's, never below minRenderDensity. The UI keeps " +
+                 "the canvas resolution.")]
+        [Range(0.3f, 1f)] public float menuRenderScale = 0.75f;
+
         [Header("Post-processing")]
         [Tooltip("Below render scale 1, run bloom, grading, tonemapping and vignette at the 3D resolution and upscale " +
                  "after them (one bilinear copy) instead of once per screen pixel. Looks the same; about 2 ms of a busy " +
@@ -228,6 +242,22 @@ namespace ProjectB.Data.Platform
             float scale = Mathf.Clamp(level.renderDensity / canvas, floorScale, 1f);
             return new GraphicsLevelState(level.floor, canvas, scale, Mathf.Clamp(level.lightCap, 1, 8), level.liteEffects,
                 Mathf.Max(0, level.physicsHz), !level.noShadows);
+        }
+
+        /// <summary>
+        /// <paramref name="state"/> as the menu draws it (<see cref="menuProfile"/>): the light cap and the 3D resolution
+        /// lowered, never below <see cref="minRenderDensity"/>. Floor, cheap effects, shadows, canvas ratio and physics
+        /// stay the level's. Off, the state itself.
+        /// </summary>
+        public GraphicsLevelState ApplyMenuProfile(in GraphicsLevelState state)
+        {
+            if (!menuProfile) return state;
+            float canvas = Mathf.Max(0.01f, state.PixelRatio);
+            float floorScale = Mathf.Clamp(Mathf.Clamp(minRenderDensity, 0.1f, 1f) / canvas, 0.1f, 1f);
+            float scale = Mathf.Max(Mathf.Min(floorScale, state.RenderScale), state.RenderScale * Mathf.Clamp01(menuRenderScale));
+            return new GraphicsLevelState(state.Floor, state.PixelRatio, scale,
+                Mathf.Min(state.LightCap, Mathf.Clamp(menuLightCap, 1, 8)), state.LiteEffects, state.PhysicsHz,
+                state.Shadows);
         }
 
         /// <summary>The canvas pixel ratio on this device: the loader's, at most <see cref="maxPixelRatio"/>; 1 off the Web.</summary>
