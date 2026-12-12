@@ -35,12 +35,14 @@ namespace ProjectB.Elements
         /// <summary>
         /// Where a projectile carrying an element lands, it touches the surfaces around that point with it: fire
         /// explodes poison and lights tar under the enemy it hit, lightning electrifies the water there. The imbue
-        /// carries only the element: what the reaction deals comes from <see cref="ElementPower"/> (22.4a).
+        /// carries only the element: what the reaction deals comes from <see cref="ElementPower"/> (22.4a). An enemy
+        /// shot (22.4i) touches as the enemy's; a mix with anything of the hero still belongs to the hero.
         /// </summary>
-        public static void TouchAtImpact(ElementalSystem system, Element element, Vector3 position)
+        public static void TouchAtImpact(ElementalSystem system, Element element, Vector3 position,
+            ElementOwner owner = ElementOwner.Hero)
         {
             if (system == null || element == Element.None || !system.HasEnvironment) return;
-            system.Surfaces.Touch(element, position, system.ReactionConfig.projectileTouchRadius, ElementOwner.Hero);
+            system.Surfaces.Touch(element, position, system.ReactionConfig.projectileTouchRadius, owner);
         }
     }
 
@@ -49,6 +51,7 @@ namespace ProjectB.Elements
     /// per-material property block: the element tint (VoxelLit <c>_StatusTint</c> and rim, a base colour multiplier
     /// for other lit materials) and an element-coloured glow on emissive materials. Element None clears the blocks,
     /// so a renderer-wide block (Orbital Sword Overdrive glow) shows again. Built once per pooled object.
+    /// The same look as a material copy, for objects that keep one element for life — <see cref="CreateTintedCopy"/>.
     /// </summary>
     public sealed class ElementTint
     {
@@ -94,14 +97,12 @@ namespace ProjectB.Elements
                     Material mat = materials[m];
                     bool voxel = mat != null && mat.HasProperty(StatusTintId);
                     bool hasBase = mat != null && mat.HasProperty(BaseColorId);
-                    bool emissive = mat != null && mat.HasProperty(EmissionColorId) &&
-                                    (mat.IsKeywordEnabled("_EMISSION") || (voxel && mat.GetColor(EmissionColorId).maxColorComponent > 0.05f));
                     slots[n++] = new Slot
                     {
                         Renderer = r,
                         Index = m,
                         VoxelLit = voxel,
-                        Emissive = emissive,
+                        Emissive = IsEmissive(mat, voxel),
                         HasBaseColor = hasBase,
                         BaseColor = hasBase ? mat.GetColor(BaseColorId) : Color.white
                     };
@@ -109,7 +110,8 @@ namespace ProjectB.Elements
             }
         }
 
-        private static bool IsTintable(Renderer r) => r is MeshRenderer || r is SkinnedMeshRenderer;
+        /// <summary>Renderers the element look applies to (mesh and skinned mesh, not particles or lines).</summary>
+        public static bool IsTintable(Renderer r) => r is MeshRenderer || r is SkinnedMeshRenderer;
 
         public void Show(Element element, ElementConfig config)
         {
@@ -119,8 +121,7 @@ namespace ProjectB.Elements
             Color c = config.GetElementColor(element);
             float strength = config.imbueTintStrength;
             Color multiplier = Color.Lerp(Color.white, c, strength);
-            Color glow = c * config.imbueEmission;
-            glow.a = 1f;
+            Color glow = Glow(c, config);
 
             for (int i = 0; i < slots.Length; i++)
             {
@@ -135,8 +136,8 @@ namespace ProjectB.Elements
                 block.Clear();
                 if (s.VoxelLit)
                 {
-                    block.SetColor(StatusTintId, new Color(c.r, c.g, c.b, strength));
-                    block.SetColor(RimColorId, new Color(c.r, c.g, c.b, 0.9f));
+                    block.SetColor(StatusTintId, Tint(c, strength));
+                    block.SetColor(RimColorId, Rim(c));
                 }
                 else if (s.HasBaseColor)
                 {
@@ -145,6 +146,49 @@ namespace ProjectB.Elements
                 if (s.Emissive) block.SetColor(EmissionColorId, glow);
                 s.Renderer.SetPropertyBlock(block, s.Index);
             }
+        }
+
+        /// <summary>
+        /// A copy of <paramref name="source"/> in the element's colours: the look <see cref="Show"/> gives with a property
+        /// block, baked into a material (22.4i, enemy shots of one element). The renderer that wears it stays on the SRP
+        /// Batcher path. Allocates the copy: call when the object is created, not per shot.
+        /// </summary>
+        public static Material CreateTintedCopy(Material source, Element element, ElementConfig config)
+        {
+            if (source == null) return null;
+            if (config == null) config = ElementConfig.Default;
+            var copy = new Material(source) { name = source.name + " (" + element + ")" };
+            if (element == Element.None) return copy;
+
+            Color c = config.GetElementColor(element);
+            float strength = config.imbueTintStrength;
+            bool voxel = copy.HasProperty(StatusTintId);
+            if (voxel)
+            {
+                copy.SetColor(StatusTintId, Tint(c, strength));
+                copy.SetColor(RimColorId, Rim(c));
+            }
+            else if (copy.HasProperty(BaseColorId))
+            {
+                copy.SetColor(BaseColorId, copy.GetColor(BaseColorId) * Color.Lerp(Color.white, c, strength));
+            }
+            if (IsEmissive(copy, voxel)) copy.SetColor(EmissionColorId, Glow(c, config));
+            return copy;
+        }
+
+        private static bool IsEmissive(Material mat, bool voxel) =>
+            mat != null && mat.HasProperty(EmissionColorId) &&
+            (mat.IsKeywordEnabled("_EMISSION") || (voxel && mat.GetColor(EmissionColorId).maxColorComponent > 0.05f));
+
+        private static Color Tint(Color c, float strength) => new Color(c.r, c.g, c.b, strength);
+
+        private static Color Rim(Color c) => new Color(c.r, c.g, c.b, 0.9f);
+
+        private static Color Glow(Color c, ElementConfig config)
+        {
+            Color glow = c * config.imbueEmission;
+            glow.a = 1f;
+            return glow;
         }
     }
 }

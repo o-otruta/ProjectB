@@ -4,6 +4,7 @@ using NUnit.Framework;
 using ProjectB.Combat;
 using ProjectB.Data.Combat;
 using ProjectB.Data.Enemies;
+using ProjectB.Elements;
 using ProjectB.Enemies;
 using UnityEditor;
 using UnityEngine;
@@ -65,19 +66,25 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(weapon, EnemyWeaponPath);
             using var projectiles = new EnemyProjectilePool();
             projectiles.Prewarm(weapon, 2);
+            projectiles.Prewarm(weapon, Element.Fire, 2); // 22.4i: a pool per weapon and element
 
             MethodInfo lookup = typeof(EnemyProjectilePool).GetMethod("GetOrCreatePool", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(lookup, "EnemyProjectilePool.GetOrCreatePool");
-            var getPool = (Func<WeaponData, IObjectPool<EnemyProjectile>>)Delegate.CreateDelegate(
-                typeof(Func<WeaponData, IObjectPool<EnemyProjectile>>), projectiles, lookup);
-            getPool(weapon);
+            var getPool = (Func<WeaponData, Element, IObjectPool<EnemyProjectile>>)Delegate.CreateDelegate(
+                typeof(Func<WeaponData, Element, IObjectPool<EnemyProjectile>>), projectiles, lookup);
+            getPool(weapon, Element.None);
+            getPool(weapon, Element.Fire);
 
             Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
             GcAllocs.Begin();
-            for (int i = 0; i < 100; i++) getPool(weapon);
+            for (int i = 0; i < 100; i++)
+            {
+                getPool(weapon, Element.None);
+                getPool(weapon, Element.Fire);
+            }
             int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
-            Assert.AreEqual(0, allocations, $"100 pool lookups of enemy shots allocated {allocations} times");
+            Assert.AreEqual(0, allocations, $"200 pool lookups of enemy shots allocated {allocations} times");
         }
     }
 }

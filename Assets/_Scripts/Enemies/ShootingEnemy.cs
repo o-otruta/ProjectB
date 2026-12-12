@@ -4,6 +4,7 @@ using ProjectB.Combat;
 using ProjectB.Data.Enemies;
 using ProjectB.Data.Combat;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 
 namespace ProjectB.Enemies
 {
@@ -20,6 +21,12 @@ namespace ProjectB.Enemies
 
         /// <summary>The enemy stands winding up a shot (<see cref="ShootingEnemyData.windupSeconds"/>).</summary>
         public bool IsWindingUp => windupRemaining >= 0f;
+
+        /// <summary>
+        /// Element of the next shot (22.4i): the weapon's own (<see cref="EnemyWeaponData.element"/>). A shooter that picks
+        /// the element when it fires (the goblin shaman, 22.3a4) overrides it.
+        /// </summary>
+        protected virtual Element ShotElement => EnemyWeaponData.ElementOf(shootingData != null ? shootingData.weaponData : null);
 
         public void SetProjectilePool(EnemyProjectilePool pool)
         {
@@ -151,7 +158,8 @@ namespace ProjectB.Enemies
                 finalDamage,
                 target,
                 targetDamageable,
-                HeroDamageSourceId);
+                HeroDamageSourceId,
+                ShotElement);
         }
     }
 }
