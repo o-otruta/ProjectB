@@ -585,6 +585,34 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void Counters_SplitOwnAndEnemyElementDamage_AndCountSlowedTime()
+        {
+            Rig r = NewRig();
+            r.System.OwnSurfacesHurtHero = true;
+            r.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 10f, ElementOwner.Hero);
+            Advance(r, 2f);
+            int own = r.Status.OwnDamageTaken;
+            Assert.Greater(own, 0, "Own fire burned the hero");
+            Assert.AreEqual(own, r.Status.DamageTaken, "All of it was his own");
+            Assert.AreEqual(r.Lost, r.Status.DamageTaken, "The counter is the health he lost");
+            Assert.AreEqual(0f, r.Status.SlowedSeconds, "Burning does not slow");
+
+            r.System.Surfaces.Clear();
+            r.Status.ClearStatuses();
+            r.System.Surfaces.Create(SurfaceType.Poison, Vector3.zero, 2f, 10f, ElementOwner.Enemy);
+            Advance(r, 2f);
+            Assert.Greater(r.Status.DamageTaken, own, "Enemy poison adds to the total");
+            Assert.AreEqual(own, r.Status.OwnDamageTaken, "…but not to his own share");
+
+            r.System.Surfaces.Clear();
+            r.Status.ClearStatuses();
+            r.System.Surfaces.Create(SurfaceType.Ice, Vector3.zero, 2f, 10f, ElementOwner.Enemy);
+            Advance(r, 1f);
+            Assert.That(r.Status.SlowedSeconds, Is.GreaterThan(0.6f).And.LessThanOrEqualTo(1.01f),
+                "Chilled on the ice: the slowed time runs");
+        }
+
+        [Test]
         public void ApplyElementHit_SixElements_StatusesAndTheHitThroughArmour()
         {
             var expected = new (Element element, StatusFlags status)[]

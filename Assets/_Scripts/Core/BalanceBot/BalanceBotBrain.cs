@@ -234,6 +234,8 @@ namespace ProjectB.Core.BalanceBot
                 ProjectileDodgeRadius = config.projectileDodgeRadius,
                 ProjectileDodgeWeight = config.projectileDodgeWeight,
                 FrostZoneAvoidWeight = config.frostZoneAvoidWeight,
+                SlowSurfaceAvoidShare = config.slowSurfaceAvoidShare,
+                AvoidOwnSurfaces = config.avoidOwnSurfaces,
                 BossTelegraphAvoidWeight = config.bossTelegraphAvoidWeight,
                 MeleePreferredDistance = config.meleePreferredDistance,
                 RangedPreferredDistance = config.rangedPreferredDistance,

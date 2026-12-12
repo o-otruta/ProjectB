@@ -91,6 +91,15 @@ namespace ProjectB.Elements
         /// <summary>Speed multiplier the statuses give the hero now (1 = none).</summary>
         public float SpeedFactor => appliedSpeed;
 
+        /// <summary>Health the hero lost to element statuses, current and Explosions this run (22.4h, telemetry).</summary>
+        public int DamageTaken { get; private set; }
+
+        /// <summary>The part of <see cref="DamageTaken"/> that came from his own puddles, clouds and fronts.</summary>
+        public int OwnDamageTaken { get; private set; }
+
+        /// <summary>Seconds of the run the statuses slowed the hero (Chilled, Tarred, Frozen, Stunned).</summary>
+        public float SlowedSeconds { get; private set; }
+
         public HeroStatusConfig Config => config != null ? config : HeroStatusConfig.Default;
 
         private ElementConfig ElementCfg => elemental.ElementConfig;
@@ -142,14 +151,15 @@ namespace ProjectB.Elements
             if (state.Active && !hero.IsDead)
             {
                 StatusTick tick = ElementRules.Tick(ref state, deltaTime, EnemyClass.Hero, ElementCfg, ReactionCfg, config);
-                if (tick.BurnDamage > 0) hero.TakeStatusDamage(tick.BurnDamage, BurningSource(tick.BurnFromWildfire));
+                if (tick.BurnDamage > 0) Deal(tick.BurnDamage, BurningSource(tick.BurnFromWildfire), burningSelf);
                 if (tick.PoisonDamage > 0 && !hero.IsDead)
                 {
-                    hero.TakeStatusDamage(tick.PoisonDamage,
-                        poisonedSelf ? PoisonedSelfSourceId : poisonedSource ?? StatusDamageIds.Poisoned);
+                    Deal(tick.PoisonDamage,
+                        poisonedSelf ? PoisonedSelfSourceId : poisonedSource ?? StatusDamageIds.Poisoned, poisonedSelf);
                 }
             }
             RefreshSpeed();
+            if (appliedSpeed < 0.999f) SlowedSeconds += deltaTime;
         }
 
         /// <summary>The ground under the hero changed (a new puddle that hurts him): look it up on the next tick.</summary>
@@ -189,12 +199,12 @@ namespace ProjectB.Elements
             int damage = ExplosionDamage;
             if (damage > 0 && !Mathf.Approximately(outcome.DamageMultiplier, 1f))
                 damage = Mathf.Max(1, Mathf.RoundToInt(damage * outcome.DamageMultiplier));
-            int before = hero.CurrentHp;
-            if (damage > 0)
-                hero.TakeStatusDamage(damage, owner == ElementOwner.Hero ? ExplosionSelfSourceId : ExplosionSourceId,
-                    HeroDamageKind.Hit);
+            bool own = owner == ElementOwner.Hero;
+            int dealt = damage > 0
+                ? Deal(damage, own ? ExplosionSelfSourceId : ExplosionSourceId, own, HeroDamageKind.Hit)
+                : 0;
             RefreshSpeed();
-            return Mathf.Max(0, before - hero.CurrentHp);
+            return dealt;
         }
 
         /// <summary>All statuses end at once (death, revive).</summary>
@@ -292,7 +302,19 @@ namespace ProjectB.Elements
             Apply(Element.Lightning, ElementSource.Surface, HitTraits.None, null, owner);
             int damage = CurrentPerTick;
             if (damage <= 0 || hero.IsDead) return;
-            hero.TakeStatusDamage(damage, owner == ElementOwner.Hero ? CurrentSelfSourceId : sourceId ?? CurrentSourceId);
+            bool own = owner == ElementOwner.Hero;
+            Deal(damage, own ? CurrentSelfSourceId : sourceId ?? CurrentSourceId, own);
+        }
+
+        /// <summary>Element damage the quiet way; counts the health the hero actually lost. Returns it.</summary>
+        private int Deal(int damage, string sourceId, bool own, HeroDamageKind kind = HeroDamageKind.Status)
+        {
+            int before = hero.CurrentHp;
+            hero.TakeStatusDamage(damage, sourceId, kind);
+            int dealt = Mathf.Max(0, before - hero.CurrentHp);
+            DamageTaken += dealt;
+            if (own) OwnDamageTaken += dealt;
+            return dealt;
         }
 
         private HitOutcome Apply(Element element, int source, HitTraits traits, string sourceId, ElementOwner owner)

@@ -1211,10 +1211,35 @@ namespace ProjectB.Elements
         }
 
         /// <summary>
-        /// Direction away from the surface cells of <paramref name="owner"/> within <paramref name="radius"/> of the
-        /// point, weighted by how close they are (the bot steps out of enemy ice and fire). False when there are none.
+        /// How hard a steering hero keeps off a cell of <paramref name="type"/> (22.4h): 1 for what hurts (fire, poison,
+        /// water under current), <paramref name="slowShare"/> for what only slows (ice, tar), 0 for plain water — it
+        /// hurts nobody on its own.
         /// </summary>
-        public bool TryGetAvoidance(Vector3 point, float radius, ElementOwner owner, out Vector3 away)
+        public static float HazardWeight(SurfaceType type, float slowShare)
+        {
+            switch (type)
+            {
+                case SurfaceType.Fire:
+                case SurfaceType.Poison:
+                case SurfaceType.ElectrifiedWater:
+                    return 1f;
+                case SurfaceType.Ice:
+                case SurfaceType.Tar:
+                    return slowShare;
+                default:
+                    return 0f;
+            }
+        }
+
+        /// <summary>
+        /// Direction away from the harmful surface cells within <paramref name="radius"/> of the point, weighted by how
+        /// close they are and by <see cref="HazardWeight"/> (22.4h: the bot steps out of fire, poison and live water,
+        /// less hard out of ice and tar). Enemy cells always count, the hero's own only with
+        /// <paramref name="includeOwn"/> (own puddles hurt him, <see cref="ElementalSystem.OwnSurfacesHurtHero"/>).
+        /// The length of <paramref name="away"/> is the weight of the worst cell in reach (1 next to fire, the slow
+        /// share next to ice alone). False when there are none.
+        /// </summary>
+        public bool TryGetHazardAvoidance(Vector3 point, float radius, bool includeOwn, float slowShare, out Vector3 away)
         {
             away = Vector3.zero;
             if (map.OccupiedCells == 0 || radius <= 0f) return false;
@@ -1224,7 +1249,7 @@ namespace ProjectB.Elements
             int pz = SurfaceCellMap.CellOf(p.y);
             float r2 = radius * radius;
             Vector2 sum = Vector2.zero;
-            bool any = false;
+            float worst = 0f;
             for (int z = pz - reach; z <= pz + reach; z++)
             {
                 for (int x = px - reach; x <= px + reach; x++)
@@ -1232,19 +1257,23 @@ namespace ProjectB.Elements
                     SurfaceCellMap.Chunk chunk = map.Find(x, z);
                     if (chunk == null) continue;
                     int local = SurfaceCellMap.Local(x, z);
-                    if (chunk.Type[local] == 0 || spills.Get(chunk.Spill[local]).Owner != owner) continue;
+                    byte type = chunk.Type[local];
+                    if (type == 0) continue;
+                    float weight = HazardWeight((SurfaceType)type, slowShare);
+                    if (weight <= 0f) continue;
+                    if (!includeOwn && spills.Get(chunk.Spill[local]).Owner == ElementOwner.Hero) continue;
                     Vector2 delta = p - SurfaceCellMap.CellCenter(x, z);
                     float d2 = delta.sqrMagnitude;
                     if (d2 > r2) continue;
-                    any = true;
+                    if (weight > worst) worst = weight;
                     float d = Mathf.Sqrt(d2);
-                    sum += (d > 0.001f ? delta / d : Vector2.up) * (1f - d / radius + 0.1f);
+                    sum += (d > 0.001f ? delta / d : Vector2.up) * ((1f - d / radius + 0.1f) * weight);
                 }
             }
-            if (!any) return false;
+            if (worst <= 0f) return false;
             if (sum.sqrMagnitude < 1e-6f) sum = Vector2.up;
             sum.Normalize();
-            away = new Vector3(sum.x, 0f, sum.y);
+            away = new Vector3(sum.x, 0f, sum.y) * worst;
             return true;
         }
 

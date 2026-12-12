@@ -55,7 +55,7 @@ namespace ProjectB.Core.Telemetry
             "run_id,hero,strategy,meta_profile,seed,minute,phase,segment_start_s,segment_duration_s,run_time_s,wave,enemies_alive_at_end,kills,damage_taken,hero_hp_end,hero_max_hp,hero_level,levelups,coins,shards,event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp,combo_expirations,combo_tier_seconds,reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p50,surfaces_p90,clouds_p50,clouds_p90";
 
         public const string RUNS_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,end_time_s,outcome,death_cause,boss_reached,boss_reached_s,boss_defeated,boss_fight_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_0_3m_s,avg_levelup_interval_3_9m_s,avg_levelup_interval_9m_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90";
+            "run_id,hero,strategy,meta_profile,seed,end_time_s,outcome,death_cause,boss_reached,boss_reached_s,boss_defeated,boss_fight_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_0_3m_s,avg_levelup_interval_3_9m_s,avg_levelup_interval_9m_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90,damage_taken,hero_element_damage,hero_element_damage_self,hero_slowed_pct";
 
         public const string CARDS_HEADER =
             "run_id,hero_level,run_time_s,offered_cards,selected_card,was_rerolled,was_auto_picked,selected_element";
@@ -156,6 +156,8 @@ namespace ProjectB.Core.Telemetry
         private int segmentStartCoins;
         private int segmentStartShards;
         private int damageTakenInSegment;
+        // 22.4h: all damage the hero took this run, to read the element share against.
+        private long damageTakenInRun;
         private int levelUpsInSegment;
         private int segmentEventBitmask;
         private int segmentMutatorBitmask;
@@ -430,6 +432,7 @@ namespace ProjectB.Core.Telemetry
         {
             if (!RunTelemetrySession.IsEnabled) return;
             damageTakenInSegment += evt.Damage;
+            damageTakenInRun += evt.Damage;
             if (!string.IsNullOrEmpty(evt.SourceId))
             {
                 lastDeathCause = evt.SourceId;
@@ -811,7 +814,15 @@ namespace ProjectB.Core.Telemetry
             AppendOptionalPct(lineSb, reactionStatusPct);
             AppendOptionalPct(lineSb, controlPct);
             AppendOptionalInt(lineSb, surfacesP90);
-            AppendOptionalInt(lineSb, cloudsP90, isLast: true);
+            AppendOptionalInt(lineSb, cloudsP90);
+            // 22.4h: element damage on the hero (statuses, current, Explosions), the part from his own puddles, and the
+            // share of the run the statuses slowed him. Empty without the hero's status service.
+            HeroElementStatus heroStatus = elementalSystem != null ? elementalSystem.HeroStatus : null;
+            bool statuses = heroStatus != null && heroStatus.Enabled;
+            CsvUtility.AppendCell(lineSb, damageTakenInRun.ToString(CultureInfo.InvariantCulture));
+            AppendOptionalInt(lineSb, statuses ? heroStatus.DamageTaken : -1);
+            AppendOptionalInt(lineSb, statuses ? heroStatus.OwnDamageTaken : -1);
+            AppendOptionalPct(lineSb, statuses && runTime > 0f ? heroStatus.SlowedSeconds * 100f / runTime : -1f, isLast: true);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, RUNS_HEADER, lineSb.ToString());
 

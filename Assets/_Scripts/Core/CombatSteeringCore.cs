@@ -20,6 +20,10 @@ namespace ProjectB.Core
         public float ProjectileDodgeRadius;
         public float ProjectileDodgeWeight;
         public float FrostZoneAvoidWeight;
+        /// <summary>Share of <see cref="FrostZoneAvoidWeight"/> for puddles that only slow (ice, tar), 22.4h.</summary>
+        public float SlowSurfaceAvoidShare;
+        /// <summary>Step out of the hero's own harmful puddles too, while they hurt him (22.4h).</summary>
+        public bool AvoidOwnSurfaces;
         public float BossTelegraphAvoidWeight;
         public float MeleePreferredDistance;
         public float RangedPreferredDistance;
@@ -52,6 +56,8 @@ namespace ProjectB.Core
                 ProjectileDodgeRadius = 6f,
                 ProjectileDodgeWeight = 4.2f,
                 FrostZoneAvoidWeight = 4.0f,
+                SlowSurfaceAvoidShare = 0.5f,
+                AvoidOwnSurfaces = true,
                 BossTelegraphAvoidWeight = 7.0f,
                 MeleePreferredDistance = 2.4f,
                 RangedPreferredDistance = 5.4f,
@@ -263,7 +269,7 @@ namespace ProjectB.Core
 
             // 4. Frost Wisp slow zones avoidance (O(N), zero PhysX)
             AddFrostZoneAvoidance(heroPos, in p, waveManager, ref repulsion);
-            AddEnemySurfaceAvoidance(heroPos, in p, waveManager, ref repulsion);
+            AddSurfaceHazardAvoidance(heroPos, in p, waveManager != null ? waveManager.Elemental : null, ref repulsion);
 
             // 5. Combat engagement & circular kiting
             bool isMeleePrimary = IsMeleePrimaryHero(heroCombat);
@@ -412,17 +418,44 @@ namespace ProjectB.Core
             }
         }
 
-        private const float EnemySurfaceAvoidRadius = 2.5f;
+        private const float SurfaceAvoidRadius = 2.5f;
+        // How far outside a harmful cloud the hero starts to step away from it.
+        private const float CloudAvoidMargin = 1.0f;
 
-        /// <summary>Enemy surfaces (Frost Wisp ice, boss fire) are avoided like the slowing zones (Sprint 21.7c).</summary>
-        private static void AddEnemySurfaceAvoidance(Vector3 heroPos, in CombatSteeringParams p, WaveManager waveManager, ref Vector3 repulsion)
+        /// <summary>
+        /// Harmful puddles and clouds push the hero out like the slowing zones (21.7c; 22.4h: of any owner). Fire,
+        /// poison and live water push hardest, ice and tar by <see cref="CombatSteeringParams.SlowSurfaceAvoidShare"/>,
+        /// plain water and steam not at all. The hero's own count while they hurt him
+        /// (<see cref="ElementalSystem.OwnSurfacesHurtHero"/>) and <see cref="CombatSteeringParams.AvoidOwnSurfaces"/>.
+        /// </summary>
+        public static void AddSurfaceHazardAvoidance(Vector3 heroPos, in CombatSteeringParams p, ElementalSystem elemental, ref Vector3 repulsion)
         {
-            SurfaceSystem surfaces = waveManager != null && waveManager.Elemental != null ? waveManager.Elemental.Surfaces : null;
-            if (surfaces == null || surfaces.ActiveCount == 0) return;
+            if (elemental == null) return;
+            bool includeOwn = p.AvoidOwnSurfaces && elemental.OwnSurfacesHurtHero;
 
-            // Cells of enemy surfaces within reach push the hero out, the nearer the stronger (21.18: puddles of any shape).
-            if (surfaces.TryGetAvoidance(heroPos, EnemySurfaceAvoidRadius, ElementOwner.Enemy, out Vector3 away))
+            // Cells within reach push the hero out, the nearer the stronger (21.18: puddles of any shape).
+            SurfaceSystem surfaces = elemental.Surfaces;
+            if (surfaces != null && surfaces.ActiveCount > 0 &&
+                surfaces.TryGetHazardAvoidance(heroPos, SurfaceAvoidRadius, includeOwn, p.SlowSurfaceAvoidShare, out Vector3 away))
+            {
                 repulsion += away * p.FrostZoneAvoidWeight;
+            }
+
+            // Steam under current shocks the hero; plain steam only wets him.
+            CloudSystem clouds = elemental.Clouds;
+            if (clouds == null || clouds.ActiveCount == 0) return;
+            for (int slot = 0; slot < clouds.Capacity; slot++)
+            {
+                if (!clouds.TryGetCloud(slot, out CloudType type, out ElementOwner owner, out Vector3 center, out float radius)) continue;
+                if (type != CloudType.ElectrifiedSteam || (owner == ElementOwner.Hero && !includeOwn)) continue;
+                Vector3 diff = heroPos - center;
+                diff.y = 0f;
+                float reach = radius + CloudAvoidMargin;
+                float d2 = diff.sqrMagnitude;
+                if (d2 >= reach * reach) continue;
+                Vector3 dir = d2 > 0.001f ? diff / Mathf.Sqrt(d2) : Vector3.forward;
+                repulsion += dir * p.FrostZoneAvoidWeight;
+            }
         }
 
         private Vector3 ComputePickupAttraction(Vector3 heroPos, in CombatSteeringParams p)

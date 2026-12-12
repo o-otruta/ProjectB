@@ -12,7 +12,14 @@ namespace ProjectB.Core.BalanceBot
         [Min(0f)] public float repulsionWeight = 4.2f;
         [Min(1f)] public float projectileDodgeRadius = 6.5f;
         [Min(0f)] public float projectileDodgeWeight = 5.0f;
+        [Tooltip("Weight that pushes the hero out of slowing zones, harmful puddles and live steam.")]
         [Min(0f)] public float frostZoneAvoidWeight = 4.5f;
+        [Tooltip("22.4h: share of that weight for puddles that only slow (ice, tar).")]
+        [Range(0f, 1f)] public float slowSurfaceAvoidShare = 0.5f;
+        [Tooltip("22.4h: step out of the hero's own harmful puddles while they hurt him (ReactionConfig.ownSurfacesHurtHero). Off: only enemy puddles, as before 22.4h.")]
+        public bool avoidOwnSurfaces = true;
+        [Tooltip("22.4h comparison runs: the hero's own puddles do not hurt him for the whole run (ElementalSystem.OwnSurfacesHurtHero off, as before 22.4e).")]
+        public bool ownSurfacesHarmless;
         [Min(0f)] public float bossTelegraphAvoidWeight = 8.0f;
 
         [Header("Kiting & Engagement")]

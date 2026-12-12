@@ -146,6 +146,14 @@ namespace ProjectB.Tests.PlayMode
             {
                 cfg.maxRunMinutes = Mathf.Max(0.5f, maxMin);
             }
+            // 22.4h: 0 — the bot ignores its own harmful puddles, as before (the comparison run).
+            string avoidOwnEnv = Environment.GetEnvironmentVariable("BALANCE_BOT_AVOID_OWN");
+            if (!string.IsNullOrEmpty(avoidOwnEnv))
+            {
+                cfg.avoidOwnSurfaces = avoidOwnEnv.Trim() != "0";
+            }
+            // 22.4h: 1 — own puddles do not hurt the hero (the run without the 22.4e rule).
+            cfg.ownSurfacesHarmless = Environment.GetEnvironmentVariable("BALANCE_BOT_OWN_HARMLESS")?.Trim() == "1";
 
             return cfg;
         }

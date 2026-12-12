@@ -394,6 +394,11 @@ namespace ProjectB.Core.BalanceBot
 
             // Ensure FTUE is disabled even if WaveManager checked before profile replacement
             waveManager?.SetFtueRun(false);
+            // 22.4h comparison runs: own puddles harmless for the whole run, as the DEV menu switch does by hand.
+            if (config.ownSurfacesHarmless && waveManager != null && waveManager.Elemental != null)
+            {
+                waveManager.Elemental.OwnSurfacesHurtHero = false;
+            }
 
             if (useFixedStep)
             {
