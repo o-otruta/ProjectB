@@ -11,6 +11,7 @@ using ProjectB.Abilities;
 using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
+using ProjectB.Data.Enemies;
 using ProjectB.Elements;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -119,6 +120,18 @@ namespace ProjectB.Tests.EditMode
                 yield return $"ach.{id}.title";
                 yield return $"ach.{id}.desc";
             }
+            foreach (string key in new[]
+                     {
+                         ReactionCodexText.PowerKey, ReactionCodexText.PowerAtStartKey, ReactionCodexText.BurningDescKey,
+                         ReactionCodexText.PoisonedDescKey, ReactionCodexText.OnYouTitleKey, ReactionCodexText.OnYouTimeKey,
+                         ReactionCodexText.OwnersKey, ReactionCodexText.ProtectionKey, ReactionCodexText.SlowKey,
+                         ReactionCodexText.WetKey, ReactionCodexText.PerSecondKey, ReactionCodexText.PerTickKey,
+                         ReactionCodexText.OnceKey
+                     })
+            {
+                yield return key;
+            }
+            foreach (string key in ReactionCodexText.OnYouNameKeys) yield return key;
         }
 
         // ------------------------------------------------------------ localisation
@@ -137,6 +150,11 @@ namespace ProjectB.Tests.EditMode
 
                 StringAssert.Contains("{0}", table[ReactionIds.DescKey(ReactionId.ThermalShock)], $"{code}: Thermal Shock %");
                 StringAssert.Contains("{0}", table[ReactionIds.DescKey(ReactionId.Shatter)], $"{code}: Shatter ×");
+                StringAssert.Contains("{0}", table[ReactionIds.DescKey(ReactionId.Explosion)], $"{code}: Explosion damage");
+                StringAssert.Contains("{0}", table[ReactionIds.DescKey(ReactionId.Electrify)], $"{code}: current a tick");
+                StringAssert.Contains("{1}", table[ReactionIds.DescKey(ReactionId.Electrify)], $"{code}: tick seconds");
+                StringAssert.Contains("{0}", table[ReactionIds.DescKey(ReactionId.Wildfire)], $"{code}: Wildfire a second");
+                StringAssert.Contains("{1}", table[ReactionIds.DescKey(ReactionId.Wildfire)], $"{code}: Wildfire ×");
                 StringAssert.Contains("{0}", table["ui.reaction.codex_counter"], code);
                 StringAssert.Contains("{1}", table["ui.reaction.codex_counter"], code);
                 StringAssert.Contains("{0}", table["ui.gameover.reactions"], code);
@@ -189,6 +207,171 @@ namespace ProjectB.Tests.EditMode
             {
                 Thread.CurrentThread.CurrentCulture = culture;
             }
+        }
+
+        // ------------------------------------------------------------ element numbers (22.4b)
+
+        private static ElementPower PowerAtLevel(int level)
+        {
+            var power = new ElementPower(ElementPowerConfig.Default, ReactionConfig.Default, null, null, null);
+            power.PinHeroLevel(level);
+            return power;
+        }
+
+        [Test]
+        public void Describe_NumbersComeFromTheElementTable_AtHeroLevelOneAndTen()
+        {
+            CultureInfo culture = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("ru-RU");
+                ReactionConfig rc = ReactionConfig.Default;
+                foreach (int level in new[] { 1, 10 })
+                {
+                    ElementPower power = PowerAtLevel(level);
+                    Assert.AreEqual(level, power.HeroLevel);
+
+                    string explosion = ReactionHints.Describe(ReactionId.Explosion, rc, power);
+                    StringAssert.Contains($" {power.ExplosionDamage(ElementOwner.Hero)} ", explosion, $"Lv {level}");
+
+                    string electrify = ReactionHints.Describe(ReactionId.Electrify, rc, power);
+                    StringAssert.Contains($" {power.CurrentPerTick(ElementOwner.Hero)} ", electrify, $"Lv {level}");
+                    StringAssert.Contains(ReactionHints.Number(rc.surfaceTickInterval, 2) + " s", electrify,
+                        "The current lands once a surface tick: the number the damage numbers show");
+
+                    string wildfire = ReactionHints.Describe(ReactionId.Wildfire, rc, power);
+                    float wildfirePerSecond = power.BurningPerSecond(ElementOwner.Hero) * rc.wildfireBurnMultiplier;
+                    StringAssert.Contains($" {ReactionHints.Number(wildfirePerSecond)} ", wildfire, $"Lv {level}");
+                    StringAssert.Contains("×" + ReactionHints.Number(rc.wildfireBurnMultiplier, 2), wildfire);
+
+                    string burning = ReactionCodexText.StatusDescription(Element.Fire, power);
+                    StringAssert.Contains($" {ReactionHints.Number(power.BurningPerSecond(ElementOwner.Hero))} ", burning);
+                    StringAssert.Contains($" {ReactionHints.Number(ElementConfig.Default.burningDuration)} s", burning);
+                    string poisoned = ReactionCodexText.StatusDescription(Element.Poison, power);
+                    StringAssert.Contains($" {ReactionHints.Number(power.PoisonedPerSecond(ElementOwner.Hero))} ", poisoned);
+                    StringAssert.Contains($" {ReactionHints.Number(ElementConfig.Default.poisonedDuration)} s", poisoned);
+
+                    foreach (string text in new[] { explosion, electrify, wildfire, burning, poisoned })
+                    {
+                        StringAssert.DoesNotContain("{", text);
+                        StringAssert.DoesNotContain(",", text.Replace(", ", " "), "Numbers use a dot in every culture");
+                    }
+                }
+
+                Assert.AreEqual(50, PowerAtLevel(1).ExplosionDamage(ElementOwner.Hero), "Level 1: the table itself");
+                StringAssert.Contains(" 50 ", ReactionHints.Describe(ReactionId.Explosion, rc, PowerAtLevel(1)));
+                StringAssert.Contains(" 5 ", ReactionHints.Describe(ReactionId.Electrify, rc, PowerAtLevel(1)),
+                    "10 a second, 5 a tick of 0.5 s");
+                StringAssert.Contains(" 6 ", ReactionHints.Describe(ReactionId.Wildfire, rc, PowerAtLevel(1)),
+                    "Fire 2 a second ×3");
+                Assert.AreEqual(ReactionHints.Describe(ReactionId.Explosion, rc, ElementPower.Default),
+                    ReactionHints.Describe(ReactionId.Explosion), "Without a table: level 1");
+                Assert.AreNotEqual(ReactionHints.Describe(ReactionId.Explosion, rc, PowerAtLevel(1)),
+                    ReactionHints.Describe(ReactionId.Explosion, rc, PowerAtLevel(10)), "Level 10 hits harder");
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = culture;
+            }
+        }
+
+        [Test]
+        public void Codex_PowerLine_ShowsTheLevelInARun_AndTheLevelOneNoteInTheMenu()
+        {
+            ReactionCodexUI codex = ReactionCodexUI.Create(Area(1920f, 1080f));
+            ElementPower power = PowerAtLevel(10);
+            string growth = Mathf.RoundToInt(power.GrowthPerHeroLevel * 100f).ToString(CultureInfo.InvariantCulture);
+
+            codex.Show(null, ReactionCodexFigures.InRun(power, null, null));
+            Assert.AreEqual(Loc.Format(ReactionCodexText.PowerKey, 10, ReactionHints.Number(power.Factor(ElementOwner.Hero), 2),
+                growth), codex.PowerText);
+            StringAssert.Contains("Hero level 10", codex.PowerText);
+            StringAssert.Contains("×1.45", codex.PowerText, "+5% a level: ×1.45 at level 10");
+            StringAssert.Contains("+5%", codex.PowerText);
+            for (int i = 0; i < codex.RowCount; i++)
+            {
+                Assert.IsTrue(codex.TryGetRow(i, out ReactionId reaction, out _, out string description, out _));
+                Assert.AreEqual(ReactionHints.Describe(reaction, ReactionConfig.Default, power), description,
+                    "In a run the reactions show the run's numbers");
+            }
+            Assert.AreEqual(2, codex.StatusRowCount);
+            Assert.IsTrue(codex.TryGetStatusRow(0, out string burningName, out string burning));
+            Assert.AreEqual(ReactionCodexText.StatusName(Element.Fire), burningName);
+            Assert.AreEqual(ReactionCodexText.StatusDescription(Element.Fire, power), burning);
+            codex.Hide();
+
+            codex.Show(null);
+            Assert.AreEqual(Loc.Format(ReactionCodexText.PowerAtStartKey, growth), codex.PowerText);
+            StringAssert.StartsWith("Numbers at hero level 1", codex.PowerText);
+            Assert.IsTrue(codex.TryGetStatusRow(1, out _, out string poisoned));
+            Assert.AreEqual(ReactionCodexText.StatusDescription(Element.Poison, ElementPower.Default), poisoned,
+                "The menu shows level 1");
+            Assert.IsTrue(codex.TryGetRow(0, out ReactionId first, out _, out string firstDescription, out _));
+            Assert.AreEqual(ReactionHints.Describe(first), firstDescription);
+        }
+
+        [Test]
+        public void Codex_OnYou_HealthPointsOfTheRunTime_AtTheStartAndAtFifteenMinutes_WithAndWithoutProtection()
+        {
+            RunScheduleConfig schedule = RunScheduleProvider.LoadDefault();
+            Assert.IsNotNull(schedule);
+            HeroStatusConfig hero = HeroStatusConfig.Default;
+            ReactionCodexUI codex = ReactionCodexUI.Create(Area(1920f, 1080f));
+
+            ReactionCodexFigures start = ReactionCodexFigures.AtRunStart();
+            Assert.IsFalse(start.Live);
+            Assert.AreEqual(hero.burningPerSecond * schedule.EvaluateDamage(0f), start.HeroBurningPerSecond, 1e-4f);
+            Assert.AreEqual(3f, start.HeroBurningPerSecond, 1e-4f, "Burning 3 a second at 0:00");
+            Assert.AreEqual(2f, start.HeroPoisonedPerSecond, 1e-4f, "Poisoned 2 a second");
+            Assert.AreEqual(3, start.HeroCurrentPerTick, "Current 3 a tick");
+            Assert.AreEqual(15, start.HeroExplosionDamage, "Explosion 15");
+            Assert.AreEqual(0f, start.HeroProtection, 1e-4f, "The menu: no protection");
+
+            float boss = schedule.bossTimeSeconds;
+            float factor = schedule.EvaluateDamage(boss);
+            Assert.AreEqual(2.2f, factor, 0.01f, "×2.2 at the boss");
+            codex.Show(null, start);
+            Assert.AreEqual("On you", codex.OnYouTitleText);
+            Assert.AreEqual(Loc.Format(ReactionCodexText.OnYouTimeKey, "0:00", ReactionHints.Number(factor, 1), "15:00"),
+                codex.OnYouTimeText);
+            StringAssert.Contains("×2.2", codex.OnYouTimeText);
+            Assert.AreEqual(ReactionConfig.Default.ownSurfacesHurtHero,
+                codex.OwnersText == Loc.Get(ReactionCodexText.OwnersKey), "Own puddles hurt the hero: the line says so");
+            Assert.AreEqual(string.Empty, codex.ProtectionText, "No protection: no line");
+            Assert.AreEqual(4, codex.OnYouLineCount);
+            Assert.AreEqual("Burning: 3 damage per second", codex.GetOnYouLine(0));
+            Assert.AreEqual("Poison: 2 damage per second", codex.GetOnYouLine(1));
+            Assert.AreEqual($"Electric current: 3 damage every {ReactionHints.Number(ReactionConfig.Default.surfaceTickInterval, 2)} s",
+                codex.GetOnYouLine(2));
+            Assert.AreEqual("Explosion: 15 damage", codex.GetOnYouLine(3));
+            StringAssert.Contains(Mathf.RoundToInt(ElementConfig.Default.chilledSlow * 100f) + "%", codex.SlowText);
+            StringAssert.Contains(Mathf.RoundToInt(ElementConfig.Default.tarredSlow * 100f) + "%", codex.SlowText);
+            StringAssert.Contains(Mathf.RoundToInt((1f - hero.frozenSpeed) * 100f) + "%", codex.WetText);
+            StringAssert.Contains(ReactionHints.Number(hero.frozenDuration, 2) + " s", codex.WetText);
+            codex.Hide();
+
+            ReactionCodexFigures late = ReactionCodexFigures.At(ElementPower.Default, boss, schedule, hero, 1f, true, live: true);
+            Assert.AreEqual(hero.burningPerSecond * factor, late.HeroBurningPerSecond, 1e-3f, "6.6 a second at 15:00");
+            Assert.AreEqual(Mathf.RoundToInt(hero.explosionDamage * factor), late.HeroExplosionDamage, "33 at 15:00");
+            codex.Show(null, late);
+            StringAssert.StartsWith("Numbers at 15:00 of the run", codex.OnYouTimeText);
+            Assert.AreEqual($"Burning: {ReactionHints.Number(late.HeroBurningPerSecond)} damage per second", codex.GetOnYouLine(0));
+            Assert.AreEqual($"Explosion: {late.HeroExplosionDamage} damage", codex.GetOnYouLine(3));
+            Assert.AreEqual(string.Empty, codex.ProtectionText);
+            codex.Hide();
+
+            ReactionCodexFigures shielded = ReactionCodexFigures.At(ElementPower.Default, boss, schedule, hero, 0.5f, false,
+                live: true);
+            Assert.AreEqual(0.5f, shielded.HeroProtection, 1e-4f);
+            Assert.AreEqual(late.HeroBurningPerSecond * 0.5f, shielded.HeroBurningPerSecond, 1e-3f,
+                "Elemental protection cuts what the codex shows, as it cuts the damage");
+            Assert.AreEqual(Mathf.RoundToInt(hero.explosionDamage * factor * 0.5f), shielded.HeroExplosionDamage);
+            codex.Show(null, shielded);
+            Assert.AreEqual(Loc.Format(ReactionCodexText.ProtectionKey, 50), codex.ProtectionText);
+            StringAssert.Contains("-50%", codex.ProtectionText);
+            Assert.AreEqual(string.Empty, codex.OwnersText, "Own puddles switched off: no line");
+            StringAssert.Contains(ReactionHints.Number(hero.frozenDuration * 0.5f, 2) + " s", codex.WetText,
+                "Protection shortens Freeze as it does on the hero");
         }
 
         // ------------------------------------------------------------ card line
@@ -481,7 +664,7 @@ namespace ProjectB.Tests.EditMode
         // ------------------------------------------------------------ codex
 
         [Test]
-        public void Codex_ListsElevenReactions_SeenOnesBright_ColumnsByOrientation_FitsOneScreen()
+        public void Codex_ListsElevenReactions_SeenOnesBright_ColumnsByOrientation_ScrollsWithoutOverlaps()
         {
             RectTransform area = Area(1920f, 1080f);
             ReactionCodexUI codex = ReactionCodexUI.Create(area);
@@ -515,28 +698,84 @@ namespace ProjectB.Tests.EditMode
             codex.Hide();
             Assert.IsFalse(codex.IsOpen);
 
-            // Every row on one screen in each language: a hidden sixth row in landscape looked like a missing reaction.
-            // 1040 tall leaves a margin under the real areas (the pause menu gives the codex about 1062).
-            void AssertFitsWithoutScrolling(string orientation)
+            // 22.4b: the statuses over the reactions and "On you" under them no longer fit one 16:9 screen, so the list
+            // scrolls. In each language and orientation, in the menu and in a run with protection, every block lies
+            // inside the list, no two blocks overlap, the statuses and the first reaction are on the first screen and no
+            // text is smaller than the floor. 1040 tall leaves a margin under the real areas (the pause gives about 1062).
+            ReactionCodexFigures inRun = ReactionCodexFigures.At(PowerAtLevel(10), 450f, RunScheduleProvider.LoadDefault(),
+                HeroStatusConfig.Default, 0.7f, true, live: true);
+            void AssertLayout(string orientation)
             {
                 foreach (SystemLanguage language in LocalizationService.SupportedLanguages)
+                foreach (bool live in new[] { false, true })
                 {
                     LocalizationService.Current.SetLanguage(language, persist: false);
-                    codex.Show(null);
-                    Assert.IsFalse(codex.IsScrollable, $"{orientation}, {language}: all 11 rows without scrolling");
+                    if (live) codex.Show(null, inRun);
+                    else codex.Show(null);
+                    string where = $"{orientation}, {language}, {(live ? "run" : "menu")}";
+                    Assert.AreEqual(live, codex.ProtectionText.Length > 0, $"{where}: protection line only in the run");
+                    RectTransform content = codex.Content;
+                    float contentWidth = codex.Viewport.rect.width;
+                    float contentHeight = content.rect.height;
+                    Assert.AreEqual(contentHeight > codex.Viewport.rect.height + 0.5f, codex.IsScrollable,
+                        $"{where}: scrolls only when the list is taller than the card");
+
+                    var blocks = new List<(string name, Rect rect)>();
+                    for (int i = 0; i < content.childCount; i++)
+                    {
+                        var child = (RectTransform)content.GetChild(i);
+                        if (!child.gameObject.activeSelf) continue;
+                        Vector2 size = child.sizeDelta;
+                        Vector2 topLeft = child.anchoredPosition + new Vector2(-child.pivot.x * size.x, (1f - child.pivot.y) * size.y);
+                        var rect = new Rect(topLeft.x, -topLeft.y, size.x, size.y); // y grows down from the top of the list
+                        Assert.Greater(size.y, 0f, $"{where}: {child.name} has a height");
+                        Assert.GreaterOrEqual(rect.xMin, -0.5f, $"{where}: {child.name} starts inside the list");
+                        Assert.LessOrEqual(rect.xMax, contentWidth + 0.5f, $"{where}: {child.name} ends inside the list");
+                        Assert.GreaterOrEqual(rect.yMin, -0.5f, $"{where}: {child.name} below the top");
+                        Assert.LessOrEqual(rect.yMax, contentHeight + 0.5f, $"{where}: {child.name} above the bottom");
+                        blocks.Add((child.name, rect));
+                    }
+                    for (int a = 0; a < blocks.Count; a++)
+                    for (int b = a + 1; b < blocks.Count; b++)
+                    {
+                        Rect ra = blocks[a].rect, rb = blocks[b].rect;
+                        bool overlap = ra.xMin < rb.xMax - 0.5f && rb.xMin < ra.xMax - 0.5f
+                                       && ra.yMin < rb.yMax - 0.5f && rb.yMin < ra.yMax - 0.5f;
+                        Assert.IsFalse(overlap, $"{where}: {blocks[a].name} and {blocks[b].name} overlap");
+                    }
+
+                    float firstScreen = codex.Viewport.rect.height;
+                    RectTransform firstReaction = codex.GetRowRect(0);
+                    Assert.LessOrEqual(-firstReaction.anchoredPosition.y + firstReaction.rect.height, firstScreen + 0.5f,
+                        $"{where}: the statuses and the first reaction are on the first screen");
+
+                    foreach (TMP_Text text in codex.GetComponentsInChildren<TMP_Text>(true))
+                    {
+                        Assert.GreaterOrEqual(text.fontSize, UiTheme.Current.minTextSize - 0.01f,
+                            $"{where}: {text.name} is not smaller than the floor");
+                    }
                     codex.Hide();
                 }
                 LocalizationService.Current.SetLanguage(SystemLanguage.English, persist: false);
             }
             ((RectTransform)area.parent).sizeDelta = new Vector2(1920f, 1040f);
-            AssertFitsWithoutScrolling("Landscape");
+            AssertLayout("Landscape");
             ((RectTransform)area.parent).sizeDelta = new Vector2(1080f, 1920f);
-            AssertFitsWithoutScrolling("Portrait");
+            AssertLayout("Portrait");
 
             codex.Show(null);
             Assert.AreEqual(1, codex.Columns, "Portrait: one column");
             Assert.AreEqual(0, codex.DiscoveredCount);
             Assert.LessOrEqual(codex.Card.rect.width, 1080f);
+
+            // Up / down on the focused close button scroll the list (keyboard and gamepad have no wheel).
+            Assert.IsTrue(codex.IsScrollable, "Portrait: the whole codex is taller than the screen");
+            ScrollRect scroll = codex.Card.GetComponent<ScrollRect>();
+            scroll.verticalNormalizedPosition = 1f;
+            codex.ScrollBy(-0.6f);
+            Assert.Less(scroll.verticalNormalizedPosition, 1f, "Down scrolls towards the end");
+            codex.ScrollBy(10f);
+            Assert.AreEqual(1f, scroll.verticalNormalizedPosition, 1e-4f, "Up stops at the top");
         }
 
         [Test]

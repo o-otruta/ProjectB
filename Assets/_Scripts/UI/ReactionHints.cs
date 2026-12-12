@@ -211,21 +211,41 @@ namespace ProjectB.UI
         public static string Name(ReactionId reaction) =>
             Loc.Get(ReactionIds.NameKey(reaction), ReactionIds.Id(reaction));
 
-        /// <summary>One line of what a reaction does; the numbers come from <see cref="ReactionConfig"/>.</summary>
-        public static string Describe(ReactionId reaction, ReactionConfig reactions = null)
+        /// <summary>
+        /// One line of what a reaction does. Numbers of the mechanics come from <see cref="ReactionConfig"/>; the damage
+        /// of the Explosion, the current of Electrify and the burning of Wildfire come from the element table (plan
+        /// 22.4b): pass the run's <see cref="ElementPower"/> for its hero level and bonuses, or none for hero level 1
+        /// (the menu). The current is per surface tick — the number the damage numbers show.
+        /// </summary>
+        public static string Describe(ReactionId reaction, ReactionConfig reactions = null, ElementPower power = null)
         {
             reactions = reactions != null ? reactions : ReactionConfig.Default;
+            power ??= ElementPower.Default;
             string key = ReactionIds.DescKey(reaction);
             switch (reaction)
             {
                 case ReactionId.ThermalShock:
                     return Loc.Format(key, Mathf.RoundToInt(reactions.thermalShockBonus * 100f));
                 case ReactionId.Shatter:
-                    return Loc.Format(key, reactions.shatterMultiplier.ToString("0.##", CultureInfo.InvariantCulture));
+                    return Loc.Format(key, Number(reactions.shatterMultiplier, 2));
+                case ReactionId.Explosion:
+                    return Loc.Format(key, power.ExplosionDamage(ElementOwner.Hero));
+                case ReactionId.Electrify:
+                    return Loc.Format(key, power.CurrentPerTick(ElementOwner.Hero),
+                        Number(reactions.surfaceTickInterval, 2));
+                case ReactionId.Wildfire:
+                    float multiplier = Mathf.Max(1f, reactions.wildfireBurnMultiplier);
+                    return Loc.Format(key, Number(power.BurningPerSecond(ElementOwner.Hero) * multiplier),
+                        Number(multiplier, 2));
                 default:
                     return Loc.Get(key, ReactionIds.Id(reaction));
             }
         }
+
+        /// <summary>A number for a line of text: invariant culture (a dot in every language), at most
+        /// <paramref name="decimals"/> decimals, no trailing zeros.</summary>
+        public static string Number(float value, int decimals = 1) =>
+            value.ToString(decimals >= 2 ? "0.##" : decimals == 1 ? "0.#" : "0", CultureInfo.InvariantCulture);
 
         /// <summary>Inline TMP sprite of an element glyph in its colour (faded by <paramref name="alpha"/>).</summary>
         public static void AppendIcon(StringBuilder sb, ElementGlyph glyph, ElementConfig elements = null,

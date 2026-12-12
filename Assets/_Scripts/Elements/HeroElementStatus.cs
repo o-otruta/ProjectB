@@ -345,9 +345,18 @@ namespace ProjectB.Elements
             if (movement != null) movement.SetStatusSpeedFactor(factor);
         }
 
-        private float Amount(float healthAtStart) =>
-            Mathf.Max(0f, healthAtStart) * Mathf.Max(0f, EnemyFactor) * TakenMultiplier;
+        private float Amount(float healthAtStart) => HealthDamage(healthAtStart, EnemyFactor, TakenMultiplier);
 
-        private static int Round(float raw) => raw > 0f ? Mathf.Max(1, Mathf.RoundToInt(raw)) : 0;
+        private static int Round(float raw) => RoundDamage(raw);
+
+        /// <summary>
+        /// Element damage on the hero in health points: the number at 0:00 × the enemy damage of the run time × the share
+        /// the hero takes (elemental protection). The reaction codex shows the same numbers (22.4b).
+        /// </summary>
+        public static float HealthDamage(float healthAtStart, float enemyFactor, float takenMultiplier) =>
+            Mathf.Max(0f, healthAtStart) * Mathf.Max(0f, enemyFactor) * Mathf.Max(0f, takenMultiplier);
+
+        /// <summary>Whole damage of one tick or one blast: at least 1 when it has power.</summary>
+        public static int RoundDamage(float raw) => raw > 0f ? Mathf.Max(1, Mathf.RoundToInt(raw)) : 0;
     }
 }

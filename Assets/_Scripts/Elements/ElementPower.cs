@@ -89,6 +89,9 @@ namespace ProjectB.Elements
         public float LevelFactor(int level) =>
             1f + Mathf.Max(0f, Config.growthPerHeroLevel) * (Mathf.Max(1, level) - 1);
 
+        /// <summary>Share the hero side grows by per hero level after the first (the reaction codex shows it).</summary>
+        public float GrowthPerHeroLevel => Mathf.Max(0f, Config.growthPerHeroLevel);
+
         /// <summary>What the table is multiplied by for this side now.</summary>
         public float Factor(ElementOwner owner)
         {

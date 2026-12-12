@@ -60,6 +60,9 @@ namespace ProjectB.UI
         private RunStatistics runStatistics;
         private WaveManager waveManager;
         private MapBossDirector bossDirector;
+        private ProjectB.Elements.ElementPower elementPower;
+        private ProjectB.Elements.HeroElementStatus heroElementStatus;
+        private EnemyScaling enemyScaling;
         private HeroAbilities heroAbilities;
         private GameInputService gameInput;
         private InputModeService inputModeService;
@@ -92,7 +95,10 @@ namespace ProjectB.UI
             GameInputService gameInput = null,
             InputModeService inputModeService = null,
             SaveManager saveManager = null,
-            MapBossDirector bossDirector = null)
+            MapBossDirector bossDirector = null,
+            ProjectB.Elements.ElementPower elementPower = null,
+            ProjectB.Elements.HeroElementStatus heroElementStatus = null,
+            EnemyScaling enemyScaling = null)
         {
             if (this.gameManager != null)
             {
@@ -119,6 +125,9 @@ namespace ProjectB.UI
             this.inputModeService = inputModeService;
             this.saveManager = saveManager;
             this.bossDirector = bossDirector;
+            this.elementPower = elementPower;
+            this.heroElementStatus = heroElementStatus;
+            this.enemyScaling = enemyScaling;
 
             if (this.gameManager != null)
             {
@@ -376,12 +385,15 @@ namespace ProjectB.UI
                 OnReactionsClicked);
         }
 
+        /// <summary>The codex in a run: element numbers of the hero's level and bonuses, "on you" at this minute (22.4b).</summary>
         public void OnReactionsClicked()
         {
             if (!IsPanelOpen) return;
             if (reactionCodex == null) reactionCodex = ReactionCodexUI.Create(pausePanel.transform);
             cachedIsDiscovered ??= IsReactionDiscovered;
-            reactionCodex.Show(cachedIsDiscovered, reactionsButton != null ? reactionsButton.Button : resumeButton);
+            reactionCodex.Show(cachedIsDiscovered,
+                ReactionCodexFigures.InRun(elementPower, heroElementStatus, enemyScaling),
+                reactionsButton != null ? reactionsButton.Button : resumeButton);
         }
 
         private bool IsReactionDiscovered(ProjectB.Elements.ReactionId reaction) =>

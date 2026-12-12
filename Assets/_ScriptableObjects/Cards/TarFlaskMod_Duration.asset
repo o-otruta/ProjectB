@@ -10,18 +10,18 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
-  m_Name: TarFlaskMod_Damage
+  m_Name: TarFlaskMod_Duration
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Tar Flask: +3 Damage'
-  description: Increases Tar Flask splash damage by 3.
-  nameKey: card.mod.tar_flask_mod_damage.name
-  descriptionKey: card.mod.tar_flask_mod_damage.desc
-  icon: {fileID: 21300000, guid: 50b8804acb1a14e4cb71bd4376ff7319, type: 3}
+  cardName: 'Tar Flask: Puddle +1s'
+  description: Each tar puddle lasts 1s longer.
+  nameKey: card.mod.tar_flask_mod_duration.name
+  descriptionKey: card.mod.tar_flask_mod_duration.desc
+  icon: {fileID: 21300000, guid: df35ab2369d2d3c4bb5cb27ca39c1d18, type: 3}
   rarity: 0
   isConsumable: 0
   targetAbilityId: TarFlask
-  modifierType: 1
-  value: 3
+  modifierType: 6
+  value: 1
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0

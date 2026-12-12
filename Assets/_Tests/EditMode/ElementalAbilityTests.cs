@@ -411,6 +411,54 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(SurfaceType.Fire, type, "The tar burns");
         }
 
+        [TestCase("PoisonFlaskData.asset", "PoisonAlchemist", SurfaceType.Poison)]
+        [TestCase("TarFlaskData.asset", "TarFlask", SurfaceType.Tar)]
+        public void FlaskDurationCard_KeepsItsPuddleOneSecondLonger(string asset, string id, SurfaceType surface)
+        {
+            // 22.4b: the power of a puddle comes from the element table, so the flask's card grows the puddle's life
+            // instead of a damage the puddle no longer reads.
+            ProjectB.LevelUp.AbilityModifierCardData card = null;
+            var catalog = Resources.Load<ProjectB.LevelUp.CardCatalog>(ProjectB.LevelUp.CardCatalog.DEFAULT_RESOURCE_PATH);
+            Assert.IsNotNull(catalog);
+            foreach (ProjectB.LevelUp.CardData c in catalog.cards)
+            {
+                if (c is ProjectB.LevelUp.AbilityModifierCardData mod && mod.targetAbilityId == id)
+                {
+                    Assert.AreNotEqual(ModifierType.Damage, mod.modifierType, $"{mod.name}: no damage card for the flask");
+                    if (mod.modifierType == ModifierType.Duration) card = mod;
+                }
+            }
+            Assert.IsNotNull(card, $"{id}: a puddle duration card");
+            Assert.AreEqual(1f, card.value, 1e-4f, "+1 s");
+            Assert.AreEqual(0, card.maxPicks, "The flask's unlimited card");
+
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + asset)));
+            var flask = hero.GetActiveAbilityById(id) as PoisonFlaskAbility;
+            Assert.IsNotNull(flask);
+
+            float before = PuddleLife(system, flask, X(0f), surface);
+            flask.ApplyModifier(card.modifierType, card.value);
+            float after = PuddleLife(system, flask, X(40f), surface);
+            Assert.AreEqual(before + card.value, after, 0.11f, "The centre of the puddle lasts one second longer");
+        }
+
+        /// <summary>Seconds the centre of a flask's puddle at <paramref name="point"/> lasts.</summary>
+        private static float PuddleLife(ElementalSystem system, PoisonFlaskAbility flask, Vector3 point, SurfaceType surface)
+        {
+            Assert.AreNotEqual(0, flask.SpawnPuddleAt(point));
+            Assert.IsTrue(system.Surfaces.HasSurfaceAt(point, surface), "The puddle lies under the landing point");
+            const float step = 0.05f;
+            float life = 0f;
+            while (system.Surfaces.HasSurfaceAt(point, surface) && life < 60f)
+            {
+                system.TickEnvironment(step);
+                life += step;
+            }
+            return life;
+        }
+
         // ---------------------------------------------------------------- reactions shown by abilities
 
         [Test]

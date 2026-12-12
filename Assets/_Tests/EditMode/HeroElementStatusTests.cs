@@ -357,6 +357,39 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void CodexFigures_InARun_AreWhatTheHeroTakes_AtTheStart_At15Minutes_AndWithProtection()
+        {
+            // 22.4b: the reaction codex in the pause reads the hero's own numbers, so it shows the damage he takes.
+            Rig start = NewRig(0f);
+            ProjectB.UI.ReactionCodexFigures atStart = ProjectB.UI.ReactionCodexFigures.InRun(start.System.Power,
+                start.Status, start.Scaling);
+            Assert.IsTrue(atStart.Live);
+            Assert.AreEqual(0f, atStart.RunSeconds, 1e-4f);
+            Assert.AreEqual(3f, atStart.HeroBurningPerSecond, 1e-4f, "Burning 3 a second at 0:00");
+            Assert.AreEqual(2f, atStart.HeroPoisonedPerSecond, 1e-4f);
+            Assert.AreEqual(3, atStart.HeroCurrentPerTick);
+            Assert.AreEqual(15, atStart.HeroExplosionDamage);
+            Assert.AreEqual(0f, atStart.HeroProtection, 1e-4f);
+            Assert.IsTrue(atStart.OwnPuddlesHurtHero, "Own puddles hurt the hero by default (22.4e)");
+            Assert.AreEqual(900f, atStart.BossSeconds, 1e-3f, "The boss of the forest at 15:00");
+            Assert.AreEqual(2.2f, atStart.EnemyFactorAtBoss, 0.01f);
+
+            Rig late = NewRig(900f);
+            late.Stats.SetElementalProtection(0.3f);
+            late.System.OwnSurfacesHurtHero = false;
+            ProjectB.UI.ReactionCodexFigures shielded = ProjectB.UI.ReactionCodexFigures.InRun(late.System.Power,
+                late.Status, late.Scaling);
+            Assert.AreEqual(900f, shielded.RunSeconds, 1e-3f);
+            Assert.AreEqual(late.Status.BurningPerSecond, shielded.HeroBurningPerSecond, 1e-4f);
+            Assert.AreEqual(late.Status.PoisonedPerSecond, shielded.HeroPoisonedPerSecond, 1e-4f);
+            Assert.AreEqual(late.Status.CurrentPerTick, shielded.HeroCurrentPerTick);
+            Assert.AreEqual(late.Status.ExplosionDamage, shielded.HeroExplosionDamage);
+            Assert.AreEqual(3f * 2.2f * 0.7f, shielded.HeroBurningPerSecond, 0.02f, "×2.2 at 15:00, −30 % protection");
+            Assert.AreEqual(0.3f, shielded.HeroProtection, 1e-4f);
+            Assert.IsFalse(shielded.OwnPuddlesHurtHero, "The run's switch reaches the codex");
+        }
+
+        [Test]
         public void StatusDamage_NeitherStartsNorRespectsIFrames()
         {
             Rig r = NewRig();

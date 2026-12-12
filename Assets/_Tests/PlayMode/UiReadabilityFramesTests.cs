@@ -47,10 +47,13 @@ namespace ProjectB.Tests.PlayMode
         /// <summary>
         /// Optional screen set: "runtime" (22.1f) takes only the screens that show the run's time — the hub, the HUD at
         /// the start, mid-run and in the boss fight, the pause (mid-run and in the fight), Game Over (both tile variants)
-        /// and the victory; empty = every screen.
+        /// and the victory; "codex" (22.4b) takes only the reaction codex — the abilities screen and the codex in the menu,
+        /// the codex in the pause at hero level 1 and at level 10 (pinned) at 7:30 with 30 % elemental protection, each
+        /// at the top of the list and scrolled to its end; empty = every screen.
         /// </summary>
         public const string ScreensPref = "ProjectB.UiReadabilityScreens";
         private static bool runTimeOnly;
+        private static bool codexOnly;
         private const float MinReadablePx = 10f;
         private const string Abilities = "Assets/_ScriptableObjects/Abilities/";
         private const string Cards = "Assets/_ScriptableObjects/Cards/";
@@ -74,7 +77,9 @@ namespace ProjectB.Tests.PlayMode
             string label = EditorPrefs.GetString(LabelPref, "current");
             string outputRoot = EditorPrefs.GetString(OutputPref, "");
             outputDirectory = Path.Combine(outputRoot.Length > 0 ? outputRoot : Path.Combine("Screenshots", "Sprint21", "21_12"), label);
-            runTimeOnly = EditorPrefs.GetString(ScreensPref, "") == "runtime";
+            string screens = EditorPrefs.GetString(ScreensPref, "");
+            runTimeOnly = screens == "runtime";
+            codexOnly = screens == "codex";
             logDirectory = Path.Combine("Logs", "UiReadability", label);
             Directory.CreateDirectory(outputDirectory);
             Directory.CreateDirectory(logDirectory);
@@ -106,10 +111,17 @@ namespace ProjectB.Tests.PlayMode
                     string suffix = $"{size.x}x{size.y}";
                     smallTexts = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
-                    if (!runTimeOnly) yield return CaptureMenuFtue(save, suffix);
-                    yield return CaptureMenu(save, suffix);
-                    yield return CaptureRun(save, suffix);
-                    yield return CaptureVictory(save, suffix);
+                    if (codexOnly)
+                    {
+                        yield return CaptureCodex(save, suffix);
+                    }
+                    else
+                    {
+                        if (!runTimeOnly) yield return CaptureMenuFtue(save, suffix);
+                        yield return CaptureMenu(save, suffix);
+                        yield return CaptureRun(save, suffix);
+                        yield return CaptureVictory(save, suffix);
+                    }
 
                     summary.AppendLine($"## {suffix}: {smallTexts.Count} texts below {MinReadablePx:0} px");
                     foreach (string line in smallTexts.Values) summary.AppendLine("  " + line);
@@ -395,6 +407,77 @@ namespace ProjectB.Tests.PlayMode
                 yield return Capture($"run_gameover_tile_{suffix}.png");
                 inTile.SetValue(gameOver, false);
             }
+        }
+
+        // ------------------------------------------------------------------ reaction codex (22.4b)
+
+        /// <summary>
+        /// 22.4b: the reaction codex in the menu (numbers of hero level 1 at 0:00) and in the pause at hero level 1 and at
+        /// level 10 (pinned) at 7:30 with 30 % elemental protection, each at the top of the list and scrolled to its end.
+        /// </summary>
+        private static IEnumerator CaptureCodex(SaveManager save, string suffix)
+        {
+            PrepareSave(save, BalanceBotMetaTier.Fresh, menuFtuePending: false);
+            MainMenuUI menu = null;
+            yield return LoadMenu(m => menu = m);
+            var abilities = Object.FindAnyObjectByType<AbilitiesScreenUI>(FindObjectsInactive.Include);
+            menu.OnAbilitiesClicked();
+            yield return WaitRealtime(1.0f);
+            yield return Capture($"menu_abilities_{suffix}.png");
+            abilities.OpenReactionCodex();
+            yield return WaitRealtime(0.5f);
+            yield return CaptureCodexPages(abilities.ReactionCodex, $"menu_codex_{suffix}");
+            abilities.TryCloseReactionCodex();
+            yield return null;
+
+            UnityEngine.Random.InitState(Seed);
+            ArenaGenerator.SetNextRunSeedOverride(Seed);
+            if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+            yield return SceneManager.LoadSceneAsync("Gameplay");
+            var game = Object.FindAnyObjectByType<GameManager>();
+            for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+            Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+            Object.FindAnyObjectByType<HeroHealth>().SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            var pause = Object.FindAnyObjectByType<PauseMenuUI>(FindObjectsInactive.Include);
+            yield return WaitRealtime(2f);
+
+            yield return CaptureRunCodex(pause, $"run_codex_lv1_{suffix}");
+
+            var power = scope.Container.Resolve<ElementPower>();
+            var stats = scope.Container.Resolve<HeroRuntimeStats>();
+            power.PinHeroLevel(10);
+            stats.SetElementalProtection(0.3f);
+            scope.Container.Resolve<RunClock>().JumpTo(450f);
+            yield return WaitRealtime(1f);
+            yield return CaptureRunCodex(pause, $"run_codex_lv10_{suffix}");
+            power.PinHeroLevel(0);
+            stats.SetElementalProtection(0f);
+        }
+
+        private static IEnumerator CaptureRunCodex(PauseMenuUI pause, string name)
+        {
+            pause.OnPauseClicked();
+            yield return WaitRealtime(0.6f);
+            Assert.That(pause.IsPanelOpen, Is.True);
+            pause.OnReactionsClicked();
+            yield return WaitRealtime(0.4f);
+            yield return CaptureCodexPages(pause.ReactionCodex, name);
+            pause.HandlePauseOrBackInput();
+            yield return WaitRealtime(0.2f);
+            pause.OnResumeClicked();
+            yield return WaitRealtime(0.4f);
+        }
+
+        private static IEnumerator CaptureCodexPages(ReactionCodexUI codex, string name)
+        {
+            Assert.That(codex != null && codex.IsOpen, Is.True, name);
+            yield return Capture(name + "_top.png");
+            if (!codex.IsScrollable) yield break;
+            codex.Card.GetComponent<UnityEngine.UI.ScrollRect>().verticalNormalizedPosition = 0f;
+            yield return WaitRealtime(0.3f);
+            yield return Capture(name + "_end.png");
         }
 
         /// <summary>
