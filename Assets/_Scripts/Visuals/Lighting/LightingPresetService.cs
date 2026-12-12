@@ -1,4 +1,5 @@
 using System;
+using ProjectB.Core;
 using ProjectB.Enemies;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -23,6 +24,8 @@ namespace ProjectB.Visuals
 
         private readonly LightingConfig config;
         private readonly WaveEventManager waveEvents;
+        private readonly RunScheduleProvider schedule;
+        private readonly RunLaunchContext launch;
         private Light sun;
         private Volume grading;
 
@@ -31,14 +34,24 @@ namespace ProjectB.Visuals
         public int Count => config != null ? config.Count : 0;
         public event Action<LightingPreset> Changed;
 
-        public LightingPresetService(LightingConfig config = null, WaveEventManager waveEvents = null)
+        public LightingPresetService(LightingConfig config = null, WaveEventManager waveEvents = null,
+            RunScheduleProvider schedule = null, RunLaunchContext launch = null)
         {
             this.config = config;
             this.waveEvents = waveEvents;
+            this.schedule = schedule;
+            this.launch = launch;
         }
 
         public void Start()
         {
+            LightingPreset mapPreset = launch?.IsAttract != true ? schedule?.Map?.lighting : null;
+            if (mapPreset != null)
+            {
+                CurrentIndex = config?.presets != null ? Array.IndexOf(config.presets, mapPreset) : -1;
+                ApplyPreset(mapPreset);
+                return;
+            }
             if (config == null || config.Count == 0) return;
             Apply(sessionPreset ?? config.defaultPreset);
         }
@@ -49,9 +62,13 @@ namespace ProjectB.Visuals
             LightingPreset preset = config != null ? config.Get(index) : null;
             if (preset == null) return;
             CurrentIndex = Mathf.Clamp(index, 0, config.Count - 1);
-            Current = preset;
             if (remember) sessionPreset = CurrentIndex;
+            ApplyPreset(preset);
+        }
 
+        private void ApplyPreset(LightingPreset preset)
+        {
+            Current = preset;
             Light key = ResolveSun();
             if (key != null)
             {

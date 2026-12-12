@@ -868,5 +868,15 @@
   "ui.reaction.on_you.slow": "Frost slows you by {0}%, tar by {1}%.",
   "ui.reaction.on_you.time": "Numbers at {0} of the run; they grow with time, up to ×{1} by {2}.",
   "ui.reaction.on_you.title": "On you",
-  "ui.reaction.on_you.wet": "When you are wet, frost slows you by {0}% for {1} s, lightning by {2}% for {3} s."
+  "ui.reaction.on_you.wet": "When you are wet, frost slows you by {0}% for {1} s, lightning by {2}% for {3} s.",
+  "map.night_forest.name": "Night Forest",
+  "map.poison_swamp.name": "Poison Swamp",
+  "map.ice_waste.name": "Ice Waste",
+  "map.fire_lands.name": "Fire Lands",
+  "map.poison_swamp.unlock": "Defeat the Stone Golem",
+  "map.ice_waste.unlock": "Defeat the Necromancer",
+  "map.fire_lands.unlock": "Defeat the Frost Lich",
+  "ui.map.coming_soon": "Coming soon",
+  "ui.map.record": "Record {0}",
+  "ui.map.victory": "Victory"
 }

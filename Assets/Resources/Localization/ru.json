@@ -868,5 +868,15 @@
   "ui.reaction.on_you.slow": "Холод замедляет вас на {0}%, смола — на {1}%.",
   "ui.reaction.on_you.time": "Числа — на {0} забега; растут со временем, до ×{1} к {2}.",
   "ui.reaction.on_you.title": "На вас",
-  "ui.reaction.on_you.wet": "Если вы мокрые, холод замедляет вас на {0}% на {1} с, молния — на {2}% на {3} с."
+  "ui.reaction.on_you.wet": "Если вы мокрые, холод замедляет вас на {0}% на {1} с, молния — на {2}% на {3} с.",
+  "map.night_forest.name": "Ночной лес",
+  "map.poison_swamp.name": "Ядовитое болото",
+  "map.ice_waste.name": "Ледяная пустошь",
+  "map.fire_lands.name": "Огненные земли",
+  "map.poison_swamp.unlock": "Победите Каменного голема",
+  "map.ice_waste.unlock": "Победите Некроманта",
+  "map.fire_lands.unlock": "Победите Ледяного лича",
+  "ui.map.coming_soon": "Скоро",
+  "ui.map.record": "Рекорд {0}",
+  "ui.map.victory": "Победа"
 }

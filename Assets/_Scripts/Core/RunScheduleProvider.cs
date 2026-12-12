@@ -1,23 +1,22 @@
 using UnityEngine;
-using VContainer;
+using ProjectB.Data;
 using ProjectB.Data.Enemies;
 
 namespace ProjectB.Core
 {
     /// <summary>
-    /// The run's active schedule (plan 22.1c) and its roster. Until maps exist (22.2) it is the forest schedule from
-    /// Resources; a map will hand its own schedule here.
+    /// The map, schedule and roster captured for one run.
     /// </summary>
     public sealed class RunScheduleProvider
     {
         private EnemyRoster roster;
 
-        public RunScheduleConfig Schedule { get; private set; }
+        public RunScheduleConfig Schedule { get; }
+        public MapData Map { get; }
 
         /// <summary>The roster of <see cref="Schedule"/>, built once.</summary>
         public EnemyRoster Roster => roster ??= new EnemyRoster(Schedule);
 
-        [Inject]
         public RunScheduleProvider() : this(LoadDefault())
         {
         }
@@ -25,6 +24,19 @@ namespace ProjectB.Core
         public RunScheduleProvider(RunScheduleConfig schedule)
         {
             Schedule = schedule != null ? schedule : ScriptableObject.CreateInstance<RunScheduleConfig>();
+        }
+
+        public RunScheduleProvider(RunLaunchContext launch, MapSelectionService maps)
+        {
+            Map = ResolveMap(launch, maps);
+            Schedule = Map?.runSchedule ?? LoadDefault() ?? ScriptableObject.CreateInstance<RunScheduleConfig>();
+        }
+
+        private static MapData ResolveMap(RunLaunchContext launch, MapSelectionService maps)
+        {
+            MapData requested = launch?.MapOverride;
+            return requested != null && maps?.GetAvailability(requested) == MapAvailability.Playable
+                ? requested : maps?.DefaultMap;
         }
 
         public static RunScheduleConfig LoadDefault()

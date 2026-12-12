@@ -71,7 +71,12 @@ namespace ProjectB.Core
             // The run's combat seconds (22.1a): GameManager ticks it, PlayTime, density, zoom and HUD read it.
             builder.Register<RunClock>(Lifetime.Scoped);
             // The map's run schedule and the enemy roster and multipliers by run time (22.1c).
-            builder.Register<RunScheduleProvider>(Lifetime.Scoped);
+            builder.Register(resolver =>
+            {
+                resolver.TryResolve(out RunLaunchContext launch);
+                resolver.TryResolve(out MapSelectionService maps);
+                return new RunScheduleProvider(launch, maps);
+            }, Lifetime.Scoped);
             builder.Register<EnemyScaling>(Lifetime.Scoped);
             // How hard puddles, statuses and reactions hit, by hero level (22.4a). Every mode: ElementalSystem asks for it.
             builder.Register<ElementPower>(Lifetime.Scoped);
@@ -143,6 +148,7 @@ namespace ProjectB.Core
                 builder.RegisterEntryPoint<RunVictoryService>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<RunVictoryBeat>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
+                builder.RegisterEntryPoint<RunMapProgressRecorder>();
                 builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
                 builder.RegisterEntryPoint<ReactionDiscovery>().AsSelf();
                 builder.RegisterEntryPoint<ReactionToastPresenter>().AsSelf();

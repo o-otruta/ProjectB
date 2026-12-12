@@ -106,7 +106,8 @@ namespace ProjectB.UI
             return Loc.Format("ui.play.best_time", FormatClock(Mathf.FloorToInt(Mathf.Max(0f, bestRunSeconds))));
         }
 
-        private static string FormatClock(int seconds)
+        /// <summary>"07:42": the hub cards (hero and map) write run times the same way.</summary>
+        internal static string FormatClock(int seconds)
         {
             var buffer = new char[12];
             int len = UiFormat.WriteClock(buffer, 0, seconds);

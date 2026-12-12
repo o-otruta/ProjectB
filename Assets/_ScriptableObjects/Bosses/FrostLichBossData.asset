@@ -29,7 +29,7 @@ MonoBehaviour:
   deathColor: {r: 0.109802224, g: 0.1882314, b: 0.34508902, a: 1}
   deathAccentColor: {r: 0.29, g: 0.82, b: 1, a: 1}
   deathMark: 0
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: fa91e61ba6437a24f9a31070f5d1848b, type: 3}
   bossId: frost_lich
   bossDisplayName: Frost Lich
   nameKey: boss.frost_lich.name

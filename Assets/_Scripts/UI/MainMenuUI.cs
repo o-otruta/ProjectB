@@ -75,6 +75,8 @@ namespace ProjectB.UI
         private InputModeService inputModeService;
         private TalentTreeManager talentTreeManager;
         private HeroSelectionUI heroSelectionUI;
+        private MapSelectionUI mapSelectionUI;
+        private MapSelectionService mapSelection;
 
         private Action<InputMode> cachedInputModeHandler;
         private Action cachedSettingsClosedHandler;
@@ -104,7 +106,8 @@ namespace ProjectB.UI
             LocalizationService localization = null,
             GameInputService gameInput = null,
             InputModeService inputModeService = null,
-            TalentTreeManager talentTreeManager = null)
+            TalentTreeManager talentTreeManager = null,
+            MapSelectionService mapSelection = null)
         {
             UnsubscribeInputMode();
             if (this.talentTreeManager != null)
@@ -120,11 +123,16 @@ namespace ProjectB.UI
             this.gameInput = gameInput;
             this.inputModeService = inputModeService;
             this.talentTreeManager = talentTreeManager;
+            if (this.mapSelection != null) this.mapSelection.SelectionChanged -= HandleMapChanged;
+            this.mapSelection = mapSelection;
+            if (mapSelection != null) mapSelection.SelectionChanged += HandleMapChanged;
 
             if (this.saveManager != null)
             {
                 this.saveManager.OnDataChanged -= UpdateCoinsDisplay;
                 this.saveManager.OnDataChanged += UpdateCoinsDisplay;
+                this.saveManager.OnDataChanged -= RefreshPlayAvailability;
+                this.saveManager.OnDataChanged += RefreshPlayAvailability;
                 UpdateCoinsDisplay();
             }
 
@@ -158,6 +166,7 @@ namespace ProjectB.UI
         private void Awake()
         {
             ResolveHeroSelection();
+            if (hubRoot != null) mapSelectionUI = hubRoot.GetComponentInChildren<MapSelectionUI>(true);
             if (attractHost == null) attractHost = GetComponentInParent<MenuAttractHost>() ?? FindAnyObjectByType<MenuAttractHost>();
 
             WireButtons();
@@ -215,6 +224,9 @@ namespace ProjectB.UI
             if (settingsPopupUI != null && cachedSettingsClosedHandler != null) settingsPopupUI.OnClosed -= cachedSettingsClosedHandler;
             if (dailyBonusScreenUI != null && cachedSettingsClosedHandler != null) dailyBonusScreenUI.OnClosed -= cachedSettingsClosedHandler;
             if (saveManager != null) saveManager.OnDataChanged -= UpdateCoinsDisplay;
+            if (saveManager != null) saveManager.OnDataChanged -= RefreshPlayAvailability;
+            if (mapSelection != null) mapSelection.SelectionChanged -= HandleMapChanged;
+            if (heroSelectionUI != null) heroSelectionUI.AvailabilityChanged -= RefreshPlayAvailability;
             if (bonusManager != null) bonusManager.OnBonusStateChanged -= UpdateBadges;
             if (achievementManager != null) achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
             if (talentTreeManager != null) talentTreeManager.OnTreeChanged -= UpdateBadges;
@@ -257,18 +269,21 @@ namespace ProjectB.UI
         {
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
+            GameObject focused = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            bool mapFocused = mapSelectionUI != null &&
+                (focused == mapSelectionUI.PreviousButton.gameObject || focused == mapSelectionUI.NextButton.gameObject);
 
             if (kb.leftArrowKey.wasPressedThisFrame || kb.aKey.wasPressedThisFrame)
             {
-                ResolveHeroSelection();
-                heroSelectionUI?.SelectPrevious();
+                if (mapFocused) mapSelectionUI.SelectPrevious();
+                else heroSelectionUI?.SelectPrevious();
                 return;
             }
 
             if (kb.rightArrowKey.wasPressedThisFrame || kb.dKey.wasPressedThisFrame)
             {
-                ResolveHeroSelection();
-                heroSelectionUI?.SelectNext();
+                if (mapFocused) mapSelectionUI.SelectNext();
+                else heroSelectionUI?.SelectNext();
                 return;
             }
 
@@ -313,6 +328,11 @@ namespace ProjectB.UI
             Add(achievementsButton);
             Add(dailyBonusButton);
             Add(settingsButton);
+            if (mapSelectionUI != null)
+            {
+                Add(mapSelectionUI.PreviousButton);
+                Add(mapSelectionUI.NextButton);
+            }
             if (heroSelectionUI != null)
             {
                 Add(heroSelectionUI.PrevHeroButton);
@@ -519,6 +539,7 @@ namespace ProjectB.UI
 
         public void StartGame()
         {
+            if (!CanStartRun()) return;
             audioManager?.PlaySfx(SfxType.UiConfirm, randomizePitch: false);
             DevLog.Log("[MainMenuUI] Start Game clicked!");
             if (MenuFtueFlow.IsFlowPending(saveManager))
@@ -526,6 +547,7 @@ namespace ProjectB.UI
                 saveManager.MarkFtueMenuFlowCompleted(saveImmediately: true);
             }
             attractHost?.PrepareForRunTransition();
+            if (RootServices.TryResolve(out RunLaunchContext launch)) launch.SetNormal(mapSelection?.SelectedMap);
             SceneManager.LoadScene(BootRouter.GAMEPLAY_SCENE, LoadSceneMode.Single);
         }
 
@@ -536,6 +558,7 @@ namespace ProjectB.UI
             if (playSound) audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
             CloseAllPanels(showOverlayBackdrop: false);
             SelectTab(TAB_PLAY);
+            RefreshPlayAvailability();
             FocusCurrentTab();
         }
 
@@ -671,7 +694,7 @@ namespace ProjectB.UI
                     ResolveHeroSelection();
                     target = playButton != null && playButton.gameObject.activeInHierarchy && playButton.interactable
                         ? playButton
-                        : (heroSelectionUI != null ? heroSelectionUI.GetFirstSelectable() : null);
+                        : (mapSelectionUI != null && !CanPlayMap() ? mapSelectionUI.NextButton : heroSelectionUI?.GetFirstSelectable());
                     break;
                 case TAB_CONSTELLATIONS:
                     target = constellationTreeUI != null ? constellationTreeUI.GetFirstSelectable() : constellationBackButton;
@@ -693,6 +716,25 @@ namespace ProjectB.UI
             if (hubRoot != null) heroSelectionUI = hubRoot.GetComponentInChildren<HeroSelectionUI>(true);
             if (heroSelectionUI == null && playScreenPanel != null) heroSelectionUI = playScreenPanel.GetComponentInChildren<HeroSelectionUI>(true);
             if (heroSelectionUI == null) heroSelectionUI = GetComponentInChildren<HeroSelectionUI>(true);
+            if (heroSelectionUI == null) return;
+            heroSelectionUI.AvailabilityChanged -= RefreshPlayAvailability;
+            heroSelectionUI.AvailabilityChanged += RefreshPlayAvailability;
+        }
+
+        private bool CanPlayMap() => mapSelectionUI == null || mapSelection == null ||
+            mapSelection.GetAvailability(mapSelection.SelectedMap) == MapAvailability.Playable;
+
+        private bool CanStartRun() => CanPlayMap() && (heroSelectionUI == null || heroSelectionUI.CanPlay);
+
+        private void HandleMapChanged(MapData _) => RefreshPlayAvailability();
+
+        private void RefreshPlayAvailability()
+        {
+            if (playButton == null) return;
+            bool canPlay = CanStartRun();
+            playButton.interactable = canPlay;
+            if (playButton.TryGetComponent(out ThemedButton themed))
+                themed.SetStyle(canPlay ? ButtonStyle.Primary : ButtonStyle.Secondary);
         }
     }
 }

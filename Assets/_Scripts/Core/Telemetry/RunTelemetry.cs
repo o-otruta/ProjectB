@@ -55,7 +55,7 @@ namespace ProjectB.Core.Telemetry
             "run_id,hero,strategy,meta_profile,seed,minute,phase,segment_start_s,segment_duration_s,run_time_s,wave,enemies_alive_at_end,kills,damage_taken,hero_hp_end,hero_max_hp,hero_level,levelups,coins,shards,event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp,combo_expirations,combo_tier_seconds,reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p50,surfaces_p90,clouds_p50,clouds_p90";
 
         public const string RUNS_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,end_time_s,outcome,death_cause,boss_reached,boss_reached_s,boss_defeated,boss_fight_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_0_3m_s,avg_levelup_interval_3_9m_s,avg_levelup_interval_9m_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90,damage_taken,hero_element_damage,hero_element_damage_self,hero_slowed_pct";
+            "run_id,hero,strategy,meta_profile,seed,end_time_s,outcome,death_cause,boss_reached,boss_reached_s,boss_defeated,boss_fight_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_0_3m_s,avg_levelup_interval_3_9m_s,avg_levelup_interval_9m_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90,damage_taken,hero_element_damage,hero_element_damage_self,hero_slowed_pct,map";
 
         public const string CARDS_HEADER =
             "run_id,hero_level,run_time_s,offered_cards,selected_card,was_rerolled,was_auto_picked,selected_element";
@@ -70,6 +70,7 @@ namespace ProjectB.Core.Telemetry
         private readonly GameEventBus eventBus;
         private readonly RunStatistics runStatistics;
         private readonly RunClock runClock;
+        private readonly RunScheduleProvider schedule;
         private readonly HeroHealth heroHealth;
         private readonly HeroExperience heroExperience;
         private readonly HeroAbilities heroAbilities;
@@ -191,11 +192,13 @@ namespace ProjectB.Core.Telemetry
             RunComboTracker comboTracker = null,
             ElementalSystem elementalSystem = null,
             RunLaunchContext launchContext = null,
-            RunClock runClock = null)
+            RunClock runClock = null,
+            RunScheduleProvider schedule = null)
         {
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
             this.runClock = runClock ?? runStatistics?.Clock;
+            this.schedule = schedule;
             this.heroHealth = heroHealth;
             this.heroExperience = heroExperience;
             this.heroAbilities = heroAbilities;
@@ -822,7 +825,8 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendCell(lineSb, damageTakenInRun.ToString(CultureInfo.InvariantCulture));
             AppendOptionalInt(lineSb, statuses ? heroStatus.DamageTaken : -1);
             AppendOptionalInt(lineSb, statuses ? heroStatus.OwnDamageTaken : -1);
-            AppendOptionalPct(lineSb, statuses && runTime > 0f ? heroStatus.SlowedSeconds * 100f / runTime : -1f, isLast: true);
+            AppendOptionalPct(lineSb, statuses && runTime > 0f ? heroStatus.SlowedSeconds * 100f / runTime : -1f);
+            CsvUtility.AppendCell(lineSb, schedule?.Map?.id, isLast: true);
 
             CsvUtility.EnsureHeaderAndAppendLine(path, RUNS_HEADER, lineSb.ToString());
 

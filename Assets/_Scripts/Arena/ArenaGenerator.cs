@@ -98,6 +98,11 @@ namespace ProjectB.Arena
             _runStatistics = runStatistics;
             _launchContext = launchContext;
             _attractConfig = attractConfig;
+            if (launchContext?.IsAttract != true && resolver != null &&
+                resolver.TryResolve(out RunScheduleProvider schedule) && schedule.Map?.arena != null)
+            {
+                _config = schedule.Map.arena;
+            }
 
             SubscribeToEvents();
         }

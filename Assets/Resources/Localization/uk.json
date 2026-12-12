@@ -868,5 +868,15 @@
   "ui.reaction.on_you.slow": "Холод сповільнює вас на {0}%, смола — на {1}%.",
   "ui.reaction.on_you.time": "Числа — на {0} забігу; зростають з часом, до ×{1} на {2}.",
   "ui.reaction.on_you.title": "На вас",
-  "ui.reaction.on_you.wet": "Якщо ви мокрі, холод сповільнює вас на {0}% на {1} с, блискавка — на {2}% на {3} с."
+  "ui.reaction.on_you.wet": "Якщо ви мокрі, холод сповільнює вас на {0}% на {1} с, блискавка — на {2}% на {3} с.",
+  "map.night_forest.name": "Нічний ліс",
+  "map.poison_swamp.name": "Отруйне болото",
+  "map.ice_waste.name": "Крижана пустка",
+  "map.fire_lands.name": "Вогняні землі",
+  "map.poison_swamp.unlock": "Переможіть Кам’яного голема",
+  "map.ice_waste.unlock": "Переможіть Некроманта",
+  "map.fire_lands.unlock": "Переможіть Крижаного ліча",
+  "ui.map.coming_soon": "Скоро",
+  "ui.map.record": "Рекорд {0}",
+  "ui.map.victory": "Перемога"
 }

@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 576c09dc950044dd938a4c81e41ef2f9, type: 3}
+  m_Name: Map_NightForest
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Data.MapData
+  id: night_forest
+  nameKey: map.night_forest.name
+  unlockRequirementKey: 
+  boss: {fileID: 11400000, guid: d067f4be42e88eb498506c34a5f9f245, type: 2}
+  element: 6
+  runSchedule: {fileID: 11400000, guid: 80610b8c9c1c8154abc008892bbecb95, type: 2}
+  arena: {fileID: 0}
+  lighting: {fileID: 0}
+  prerequisite: {fileID: 0}
+  inGame: 1

@@ -2,6 +2,7 @@ using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 using ProjectB.Ads;
+using ProjectB.Data;
 using ProjectB.Data.Platform;
 using ProjectB.Meta;
 using ProjectB.Visuals;
@@ -25,6 +26,9 @@ namespace ProjectB.Core
             builder.Register<AchievementManager>(Lifetime.Singleton);
             builder.Register<DailyBonusManager>(Lifetime.Singleton);
             builder.Register<SelectedHeroService>(Lifetime.Singleton);
+            MapCatalog maps = Resources.Load<MapCatalog>(MapCatalog.ResourcePath);
+            builder.RegisterInstance(maps != null ? maps : ScriptableObject.CreateInstance<MapCatalog>());
+            builder.Register<MapSelectionService>(Lifetime.Singleton);
             // Sprint 11 / 21.6: Constellation (with the former coin Upgrades) grants bonus ability slots.
             builder.Register<TalentTreeManager>(Lifetime.Singleton)
                 .AsSelf()

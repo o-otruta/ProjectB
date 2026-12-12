@@ -23,12 +23,14 @@ namespace ProjectB.Core
         public bool IsAttract => Mode == RunLaunchMode.Attract;
         public HeroData AttractHeroOverride { get; private set; }
         public int AttractSeed { get; private set; }
+        public MapData MapOverride { get; private set; }
 
-        public void SetNormal()
+        public void SetNormal(MapData map = null)
         {
             Mode = RunLaunchMode.Normal;
             AttractHeroOverride = null;
             AttractSeed = 0;
+            MapOverride = map;
         }
 
         public void SetAttract(HeroData heroOverride = null, int seed = 0)
@@ -36,6 +38,7 @@ namespace ProjectB.Core
             Mode = RunLaunchMode.Attract;
             AttractHeroOverride = heroOverride;
             AttractSeed = seed;
+            MapOverride = null;
         }
 
         public HeroData ResolveHero(SelectedHeroService selectedHeroService)

@@ -349,6 +349,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             // 7. Compact HeroCard (HeroSelectionUI + PlayGoalCardUI using UiSprite.Card + UiToySurface.mat)
             BuildCompactHeroCard(hubGo.transform, abilityCatalogObj);
+            EnsureMapCard(hubGo.transform);
 
             return new HubRefs
             {
@@ -895,6 +896,98 @@ namespace ProjectB.EditorScripts.UiKit
             var heroUi = cardGo.GetComponent<HeroSelectionUI>();
             heroUi.EditorConfigureCompactCard(nameTmp, sumTmp, prevBtn, nextBtn);
             EditorUtility.SetDirty(heroUi);
+        }
+
+        public static void EnsureMapCard(Transform hub)
+        {
+            const float statusSize = 34f;
+            var heroLayout = hub.Find("HeroCard").GetComponent<ResponsiveRect>();
+            RectPreset portrait = MapCardPreset(heroLayout.Portrait);
+            RectPreset landscape = MapCardPreset(heroLayout.Landscape);
+            if (hub.Find("MapCard") is RectTransform existing)
+            {
+                Presets(existing, portrait, landscape);
+                existing.Find("Row/BossBadge").GetComponent<LayoutElement>().minWidth = 64f;
+                existing.Find("Row/Labels/MapStatus").GetComponent<ThemedText>().SetFontSize(statusSize);
+                return;
+            }
+            var card = Go("MapCard", hub, typeof(Image), typeof(ThemedGraphic), typeof(MapSelectionUI));
+            Presets(Rt(card), portrait, landscape);
+            card.GetComponent<ThemedGraphic>().Configure(UiColor.Surface, 0.96f, UiSprite.Card);
+            card.GetComponent<Image>().raycastTarget = false;
+
+            var row = Go("Row", card.transform, typeof(HorizontalLayoutGroup));
+            Stretch(Rt(row), 20f, 28f, 20f, 12f);
+            var layout = row.GetComponent<HorizontalLayoutGroup>();
+            layout.spacing = 12f;
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+
+            Button previous = CreateArrowButton(row.transform, "PrevMapButton", Theme.iconChevronLeft, "‹");
+            var badge = Go("BossBadge", row.transform, typeof(Image), typeof(LayoutElement));
+            var badgeSize = badge.GetComponent<LayoutElement>();
+            badgeSize.minWidth = 64f;
+            badgeSize.preferredWidth = 64f;
+            badgeSize.preferredHeight = 64f;
+            var frame = badge.GetComponent<Image>();
+            frame.sprite = Theme.squircleSprite;
+            frame.type = Image.Type.Sliced;
+            frame.raycastTarget = false;
+            var bossIcon = Go("BossIcon", badge.transform, typeof(Image)).GetComponent<Image>();
+            Stretch(Rt(bossIcon), 4f, 4f, 4f, 4f);
+            bossIcon.preserveAspect = true;
+            bossIcon.raycastTarget = false;
+            var elementIcon = Go("ElementIcon", badge.transform, typeof(Image)).GetComponent<Image>();
+            Place(Rt(elementIcon), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(2f, -4f), new Vector2(26f, 26f));
+            elementIcon.preserveAspect = true;
+            elementIcon.raycastTarget = false;
+
+            var labels = Go("Labels", row.transform, typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            labels.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            var stack = labels.GetComponent<VerticalLayoutGroup>();
+            stack.spacing = 4f;
+            stack.childAlignment = TextAnchor.MiddleLeft;
+            stack.childControlWidth = true;
+            stack.childControlHeight = true;
+            stack.childForceExpandWidth = true;
+            stack.childForceExpandHeight = false;
+            TMP_Text name = CreateMapLabel(labels.transform, "MapName", "Night Forest", UiTextStyle.H2, 36f, UiColor.TextPrimary);
+            TMP_Text status = CreateMapLabel(labels.transform, "MapStatus", "Record 0:00", UiTextStyle.Body, statusSize, UiColor.TextSecondary);
+            Button next = CreateArrowButton(row.transform, "NextMapButton", Theme.iconChevronRight, "›");
+
+            var fields = new SerializedObject(card.GetComponent<MapSelectionUI>());
+            fields.FindProperty("previousButton").objectReferenceValue = previous;
+            fields.FindProperty("nextButton").objectReferenceValue = next;
+            fields.FindProperty("mapName").objectReferenceValue = name;
+            fields.FindProperty("status").objectReferenceValue = status;
+            fields.FindProperty("bossIcon").objectReferenceValue = bossIcon;
+            fields.FindProperty("elementIcon").objectReferenceValue = elementIcon;
+            fields.FindProperty("accent").objectReferenceValue = frame;
+            fields.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static RectPreset MapCardPreset(RectPreset hero)
+        {
+            hero.anchoredPosition.y += hero.sizeDelta.y + 16f;
+            hero.sizeDelta.y = 216f;
+            return hero;
+        }
+
+        private static TMP_Text CreateMapLabel(Transform parent, string name, string sample,
+            UiTextStyle style, float size, UiColor color)
+        {
+            var go = Go(name, parent, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic));
+            var text = go.GetComponent<TMP_Text>();
+            text.text = sample;
+            text.alignment = TextAlignmentOptions.MidlineLeft;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            text.raycastTarget = false;
+            go.GetComponent<ThemedText>().Configure(style, size / Theme.GetFontSize(style));
+            go.GetComponent<ThemedGraphic>().Configure(color);
+            return text;
         }
 
         private static Button CreateArrowButton(Transform parent, string name, Sprite iconSprite, string fallbackGlyph)

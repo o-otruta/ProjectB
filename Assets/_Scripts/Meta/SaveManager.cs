@@ -487,6 +487,28 @@ namespace ProjectB.Meta
             return Data.selectedHeroId;
         }
 
+        public void SetSelectedMapId(string mapId)
+        {
+            if (Data == null || Data.selectedMapId == mapId) return;
+            Data.selectedMapId = mapId;
+            CommitChange(saveImmediately: true);
+        }
+
+        public void RecordMapRun(string mapId, float seconds, bool victory)
+        {
+            if (Data == null || string.IsNullOrEmpty(mapId)) return;
+            Data.mapBestRunSeconds ??= new SerializableDictionary<string, float>();
+            Data.mapBestRunSeconds.TryGetValue(mapId, out float best);
+            if (seconds > best) Data.mapBestRunSeconds[mapId] = seconds;
+            if (victory)
+            {
+                Data.mapVictories ??= new SerializableDictionary<string, int>();
+                Data.mapVictories.TryGetValue(mapId, out int wins);
+                Data.mapVictories[mapId] = wins + 1;
+            }
+            if (victory || seconds > best) CommitChange(saveImmediately: true);
+        }
+
         public void SetSelectedHeroId(string heroId, bool saveImmediately = true)
         {
             if (Data == null || string.IsNullOrEmpty(heroId)) return;

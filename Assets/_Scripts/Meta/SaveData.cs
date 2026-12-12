@@ -28,6 +28,9 @@ namespace ProjectB.Meta
         public List<string> unlockedHeroIds = new List<string>();
         // ID выбранного героя для старта забега
         public string selectedHeroId = "knight";
+        public string selectedMapId = "";
+        public SerializableDictionary<string, int> mapVictories = new SerializableDictionary<string, int>();
+        public SerializableDictionary<string, float> mapBestRunSeconds = new SerializableDictionary<string, float>();
         // Дополнительные слоты способностей, открытые через ачивки
         public int bonusActiveSlots;
         public int bonusPassiveSlots;

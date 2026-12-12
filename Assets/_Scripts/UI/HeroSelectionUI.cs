@@ -91,6 +91,8 @@ namespace ProjectB.UI
         public Button StartRunButton => startRunButton;
         public Button PrevHeroButton => prevHeroButton;
         public Button NextHeroButton => nextHeroButton;
+        public bool CanPlay { get; private set; } = true;
+        public event Action AvailabilityChanged;
 
         public Selectable GetFirstSelectable()
         {
@@ -299,6 +301,11 @@ namespace ProjectB.UI
             if (hero == null) return;
 
             bool isUnlocked = selectedHeroService.IsHeroUnlocked(hero);
+            if (CanPlay != isUnlocked)
+            {
+                CanPlay = isUnlocked;
+                AvailabilityChanged?.Invoke();
+            }
             AchievementData unlockAch = isUnlocked ? null : FindHeroUnlockAchievement(hero.id);
             string requirement = unlockAch != null ? FormatUnlockRequirement(unlockAch) : string.Empty;
 

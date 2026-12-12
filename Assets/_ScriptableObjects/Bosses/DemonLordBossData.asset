@@ -29,7 +29,7 @@ MonoBehaviour:
   deathColor: {r: 0.39999327, g: 0.05882331, b: 0.078431144, a: 1}
   deathAccentColor: {r: 1, g: 0.29, b: 0.045, a: 1}
   deathMark: 0
-  icon: {fileID: 0}
+  icon: {fileID: 21300000, guid: ffe3a6b64df14244187b017c145ad95d, type: 3}
   bossId: demon_lord
   bossDisplayName: Demon Lord
   nameKey: boss.demon_lord.name
