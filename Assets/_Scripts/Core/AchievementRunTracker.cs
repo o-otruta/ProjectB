@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -11,12 +12,12 @@ using ProjectB.Player;
 namespace ProjectB.Core
 {
     /// <summary>
-    /// Run-scoped bridge from the gameplay event bus to <see cref="AchievementManager"/>.
-    /// Keeps per-run state (kills, rerolls, distinct reactions, boss enrage) and builds the
-    /// <see cref="AchievementRunContext"/> used by constrained "reach wave" achievements.
-    /// Zero allocations per event: all buffers are created once per run.
+    /// Run-scoped bridge from the gameplay event bus and <see cref="RunClock"/> to <see cref="AchievementManager"/>.
+    /// Keeps per-run state (kills, rerolls, distinct reactions, boss enrage, no-damage stretch) and builds the
+    /// <see cref="AchievementRunContext"/> used by constrained <see cref="AchievementConditionType.SurviveSeconds"/> achievements.
+    /// Zero allocations per tick and per event: all buffers and keys are prepared once per run.
     /// </summary>
-    public sealed class AchievementRunTracker : IStartable, IDisposable
+    public sealed class AchievementRunTracker : IStartable, ITickable, IDisposable
     {
         private const int KILL_REPORT_STEP = 10;
 
@@ -27,6 +28,7 @@ namespace ProjectB.Core
         private readonly HeroAbilities heroAbilities;
         private readonly HeroHealth heroHealth;
         private readonly RunRulesConfig runRulesConfig;
+        private readonly RunClock runClock;
 
         // One flag per reaction kind: a HashSet of ids grew (allocated) on the first reactions of every run.
         private readonly bool[] reactionSeenThisRun = new bool[ProjectB.Elements.ReactionIds.Count];
@@ -35,14 +37,19 @@ namespace ProjectB.Core
         private int killsThisRun;
         private bool usedReroll;
         private string enragedBossId;
-        // Waves in a row without hero damage (moved from WaveManager in 22.1d2: waves follow run time now).
-        private bool tookDamageThisWave;
-        private int noDamageWaveStreak;
+        private int lastReportedSecond;
+        private int seenJumpCount;
+        private float noDamageStartSeconds;
+        private int lastReportedNoDamageSecond;
+        private int lastReportedBestCombo;
+        private IReadOnlyList<AchievementData> heroSurvivedAchievements;
+        private bool[] heroThresholdReported;
         private Action<int, HeroDamageKind> cachedOnHeroDamaged;
 
         public int KillsThisRun => killsThisRun;
         public bool UsedReroll => usedReroll;
         public int DistinctReactionsThisRun => distinctReactionsThisRun;
+        public int NoDamageSeconds => runClock != null ? Mathf.Max(0, Mathf.FloorToInt(runClock.Seconds - noDamageStartSeconds)) : 0;
 
         [Inject]
         public AchievementRunTracker(
@@ -52,7 +59,8 @@ namespace ProjectB.Core
             SaveManager saveManager = null,
             HeroAbilities heroAbilities = null,
             HeroHealth heroHealth = null,
-            RunRulesConfig runRulesConfig = null)
+            RunRulesConfig runRulesConfig = null,
+            RunClock runClock = null)
         {
             this.eventBus = eventBus;
             this.achievementManager = achievementManager;
@@ -61,6 +69,7 @@ namespace ProjectB.Core
             this.heroAbilities = heroAbilities;
             this.heroHealth = heroHealth;
             this.runRulesConfig = runRulesConfig;
+            this.runClock = runClock ?? runStatistics?.Clock;
         }
 
         public void Start()
@@ -71,7 +80,6 @@ namespace ProjectB.Core
             eventBus.Subscribe<EnemyDiedEvent>(OnEnemyDied);
             eventBus.Subscribe<BossSpawnedEvent>(OnBossSpawned);
             eventBus.Subscribe<BossEnragedEvent>(OnBossEnraged);
-            eventBus.Subscribe<WaveCompletedEvent>(OnWaveCompleted);
             eventBus.Subscribe<CardOfferShownEvent>(OnCardOfferShown);
             eventBus.Subscribe<BarrelExplodedEvent>(OnBarrelExploded);
             eventBus.Subscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
@@ -88,13 +96,40 @@ namespace ProjectB.Core
                 heroHealth.OnDamageTaken += cachedOnHeroDamaged;
             }
 
-            // Reaction set keys are built here, at run start, not on the first reaction of each kind mid-fight.
+            achievementManager.PrepareRunProgressEntries();
+
+            // Reaction and hero set keys are built here, at run start, not mid-fight.
             var reactions = ProjectB.Elements.ReactionIds.All;
             for (int i = 0; i < reactions.Length; i++)
             {
                 achievementManager.PrepareSetMember(AchievementConditionType.UniqueReactions,
                     ProjectB.Elements.ReactionIds.Id(reactions[i]));
             }
+
+            heroSurvivedAchievements = achievementManager.GetHeroesSurvivedAchievements();
+            heroThresholdReported = heroSurvivedAchievements != null && heroSurvivedAchievements.Count > 0
+                ? new bool[heroSurvivedAchievements.Count]
+                : null;
+            string heroId = saveManager?.Data != null ? saveManager.Data.selectedHeroId : null;
+            if (!string.IsNullOrEmpty(heroId))
+            {
+                achievementManager.PrepareSetMember(AchievementConditionType.HeroesSurvivedSeconds, heroId);
+            }
+
+            if (runClock != null)
+            {
+                seenJumpCount = runClock.JumpCount;
+                noDamageStartSeconds = runClock.Seconds;
+                lastReportedSecond = Mathf.FloorToInt(runClock.Seconds);
+                lastReportedNoDamageSecond = 0;
+            }
+            lastReportedBestCombo = 0;
+        }
+
+        public void Tick()
+        {
+            if (!started || achievementManager == null || runClock == null) return;
+            PollRunClock();
         }
 
         public void Dispose()
@@ -105,7 +140,6 @@ namespace ProjectB.Core
             eventBus.Unsubscribe<EnemyDiedEvent>(OnEnemyDied);
             eventBus.Unsubscribe<BossSpawnedEvent>(OnBossSpawned);
             eventBus.Unsubscribe<BossEnragedEvent>(OnBossEnraged);
-            eventBus.Unsubscribe<WaveCompletedEvent>(OnWaveCompleted);
             eventBus.Unsubscribe<CardOfferShownEvent>(OnCardOfferShown);
             eventBus.Unsubscribe<BarrelExplodedEvent>(OnBarrelExploded);
             eventBus.Unsubscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
@@ -125,8 +159,7 @@ namespace ProjectB.Core
             string heroId = saveManager?.Data != null ? saveManager.Data.selectedHeroId : null;
             int active = heroAbilities != null ? heroAbilities.ActiveAbilities.Count : 0;
             int passive = heroAbilities != null ? heroAbilities.PassiveAbilities.Count : 0;
-            float seconds = runStatistics != null ? runStatistics.PlayTime : 0f;
-            return new AchievementRunContext(heroId, active, passive, usedReroll, seconds);
+            return new AchievementRunContext(heroId, active, passive, usedReroll);
         }
 
         private void OnEnemyDied(EnemyDiedEvent evt)
@@ -164,26 +197,63 @@ namespace ProjectB.Core
             enragedBossId = evt.BossId;
         }
 
-        private void OnWaveCompleted(WaveCompletedEvent evt)
+        private void PollRunClock()
         {
-            // A played wave (not a clock jump) without hero damage extends the no-damage streak.
-            if (evt.NextWave == evt.CompletedWave + 1 && !tookDamageThisWave)
-            {
-                noDamageWaveStreak++;
-                achievementManager.OnNoDamageWaves(noDamageWaveStreak);
-            }
-            tookDamageThisWave = false;
+            float now = runClock.Seconds;
+            int wholeSeconds = Mathf.FloorToInt(now);
 
-            achievementManager.OnWaveReached(evt.NextWave, BuildContext());
-            ReportDuration();
+            if (runClock.JumpCount != seenJumpCount)
+            {
+                seenJumpCount = runClock.JumpCount;
+                noDamageStartSeconds = now;
+                lastReportedNoDamageSecond = 0;
+                if (wholeSeconds < lastReportedSecond)
+                {
+                    lastReportedSecond = wholeSeconds;
+                    if (wholeSeconds == 0 && heroThresholdReported != null)
+                    {
+                        Array.Clear(heroThresholdReported, 0, heroThresholdReported.Length);
+                    }
+                    return;
+                }
+            }
+
+            if (wholeSeconds <= lastReportedSecond) return;
+            lastReportedSecond = wholeSeconds;
+
+            AchievementRunContext context = BuildContext();
+            achievementManager.OnRunTimeSurvived(wholeSeconds, context, includeHeroSet: false);
+
+            int noDamageSeconds = Mathf.Max(0, Mathf.FloorToInt(now - noDamageStartSeconds));
+            if (noDamageSeconds > lastReportedNoDamageSecond)
+            {
+                lastReportedNoDamageSecond = noDamageSeconds;
+                achievementManager.OnNoDamageSeconds(noDamageSeconds);
+            }
+
+            if (heroThresholdReported != null && !string.IsNullOrEmpty(context.HeroId))
+            {
+                for (int i = 0; i < heroThresholdReported.Length; i++)
+                {
+                    if (heroThresholdReported[i]) continue;
+                    AchievementData ach = heroSurvivedAchievements[i];
+                    if (ach != null && wholeSeconds >= ach.conditionParam)
+                    {
+                        heroThresholdReported[i] = true;
+                        achievementManager.RecordHeroSurvivedThreshold(ach, context.HeroId);
+                    }
+                }
+            }
+
+            ReportBestCombo();
         }
 
-        /// <summary>Any damage breaks a "no damage" streak, quiet status ticks too (22.4d): <paramref name="kind"/> is ignored.</summary>
+        /// <summary>Any damage breaks a "no damage" stretch, quiet status ticks too (22.4d): <paramref name="kind"/> is ignored.</summary>
         private void OnHeroDamaged(int amount, HeroDamageKind kind)
         {
             if (amount <= 0) return;
-            tookDamageThisWave = true;
-            noDamageWaveStreak = 0;
+            noDamageStartSeconds = runClock != null ? runClock.Seconds : 0f;
+            lastReportedNoDamageSecond = 0;
         }
 
         private void OnCardOfferShown(CardOfferShownEvent evt)
@@ -240,16 +310,21 @@ namespace ProjectB.Core
 
         private void OnGameOver(GameOverEvent evt)
         {
+            if (runClock != null) PollRunClock();
             achievementManager.OnKillsInRun(killsThisRun);
-            ReportDuration();
+            ReportBestCombo();
         }
 
-        /// <summary>Run length and best combo (combo milestones stop at x100, so higher targets read the run best).</summary>
-        private void ReportDuration()
+        /// <summary>Best combo (combo milestones stop at x100, so higher targets read the run best).</summary>
+        private void ReportBestCombo()
         {
             if (runStatistics == null) return;
-            achievementManager.OnRunDuration(Mathf.FloorToInt(runStatistics.PlayTime / 60f));
-            achievementManager.OnComboReached(runStatistics.BestCombo);
+            int bestCombo = runStatistics.BestCombo;
+            if (bestCombo > lastReportedBestCombo)
+            {
+                lastReportedBestCombo = bestCombo;
+                achievementManager.OnComboReached(bestCombo);
+            }
         }
     }
 }

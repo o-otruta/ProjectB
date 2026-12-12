@@ -290,18 +290,18 @@ namespace ProjectB.Tests.EditMode
             using var save = new SaveManager();
             var achMgr = new AchievementManager(save);
 
-            achMgr.OnWaveReached(10);
+            achMgr.OnRunTimeSurvived(180);
             Assert.IsTrue(save.Data.completedAchievements.Contains("reach_wave_10"));
 
             // Calling again with same condition must be a fast no-op via cache
             int completedCount = save.Data.completedAchievements.Count;
-            achMgr.OnWaveReached(10);
+            achMgr.OnRunTimeSurvived(180);
             Assert.AreEqual(completedCount, save.Data.completedAchievements.Count);
 
             // ResetAll invalidates cache so achievement can trigger again
             save.ResetAll();
             Assert.IsFalse(save.Data.completedAchievements.Contains("reach_wave_10"));
-            achMgr.OnWaveReached(10);
+            achMgr.OnRunTimeSurvived(180);
             Assert.IsTrue(save.Data.completedAchievements.Contains("reach_wave_10"));
         }
 

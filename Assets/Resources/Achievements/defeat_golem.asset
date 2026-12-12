@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: defeat_golem
   title: Golem Breaker
-  description: Defeat the Stone Golem (Wave 25)
+  description: Defeat the Stone Golem (15:00)
   category: 1
   sortOrder: 2
   nameKey: ach.defeat_golem.title

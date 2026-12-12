@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: defeat_demon_lord
   title: Demon Slayer
-  description: Slay the Demon Lord (Wave 100)
+  description: Slay the Demon Lord
   category: 1
   sortOrder: 5
   nameKey: ach.defeat_demon_lord.title

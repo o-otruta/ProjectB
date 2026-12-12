@@ -353,7 +353,9 @@ namespace ProjectB.UI
                     if (lockProgressText != null)
                     {
                         lockProgressText.gameObject.SetActive(true);
-                        lockProgressText.text = $"{clamped} <color=#{ColorUtility.ToHtmlStringRGB(theme.textSecondary)}>/ {target}</color>";
+                        string currentLabel = AchievementItemUI.FormatProgressValue(unlockAch.conditionType, clamped);
+                        string targetLabel = AchievementItemUI.FormatProgressValue(unlockAch.conditionType, target);
+                        lockProgressText.text = $"{currentLabel} <color=#{ColorUtility.ToHtmlStringRGB(theme.textSecondary)}>/ {targetLabel}</color>";
                     }
                     if (lockProgressBar != null) lockProgressBar.SetActive(true);
                     if (lockProgressFill != null) lockProgressFill.fillAmount = (float)clamped / target;

@@ -12,9 +12,9 @@ using ProjectB.Meta;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Play tab goal card (UI redesign, variant A): the time record ("Record: 07:42", 22.1f; it was the best wave),
-    /// progress to the next unconstrained "Reach wave N" achievement and its reward, so the player always sees what the
-    /// next run is for. The wave achievements move to run time in 22.6; until then the goal line still counts waves.
+    /// Play tab goal card (UI redesign, variant A): the time record ("Record 08:12 / 10:00", 22.6a),
+    /// progress to the next unconstrained <see cref="AchievementConditionType.SurviveSeconds"/> achievement and its
+    /// reward, so the player always sees what the next run is for.
     /// Refreshed on enable, on save changes and on language change (no per-frame work).
     /// </summary>
     public class PlayGoalCardUI : MonoBehaviour
@@ -34,7 +34,7 @@ namespace ProjectB.UI
         private Action cachedRefresh;
         private string currentGoalId;
 
-        /// <summary>Achievement the card points at (null when every wave reward is collected).</summary>
+        /// <summary>Achievement the card points at (null when every time reward is collected).</summary>
         public string CurrentGoalId => currentGoalId;
 
         [Inject]
@@ -67,7 +67,7 @@ namespace ProjectB.UI
             Refresh();
         }
 
-        /// <summary>Jumps to the goal achievement (or the Achievements tab when no wave goal is left).</summary>
+        /// <summary>Jumps to the goal achievement (or the Achievements tab when no time goal is left).</summary>
         public void OpenGoal()
         {
             if (mainMenu == null) return;
@@ -116,56 +116,41 @@ namespace ProjectB.UI
         public void Refresh()
         {
             SaveData data = saveManager != null ? saveManager.Data : null;
-            int best = data != null ? Mathf.Max(0, data.bestWave) : 0;
+            int bestSeconds = data != null ? Mathf.FloorToInt(Mathf.Max(0f, data.bestRunSeconds)) : 0;
             string record = FormatRecord(data != null ? data.bestRunSeconds : 0f);
             AchievementData goal = achievementManager != null
-                ? FindNextWaveGoal(achievementManager.GetAllAchievements(), achievementManager.IsAchievementCompleted, best)
+                ? FindNextTimeGoal(achievementManager.GetAllAchievements(), achievementManager.IsAchievementCompleted, bestSeconds)
                 : null;
             currentGoalId = goal != null ? goal.id : null;
 
             if (goal == null)
             {
                 if (bestValueText != null) bestValueText.text = record;
-                if (progressFill != null) progressFill.fillAmount = best > 0 ? 1f : 0f;
+                if (progressFill != null) progressFill.fillAmount = bestSeconds > 0 ? 1f : 0f;
                 // The compact card (hero card on the hub) has room for the record only; the long line would be cut.
                 if (rewardText != null)
-                    rewardText.text = compactGoalFormat ? string.Empty : Loc.Get("ui.play.goals_done", "All wave rewards collected");
+                    rewardText.text = compactGoalFormat ? string.Empty : Loc.Get("ui.play.goals_done", "All time rewards collected");
                 if (rewardIcon != null) rewardIcon.enabled = false;
                 return;
             }
 
             int target = Mathf.Max(1, goal.targetValue);
-            if (compactGoalFormat)
-            {
-                if (bestValueText != null) bestValueText.text = record;
-                if (progressFill != null) progressFill.fillAmount = Mathf.Clamp01((float)best / target);
-                if (rewardText != null)
-                {
-                    // The goal is still a "reach wave N" achievement until 22.6 moves achievements to run time.
-                    string ratio = $"<color=#F5F7FF>{Loc.Format("ui.play.wave_progress", best, target)}</color>";
-                    string rewardColored = $"<color=#{ColorUtility.ToHtmlStringRGB(UiTheme.Current.gold)}>{RewardDisplayFormatter.FormatRewardShort(goal, abilityCatalog)}</color>";
-                    rewardText.text = Loc.Format("ui.play.next_goal_compact", ratio, rewardColored);
-                }
-                if (rewardIcon != null)
-                {
-                    Sprite icon = RewardDisplayFormatter.ResolveRewardIcon(goal, abilityCatalog);
-                    rewardIcon.sprite = icon;
-                    rewardIcon.enabled = icon != null;
-                }
-                return;
-            }
+            string bestClock = FormatClock(bestSeconds);
+            string targetClock = FormatClock(target);
+            string rewardColored = $"<color=#{ColorUtility.ToHtmlStringRGB(UiTheme.Current.gold)}>{RewardDisplayFormatter.FormatRewardShort(goal, abilityCatalog)}</color>";
 
             if (bestValueText != null)
             {
-                bestValueText.text = Core.LocalizationService.Current.ActiveEntries.ContainsKey("ui.play.wave_progress_dim")
-                    ? Loc.Format("ui.play.wave_progress_dim", best, target)
-                    : Loc.Format("ui.play.wave_progress", best, target);
+                bestValueText.text = LocalizationService.Current.ActiveEntries.ContainsKey("ui.play.time_progress_dim")
+                    ? Loc.Format("ui.play.time_progress_dim", bestClock, targetClock)
+                    : Loc.Format("ui.play.time_progress", bestClock, targetClock);
             }
-            if (progressFill != null) progressFill.fillAmount = Mathf.Clamp01((float)best / target);
+            if (progressFill != null) progressFill.fillAmount = Mathf.Clamp01((float)bestSeconds / target);
             if (rewardText != null)
             {
-                rewardText.text = Loc.Format("ui.play.next_reward", target,
-                    $"<color=#{ColorUtility.ToHtmlStringRGB(UiTheme.Current.gold)}>{RewardDisplayFormatter.FormatRewardShort(goal, abilityCatalog)}</color>");
+                rewardText.text = compactGoalFormat
+                    ? Loc.Format("ui.play.next_goal_compact", rewardColored)
+                    : Loc.Format("ui.play.next_reward", targetClock, rewardColored);
             }
             if (rewardIcon != null)
             {
@@ -176,10 +161,11 @@ namespace ProjectB.UI
         }
 
         /// <summary>
-        /// The nearest not-yet-completed "Reach wave N" achievement without run constraints (hero, ability limits,
-        /// no rerolls, time limit), preferring targets above <paramref name="bestWave"/>; null when none is left.
+        /// The nearest not-yet-completed <see cref="AchievementConditionType.SurviveSeconds"/> achievement without run
+        /// constraints (hero, ability limits, no rerolls), preferring targets above <paramref name="bestRunSeconds"/>;
+        /// null when none is left.
         /// </summary>
-        public static AchievementData FindNextWaveGoal(IReadOnlyList<AchievementData> achievements, Func<string, bool> isCompleted, int bestWave)
+        public static AchievementData FindNextTimeGoal(IReadOnlyList<AchievementData> achievements, Func<string, bool> isCompleted, int bestRunSeconds)
         {
             if (achievements == null) return null;
             AchievementData above = null;
@@ -187,12 +173,12 @@ namespace ProjectB.UI
             for (int i = 0; i < achievements.Count; i++)
             {
                 AchievementData a = achievements[i];
-                if (a == null || a.conditionType != AchievementConditionType.ReachWave) continue;
+                if (a == null || a.conditionType != AchievementConditionType.SurviveSeconds) continue;
                 if (a.runConstraint != null && a.runConstraint.HasAny) continue;
                 if (isCompleted != null && isCompleted(a.id)) continue;
 
                 if (any == null || a.targetValue < any.targetValue) any = a;
-                if (a.targetValue > bestWave && (above == null || a.targetValue < above.targetValue)) above = a;
+                if (a.targetValue > bestRunSeconds && (above == null || a.targetValue < above.targetValue)) above = a;
             }
             return above ?? any;
         }

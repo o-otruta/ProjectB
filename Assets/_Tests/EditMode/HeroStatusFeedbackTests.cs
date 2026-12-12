@@ -170,18 +170,19 @@ namespace ProjectB.Tests.EditMode
             Rig r = NewRig();
             var save = new SaveManager(new InMemorySaveStorage());
             var manager = new AchievementManager(save);
-            var stats = new RunStatistics();
-            var tracker = new AchievementRunTracker(r.Bus, manager, stats, save, null, r.Hero);
+            var clock = new RunClock();
+            var stats = new RunStatistics(clock);
+            var tracker = new AchievementRunTracker(r.Bus, manager, stats, save, null, r.Hero, runClock: clock);
             tracker.Start();
             disposables.Add(tracker);
-            FieldInfo took = typeof(AchievementRunTracker).GetField("tookDamageThisWave", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(took);
-            Assert.IsFalse((bool)took.GetValue(tracker));
+            clock.Tick(50f, GameState.Playing);
+            tracker.Tick();
+            Assert.AreEqual(50, tracker.NoDamageSeconds);
 
             r.System.Surfaces.Create(SurfaceType.Poison, Vector3.zero, 2f, 20f, ElementOwner.Enemy, "enemy_poison_test");
             Advance(r, 2f);
             Assert.Greater(r.Damage.Count, 0);
-            Assert.IsTrue((bool)took.GetValue(tracker), "a quiet poison tick still breaks a no-damage streak");
+            Assert.AreEqual(0, tracker.NoDamageSeconds, "a quiet poison tick still breaks a no-damage streak");
         }
 
         // ---------------------------------------------------------------- presenter

@@ -7,8 +7,8 @@ namespace ProjectB.Data
     /// </summary>
     public enum AchievementConditionType
     {
-        /// <summary>Best wave reached (respects <see cref="AchievementData.runConstraint"/>).</summary>
-        ReachWave = 0,
+        /// <summary>Best run duration survived in whole seconds (respects <see cref="AchievementData.runConstraint"/>).</summary>
+        SurviveSeconds = 0,
         /// <summary>Lifetime kills.</summary>
         TotalKills = 1,
         /// <summary>Lifetime big-boss kills; <c>targetId</c> = boss id, empty = any boss.</summary>
@@ -17,8 +17,8 @@ namespace ProjectB.Data
         MaxAbilityLevel = 3,
         /// <summary>Best number of abilities owned in one run.</summary>
         CollectAbilitiesInRun = 4,
-        /// <summary>Best streak of consecutive waves without taking damage.</summary>
-        NoDamageWaves = 5,
+        /// <summary>Best continuous stretch without taking damage in whole seconds.</summary>
+        NoDamageSeconds = 5,
         /// <summary>Lifetime secret items found; <c>targetId</c> = item id.</summary>
         FindSecretItem = 6,
         /// <summary>Lifetime Challenge Shrines cleared.</summary>
@@ -48,8 +48,7 @@ namespace ProjectB.Data
         BossBeforeEnrage = 18,
         /// <summary>Lifetime big bosses killed while hero HP is at or below <c>conditionParam</c> percent.</summary>
         BossAtLowHp = 19,
-        /// <summary>Best run length in whole minutes.</summary>
-        RunDurationMinutes = 20,
+        // 20 (RunDurationMinutes) retired in 22.6a with marathon_30; do not reuse.
         /// <summary>Lifetime completed wave events; <c>targetId</c> = <see cref="ProjectB.Data.Enemies.WaveEventType"/> name, empty = any.</summary>
         WaveEventsCompleted = 21,
         /// <summary>Distinct wave event types completed (set).</summary>
@@ -58,8 +57,8 @@ namespace ProjectB.Data
         UniqueMutators = 23,
         /// <summary>Lifetime Second Wind triggers.</summary>
         SecondWindTriggers = 24,
-        /// <summary>Distinct heroes that reached wave <c>conditionParam</c> (set).</summary>
-        HeroesReachedWave = 25,
+        /// <summary>Distinct heroes that survived <c>conditionParam</c> seconds in a single run (set).</summary>
+        HeroesSurvivedSeconds = 25,
 
         // --- Meta (synced from SaveData by MetaAchievementSync) ---
         TotalRuns = 26,

@@ -15,7 +15,7 @@ using ProjectB.UI;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// UI redesign (variant A), Play tab: next wave goal selection, idle sway of the hero preview, per-mode text
+    /// UI redesign (variant A), Play tab: next time goal selection, idle sway of the hero preview, per-mode text
     /// alignment and the MainMenu wiring (podium, goal card, ability tiles + detail panel).
     /// </summary>
     public class PlayScreenTests
@@ -34,13 +34,13 @@ namespace ProjectB.Tests.EditMode
             created.Clear();
         }
 
-        private AchievementData Wave(string id, int target, string heroConstraint = "")
+        private AchievementData Survive(string id, int targetSeconds, string heroConstraint = "")
         {
             var a = ScriptableObject.CreateInstance<AchievementData>();
             created.Add(a);
             a.id = id;
-            a.conditionType = AchievementConditionType.ReachWave;
-            a.targetValue = target;
+            a.conditionType = AchievementConditionType.SurviveSeconds;
+            a.targetValue = targetSeconds;
             a.runConstraint = new AchievementRunConstraint { heroId = heroConstraint };
             return a;
         }
@@ -55,36 +55,36 @@ namespace ProjectB.Tests.EditMode
         // ───────────────────────── goal card ─────────────────────────
 
         [Test]
-        public void FindNextWaveGoal_PicksNearestOpenUnconstrainedWaveAboveBest()
+        public void FindNextTimeGoal_PicksNearestOpenUnconstrainedGoalAboveBestSeconds()
         {
-            var w5 = Wave("w5", 5);
-            var w10 = Wave("w10", 10);
-            var w20 = Wave("w20", 20);
-            var hero15 = Wave("hero15", 15, "mage");
+            var t60 = Survive("t60", 60);
+            var t180 = Survive("t180", 180);
+            var t360 = Survive("t360", 360);
+            var hero270 = Survive("hero270", 270, "mage");
             var kills = ScriptableObject.CreateInstance<AchievementData>();
             created.Add(kills);
             kills.id = "kills";
             kills.conditionType = AchievementConditionType.TotalKills;
             kills.targetValue = 8;
 
-            var all = new List<AchievementData> { w20, hero15, kills, w10, w5 };
-            var completed = new HashSet<string> { "w5" };
+            var all = new List<AchievementData> { t360, hero270, kills, t180, t60 };
+            var completed = new HashSet<string> { "t60" };
 
-            Assert.AreSame(w10, PlayGoalCardUI.FindNextWaveGoal(all, completed.Contains, 7), "nearest open wave goal above the record");
-            Assert.AreSame(w20, PlayGoalCardUI.FindNextWaveGoal(all, completed.Contains, 12), "constrained (hero) goals are skipped");
+            Assert.AreSame(t180, PlayGoalCardUI.FindNextTimeGoal(all, completed.Contains, 120), "nearest open time goal above the record");
+            Assert.AreSame(t360, PlayGoalCardUI.FindNextTimeGoal(all, completed.Contains, 200), "constrained (hero) goals are skipped");
 
-            completed.Add("w10");
-            completed.Add("w20");
-            Assert.IsNull(PlayGoalCardUI.FindNextWaveGoal(all, completed.Contains, 30), "nothing left → card shows the record only");
-            Assert.IsNull(PlayGoalCardUI.FindNextWaveGoal(null, completed.Contains, 3));
+            completed.Add("t180");
+            completed.Add("t360");
+            Assert.IsNull(PlayGoalCardUI.FindNextTimeGoal(all, completed.Contains, 600), "nothing left → card shows the record only");
+            Assert.IsNull(PlayGoalCardUI.FindNextTimeGoal(null, completed.Contains, 60));
         }
 
         [Test]
-        public void FindNextWaveGoal_FallsBackToSmallestOpenGoal_WhenRecordAlreadyPassedIt()
+        public void FindNextTimeGoal_FallsBackToSmallestOpenGoal_WhenRecordAlreadyPassedIt()
         {
-            var w10 = Wave("w10", 10);
-            var all = new List<AchievementData> { w10 };
-            Assert.AreSame(w10, PlayGoalCardUI.FindNextWaveGoal(all, _ => false, 25), "an unclaimed goal below the record is still shown");
+            var t180 = Survive("t180", 180);
+            var all = new List<AchievementData> { t180 };
+            Assert.AreSame(t180, PlayGoalCardUI.FindNextTimeGoal(all, _ => false, 400), "an unclaimed goal below the record is still shown");
         }
 
         // ───────────────────────── preview + adaptive text ─────────────────────────
@@ -170,11 +170,14 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void GoalCard_ShowsTheTimeRecord_AndKeepsTheWaveGoal()
+        public void GoalCard_ShowsTimeProgress_AndNextTimeGoal()
         {
             using var save = new SaveManager(new InMemorySaveStorage());
-            save.Data.bestRunSeconds = 462.8f;
-            save.Data.bestWave = 4;
+            save.Data.bestRunSeconds = 492.8f; // 08:12
+            save.Data.bestWave = 1; // ignored by time goals
+            save.CompleteAchievement("reach_wave_5", saveImmediately: false);
+            save.CompleteAchievement("reach_wave_10", saveImmediately: false);
+            save.CompleteAchievement("reach_wave_20", saveImmediately: false);
             var achievements = new AchievementManager(save);
 
             var root = new GameObject("GoalCard", typeof(RectTransform));
@@ -188,11 +191,24 @@ namespace ProjectB.Tests.EditMode
             card.Construct(save, achievements);
             card.Refresh();
 
-            Assert.AreEqual(Loc.Format("ui.play.best_time", "07:42"), best.text, "22.1f: the record is the longest run");
-            Assert.AreEqual(PlayGoalCardUI.FormatRecord(462.8f), best.text);
+            Assert.AreEqual("reach_wave_35", card.CurrentGoalId, "next goal above 08:12 is 10:00 (reach_wave_35)");
+            Assert.AreEqual(Loc.Format("ui.play.time_progress_dim", "08:12", "10:00"), best.text);
+            StringAssert.Contains(RewardDisplayFormatter.FormatRewardShort(
+                UnityEditor.AssetDatabase.LoadAssetAtPath<AchievementData>("Assets/Resources/Achievements/reach_wave_35.asset")), reward.text);
             Assert.AreEqual(Loc.Format("ui.play.best_time", "00:00"), PlayGoalCardUI.FormatRecord(0f));
-            Assert.IsNotNull(card.CurrentGoalId, "the next reward is still a wave achievement (22.6 moves it to time)");
-            StringAssert.Contains(Loc.Format("ui.play.wave_progress", 4, 5), reward.text);
+
+            // Non-compact mode uses "Reward at 10:00: ..." and falls back to goals_done when all time rewards are collected.
+            card.EditorSetup(best, null, reward, null, null, compactFormat: false);
+            card.Refresh();
+            StringAssert.Contains("10:00", reward.text);
+
+            save.CompleteAchievement("reach_wave_35", saveImmediately: false);
+            save.CompleteAchievement("reach_wave_60", saveImmediately: false);
+            save.Data.bestRunSeconds = 920f;
+            card.Refresh();
+            Assert.IsNull(card.CurrentGoalId);
+            Assert.AreEqual(PlayGoalCardUI.FormatRecord(920f), best.text);
+            Assert.AreEqual(Loc.Get("ui.play.goals_done", "All time rewards collected"), reward.text);
         }
 
         [Test]
@@ -225,7 +241,7 @@ namespace ProjectB.Tests.EditMode
                 return tmp;
             }
 
-            TextMeshProUGUI best = Label("BestValue", row, "Record: 08:42", TextOverflowModes.Overflow);
+            TextMeshProUGUI best = Label("BestValue", row, "Record 08:12 / 10:00", TextOverflowModes.Overflow);
             best.gameObject.AddComponent<TextKeepsWidth>();
             var rewardRow = new GameObject("RewardRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement))
                 .GetComponent<RectTransform>();
@@ -240,7 +256,7 @@ namespace ProjectB.Tests.EditMode
             icon.transform.SetParent(rewardRow, false);
             icon.minWidth = 28f;
             icon.preferredWidth = 28f;
-            TextMeshProUGUI reward = Label("Reward", rewardRow, "Wave 34 / 35 - next: Vampiric Fang", TextOverflowModes.Ellipsis);
+            TextMeshProUGUI reward = Label("Reward", rewardRow, "next: Vampiric Fang Very Long Name", TextOverflowModes.Ellipsis);
 
             LayoutRebuilder.ForceRebuildLayoutImmediate(row);
 
@@ -262,7 +278,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(catalog, "Resources/HeroCatalog.asset must exist");
 
             using var save = new SaveManager(new InMemorySaveStorage());
-            save.Data.bestWave = 12;
+            save.Data.bestRunSeconds = 216f;
             var ach = new AchievementManager(save);
             ach.AddProgress("clear_3_shrines", 1);
             var heroService = new SelectedHeroService(save, catalog);
@@ -320,13 +336,14 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(ActivePreviewRenderer(), "Knight preview renderer");
             Assert.IsFalse(ActivePreviewRenderer().HasPropertyBlock(), "Unlocked hero is not silhouetted");
 
-            // Mage (locked: reach_wave_20, bestWave = 12)
+            // Mage (locked: reach_wave_20 = 6:00, bestRunSeconds = 216 = 3:36)
             ui.SelectNext();
             Assert.IsFalse(startGo.activeSelf, "StartButton hidden for locked hero");
             Assert.IsTrue(lockGo.activeSelf, "LockOverlay shown for locked hero");
-            StringAssert.Contains("12", progText.text);
-            StringAssert.Contains("/ 20", progText.text);
-            Assert.AreEqual(12f / 20f, fillImg.fillAmount, 0.001f);
+            StringAssert.Contains("6:00", reqText.text);
+            StringAssert.Contains("3:36", progText.text);
+            StringAssert.Contains("/ 6:00", progText.text);
+            Assert.AreEqual(216f / 360f, fillImg.fillAmount, 0.001f);
             Assert.IsNotNull(ActivePreviewRenderer(), "Mage preview renderer");
             ActivePreviewRenderer().GetPropertyBlock(block);
             Color actualBase = block.GetColor("_BaseColor");

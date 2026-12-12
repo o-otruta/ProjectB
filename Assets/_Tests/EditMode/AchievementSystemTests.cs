@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
 using ProjectB.Abilities;
@@ -8,6 +9,8 @@ using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
 using ProjectB.Meta;
+using ProjectB.Player;
+using ProjectB.UI;
 
 namespace ProjectB.Tests.EditMode
 {
@@ -57,7 +60,7 @@ namespace ProjectB.Tests.EditMode
         public void Catalog_Has50Plus_WithEveryCategory_LocalizationKeysAndIcons()
         {
             var all = manager.GetAllAchievements();
-            Assert.GreaterOrEqual(all.Count, 50);
+            Assert.AreEqual(57, all.Count);
 
             var categories = new HashSet<AchievementCategory>();
             var ids = new HashSet<string>();
@@ -71,10 +74,13 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(a.runConstraint, $"{a.id} runConstraint");
                 if (a.runConstraint.HasAny)
                 {
-                    Assert.AreEqual(AchievementConditionType.ReachWave, a.conditionType, $"{a.id}: constraints only apply to ReachWave");
+                    Assert.AreEqual(AchievementConditionType.SurviveSeconds, a.conditionType, $"{a.id}: constraints only apply to SurviveSeconds");
                 }
                 categories.Add(a.category);
             }
+
+            Assert.IsFalse(ids.Contains("speedrun_w10"));
+            Assert.IsFalse(ids.Contains("marathon_30"));
 
             foreach (AchievementCategory c in Enum.GetValues(typeof(AchievementCategory)))
             {
@@ -162,32 +168,27 @@ namespace ProjectB.Tests.EditMode
         // ------------------------------------------------------------ conditions
 
         [Test]
-        public void ReachWave_Constraints_FilterByAbilitiesHeroRerollsAndTime()
+        public void SurviveSeconds_Constraints_FilterByAbilitiesHeroAndRerolls()
         {
             // Without a run snapshot constrained achievements never progress.
-            manager.OnWaveReached(30);
+            manager.OnRunTimeSurvived(540);
             Assert.AreEqual(0, Progress("minimalist_w15"));
             Assert.AreEqual(0, Progress("knight_w30"));
             Assert.IsTrue(Completed("reach_wave_20"));
 
-            manager.OnWaveReached(15, new AchievementRunContext("mage", 2, 0, false, 600f));
+            manager.OnRunTimeSurvived(270, new AchievementRunContext("mage", 2, 0, false));
             Assert.IsFalse(Completed("minimalist_w15"), "Two active abilities break Minimalist");
-            manager.OnWaveReached(15, new AchievementRunContext("mage", 1, 3, false, 600f));
+            manager.OnRunTimeSurvived(270, new AchievementRunContext("mage", 1, 3, false));
             Assert.IsTrue(Completed("minimalist_w15"));
 
-            manager.OnWaveReached(25, new AchievementRunContext("knight", 3, 1, true, 900f));
+            manager.OnRunTimeSurvived(450, new AchievementRunContext("knight", 3, 1, true));
             Assert.IsFalse(Completed("fate_w25"), "Rerolls break Trust in Fate");
             Assert.IsFalse(Completed("pure_power_w20"), "A passive breaks Pure Power");
-            manager.OnWaveReached(25, new AchievementRunContext("knight", 3, 0, false, 900f));
+            manager.OnRunTimeSurvived(450, new AchievementRunContext("knight", 3, 0, false));
             Assert.IsTrue(Completed("fate_w25"));
             Assert.IsTrue(Completed("pure_power_w20"));
 
-            manager.OnWaveReached(10, new AchievementRunContext("knight", 3, 0, false, 241f));
-            Assert.IsFalse(Completed("speedrun_w10"));
-            manager.OnWaveReached(10, new AchievementRunContext("knight", 3, 0, false, 239f));
-            Assert.IsTrue(Completed("speedrun_w10"));
-
-            manager.OnWaveReached(30, new AchievementRunContext("ranger", 3, 3, false, 2000f));
+            manager.OnRunTimeSurvived(540, new AchievementRunContext("ranger", 3, 3, false));
             Assert.IsTrue(Completed("ranger_w30"));
             Assert.IsFalse(Completed("knight_w30"));
         }
@@ -195,17 +196,17 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void SetConditions_CountDistinctMembers_AndPersist()
         {
-            var ctx = new AchievementRunContext("knight", 1, 1, false, 100f);
-            manager.OnWaveReached(15, ctx);
-            manager.OnWaveReached(20, ctx);
+            var ctx = new AchievementRunContext("knight", 1, 1, false);
+            manager.OnRunTimeSurvived(270, ctx);
+            manager.OnRunTimeSurvived(360, ctx);
             Assert.AreEqual(1, Progress("all_heroes_w15"), "Same hero counts once");
-            manager.OnWaveReached(14, new AchievementRunContext("mage", 1, 1, false, 100f));
-            Assert.AreEqual(1, Progress("all_heroes_w15"), "Below the wave threshold");
+            manager.OnRunTimeSurvived(269, new AchievementRunContext("mage", 1, 1, false));
+            Assert.AreEqual(1, Progress("all_heroes_w15"), "Below the time threshold");
             Assert.IsTrue(manager.HasSetMember("all_heroes_w15", "knight"));
 
             foreach (string hero in new[] { "mage", "ranger", "necromancer" })
             {
-                manager.OnWaveReached(15, new AchievementRunContext(hero, 1, 1, false, 100f));
+                manager.OnRunTimeSurvived(270, new AchievementRunContext(hero, 1, 1, false));
             }
             Assert.IsTrue(Completed("all_heroes_w15"));
 
@@ -216,6 +217,8 @@ namespace ProjectB.Tests.EditMode
             manager.OnWaveEventCompleted(WaveEventType.BloodMoon);
             Assert.AreEqual(2, Progress("all_wave_events"));
             Assert.AreEqual(2, Progress("gold_goblin_5"), "Other events don't count as goblins");
+            manager.OnWaveEventCompleted(WaveEventType.EliteAmbush);
+            Assert.IsTrue(Completed("all_wave_events"), "All 3 events complete Eventful");
 
             manager.OnReactionTriggered("steam", 1);
             manager.OnReactionTriggered("steam", 1);
@@ -345,18 +348,220 @@ namespace ProjectB.Tests.EditMode
                 bus.Publish(new CardOfferShownEvent(2, null, null, null, 2, 2, isReroll: true));
                 Assert.IsTrue(tracker.UsedReroll);
                 save.Data.selectedHeroId = "knight";
-                bus.Publish(new WaveCompletedEvent(24, 25));
+                stats.Clock.Tick(450f, GameState.Playing);
+                tracker.Tick();
                 Assert.IsTrue(Completed("reach_wave_20"));
                 Assert.IsFalse(Completed("fate_w25"), "A rerolled run cannot complete Trust in Fate");
 
-                stats.Clock.Tick(31f * 60f, GameState.Playing);
                 bus.Publish(new GameOverEvent(25, 10));
-                Assert.IsTrue(Completed("marathon_30"));
             }
             finally
             {
                 tracker.Dispose();
             }
+        }
+
+        [Test]
+        public void RunTracker_SurviveSeconds_TriggersFromRunClock_NotWaveCompletedEvent()
+        {
+            using var bus = new GameEventBus();
+            var clock = new RunClock();
+            var stats = new RunStatistics(clock);
+            var tracker = new AchievementRunTracker(bus, manager, stats, save, runClock: clock);
+            tracker.Start();
+            try
+            {
+                bus.Publish(new WaveCompletedEvent(1, 35));
+                Assert.IsFalse(Completed("reach_wave_5"));
+                Assert.IsFalse(Completed("reach_wave_10"));
+                Assert.IsFalse(Completed("reach_wave_20"));
+                Assert.IsFalse(Completed("reach_wave_35"));
+                Assert.AreEqual(0, Progress("reach_wave_5"));
+
+                clock.Tick(59.9f, GameState.Playing);
+                tracker.Tick();
+                Assert.IsFalse(Completed("reach_wave_5"));
+                Assert.AreEqual(59, Progress("reach_wave_5"));
+
+                clock.Tick(5f, GameState.Paused);
+                clock.Tick(5f, GameState.LevelUp);
+                tracker.Tick();
+                Assert.AreEqual(59, Progress("reach_wave_5"), "Paused / LevelUp time must not advance survival progress");
+
+                clock.Tick(0.2f, GameState.Playing);
+                tracker.Tick();
+                Assert.IsTrue(Completed("reach_wave_5"));
+
+                clock.Tick(120f, GameState.Playing);
+                tracker.Tick();
+                Assert.IsTrue(Completed("reach_wave_10"));
+                Assert.IsTrue(save.IsAbilityUnlocked("LaserTurret"));
+
+                clock.Tick(180f, GameState.Playing);
+                tracker.Tick();
+                Assert.IsTrue(Completed("reach_wave_20"));
+                Assert.IsTrue(save.IsHeroUnlocked("mage"));
+
+                clock.Tick(240f, GameState.Playing);
+                tracker.Tick();
+                Assert.IsTrue(Completed("reach_wave_35"));
+                Assert.IsTrue(save.IsAbilityUnlocked("VampiricFang"));
+
+                clock.Tick(300f, GameState.Playing);
+                tracker.Tick();
+                Assert.IsTrue(Completed("reach_wave_60"));
+            }
+            finally
+            {
+                tracker.Dispose();
+            }
+        }
+
+        [Test]
+        public void RunTracker_NoDamageSeconds_ResetsOnHit_QuietStatusDamage_AndClockJump()
+        {
+            using var bus = new GameEventBus();
+            var clock = new RunClock();
+            var stats = new RunStatistics(clock);
+            var heroGo = new GameObject("TestHeroHealth");
+            var heroHealth = heroGo.AddComponent<HeroHealth>();
+            heroHealth.Construct(new HeroRuntimeStats(), bus);
+            typeof(HeroHealth).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(heroHealth, null);
+
+            var tracker = new AchievementRunTracker(bus, manager, stats, save, heroHealth: heroHealth, runClock: clock);
+            tracker.Start();
+            try
+            {
+                clock.Tick(80f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(80, Progress("no_damage_5_waves"));
+                Assert.IsFalse(Completed("no_damage_5_waves"));
+
+                heroHealth.TakeDamage(5, "test_enemy");
+                Assert.AreEqual(0, tracker.NoDamageSeconds);
+
+                clock.Tick(20f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(20, tracker.NoDamageSeconds);
+                Assert.IsFalse(Completed("no_damage_5_waves"));
+
+                heroHealth.TakeStatusDamage(3, "test_burn", HeroDamageKind.Status);
+                Assert.AreEqual(0, tracker.NoDamageSeconds, "Quiet status damage also resets the no-damage stretch");
+
+                clock.Tick(80f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(80, tracker.NoDamageSeconds);
+
+                clock.JumpTo(500f);
+                tracker.Tick();
+                Assert.AreEqual(0, tracker.NoDamageSeconds, "A clock jump resets the no-damage stretch instead of crediting skipped time");
+                Assert.IsFalse(Completed("no_damage_5_waves"));
+
+                clock.Tick(20f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(20, tracker.NoDamageSeconds);
+                Assert.IsFalse(Completed("no_damage_5_waves"));
+
+                clock.Tick(70f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(90, tracker.NoDamageSeconds);
+                Assert.IsTrue(Completed("no_damage_5_waves"));
+                Assert.IsTrue(save.IsAbilityUnlocked("CriticalLens"));
+
+                clock.Tick(180f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(270, tracker.NoDamageSeconds);
+                Assert.IsTrue(Completed("no_damage_15_waves"));
+            }
+            finally
+            {
+                tracker.Dispose();
+                UnityEngine.Object.DestroyImmediate(heroGo);
+            }
+        }
+
+        [Test]
+        public void RunTracker_HeroesSurvivedSeconds_CountsEachHeroOncePerRun()
+        {
+            using var bus = new GameEventBus();
+            var clock = new RunClock();
+            var stats = new RunStatistics(clock);
+            save.Data.selectedHeroId = "knight";
+            var tracker = new AchievementRunTracker(bus, manager, stats, save, runClock: clock);
+            tracker.Start();
+            try
+            {
+                clock.Tick(269f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(0, Progress("all_heroes_w15"));
+
+                clock.Tick(1f, GameState.Playing);
+                tracker.Tick();
+                Assert.AreEqual(1, Progress("all_heroes_w15"));
+                Assert.IsTrue(manager.HasSetMember("all_heroes_w15", "knight"));
+
+                for (int s = 271; s <= 350; s++)
+                {
+                    clock.Tick(1f, GameState.Playing);
+                    tracker.Tick();
+                }
+                Assert.AreEqual(1, Progress("all_heroes_w15"), "Repeated ticks past threshold count the hero only once");
+            }
+            finally
+            {
+                tracker.Dispose();
+            }
+        }
+
+        [Test]
+        public void RunTracker_Ticking60SecondsOfRun_AllocatesNothing()
+        {
+            // Mark achievements below/inside 240..300s completed so steady-state progress updates don't fire one-off unlocks,
+            // while leaving later SurviveSeconds achievements open so every whole second writes progress.
+            foreach (string id in new[] { "reach_wave_5", "reach_wave_10", "minimalist_w15", "no_damage_5_waves", "no_damage_15_waves" })
+            {
+                save.CompleteAchievement(id, saveImmediately: false);
+            }
+            save.Data.selectedHeroId = "knight";
+            save.Data.achievementSetEntries.Add("all_heroes_w15|knight");
+
+            using var bus = new GameEventBus();
+            var clock = new RunClock();
+            clock.JumpTo(240f);
+            var stats = new RunStatistics(clock);
+            var tracker = new AchievementRunTracker(bus, manager, stats, save, runClock: clock);
+            tracker.Start();
+            try
+            {
+                // Warm up one tick outside the measured window.
+                clock.Tick(1f / 60f, GameState.Playing);
+                tracker.Tick();
+
+                Assert.IsTrue(GcAllocs.CanCount(), "GC.Alloc recorder must see a known allocation");
+                GcAllocs.Begin();
+                for (int i = 0; i < 60 * 60; i++)
+                {
+                    clock.Tick(1f / 60f, GameState.Playing);
+                    tracker.Tick();
+                }
+                int allocations = GcAllocs.End();
+
+                Assert.AreEqual(0, allocations, "60 seconds of AchievementRunTracker ticks must allocate nothing");
+                Assert.AreEqual(300, Progress("reach_wave_20"));
+            }
+            finally
+            {
+                tracker.Dispose();
+            }
+        }
+
+        [Test]
+        public void AchievementItemUI_FormatsTimeProgressAsClock_AndCountsAsIntegers()
+        {
+            Assert.AreEqual("2:05", AchievementItemUI.FormatProgressValue(AchievementConditionType.SurviveSeconds, 125));
+            Assert.AreEqual("1:30", AchievementItemUI.FormatProgressValue(AchievementConditionType.NoDamageSeconds, 90));
+            Assert.AreEqual("2", AchievementItemUI.FormatProgressValue(AchievementConditionType.HeroesSurvivedSeconds, 2));
+            Assert.AreEqual("3", AchievementItemUI.FormatProgressValue(AchievementConditionType.UniqueWaveEvents, 3));
         }
 
         [Test]

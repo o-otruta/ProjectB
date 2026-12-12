@@ -19,6 +19,9 @@ namespace ProjectB.Meta
         private readonly List<AchievementData> _allAchievements;
         private readonly Dictionary<string, AchievementData> _achievementsById;
         private readonly Dictionary<AchievementConditionType, List<AchievementData>> _achievementsByCondition;
+        private readonly List<AchievementData> _surviveSecondsAchievements;
+        private readonly List<AchievementData> _noDamageSecondsAchievements;
+        private readonly List<AchievementData> _heroesSurvivedSecondsAchievements;
         private readonly HashSet<string> _completedIds;
         private readonly HashSet<string> _setEntries;
         // "achievement|member" keys built once per session: a set check built a new key string on every first reaction of a run.
@@ -68,6 +71,10 @@ namespace ProjectB.Meta
                     _saveManager.Data.achievementProgress.Add(achievement.id, 0);
                 }
             }
+
+            _achievementsByCondition.TryGetValue(AchievementConditionType.SurviveSeconds, out _surviveSecondsAchievements);
+            _achievementsByCondition.TryGetValue(AchievementConditionType.NoDamageSeconds, out _noDamageSecondsAchievements);
+            _achievementsByCondition.TryGetValue(AchievementConditionType.HeroesSurvivedSeconds, out _heroesSurvivedSecondsAchievements);
         }
 
         /// <summary>Category → sortOrder → id (stable order for the Achievements screen and tests).</summary>
@@ -85,7 +92,25 @@ namespace ProjectB.Meta
 
         public IReadOnlyList<AchievementData> GetAllAchievements() => _allAchievements;
 
+        public IReadOnlyList<AchievementData> GetHeroesSurvivedAchievements() => _heroesSurvivedSecondsAchievements;
+
         public bool HasConditionType(AchievementConditionType type) => _achievementsByCondition.ContainsKey(type);
+
+        /// <summary>Ensures every achievement has an entry in <c>achievementProgress</c> before a run ticks.</summary>
+        public void PrepareRunProgressEntries()
+        {
+            EnsureCachesSynced();
+            var progress = _saveManager?.Data?.achievementProgress;
+            if (progress == null) return;
+            for (int i = 0; i < _allAchievements.Count; i++)
+            {
+                var achievement = _allAchievements[i];
+                if (achievement != null && !string.IsNullOrEmpty(achievement.id) && !progress.ContainsKey(achievement.id))
+                {
+                    progress.Add(achievement.id, 0);
+                }
+            }
+        }
 
         public void ClearRunUnlocks()
         {
@@ -159,10 +184,10 @@ namespace ProjectB.Meta
             }
 
             if (data != null
-                && achievement.conditionType == AchievementConditionType.ReachWave
+                && achievement.conditionType == AchievementConditionType.SurviveSeconds
                 && (achievement.runConstraint == null || !achievement.runConstraint.HasAny))
             {
-                progress = Mathf.Max(progress, data.bestWave);
+                progress = Mathf.Max(progress, Mathf.FloorToInt(Mathf.Max(0f, data.bestRunSeconds)));
             }
 
             return Mathf.Clamp(progress, 0, target);
@@ -347,37 +372,44 @@ namespace ProjectB.Meta
             AddProgressByType(AchievementConditionType.TotalKills, 1);
         }
 
-        /// <summary>Unconstrained wave progress (legacy entry point; constrained achievements are skipped).</summary>
-        public void OnWaveReached(int wave)
+        /// <summary>Unconstrained run survival time progress (constrained achievements are skipped).</summary>
+        public void OnRunTimeSurvived(int survivedSeconds)
         {
-            OnWaveReached(wave, default);
+            OnRunTimeSurvived(survivedSeconds, default, includeHeroSet: true);
         }
 
-        /// <summary>Wave progress with a run snapshot: constrained ReachWave achievements and HeroesReachedWave.</summary>
-        public void OnWaveReached(int wave, in AchievementRunContext context)
+        /// <summary>Run survival time progress with a run snapshot: constrained SurviveSeconds and optionally HeroesSurvivedSeconds.</summary>
+        public void OnRunTimeSurvived(int survivedSeconds, in AchievementRunContext context, bool includeHeroSet = true)
         {
-            if (_achievementsByCondition.TryGetValue(AchievementConditionType.ReachWave, out var list))
+            if (_surviveSecondsAchievements != null)
             {
-                for (int i = 0; i < list.Count; i++)
+                for (int i = 0; i < _surviveSecondsAchievements.Count; i++)
                 {
-                    var achievement = list[i];
+                    var achievement = _surviveSecondsAchievements[i];
                     var constraint = achievement.runConstraint;
                     if (constraint != null && constraint.HasAny && !constraint.IsSatisfiedBy(context)) continue;
-                    RaiseProgressTo(achievement, wave);
+                    RaiseProgressTo(achievement, survivedSeconds);
                 }
             }
 
-            if (context.IsValid && !string.IsNullOrEmpty(context.HeroId) &&
-                _achievementsByCondition.TryGetValue(AchievementConditionType.HeroesReachedWave, out var heroList))
+            if (includeHeroSet && context.IsValid && !string.IsNullOrEmpty(context.HeroId) &&
+                _heroesSurvivedSecondsAchievements != null)
             {
-                for (int i = 0; i < heroList.Count; i++)
+                for (int i = 0; i < _heroesSurvivedSecondsAchievements.Count; i++)
                 {
-                    if (wave >= heroList[i].conditionParam)
+                    if (survivedSeconds >= _heroesSurvivedSecondsAchievements[i].conditionParam)
                     {
-                        AddSetMember(heroList[i], context.HeroId);
+                        AddSetMember(_heroesSurvivedSecondsAchievements[i], context.HeroId);
                     }
                 }
             }
+        }
+
+        /// <summary>Records one hero crossing a <see cref="AchievementConditionType.HeroesSurvivedSeconds"/> threshold (called once per run per achievement by the tracker).</summary>
+        public void RecordHeroSurvivedThreshold(AchievementData achievement, string heroId)
+        {
+            if (achievement == null || string.IsNullOrEmpty(heroId)) return;
+            AddSetMember(achievement, heroId);
         }
 
         public void OnBossDefeated(string bossId)
@@ -410,9 +442,13 @@ namespace ProjectB.Meta
             SetProgressByType(AchievementConditionType.CollectAbilitiesInRun, uniqueAbilitiesCount);
         }
 
-        public void OnNoDamageWaves(int consecutiveWaves)
+        public void OnNoDamageSeconds(int consecutiveSeconds)
         {
-            SetProgressByType(AchievementConditionType.NoDamageWaves, consecutiveWaves);
+            if (_noDamageSecondsAchievements == null) return;
+            for (int i = 0; i < _noDamageSecondsAchievements.Count; i++)
+            {
+                RaiseProgressTo(_noDamageSecondsAchievements[i], consecutiveSeconds);
+            }
         }
 
         public void OnSecretItemFound(string secretItemId)
@@ -473,11 +509,6 @@ namespace ProjectB.Meta
                     AddProgress(list[i].id, 1);
                 }
             }
-        }
-
-        public void OnRunDuration(int minutes)
-        {
-            SetProgressByType(AchievementConditionType.RunDurationMinutes, minutes);
         }
 
         public void OnWaveEventCompleted(WaveEventType eventType)

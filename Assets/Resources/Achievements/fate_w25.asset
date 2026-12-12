@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: fate_w25
   title: Trust in Fate
-  description: Reach Wave 25 without rerolling cards
+  description: Survive 7:30 without rerolling cards
   category: 4
   sortOrder: 4
   nameKey: ach.fate_w25.title
   descriptionKey: ach.fate_w25.desc
   icon: {fileID: 21300000, guid: a6a3e764dbb52f04681b577e79b6a42c, type: 3}
   conditionType: 0
-  targetValue: 25
+  targetValue: 450
   targetId: 
   conditionParam: 0
   runConstraint:

@@ -59,8 +59,8 @@ namespace ProjectB.Tests.EditMode
             var manager = new AchievementManager(saveManager);
             manager.ClearRunUnlocks();
 
-            // Wave 10 -> LaserTurret
-            manager.OnWaveReached(10);
+            // 3:00 -> LaserTurret
+            manager.OnRunTimeSurvived(180);
             Assert.IsTrue(saveManager.IsAbilityUnlocked("LaserTurret"));
 
             // 2000 kills in one run -> BlackHole

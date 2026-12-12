@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: all_wave_events
   title: Eventful
-  description: Complete all 5 wave events
+  description: Complete all 3 events
   category: 4
   sortOrder: 7
   nameKey: ach.all_wave_events.title
   descriptionKey: ach.all_wave_events.desc
   icon: {fileID: 21300000, guid: 2e985263a352cc64d82987e06d0a3865, type: 3}
   conditionType: 22
-  targetValue: 5
+  targetValue: 3
   targetId: 
   conditionParam: 0
   runConstraint:

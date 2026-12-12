@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: defeat_necromancer
   title: Soul Vanquisher
-  description: Defeat the Necromancer (Wave 50)
+  description: Defeat the Necromancer
   category: 1
   sortOrder: 3
   nameKey: ach.defeat_necromancer.title

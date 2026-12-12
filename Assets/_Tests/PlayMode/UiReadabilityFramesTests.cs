@@ -54,6 +54,7 @@ namespace ProjectB.Tests.PlayMode
         public const string ScreensPref = "ProjectB.UiReadabilityScreens";
         private static bool runTimeOnly;
         private static bool codexOnly;
+        private static bool achievementsOnly;
         private const float MinReadablePx = 10f;
         private const string Abilities = "Assets/_ScriptableObjects/Abilities/";
         private const string Cards = "Assets/_ScriptableObjects/Cards/";
@@ -80,6 +81,7 @@ namespace ProjectB.Tests.PlayMode
             string screens = EditorPrefs.GetString(ScreensPref, "");
             runTimeOnly = screens == "runtime";
             codexOnly = screens == "codex";
+            achievementsOnly = screens == "achievements";
             logDirectory = Path.Combine("Logs", "UiReadability", label);
             Directory.CreateDirectory(outputDirectory);
             Directory.CreateDirectory(logDirectory);
@@ -114,6 +116,10 @@ namespace ProjectB.Tests.PlayMode
                     if (codexOnly)
                     {
                         yield return CaptureCodex(save, suffix);
+                    }
+                    else if (achievementsOnly)
+                    {
+                        yield return CaptureAchievements(save, suffix);
                     }
                     else
                     {
@@ -264,6 +270,68 @@ namespace ProjectB.Tests.PlayMode
             yield return Capture($"menu_achievements_{suffix}.png");
             menu.OnPlayClicked();
             yield return WaitRealtime(0.5f);
+        }
+
+        private static IEnumerator CaptureAchievements(SaveManager save, string suffix)
+        {
+            BalanceBotMetaProfile profile = Profile(BalanceBotMetaTier.Mid);
+            SaveData data = profile.BuildSaveData("knight");
+            Object.Destroy(profile);
+            data.coins = 4321;
+            data.bossShards = 37;
+            data.totalRuns = 5;
+            data.ftueMenuFlowCompleted = true;
+            data.bestRunSeconds = 492f; // 08:12 -> goal card points to 10:00 (Vampiric Fang)
+            data.completedAchievements.Clear();
+            data.completedAchievements.Add("reach_wave_5");
+            data.completedAchievements.Add("reach_wave_10");
+            data.completedAchievements.Add("reach_wave_20");
+            data.achievementProgress["no_damage_5_waves"] = 45;
+            data.achievementProgress["no_damage_15_waves"] = 45;
+            data.achievementProgress["all_heroes_w15"] = 1;
+            data.achievementProgress["all_wave_events"] = 1;
+            data.achievementProgress["minimalist_w15"] = 180;
+            data.achievementProgress["knight_w30"] = 492;
+            save.ReplaceDataInMemory(data, saveToActiveStorage: true);
+
+            MainMenuUI menu = null;
+            yield return LoadMenu(m => menu = m);
+            yield return Capture($"menu_hub_goal_{suffix}.png");
+
+            menu.OnAchievementsClicked();
+            yield return WaitRealtime(1.0f);
+            var achScreen = Object.FindAnyObjectByType<AchievementScreenUI>(FindObjectsInactive.Include);
+            Assert.That(achScreen, Is.Not.Null, "AchievementScreenUI");
+            yield return Capture($"menu_achievements_all_{suffix}.png");
+
+            achScreen.SetCategoryFilter(AchievementCategory.Progress);
+            yield return WaitRealtime(0.5f);
+            yield return Capture($"menu_achievements_progress_{suffix}.png");
+
+            achScreen.SetCategoryFilter(AchievementCategory.Challenge);
+            yield return WaitRealtime(0.5f);
+            yield return Capture($"menu_achievements_challenge_{suffix}.png");
+
+            achScreen.SetCategoryFilter(AchievementCategory.Bosses);
+            yield return WaitRealtime(0.5f);
+            yield return Capture($"menu_achievements_bosses_{suffix}.png");
+
+            menu.OnPlayClicked();
+            yield return WaitRealtime(0.4f);
+
+            // Show locked Mage (6:00 unlock requirement, 3:36 / 6:00 progress) if HeroSelectionUI is present.
+            SaveData lockedData = save.Data;
+            lockedData.bestRunSeconds = 216f;
+            lockedData.completedAchievements.Remove("reach_wave_20");
+            lockedData.unlockedHeroIds.Remove("mage");
+            save.ReplaceDataInMemory(lockedData, saveToActiveStorage: true);
+            var heroUi = Object.FindAnyObjectByType<HeroSelectionUI>(FindObjectsInactive.Include);
+            if (heroUi != null)
+            {
+                heroUi.SelectNext();
+                yield return WaitRealtime(0.4f);
+                yield return Capture($"menu_hub_mage_locked_{suffix}.png");
+            }
         }
 
         // ------------------------------------------------------------------ run

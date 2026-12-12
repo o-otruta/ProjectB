@@ -139,7 +139,12 @@ namespace ProjectB.UI
             }
             else
             {
-                if (progressText != null) SetTextIfChanged(progressText, $"{Mathf.Min(currentProgress, data.targetValue)} / {data.targetValue}");
+                if (progressText != null)
+                {
+                    int clamped = Mathf.Min(currentProgress, data.targetValue);
+                    SetTextIfChanged(progressText,
+                        $"{FormatProgressValue(data.conditionType, clamped)} / {FormatProgressValue(data.conditionType, data.targetValue)}");
+                }
 
                 if (progressBarBackground != null && !progressBarBackground.activeSelf) progressBarBackground.SetActive(true);
                 if (progressBarFill != null)
@@ -162,6 +167,15 @@ namespace ProjectB.UI
                 if (itemButton != null && itemButton.interactable) itemButton.interactable = false;
             }
         }
+
+        public static bool IsTimeCondition(AchievementConditionType conditionType) =>
+            conditionType == AchievementConditionType.SurviveSeconds ||
+            conditionType == AchievementConditionType.NoDamageSeconds;
+
+        public static string FormatProgressValue(AchievementConditionType conditionType, int value) =>
+            IsTimeCondition(conditionType)
+                ? VictoryPresenter.FormatClock(Mathf.Max(0, value))
+                : value.ToString();
 
         private static void SetTextIfChanged(TMP_Text textComponent, string value)
         {

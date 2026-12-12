@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: no_damage_15_waves
   title: Ghost
-  description: Clear 15 waves in a row without taking damage
+  description: Survive 4:30 in a row without taking damage
   category: 4
   sortOrder: 1
   nameKey: ach.no_damage_15_waves.title
   descriptionKey: ach.no_damage_15_waves.desc
   icon: {fileID: 21300000, guid: b456dafd331c62243a571313a1acacf4, type: 3}
   conditionType: 5
-  targetValue: 15
+  targetValue: 270
   targetId: 
   conditionParam: 0
   runConstraint:

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: defeat_frost_lich
   title: Frostbreaker
-  description: Defeat the Frost Lich (Wave 75)
+  description: Defeat the Frost Lich
   category: 1
   sortOrder: 4
   nameKey: ach.defeat_frost_lich.title

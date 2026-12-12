@@ -268,8 +268,8 @@ namespace ProjectB.Tests.EditMode
 
                 // Achievements grant only two slots: first mini-boss -> +1 active, Stone Golem -> +1 passive.
                 // The other 3+3 come from Constellation nodes (fury_arsenal, fury/bastion keystones, ...).
-                achManager.OnWaveReached(25);
-                Assert.AreEqual(2, slotService.MaxActiveSlots, "Reaching waves alone no longer grants slots");
+                achManager.OnRunTimeSurvived(900);
+                Assert.AreEqual(2, slotService.MaxActiveSlots, "Surviving to 15:00 alone no longer grants slots");
                 achManager.OnMiniBossDefeated();
                 achManager.OnBossDefeated("golem");
 

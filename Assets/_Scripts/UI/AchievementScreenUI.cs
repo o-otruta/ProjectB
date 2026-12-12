@@ -299,7 +299,6 @@ namespace ProjectB.UI
         private void PopulateRange(int startIndex, int endExclusive)
         {
             int limit = Mathf.Min(endExclusive, sortBuffer.Count);
-            SaveData saveData = saveManager.Data;
             for (int i = startIndex; i < limit; i++)
             {
                 AchievementData data = sortBuffer[i];
@@ -324,7 +323,7 @@ namespace ProjectB.UI
                 }
 
                 bool isCompleted = achievementManager.IsAchievementCompleted(data.id);
-                saveData.achievementProgress.TryGetValue(data.id, out int progress);
+                int progress = achievementManager.GetProgress(data);
                 item.Setup(data, progress, isCompleted, abilityCatalog);
             }
             populatedUpTo = Mathf.Max(populatedUpTo, limit);
@@ -680,8 +679,8 @@ namespace ProjectB.UI
             {
                 list.Sort((a, b) =>
                 {
-                    float ka = SortKey(a, data, manager.IsAchievementCompleted(a.id));
-                    float kb = SortKey(b, data, manager.IsAchievementCompleted(b.id));
+                    float ka = SortKey(a, data, manager.IsAchievementCompleted(a.id), manager);
+                    float kb = SortKey(b, data, manager.IsAchievementCompleted(b.id), manager);
                     int cmp = kb.CompareTo(ka);
                     return cmp != 0 ? cmp : AchievementManager.CompareForDisplay(a, b);
                 });
@@ -701,8 +700,8 @@ namespace ProjectB.UI
             {
                 list.Sort((a, b) =>
                 {
-                    float ka = SortKey(a, data, sortCompletedScratch.Contains(a.id));
-                    float kb = SortKey(b, data, sortCompletedScratch.Contains(b.id));
+                    float ka = SortKey(a, data, sortCompletedScratch.Contains(a.id), null);
+                    float kb = SortKey(b, data, sortCompletedScratch.Contains(b.id), null);
                     int cmp = kb.CompareTo(ka);
                     return cmp != 0 ? cmp : AchievementManager.CompareForDisplay(a, b);
                 });
@@ -713,10 +712,23 @@ namespace ProjectB.UI
             }
         }
 
-        private static float SortKey(AchievementData ach, SaveData data, bool isCompleted)
+        private static float SortKey(AchievementData ach, SaveData data, bool isCompleted, AchievementManager manager)
         {
             if (isCompleted) return -1f;
-            data.achievementProgress.TryGetValue(ach.id, out int progress);
+            int progress;
+            if (manager != null)
+            {
+                progress = manager.GetProgress(ach);
+            }
+            else
+            {
+                data.achievementProgress.TryGetValue(ach.id, out progress);
+                if (ach.conditionType == AchievementConditionType.SurviveSeconds
+                    && (ach.runConstraint == null || !ach.runConstraint.HasAny))
+                {
+                    progress = Mathf.Max(progress, Mathf.FloorToInt(Mathf.Max(0f, data.bestRunSeconds)));
+                }
+            }
             return ach.targetValue > 0 ? Mathf.Clamp01((float)progress / ach.targetValue) : 0f;
         }
 

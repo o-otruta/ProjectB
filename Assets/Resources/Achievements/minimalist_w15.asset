@@ -14,14 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: minimalist_w15
   title: Minimalist
-  description: Reach Wave 15 never owning more than 1 active ability
+  description: Survive 4:30 never owning more than 1 active ability
   category: 4
   sortOrder: 2
   nameKey: ach.minimalist_w15.title
   descriptionKey: ach.minimalist_w15.desc
   icon: {fileID: 21300000, guid: 2d629e3e6e02df749b08e9b354076010, type: 3}
   conditionType: 0
-  targetValue: 15
+  targetValue: 270
   targetId: 
   conditionParam: 0
   runConstraint:

@@ -138,6 +138,8 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(14, mageWeapon.damage);
             Assert.Greater(mageWeapon.splashRadius, 0f);
 
+            Assert.AreEqual(AchievementConditionType.SurviveSeconds, reach25.conditionType);
+            Assert.AreEqual(360, reach25.targetValue);
             Assert.AreEqual(AchievementRewardType.UnlockHero, reach25.rewardType);
             Assert.AreEqual("mage", reach25.rewardId);
 
@@ -145,7 +147,7 @@ namespace ProjectB.Tests.EditMode
             {
                 var achMgr = new AchievementManager(saveManager);
                 Assert.IsFalse(saveManager.IsHeroUnlocked("mage"));
-                achMgr.OnWaveReached(20);
+                achMgr.OnRunTimeSurvived(360);
                 Assert.IsTrue(saveManager.IsHeroUnlocked("mage"));
             }
         }

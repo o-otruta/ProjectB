@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: first_mini_boss
   title: Champion
-  description: Defeat your first mini-boss (Wave 5)
+  description: Defeat your first mini-boss (4:00)
   category: 1
   sortOrder: 0
   nameKey: ach.first_mini_boss.title

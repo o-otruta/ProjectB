@@ -603,8 +603,7 @@ namespace ProjectB.EditorScripts
                         "secret_scroll" => "secret_scroll",
                         _ => "secret_crystal"
                     };
-                case AchievementConditionType.ReachWave:
-                    if (ach.runConstraint != null && ach.runConstraint.maxRunSeconds > 0) return "swift_boots";
+                case AchievementConditionType.SurviveSeconds:
                     if (ach.runConstraint != null && ach.runConstraint.maxActiveAbilities >= 0) return "sword";
                     if (ach.runConstraint != null && ach.runConstraint.maxPassiveAbilities >= 0) return "battle_fury";
                     if (ach.runConstraint != null && ach.runConstraint.noRerolls) return "chrono_tome";
@@ -612,7 +611,7 @@ namespace ProjectB.EditorScripts
                 case AchievementConditionType.TotalKills:
                 case AchievementConditionType.KillsInRun: return "kills_skull";
                 case AchievementConditionType.CollectAbilitiesInRun: return "tome_arsenal";
-                case AchievementConditionType.NoDamageWaves: return "iron_skin";
+                case AchievementConditionType.NoDamageSeconds: return "iron_skin";
                 case AchievementConditionType.MaxAbilityLevel: return "chrono_tome";
                 case AchievementConditionType.ClearShrines: return "skyfall_spire";
                 case AchievementConditionType.ReachCombo: return "chain_lightning";
@@ -626,13 +625,12 @@ namespace ProjectB.EditorScripts
                 case AchievementConditionType.UltimatesUsed: return "ult_meteor";
                 case AchievementConditionType.BossBeforeEnrage: return "boss_golem";
                 case AchievementConditionType.BossAtLowHp: return "vampiric_fang";
-                case AchievementConditionType.RunDurationMinutes: return "chrono_tome";
                 case AchievementConditionType.WaveEventsCompleted:
                     return ach.targetId == "GoldGoblin" ? "golden_idol" : "wave_banner";
                 case AchievementConditionType.UniqueWaveEvents: return "wave_banner";
                 case AchievementConditionType.UniqueMutators: return "black_hole";
                 case AchievementConditionType.SecondWindTriggers: return "guardian_shield";
-                case AchievementConditionType.HeroesReachedWave: return "hero_knight";
+                case AchievementConditionType.HeroesSurvivedSeconds: return "hero_knight";
                 case AchievementConditionType.TotalRuns: return "swift_boots";
                 case AchievementConditionType.TalentsUnlocked:
                 case AchievementConditionType.KeyNodesUnlocked: return "fallback_star";
