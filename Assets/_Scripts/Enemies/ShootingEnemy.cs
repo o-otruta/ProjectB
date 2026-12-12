@@ -13,8 +13,13 @@ namespace ProjectB.Enemies
         private EnemyProjectilePool sharedProjectilePool;
         private float nextFireTime;
         private bool wasInRange;
+        // 22.3a3: seconds left of the windup before the shot (the Goblin Shooter's throw); below zero — not winding up.
+        private float windupRemaining = -1f;
 
         protected override bool UsesFlankApproach => false;
+
+        /// <summary>The enemy stands winding up a shot (<see cref="ShootingEnemyData.windupSeconds"/>).</summary>
+        public bool IsWindingUp => windupRemaining >= 0f;
 
         public void SetProjectilePool(EnemyProjectilePool pool)
         {
@@ -25,10 +30,11 @@ namespace ProjectB.Enemies
             IObjectPool<EnemyBase> enemyPool, GameEventBus bus, float difficultyMultiplier = 1f, float damageDifficultyMultiplier = -1f)
         {
             base.Initialize(data, heroTarget, enemyPool, bus, difficultyMultiplier, damageDifficultyMultiplier);
-            
+
             shootingData = data as ShootingEnemyData;
             nextFireTime = Time.time + RandomAttackDelay(); // Рассинхронизация
             wasInRange = false;
+            windupRemaining = -1f;
         }
 
         protected override void UpdateMovement()
@@ -41,7 +47,8 @@ namespace ProjectB.Enemies
             float distSqr = direction.sqrMagnitude;
             float stopDist = shootingData.stopDistance;
 
-            if (distSqr > stopDist * stopDist)
+            // Winding up a throw: stands and faces the hero.
+            if (!IsWindingUp && distSqr > stopDist * stopDist)
             {
                 // Далеко — идти к герою (используем базовую логику движения)
                 base.UpdateMovement();
@@ -56,10 +63,16 @@ namespace ProjectB.Enemies
         protected override void UpdateAttack()
         {
             // Стрелок НЕ использует контактный урон — он стреляет
-            if (shootingData == null || shootingData.weaponData == null) 
-            { 
-                base.UpdateAttack(); 
-                return; 
+            if (shootingData == null || shootingData.weaponData == null)
+            {
+                base.UpdateAttack();
+                return;
+            }
+
+            if (IsWindingUp)
+            {
+                TickWindup(Time.deltaTime);
+                return;
             }
 
             Vector3 direction = (target.position - transform.position);
@@ -78,14 +91,30 @@ namespace ProjectB.Enemies
             // Blinded by steam (Sprint 21.7): the shooter holds fire, the shot waits for clear sight.
             if (inRange && Time.time >= nextFireTime && !IsBlinded)
             {
-                Fire();
+                // The cooldown runs from the start of the windup, so the windup does not slow the rate of fire.
                 nextFireTime = Time.time + JitterCooldown(shootingData.weaponData.attackCooldown, 0.1f);
+                if (shootingData.windupSeconds > 0f) windupRemaining = shootingData.windupSeconds;
+                else Fire();
             }
         }
 
-        /// <summary>Shock, Freeze or Stun (Sprint 21.7): the shot being lined up is lost and comes later.</summary>
+        /// <summary>
+        /// Runs the windup of a shot (22.3a3) and throws when it ends. A throw begun is thrown even if the hero steps out
+        /// of range; steam that blinds the shooter meanwhile loses the throw.
+        /// </summary>
+        public void TickWindup(float deltaTime)
+        {
+            if (!isAlive || !IsWindingUp || deltaTime < 0f) return;
+            windupRemaining -= deltaTime;
+            if (windupRemaining > 0f) return;
+            windupRemaining = -1f;
+            if (!IsBlinded) Fire();
+        }
+
+        /// <summary>Shock, Freeze or Stun (Sprint 21.7): the shot being lined up (or wound up) is lost and comes later.</summary>
         protected override void OnElementInterrupted()
         {
+            windupRemaining = -1f;
             nextFireTime = Mathf.Max(nextFireTime, Time.time + ElementCfg.shockInterruptDelay + RandomAttackDelay());
         }
 

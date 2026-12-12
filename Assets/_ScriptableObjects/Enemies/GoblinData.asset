@@ -31,3 +31,4 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 93ca9c5d588804c409fd44a85172d3c2, type: 3}
   weaponData: {fileID: 11400000, guid: 2c5abec34284fd44c993c5342ca9c3eb, type: 2}
   stopDistance: 10
+  windupSeconds: 0.35

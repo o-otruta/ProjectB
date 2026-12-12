@@ -26,4 +26,4 @@ MonoBehaviour:
   meleeVfxPrefab: {fileID: 0}
   lifestealChance: 0
   lifestealAmount: 0
-  projectilePrefab: {fileID: 5801039045769942572, guid: ea83e9a22127bbd4f85ae04b8087380d, type: 3}
+  projectilePrefab: {fileID: 7046215908390052287, guid: be4c9d551e634df280de4fce71d38bc8, type: 3}

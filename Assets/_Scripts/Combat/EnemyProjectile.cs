@@ -5,14 +5,27 @@ using ProjectB.Player;
 
 namespace ProjectB.Combat
 {
+    /// <summary>
+    /// An enemy shot. It flies straight in the plane of the hero and hits by a segment test in XZ. A thrown shot (the
+    /// Goblin Shooter's stone, 22.3a3) also lifts its child model along an arc, <c>4h·t(1−t)</c> over the distance to
+    /// where it passes the hero; the body and the hit test stay on the straight line, so the arc is only a look and the
+    /// player sees honestly where the stone goes. After the arc the model rolls on at the base height.
+    /// </summary>
     public class EnemyProjectile : MonoBehaviour
     {
         private const float MAX_LIFETIME = 6f;
         private const float PROJECTILE_RADIUS = 0.25f;
         private const float HERO_HIT_RADIUS = 0.75f;
         private const float HERO_HIT_RADIUS_SQ = HERO_HIT_RADIUS * HERO_HIT_RADIUS;
+        private const float MIN_ARC_DISTANCE = 1f;
 
         private static int obstacleLayerMask = -1;
+
+        [Header("Arc (thrown shots)")]
+        [Tooltip("Child model lifted along the arc; the body and the hit test do not move with it. Empty = no arc")]
+        [SerializeField] private Transform arcModel;
+        [Tooltip("Peak of the arc above the flight line, metres (0 = flies straight)")]
+        [SerializeField, Min(0f)] private float arcHeight;
 
         private IObjectPool<EnemyProjectile> pool;
         private Transform heroTarget;
@@ -22,11 +35,20 @@ namespace ProjectB.Combat
         private float speed;
         private string sourceId;
         private bool isReturned;
-        private float spawnTime;
+        private float age;
+        private float travelled;
+        private float arcDistance;
+        private Vector3 arcModelBase;
+        private bool arcModelBaseCaptured;
 
         public Vector3 Direction => direction;
         public float Speed => speed;
         public bool IsActive => !isReturned && gameObject.activeInHierarchy;
+        /// <summary>Height of the model above the flight line now (0 without an arc).</summary>
+        public float ArcOffset { get; private set; }
+        /// <summary>Distance over which the arc rises and lands (to where the shot passes the hero at the throw).</summary>
+        public float ArcDistance => arcDistance;
+        public float ArcHeight => arcModel != null ? arcHeight : 0f;
 
         private static void EnsureLayerMasks()
         {
@@ -56,7 +78,8 @@ namespace ProjectB.Combat
                 : (targetHero != null ? targetHero.GetComponent<IDamageable>() : null);
             this.sourceId = !string.IsNullOrEmpty(sourceId) ? sourceId : "EnemyProjectile";
             this.isReturned = false;
-            this.spawnTime = Time.time;
+            this.age = 0f;
+            this.travelled = 0f;
 
             if (shootDirection.sqrMagnitude > 0.001f)
             {
@@ -68,6 +91,8 @@ namespace ProjectB.Combat
             }
 
             transform.rotation = Quaternion.LookRotation(this.direction);
+            arcDistance = ResolveArcDistance();
+            ApplyArc();
         }
 
         public void Initialize(int damage, float speed, Transform target, IObjectPool<EnemyProjectile> projectilePool)
@@ -84,16 +109,23 @@ namespace ProjectB.Combat
 
         private void Update()
         {
-            if (isReturned || Time.deltaTime <= 0f) return;
+            Advance(Time.deltaTime);
+        }
 
-            if (Time.time > spawnTime + MAX_LIFETIME)
+        /// <summary>One step of the flight (the frame's <see cref="Update"/>; tests drive it with their own steps).</summary>
+        public void Advance(float deltaTime)
+        {
+            if (isReturned || deltaTime <= 0f) return;
+
+            age += deltaTime;
+            if (age > MAX_LIFETIME)
             {
                 ReturnToPool();
                 return;
             }
 
             Vector3 currentPos = transform.position;
-            float step = speed * Time.deltaTime;
+            float step = speed * deltaTime;
 
             // 1. Проверка попадания по герою по отрезку движения в XZ (0 вызовов PhysX)
             if (heroTarget != null && heroDamageable != null && !heroDamageable.IsDead)
@@ -124,6 +156,31 @@ namespace ProjectB.Combat
 
             // 3. Прямолинейный полет
             transform.position = currentPos + direction * step;
+            travelled += step;
+            ApplyArc();
+        }
+
+        /// <summary>Where the straight flight passes closest to the hero: the arc lands there.</summary>
+        private float ResolveArcDistance()
+        {
+            if (arcModel == null || arcHeight <= 0f || heroTarget == null) return MIN_ARC_DISTANCE;
+            Vector3 toHero = heroTarget.position - transform.position;
+            float along = toHero.x * direction.x + toHero.z * direction.z;
+            return Mathf.Max(MIN_ARC_DISTANCE, along);
+        }
+
+        private void ApplyArc()
+        {
+            if (arcModel == null) return;
+            if (!arcModelBaseCaptured)
+            {
+                arcModelBase = arcModel.localPosition;
+                arcModelBaseCaptured = true;
+            }
+            float t = arcDistance > 0f ? travelled / arcDistance : 1f;
+            ArcOffset = arcHeight > 0f && t < 1f ? 4f * arcHeight * t * (1f - t) : 0f;
+            // The body only turns about Y, so local up is world up.
+            arcModel.localPosition = new Vector3(arcModelBase.x, arcModelBase.y + ArcOffset, arcModelBase.z);
         }
 
         private static bool IntersectsHeroSegmentXZ(Vector3 start, Vector3 dir, float length, Vector3 heroPos)
