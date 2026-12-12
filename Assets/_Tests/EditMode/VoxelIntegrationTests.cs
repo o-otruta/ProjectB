@@ -25,7 +25,7 @@ namespace ProjectB.Tests.EditMode
     {
         private static readonly string[] ExpectedMaterialAssets =
         {
-            "Knight_Mat", "Mage_Mat", "Mage_Glow_Mat", "Goblin_Mat",
+            "Knight_Mat", "Mage_Mat", "Mage_Glow_Mat", "Map1Enemies_Mat",
             "Golem_Mat", "Golem_Glow_Mat", "Necromancer_Mat", "Necromancer_Glow_Mat",
             "OakTree_Mat", "PineTree_Mat", "TreeStump_Mat",
             "BoulderLarge_Mat", "BoulderSmall_Mat", "ForestBush_Mat", "FallenLog_Mat",

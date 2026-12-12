@@ -90,7 +90,7 @@ namespace ProjectB.Tests.EditMode
                 "Ranger_Mat", "Ranger_Glow_Mat",
                 "NecromancerHero_Mat", "NecromancerHero_Glow_Mat",
                 "Slime_Mat", "Bat_Mat", "Bat_Head_Mat",
-                "Goblin_Mat", "Skeleton_Mat", "BombSlime_Mat", "OrcCharger_Mat",
+                "Map1Enemies_Mat", "Skeleton_Mat", "BombSlime_Mat",
                 "Golem_Mat", "Necromancer_Mat", "FrostLich_Mat"
             };
 

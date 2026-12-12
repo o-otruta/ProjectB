@@ -187,7 +187,7 @@ namespace ProjectB.Tests.EditMode
             }
 
             // 2. Materials (VoxelLit + instancing + URP/Lit props + telegraphs)
-            string[] voxelMatNames = { "ShieldOrc", "VoidAcolyte", "GoldGoblin", "DemonLord" };
+            string[] voxelMatNames = { "Map1Enemies", "VoidAcolyte", "GoldGoblin", "DemonLord" }; // 22.3c: the orcs moved to the shared map 1 enemy material
             foreach (string name in voxelMatNames)
             {
                 var mat = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Materials/Voxels/{name}_Mat.mat");

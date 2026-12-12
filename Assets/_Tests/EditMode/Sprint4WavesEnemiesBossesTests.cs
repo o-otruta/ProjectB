@@ -64,7 +64,7 @@ namespace ProjectB.Tests.EditMode
             // 2. Verify 8 new voxel materials (ProjectB/VoxelLit + GPU Instancing + textures)
             Shader voxelLit = Shader.Find("ProjectB/VoxelLit");
             Assert.IsNotNull(voxelLit);
-            string[] voxelPrefixes = { "Skeleton", "BombSlime", "OrcCharger", "FrostLich" };
+            string[] voxelPrefixes = { "Skeleton", "BombSlime", "Map1Enemies", "FrostLich" }; // 22.3c: Orc Charger moved to the shared map 1 enemy material
             foreach (string prefix in voxelPrefixes)
             {
                 Material baseMat = AssetDatabase.LoadAssetAtPath<Material>($"Assets/_Materials/Voxels/{prefix}_Mat.mat");
