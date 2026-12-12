@@ -1235,7 +1235,7 @@ namespace ProjectB.EditorScripts.UiKit
             boxGo.GetComponent<Image>().type = Image.Type.Sliced;
             Presets(Rt(boxGo),
                 P(new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 12f), new Vector2(-24f, 980f)),
-                P(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-16f, -60f), new Vector2(660f, -152f)));
+                P(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-16f, -60f), new Vector2(840f, -152f)));
 
             var titleGo = Go("Title", boxGo.transform, typeof(TextMeshProUGUI), typeof(ThemedText), typeof(ThemedGraphic), typeof(LocalizedText));
             var titleRt = Rt(titleGo);

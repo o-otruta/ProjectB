@@ -175,7 +175,6 @@ namespace ProjectB.UI
             public Image dot;
             public TextMeshProUGUI name;
             public TextMeshProUGUI value;
-            public LayoutElement valueLayout;
         }
 
         private readonly Dictionary<string, NodeView> nodeViews = new Dictionary<string, NodeView>();
@@ -1263,8 +1262,6 @@ namespace ProjectB.UI
                 r.name.color = theme.textPrimary;
                 r.value.text = node.IsLeveled ? FormatValue(node, level) : Loc.Get("ui.constellation.yes", "yes");
                 r.value.color = theme.GetBranchColor(node.branch);
-                // The value always stays whole; only the name gets an ellipsis when the row is short.
-                r.valueLayout.minWidth = r.value.GetPreferredValues(r.value.text).x;
             }
             for (int i = row; i < bonusRows.Count; i++) bonusRows[i].root.SetActive(false);
             if (bonusesEmptyText != null)
@@ -1290,28 +1287,25 @@ namespace ProjectB.UI
                 hl.childControlHeight = true;
                 hl.childForceExpandWidth = false;
                 hl.childForceExpandHeight = false;
-                var le = go.GetComponent<LayoutElement>();
-                le.minHeight = 52f;
-                le.preferredHeight = 52f;
+                // Keep one-line rows compact and let the wrapped label determine larger heights.
+                go.GetComponent<LayoutElement>().minHeight = 52f;
 
                 var r = new BonusRow { root = go };
-                r.dot = CreateImage("Dot", rt, 18f, UiTheme.Current.circleSprite != null ? UiTheme.Current.circleSprite : nodeSprite, false);
+                UiTheme theme = UiTheme.Current;
+                r.dot = CreateImage("Dot", rt, 18f, theme.circleSprite != null ? theme.circleSprite : nodeSprite, false);
                 var dotLe = r.dot.gameObject.AddComponent<LayoutElement>();
                 dotLe.minWidth = 18f;
                 dotLe.preferredWidth = 18f;
                 dotLe.preferredHeight = 18f;
                 dotLe.flexibleWidth = 0f;
 
-                r.name = CreateText("Name", rt, Vector2.zero, new Vector2(300f, 44f), UiTextStyle.Body, 30f, TextAlignmentOptions.MidlineLeft);
-                r.name.overflowMode = TextOverflowModes.Ellipsis;
-                var nameLe = r.name.gameObject.AddComponent<LayoutElement>();
-                nameLe.flexibleWidth = 1f;
-                nameLe.minWidth = 80f;
+                float textSize = theme.ReadableSize(30f);
+                r.name = CreateText("Name", rt, Vector2.zero, new Vector2(300f, 44f), UiTextStyle.Body, textSize, TextAlignmentOptions.MidlineLeft);
+                r.name.textWrappingMode = TextWrappingModes.Normal;
+                r.name.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
-                r.value = CreateText("Value", rt, Vector2.zero, new Vector2(260f, 44f), UiTextStyle.Body, 30f, TextAlignmentOptions.MidlineRight);
-                var valueLe = r.value.gameObject.AddComponent<LayoutElement>();
-                valueLe.flexibleWidth = 0f;
-                r.valueLayout = valueLe;
+                r.value = CreateText("Value", rt, Vector2.zero, new Vector2(260f, 44f), UiTextStyle.Body, textSize, TextAlignmentOptions.MidlineRight);
+                r.value.gameObject.AddComponent<TextKeepsWidth>();
                 bonusRows.Add(r);
             }
             return bonusRows[index];
