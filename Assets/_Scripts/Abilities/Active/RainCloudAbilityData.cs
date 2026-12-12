@@ -25,6 +25,10 @@ namespace ProjectB.Abilities
         [Tooltip("Clouds appear over the densest enemy groups within this distance of the hero")]
         [Min(1f)] public float searchRadius = 10f;
         [Min(0.5f)] public float clusterRadius = 2.6f;
+        [Tooltip("22.4f: the cloud rains on the densest group whose centre is farther from the hero than this many rain " +
+                 "radii, so the rain and its water stay off him (his own puddles hurt him); with no such group, on the " +
+                 "densest near one. 0 = the densest group anywhere")]
+        [Min(0f)] public float preferredMinGroupDistance = 1f;
         [Min(1)] public int cloudCount = 1;
         [Tooltip("Cap of clouds per cast (the +1 cloud card stops here)")]
         [Min(1)] public int maxCloudCount = 3;

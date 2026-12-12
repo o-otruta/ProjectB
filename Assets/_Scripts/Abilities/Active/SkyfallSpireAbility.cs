@@ -255,7 +255,15 @@ namespace ProjectB.Abilities
         }
 
         /// <summary>Pure helper (testable without physics): greedy densest non-overlapping centres.</summary>
-        public static int SelectDensestPoints(Vector3[] points, int count, float clusterRadius, int maxResults, Vector3[] results)
+        public static int SelectDensestPoints(Vector3[] points, int count, float clusterRadius, int maxResults, Vector3[] results) =>
+            SelectDensestPoints(points, count, clusterRadius, maxResults, results, Vector3.zero, 0f);
+
+        /// <summary>
+        /// Greedy densest non-overlapping centres; a centre at least <paramref name="preferredMinDistance"/> from
+        /// <paramref name="hero"/> beats any nearer one, then the denser wins (22.4f, <see cref="AwayFromHeroAim"/>).
+        /// </summary>
+        public static int SelectDensestPoints(Vector3[] points, int count, float clusterRadius, int maxResults,
+            Vector3[] results, Vector3 hero, float preferredMinDistance)
         {
             if (points == null || results == null || count <= 0 || maxResults <= 0) return 0;
 
@@ -266,6 +274,7 @@ namespace ProjectB.Abilities
             {
                 int bestIndex = -1;
                 int bestScore = -1;
+                bool bestFar = false;
                 for (int i = 0; i < count; i++)
                 {
                     bool excluded = false;
@@ -285,9 +294,11 @@ namespace ProjectB.Abilities
                         if (dj.sqrMagnitude <= clusterSqr) score++;
                     }
 
-                    if (score > bestScore)
+                    bool far = AwayFromHeroAim.IsFar(points[i], hero, preferredMinDistance);
+                    if (AwayFromHeroAim.BeatsDenser(far, score, bestFar, bestScore))
                     {
                         bestScore = score;
+                        bestFar = far;
                         bestIndex = i;
                     }
                 }

@@ -12,13 +12,20 @@ namespace ProjectB.Abilities
                  "a physical hit, so the general Shatter reaction breaks them (damage × ReactionConfig.shatterMultiplier, " +
                  "ice shards on neighbours)")]
         [Min(0.1f)] public float shatterDelay = 0.8f;
-        [Tooltip("Ice left under the hero: radius as a share of the wave radius")]
+        [Tooltip("Ice left round the hero: outer radius as a share of the wave radius")]
         [Range(0f, 1f)] public float iceRadiusFactor = 0.6f;
         [Tooltip("How long that ice stays")]
         [Min(0f)] public float iceDuration = 3f;
-        [Tooltip("Sprint 21.18: ice under the hero and patches round it; a wider wave leaves more patches, not one sheet")]
-        public SurfaceShape iceShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 4, 6, 0.32f, 0.5f,
-            countGrowth: 0.7f, sizeGrowth: 0.3f, reachGrowth: 1f);
+        [Tooltip("Sprint 21.18: patches of ice round the hero; a wider wave leaves more patches, not one sheet. 22.4f: " +
+                 "a ring - its inner radius is the bare ground left under the hero, whom his own ice chills")]
+        public SurfaceShape iceShape = WithBareMiddle(SurfaceShape.Make(SurfaceShapeKind.Scatter, 4, 6, 0.32f, 0.5f,
+            countGrowth: 0.7f, sizeGrowth: 0.3f, reachGrowth: 1f), 1.5f);
+
+        private static SurfaceShape WithBareMiddle(SurfaceShape shape, float innerRadius)
+        {
+            shape.innerRadius = innerRadius;
+            return shape;
+        }
 
         public override AbilityBase CreateAbility(Transform parent)
         {

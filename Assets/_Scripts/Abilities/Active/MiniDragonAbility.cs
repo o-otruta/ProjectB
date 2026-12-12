@@ -243,11 +243,7 @@ namespace ProjectB.Abilities
                 DragonFollower dragon = followers[i];
                 if (dragon == null) continue;
 
-                Transform target = FindClosestTarget(dragon.transform.position, currentSearchRadius, DragonData.targetLayer);
-                if (target == null)
-                {
-                    target = FindClosestTarget(transform.position, currentSearchRadius, DragonData.targetLayer);
-                }
+                Transform target = ChooseTarget(dragon.transform.position);
                 if (target == null) continue;
 
                 totalFired += dragon.FireCone(
@@ -292,13 +288,28 @@ namespace ProjectB.Abilities
                 ElementOwner.Hero, cachedAbilityId) != 0;
         }
 
+        /// <summary>
+        /// The enemy a dragon at <paramref name="dragonPosition"/> breathes at: the nearest to it, preferring those at
+        /// least <see cref="MiniDragonAbilityData.preferredMinTargetDistance"/> from the hero (22.4f); with none round
+        /// the dragon, the same search round the hero. Null when no enemy is in range.
+        /// </summary>
+        public Transform ChooseTarget(Vector3 dragonPosition)
+        {
+            if (DragonData == null) return null;
+            Transform target = FindClosestTarget(dragonPosition, currentSearchRadius, DragonData.targetLayer);
+            return target != null ? target : FindClosestTarget(transform.position, currentSearchRadius, DragonData.targetLayer);
+        }
+
         private Transform FindClosestTarget(Vector3 origin, float radius, LayerMask layer)
         {
             int found = Physics.OverlapSphereNonAlloc(origin, radius, hitBuffer, layer);
             if (found == 0) return null;
 
+            Vector3 hero = transform.position;
+            float preferred = DragonData != null ? DragonData.preferredMinTargetDistance : 0f;
             Transform best = null;
             float bestSqr = float.MaxValue;
+            bool bestFar = false;
 
             for (int i = 0; i < found; i++)
             {
@@ -310,10 +321,13 @@ namespace ProjectB.Abilities
                     continue;
                 }
 
-                float sqr = (col.transform.position - origin).sqrMagnitude;
-                if (sqr < bestSqr)
+                Vector3 position = col.transform.position;
+                float sqr = (position - origin).sqrMagnitude;
+                bool far = AwayFromHeroAim.IsFar(position, hero, preferred);
+                if (AwayFromHeroAim.BeatsNearer(far, sqr, bestFar, bestSqr))
                 {
                     bestSqr = sqr;
+                    bestFar = far;
                     best = col.transform;
                 }
             }

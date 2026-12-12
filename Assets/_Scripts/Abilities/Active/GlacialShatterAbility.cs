@@ -9,8 +9,8 @@ namespace ProjectB.Abilities
 {
     /// <summary>
     /// Glacial Shatter (Rare, frost): an expanding wave counts as double frost and freezes normal enemies at once
-    /// (elites are only chilled, bosses stagger). It turns fire into steam, freezes water and leaves ice under the
-    /// hero. A moment later a second wave of shards strikes every enemy that is still frozen with a physical hit:
+    /// (elites are only chilled, bosses stagger). It turns fire into steam, freezes water and leaves a ring of ice
+    /// round the hero (22.4f: not under him, his own ice chills him). A moment later a second wave of shards strikes every enemy that is still frozen with a physical hit:
     /// the general Shatter reaction (Sprint 21.7d) — the ability shows the reaction on its own.
     /// </summary>
     public class GlacialShatterAbility : ActiveAbility
@@ -147,7 +147,8 @@ namespace ProjectB.Abilities
 
         /// <summary>
         /// Sprint 21.7d: the wave touches every surface in its radius with frost (fire → steam, water → ice), then
-        /// leaves ice under the hero. Fire under the hero puts that ice out instead.
+        /// leaves ice round the hero. Fire there puts that ice out instead. 22.4f: the ice shape is a ring
+        /// (<see cref="SurfaceShape.innerRadius"/>), the ground under the hero stays bare.
         /// </summary>
         private void LeaveIce(Vector3 center, float radius)
         {
@@ -158,7 +159,7 @@ namespace ProjectB.Abilities
             float iceRadius = radius * d.iceRadiusFactor;
             if (iceRadius > 0f && currentIceDuration > 0f)
             {
-                // Sprint 21.18: ice under the hero and patches round it; a wider wave leaves more patches, not one sheet.
+                // Sprint 21.18: patches round the hero; a wider wave leaves more patches, not one sheet.
                 float growth = d.waveRadius > 0f ? radius / d.waveRadius : AreaMultiplier;
                 SurfaceShape shape = d.iceShape.GrownFor(iceRadius, growth, out float reach);
                 surfaces.Create(SurfaceType.Ice, center, reach, in shape, currentIceDuration, ElementOwner.Hero,

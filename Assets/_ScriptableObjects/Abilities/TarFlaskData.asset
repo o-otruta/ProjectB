@@ -37,12 +37,18 @@ MonoBehaviour:
     pieces: {x: 3, y: 4}
     pieceScale: {x: 0.35, y: 0.8}
     stretch: 1
+    innerRadius: 0
+    growthMode: 0
     countGrowth: 0.7
     sizeGrowth: 0.4
     reachGrowth: 1
+    coreGrowth: 0
+    smallPieceScale: {x: 0, y: 0}
+    smallGap: 0
   puddleDuration: 9
   flaskCount: 1
   throwRange: 9
+  preferredMinTargetDistance: 3
   flightDuration: 0.45
   surfaceType: 6
   splashRadius: 1.4

@@ -155,7 +155,12 @@ namespace ProjectB.Abilities
             return closestTarget;
         }
 
-        protected int FindClosestTargets(float searchRadius, LayerMask targetLayer, int maxTargets, List<Transform> results)
+        /// <summary>
+        /// Up to <paramref name="maxTargets"/> nearest valid targets. With <paramref name="preferredMinDistance"/>
+        /// (22.4f) the ones at least that far from the hero come first (<see cref="AwayFromHeroAim"/>).
+        /// </summary>
+        protected int FindClosestTargets(float searchRadius, LayerMask targetLayer, int maxTargets, List<Transform> results,
+            float preferredMinDistance = 0f)
         {
             results.Clear();
             if (maxTargets <= 0) return 0;
@@ -170,6 +175,7 @@ namespace ProjectB.Abilities
             {
                 Transform best = null;
                 float bestSqrDist = float.MaxValue;
+                bool bestFar = false;
 
                 for (int i = 0; i < targetsFound; i++)
                 {
@@ -184,10 +190,13 @@ namespace ProjectB.Abilities
                     Transform candidate = col.transform;
                     if (results.Contains(candidate)) continue;
 
-                    float sqrDist = (candidate.position - origin).sqrMagnitude;
-                    if (sqrDist < bestSqrDist)
+                    Vector3 position = candidate.position;
+                    float sqrDist = (position - origin).sqrMagnitude;
+                    bool far = AwayFromHeroAim.IsFar(position, origin, preferredMinDistance);
+                    if (AwayFromHeroAim.BeatsNearer(far, sqrDist, bestFar, bestSqrDist))
                     {
                         bestSqrDist = sqrDist;
+                        bestFar = far;
                         best = candidate;
                     }
                 }

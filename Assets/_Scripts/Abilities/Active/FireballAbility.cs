@@ -58,9 +58,21 @@ namespace ProjectB.Abilities
 
         private readonly System.Collections.Generic.List<Transform> targetBuffer = new System.Collections.Generic.List<Transform>(8);
 
+        /// <summary>
+        /// The enemies the next volley flies at: the nearest ones at least
+        /// <see cref="FireballAbilityData.preferredMinTargetDistance"/> from the hero, else the nearest (22.4f).
+        /// Returns how many; read them with <see cref="ChosenTarget"/>.
+        /// </summary>
+        public int ChooseTargets() => FindClosestTargets(currentRange, ProjectileData.targetLayer, currentCount,
+            targetBuffer, ProjectileData.preferredMinTargetDistance);
+
+        /// <summary>A target chosen by the last <see cref="ChooseTargets"/>.</summary>
+        public Transform ChosenTarget(int index) =>
+            index >= 0 && index < targetBuffer.Count ? targetBuffer[index] : null;
+
         protected override void Fire()
         {
-            int foundCount = FindClosestTargets(currentRange, ProjectileData.targetLayer, currentCount, targetBuffer);
+            int foundCount = ChooseTargets();
             if (foundCount == 0) return;
 
             ProjectB.Elements.SurfaceShape fireShape = FireShape(out float fireRadius);

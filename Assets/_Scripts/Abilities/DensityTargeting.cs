@@ -11,10 +11,12 @@ namespace ProjectB.Abilities
     {
         /// <summary>
         /// Writes up to <paramref name="maxResults"/> non-overlapping centres of the densest groups among the valid
-        /// enemies within <paramref name="searchRadius"/> of <paramref name="origin"/>. Returns how many were written.
+        /// enemies within <paramref name="searchRadius"/> of <paramref name="origin"/> (the hero). Returns how many were
+        /// written. With <paramref name="preferredMinDistance"/> (22.4f) groups whose centre is at least that far from
+        /// the hero come first, however dense the near ones (<see cref="AwayFromHeroAim"/>).
         /// </summary>
         public static int FindDensestGroups(Vector3 origin, float searchRadius, float clusterRadius, int maxResults,
-            LayerMask layer, Collider[] hitBuffer, Vector3[] candidates, Vector3[] results)
+            LayerMask layer, Collider[] hitBuffer, Vector3[] candidates, Vector3[] results, float preferredMinDistance = 0f)
         {
             if (hitBuffer == null || candidates == null || results == null || maxResults <= 0) return 0;
             int found = Physics.OverlapSphereNonAlloc(origin, searchRadius, hitBuffer, layer);
@@ -28,7 +30,7 @@ namespace ProjectB.Abilities
             }
 
             return SkyfallSpireAbility.SelectDensestPoints(candidates, count, clusterRadius,
-                Mathf.Min(maxResults, results.Length), results);
+                Mathf.Min(maxResults, results.Length), results, origin, preferredMinDistance);
         }
     }
 }

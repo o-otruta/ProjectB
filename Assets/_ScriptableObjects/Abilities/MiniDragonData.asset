@@ -37,6 +37,7 @@ MonoBehaviour:
   coneProjectileCount: 3
   coneSpreadAngle: 26
   searchRadius: 8
+  preferredMinTargetDistance: 3
   projectileSpeed: 14
   followDistance: 2
   followSmoothTime: 0.22
@@ -48,6 +49,7 @@ MonoBehaviour:
     pieces: {x: 2, y: 3}
     pieceScale: {x: 0.37, y: 0.56}
     stretch: 1
+    innerRadius: 0
     growthMode: 1
     countGrowth: 0.72
     sizeGrowth: 0.1

@@ -542,6 +542,72 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, allocations, "Growing and spilling a scatter must not allocate");
         }
 
+        // ---------------------------------------------------------------- ring shapes (22.4f)
+
+        [Test]
+        public void RingShapes_LeaveTheirMiddleBare_ForEveryKindOfPiece()
+        {
+            // 22.4f: a shape with an inner radius lays its pieces in the ring outside it and paints no cell inside it,
+            // whatever kind of pieces it has (Glacial Shatter: no ice under the hero).
+            const float inner = 1.5f;
+            const float radius = 3.5f;
+            var fireball = UnityEditor.AssetDatabase.LoadAssetAtPath<ProjectB.Abilities.FireballAbilityData>(FireballAsset);
+            SurfaceShape[] shapes =
+            {
+                SurfaceShape.Blob,
+                SurfaceShape.Make(SurfaceShapeKind.Scatter, 4, 6, 0.32f, 0.5f, countGrowth: 0.7f, sizeGrowth: 0.3f),
+                SurfaceShape.Make(SurfaceShapeKind.Splat, 3, 4, 0.4f, 0.6f, 1.6f),
+                SurfaceShape.Make(SurfaceShapeKind.Splash, 3, 5, 0.35f, 0.8f),
+                fireball.firePuddleShape.GrownFor(fireball.firePuddleRadius * 2.4f, 2.4f, out _)
+            };
+            var discs = new Vector3[SurfaceShapes.MaxPieces];
+            ElementalSystem system = NewSystem();
+            int n = Mathf.CeilToInt(radius * 2f) + 2;
+
+            for (int k = 0; k < shapes.Length; k++)
+            {
+                SurfaceShape shape = shapes[k];
+                shape.innerRadius = inner;
+                for (int s = 0; s < 16; s++)
+                {
+                    uint seed = (uint)(s + 1) * 2654435761u;
+                    uint rng = seed;
+                    int count = SurfaceShapes.Build(in shape, Vector2.zero, radius, ref rng, discs);
+                    Assert.Greater(count, 0, $"{shape.kind} seed {s}");
+                    if (shape.kind != SurfaceShapeKind.Blob) // a blob stays one disc; the painting cuts its middle
+                    {
+                        for (int i = 0; i < count; i++)
+                        {
+                            float d = new Vector2(discs[i].x, discs[i].y).magnitude;
+                            Assert.GreaterOrEqual(d - discs[i].z, inner - 1e-3f, $"{shape.kind} seed {s}: piece {i} reaches into the middle");
+                            Assert.LessOrEqual(d + discs[i].z, radius + 1e-3f, $"{shape.kind} seed {s}: piece {i} leaves the radius");
+                        }
+                    }
+
+                    system.Surfaces.Clear();
+                    Assert.Greater(system.Surfaces.CreateSeeded(SurfaceType.Ice, Vector3.zero, radius, in shape, seed, 10f,
+                        ElementOwner.Hero), 0, $"{shape.kind} seed {s}: something was placed");
+                    int ring = 0;
+                    for (int ix = -n; ix <= n; ix++)
+                    for (int iz = -n; iz <= n; iz++)
+                    {
+                        Vector3 p = X(ix * 0.5f + 0.25f, iz * 0.5f + 0.25f); // cell centres
+                        if (!system.Surfaces.HasSurfaceAt(p, SurfaceType.Ice)) continue;
+                        Assert.GreaterOrEqual(new Vector2(p.x, p.z).magnitude, inner,
+                            $"{shape.kind} seed {s}: a cell at {p} inside the bare middle");
+                        ring++;
+                    }
+                    Assert.Greater(ring, 4, $"{shape.kind} seed {s}: the ring is painted");
+                }
+            }
+
+            // No room for a ring: nothing is placed.
+            SurfaceShape tight = SurfaceShape.Make(SurfaceShapeKind.Scatter, 3, 4, 0.3f, 0.5f);
+            tight.innerRadius = 2f;
+            system.Surfaces.Clear();
+            Assert.AreEqual(0, system.Surfaces.Create(SurfaceType.Ice, Vector3.zero, 1.8f, in tight, 10f, ElementOwner.Hero));
+        }
+
         /// <summary>Area of the puddle of <paramref name="type"/> connected to the cell of <paramref name="at"/>, m² (8 neighbours, 0.5 m cells).</summary>
         private static float ConnectedArea(ElementalSystem system, Vector3 at, SurfaceType type)
         {

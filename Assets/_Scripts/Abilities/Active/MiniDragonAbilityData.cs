@@ -15,6 +15,9 @@ namespace ProjectB.Abilities
         public int coneProjectileCount = 3;
         public float coneSpreadAngle = 26f;
         public float searchRadius = 8f;
+        [Tooltip("22.4f: a dragon breathes at the enemy nearest to it among those at least this far from the hero, so " +
+                 "its fire lands off him (his own fire burns him); with no enemy that far, at the nearest one. 0 = the nearest enemy")]
+        [Min(0f)] public float preferredMinTargetDistance = 3f;
         public float projectileSpeed = 14f;
         public float followDistance = 2.0f;
         public float followSmoothTime = 0.22f;

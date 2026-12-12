@@ -201,7 +201,7 @@ namespace ProjectB.Elements
         {
             if (disposed || type == SurfaceType.None || radius <= 0f || duration <= 0f) return 0;
             int count = SurfaceShapes.Build(in shape, ToXZ(center), radius, ref rng, discs);
-            return Paint(type, count, duration, owner, sourceId, ref rng);
+            return Paint(type, count, duration, owner, sourceId, ref rng, new Hole(ToXZ(center), shape.innerRadius));
         }
 
         /// <summary>
@@ -214,7 +214,7 @@ namespace ProjectB.Elements
             if (disposed || type == SurfaceType.None || radius <= 0f || duration <= 0f) return 0;
             uint random = seed != 0u ? seed : 0x9E3779B9u; // xorshift needs a non-zero state
             int count = SurfaceShapes.Build(in shape, ToXZ(center), radius, ref random, discs);
-            return Paint(type, count, duration, owner, sourceId, ref random);
+            return Paint(type, count, duration, owner, sourceId, ref random, new Hole(ToXZ(center), shape.innerRadius));
         }
 
         /// <summary>Drops of liquid along a line (a beam carrying water, a wave).</summary>
@@ -223,11 +223,32 @@ namespace ProjectB.Elements
         {
             if (disposed || type == SurfaceType.None || dropRadius <= 0f || duration <= 0f) return 0;
             int count = SurfaceShapes.BuildTrail(in shape, ToXZ(from), ToXZ(to), dropRadius, ref rng, discs);
-            return Paint(type, count, duration, owner, sourceId, ref rng);
+            return Paint(type, count, duration, owner, sourceId, ref rng, default);
+        }
+
+        /// <summary>
+        /// 22.4f: the bare middle of a ring shape (<see cref="SurfaceShape.innerRadius"/>). No cell of the spill lies in
+        /// it; its edge wobbles like a puddle's edge, outwards only, and the cells along it are shallow, so the ring's
+        /// inner edge is drawn like any other edge.
+        /// </summary>
+        private readonly struct Hole
+        {
+            public readonly Vector2 Center;
+            public readonly float Radius;
+            public readonly uint Seed;
+
+            public Hole(Vector2 center, float radius, uint seed = 0u)
+            {
+                Center = center;
+                Radius = Mathf.Max(0f, radius);
+                Seed = seed;
+            }
+
+            public bool Exists => Radius > 0f;
         }
 
         private int Paint(SurfaceType type, int count, float duration, ElementOwner owner,
-            string sourceId, ref uint random)
+            string sourceId, ref uint random, in Hole hole)
         {
             if (count <= 0) return 0;
             ushort spill = spills.Allocate(owner, sourceId);
@@ -235,10 +256,11 @@ namespace ProjectB.Elements
 
             var op = Operation.Start(owner);
             uint seed = SurfaceShapes.NextUInt(ref random);
+            var bare = new Hole(hole.Center, hole.Radius, seed ^ 0x5BD1E995u);
             for (int i = 0; i < count; i++)
             {
                 Vector3 d = discs[i];
-                PaintDisc(type, new Vector2(d.x, d.y), d.z, seed + (uint)i * 7919u, spill, duration, ref op);
+                PaintDisc(type, new Vector2(d.x, d.y), d.z, seed + (uint)i * 7919u, spill, duration, ref op, in bare);
             }
 
             if (type == SurfaceType.Water && op.Placed > 0) PickUpCurrent(spill, ref op);
@@ -256,9 +278,11 @@ namespace ProjectB.Elements
             return key;
         }
 
-        private void PaintDisc(SurfaceType type, Vector2 c, float r, uint seed, ushort spill, float duration, ref Operation op)
+        private void PaintDisc(SurfaceType type, Vector2 c, float r, uint seed, ushort spill, float duration,
+            ref Operation op, in Hole hole)
         {
             float wobble = rc.surfaceEdgeWobble * Mathf.Clamp01(r / 1.2f);
+            float holeWobble = hole.Exists ? rc.surfaceEdgeWobble * Mathf.Clamp01(hole.Radius / 1.2f) : 0f;
             float reach = r + wobble;
             int x0 = Mathf.Max(0, SurfaceCellMap.CellOfUnclamped(c.x - reach));
             int x1 = Mathf.Min(SurfaceCellMap.Cells - 1, SurfaceCellMap.CellOfUnclamped(c.x + reach));
@@ -275,6 +299,14 @@ namespace ProjectB.Elements
                     float limit = r;
                     if (wobble > 0f) limit += wobble * (SurfaceShapes.Noise(p, scale, seed) * 2f - 1f);
                     float inside = limit - (p - c).magnitude;
+                    if (hole.Exists)
+                    {
+                        float bare = hole.Radius;
+                        if (holeWobble > 0f) bare += holeWobble * SurfaceShapes.Noise(p, scale, hole.Seed);
+                        float outside = (p - hole.Center).magnitude - bare;
+                        if (outside < 0f) continue;
+                        inside = Mathf.Min(inside, outside);
+                    }
                     byte depth;
                     if (inside >= 0f) depth = SurfaceCellMap.EncodeDepth(inside * SurfaceCellMap.InvCellSize);
                     else if (x == cx && z == cz) depth = SurfaceCellMap.EncodeDepth(Mathf.Max(0.2f, r * SurfaceCellMap.InvCellSize));

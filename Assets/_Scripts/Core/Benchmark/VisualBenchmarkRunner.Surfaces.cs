@@ -294,7 +294,7 @@ namespace ProjectB.Core.Benchmark
                 case RainCloudAbility rain:
                     return rain.SummonAt(at) != null; // rains at once, then on by itself until the shot
                 case GlacialShatterAbility glacial:
-                    glacial.TriggerFreezeWave(); // the ice is left under the hero
+                    glacial.TriggerFreezeWave(); // the ice is left in a ring round the hero
                     return true;
                 case MiniDragonAbility dragon:
                     return dragon.HandleFlameHit(at, 1f);

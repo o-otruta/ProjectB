@@ -427,7 +427,8 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(2, glacial.TriggerFreezeWave());
             Assert.IsTrue(a.IsFrozen && b.IsFrozen, "Double frost freezes at once");
             Assert.AreEqual(2, system.GetReactionCount(ReactionId.Freeze));
-            Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(0f), SurfaceType.Ice), "Ice under the hero");
+            Assert.IsFalse(system.Surfaces.HasSurfaceAt(X(0f), SurfaceType.Ice), "22.4f: no ice under the hero");
+            Assert.Greater(system.Surfaces.CountOf(SurfaceType.Ice), 0, "...but a ring of it round him");
 
             int hp = a.CurrentHp;
             Assert.AreEqual(2, glacial.ShatterFrozen());
@@ -495,6 +496,183 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, system.GetReactionCount(ReactionId.Explosion));
             system.TickEnvironment(0.02f);
             Assert.AreEqual(1, system.GetReactionCount(ReactionId.Explosion), "The flame explodes the poison");
+        }
+
+        // ---------------------------------------------------------------- aim away from the hero (22.4f)
+
+        [Test]
+        public void Fireball_FliesAtAnEnemyPastTheThreshold_AndAtTheNearOneWhenItIsAlone()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            var data = LoadAsset<FireballAbilityData>(ABILITIES + "FireballData.asset");
+            Assert.AreEqual(3f, data.preferredMinTargetDistance, 1e-4f, "The threshold lives in the data");
+            Assert.IsTrue(hero.AddAbility(data));
+            var fireball = hero.GetActiveAbility<FireballAbility>();
+            EnemyBase near = SpawnEnemy(5000, X(2f), system);
+            EnemyBase far = SpawnEnemy(5000, X(-6f), system);
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(1, fireball.ChooseTargets());
+            Assert.AreSame(far.transform, fireball.ChosenTarget(0), "Fire lands past 3 m, not at the hero's feet");
+
+            Object.DestroyImmediate(far.gameObject);
+            Physics.SyncTransforms();
+            Assert.AreEqual(1, fireball.ChooseTargets());
+            Assert.AreSame(near.transform, fireball.ChosenTarget(0), "Alone, the near enemy is still hit");
+        }
+
+        [Test]
+        public void MiniDragon_And_PoisonFlask_AimPastTheThreshold_ElseAtTheNearest()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "MiniDragonData.asset")));
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "PoisonFlaskData.asset")));
+            var dragon = hero.GetActiveAbility<MiniDragonAbility>();
+            var flask = hero.GetActiveAbilityById("PoisonAlchemist") as PoisonFlaskAbility;
+            Assert.IsNotNull(flask);
+            EnemyBase near = SpawnEnemy(5000, X(1.5f, 1f), system);
+            EnemyBase far = SpawnEnemy(5000, X(5f, 2f), system);
+            Physics.SyncTransforms();
+
+            Vector3 dragonSpot = X(1.4f, 1.4f); // the dragon flies 2 m off the hero: the near enemy is nearer to it
+            Assert.AreSame(far.transform, dragon.ChooseTarget(dragonSpot));
+            Assert.AreEqual(1, flask.ChooseLandingPoints());
+            Assert.AreEqual(far.transform.position, flask.LandingPoint(0));
+
+            Object.DestroyImmediate(far.gameObject);
+            Physics.SyncTransforms();
+            Assert.AreSame(near.transform, dragon.ChooseTarget(dragonSpot));
+            Assert.AreEqual(1, flask.ChooseLandingPoints());
+            Assert.AreEqual(near.transform.position, flask.LandingPoint(0));
+        }
+
+        [Test]
+        public void TarFlask_ThrowsAtAGroupPastTheThreshold_EvenWhenTheGroupAtTheHeroIsDenser()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "TarFlaskData.asset")));
+            var tar = hero.GetActiveAbilityById("TarFlask") as PoisonFlaskAbility;
+            for (int i = 0; i < 4; i++) SpawnEnemy(5000, X(1.2f + i * 0.3f, 0.4f * i), system);
+            EnemyBase far = SpawnEnemy(5000, X(-6f), system);
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(1, tar.ChooseLandingPoints());
+            Assert.AreEqual(far.transform.position, tar.LandingPoint(0));
+
+            Object.DestroyImmediate(far.gameObject);
+            Physics.SyncTransforms();
+            Assert.AreEqual(1, tar.ChooseLandingPoints());
+            Assert.Less(tar.LandingPoint(0).magnitude, 3f, "No group past 3 m: the dense one at the hero");
+        }
+
+        [Test]
+        public void RainCloud_RainsOnAGroupPastItsRadius_AndOnTheNearGroupWhenThereIsNoOther()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "RainCloudData.asset")));
+            var rain = hero.GetActiveAbility<RainCloudAbility>();
+            for (int i = 0; i < 4; i++) SpawnEnemy(100000, X(1f + i * 0.3f, 0.3f * i), system);
+            EnemyBase far = SpawnEnemy(100000, X(0f, 7f), system);
+            Physics.SyncTransforms();
+
+            Assert.AreEqual(1, rain.Summon());
+            RainCloudEntity cloud = ActiveCloud();
+            Assert.GreaterOrEqual(Flat(cloud.GroundPosition).magnitude, rain.EffectiveRadius,
+                "The rain does not reach the hero while a group stands farther off");
+
+            cloud.Deactivate();
+            Object.DestroyImmediate(far.gameObject);
+            Physics.SyncTransforms();
+            Assert.AreEqual(1, rain.Summon());
+            Assert.Less(Flat(ActiveCloud().GroundPosition).magnitude, rain.EffectiveRadius,
+                "No group farther off: over the near one, as before");
+        }
+
+        [Test]
+        public void AimAwayFromTheHero_AllocatesNothing()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "FireballData.asset")));
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "MiniDragonData.asset")));
+            var fireball = hero.GetActiveAbility<FireballAbility>();
+            var dragon = hero.GetActiveAbility<MiniDragonAbility>();
+            var flask = Track(new GameObject("Flasks")).AddComponent<HeroAbilities>();
+            flask.Construct(new HeroRuntimeStats(), new GameEventBus(), elemental: system);
+            Assert.IsTrue(flask.AddAbility(LoadAsset<AbilityData>(ABILITIES + "TarFlaskData.asset")));
+            Assert.IsTrue(flask.AddAbility(LoadAsset<AbilityData>(ABILITIES + "PoisonFlaskData.asset")));
+            var tar = flask.GetActiveAbilityById("TarFlask") as PoisonFlaskAbility;
+            var poison = flask.GetActiveAbilityById("PoisonAlchemist") as PoisonFlaskAbility;
+            for (int i = 0; i < 12; i++) SpawnEnemy(5000, X(1f + i * 0.6f, (i % 3) * 0.8f), system);
+            Physics.SyncTransforms();
+
+            void Aim()
+            {
+                fireball.ChooseTargets();
+                dragon.ChooseTarget(X(1.4f, 1.4f));
+                tar.ChooseLandingPoints();
+                poison.ChooseLandingPoints();
+            }
+            for (int i = 0; i < 3; i++) Aim();
+
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            GcAllocs.Begin();
+            for (int i = 0; i < 50; i++) Aim();
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, "Choosing targets away from the hero allocates nothing");
+        }
+
+        [Test]
+        public void GlacialShatter_LeavesIceInARing_WithNoIceCloserToTheHeroThanTheInnerRadius()
+        {
+            var data = LoadAsset<GlacialShatterAbilityData>(ABILITIES + "GlacialShatterData.asset");
+            float inner = data.iceShape.innerRadius;
+            Assert.AreEqual(1.5f, inner, 1e-4f, "The bare circle round the hero lives in the shape data");
+
+            foreach (int radiusCards in new[] { 0, 3 })
+            {
+                ElementalSystem system = NewSystem();
+                HeroAbilities hero = CreateHero(system);
+                Assert.IsTrue(hero.AddAbility(data));
+                var glacial = hero.GetActiveAbility<GlacialShatterAbility>();
+                for (int c = 0; c < radiusCards; c++) glacial.ApplyModifier(ModifierType.Radius, 1f);
+
+                for (int cast = 0; cast < 6; cast++)
+                {
+                    system.Surfaces.Clear();
+                    glacial.TriggerFreezeWave();
+                    int ring = 0;
+                    int n = Mathf.CeilToInt(glacial.EffectiveRadius * 2f) + 2;
+                    for (int ix = -n; ix <= n; ix++)
+                    for (int iz = -n; iz <= n; iz++)
+                    {
+                        // Cell centres of the 0.5 m map lie on the odd quarter metres.
+                        Vector3 p = X(ix * 0.5f + 0.25f, iz * 0.5f + 0.25f);
+                        if (!system.Surfaces.HasSurfaceAt(p, SurfaceType.Ice)) continue;
+                        Assert.GreaterOrEqual(Flat(p).magnitude, inner,
+                            $"+{radiusCards} radius, cast {cast}: ice at {p}, inside the bare circle");
+                        ring++;
+                    }
+                    Assert.Greater(ring, 8, $"+{radiusCards} radius, cast {cast}: the ring has ice");
+                }
+            }
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        private static RainCloudEntity ActiveCloud()
+        {
+            foreach (RainCloudEntity cloud in Object.FindObjectsByType<RainCloudEntity>(FindObjectsInactive.Include,
+                         FindObjectsSortMode.None))
+            {
+                if (cloud.IsActive) return cloud;
+            }
+            Assert.Fail("No cloud is raining");
+            return null;
         }
 
         // ---------------------------------------------------------------- plumbing

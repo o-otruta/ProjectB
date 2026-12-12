@@ -21,6 +21,10 @@ namespace ProjectB.Abilities
         public float puddleDuration = 4f;
         public int flaskCount = 1;
         public float throwRange = 10f;
+        [Tooltip("22.4f: a flask lands at the nearest enemy (the densest group with aimAtDensestGroups) at least this " +
+                 "far from the hero, so its puddle stays off him (his own puddles hurt him); with none that far, at the " +
+                 "nearest one. 0 = the nearest enemy")]
+        [Min(0f)] public float preferredMinTargetDistance = 3f;
         public float flightDuration = 0.45f;
 
         [Header("Flask kind (Sprint 21.7d)")]

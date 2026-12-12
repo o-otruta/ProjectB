@@ -115,14 +115,20 @@ namespace ProjectB.Abilities
             StepClouds(dt);
         }
 
-        /// <summary>Summons clouds over the densest enemy groups in range. Returns how many appeared.</summary>
+        /// <summary>
+        /// Summons clouds over the densest enemy groups in range, those whose centre lies past
+        /// <see cref="RainCloudAbilityData.preferredMinGroupDistance"/> rain radii from the hero first (22.4f).
+        /// Returns how many appeared.
+        /// </summary>
         public int Summon()
         {
             var d = CloudData;
             if (d == null) return 0;
 
+            float radius = EffectiveRadius;
             int groupCount = DensityTargeting.FindDensestGroups(transform.position, d.searchRadius,
-                Mathf.Max(d.clusterRadius, EffectiveRadius), currentCloudCount, d.targetLayer, hitBuffer, candidates, groups);
+                Mathf.Max(d.clusterRadius, radius), currentCloudCount, d.targetLayer, hitBuffer, candidates, groups,
+                d.preferredMinGroupDistance * radius);
             int summoned = 0;
             for (int g = 0; g < groupCount; g++)
             {

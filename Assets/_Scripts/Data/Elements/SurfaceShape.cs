@@ -33,7 +33,8 @@ namespace ProjectB.Elements
     /// <summary>
     /// Sprint 21.18: data of a shape, set on the ability data asset. Pieces and their size are random within the
     /// ranges, so no two spills look alike; the radius given to <c>SurfaceSystem.Create</c> bounds the whole shape.
-    /// Every shape but a trail covers its centre. As an ability grows (level modifiers, area bonuses) its shape
+    /// Every shape but a trail covers its centre, unless it has an <see cref="innerRadius"/> (22.4f): then it is a
+    /// ring round a bare middle. As an ability grows (level modifiers, area bonuses) its shape
     /// should get more pieces rather than bigger ones: see <see cref="GrownFor"/>. A fire scatter grows from its
     /// centre instead (<see cref="SurfaceGrowthMode.Core"/>): the spot where it hit grows a little, small fires are
     /// added round it.
@@ -48,6 +49,8 @@ namespace ProjectB.Elements
         public Vector2 pieceScale;
         [Tooltip("Splat: how far the blot stretches along a random direction (1 = round). Trail: sideways jitter as a share of the drop radius")]
         [Min(0f)] public float stretch;
+        [Tooltip("22.4f: metres round the centre left bare. The pieces lie in the ring outside this circle and no cell inside it is painted (Glacial Shatter: no ice under the hero). Metres, not grown with the ability. 0 = the shape covers its centre. A trail ignores it")]
+        [Min(0f)] public float innerRadius;
 
         [Header("Growth (level modifiers, area bonuses)")]
         [Tooltip("Spread: more pieces over a wider reach, the level 1 pieces drift apart. Core (scatter only): the spot where it hit grows, small pieces land round it")]

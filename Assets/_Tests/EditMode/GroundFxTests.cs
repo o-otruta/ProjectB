@@ -199,7 +199,8 @@ namespace ProjectB.Tests.EditMode
                     case GlacialShatterAbility glacial:
                         glacial.TriggerFreezeWave();
                         // The wave leaves ice; puddles are drawn by SurfaceVisuals (21.7g), so the ring is the only quad.
-                        Assert.AreEqual(1, elemental.Surfaces.CountOf(SurfaceType.Ice));
+                        // 22.4f: the ice lies in a ring of separate patches round the hero, so there may be several.
+                        Assert.Greater(elemental.Surfaces.CountOf(SurfaceType.Ice), 0);
                         elemental.Surfaces.Clear();
                         break;
                 }

@@ -176,7 +176,7 @@ namespace ProjectB.Abilities
         {
             if (FlaskData == null || flaskPool == null) return 0;
 
-            int found = FindLandingPoints(currentFlaskCount);
+            int found = ChooseLandingPoints();
             if (found == 0) return 0;
 
             Vector3 origin = transform.position + Vector3.up * 0.8f;
@@ -200,17 +200,27 @@ namespace ProjectB.Abilities
             return currentFlaskCount;
         }
 
-        // Landing points of one throw: the densest enemy groups (Tar Flask) or the nearest enemies (Poison Flask).
+        /// <summary>
+        /// Landing points of the next throw (read them with <see cref="LandingPoint"/>): the densest enemy groups (Tar
+        /// Flask) or the nearest enemies (Poison Flask), those at least
+        /// <see cref="PoisonFlaskAbilityData.preferredMinTargetDistance"/> from the hero first (22.4f).
+        /// </summary>
+        public int ChooseLandingPoints() => FlaskData != null ? FindLandingPoints(currentFlaskCount) : 0;
+
+        /// <summary>A landing point chosen by the last <see cref="ChooseLandingPoints"/>.</summary>
+        public Vector3 LandingPoint(int index) => landingBuffer[Mathf.Clamp(index, 0, landingBuffer.Length - 1)];
+
         private int FindLandingPoints(int wanted)
         {
             wanted = Mathf.Clamp(wanted, 1, landingBuffer.Length);
+            float preferred = FlaskData.preferredMinTargetDistance;
             if (FlaskData.aimAtDensestGroups)
             {
                 return DensityTargeting.FindDensestGroups(transform.position, currentThrowRange, FlaskData.clusterRadius,
-                    wanted, FlaskData.targetLayer, hitBuffer, densityCandidates, landingBuffer);
+                    wanted, FlaskData.targetLayer, hitBuffer, densityCandidates, landingBuffer, preferred);
             }
 
-            int found = FindClosestTargets(currentThrowRange, FlaskData.targetLayer, wanted, targetBuffer);
+            int found = FindClosestTargets(currentThrowRange, FlaskData.targetLayer, wanted, targetBuffer, preferred);
             int written = 0;
             for (int i = 0; i < found; i++)
             {
@@ -257,7 +267,8 @@ namespace ProjectB.Abilities
             }
         }
 
-        private int FindClosestTargets(float searchRadius, LayerMask targetLayer, int maxTargets, List<Transform> results)
+        private int FindClosestTargets(float searchRadius, LayerMask targetLayer, int maxTargets, List<Transform> results,
+            float preferredMinDistance)
         {
             results.Clear();
             int targetsFound = Physics.OverlapSphereNonAlloc(transform.position, searchRadius, hitBuffer, targetLayer);
@@ -270,6 +281,7 @@ namespace ProjectB.Abilities
             {
                 Transform best = null;
                 float bestSqr = float.MaxValue;
+                bool bestFar = false;
 
                 for (int i = 0; i < targetsFound; i++)
                 {
@@ -284,10 +296,13 @@ namespace ProjectB.Abilities
                     Transform cand = col.transform;
                     if (results.Contains(cand)) continue;
 
-                    float sqr = (cand.position - origin).sqrMagnitude;
-                    if (sqr < bestSqr)
+                    Vector3 position = cand.position;
+                    float sqr = (position - origin).sqrMagnitude;
+                    bool far = AwayFromHeroAim.IsFar(position, origin, preferredMinDistance);
+                    if (AwayFromHeroAim.BeatsNearer(far, sqr, bestFar, bestSqr))
                     {
                         bestSqr = sqr;
+                        bestFar = far;
                         best = cand;
                     }
                 }

@@ -31,13 +31,18 @@ MonoBehaviour:
     m_Bits: 256
   waveRadius: 5
   shatterDelay: 0.8
-  iceRadiusFactor: 0.6
+  iceRadiusFactor: 0.7
   iceDuration: 3
   iceShape:
     kind: 1
     pieces: {x: 4, y: 6}
     pieceScale: {x: 0.32, y: 0.5}
     stretch: 1
+    innerRadius: 1.5
+    growthMode: 0
     countGrowth: 0.7
     sizeGrowth: 0.3
     reachGrowth: 1
+    coreGrowth: 0
+    smallPieceScale: {x: 0, y: 0}
+    smallGap: 0

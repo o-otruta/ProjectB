@@ -10,16 +10,62 @@ namespace ProjectB.Elements
     {
         public const int MaxPieces = 24;
 
-        /// <summary>Discs of a shape around <paramref name="center"/>, within <paramref name="radius"/>.</summary>
+        /// <summary>
+        /// Discs of a shape around <paramref name="center"/>, within <paramref name="radius"/>. A shape with an inner
+        /// radius (22.4f) lays them in the ring outside it; none when the ring has no room. A ring blob stays one disc:
+        /// <see cref="SurfaceSystem"/> leaves its middle bare when it paints.
+        /// </summary>
         public static int Build(in SurfaceShape shape, Vector2 center, float radius, ref uint rng, Vector3[] discs)
         {
             if (discs == null || discs.Length == 0 || radius <= 0f) return 0;
+            float inner = Mathf.Max(0f, shape.innerRadius);
+            if (inner >= radius) return 0;
             if (shape.IsUnset || shape.kind == SurfaceShapeKind.Blob)
             {
                 discs[0] = new Vector3(center.x, center.y, radius);
                 return 1;
             }
 
+            int count = BuildPieces(in shape, center, radius, ref rng, discs);
+            if (inner > 0f) KeepOutOfMiddle(center, radius, inner, ref rng, discs, count);
+            return count;
+        }
+
+        /// <summary>
+        /// 22.4f: moves every piece out of the circle of <paramref name="inner"/> metres round the centre and keeps the
+        /// layout. A piece's distance from the centre maps from [0, radius] onto the ring [inner + r, radius - r], so
+        /// the pieces at the centre line its inner edge and the outer ones its outer edge; a piece wider than the ring
+        /// shrinks to fit, a piece on the centre itself takes a random direction.
+        /// </summary>
+        private static void KeepOutOfMiddle(Vector2 center, float radius, float inner, ref uint rng, Vector3[] discs,
+            int count)
+        {
+            float widest = (radius - inner) * 0.5f;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 d = discs[i];
+                float r = Mathf.Min(d.z, widest);
+                float dx = d.x - center.x;
+                float dz = d.y - center.y;
+                float distance = Mathf.Sqrt(dx * dx + dz * dz);
+                if (distance > 0.0001f)
+                {
+                    dx /= distance;
+                    dz /= distance;
+                }
+                else
+                {
+                    float angle = Next01(ref rng) * Mathf.PI * 2f;
+                    dx = Mathf.Cos(angle);
+                    dz = Mathf.Sin(angle);
+                }
+                float placed = Mathf.Lerp(inner + r, radius - r, Mathf.Clamp01(distance / radius));
+                discs[i] = new Vector3(center.x + dx * placed, center.y + dz * placed, r);
+            }
+        }
+
+        private static int BuildPieces(in SurfaceShape shape, Vector2 center, float radius, ref uint rng, Vector3[] discs)
+        {
             int max = Mathf.Min(discs.Length, MaxPieces);
             int pieces = Mathf.Clamp(Range(ref rng, shape.pieces.x, shape.pieces.y), 1, max);
             switch (shape.kind)

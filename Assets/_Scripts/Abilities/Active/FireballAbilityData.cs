@@ -11,6 +11,9 @@ namespace ProjectB.Abilities
         public int projectileCount = 1;
         public float projectileSpeed = 8f;
         public float searchRadius = 12f;
+        [Tooltip("22.4f: fireballs fly at the nearest enemies at least this far from the hero, so their fire lands off " +
+                 "him (his own fire burns him); with no enemy that far, at the nearest ones. 0 = the nearest enemies")]
+        [Min(0f)] public float preferredMinTargetDistance = 3f;
         public float explosionRadius = 3f;
         [Tooltip("Sprint 21.18: radius the fire spills over where a fireball explodes, at level 1 (0 = no fire). Grows with the explosion as the shape's growth says")]
         public float firePuddleRadius = 1.8f;
