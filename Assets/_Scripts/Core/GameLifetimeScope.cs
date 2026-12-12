@@ -164,8 +164,8 @@ namespace ProjectB.Core
                 builder.RegisterComponentInHierarchy<GameOverUI>();
                 builder.RegisterComponentInHierarchy<HpBarUI>();
                 builder.RegisterComponentInHierarchy<XpBarUI>();
-                builder.RegisterComponentInHierarchy<WaveHudUI>();
-                builder.RegisterComponentInHierarchy<WaveTrackUI>();
+                builder.RegisterComponentInHierarchy<RunTimerHudUI>();
+                builder.RegisterComponentInHierarchy<BossTrackUI>();
                 builder.RegisterComponentInHierarchy<WaveEventBannerUI>();
                 builder.RegisterComponentInHierarchy<CoinHudUI>();
                 builder.RegisterComponentInHierarchy<ComboHudUI>();

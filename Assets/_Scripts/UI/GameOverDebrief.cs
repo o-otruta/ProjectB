@@ -66,8 +66,12 @@ namespace ProjectB.UI
             progress.rectTransform.offsetMin = Vector2.zero;
         }
 
+        /// <summary>
+        /// Cause of death, its tip and the "almost" line (22.1f: by run time — the living boss's health, the time to the
+        /// boss, the time to the record; see <see cref="GameOverUI.GetNearMissText"/>). No "almost" line on the first run.
+        /// </summary>
         public void SetDeath(DeathTipCatalog catalog, string sourceId, bool firstRun, WaveManager waves,
-            int wave, int record)
+            float runSeconds, float bossSeconds, float recordSeconds, float nearBossSeconds, float nearRecordSeconds)
         {
             var (nameKey, tipKey) = catalog.Resolve(sourceId);
             SetText(cause, Loc.Format("ui.gameover.cause", Loc.Get(nameKey)));
@@ -87,7 +91,8 @@ namespace ProjectB.UI
                     remaining = fraction;
                 }
             }
-            SetText(nearMiss, firstRun ? null : GameOverUI.GetNearMissText(Loc.Name(boss), remaining, wave, record));
+            SetText(nearMiss, firstRun ? null : GameOverUI.GetNearMissText(Loc.Name(boss), remaining, runSeconds,
+                bossSeconds, recordSeconds, nearBossSeconds, nearRecordSeconds));
         }
 
         /// <summary>22.1e victory: no cause of death, tip or near miss; the upgrade goal stays.</summary>

@@ -2,11 +2,13 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 using TMPro;
 using VContainer;
 using ProjectB.Abilities;
 using ProjectB.Core;
+using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
@@ -15,8 +17,8 @@ using ProjectB.Meta;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Pause menu. Sprint 13.4: run summary chips (wave, time, kills, coins), the current build (ability icons with
-    /// levels), <c>Resume</c> / <c>Settings</c> (opens the shared <see cref="SettingsPopupUI"/>
+    /// Pause menu. Sprint 13.4: run summary chips (22.1f: time to the boss instead of the wave, time, kills, coins),
+    /// the current build (ability icons with levels), <c>Resume</c> / <c>Settings</c> (opens the shared <see cref="SettingsPopupUI"/>
     /// instead of duplicated volume sliders) / <c>Quit to Menu</c> with a themed confirmation.
     /// The legacy slider fields stay optional for older scenes and tests.
     /// </summary>
@@ -40,7 +42,12 @@ namespace ProjectB.UI
         [Header("Sprint 13: summary & build")]
         [SerializeField] private Button settingsButton;
         [SerializeField] private SettingsPopupUI settingsPopup;
-        [SerializeField] private TMP_Text waveValueText;
+        [Tooltip("22.1f: time left to the map's boss (\"06:12\"), or BOSS in the boss fight.")]
+        [FormerlySerializedAs("waveValueText")]
+        [SerializeField] private TMP_Text bossValueText;
+        [SerializeField] private LocalizedText bossCaption;
+        [Tooltip("Hidden in a run without a boss and once the boss moment has passed without a fight.")]
+        [SerializeField] private GameObject bossChip;
         [SerializeField] private TMP_Text timeValueText;
         [SerializeField] private TMP_Text killsValueText;
         [SerializeField] private TMP_Text coinsValueText;
@@ -52,6 +59,7 @@ namespace ProjectB.UI
         private AudioManager audioManager;
         private RunStatistics runStatistics;
         private WaveManager waveManager;
+        private MapBossDirector bossDirector;
         private HeroAbilities heroAbilities;
         private GameInputService gameInput;
         private InputModeService inputModeService;
@@ -83,7 +91,8 @@ namespace ProjectB.UI
             HeroAbilities heroAbilities = null,
             GameInputService gameInput = null,
             InputModeService inputModeService = null,
-            SaveManager saveManager = null)
+            SaveManager saveManager = null,
+            MapBossDirector bossDirector = null)
         {
             if (this.gameManager != null)
             {
@@ -109,6 +118,7 @@ namespace ProjectB.UI
             this.gameInput = gameInput;
             this.inputModeService = inputModeService;
             this.saveManager = saveManager;
+            this.bossDirector = bossDirector;
 
             if (this.gameManager != null)
             {
@@ -247,6 +257,7 @@ namespace ProjectB.UI
         private void RestorePauseFocus()
         {
             if (!IsPanelOpen) return;
+            RefreshSummary(); // the language may have changed in Settings
             if (abilityCard != null && abilityCard.IsOpen)
             {
                 abilityCard.FocusClose();
@@ -442,19 +453,64 @@ namespace ProjectB.UI
             gameManager?.AbandonRunAndGoToMenu();
         }
 
-        /// <summary>Wave / time / kills / coins chips.</summary>
+        public enum BossChipState : byte
+        {
+            Hidden = 0,
+            Countdown = 1,
+            Fight = 2
+        }
+
+        /// <summary>
+        /// What the boss chip shows (22.1f): the time left before the map's boss, BOSS in the fight, nothing in a run
+        /// without a boss, after the victory or once the boss moment has passed without a fight.
+        /// </summary>
+        public static BossChipState GetBossChipState(RunPhase phase, float runSeconds, float bossSeconds, out int secondsLeft)
+        {
+            secondsLeft = 0;
+            if (bossSeconds <= 0f) return BossChipState.Hidden;
+            if (phase == RunPhase.Boss) return BossChipState.Fight;
+            if (phase != RunPhase.Horde || runSeconds >= bossSeconds) return BossChipState.Hidden;
+            secondsLeft = Mathf.CeilToInt(bossSeconds - runSeconds);
+            return BossChipState.Countdown;
+        }
+
+        /// <summary>Boss / time / kills / coins chips.</summary>
         public void RefreshSummary()
         {
-            int wave = waveManager != null ? waveManager.CurrentWave : 1;
-            SetNumber(waveValueText, wave);
+            float runSeconds = runStatistics != null ? runStatistics.PlayTime : 0f;
+            RefreshBossChip(runSeconds);
             if (timeValueText != null)
             {
-                int seconds = runStatistics != null ? Mathf.FloorToInt(runStatistics.PlayTime) : 0;
-                int len = UiFormat.WriteClock(buffer, 0, seconds);
+                int len = UiFormat.WriteClock(buffer, 0, Mathf.FloorToInt(runSeconds));
                 timeValueText.SetCharArray(buffer, 0, len);
             }
             SetNumber(killsValueText, runStatistics != null ? runStatistics.EnemiesKilled : 0);
             SetNumber(coinsValueText, runStatistics != null ? runStatistics.CoinsEarned : 0);
+        }
+
+        private void RefreshBossChip(float runSeconds)
+        {
+            int secondsLeft = 0;
+            BossChipState state = bossDirector != null
+                ? GetBossChipState(bossDirector.Phase, runSeconds, bossDirector.BossSeconds, out secondsLeft)
+                : BossChipState.Hidden;
+            if (bossChip != null) bossChip.SetActive(state != BossChipState.Hidden);
+            if (state == BossChipState.Hidden) return;
+
+            if (state == BossChipState.Countdown)
+            {
+                if (bossValueText != null)
+                {
+                    int len = UiFormat.WriteClock(buffer, 0, secondsLeft);
+                    bossValueText.SetCharArray(buffer, 0, len);
+                }
+                if (bossCaption != null) bossCaption.SetKey("ui.pause.boss_in_caption");
+            }
+            else
+            {
+                if (bossValueText != null) bossValueText.text = Loc.Get("ui.hud.boss_upper", "BOSS");
+                if (bossCaption != null) bossCaption.SetKey("ui.pause.fight_caption");
+            }
         }
 
         private void SetNumber(TMP_Text text, int value)

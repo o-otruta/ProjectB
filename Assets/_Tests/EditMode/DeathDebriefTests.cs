@@ -27,21 +27,52 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void LivingBossTakesPriorityOverWaveRecord()
+        public void LivingBossTakesPriorityOverTheTimeLines()
         {
             Assert.AreEqual(Loc.Format("ui.gameover.boss_remaining", "Golem", 22),
-                GameOverUI.GetNearMissText("Golem", 0.22f, 23, 25));
+                GameOverUI.GetNearMissText("Golem", 0.22f, 905f, 900f, 950f));
         }
 
-        [TestCase(23, 24, 1)]
-        [TestCase(23, 26, 3)]
-        [TestCase(23, 27, 0)]
-        [TestCase(23, 23, 0)]
-        [TestCase(23, 22, 0)]
-        public void WaveRecordAppearsOnlyWithinThreeWaves(int wave, int record, int gap)
+        [TestCase(770f, 900f, "2:10")]
+        [TestCase(720f, 900f, "3:00")]
+        [TestCase(719f, 900f, null)]
+        [TestCase(899.5f, 900f, "0:01")]
+        [TestCase(910f, 900f, null)]
+        public void BossLine_AppearsWithinThreeMinutesOfTheBoss(float run, float boss, string left)
         {
-            string expected = gap > 0 ? Loc.FormatInt("ui.gameover.waves_to_record", gap) : null;
-            Assert.AreEqual(expected, GameOverUI.GetNearMissText("Defeated boss", 0f, wave, record));
+            string expected = left != null ? Loc.Format("ui.gameover.to_boss", left) : null;
+            Assert.AreEqual(expected, GameOverUI.GetNearMissText(null, 0f, run, boss, 0f));
+        }
+
+        [TestCase(417f, 462f, "0:45")]
+        [TestCase(403f, 462f, "0:59")]
+        [TestCase(402f, 462f, null)]
+        [TestCase(462f, 462f, null)]
+        [TestCase(500f, 462f, null)]
+        [TestCase(30f, 0f, null)]
+        public void RecordLine_AppearsWhenLessThanAMinuteShort(float run, float record, string left)
+        {
+            string expected = left != null ? Loc.Format("ui.gameover.to_record", left) : null;
+            Assert.AreEqual(expected, GameOverUI.GetNearMissText("Defeated boss", 0f, run, -1f, record));
+        }
+
+        [Test]
+        public void BossLine_GoesBeforeTheRecordLine()
+        {
+            Assert.AreEqual(Loc.Format("ui.gameover.to_boss", "1:40"),
+                GameOverUI.GetNearMissText(null, 0f, 800f, 900f, 830f));
+            Assert.AreEqual(Loc.Format("ui.gameover.to_record", "0:30"),
+                GameOverUI.GetNearMissText(null, 0f, 300f, 900f, 330f), "far from the boss, near the record");
+        }
+
+        [Test]
+        public void NewBest_ComparesWholeSecondsOfRunTime()
+        {
+            Assert.IsTrue(GameOverUI.IsNewTimeRecord(463.2f, 462.9f));
+            Assert.IsFalse(GameOverUI.IsNewTimeRecord(462.95f, 462.1f), "the same second is no record");
+            Assert.IsFalse(GameOverUI.IsNewTimeRecord(300f, 462f));
+            Assert.IsTrue(GameOverUI.IsNewTimeRecord(12f, 0f), "the first run sets the first record");
+            Assert.IsFalse(GameOverUI.IsNewTimeRecord(500f, -1f), "no save, no record");
         }
     }
 }

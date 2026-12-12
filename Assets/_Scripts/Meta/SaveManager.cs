@@ -342,6 +342,10 @@ namespace ProjectB.Meta
             {
                 Data.bestWave = result.waveReached;
             }
+            if (result.runSeconds > Data.bestRunSeconds)
+            {
+                Data.bestRunSeconds = result.runSeconds;
+            }
 
             Data.runInProgress = false;
             Save();
@@ -354,7 +358,9 @@ namespace ProjectB.Meta
             int deltaKills,
             float deltaPlayTime,
             bool? setRunInProgress = null,
-            bool saveImmediately = true)
+            bool saveImmediately = true,
+            float runSeconds = 0f,
+            bool victory = false)
         {
             if (Data == null) return false;
 
@@ -388,6 +394,18 @@ namespace ProjectB.Meta
             if (wave > Data.bestWave)
             {
                 Data.bestWave = wave;
+                changed = true;
+            }
+
+            if (runSeconds > Data.bestRunSeconds)
+            {
+                Data.bestRunSeconds = runSeconds;
+                changed = true;
+            }
+
+            if (victory)
+            {
+                Data.victories++;
                 changed = true;
             }
 

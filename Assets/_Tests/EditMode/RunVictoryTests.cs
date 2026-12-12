@@ -300,6 +300,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(150, rig.Save.Data.coins);
             Assert.AreEqual(4, rig.Save.Data.totalRuns);
             Assert.AreEqual(1, rig.Save.Data.victories);
+            Assert.AreEqual(rig.Clock.Seconds, rig.Save.Data.bestRunSeconds, 0.01f, "22.1f: the run time is the record");
             Assert.IsFalse(rig.Save.Data.runInProgress, "the checkpoint is cleared");
             Assert.IsFalse(rig.Game.CanRevive, "no revive after a victory");
             Assert.IsTrue(rig.Hero.IsInvulnerable, "the hero is untouchable after the victory");
@@ -311,6 +312,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1, gameOvers.Count);
             Assert.AreEqual(150, rig.Save.Data.coins);
             Assert.AreEqual(4, rig.Save.Data.totalRuns);
+            Assert.AreEqual(1, rig.Save.Data.victories, "the victory is counted once");
         }
 
         [Test]
@@ -331,6 +333,48 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(rig.Game.EndRun(RunOutcome.TimeLimit), "the game ends runs only as Death or Victory");
             Assert.IsFalse(rig.Victory.Win(rig.Schedule.boss, 1f), "no victory after the death");
             Assert.AreEqual(1, gameOvers.Count);
+        }
+
+        [Test]
+        public void VictoryAfterADeathAndARevive_CountsTheVictory_AndWritesTheTimeRecord()
+        {
+            Rig rig = CreateRig();
+            rig.Save.Data.bestRunSeconds = 50f;
+
+            rig.Clock.JumpTo(60f);
+            rig.Game.CheckpointRunProgress();
+            Assert.AreEqual(60f, rig.Save.Data.bestRunSeconds, 0.01f, "the checkpoint keeps the time record too");
+
+            rig.Clock.JumpTo(95f);
+            Assert.IsTrue(rig.Game.EndRun(RunOutcome.Death));
+            Assert.AreEqual(4, rig.Save.Data.totalRuns);
+            Assert.AreEqual(0, rig.Save.Data.victories);
+            Assert.AreEqual(95f, rig.Save.Data.bestRunSeconds, 0.01f, "the death writes the run time");
+
+            Assert.IsTrue(rig.Game.CanRevive);
+            rig.Game.ReviveHero();
+            Assert.AreEqual(GameState.Playing, rig.Game.CurrentState);
+
+            rig.Clock.JumpTo(BossSeconds + 40f);
+            Assert.IsTrue(rig.Victory.Win(rig.Schedule.boss, 38f));
+            Assert.AreEqual(RunOutcome.Victory, rig.Game.Outcome);
+            Assert.AreEqual(1, rig.Save.Data.victories, "the victory after a revive counts");
+            Assert.AreEqual(4, rig.Save.Data.totalRuns, "still one run");
+            Assert.AreEqual(BossSeconds + 40f, rig.Save.Data.bestRunSeconds, 0.01f);
+            Assert.IsFalse(rig.Save.Data.runInProgress);
+
+            rig.Game.SaveAbandonedRunProgress();
+            Assert.AreEqual(1, rig.Save.Data.victories, "the victory counts once");
+        }
+
+        [Test]
+        public void ShorterRun_KeepsTheTimeRecord()
+        {
+            Rig rig = CreateRig();
+            rig.Save.Data.bestRunSeconds = 300f;
+            rig.Clock.JumpTo(100f);
+            Assert.IsTrue(rig.Game.EndRun(RunOutcome.Death));
+            Assert.AreEqual(300f, rig.Save.Data.bestRunSeconds, 0.01f);
         }
 
         [Test]

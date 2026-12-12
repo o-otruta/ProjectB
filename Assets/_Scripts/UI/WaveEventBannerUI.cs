@@ -223,7 +223,7 @@ namespace ProjectB.UI
             }
             if (titleText != null)
             {
-                titleText.text = string.IsNullOrEmpty(evt.Title) ? Loc.Get("event.default_title", "WAVE EVENT") : evt.Title;
+                titleText.text = string.IsNullOrEmpty(evt.Title) ? Loc.Get("event.default_title", "EVENT") : evt.Title;
                 titleText.color = accent;
             }
             if (subtitleText != null)
@@ -282,7 +282,7 @@ namespace ProjectB.UI
             }
             if (titleText != null)
             {
-                titleText.text = string.IsNullOrEmpty(evt.Title) ? Loc.Get("event.default_title", "WAVE EVENT") : evt.Title;
+                titleText.text = string.IsNullOrEmpty(evt.Title) ? Loc.Get("event.default_title", "EVENT") : evt.Title;
                 titleText.color = accent;
             }
             if (subtitleText != null)

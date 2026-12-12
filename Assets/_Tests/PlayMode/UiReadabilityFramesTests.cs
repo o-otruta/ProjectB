@@ -42,6 +42,15 @@ namespace ProjectB.Tests.PlayMode
         public const string LanguagePref = "ProjectB.UiReadabilityLanguage";
         /// <summary>Optional comma list of sizes ("800x450,907x510"); empty = every size.</summary>
         public const string SizesPref = "ProjectB.UiReadabilitySizes";
+        /// <summary>Optional output root ("Screenshots/Sprint22/22_1f"); empty = <c>Screenshots/Sprint21/21_12</c>.</summary>
+        public const string OutputPref = "ProjectB.UiReadabilityOutput";
+        /// <summary>
+        /// Optional screen set: "runtime" (22.1f) takes only the screens that show the run's time — the hub, the HUD at
+        /// the start, mid-run and in the boss fight, the pause (mid-run and in the fight), Game Over (both tile variants)
+        /// and the victory; empty = every screen.
+        /// </summary>
+        public const string ScreensPref = "ProjectB.UiReadabilityScreens";
+        private static bool runTimeOnly;
         private const float MinReadablePx = 10f;
         private const string Abilities = "Assets/_ScriptableObjects/Abilities/";
         private const string Cards = "Assets/_ScriptableObjects/Cards/";
@@ -63,7 +72,9 @@ namespace ProjectB.Tests.PlayMode
         public IEnumerator CaptureAllScreens()
         {
             string label = EditorPrefs.GetString(LabelPref, "current");
-            outputDirectory = Path.Combine("Screenshots", "Sprint21", "21_12", label);
+            string outputRoot = EditorPrefs.GetString(OutputPref, "");
+            outputDirectory = Path.Combine(outputRoot.Length > 0 ? outputRoot : Path.Combine("Screenshots", "Sprint21", "21_12"), label);
+            runTimeOnly = EditorPrefs.GetString(ScreensPref, "") == "runtime";
             logDirectory = Path.Combine("Logs", "UiReadability", label);
             Directory.CreateDirectory(outputDirectory);
             Directory.CreateDirectory(logDirectory);
@@ -95,7 +106,7 @@ namespace ProjectB.Tests.PlayMode
                     string suffix = $"{size.x}x{size.y}";
                     smallTexts = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
-                    yield return CaptureMenuFtue(save, suffix);
+                    if (!runTimeOnly) yield return CaptureMenuFtue(save, suffix);
                     yield return CaptureMenu(save, suffix);
                     yield return CaptureRun(save, suffix);
                     yield return CaptureVictory(save, suffix);
@@ -144,6 +155,8 @@ namespace ProjectB.Tests.PlayMode
             {
                 data.coins = 4321;
                 data.bossShards = 37;
+                // 22.1f: a time record of 8:00, so the goal card shows it and a death at ~7:30 is "almost" a record.
+                data.bestRunSeconds = 480f;
             }
             save.ReplaceDataInMemory(data, saveToActiveStorage: true);
             save.SetTalentLevel("loot_start_level", 0, saveImmediately: false);
@@ -192,6 +205,7 @@ namespace ProjectB.Tests.PlayMode
             MainMenuUI menu = null;
             yield return LoadMenu(m => menu = m);
             yield return Capture($"menu_hub_{suffix}.png");
+            if (runTimeOnly) yield break;
 
             var settings = MenuSettings(menu);
             menu.OnSettingsClicked();
@@ -266,9 +280,28 @@ namespace ProjectB.Tests.PlayMode
                 AbilityData data = Load<AbilityData>(Abilities + asset + ".asset");
                 if (heroAbilities.GetActiveAbilityById(data.id) == null) heroAbilities.AddAbility(data);
             }
-            // A few seconds of a live fight: wave track, combo, coins and kills on the HUD.
+            // A few seconds of a live fight: run timer, bar to the boss, combo, coins and kills on the HUD.
             yield return WaitRealtime(6f);
             yield return Capture($"run_hud_{suffix}.png");
+
+            // Mid-run (22.1f): past the first mini-boss mark, half-way to the boss.
+            var clock = scope.Container.Resolve<RunClock>();
+            clock.JumpTo(450f);
+            yield return WaitRealtime(3f);
+            yield return Capture($"run_hud_mid_{suffix}.png");
+
+            var pause = Object.FindAnyObjectByType<PauseMenuUI>(FindObjectsInactive.Include);
+            if (runTimeOnly)
+            {
+                pause.OnPauseClicked();
+                yield return WaitRealtime(0.6f);
+                Assert.That(pause.IsPanelOpen, Is.True);
+                yield return Capture($"run_pause_{suffix}.png");
+                pause.OnResumeClicked();
+                yield return WaitRealtime(0.4f);
+                yield return CaptureGameOver(game, stats, hero, suffix);
+                yield break;
+            }
 
             // Achievement strip (compact in landscape): shown through the popup's own queue.
             var achievementPopup = Object.FindAnyObjectByType<AchievementPopupUI>();
@@ -298,7 +331,6 @@ namespace ProjectB.Tests.PlayMode
             game.ResumeFromLevelUp();
             yield return WaitRealtime(0.3f);
 
-            var pause = Object.FindAnyObjectByType<PauseMenuUI>(FindObjectsInactive.Include);
             pause.OnPauseClicked();
             yield return WaitRealtime(0.6f);
             Assert.That(pause.IsPanelOpen, Is.True);
@@ -334,7 +366,11 @@ namespace ProjectB.Tests.PlayMode
             yield return WaitRealtime(0.2f);
             pause.OnResumeClicked();
             yield return WaitRealtime(0.4f);
+            yield return CaptureGameOver(game, stats, hero, suffix);
+        }
 
+        private static IEnumerator CaptureGameOver(GameManager game, RunStatistics stats, HeroHealth hero, string suffix)
+        {
             stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Explosion), 48200);
             stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Wildfire), 31400);
             stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.ThermalShock), 22800);
@@ -347,6 +383,18 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(game.IsGameOverPresented, Is.True, "Game Over panel");
             yield return WaitRealtime(3.5f);
             yield return Capture($"run_gameover_{suffix}.png");
+
+            // 22.1f variant B: the run time stays in the middle tile and the line under the title hides.
+            var gameOver = Object.FindAnyObjectByType<GameOverUI>();
+            FieldInfo inTile = typeof(GameOverUI).GetField("runTimeInTile", BindingFlags.Instance | BindingFlags.NonPublic);
+            if (gameOver != null && inTile != null)
+            {
+                inTile.SetValue(gameOver, true);
+                gameOver.Show(1, stats.CoinsEarned, RunOutcome.Death);
+                yield return WaitRealtime(3.5f);
+                yield return Capture($"run_gameover_tile_{suffix}.png");
+                inTile.SetValue(gameOver, false);
+            }
         }
 
         /// <summary>
@@ -384,6 +432,14 @@ namespace ProjectB.Tests.PlayMode
             while (director.ActiveBoss == null && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(director.ActiveBoss, Is.Not.Null, "the map's boss at its moment");
             yield return WaitRealtime(6f); // the intro, and a bit of a fight with the horde around
+            yield return Capture($"run_boss_hud_{suffix}.png");
+
+            var pause = Object.FindAnyObjectByType<PauseMenuUI>(FindObjectsInactive.Include);
+            pause.OnPauseClicked();
+            yield return WaitRealtime(0.6f);
+            yield return Capture($"run_boss_pause_{suffix}.png");
+            pause.OnResumeClicked();
+            yield return WaitRealtime(0.4f);
 
             stats.AddCoin(1800);
             stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Explosion), 48200);

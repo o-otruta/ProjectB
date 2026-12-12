@@ -38,6 +38,8 @@ namespace ProjectB.Meta
         public int bestWave;
         // 22.1e: runs won by killing the map's boss
         public int victories;
+        // 22.1f: the longest run in combat seconds (the record on Game Over and in the menu); old saves start at 0
+        public float bestRunSeconds;
         public float totalPlayTime; // секунды
         // Sprint 15.1: чекпоинт активного забега, чтобы при холодном старте после выгрузки ОС не задвоить totalRuns
         public bool runInProgress;

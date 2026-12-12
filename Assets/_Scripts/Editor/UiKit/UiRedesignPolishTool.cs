@@ -464,7 +464,7 @@ namespace ProjectB.EditorScripts.UiKit
                 EditorUtility.SetDirty(statChips.gameObject);
             }
 
-            foreach (string chipName in new[] { "KillsChip", "TimeChip", "ComboChip" })
+            foreach (string chipName in new[] { "KillsChip", RunTimeUiTool.LEVEL_CHIP_NAME, "TimeChip", "ComboChip" })
             {
                 Transform chip = FindDescendantByName(gameOverRoot, chipName);
                 if (chip == null) continue;

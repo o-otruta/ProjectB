@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 using TMPro;
 using VContainer;
@@ -29,7 +30,9 @@ namespace ProjectB.UI
             Grouped = 0,
             Clock = 1,
             Combo = 2,
-            Template = 3
+            Template = 3,
+            /// <summary>"TIME 07:42": the prefix and suffix of a template around a clock.</summary>
+            ClockTemplate = 4
         }
 
         private struct StatCounter
@@ -50,7 +53,9 @@ namespace ProjectB.UI
 
         [Header("Core Panel")]
         [SerializeField] private GameObject panel;
-        [SerializeField] private TextMeshProUGUI waveText;
+        [Tooltip("22.1f: the line under the title shows the run time (\"TIME 07:42\"); it was the wave before.")]
+        [FormerlySerializedAs("waveText")]
+        [SerializeField] private TextMeshProUGUI runTimeText;
         [SerializeField] private TextMeshProUGUI coinsText;
         [SerializeField] private TextMeshProUGUI statsText;
 
@@ -80,7 +85,13 @@ namespace ProjectB.UI
         [SerializeField] private GameObject newBestBadge;
         [SerializeField] private GameObject newBestRow;
         [SerializeField] private TMP_Text killsValueText;
-        [SerializeField] private TMP_Text timeValueText;
+        [Tooltip("22.1f: the middle stat tile shows the hero's level (it showed the run time, now on the line under the title).")]
+        [FormerlySerializedAs("timeValueText")]
+        [SerializeField] private TMP_Text levelValueText;
+        [SerializeField] private Image levelChipIcon;
+        [SerializeField] private LocalizedText levelChipCaption;
+        [Tooltip("Variant B of 22.1f: the run time stays in the middle tile and the line under the title is hidden.")]
+        [SerializeField] private bool runTimeInTile;
         [SerializeField] private TMP_Text comboValueText;
         [SerializeField] private GameObject comboChip;
         [SerializeField] private CurrencyLabel coinsLabel;
@@ -92,6 +103,10 @@ namespace ProjectB.UI
         [SerializeField] private float breakdownMaxHeight = 420f;
         [SerializeField] private CanvasGroup panelGroup;
         [SerializeField] private RectTransform debriefBefore;
+        [Tooltip("\"Boss in 2:10\" on a death at most this many seconds before the boss's arrival.")]
+        [SerializeField, Min(0f)] private float nearBossSeconds = 180f;
+        [Tooltip("\"To your record: 0:45\" when the run ended less than this many seconds short of the record.")]
+        [SerializeField, Min(0f)] private float nearRecordSeconds = 60f;
 
         [Header("Count-Up Animation")]
         [SerializeField, Min(0f)] private float countUpDuration = 0.90f;
@@ -109,6 +124,8 @@ namespace ProjectB.UI
         private InputModeService inputModeService;
         private HeroHealth heroHealth;
         private WaveManager waveManager;
+        private HeroExperience heroExperience;
+        private MapBossDirector bossDirector;
         private TalentTreeManager talentTree;
         private DeathTipCatalog deathTipCatalog;
         private ReactionDiscovery reactionDiscovery;
@@ -117,7 +134,7 @@ namespace ProjectB.UI
         private VictoryPresenter victory;
         private bool isVictoryScreen;
         private Action<InputMode> cachedInputModeHandler;
-        private int bestWaveBeforeRun = -1;
+        private float bestRunSecondsBeforeRun = -1f;
         private bool isFirstRunGameOver;
         private FtueFocusDim firstRunDim;
         private PulseUI menuPulse;
@@ -141,15 +158,40 @@ namespace ProjectB.UI
         public bool IsFirstRunStepActive => firstRunDim != null && firstRunDim.IsVisible;
         public FtueFocusDim FirstRunDim => firstRunDim;
 
-        public static string GetNearMissText(string bossName, float remaining, int wave, int record)
+        /// <summary>
+        /// The "almost" line of a death (22.1f), first match wins: the living boss's health left ("Stone Golem — 23% HP
+        /// left"); the time to the boss's arrival when it was at most <paramref name="nearBoss"/> seconds away ("Boss in
+        /// 2:10"); the time to the record when it was less than <paramref name="nearRecord"/> seconds short ("To your
+        /// record: 0:45"). Null otherwise. <paramref name="bossSeconds"/> &lt;= 0: the run has no boss;
+        /// <paramref name="recordSeconds"/> &lt;= 0: there is no record yet.
+        /// </summary>
+        public static string GetNearMissText(string bossName, float remaining, float runSeconds, float bossSeconds,
+            float recordSeconds, float nearBoss = 180f, float nearRecord = 60f)
         {
             if (!string.IsNullOrEmpty(bossName) && remaining > 0f)
                 return Loc.Format("ui.gameover.boss_remaining", bossName, Mathf.CeilToInt(Mathf.Clamp01(remaining) * 100f));
 
-            int wavesToRecord = record - wave;
-            return wavesToRecord >= 1 && wavesToRecord <= 3
-                ? Loc.FormatInt("ui.gameover.waves_to_record", wavesToRecord)
-                : null;
+            int run = Mathf.FloorToInt(Mathf.Max(0f, runSeconds));
+            if (bossSeconds > 0f)
+            {
+                int toBoss = Mathf.CeilToInt(bossSeconds) - run;
+                if (toBoss > 0 && toBoss <= nearBoss)
+                    return Loc.Format("ui.gameover.to_boss", VictoryPresenter.FormatClock(toBoss));
+            }
+
+            if (recordSeconds > 0f)
+            {
+                int toRecord = Mathf.FloorToInt(recordSeconds) - run;
+                if (toRecord > 0 && toRecord < nearRecord)
+                    return Loc.Format("ui.gameover.to_record", VictoryPresenter.FormatClock(toRecord));
+            }
+            return null;
+        }
+
+        /// <summary>A new time record (22.1f): the run lasted longer, in whole seconds, than the record before it.</summary>
+        public static bool IsNewTimeRecord(float runSeconds, float recordBefore)
+        {
+            return recordBefore >= 0f && Mathf.FloorToInt(runSeconds) > Mathf.FloorToInt(recordBefore);
         }
 
         [Inject]
@@ -165,14 +207,16 @@ namespace ProjectB.UI
             WaveManager waveManager = null,
             TalentTreeManager talentTree = null,
             DeathTipCatalog deathTipCatalog = null,
-            ReactionDiscovery reactionDiscovery = null)
+            ReactionDiscovery reactionDiscovery = null,
+            HeroExperience heroExperience = null,
+            MapBossDirector bossDirector = null)
         {
             this.reactionDiscovery = reactionDiscovery;
             UnsubscribeInputMode();
             this.saveManager = saveManager;
-            // Snapshot the record before this run so Game Over can show NEW BEST!
-            // (GameManager writes bestWave before raising OnGameOver).
-            bestWaveBeforeRun = saveManager != null && saveManager.Data != null ? saveManager.Data.bestWave : -1;
+            // Snapshot the time record before this run so Game Over can show NEW BEST!
+            // (GameManager writes bestRunSeconds before raising OnGameOver).
+            bestRunSecondsBeforeRun = saveManager != null && saveManager.Data != null ? saveManager.Data.bestRunSeconds : -1f;
             // FTUE: the first run's Game Over points at the main menu, where the meta-progression is introduced.
             isFirstRunGameOver = saveManager != null && saveManager.IsFirstRun;
             this.gameManager = gameManager;
@@ -183,6 +227,8 @@ namespace ProjectB.UI
             this.inputModeService = inputModeService;
             this.heroHealth = heroHealth;
             this.waveManager = waveManager;
+            this.heroExperience = heroExperience;
+            this.bossDirector = bossDirector;
             this.talentTree = talentTree;
             this.deathTipCatalog = deathTipCatalog;
 
@@ -294,35 +340,30 @@ namespace ProjectB.UI
             }
             if (panelGroup != null) UiTween.Fade(panelGroup, 0f, 1f, theme.durationSlow);
 
-            if (waveText != null)
+            float playSeconds = runStatistics != null ? runStatistics.PlayTime : 0f;
+            int runSeconds = Mathf.FloorToInt(playSeconds);
+            bool timeLine = runTimeText != null && !runTimeInTile;
+            if (runTimeText != null) runTimeText.gameObject.SetActive(timeLine);
+            if (timeLine)
             {
-                string waveKey = titleText != null ? "ui.gameover.wave_upper" : "ui.gameover.wave_reached";
-                string waveFallback = titleText != null ? "WAVE {0}" : "Wave Reached: {0}";
-                string waveTemplate = Loc.Get(waveKey, waveFallback);
-                if (SplitFormatTemplate(waveTemplate, out string wavePrefix, out string waveSuffix))
-                {
-                    StartCounter(0, waveText, StatFormat.Template, currentWave, 0.05f, countUpDuration * 0.88f, countPulseAmplitude * 0.85f, wavePrefix, waveSuffix);
-                }
-                else
-                {
-                    ClearCounter(0);
-                    waveText.text = Loc.Format(waveKey, currentWave);
-                }
+                string template = Loc.Get("ui.gameover.time_upper", "TIME {0}");
+                SplitFormatTemplate(template, out string timePrefix, out string timeSuffix);
+                StartCounter(0, runTimeText, StatFormat.ClockTemplate, runSeconds, 0.05f, countUpDuration * 0.88f,
+                    countPulseAmplitude * 0.85f, timePrefix, timeSuffix);
             }
             else
             {
                 ClearCounter(0);
             }
 
-            bool isNewBest = bestWaveBeforeRun >= 0 && currentWave > bestWaveBeforeRun;
+            bool isNewBest = IsNewTimeRecord(playSeconds, bestRunSecondsBeforeRun);
             if (newBestRow != null) newBestRow.SetActive(isNewBest);
             if (newBestBadge != null)
             {
                 newBestBadge.SetActive(isNewBest);
                 if (isNewBest)
                 {
-                    float waveDur = currentWave <= 2 ? Mathf.Min(countUpDuration * 0.88f, 0.40f) : countUpDuration * 0.88f;
-                    float badgeDelay = (currentWave > 0 && countUpDuration > 0f) ? Mathf.Max(0.25f, 0.05f + waveDur - 0.04f) : 0.25f;
+                    float badgeDelay = countUpDuration > 0f ? Mathf.Max(0.25f, 0.05f + countUpDuration * 0.88f - 0.04f) : 0.25f;
                     UiTween.Scale(newBestBadge.transform, Vector3.zero, Vector3.one, theme.durationSlow, badgeDelay, UiEase.OutBack);
                 }
             }
@@ -344,12 +385,11 @@ namespace ProjectB.UI
             }
 
             int killCount = runStatistics != null ? runStatistics.EnemiesKilled : 0;
-            float playSeconds = runStatistics != null ? runStatistics.PlayTime : 0f;
             int comboBest = Mathf.Max(
                 runStatistics != null ? runStatistics.BestCombo : 0,
                 comboTracker != null ? comboTracker.BestCombo : 0);
             StartCounter(1, killsValueText, StatFormat.Grouped, killCount, 0.05f + countStaggerDelay, countUpDuration, countPulseAmplitude);
-            StartCounter(2, timeValueText, StatFormat.Clock, Mathf.FloorToInt(playSeconds), 0.05f + countStaggerDelay * 2f, countUpDuration, countPulseAmplitude);
+            ApplyMiddleTile(runSeconds);
             if (comboChip != null) comboChip.SetActive(comboBest >= 2);
             if (comboBest >= 2)
             {
@@ -405,7 +445,8 @@ namespace ProjectB.UI
                 else
                 {
                     debrief.SetDeath(deathTipCatalog, heroHealth?.LastDamageSourceId, isFirstRunGameOver,
-                        waveManager, currentWave, bestWaveBeforeRun);
+                        waveManager, playSeconds, bossDirector != null ? bossDirector.BossSeconds : -1f,
+                        bestRunSecondsBeforeRun, nearBossSeconds, nearRecordSeconds);
                 }
                 RefreshUpgradeGoal();
             }
@@ -413,6 +454,33 @@ namespace ProjectB.UI
             RefreshAdButtons();
             ApplyFirstRunNavigation();
             FocusPrimaryAction();
+        }
+
+        /// <summary>
+        /// The middle stat tile (22.1f): the hero's level, or the run time in variant B (<see cref="runTimeInTile"/>),
+        /// where the line under the title is hidden. The tile's icon and caption follow what it shows.
+        /// </summary>
+        private void ApplyMiddleTile(int runSeconds)
+        {
+            UiTheme theme = UiTheme.Current;
+            if (levelChipIcon != null)
+            {
+                Sprite icon = runTimeInTile ? theme.iconClock : theme.iconStar;
+                if (icon != null) levelChipIcon.sprite = icon;
+            }
+            if (levelChipCaption != null)
+            {
+                levelChipCaption.SetKey(runTimeInTile ? "ui.pause.time_caption" : "ui.gameover.level_caption");
+            }
+
+            float delay = 0.05f + countStaggerDelay * 2f;
+            if (runTimeInTile)
+            {
+                StartCounter(2, levelValueText, StatFormat.Clock, runSeconds, delay, countUpDuration, countPulseAmplitude);
+                return;
+            }
+            int level = heroExperience != null ? heroExperience.CurrentLevel : 1;
+            StartCounter(2, levelValueText, StatFormat.Grouped, level, delay, countUpDuration, countPulseAmplitude);
         }
 
         /// <summary>
@@ -617,6 +685,11 @@ namespace ProjectB.UI
                 case StatFormat.Template:
                     len = UiFormat.WriteString(numberBuffer, 0, c.prefix);
                     len = UiFormat.WriteInt(numberBuffer, len, value);
+                    len = UiFormat.WriteString(numberBuffer, len, c.suffix);
+                    break;
+                case StatFormat.ClockTemplate:
+                    len = UiFormat.WriteString(numberBuffer, 0, c.prefix);
+                    len = UiFormat.WriteClock(numberBuffer, len, value);
                     len = UiFormat.WriteString(numberBuffer, len, c.suffix);
                     break;
                 default:

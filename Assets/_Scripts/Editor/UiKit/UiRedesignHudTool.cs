@@ -12,25 +12,30 @@ namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
     /// UI redesign (variant A), step 4 — gameplay HUD in <c>Gameplay.unity</c>, restyled in place (idempotent):
-    /// HP becomes a compact bar pinned under the hero; the XP bar gets a gold "LV n" tag; "WAVE n" becomes a wave
-    /// track up to the next mini-boss / boss; the "🔒 +N" locked-slot chips are removed.
+    /// HP becomes a compact bar pinned under the hero; the XP bar gets a gold "LV n" tag; the run timer leads the top
+    /// with the bar to the map's boss under it (22.1f, it was the wave track); the "🔒 +N" locked-slot chips are removed.
     /// </summary>
     public static class UiRedesignHudTool
     {
         public const string GAMEPLAY_SCENE = "Assets/_Scenes/Gameplay.unity";
         public const string SLOT_PREFAB_PATH = "Assets/_Prefabs/UI/AbilityHudSlot.prefab";
-        public const int TRACK_NODES = 5;
-        public const float NODE_SIZE = 48f;
+        public const string TIMER_HUD_NAME = "RunTimerHud";
+        public const string LEGACY_TIMER_HUD_NAME = "WaveHud";
+        public const string BOSS_TRACK_NAME = "BossTrack";
         public const float BOSS_NODE_SIZE = 52f;
+        public const float BOSS_TRACK_HEIGHT = 56f;
+        public const float BOSS_BAR_HEIGHT = 18f;
+        public const float BOSS_MARK_SIZE = 24f;
+        public const float BOSS_RUNNER_SIZE = 32f;
+        public const float BOSS_TRACK_WIDTH_PORTRAIT = 600f;
+        /// <summary>Landscape: the bar starts this far right of the timer HUD's left edge (after the 206 px timer).</summary>
+        public const float BOSS_TRACK_LEFT_LANDSCAPE = 222f;
         public const float LEVEL_BADGE_SIZE = 40f;
-        /// <summary>H2 × 0.56 = 24.6: the "WAVE" caption sits just above the readability floor.</summary>
-        public const float WAVE_CAPTION_SCALE = 0.56f;
         public const float LEVEL_TAG_WIDTH = 118f;
 
-        // Portrait top layout: row 1 = pause / timer / coins+kills, row 2 = XP bar, row 3 = wave track.
+        // Portrait top layout: row 1 = pause / timer / coins+kills, row 2 = XP bar, row 3 = bar to the boss.
         public const float XP_TOP_Y = -132f;               // below the 96 px pause button
-        public const float TRACK_TOP_Y_PORTRAIT = -186f;   // relative to the screen top (WaveHud sits at -6 -> -180 inside)
-        public const float TRACK_TOP_Y_LANDSCAPE = -94f;   // landscape: inline right of the timer inside WaveHud
+        public const float TRACK_TOP_Y_PORTRAIT = -186f;   // relative to the screen top (the timer HUD sits at -6 -> -180 inside)
         public const float TIMER_HEIGHT = 80f;
         public const float TIMER_SCALE = 1.75f;
         public const float PILL_HEIGHT = 50f;
@@ -43,7 +48,7 @@ namespace ProjectB.EditorScripts.UiKit
         public const float TOP_GRADIENT_HEIGHT_PORTRAIT = 300f;
         public const float TOP_GRADIENT_HEIGHT_LANDSCAPE = 152f;
 
-        [MenuItem("ProjectB/UI/Redesign/Apply HUD (HP Under Hero, Wave Track)")]
+        [MenuItem("ProjectB/UI/Redesign/Apply HUD (HP Under Hero, Boss Track)")]
         public static void ApplyMenu()
         {
             if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
@@ -73,7 +78,7 @@ namespace ProjectB.EditorScripts.UiKit
             BuildTopGradientScrim(hud);
             RestyleHpBar(hud.Find("HpBar"));
             RestyleXpBar(hud.Find("XpBar"));
-            BuildWaveTrack(hud.Find("WaveHud"));
+            BuildBossTrack(FindTimerHud(hud));
             RemoveLockedChips(hud.Find("AbilityHud"));
             RestyleAbilityHud(hud.Find("AbilityHud"));
             CompactTopRow(hud);
@@ -94,7 +99,7 @@ namespace ProjectB.EditorScripts.UiKit
 
         /// <summary>
         /// Updates only the top-bar widgets in <c>Gameplay.unity</c> (adds the top gradient scrim, removes pill
-        /// capsules from WaveTrack / CoinHud / KillsHud, tightens spacing, and aligns Landscape optical centerline
+        /// capsules from CoinHud / KillsHud, tightens spacing, and aligns Landscape optical centerline
         /// to Y = -51 px) without altering PauseButton, HpBar, AbilityHud, UltimateButton, or HudTopStack panels.
         /// </summary>
         public static void ApplyTopBarFrameless(Scene scene)
@@ -128,7 +133,7 @@ namespace ProjectB.EditorScripts.UiKit
                 EditorUtility.SetDirty(xpRr);
             }
 
-            ApplyFramelessWaveHud(hud.Find("WaveHud"));
+            ApplyTimerHudLayout(FindTimerHud(hud));
             ApplyFramelessCounters(hud);
 
             EditorSceneManager.MarkSceneDirty(scene);
@@ -237,69 +242,93 @@ namespace ProjectB.EditorScripts.UiKit
             Set(xp.GetComponent<XpBarUI>(), "levelBadgeText", text);
         }
 
-        // ------------------------------------------------------------------ wave track
+        // ------------------------------------------------------------------ run timer + bar to the boss
 
-        private static void BuildWaveTrack(Transform waveHud)
+        /// <summary>The run timer HUD under <paramref name="hud"/>; renames the old "WaveHud" (22.1f).</summary>
+        public static Transform FindTimerHud(Transform hud)
         {
-            if (waveHud == null) return;
-            Transform waveText = waveHud.Find("WaveText");
-            if (waveText != null) waveText.gameObject.SetActive(false);
-
-            Transform old = waveHud.Find("WaveTrack");
-            if (old != null) Object.DestroyImmediate(old.gameObject);
-
-            var track = Img(waveHud, "WaveTrack", UiSprite.None, UiColor.SurfaceSunken, 0f, false, true);
-            track.enabled = false;
-            track.material = null;
-
-            var caption = Txt(track.transform, "Caption", "WAVE", UiTextStyle.H2, UiColor.TextPrimary, TextAlignmentOptions.MidlineRight, true, WAVE_CAPTION_SCALE);
-            caption.textWrappingMode = TextWrappingModes.NoWrap;
-            caption.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.hud.wave_upper_prefix", true);
-
-            var nodes = new Image[TRACK_NODES];
-            var labels = new TMP_Text[TRACK_NODES - 1];
-            var links = new Image[TRACK_NODES - 1];
-            Image bossIcon = null;
-            for (int i = 0; i < TRACK_NODES; i++)
+            if (hud == null) return null;
+            Transform timerHud = hud.Find(TIMER_HUD_NAME);
+            if (timerHud != null) return timerHud;
+            timerHud = hud.Find(LEGACY_TIMER_HUD_NAME);
+            if (timerHud != null)
             {
-                bool last = i == TRACK_NODES - 1;
-                float size = last ? BOSS_NODE_SIZE : NODE_SIZE;
-                var node = Img(track.transform, last ? "BossNode" : $"Node_{i + 1}", UiSprite.Squircle, UiColor.SurfaceRaised, 1f, false, false);
-                Rt(node).sizeDelta = new Vector2(size, size);
-                nodes[i] = node;
-                if (last)
-                {
-                    bossIcon = Icon(node.transform, "Icon", Theme.iconSkull, 28f);
-                    Place(Rt(bossIcon), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(28f, 28f));
-                }
-                else
-                {
-                    var label = Txt(node.transform, "Text", (i + 1).ToString(), UiTextStyle.Micro, UiColor.TextSecondary, TextAlignmentOptions.Center, false, 1f);
-                    Stretch(Rt(label), 0f, 8f, 0f, 0f);
-                    label.textWrappingMode = TextWrappingModes.NoWrap;
-                    labels[i] = label;
-
-                    var link = Img(track.transform, $"Link_{i + 1}", UiSprite.Solid, UiColor.Outline, 1f, false, false);
-                    Rt(link).sizeDelta = new Vector2(10f, 5f);
-                    links[i] = link;
-                }
+                timerHud.name = TIMER_HUD_NAME;
+                EditorUtility.SetDirty(timerHud.gameObject);
             }
-
-            var ui = track.gameObject.AddComponent<WaveTrackUI>();
-            ui.EditorSetup(nodes, labels, links, bossIcon);
-
-            ApplyFramelessWaveHud(waveHud);
+            return timerHud;
         }
 
-        private static void ApplyFramelessWaveHud(Transform waveHud)
+        /// <summary>
+        /// 22.1f: the timer leads the top of the HUD; under it (portrait) or beside it (landscape) the bar from 0:00 to the
+        /// map's boss with mini-boss marks, a runner and the boss's skull at the end (<see cref="BossTrackUI"/>). The old
+        /// "WAVE n" text and wave track go away. Idempotent: the bar is rebuilt from scratch.
+        /// </summary>
+        public static void BuildBossTrack(Transform timerHud)
         {
-            if (waveHud == null) return;
+            if (timerHud == null) return;
+            foreach (string legacy in new[] { "WaveText", "WaveTrack", BOSS_TRACK_NAME })
+            {
+                Transform old = timerHud.Find(legacy);
+                if (old != null) Object.DestroyImmediate(old.gameObject);
+            }
 
-            Presets(Rt(waveHud),
+            var timerUi = timerHud.GetComponent<RunTimerHudUI>();
+            Transform timer = timerHud.Find("TimerText");
+            if (timerUi != null && timer != null)
+            {
+                timerUi.EditorSetup(timer.GetComponent<TextMeshProUGUI>());
+                EditorUtility.SetDirty(timerUi);
+            }
+
+            GameObject track = Go(BOSS_TRACK_NAME, timerHud);
+            GameObject content = Go("Content", track.transform);
+            Stretch(Rt(content));
+
+            var bar = Img(content.transform, "Bar", UiSprite.BarFrame, UiColor.SurfaceSunken, 0.9f, false, true);
+            RectTransform barRect = Rt(bar);
+            barRect.anchorMin = new Vector2(0f, 0.5f);
+            barRect.anchorMax = new Vector2(1f, 0.5f);
+            barRect.pivot = new Vector2(0.5f, 0.5f);
+            barRect.offsetMin = new Vector2(0f, -BOSS_BAR_HEIGHT * 0.5f);
+            barRect.offsetMax = new Vector2(-BOSS_NODE_SIZE * 0.5f, BOSS_BAR_HEIGHT * 0.5f);
+
+            var fill = Img(bar.transform, "Fill", UiSprite.BarFill, UiColor.Gold, 1f, false, true);
+            Stretch(Rt(fill), 2f, 2f, 2f, 2f);
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            fill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fill.fillAmount = 0f;
+
+            // Colours of the marks (upcoming / passed) are set by BossTrackUI, so the mark is not theme-bound.
+            var mark = Img(bar.transform, "MiniBossMark", UiSprite.Circle, UiColor.Warning, 1f, false, false);
+            Place(Rt(mark), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_MARK_SIZE, BOSS_MARK_SIZE));
+
+            var runner = Img(bar.transform, "Runner", UiSprite.Knob, UiColor.White, 1f, false, true);
+            Place(Rt(runner), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_RUNNER_SIZE, BOSS_RUNNER_SIZE));
+
+            var bossNode = Img(content.transform, "BossNode", UiSprite.Squircle, UiColor.Danger, 1f, false, true);
+            Place(Rt(bossNode), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(BOSS_NODE_SIZE, BOSS_NODE_SIZE));
+            var skull = Icon(bossNode.transform, "Icon", Theme.iconSkull, 30f, Theme.white);
+            Place(Rt(skull), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(30f, 30f));
+
+            var ui = track.AddComponent<BossTrackUI>();
+            ui.EditorSetup(content, fill, Rt(runner), mark);
+            EditorUtility.SetDirty(ui);
+
+            ApplyTimerHudLayout(timerHud);
+        }
+
+        /// <summary>Presets of the timer HUD, its timer and the bar to the boss in both orientations.</summary>
+        private static void ApplyTimerHudLayout(Transform timerHud)
+        {
+            if (timerHud == null) return;
+
+            Presets(Rt(timerHud),
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -6f), new Vector2(420f, 128f)),
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -15f), new Vector2(652f, 72f)));
 
-            Transform timer = waveHud.Find("TimerText");
+            Transform timer = timerHud.Find("TimerText");
             if (timer != null)
             {
                 GetOrAdd<ThemedText>(timer.gameObject).Configure(UiTextStyle.Number, TIMER_SCALE);
@@ -308,81 +337,11 @@ namespace ProjectB.EditorScripts.UiKit
                     P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0f), new Vector2(206f, 72f)));
             }
 
-            Transform track = waveHud.Find("WaveTrack");
+            Transform track = timerHud.Find(BOSS_TRACK_NAME);
             if (track == null) return;
-
             Presets(Rt(track),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TRACK_TOP_Y_PORTRAIT + 6f), new Vector2(0f, 56f)),
-                P(new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -2f), new Vector2(0f, 56f)));
-
-            ThemedGraphic trackTg = GetOrAdd<ThemedGraphic>(track.gameObject);
-            trackTg.Configure(UiColor.SurfaceSunken, 0f, UiSprite.None);
-            EditorUtility.SetDirty(trackTg);
-
-            if (track.TryGetComponent(out Image trackImg))
-            {
-                trackImg.sprite = null;
-                trackImg.enabled = false;
-                trackImg.raycastTarget = false;
-                trackImg.material = null;
-                EditorUtility.SetDirty(trackImg);
-            }
-
-            HorizontalLayoutGroup layout = GetOrAdd<HorizontalLayoutGroup>(track.gameObject);
-            layout.padding = new RectOffset(0, 0, 0, 0);
-            layout.spacing = 6f;
-            layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childControlWidth = true;
-            layout.childControlHeight = false;
-            layout.childForceExpandWidth = false;
-            layout.childForceExpandHeight = false;
-            EditorUtility.SetDirty(layout);
-
-            ContentSizeFitter csf = GetOrAdd<ContentSizeFitter>(track.gameObject);
-            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
-            EditorUtility.SetDirty(csf);
-
-            Transform caption = track.Find("Caption");
-            if (caption != null)
-            {
-                ThemedText capTt = GetOrAdd<ThemedText>(caption.gameObject);
-                capTt.Configure(UiTextStyle.H2, WAVE_CAPTION_SCALE);
-                EditorUtility.SetDirty(capTt);
-
-                if (caption.TryGetComponent(out LayoutElement capLe))
-                {
-                    Object.DestroyImmediate(capLe);
-                }
-
-                Rt(caption).sizeDelta = new Vector2(80f, 40f);
-                if (caption.TryGetComponent(out TMP_Text capTmp))
-                {
-                    capTmp.alignment = TextAlignmentOptions.MidlineRight;
-                    capTmp.textWrappingMode = TextWrappingModes.NoWrap;
-                    capTmp.enableAutoSizing = false;
-                    capTmp.fontSize = Theme.ReadableSize(Theme.h2Size * WAVE_CAPTION_SCALE);
-                    capTmp.margin = new Vector4(0f, 0f, 4f, 5f);
-                    EditorUtility.SetDirty(capTmp);
-                }
-            }
-
-            for (int i = 1; i < TRACK_NODES; i++)
-            {
-                Transform node = track.Find($"Node_{i}");
-                if (node != null) EditorUtility.SetDirty(LE(node.gameObject, minW: NODE_SIZE, prefW: NODE_SIZE));
-
-                Transform link = track.Find($"Link_{i}");
-                if (link != null) EditorUtility.SetDirty(LE(link.gameObject, minW: 10f, prefW: 10f));
-            }
-
-            Transform bossNode = track.Find("BossNode");
-            if (bossNode != null)
-            {
-                EditorUtility.SetDirty(LE(bossNode.gameObject, minW: BOSS_NODE_SIZE, prefW: BOSS_NODE_SIZE));
-            }
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate(Rt(track));
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, TRACK_TOP_Y_PORTRAIT + 6f), new Vector2(BOSS_TRACK_WIDTH_PORTRAIT, BOSS_TRACK_HEIGHT)),
+                P(new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -2f), new Vector2(-BOSS_TRACK_LEFT_LANDSCAPE, BOSS_TRACK_HEIGHT)));
         }
 
         // ------------------------------------------------------------------ compact top row
@@ -413,7 +372,7 @@ namespace ProjectB.EditorScripts.UiKit
                 }
             }
 
-            ApplyFramelessWaveHud(hud.Find("WaveHud"));
+            ApplyTimerHudLayout(FindTimerHud(hud));
             ApplyFramelessCounters(hud);
         }
 

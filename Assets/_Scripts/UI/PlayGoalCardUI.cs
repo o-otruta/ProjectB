@@ -12,8 +12,9 @@ using ProjectB.Meta;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Play tab goal card (UI redesign, variant A): best wave so far, progress to the next unconstrained
-    /// "Reach wave N" achievement and its reward, so the player always sees what the next run is for.
+    /// Play tab goal card (UI redesign, variant A): the time record ("Record: 07:42", 22.1f; it was the best wave),
+    /// progress to the next unconstrained "Reach wave N" achievement and its reward, so the player always sees what the
+    /// next run is for. The wave achievements move to run time in 22.6; until then the goal line still counts waves.
     /// Refreshed on enable, on save changes and on language change (no per-frame work).
     /// </summary>
     public class PlayGoalCardUI : MonoBehaviour
@@ -99,9 +100,24 @@ namespace ProjectB.UI
             LocalizationService.Current.LanguageChanged -= cachedRefresh;
         }
 
+        /// <summary>"Record: 07:42" — the longest run in whole seconds (22.1f).</summary>
+        public static string FormatRecord(float bestRunSeconds)
+        {
+            return Loc.Format("ui.play.best_time", FormatClock(Mathf.FloorToInt(Mathf.Max(0f, bestRunSeconds))));
+        }
+
+        private static string FormatClock(int seconds)
+        {
+            var buffer = new char[12];
+            int len = UiFormat.WriteClock(buffer, 0, seconds);
+            return new string(buffer, 0, len);
+        }
+
         public void Refresh()
         {
-            int best = saveManager != null && saveManager.Data != null ? Mathf.Max(0, saveManager.Data.bestWave) : 0;
+            SaveData data = saveManager != null ? saveManager.Data : null;
+            int best = data != null ? Mathf.Max(0, data.bestWave) : 0;
+            string record = FormatRecord(data != null ? data.bestRunSeconds : 0f);
             AchievementData goal = achievementManager != null
                 ? FindNextWaveGoal(achievementManager.GetAllAchievements(), achievementManager.IsAchievementCompleted, best)
                 : null;
@@ -109,17 +125,11 @@ namespace ProjectB.UI
 
             if (goal == null)
             {
-                if (compactGoalFormat)
-                {
-                    if (bestValueText != null) bestValueText.text = Loc.Get("ui.play.best_wave_label", "Best wave");
-                    if (progressFill != null) progressFill.fillAmount = best > 0 ? 1f : 0f;
-                    if (rewardText != null) rewardText.text = $"<color=#F5F7FF>{Loc.Format("ui.play.best_wave", best)}</color>";
-                    if (rewardIcon != null) rewardIcon.enabled = false;
-                    return;
-                }
-                if (bestValueText != null) bestValueText.text = Loc.Format("ui.play.best_wave", best);
+                if (bestValueText != null) bestValueText.text = record;
                 if (progressFill != null) progressFill.fillAmount = best > 0 ? 1f : 0f;
-                if (rewardText != null) rewardText.text = Loc.Get("ui.play.goals_done", "All wave rewards collected");
+                // The compact card (hero card on the hub) has room for the record only; the long line would be cut.
+                if (rewardText != null)
+                    rewardText.text = compactGoalFormat ? string.Empty : Loc.Get("ui.play.goals_done", "All wave rewards collected");
                 if (rewardIcon != null) rewardIcon.enabled = false;
                 return;
             }
@@ -127,11 +137,12 @@ namespace ProjectB.UI
             int target = Mathf.Max(1, goal.targetValue);
             if (compactGoalFormat)
             {
-                if (bestValueText != null) bestValueText.text = Loc.Get("ui.play.best_wave_label", "Best wave");
+                if (bestValueText != null) bestValueText.text = record;
                 if (progressFill != null) progressFill.fillAmount = Mathf.Clamp01((float)best / target);
                 if (rewardText != null)
                 {
-                    string ratio = $"<color=#F5F7FF>{best} / {target}</color>";
+                    // The goal is still a "reach wave N" achievement until 22.6 moves achievements to run time.
+                    string ratio = $"<color=#F5F7FF>{Loc.Format("ui.play.wave_progress", best, target)}</color>";
                     string rewardColored = $"<color=#{ColorUtility.ToHtmlStringRGB(UiTheme.Current.gold)}>{RewardDisplayFormatter.FormatRewardShort(goal, abilityCatalog)}</color>";
                     rewardText.text = Loc.Format("ui.play.next_goal_compact", ratio, rewardColored);
                 }

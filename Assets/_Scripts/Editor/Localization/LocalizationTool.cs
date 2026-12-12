@@ -62,7 +62,7 @@ namespace ProjectB.EditorScripts
 
             // Gameplay
             ["Canvas/PauseMenu/PausePanel/Window/Title"] = "ui.pause.title",
-            ["Canvas/PauseMenu/PausePanel/Window/Summary/WaveChip/Caption"] = "ui.pause.wave_caption",
+            ["Canvas/PauseMenu/PausePanel/Window/Summary/BossChip/Caption"] = "ui.pause.boss_in_caption",
             ["Canvas/PauseMenu/PausePanel/Window/Summary/TimeChip/Caption"] = "ui.pause.time_caption",
             ["Canvas/PauseMenu/PausePanel/Window/Summary/KillsChip/Caption"] = "ui.pause.kills_caption",
             ["Canvas/PauseMenu/PausePanel/Window/Summary/CoinsChip/Caption"] = "ui.pause.coins_caption",
@@ -81,7 +81,7 @@ namespace ProjectB.EditorScripts
             ["Canvas/SettingsPopup/PopupPanel/Window/DoneButton/Text"] = "ui.settings.done",
             ["Canvas/GameOverPanel/Content/Layout/BestRow/NewBestBadge/Text"] = "ui.gameover.new_best",
             ["Canvas/GameOverPanel/Content/Layout/StatChips/KillsChip/Caption"] = "ui.pause.kills_caption",
-            ["Canvas/GameOverPanel/Content/Layout/StatChips/TimeChip/Caption"] = "ui.pause.time_caption",
+            ["Canvas/GameOverPanel/Content/Layout/StatChips/LevelChip/Caption"] = "ui.gameover.level_caption",
             ["Canvas/GameOverPanel/Content/Layout/StatChips/ComboChip/Caption"] = "ui.gameover.best_combo",
             ["Canvas/GameOverPanel/Content/Layout/RunAchievementsSection/Header"] = "ui.gameover.achievements_header",
             ["Canvas/GameOverPanel/Content/Layout/DamageBreakdownSection/Header"] = "ui.gameover.breakdown_header",

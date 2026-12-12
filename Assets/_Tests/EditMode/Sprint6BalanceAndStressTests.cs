@@ -526,7 +526,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void HudWidgets_ZeroGcStringFormatting_WorksForHpBossWaveLevelCoinsAndUltimate()
+        public void HudWidgets_ZeroGcStringFormatting_WorksForHpBossLevelCoinsAndUltimate()
         {
             var hpGo = Track(new GameObject("TestHpText", typeof(RectTransform), typeof(TextMeshProUGUI)));
             var hpTmp = hpGo.GetComponent<TextMeshProUGUI>();
@@ -536,7 +536,6 @@ namespace ProjectB.Tests.EditMode
             hpTmp.SetCharArray(buf, 0, len0);
 
             // Warm the caches once: static initializers and the per-language label tables are filled on first use.
-            WaveHudUI.GetCachedWaveText(42);
             XpBarUI.GetCachedLevelText(18);
             UltimateButtonUI.GetCachedTenthsText(24);
             UltimateButtonUI.GetCachedSecondsText(19);
@@ -553,7 +552,6 @@ namespace ProjectB.Tests.EditMode
                 hpTmp.SetCharArray(buf, 0, len);
                 textSets++;
             }
-            string waveStr = WaveHudUI.GetCachedWaveText(42);
             string lvlStr = XpBarUI.GetCachedLevelText(18);
             string tenthsStr = UltimateButtonUI.GetCachedTenthsText(24);
             string secStr = UltimateButtonUI.GetCachedSecondsText(19);
@@ -565,7 +563,6 @@ namespace ProjectB.Tests.EditMode
             // Only TMP's editor-only inspector copy of each new text; players allocate nothing here.
             int expected = textSets * GcAllocs.EditorAllocationsPerTextSet;
             Assert.AreEqual(expected, allocations, $"HUD cached string lookups and SetCharArray updates must not allocate (allocated {allocations} times, {expected} of them TMP's editor copy of {textSets} texts)");
-            Assert.AreEqual("Wave 42", waveStr);
             Assert.AreEqual("Lv 18", lvlStr);
             Assert.AreEqual("2.4s", tenthsStr);
             Assert.AreEqual("19s", secStr);

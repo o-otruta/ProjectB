@@ -51,6 +51,7 @@ namespace ProjectB.Core
         private bool hasRevivedThisRun;
         private bool hasDoubledCoinsThisRun;
         private bool hasCountedRunInTotals;
+        private bool hasCountedVictory;
         private bool hasNotifiedAdRunCompleted;
         private int recordedCoinsThisRun;
         private int recordedShardsThisRun;
@@ -350,7 +351,8 @@ namespace ProjectB.Core
                     deltaKills,
                     deltaTime,
                     setRunInProgress: markInProgress,
-                    saveImmediately: true);
+                    saveImmediately: true,
+                    runSeconds: RunSecondsForSave());
 
                 UpdateRecordedProgress(coins);
                 return;
@@ -361,6 +363,10 @@ namespace ProjectB.Core
                 hasNotifiedAdRunCompleted = true;
                 adManager?.NotifyRunCompleted();
             }
+
+            // 22.1f: a victory counts once per run, also when the run already ended once (death, revive, then victory).
+            bool countVictory = !hasCountedVictory && outcome == RunOutcome.Victory && currentState == GameState.GameOver;
+            if (countVictory && runStatistics != null && saveManager != null) hasCountedVictory = true;
 
             if (!hasCountedRunInTotals)
             {
@@ -375,7 +381,8 @@ namespace ProjectB.Core
                         coinsEarned = deltaCoins,
                         playTime = deltaTime,
                         bossShardsEarned = deltaShards,
-                        victory = outcome == RunOutcome.Victory && currentState == GameState.GameOver
+                        victory = countVictory,
+                        runSeconds = RunSecondsForSave()
                     };
 
                     saveManager.RecordRunResult(result);
@@ -403,7 +410,9 @@ namespace ProjectB.Core
                     deltaKills,
                     deltaTime,
                     setRunInProgress: false,
-                    saveImmediately: true);
+                    saveImmediately: true,
+                    runSeconds: RunSecondsForSave(),
+                    victory: countVictory);
 
                 UpdateRecordedProgress(coins);
             }
@@ -411,6 +420,13 @@ namespace ProjectB.Core
             {
                 saveManager?.SaveIfDirty();
             }
+        }
+
+        /// <summary>The run's combat seconds for the time record (22.1f).</summary>
+        private float RunSecondsForSave()
+        {
+            if (runStatistics != null) return runStatistics.PlayTime;
+            return runClock != null ? runClock.Seconds : 0f;
         }
 
         private void UpdateRecordedProgress(int coins)

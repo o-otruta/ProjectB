@@ -619,14 +619,14 @@ namespace ProjectB.Tests.EditMode
             WithScene(GameplayPath, scene =>
             {
                 PauseMenuUI pause = FindInScene<PauseMenuUI>(scene)[0];
-                foreach (string field in new[] { "waveValueText", "timeValueText", "killsValueText", "coinsValueText", "buildContainer", "buildSlotPrefab", "settingsPopup" })
+                foreach (string field in new[] { "bossValueText", "bossCaption", "bossChip", "timeValueText", "killsValueText", "coinsValueText", "buildContainer", "buildSlotPrefab", "settingsPopup" })
                 {
                     Assert.IsNotNull(GetPrivate(pause, field), $"PauseMenuUI.{field}");
                 }
                 Assert.IsNull(GetPrivate(pause, "musicSlider"), "Pause no longer duplicates the volume sliders");
 
                 GameOverUI gameOver = FindInScene<GameOverUI>(scene)[0];
-                foreach (string field in new[] { "titleText", "newBestBadge", "coinsLabel", "shardsLabel", "breakdownLayout", "killsValueText", "timeValueText" })
+                foreach (string field in new[] { "titleText", "runTimeText", "newBestBadge", "coinsLabel", "shardsLabel", "breakdownLayout", "killsValueText", "levelValueText", "levelChipIcon", "levelChipCaption" })
                 {
                     Assert.IsNotNull(GetPrivate(gameOver, field), $"GameOverUI.{field}");
                 }
@@ -657,7 +657,7 @@ namespace ProjectB.Tests.EditMode
                 GameOverUI gameOver = FindInScene<GameOverUI>(scene)[0];
                 Transform panel = gameOver.transform;
 
-                foreach (string chipName in new[] { "KillsChip", "TimeChip", "ComboChip" })
+                foreach (string chipName in new[] { "KillsChip", "LevelChip", "ComboChip" })
                 {
                     Transform chip = panel.Find($"Content/Layout/Columns/LeftColumn/StatChips/{chipName}");
                     Assert.IsNotNull(chip, chipName);
@@ -883,17 +883,17 @@ namespace ProjectB.Tests.EditMode
             var root = Track(new GameObject("GameOverRoot", typeof(RectTransform), typeof(GameOverUI)));
             var ui = root.GetComponent<GameOverUI>();
             var title = new GameObject("Title", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            var wave = new GameObject("Wave", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            var wave = new GameObject("RunTime", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             var kills = new GameObject("Kills", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
-            var time = new GameObject("Time", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            var time = new GameObject("Level", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             var combo = new GameObject("Combo", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             foreach (var t in new[] { title, wave, kills, time, combo }) t.transform.SetParent(root.transform, false);
 
             SetPrivate(ui, "panel", root);
             SetPrivate(ui, "titleText", title);
-            SetPrivate(ui, "waveText", wave);
+            SetPrivate(ui, "runTimeText", wave);
             SetPrivate(ui, "killsValueText", kills);
-            SetPrivate(ui, "timeValueText", time);
+            SetPrivate(ui, "levelValueText", time);
             SetPrivate(ui, "comboValueText", combo);
 
             var stats = new RunStatistics();
@@ -906,9 +906,19 @@ namespace ProjectB.Tests.EditMode
             ui.Show(12, 500);
             Assert.IsFalse(ui.IsCounting, "EditMode Show snaps without leaving active counters");
             Assert.AreEqual("1\u00A0234", kills.text);
-            Assert.AreEqual("02:05", time.text);
+            Assert.AreEqual(Loc.Format("ui.gameover.time_upper", "02:05"), wave.text, "22.1f: the run time under the title");
+            Assert.AreEqual("1", time.text, "22.1f: the middle tile shows the hero's level (1 without the hero)");
             Assert.AreEqual("x18", combo.text);
             Assert.AreEqual(Vector3.one, kills.transform.localScale);
+
+            // Variant B: the run time stays in the tile, the line under the title hides.
+            SetPrivate(ui, "runTimeInTile", true);
+            ui.Show(12, 500);
+            Assert.IsFalse(wave.gameObject.activeSelf);
+            Assert.AreEqual("02:05", time.text);
+            SetPrivate(ui, "runTimeInTile", false);
+            ui.Show(12, 500);
+            Assert.IsTrue(wave.gameObject.activeSelf);
 
             // Deterministic animated count-up stepping + Zero-GC check.
             MethodInfo startMethod = typeof(GameOverUI).GetMethod("StartCounter", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -919,19 +929,19 @@ namespace ProjectB.Tests.EditMode
             var tick = (Action<float>)Delegate.CreateDelegate(typeof(Action<float>), ui, tickMethod);
 
             // Warm-up TMP char buffers once.
-            startMethod.Invoke(ui, new object[] { 0, wave, Enum.ToObject(formatType, 3), 12, 0f, 0.5f, 0.12f, "WAVE ", "", true });
+            startMethod.Invoke(ui, new object[] { 0, wave, Enum.ToObject(formatType, 4), 125, 0f, 0.5f, 0.12f, "TIME ", "", true });
             startMethod.Invoke(ui, new object[] { 1, kills, Enum.ToObject(formatType, 0), 1234, 0f, 0.5f, 0.15f, null, null, true });
             startMethod.Invoke(ui, new object[] { 2, time, Enum.ToObject(formatType, 1), 125, 0f, 0.5f, 0.15f, null, null, true });
             startMethod.Invoke(ui, new object[] { 3, combo, Enum.ToObject(formatType, 2), 18, 0f, 0.5f, 0.15f, null, null, true });
             Assert.IsTrue(ui.IsCounting);
-            Assert.AreEqual("WAVE 0", wave.text);
+            Assert.AreEqual("TIME 00:00", wave.text);
             Assert.AreEqual("0", kills.text);
             Assert.AreEqual("00:00", time.text);
             Assert.AreEqual("x0", combo.text);
 
             tick(0.01f);
             // Re-start cleanly after TMP warm-up.
-            startMethod.Invoke(ui, new object[] { 0, wave, Enum.ToObject(formatType, 3), 12, 0f, 0.5f, 0.12f, "WAVE ", "", true });
+            startMethod.Invoke(ui, new object[] { 0, wave, Enum.ToObject(formatType, 4), 125, 0f, 0.5f, 0.12f, "TIME ", "", true });
             startMethod.Invoke(ui, new object[] { 1, kills, Enum.ToObject(formatType, 0), 1234, 0f, 0.5f, 0.15f, null, null, true });
             startMethod.Invoke(ui, new object[] { 2, time, Enum.ToObject(formatType, 1), 125, 0f, 0.5f, 0.15f, null, null, true });
             startMethod.Invoke(ui, new object[] { 3, combo, Enum.ToObject(formatType, 2), 18, 0f, 0.5f, 0.15f, null, null, true });
@@ -964,7 +974,7 @@ namespace ProjectB.Tests.EditMode
 
             for (int i = 0; i < 20; i++) tick(0.02f);
             Assert.IsFalse(ui.IsCounting);
-            Assert.AreEqual("WAVE 12", wave.text);
+            Assert.AreEqual("TIME 02:05", wave.text);
             Assert.AreEqual("1\u00A0234", kills.text);
             Assert.AreEqual("02:05", time.text);
             Assert.AreEqual("x18", combo.text);

@@ -8,14 +8,19 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using ProjectB.Abilities;
+using ProjectB.Core;
+using ProjectB.Core.Events;
+using ProjectB.Data.Enemies;
 using ProjectB.Data.Platform;
+using ProjectB.Enemies;
 using ProjectB.UI;
 
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// UI redesign (variant A), gameplay HUD: wave track blocks, compact "current only" HP label, and the
-    /// Gameplay.unity wiring (HP under the hero, XP level tag, wave track, no locked-slot chips).
+    /// UI redesign (variant A), gameplay HUD: the bar to the boss (22.1f), the pause's boss chip, compact "current only"
+    /// HP label, and the Gameplay.unity wiring (HP under the hero, XP level tag, run timer with the bar to the boss,
+    /// no locked-slot chips).
     /// </summary>
     public class HudRedesignTests
     {
@@ -39,19 +44,168 @@ namespace ProjectB.Tests.EditMode
             return f.GetValue(target);
         }
 
-        [Test]
-        public void WaveTrack_BlockEndsOnTheMiniBossWave()
+        private sealed class TrackRig
         {
-            Assert.AreEqual(1, WaveTrackUI.GetBlockStart(1, 5));
-            Assert.AreEqual(1, WaveTrackUI.GetBlockStart(5, 5), "the mini-boss wave closes its block");
-            Assert.AreEqual(6, WaveTrackUI.GetBlockStart(6, 5));
-            Assert.AreEqual(21, WaveTrackUI.GetBlockStart(25, 5), "boss wave 25 closes block 21..25");
-            Assert.AreEqual(1, WaveTrackUI.GetBlockStart(0, 5), "pre-run wave clamps to the first block");
-            Assert.AreEqual(4, WaveTrackUI.GetBlockStart(4, 1), "degenerate interval → one wave per block");
+            public RunClock Clock;
+            public RunScheduleConfig Schedule;
+            public MapBossDirector Director;
+            public BossTrackUI Track;
+            public Image Fill;
+            public GameObject Content;
+        }
 
-            Assert.AreEqual(WaveTrackUI.NodeState.Done, WaveTrackUI.GetNodeState(2, 3));
-            Assert.AreEqual(WaveTrackUI.NodeState.Current, WaveTrackUI.GetNodeState(3, 3));
-            Assert.AreEqual(WaveTrackUI.NodeState.Upcoming, WaveTrackUI.GetNodeState(4, 3));
+        /// <summary>A bar 400 units wide on a 1× canvas: the runner moves in 400 pixel steps.</summary>
+        private TrackRig CreateTrack(float bossSeconds, params float[] miniBossSeconds)
+        {
+            var rig = new TrackRig { Clock = new RunClock() };
+            rig.Schedule = ScriptableObject.CreateInstance<RunScheduleConfig>();
+            created.Add(rig.Schedule);
+            rig.Schedule.boss = RunScheduleProvider.LoadDefault().boss;
+            rig.Schedule.bossTimeSeconds = bossSeconds;
+            rig.Schedule.miniBossSeconds = miniBossSeconds;
+            rig.Director = new MapBossDirector(null, new RunScheduleProvider(rig.Schedule), rig.Clock);
+
+            var canvas = new GameObject("TrackCanvas", typeof(RectTransform), typeof(Canvas));
+            created.Add(canvas);
+            var root = new GameObject("BossTrack", typeof(RectTransform));
+            root.transform.SetParent(canvas.transform, false);
+            ((RectTransform)root.transform).sizeDelta = new Vector2(400f, 56f);
+            rig.Content = new GameObject("Content", typeof(RectTransform));
+            rig.Content.transform.SetParent(root.transform, false);
+            Stretch((RectTransform)rig.Content.transform);
+            var bar = new GameObject("Bar", typeof(RectTransform), typeof(Image));
+            bar.transform.SetParent(rig.Content.transform, false);
+            Stretch((RectTransform)bar.transform);
+            rig.Fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            rig.Fill.transform.SetParent(bar.transform, false);
+            Stretch(rig.Fill.rectTransform);
+            rig.Fill.type = Image.Type.Filled;
+            rig.Fill.fillMethod = Image.FillMethod.Horizontal;
+            var mark = new GameObject("MiniBossMark", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            mark.transform.SetParent(bar.transform, false);
+            var runner = new GameObject("Runner", typeof(RectTransform), typeof(Image));
+            runner.transform.SetParent(bar.transform, false);
+
+            rig.Track = root.AddComponent<BossTrackUI>();
+            rig.Track.EditorSetup(rig.Content, rig.Fill, (RectTransform)runner.transform, mark);
+            rig.Track.Construct(rig.Clock, rig.Director);
+            return rig;
+        }
+
+        private static void Stretch(RectTransform rect)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+        }
+
+        private static void SetPhase(MapBossDirector director, RunPhase phase)
+        {
+            typeof(MapBossDirector).GetField("phase", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(director, phase);
+        }
+
+        [Test]
+        public void BossTrack_MarksComeFromTheSchedule_AndTheRunnerFollowsTheRunTime()
+        {
+            TrackRig rig = CreateTrack(600f, 450f, 150f, 300f, 700f);
+
+            Assert.IsTrue(rig.Track.IsShowing, "the horde phase of a run with a boss shows the bar");
+            Assert.AreEqual(3, rig.Track.MarkCount, "a mark for every mini-boss moment before the boss; 11:40 is after it");
+            Assert.AreEqual(150f, rig.Track.GetMarkSeconds(0), "marks in time order");
+            Assert.AreEqual(0.25f, rig.Track.GetMarkFraction(0), 1e-4f);
+            Assert.AreEqual(0.5f, rig.Track.GetMarkFraction(1), 1e-4f);
+            Assert.AreEqual(0.75f, rig.Track.GetMarkFraction(2), 1e-4f);
+            Assert.AreEqual(0f, rig.Track.RunnerFraction, 1e-4f, "0:00 stands at the start");
+
+            rig.Clock.JumpTo(300f);
+            rig.Track.Refresh();
+            Assert.AreEqual(0.5f, rig.Track.RunnerFraction, 1f / 400f, "the runner shows the run time");
+            Assert.AreEqual(rig.Track.RunnerFraction, rig.Fill.fillAmount, 1e-5f, "the fill ends under the runner");
+            Assert.IsTrue(rig.Track.IsMarkPassed(0));
+            Assert.IsTrue(rig.Track.IsMarkPassed(1), "a mini-boss moment reached is passed");
+            Assert.IsFalse(rig.Track.IsMarkPassed(2));
+
+            rig.Clock.JumpTo(1000f);
+            rig.Track.Refresh();
+            Assert.AreEqual(1f, rig.Track.RunnerFraction, 1e-4f, "past the boss's moment the runner waits at the skull");
+            Assert.IsTrue(rig.Track.IsShowing, "until the fight starts");
+
+            Assert.AreEqual(0.25f, BossTrackUI.Progress(150f, 600f), 1e-5f);
+            Assert.AreEqual(1f, BossTrackUI.Progress(900f, 600f), 1e-5f);
+            Assert.AreEqual(0f, BossTrackUI.Progress(100f, -1f), "no boss, no progress");
+        }
+
+        [Test]
+        public void BossTrack_StepsAsideInTheBossFight_AndWithoutABoss()
+        {
+            TrackRig rig = CreateTrack(600f, 240f);
+            Assert.IsTrue(rig.Track.IsShowing);
+
+            SetPhase(rig.Director, RunPhase.Boss);
+            rig.Track.Refresh();
+            Assert.IsFalse(rig.Track.IsShowing, "the boss's HP bar takes the place in the fight");
+            Assert.IsFalse(rig.Content.activeSelf);
+
+            SetPhase(rig.Director, RunPhase.Victory);
+            rig.Track.Refresh();
+            Assert.IsFalse(rig.Track.IsShowing, "no bar after the victory");
+
+            SetPhase(rig.Director, RunPhase.Horde);
+            rig.Track.Refresh();
+            Assert.IsTrue(rig.Track.IsShowing, "a boss gone without dying brings the bar back");
+
+            rig.Schedule.boss = null;
+            rig.Track.Refresh();
+            Assert.IsFalse(rig.Track.IsShowing, "a run without a boss has no bar");
+        }
+
+        [Test]
+        public void BossTrack_Frame_IsZeroGc_AndMovesOnlyByWholePixels()
+        {
+            TrackRig rig = CreateTrack(900f, 240f, 480f, 720f);
+            for (int i = 0; i < 60; i++)
+            {
+                rig.Clock.Tick(0.5f, GameState.Playing);
+                rig.Track.Refresh(); // warm-up: the marks are laid out once
+            }
+
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            int fillChanges = 0;
+            float lastFill = rig.Fill.fillAmount;
+            GcAllocs.Begin();
+            for (int i = 0; i < 1200; i++)
+            {
+                rig.Clock.Tick(0.25f, GameState.Playing);
+                rig.Track.Refresh();
+                if (rig.Fill.fillAmount != lastFill)
+                {
+                    fillChanges++;
+                    lastFill = rig.Fill.fillAmount;
+                }
+            }
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations, $"a frame of the bar allocated {allocations} times");
+            Assert.LessOrEqual(fillChanges, 400, "the edge moves at most once per screen pixel");
+            Assert.Greater(fillChanges, 100);
+        }
+
+        [Test]
+        public void PauseBossChip_ShowsTheTimeToTheBoss_BossInTheFight_AndHidesOtherwise()
+        {
+            Assert.AreEqual(PauseMenuUI.BossChipState.Countdown, PauseMenuUI.GetBossChipState(RunPhase.Horde, 527.4f, 900f, out int left));
+            Assert.AreEqual(373, left, "the countdown rounds up: 0:00 left means the boss is here");
+            var buffer = new char[8];
+            Assert.AreEqual("06:12", new string(buffer, 0, UiFormat.WriteClock(buffer, 0, 372)));
+            Assert.AreEqual(PauseMenuUI.BossChipState.Countdown, PauseMenuUI.GetBossChipState(RunPhase.Horde, 0f, 900f, out left));
+            Assert.AreEqual(900, left);
+
+            Assert.AreEqual(PauseMenuUI.BossChipState.Fight, PauseMenuUI.GetBossChipState(RunPhase.Boss, 905f, 900f, out _));
+            Assert.AreEqual(PauseMenuUI.BossChipState.Hidden, PauseMenuUI.GetBossChipState(RunPhase.Horde, 901f, 900f, out _),
+                "past the boss moment without a fight (DEV jump, boss gone) the chip hides");
+            Assert.AreEqual(PauseMenuUI.BossChipState.Hidden, PauseMenuUI.GetBossChipState(RunPhase.Victory, 950f, 900f, out _));
+            Assert.AreEqual(PauseMenuUI.BossChipState.Hidden, PauseMenuUI.GetBossChipState(RunPhase.Horde, 10f, -1f, out _),
+                "a run without a boss");
         }
 
         [Test]
@@ -214,12 +368,24 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(badge);
                 Assert.AreEqual("LevelTag", badge.transform.parent.name, "level shown in the gold tag");
 
-                var track = hud.Find("WaveHud/WaveTrack").GetComponent<WaveTrackUI>();
-                Assert.IsNotNull(track, "wave track replaces the WAVE n label");
-                Assert.AreEqual(5, ((Image[])GetPrivate(track, "nodes")).Length);
-                Assert.AreEqual(4, ((TMP_Text[])GetPrivate(track, "nodeLabels")).Length);
-                Assert.IsNotNull(GetPrivate(track, "bossIcon") as Object);
-                Assert.IsFalse(hud.Find("WaveHud/WaveText").gameObject.activeSelf);
+                var timer = hud.Find("RunTimerHud").GetComponent<RunTimerHudUI>();
+                Assert.IsNotNull(timer, "the run timer leads the top of the HUD (22.1f)");
+                Assert.IsNotNull(GetPrivate(timer, "timerText") as Object);
+                Assert.IsNull(hud.Find("WaveHud"), "no wave HUD");
+                Assert.IsNull(hud.Find("RunTimerHud/WaveText"), "no WAVE n label");
+                Assert.IsNull(hud.Find("RunTimerHud/WaveTrack"), "no wave track");
+                var track = hud.Find("RunTimerHud/BossTrack").GetComponent<BossTrackUI>();
+                Assert.IsNotNull(track, "the bar to the boss replaces the wave track");
+                foreach (string field in new[] { "content", "fill", "runner", "markTemplate" })
+                {
+                    Assert.IsNotNull(GetPrivate(track, field) as Object, $"BossTrackUI.{field}");
+                }
+                var trackFill = (Image)GetPrivate(track, "fill");
+                Assert.AreEqual(Image.Type.Filled, trackFill.type);
+                Assert.AreEqual(Image.FillMethod.Horizontal, trackFill.fillMethod);
+                Assert.IsNotNull(hud.Find("RunTimerHud/BossTrack/Content/BossNode/Icon"), "the boss's skull ends the bar");
+                var trackRr = track.GetComponent<ResponsiveRect>();
+                Assert.IsTrue(trackRr.HasPreset(LayoutMode.Portrait) && trackRr.HasPreset(LayoutMode.Landscape));
 
                 Assert.IsNull(hud.Find("AbilityHud/ActiveSlots/LockedChip"), "no '🔒 +N' chip");
                 Assert.IsNull(hud.Find("AbilityHud/PassiveSlots/LockedChip"));
@@ -317,8 +483,8 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(scrimRr.HasPreset(LayoutMode.Portrait));
                 Assert.IsTrue(scrimRr.HasPreset(LayoutMode.Landscape));
 
-                // Top-bar counters and wave track have no capsule backdrop.
-                foreach (string path in new[] { "Counters/CoinHud", "Counters/KillsHud", "WaveHud/WaveTrack" })
+                // Top-bar counters have no capsule backdrop.
+                foreach (string path in new[] { "Counters/CoinHud", "Counters/KillsHud" })
                 {
                     Transform t = hud.Find(path);
                     Assert.IsNotNull(t, path);
@@ -344,10 +510,10 @@ namespace ProjectB.Tests.EditMode
                     Assert.LessOrEqual(le.flexibleWidth, 0f, $"{valuePath} should stay snug beside its icon");
                 }
 
-                // Wave track caption uses the shadowed H2 style so it stays crisp over grass.
-                var captionTt = hud.Find("WaveHud/WaveTrack/Caption").GetComponent<ThemedText>();
-                Assert.IsNotNull(captionTt);
-                Assert.AreEqual(UiTextStyle.H2, captionTt.Style);
+                // The run timer uses the shadowed Number style so it stays crisp over grass.
+                var timerTt = hud.Find("RunTimerHud/TimerText").GetComponent<ThemedText>();
+                Assert.IsNotNull(timerTt);
+                Assert.AreEqual(UiTextStyle.Number, timerTt.Style);
 
                 // Ultimate ring track remains translucent.
                 Transform ringTrack = hud.Find("UltimateButton/RingTrack");
@@ -362,7 +528,7 @@ namespace ProjectB.Tests.EditMode
                 const float targetOpticalY = -51f;
                 AssertLandscapeOpticalCenter(hud.Find("PauseButton"), 4.5f, targetOpticalY);
                 AssertLandscapeOpticalCenter(hud.Find("XpBar"), 0f, targetOpticalY);
-                AssertLandscapeOpticalCenter(hud.Find("WaveHud"), 0f, targetOpticalY);
+                AssertLandscapeOpticalCenter(hud.Find("RunTimerHud"), 0f, targetOpticalY);
                 AssertLandscapeOpticalCenter(hud.Find("Counters"), 0f, targetOpticalY);
             }
             finally

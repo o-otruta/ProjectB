@@ -168,6 +168,32 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void GoalCard_ShowsTheTimeRecord_AndKeepsTheWaveGoal()
+        {
+            using var save = new SaveManager(new InMemorySaveStorage());
+            save.Data.bestRunSeconds = 462.8f;
+            save.Data.bestWave = 4;
+            var achievements = new AchievementManager(save);
+
+            var root = new GameObject("GoalCard", typeof(RectTransform));
+            created.Add(root);
+            var best = new GameObject("Best", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            best.transform.SetParent(root.transform, false);
+            var reward = new GameObject("Reward", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
+            reward.transform.SetParent(root.transform, false);
+            var card = root.AddComponent<PlayGoalCardUI>();
+            card.EditorSetup(best, null, reward, null, null, compactFormat: true);
+            card.Construct(save, achievements);
+            card.Refresh();
+
+            Assert.AreEqual(Loc.Format("ui.play.best_time", "07:42"), best.text, "22.1f: the record is the longest run");
+            Assert.AreEqual(PlayGoalCardUI.FormatRecord(462.8f), best.text);
+            Assert.AreEqual(Loc.Format("ui.play.best_time", "00:00"), PlayGoalCardUI.FormatRecord(0f));
+            Assert.IsNotNull(card.CurrentGoalId, "the next reward is still a wave achievement (22.6 moves it to time)");
+            StringAssert.Contains(Loc.Format("ui.play.wave_progress", 4, 5), reward.text);
+        }
+
+        [Test]
         public void HeroSelectionUI_LockedHero_ShowsBottomUnlockProgress_HidesStart_AndDarkensSilhouette()
         {
             HeroCatalog catalog = Resources.Load<HeroCatalog>("HeroCatalog");

@@ -295,7 +295,7 @@ namespace ProjectB.EditorScripts
                 if (hud.GetComponent<GraphicRaycaster>() == null) hud.gameObject.AddComponent<GraphicRaycaster>();
                 EditorUtility.SetDirty(hud.gameObject);
 
-                foreach (string widgetName in new[] { "XpBar", "HpBar", "WaveHud", "CoinHud", "KillsHud", "AbilityHud", "UltimateButton", "BossHealthBar", "ComboHud" })
+                foreach (string widgetName in new[] { "XpBar", "HpBar", ProjectB.EditorScripts.UiKit.UiRedesignHudTool.TIMER_HUD_NAME, ProjectB.EditorScripts.UiKit.UiRedesignHudTool.LEGACY_TIMER_HUD_NAME, "CoinHud", "KillsHud", "AbilityHud", "UltimateButton", "BossHealthBar", "ComboHud" })
                 {
                     Transform child = hud.Find(widgetName);
                     if (child == null) continue;
@@ -379,8 +379,8 @@ namespace ProjectB.EditorScripts
                     }
                 }
 
-                // Top-center WaveHud, bottom-right Ultimate, top notification shade
-                SetLandscapePreset(hud.Find("WaveHud"),
+                // Top-center run timer, bottom-right Ultimate, top notification shade
+                SetLandscapePreset(ProjectB.EditorScripts.UiKit.UiRedesignHudTool.FindTimerHud(hud),
                     new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f),
                     new Vector2(0f, -8f), new Vector2(380f, 112f));
                 SetLandscapePreset(hud.Find("UltimateButton"),
@@ -466,7 +466,7 @@ namespace ProjectB.EditorScripts
 
             // Keep order: Title (0), WaveText (1), BestRow (2), Columns (3), AdButtons (4), NavButtons (5)
             int insertIndex = 0;
-            foreach (string topName in new[] { "Title", "WaveText", "BestRow" })
+            foreach (string topName in new[] { "Title", "RunTimeText", "WaveText", "BestRow" })
             {
                 Transform child = layout.Find(topName);
                 if (child != null) child.SetSiblingIndex(insertIndex++);
