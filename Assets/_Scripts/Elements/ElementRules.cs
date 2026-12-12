@@ -29,10 +29,12 @@ namespace ProjectB.Elements
         /// Applies one hit. <paramref name="statusDps"/> is the damage per second of the Burning or Poisoned this
         /// hit lights, taken from the element power table (<see cref="ElementPower.StatusDps"/>), not from the hit
         /// (22.4a). <paramref name="source"/> is an <see cref="ElementSource"/> id; <see cref="ElementSource.None"/>
-        /// means "not an elemental hit" and changes nothing.
+        /// means "not an elemental hit" and changes nothing. <paramref name="hero"/> gives the control durations of
+        /// <see cref="EnemyClass.Hero"/> (22.4c; <see cref="HeroStatusConfig.Default"/> when null) and is not read for
+        /// any other class.
         /// </summary>
         public static HitOutcome ApplyHit(ref ElementState s, Element element, int source, float statusDps,
-            EnemyClass cls, HitTraits traits, ElementConfig cfg, ReactionConfig rc)
+            EnemyClass cls, HitTraits traits, ElementConfig cfg, ReactionConfig rc, HeroStatusConfig hero = null)
         {
             HitOutcome o = HitOutcome.None;
             if (source == ElementSource.None || cfg == null || rc == null) return o;
@@ -43,7 +45,8 @@ namespace ProjectB.Elements
 
             if (element == Element.None)
             {
-                if (direct && cls != EnemyClass.Boss && s.Has(StatusFlags.Frozen))
+                // Physical hits never shatter the hero: enemy bites do not go through the element rules.
+                if (direct && cls != EnemyClass.Boss && cls != EnemyClass.Hero && s.Has(StatusFlags.Frozen))
                 {
                     RemoveFrozen(ref s, cls, cfg);
                     o.Reaction = ReactionId.Shatter;
@@ -69,10 +72,10 @@ namespace ProjectB.Elements
 
             switch (element)
             {
-                case Element.Fire: ApplyFire(ref s, ref o, direct, statusDps, cls, traits, cfg, rc); break;
+                case Element.Fire: ApplyFire(ref s, ref o, direct, statusDps, cls, traits, cfg, rc, hero); break;
                 case Element.Water: ApplyWater(ref s, ref o, cfg); break;
-                case Element.Frost: ApplyFrost(ref s, ref o, source, cls, traits, cfg); break;
-                case Element.Lightning: ApplyLightning(ref s, ref o, source, cls, cfg); break;
+                case Element.Frost: ApplyFrost(ref s, ref o, source, cls, traits, cfg, hero); break;
+                case Element.Lightning: ApplyLightning(ref s, ref o, source, cls, cfg, hero); break;
                 case Element.Poison: Poison(ref s, statusDps, cfg); break;
                 case Element.Tar: ApplyTar(ref s, ref o, cfg); break;
             }
@@ -81,9 +84,11 @@ namespace ProjectB.Elements
 
         /// <summary>
         /// Advances timers, damage over time, immunities and cooldowns. Damage is returned, not dealt: the enemy
-        /// deals it through its quiet damage path (no reactions, no knockback).
+        /// deals it through its quiet damage path (no reactions, no knockback). <paramref name="hero"/> gives the control
+        /// immunity of <see cref="EnemyClass.Hero"/> (22.4c).
         /// </summary>
-        public static StatusTick Tick(ref ElementState s, float dt, EnemyClass cls, ElementConfig cfg, ReactionConfig rc)
+        public static StatusTick Tick(ref ElementState s, float dt, EnemyClass cls, ElementConfig cfg, ReactionConfig rc,
+            HeroStatusConfig hero = null)
         {
             StatusTick t = default;
             if (!s.Active || dt <= 0f || cfg == null) return t;
@@ -126,9 +131,9 @@ namespace ProjectB.Elements
             if (s.Has(StatusFlags.Burning) && Expire(ref s.BurningTime, dt)) ClearBurning(ref s);
             if (s.Has(StatusFlags.Wet) && Expire(ref s.WetTime, dt)) s.Flags &= ~StatusFlags.Wet;
             if (s.Has(StatusFlags.Chilled) && Expire(ref s.ChilledTime, dt)) s.Flags &= ~StatusFlags.Chilled;
-            if (s.Has(StatusFlags.Frozen) && Expire(ref s.FrozenTime, dt)) RemoveFrozen(ref s, cls, cfg);
+            if (s.Has(StatusFlags.Frozen) && Expire(ref s.FrozenTime, dt)) RemoveFrozen(ref s, cls, cfg, hero);
             if (s.Has(StatusFlags.Shocked) && Expire(ref s.ShockedTime, dt)) s.Flags &= ~StatusFlags.Shocked;
-            if (s.Has(StatusFlags.Stunned) && Expire(ref s.StunnedTime, dt)) RemoveStunned(ref s, cls, cfg);
+            if (s.Has(StatusFlags.Stunned) && Expire(ref s.StunnedTime, dt)) RemoveStunned(ref s, cls, cfg, hero);
             if (s.Has(StatusFlags.Poisoned) && Expire(ref s.PoisonedTime, dt))
             {
                 s.Flags &= ~StatusFlags.Poisoned;
@@ -162,8 +167,12 @@ namespace ProjectB.Elements
             return t;
         }
 
-        /// <summary>Movement multiplier from statuses: the strongest slow wins (no stacking to zero). 0 when locked.</summary>
-        public static float SpeedFactor(in ElementState s, EnemyClass cls, ElementConfig cfg)
+        /// <summary>
+        /// Movement multiplier from statuses: the strongest slow wins (no stacking to zero). 0 when locked. The hero is
+        /// never locked: Frozen and Stunned are its strongest slows (<see cref="HeroStatusConfig.frozenSpeed"/>,
+        /// <see cref="HeroStatusConfig.stunnedSpeed"/>).
+        /// </summary>
+        public static float SpeedFactor(in ElementState s, EnemyClass cls, ElementConfig cfg, HeroStatusConfig hero = null)
         {
             if (cfg == null) return 1f;
             if (IsActionLocked(in s, cls)) return 0f;
@@ -173,6 +182,12 @@ namespace ProjectB.Elements
             if (s.Has(StatusFlags.Tarred)) slow = Mathf.Max(slow, cfg.tarredSlow);
             if (s.Has(StatusFlags.Blinded)) slow = Mathf.Max(slow, cfg.blindedSlow);
             if (cls == EnemyClass.Boss) slow *= cfg.bossSlowScale;
+            if (cls == EnemyClass.Hero)
+            {
+                HeroStatusConfig h = HeroCfg(hero);
+                if (s.Has(StatusFlags.Frozen)) slow = Mathf.Max(slow, 1f - h.frozenSpeed);
+                if (s.Has(StatusFlags.Stunned)) slow = Mathf.Max(slow, 1f - h.stunnedSpeed);
+            }
             // Stagger is the boss reaction itself, so its slow is not scaled down.
             if (s.StaggerSlowTime > 0f) slow = Mathf.Max(slow, cfg.staggerSlow);
             return 1f - Mathf.Clamp01(slow);
@@ -182,9 +197,9 @@ namespace ProjectB.Elements
         public static float DamageTakenMultiplier(in ElementState s, ElementConfig cfg) =>
             cfg != null && s.Has(StatusFlags.Staggered) ? 1f + Mathf.Max(0f, cfg.staggerDamageBonus) : 1f;
 
-        /// <summary>Frozen and Stunned enemies do not move and do not attack. Bosses are never locked.</summary>
+        /// <summary>Frozen and Stunned enemies do not move and do not attack. Bosses and the hero are never locked.</summary>
         public static bool IsActionLocked(in ElementState s, EnemyClass cls) =>
-            cls != EnemyClass.Boss && (s.Flags & ControlFlags) != 0;
+            cls != EnemyClass.Boss && cls != EnemyClass.Hero && (s.Flags & ControlFlags) != 0;
 
         /// <summary>The one status that colours the enemy, by priority; <see cref="StatusFlags.None"/> if none.</summary>
         public static StatusFlags DominantTint(StatusFlags flags)
@@ -208,11 +223,11 @@ namespace ProjectB.Elements
 
         /// <summary>
         /// Slipping on ice (21.7c): a short Stun that respects and starts the stun immunity. Bosses never slip, a
-        /// frozen or stunned enemy does not slip again.
+        /// frozen or stunned enemy does not slip again. The hero never slips.
         /// </summary>
         public static bool TrySlip(ref ElementState s, EnemyClass cls, float duration, ElementConfig cfg)
         {
-            if (cls == EnemyClass.Boss || duration <= 0f || cfg == null) return false;
+            if (cls == EnemyClass.Boss || cls == EnemyClass.Hero || duration <= 0f || cfg == null) return false;
             if (s.StunImmunity > 0f || (s.Flags & ControlFlags) != 0) return false;
             s.Flags |= StatusFlags.Stunned;
             s.StunnedTime = cls == EnemyClass.Elite ? Mathf.Min(duration, cfg.eliteStunnedDuration) : duration;
@@ -220,10 +235,10 @@ namespace ProjectB.Elements
             return true;
         }
 
-        /// <summary>Freeze that ignores escalation and immunity (legacy <c>EnemyBase.ApplyFreeze</c>). Bosses are not frozen.</summary>
+        /// <summary>Freeze that ignores escalation and immunity (legacy <c>EnemyBase.ApplyFreeze</c>). Bosses and the hero are not frozen.</summary>
         public static bool ForceFreeze(ref ElementState s, EnemyClass cls, float duration)
         {
-            if (cls == EnemyClass.Boss || duration <= 0f) return false;
+            if (cls == EnemyClass.Boss || cls == EnemyClass.Hero || duration <= 0f) return false;
             s.Flags &= ~StatusFlags.Chilled;
             s.ChilledTime = 0f;
             s.Flags |= StatusFlags.Frozen;
@@ -233,12 +248,12 @@ namespace ProjectB.Elements
         }
 
         /// <summary>Ends Frozen and starts the freeze immunity.</summary>
-        public static void RemoveFrozen(ref ElementState s, EnemyClass cls, ElementConfig cfg)
+        public static void RemoveFrozen(ref ElementState s, EnemyClass cls, ElementConfig cfg, HeroStatusConfig hero = null)
         {
             if (!s.Has(StatusFlags.Frozen)) return;
             s.Flags &= ~StatusFlags.Frozen;
             s.FrozenTime = 0f;
-            s.FreezeImmunity = ControlImmunity(cls, cfg);
+            s.FreezeImmunity = ControlImmunity(cls, cfg, hero);
             s.Active = true;
         }
 
@@ -281,13 +296,13 @@ namespace ProjectB.Elements
         public static bool Reacts(Element a, Element b) => ReactionBetween(a, b) != ReactionId.None;
 
         private static void ApplyFire(ref ElementState s, ref HitOutcome o, bool direct, float statusDps,
-            EnemyClass cls, HitTraits traits, ElementConfig cfg, ReactionConfig rc)
+            EnemyClass cls, HitTraits traits, ElementConfig cfg, ReactionConfig rc, HeroStatusConfig hero)
         {
             if (s.Has(StatusFlags.Frozen))
             {
                 // Fire on ice: Thermal Shock. Surface fire does not crack the ice — the freeze runs out first.
                 if (!direct || cls == EnemyClass.Boss) return;
-                RemoveFrozen(ref s, cls, cfg);
+                RemoveFrozen(ref s, cls, cfg, hero);
                 AddWet(ref s, cfg);
                 float bonus = Mathf.Max(0f, rc.thermalShockBonus);
                 o.Reaction = ReactionId.ThermalShock;
@@ -334,7 +349,7 @@ namespace ProjectB.Elements
         }
 
         private static void ApplyFrost(ref ElementState s, ref HitOutcome o, int source, EnemyClass cls,
-            HitTraits traits, ElementConfig cfg)
+            HitTraits traits, ElementConfig cfg, HeroStatusConfig hero)
         {
             if (s.Has(StatusFlags.Burning))
             {
@@ -351,7 +366,7 @@ namespace ProjectB.Elements
 
             if (s.Has(StatusFlags.Wet))
             {
-                if (TryFreeze(ref s, ref o, cls, cfg))
+                if (TryFreeze(ref s, ref o, cls, cfg, hero))
                 {
                     s.Flags &= ~StatusFlags.Wet;
                     s.WetTime = 0f;
@@ -364,7 +379,7 @@ namespace ProjectB.Elements
 
             bool escalate = s.Has(StatusFlags.Chilled) && ElementSource.Escalates(s.ChillSource, source);
             if ((traits & HitTraits.DoubleFrost) != 0 && cls == EnemyClass.Normal) escalate = true;
-            if (escalate && TryFreeze(ref s, ref o, cls, cfg))
+            if (escalate && TryFreeze(ref s, ref o, cls, cfg, hero))
             {
                 o.Reaction = ReactionId.Freeze;
                 return;
@@ -373,11 +388,11 @@ namespace ProjectB.Elements
         }
 
         private static void ApplyLightning(ref ElementState s, ref HitOutcome o, int source, EnemyClass cls,
-            ElementConfig cfg)
+            ElementConfig cfg, HeroStatusConfig hero)
         {
             bool wet = s.Has(StatusFlags.Wet);
             bool escalate = wet || (s.Has(StatusFlags.Shocked) && ElementSource.Escalates(s.ShockSource, source));
-            if (escalate && TryStun(ref s, ref o, cls, cfg))
+            if (escalate && TryStun(ref s, ref o, cls, cfg, hero))
             {
                 s.Flags &= ~(StatusFlags.Wet | StatusFlags.Shocked);
                 s.WetTime = 0f;
@@ -405,24 +420,36 @@ namespace ProjectB.Elements
             s.TarredTime = cfg.tarredDuration;
         }
 
-        private static bool TryFreeze(ref ElementState s, ref HitOutcome o, EnemyClass cls, ElementConfig cfg)
+        private static bool TryFreeze(ref ElementState s, ref HitOutcome o, EnemyClass cls, ElementConfig cfg,
+            HeroStatusConfig hero)
         {
             if (cls == EnemyClass.Boss) return TryStagger(ref s, ref o, cfg);
             if (s.FreezeImmunity > 0f) return false;
             s.Flags &= ~StatusFlags.Chilled;
             s.ChilledTime = 0f;
             s.Flags |= StatusFlags.Frozen;
-            s.FrozenTime = cls == EnemyClass.Elite ? cfg.eliteFrozenDuration : cfg.frozenDuration;
+            s.FrozenTime = cls switch
+            {
+                EnemyClass.Elite => cfg.eliteFrozenDuration,
+                EnemyClass.Hero => HeroCfg(hero).frozenDuration,
+                _ => cfg.frozenDuration
+            };
             o.Interrupt = true;
             return true;
         }
 
-        private static bool TryStun(ref ElementState s, ref HitOutcome o, EnemyClass cls, ElementConfig cfg)
+        private static bool TryStun(ref ElementState s, ref HitOutcome o, EnemyClass cls, ElementConfig cfg,
+            HeroStatusConfig hero)
         {
             if (cls == EnemyClass.Boss) return TryStagger(ref s, ref o, cfg);
             if (s.StunImmunity > 0f) return false;
             s.Flags |= StatusFlags.Stunned;
-            s.StunnedTime = cls == EnemyClass.Elite ? cfg.eliteStunnedDuration : cfg.stunnedDuration;
+            s.StunnedTime = cls switch
+            {
+                EnemyClass.Elite => cfg.eliteStunnedDuration,
+                EnemyClass.Hero => HeroCfg(hero).stunnedDuration,
+                _ => cfg.stunnedDuration
+            };
             o.Interrupt = true;
             return true;
         }
@@ -437,11 +464,11 @@ namespace ProjectB.Elements
             return true;
         }
 
-        private static void RemoveStunned(ref ElementState s, EnemyClass cls, ElementConfig cfg)
+        private static void RemoveStunned(ref ElementState s, EnemyClass cls, ElementConfig cfg, HeroStatusConfig hero)
         {
             s.Flags &= ~StatusFlags.Stunned;
             s.StunnedTime = 0f;
-            s.StunImmunity = ControlImmunity(cls, cfg);
+            s.StunImmunity = ControlImmunity(cls, cfg, hero);
         }
 
         private static void Chill(ref ElementState s, int source, ElementConfig cfg)
@@ -508,8 +535,14 @@ namespace ProjectB.Elements
             s.BurnCarry = 0f;
         }
 
-        private static float ControlImmunity(EnemyClass cls, ElementConfig cfg) =>
-            cfg == null ? 0f : cls == EnemyClass.Elite ? cfg.eliteControlImmunity : cfg.controlImmunity;
+        private static float ControlImmunity(EnemyClass cls, ElementConfig cfg, HeroStatusConfig hero) => cfg == null ? 0f : cls switch
+        {
+            EnemyClass.Elite => cfg.eliteControlImmunity,
+            EnemyClass.Hero => HeroCfg(hero).controlImmunity,
+            _ => cfg.controlImmunity
+        };
+
+        private static HeroStatusConfig HeroCfg(HeroStatusConfig hero) => hero != null ? hero : HeroStatusConfig.Default;
 
         private static HitOutcome Finish(ref ElementState s, ref HitOutcome o, StatusFlags before)
         {

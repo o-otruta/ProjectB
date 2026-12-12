@@ -276,6 +276,28 @@ namespace ProjectB.Player
             int finalDamage = runtimeStats != null ? runtimeStats.CalculateMitigatedDamage(amount) : amount;
             if (finalDamage <= 0) return;
 
+            ApplyDamage(finalDamage, sourceId, startInvulnerability: true);
+        }
+
+        /// <summary>
+        /// Aegis, god mode, revive and Second Wind invulnerability: no element status lands on the hero and no status
+        /// damage passes (22.4c). The short i-frames after a hit do not count.
+        /// </summary>
+        public bool IsStatusImmune => isInvulnerable || isGodMode || reviveInvulnerabilityTimer > 0f;
+
+        /// <summary>
+        /// The quiet way of element statuses (22.4c, <c>HeroElementStatus</c>): Burning, Poisoned, current, Explosion.
+        /// Armour does not reduce it (elemental protection already did), i-frames neither block it nor start from it,
+        /// Aegis and revive invulnerability block it, Second Wind still saves. The usual feedback of a hit plays.
+        /// </summary>
+        public void TakeStatusDamage(int amount, string sourceId)
+        {
+            if (isDead || IsStatusImmune || amount <= 0) return;
+            ApplyDamage(amount, sourceId, startInvulnerability: false);
+        }
+
+        private void ApplyDamage(int finalDamage, string sourceId, bool startInvulnerability)
+        {
             string resolvedSource = !string.IsNullOrEmpty(sourceId) ? sourceId : "Unknown";
             LastDamageSourceId = resolvedSource;
 
@@ -290,7 +312,7 @@ namespace ProjectB.Player
                 return;
             }
 
-            float iFrames = PostHitInvulnerabilityDuration;
+            float iFrames = startInvulnerability ? PostHitInvulnerabilityDuration : 0f;
             if (currentHp > 0 && iFrames > 0f)
             {
                 postHitInvulnerabilityTimer = Mathf.Max(postHitInvulnerabilityTimer, iFrames);

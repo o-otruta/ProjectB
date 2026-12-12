@@ -316,7 +316,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void FrostWispEnemy_LeavesEnemyIce_ThatSlowsHeroOnDeath_ExpiresCleanly_AndSkipsOnDespawn()
+        public void FrostWispEnemy_LeavesEnemyIce_ThatChillsHeroOnDeath_ExpiresCleanly_AndSkipsOnDespawn()
         {
             var wispData = AssetDatabase.LoadAssetAtPath<FrostWispEnemyData>("Assets/_ScriptableObjects/Enemies/FrostWispData.asset");
             Assert.IsNotNull(wispData);
@@ -333,6 +333,8 @@ namespace ProjectB.Tests.EditMode
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivateField(waveMgr, "waveConfig", cfg);
             using var elemental = new ElementalSystem(heroHealth: heroHealth);
+            // Since 22.4c the hero's element statuses slow him: enemy ice makes him Chilled.
+            var status = new HeroElementStatus(elemental, heroHealth, heroMovement, null, null, null);
             waveMgr.Construct(heroHealth, null, bus, null, elemental: elemental);
             waveMgr.EnsurePoolsInitialized();
 
@@ -341,15 +343,18 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(despawnWisp);
             waveMgr.DespawnTrackedEnemy(despawnWisp);
             Assert.AreEqual(0, zoneEvents);
-            Assert.IsFalse(heroMovement.IsSlowed);
+            status.Tick(0.05f);
+            Assert.AreEqual(1f, heroMovement.StatusSpeedFactor);
 
             // Real death right next to hero spawns a frost zone and slows hero
             var realWisp = waveMgr.SpawnEventEnemy(wispData, new Vector3(0.5f, 0f, 0f)) as FrostWispEnemy;
             Assert.IsNotNull(realWisp);
             realWisp.TakeDamage(9999);
+            status.Tick(0.05f);
 
             Assert.AreEqual(1, zoneEvents);
-            Assert.IsTrue(heroMovement.IsSlowed, "Hero standing inside FrostWisp death zone must be slowed");
+            Assert.IsTrue(status.State.Has(StatusFlags.Chilled), "Hero standing inside FrostWisp death zone gets Chilled");
+            Assert.Less(heroMovement.StatusSpeedFactor, 1f, "Hero standing inside FrostWisp death zone must be slowed");
             Assert.Less(heroMovement.EffectiveMoveSpeed, baseSpeed * 0.7f);
 
             // Sprint 21.7c: the death zone is enemy ice on the run's surface system.

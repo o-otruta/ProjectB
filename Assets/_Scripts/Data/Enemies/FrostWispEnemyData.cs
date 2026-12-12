@@ -18,13 +18,5 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Duration in seconds of the death frost zone")]
         public float frostZoneDuration = 3.5f;
 
-        [Range(0.25f, 0.95f)]
-        [Tooltip("Hero speed multiplier while standing inside the frost zone (0.55 = 45% slow)")]
-        public float heroSlowFactor = 0.55f;
-
-        [Min(0.1f)]
-        [Tooltip("Duration of slow applied on each frost zone tick (the hero is checked every ReactionConfig.heroTickInterval)")]
-        public float slowRefreshDuration = 0.35f;
-
     }
 }

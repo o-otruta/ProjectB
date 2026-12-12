@@ -33,5 +33,3 @@ MonoBehaviour:
   hoverHeight: 0.75
   frostZoneRadius: 2.6
   frostZoneDuration: 3.5
-  heroSlowFactor: 0.55
-  slowRefreshDuration: 0.35

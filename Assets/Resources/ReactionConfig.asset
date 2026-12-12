@@ -46,11 +46,6 @@ MonoBehaviour:
   spreadBurstInterval: 0.15
   spreadStepsPerFrame: 2048
   maxClouds: 10
-  heroTickInterval: 0.15
-  heroDamageInterval: 0.5
-  enemyIceHeroSlow: 0.55
-  enemyTarHeroSlow: 0.7
-  heroSlowRefresh: 0.35
   projectileTouchRadius: 0.6
   orbitalImbueDuration: 3
   continuousTouchInterval: 0.5

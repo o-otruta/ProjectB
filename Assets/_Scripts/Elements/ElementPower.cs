@@ -126,18 +126,6 @@ namespace ProjectB.Elements
             return raw > 0f ? Mathf.Max(1, Mathf.RoundToInt(raw)) : 0;
         }
 
-        /// <summary>
-        /// Damage per second a surface deals while standing in it: fire and poison through their status, current
-        /// directly; 0 for water, ice, tar and steam.
-        /// </summary>
-        public float SurfacePerSecond(SurfaceType type, ElementOwner owner) => type switch
-        {
-            SurfaceType.Fire => BurningPerSecond(owner),
-            SurfaceType.Poison => PoisonedPerSecond(owner),
-            SurfaceType.ElectrifiedWater => CurrentPerSecond(owner),
-            _ => 0f
-        };
-
         private float EnemyFactor()
         {
             if (scaling == null) return 1f;

@@ -116,17 +116,6 @@ namespace ProjectB.Elements
         [Tooltip("Clouds at once. A new one over the limit replaces the oldest")]
         [Range(1, 32)] public int maxClouds = 10;
 
-        [Header("Enemy surfaces on the hero")]
-        [Tooltip("The hero is checked against enemy surfaces this often")]
-        [Min(0.05f)] public float heroTickInterval = 0.15f;
-        [Tooltip("Enemy fire, poison and electrified water hurt the hero this often (damage from the enemy row of ElementPowerConfig)")]
-        [Min(0.05f)] public float heroDamageInterval = 0.5f;
-        [Tooltip("Hero speed factor on enemy ice, unless the ice sets its own")]
-        [Range(0.25f, 1f)] public float enemyIceHeroSlow = 0.55f;
-        [Tooltip("Hero speed factor on enemy tar")]
-        [Range(0.25f, 1f)] public float enemyTarHeroSlow = 0.7f;
-        [Min(0.05f)] public float heroSlowRefresh = 0.35f;
-
         [Header("Abilities (21.7d)")]
         [Tooltip("A hero projectile carrying an element touches surfaces this far around the point it hits")]
         [Min(0f)] public float projectileTouchRadius = 0.6f;

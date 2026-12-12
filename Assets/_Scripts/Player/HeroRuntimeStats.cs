@@ -94,6 +94,19 @@ namespace ProjectB.Player
         /// </summary>
         public float ElementalDamageMultiplier { get; private set; } = 1f;
 
+        /// <summary>
+        /// "Elemental Protection" (22.4c hook): the share of element damage on the hero — Burning, Poisoned, current,
+        /// Explosion — and of the Freeze / Stun slow time it takes away. 0 = no protection; the Constellation star
+        /// <c>def_elements</c> (5 × 10 %) sets it in 22.4g. Armour does not work against elements.
+        /// </summary>
+        public float ElementalProtection { get; private set; }
+
+        /// <summary>Share of element damage and control time the hero still takes: 1 − protection.</summary>
+        public float ElementalDamageTakenMultiplier => 1f - Mathf.Clamp01(ElementalProtection);
+
+        /// <summary>Sets the elemental protection share (0..1).</summary>
+        public void SetElementalProtection(float share) => ElementalProtection = Mathf.Clamp01(share);
+
         public event Action OnStatsChanged;
 
         public HeroRuntimeStats(

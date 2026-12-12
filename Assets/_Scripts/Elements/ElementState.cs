@@ -1,11 +1,16 @@
 namespace ProjectB.Elements
 {
-    /// <summary>How an enemy takes control effects. Bosses and mini-bosses are <see cref="Boss"/>: they never freeze or stun.</summary>
+    /// <summary>
+    /// How a target takes control effects. Bosses and mini-bosses are <see cref="Boss"/>: they never freeze or stun.
+    /// The hero (22.4c) is <see cref="Hero"/>: Freeze and Stun are strong slows with its own durations
+    /// (<see cref="HeroStatusConfig"/>), never a stop; no Stagger, no slipping, no Shatter.
+    /// </summary>
     public enum EnemyClass : byte
     {
         Normal = 0,
         Elite = 1,
-        Boss = 2
+        Boss = 2,
+        Hero = 3
     }
 
     /// <summary>

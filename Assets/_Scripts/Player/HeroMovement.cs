@@ -32,10 +32,17 @@ namespace ProjectB.Player
         private float moveSpeed;
         private float slowFactor = 1f;
         private float slowTimer = 0f;
+        private float statusSpeedFactor = 1f;
 
         public float CurrentSlowFactor => slowTimer > 0f ? slowFactor : 1f;
         public bool IsSlowed => slowTimer > 0f;
-        public float EffectiveMoveSpeed => moveSpeed * CurrentSlowFactor;
+        /// <summary>Speed multiplier of the hero's element statuses (22.4c, set by HeroElementStatus); 1 = none.</summary>
+        public float StatusSpeedFactor => statusSpeedFactor;
+        /// <summary>The strongest of the timed slows (bites, frost zones) and the statuses wins; they do not stack.</summary>
+        public float EffectiveMoveSpeed => moveSpeed * Mathf.Min(CurrentSlowFactor, statusSpeedFactor);
+
+        /// <summary>Chilled, Tarred, Frozen and Stunned slow the hero for as long as they last (22.4c).</summary>
+        public void SetStatusSpeedFactor(float factor) => statusSpeedFactor = Mathf.Clamp(factor, 0.1f, 1f);
 
         public void Construct(
             MoveInputService moveInput,

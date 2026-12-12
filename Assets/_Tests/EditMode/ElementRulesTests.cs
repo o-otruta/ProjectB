@@ -773,6 +773,90 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, allocations, "Elemental hits, status ticks and reactions must not allocate");
         }
 
+        // ---------------------------------------------------------------- the hero (22.4c)
+
+        [Test]
+        public void Hero_FreezeIsAStrongSlow_WithTheHeroDuration_NotAStop()
+        {
+            HeroStatusConfig h = Track(ScriptableObject.CreateInstance<HeroStatusConfig>());
+            var s = new ElementState();
+            HeroHit(ref s, Element.Water, h);
+            HitOutcome o = HeroHit(ref s, Element.Frost, h);
+            Assert.AreEqual(ReactionId.Freeze, o.Reaction, "Frost on a wet hero freezes him, as anyone");
+            Assert.AreEqual(h.frozenDuration, s.FrozenTime, 0.001f, "The hero's own, shorter freeze");
+            Assert.IsFalse(ElementRules.IsActionLocked(in s, EnemyClass.Hero), "The hero is never locked");
+            Assert.AreEqual(h.frozenSpeed, ElementRules.SpeedFactor(in s, EnemyClass.Hero, cfg, h), 0.001f);
+
+            HeroAdvance(ref s, h.frozenDuration + 0.125f, h);
+            Assert.IsFalse(s.Has(StatusFlags.Frozen));
+            Assert.AreEqual(h.controlImmunity, s.FreezeImmunity, 0.3f, "The hero's own immunity after the freeze");
+            HeroHit(ref s, Element.Water, h);
+            Assert.AreEqual(ReactionId.None, HeroHit(ref s, Element.Frost, h).Reaction, "Immune for controlImmunity");
+            HeroAdvance(ref s, h.controlImmunity + 0.25f, h);
+            HeroHit(ref s, Element.Water, h);
+            Assert.AreEqual(ReactionId.Freeze, HeroHit(ref s, Element.Frost, h).Reaction, "Freezes again afterwards");
+        }
+
+        [Test]
+        public void Hero_StunIsAStrongSlow_WithTheHeroDuration_AndImmunity()
+        {
+            HeroStatusConfig h = Track(ScriptableObject.CreateInstance<HeroStatusConfig>());
+            var s = new ElementState();
+            HeroHit(ref s, Element.Water, h);
+            HitOutcome o = HeroHit(ref s, Element.Lightning, h);
+            Assert.AreEqual(ReactionId.Stun, o.Reaction);
+            Assert.AreEqual(h.stunnedDuration, s.StunnedTime, 0.001f);
+            Assert.IsFalse(ElementRules.IsActionLocked(in s, EnemyClass.Hero));
+            Assert.AreEqual(h.stunnedSpeed, ElementRules.SpeedFactor(in s, EnemyClass.Hero, cfg, h), 0.001f);
+
+            HeroAdvance(ref s, h.stunnedDuration + 0.125f, h);
+            Assert.IsFalse(s.Has(StatusFlags.Stunned));
+            Assert.AreEqual(h.controlImmunity, s.StunImmunity, 0.3f);
+        }
+
+        [Test]
+        public void Hero_ChillAndTar_SlowAsAnyone_AndTheStrongestSlowWins()
+        {
+            HeroStatusConfig h = Track(ScriptableObject.CreateInstance<HeroStatusConfig>());
+            var s = new ElementState();
+            HeroHit(ref s, Element.Frost, h, ElementSource.Surface);
+            Assert.AreEqual(1f - cfg.chilledSlow, ElementRules.SpeedFactor(in s, EnemyClass.Hero, cfg, h), 0.001f);
+            HeroHit(ref s, Element.Tar, h, ElementSource.Surface);
+            Assert.AreEqual(1f - Mathf.Max(cfg.chilledSlow, cfg.tarredSlow),
+                ElementRules.SpeedFactor(in s, EnemyClass.Hero, cfg, h), 0.001f);
+        }
+
+        [Test]
+        public void Hero_NeverShatters_StaggersSlipsOrIsForceFrozen()
+        {
+            HeroStatusConfig h = Track(ScriptableObject.CreateInstance<HeroStatusConfig>());
+            var s = new ElementState();
+            HeroHit(ref s, Element.Water, h);
+            HeroHit(ref s, Element.Frost, h);
+            Assert.IsTrue(s.Has(StatusFlags.Frozen));
+            HitOutcome physical = HeroHit(ref s, Element.None, h);
+            Assert.AreEqual(ReactionId.None, physical.Reaction, "No Shatter on the hero");
+            Assert.IsTrue(s.Has(StatusFlags.Frozen));
+            Assert.IsFalse(s.Has(StatusFlags.Staggered), "Stagger is the boss reaction");
+
+            var slip = new ElementState();
+            Assert.IsFalse(ElementRules.TrySlip(ref slip, EnemyClass.Hero, 1f, cfg));
+            Assert.IsFalse(ElementRules.ForceFreeze(ref slip, EnemyClass.Hero, 1f));
+            Assert.IsFalse(slip.Has(StatusFlags.Frozen));
+        }
+
+        [Test]
+        public void Hero_OneEnemySourceNeverEscalates_TheSecondChillFromAnotherAbilityDoes()
+        {
+            HeroStatusConfig h = Track(ScriptableObject.CreateInstance<HeroStatusConfig>());
+            var s = new ElementState();
+            HeroHit(ref s, Element.Frost, h);
+            HeroAdvance(ref s, 0.5f, h);
+            Assert.AreEqual(ReactionId.None, HeroHit(ref s, Element.Frost, h).Reaction,
+                "Every enemy hit carries ElementSource.Enemy: one source, no second chill");
+            Assert.IsFalse(s.Has(StatusFlags.Frozen));
+        }
+
         // ---------------------------------------------------------------- plumbing
 
         private HitOutcome Hit(ref ElementState s, Element element, int source = SourceA, float statusDps = 20f,
@@ -795,6 +879,23 @@ namespace ProjectB.Tests.EditMode
                 StatusTick tick = ElementRules.Tick(ref s, dt, cls, cfg, rc);
                 burn += tick.BurnDamage;
                 poison += tick.PoisonDamage;
+                left -= dt;
+            }
+        }
+
+        private HitOutcome HeroHit(ref ElementState s, Element element, HeroStatusConfig h, int source = ElementSource.Enemy)
+        {
+            return ElementRules.ApplyHit(ref s, element, source, 0f, EnemyClass.Hero, HitTraits.None, cfg, rc, h);
+        }
+
+        private void HeroAdvance(ref ElementState s, float seconds, HeroStatusConfig h)
+        {
+            const float step = 0.125f;
+            float left = seconds;
+            while (left > 0.0001f)
+            {
+                float dt = Mathf.Min(step, left);
+                ElementRules.Tick(ref s, dt, EnemyClass.Hero, cfg, rc, h);
                 left -= dt;
             }
         }

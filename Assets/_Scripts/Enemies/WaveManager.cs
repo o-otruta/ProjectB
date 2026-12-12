@@ -1046,15 +1046,14 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>
-        /// A dying Frost Wisp leaves enemy ice (Sprint 21.7c): it slows the hero, fire melts it into water, and
-        /// enemies standing on it can slip like on any ice.
+        /// A dying Frost Wisp leaves enemy ice (Sprint 21.7c): it chills the hero (22.4c: the Chilled status), fire
+        /// melts it into water, and enemies standing on it can slip like on any ice.
         /// </summary>
         private void SpawnFrostSlowZone(Vector3 position, FrostWispEnemyData wispData)
         {
             if (wispData == null || elemental == null || (heroHealth != null && heroHealth.IsDead)) return;
             elemental.Surfaces.Create(ProjectB.Elements.SurfaceType.Ice, ClampToArena(position),
-                wispData.frostZoneRadius, wispData.frostZoneDuration, ProjectB.Elements.ElementOwner.Enemy,
-                null, wispData.heroSlowFactor, wispData.slowRefreshDuration);
+                wispData.frostZoneRadius, wispData.frostZoneDuration, ProjectB.Elements.ElementOwner.Enemy);
         }
 
         /// <summary>Зона обломков, замедляющая героя (удар и приземление Golem). Попадает в ActiveFrostZones — бот её обходит.</summary>

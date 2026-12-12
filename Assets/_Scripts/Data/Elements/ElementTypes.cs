@@ -123,6 +123,11 @@ namespace ProjectB.Elements
         public const int Reaction = -3;
         /// <summary>World objects such as explosive barrels.</summary>
         public const int World = -4;
+        /// <summary>
+        /// Any enemy hitting the hero with an element (22.4c): one source for all of them, so a second Chill or Shock
+        /// never escalates on the hero — only a Wet hero can be frozen or stunned.
+        /// </summary>
+        public const int Enemy = -5;
 
         /// <summary>Hero auto-attack (<see cref="ProjectB.Data.DamageSourceIds.Weapon"/>).</summary>
         public static readonly int HeroWeapon = FromId(ProjectB.Data.DamageSourceIds.Weapon);

@@ -10,7 +10,8 @@ namespace ProjectB.UI.DevMenu
 {
     /// <summary>
     /// Elements and reactions (21.7): statuses on the nearest enemies, hero surfaces and steam ahead of the hero, a
-    /// scripted chain of reactions, clearing all surfaces, and the element power table with its hero level (22.4a).
+    /// scripted chain of reactions, clearing all surfaces, the element power table with its hero level (22.4a), and
+    /// enemy surfaces under the hero with what they do to him (22.4c).
     /// </summary>
     public sealed class DevElementsTab : IDevMenuTab
     {
@@ -64,6 +65,15 @@ namespace ProjectB.UI.DevMenu
                     () => Power != null && Power.PinnedHeroLevel == level ? DevMenuStyle.On : DevMenuStyle.Neutral);
             }
 
+            b.Section("Enemy surface under the hero");
+            b.Button("Fire", () => EnemySurface(SurfaceType.Fire), DevMenuStyle.Fire);
+            b.Button("Ice", () => EnemySurface(SurfaceType.Ice), DevMenuStyle.Frost);
+            b.Button("Electrified", () => EnemySurface(SurfaceType.ElectrifiedWater), DevMenuStyle.Lightning);
+            b.Button("Poison", () => EnemySurface(SurfaceType.Poison), DevMenuStyle.Poison);
+            b.Button("Tar", () => EnemySurface(SurfaceType.Tar), DevMenuStyle.Tar);
+            b.Text(HeroLine, DevMenuStyle.Status);
+            b.Text(HeroStatusLine, DevMenuStyle.Status);
+
             b.Section("Scenes");
             b.Button("Chain scene", () =>
             {
@@ -95,6 +105,32 @@ namespace ProjectB.UI.DevMenu
             return $"Lv {p.HeroLevel}{pin}, x{p.Factor(hero):0.00}  |  fire {p.BurningPerSecond(hero):0.#}/s  |  " +
                    $"poison {p.PoisonedPerSecond(hero):0.#}/s  |  current {p.CurrentPerTick(hero)}/tick  |  " +
                    $"explosion {p.ExplosionDamage(hero)}";
+        }
+
+        /// <summary>What element statuses do to the hero now (22.4c): enemy power factor and the numbers it gives.</summary>
+        private string HeroLine()
+        {
+            HeroElementStatus h = Elemental?.HeroStatus;
+            if (h == null) return "No hero statuses";
+            return $"On the hero now: x{h.EnemyFactor:0.00}  |  fire {h.BurningPerSecond:0.#}/s  |  " +
+                   $"poison {h.PoisonedPerSecond:0.#}/s  |  current {h.CurrentPerTick}/tick  |  explosion {h.ExplosionDamage}";
+        }
+
+        /// <summary>The hero's element statuses and the speed they leave him.</summary>
+        private string HeroStatusLine()
+        {
+            HeroElementStatus h = Elemental?.HeroStatus;
+            if (h == null) return "";
+            return $"Hero statuses: {h.Flags}  |  speed x{h.SpeedFactor:0.00}";
+        }
+
+        /// <summary>An enemy surface right under the hero, to feel the hero side of the rules.</summary>
+        private void EnemySurface(SurfaceType type)
+        {
+            if (Elemental == null || c.Health == null) return;
+            Vector3 point = c.Health.transform.position;
+            point.y = 0f;
+            Elemental.Surfaces.Create(type, point, SurfaceRadius, SurfaceDuration, ElementOwner.Enemy, Source);
         }
 
         /// <summary>One elemental hit (1 damage) on the ten enemies nearest to the hero.</summary>

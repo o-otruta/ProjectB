@@ -639,31 +639,20 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void EnemySurfaces_HurtOncePerInterval_AndEnemyIceSlowsTheHero()
+        public void EnemySurfaces_LeaveTheHeroToHisStatuses_AndHeroFireMeltsEnemyIceIntoHeroWater()
         {
             var (hero, movement, bus) = CreateHero();
-            var damages = new List<HeroDamagedEvent>();
-            bus.Subscribe<HeroDamagedEvent>(damages.Add);
             ElementalSystem system = NewSystem(bus: bus, hero: hero);
 
-            // Until 22.4c the hero takes the enemy row of the table every heroDamageInterval: 4.5/s x 0.5 s = 2.
+            // Since 22.4c the surface system no longer hurts or slows the hero itself: HeroElementStatus does
+            // (HeroElementStatusTests). Without it an enemy surface under the hero does nothing to him.
             system.Surfaces.Create(SurfaceType.Poison, X(0f), 2f, 10f, ElementOwner.Enemy, "enemy_poison_test");
-            int tick = Mathf.RoundToInt(power.poisonedPerSecond * rc.heroDamageInterval);
-            Assert.AreEqual(200 - tick, hero.CurrentHp, "An enemy surface acts on the hero at once");
-            Assert.AreEqual("enemy_poison_test", damages[0].SourceId);
-
-            system.TickEnvironment(0.2f);
-            system.TickEnvironment(0.2f);
-            Assert.AreEqual(200 - tick, hero.CurrentHp, "Once per heroDamageInterval");
-            system.TickEnvironment(0.2f);
-            Assert.AreEqual(200 - 2 * tick, hero.CurrentHp);
-
+            system.Surfaces.Create(SurfaceType.Ice, X(4f), 2f, 5f, ElementOwner.Enemy);
+            Advance(system, 1f);
+            Assert.AreEqual(200, hero.CurrentHp);
             Assert.IsFalse(movement.IsSlowed);
-            system.Surfaces.Create(SurfaceType.Ice, X(0f), 2f, 5f, ElementOwner.Enemy, null, 0.55f, 0.35f);
-            Assert.IsTrue(movement.IsSlowed, "Enemy ice slows at once");
-            Assert.Less(movement.EffectiveMoveSpeed, 6f * 0.7f);
 
-            system.Surfaces.Touch(Element.Fire, X(0f), 2.5f, ElementOwner.Hero);
+            system.Surfaces.Touch(Element.Fire, X(4f), 2.5f, ElementOwner.Hero);
             Assert.AreEqual(1, system.Surfaces.CountOf(SurfaceType.Water, ElementOwner.Hero), "Hero fire melts enemy ice into hero water");
         }
 

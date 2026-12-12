@@ -19,6 +19,8 @@ namespace ProjectB.Elements
         public bool Wildfire;
         /// <summary>Id of this surface or cloud state: a new one on every transformation.</summary>
         public int Key;
+        /// <summary>Death cause of the hero when this surface hurts it (the spill's source id; null for clouds).</summary>
+        public string SourceId;
     }
 
     /// <summary>Read-only view of a surface spot (totems, knockback, debug, tests).</summary>
@@ -50,7 +52,8 @@ namespace ProjectB.Elements
     /// melts ice where it lands; frost freezes, lightning electrifies, fire explodes poison and sets tar alight through
     /// the whole connected puddle, as a front that moves from cell to cell (<see cref="SurfaceSpread"/>) with no depth
     /// limit. A new liquid takes the cells it lands on ("the latest wins"); the same liquid refreshes them. Hero
-    /// surfaces affect only enemies (<see cref="ElementalSystem.PollEnvironment"/>), enemy surfaces only the hero.
+    /// surfaces affect only enemies (<see cref="ElementalSystem.PollEnvironment"/>), enemy surfaces only the hero
+    /// (<see cref="HeroElementStatus"/>, 22.4c: statuses on the shared rules).
     /// A cell keeps only its owner, its death-cause source and whether it is burning tar (22.4a): how hard it hits
     /// comes from <see cref="ElementPower"/> at the moment it acts, not from the hit that made it.
     /// Zero allocations once the pools have grown.
@@ -63,7 +66,6 @@ namespace ProjectB.Elements
         private const int MaxExplosionHits = 256;
         private const int MaxDirtyRects = 6;
         private const int DirtyJoinDistance = 12;
-        private const string HeroDamageSource = "reaction_surface";
         private static readonly int[] NeighbourDx = { 1, -1, 0, 0, 1, 1, -1, -1 };
         private static readonly int[] NeighbourDz = { 0, 0, 1, -1, 1, -1, 1, -1 };
         private static readonly float[] NeighbourCost = { 1f, 1f, 1f, 1f, 1.41421356f, 1.41421356f, 1.41421356f, 1.41421356f };
@@ -135,8 +137,6 @@ namespace ProjectB.Elements
         private int explosionCount;
         private uint rng = 0x6C8E9CF5u;
         private float now;
-        private float heroTimer;
-        private float heroDamageTimer;
         private bool disposed;
 
         /// <summary>Cells holding a surface.</summary>
@@ -187,21 +187,20 @@ namespace ProjectB.Elements
         /// Returns the key of the new spill, or 0 when nothing was placed.
         /// </summary>
         /// <param name="sourceId">Damage source id for the hero's death cause (enemy surfaces).</param>
-        /// <param name="heroSlow">Enemy ice: hero speed factor (0 = <see cref="ReactionConfig.enemyIceHeroSlow"/>).</param>
         public int Create(SurfaceType type, Vector3 center, float radius, float duration, ElementOwner owner,
-            string sourceId = null, float heroSlow = 0f, float heroSlowRefresh = 0f)
+            string sourceId = null)
         {
             SurfaceShape blob = SurfaceShape.Blob;
-            return Create(type, center, radius, in blob, duration, owner, sourceId, heroSlow, heroSlowRefresh);
+            return Create(type, center, radius, in blob, duration, owner, sourceId);
         }
 
         /// <summary>Spills liquid in a shape (<see cref="SurfaceShape"/>) bounded by <paramref name="radius"/>.</summary>
         public int Create(SurfaceType type, Vector3 center, float radius, in SurfaceShape shape, float duration,
-            ElementOwner owner, string sourceId = null, float heroSlow = 0f, float heroSlowRefresh = 0f)
+            ElementOwner owner, string sourceId = null)
         {
             if (disposed || type == SurfaceType.None || radius <= 0f || duration <= 0f) return 0;
             int count = SurfaceShapes.Build(in shape, ToXZ(center), radius, ref rng, discs);
-            return Paint(type, count, duration, owner, sourceId, heroSlow, heroSlowRefresh, ref rng);
+            return Paint(type, count, duration, owner, sourceId, ref rng);
         }
 
         /// <summary>
@@ -214,7 +213,7 @@ namespace ProjectB.Elements
             if (disposed || type == SurfaceType.None || radius <= 0f || duration <= 0f) return 0;
             uint random = seed != 0u ? seed : 0x9E3779B9u; // xorshift needs a non-zero state
             int count = SurfaceShapes.Build(in shape, ToXZ(center), radius, ref random, discs);
-            return Paint(type, count, duration, owner, sourceId, 0f, 0f, ref random);
+            return Paint(type, count, duration, owner, sourceId, ref random);
         }
 
         /// <summary>Drops of liquid along a line (a beam carrying water, a wave).</summary>
@@ -223,14 +222,14 @@ namespace ProjectB.Elements
         {
             if (disposed || type == SurfaceType.None || dropRadius <= 0f || duration <= 0f) return 0;
             int count = SurfaceShapes.BuildTrail(in shape, ToXZ(from), ToXZ(to), dropRadius, ref rng, discs);
-            return Paint(type, count, duration, owner, sourceId, 0f, 0f, ref rng);
+            return Paint(type, count, duration, owner, sourceId, ref rng);
         }
 
         private int Paint(SurfaceType type, int count, float duration, ElementOwner owner,
-            string sourceId, float heroSlow, float heroSlowRefresh, ref uint random)
+            string sourceId, ref uint random)
         {
             if (count <= 0) return 0;
-            ushort spill = spills.Allocate(owner, sourceId, heroSlow, heroSlowRefresh);
+            ushort spill = spills.Allocate(owner, sourceId);
             if (spill == 0) return 0;
 
             var op = Operation.Start(owner);
@@ -246,12 +245,8 @@ namespace ProjectB.Elements
 
             int key = spills.IsActive(spill) && spills.Get(spill).Refs > 0 ? spills.Get(spill).Key : op.RefreshedKey;
             spills.ReleaseIfUnused(spill);
-            if (owner == ElementOwner.Enemy && key != 0)
-            {
-                // Enemy surfaces act on the hero at once (a Frost Wisp dying next to the hero slows straight away).
-                heroTimer = 0f;
-                TickHero(0f);
-            }
+            // Enemy surfaces act on the hero at once (a Frost Wisp dying next to the hero chills straight away).
+            if (owner == ElementOwner.Enemy && key != 0) host?.HeroStatus?.RequestPoll();
             return key;
         }
 
@@ -910,17 +905,9 @@ namespace ProjectB.Elements
             w.FrameMinX = w.FrameMinZ = float.MaxValue;
             w.FrameMaxX = w.FrameMaxZ = float.MinValue;
 
-            if (w.Owner == ElementOwner.Enemy)
-            {
-                HeroHealth hero = host != null ? host.Hero : null;
-                if (hero == null || hero.IsDead) return;
-                EntityId heroKey = hero.GetEntityId();
-                if (lastWaveHit.TryGetValue(heroKey, out int hit) && hit == w.Id) return;
-                if (!BlastNear(hero.transform.position, w.Id, extra)) return;
-                lastWaveHit[heroKey] = w.Id;
-                hero.TakeDamage(w.Damage, ReactionIds.DamageSourceId(ReactionId.Explosion));
-                return;
-            }
+            BlastHero(w.Id, w.Owner, extra);
+            // Enemy explosions do not hurt enemies (22.4e: enemySurfacesHurtEnemies).
+            if (w.Owner == ElementOwner.Enemy) return;
 
             int found = Physics.OverlapSphereNonAlloc(center, radius, explosionHits, host != null ? host.EnemyMask : 1 << 8);
             int total = 0;
@@ -941,6 +928,23 @@ namespace ProjectB.Elements
             }
             w.DamageDealt += total;
             host?.RecordReactionDamage(ReactionId.Explosion, total);
+        }
+
+        /// <summary>
+        /// The hero next to a cell that exploded this frame takes the explosion once per front, if the front's owner
+        /// hurts the hero (<see cref="HeroElementStatus.Hurts"/>); damage and fire come from the hero's statuses.
+        /// </summary>
+        private void BlastHero(int waveId, ElementOwner owner, float extra)
+        {
+            HeroElementStatus heroStatus = host != null ? host.HeroStatus : null;
+            if (heroStatus == null || !heroStatus.Hurts(owner)) return;
+            HeroHealth hero = heroStatus.Hero;
+            if (hero == null || hero.IsDead) return;
+            EntityId heroKey = hero.GetEntityId();
+            if (lastWaveHit.TryGetValue(heroKey, out int hit) && hit == waveId) return;
+            if (!BlastNear(hero.transform.position, waveId, extra)) return;
+            lastWaveHit[heroKey] = waveId;
+            heroStatus.ApplyExplosion();
         }
 
         private bool BlastNear(Vector3 position, int waveId, float extra)
@@ -982,7 +986,8 @@ namespace ProjectB.Elements
                 Cloud = CloudType.None,
                 Owner = s.Owner,
                 Wildfire = s.Wildfire && type == (byte)SurfaceType.Fire,
-                Key = s.Key | type
+                Key = s.Key | type,
+                SourceId = s.SourceId
             };
             return 1;
         }
@@ -1230,7 +1235,6 @@ namespace ProjectB.Elements
             if (spread.StepCount > 0 || spread.WaveCount > 0) ProcessSpread();
             if (map.OccupiedCells > 0) DryOut();
             FlushEdges();
-            TickHero(deltaTime);
         }
 
         /// <summary>Cells whose time ran out dry up; water whose current ran out is plain water again.</summary>
@@ -1421,56 +1425,6 @@ namespace ProjectB.Elements
             if (z < dirty[1]) dirty[1] = z;
             if (x > dirty[2]) dirty[2] = x;
             if (z > dirty[3]) dirty[3] = z;
-        }
-
-        // ── Hero ──────────────────────────────────────────────────────────────────────────────
-
-        /// <summary>
-        /// Enemy ice and tar slow the hero, enemy fire, poison and current hurt. Until 22.4c (hero statuses as a share
-        /// of max HP) the hurt is the enemy side of the table over <see cref="ReactionConfig.heroDamageInterval"/>.
-        /// </summary>
-        private void TickHero(float deltaTime)
-        {
-            heroTimer -= deltaTime;
-            heroDamageTimer -= deltaTime;
-            if (heroTimer > 0f) return;
-            heroTimer = rc.heroTickInterval;
-
-            HeroHealth hero = host != null ? host.Hero : null;
-            if (hero == null || hero.IsDead || map.OccupiedCells == 0) return;
-
-            Vector3 position = hero.transform.position;
-            int x = SurfaceCellMap.CellOf(position.x);
-            int z = SurfaceCellMap.CellOf(position.z);
-            SurfaceCellMap.Chunk chunk = map.Find(x, z);
-            if (chunk == null) return;
-            int local = SurfaceCellMap.Local(x, z);
-            byte type = chunk.Type[local];
-            if (type == 0) return;
-            ref SurfaceSpills.Record s = ref spills.Get(chunk.Spill[local]);
-            if (s.Owner != ElementOwner.Enemy) return;
-
-            switch ((SurfaceType)type)
-            {
-                case SurfaceType.Ice:
-                    host.SlowHero(s.HeroSlow > 0f ? s.HeroSlow : rc.enemyIceHeroSlow,
-                        s.HeroSlowRefresh > 0f ? s.HeroSlowRefresh : rc.heroSlowRefresh);
-                    break;
-                case SurfaceType.Tar:
-                    host.SlowHero(rc.enemyTarHeroSlow, rc.heroSlowRefresh);
-                    break;
-                case SurfaceType.Fire:
-                case SurfaceType.Poison:
-                case SurfaceType.ElectrifiedWater:
-                    float raw = Power.SurfacePerSecond((SurfaceType)type, ElementOwner.Enemy) * rc.heroDamageInterval;
-                    int damage = raw > 0f ? Mathf.Max(1, Mathf.RoundToInt(raw)) : 0;
-                    if (heroDamageTimer <= 0f && damage > 0)
-                    {
-                        hero.TakeDamage(damage, !string.IsNullOrEmpty(s.SourceId) ? s.SourceId : HeroDamageSource);
-                        heroDamageTimer = rc.heroDamageInterval;
-                    }
-                    break;
-            }
         }
 
         internal static Vector2 ToXZ(Vector3 v) => new Vector2(v.x, v.z);

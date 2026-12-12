@@ -20,9 +20,6 @@ namespace ProjectB.Elements
             public int Key;
             public int Refs;
             public string SourceId;
-            /// <summary>Enemy ice: hero speed factor (0 = the config's).</summary>
-            public float HeroSlow;
-            public float HeroSlowRefresh;
         }
 
         private Record[] records;
@@ -46,8 +43,7 @@ namespace ProjectB.Elements
         public bool IsActive(int index) => index > 0 && index < records.Length && records[index].Active;
 
         /// <summary>A new record with no cells yet (release it with <see cref="ReleaseIfUnused"/> if none join).</summary>
-        public ushort Allocate(ElementOwner owner, string sourceId = null, float heroSlow = 0f,
-            float heroSlowRefresh = 0f)
+        public ushort Allocate(ElementOwner owner, string sourceId = null)
         {
             if (freeCount == 0) GrowRecords();
             if (freeCount == 0) return 0;
@@ -59,8 +55,6 @@ namespace ProjectB.Elements
             r.Key = NextKey();
             r.Refs = 0;
             r.SourceId = sourceId;
-            r.HeroSlow = heroSlow;
-            r.HeroSlowRefresh = heroSlowRefresh;
             ActiveCount++;
             return (ushort)index;
         }

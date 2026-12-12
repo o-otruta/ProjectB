@@ -61,6 +61,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<ElementConfig>(builder, ElementConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ReactionConfig>(builder, ReactionConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<ElementPowerConfig>(builder, ElementPowerConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<HeroStatusConfig>(builder, HeroStatusConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<SurfaceVisualConfig>(builder, SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
             AttractModeConfig attractModeConfig = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
             builder.RegisterInstance(attractModeConfig != null ? attractModeConfig : AttractModeConfig.CreateRuntimeDefault());
@@ -85,6 +86,9 @@ namespace ProjectB.Core
             builder.Register<EffectLightBuffer>(Lifetime.Scoped);
             // Surfaces and clouds tick with the run (21.7c).
             builder.RegisterEntryPoint<ElementalSystem>(Lifetime.Scoped).AsSelf();
+            // Element statuses on the hero (22.4c). Every mode: VContainer has no optional parameters; behind the
+            // menu it switches itself off (RunLaunchContext.IsAttract).
+            builder.RegisterEntryPoint<HeroElementStatus>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();

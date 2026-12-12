@@ -53,8 +53,6 @@ namespace ProjectB.Elements
         private readonly HeroRuntimeStats heroStats;
         private readonly HeroHealth heroHealth;
         private readonly EnvironmentContact[] contacts = new EnvironmentContact[MaxContacts];
-        private ISlowable heroSlowable;
-        private bool heroSlowableResolved;
         private float environmentTime;
         private int environmentFrame;
         private readonly Collider[] shardHits = new Collider[MaxShardCandidates];
@@ -115,15 +113,23 @@ namespace ProjectB.Elements
         /// <summary>How the surfaces look (21.7g); null without a <see cref="SurfaceVisualConfig"/>.</summary>
         public SurfaceVisuals SurfaceVisuals { get; }
 
-        /// <summary>The hero, for enemy surfaces and enemy explosions; null in tests without one.</summary>
+        /// <summary>The hero; null in tests without one.</summary>
         internal HeroHealth Hero => heroHealth;
+
+        /// <summary>
+        /// The hero's element statuses (22.4c): enemy puddles, clouds and explosions reach the hero through it. Null in
+        /// the attract fight and in tests without one — then nothing on the ground touches the hero.
+        /// </summary>
+        public HeroElementStatus HeroStatus { get; private set; }
+
+        internal void AttachHeroStatus(HeroElementStatus status) => HeroStatus = status;
 
         /// <summary>True while any surface or cloud exists: enemies skip the look-up otherwise.</summary>
         public bool HasEnvironment => Surfaces.ActiveCount > 0 || Clouds.ActiveCount > 0;
 
         void ITickable.Tick() => TickEnvironment(Time.deltaTime);
 
-        /// <summary>Surfaces and clouds: timers, chain steps, enemy surfaces on the hero, steam puffs.</summary>
+        /// <summary>Surfaces and clouds: timers, chain steps, steam puffs (the hero's side is HeroElementStatus).</summary>
         public void TickEnvironment(float deltaTime)
         {
             if (deltaTime <= 0f) return;
@@ -187,16 +193,6 @@ namespace ProjectB.Elements
         {
             if (damage > 0 && reaction != ReactionId.None)
                 runStatistics?.RecordDamage(ReactionIds.DamageSourceId(reaction), damage);
-        }
-
-        internal void SlowHero(float factor, float duration)
-        {
-            if (!heroSlowableResolved)
-            {
-                heroSlowableResolved = true;
-                if (heroHealth != null) heroSlowable = heroHealth.GetComponent<ISlowable>();
-            }
-            heroSlowable?.ApplySlow(factor, duration);
         }
 
         /// <summary>
