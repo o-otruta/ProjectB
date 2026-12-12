@@ -75,6 +75,12 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>
+        /// True when the ground's <paramref name="element"/> (a puddle or cloud under the enemy) leaves this enemy alone:
+        /// no status and no current damage. The goblin shaman channelling lightning from live water (22.3a4).
+        /// </summary>
+        public virtual bool IgnoresGroundElement(Element element) => false;
+
+        /// <summary>
         /// Effect of a surface or cloud the enemy stands in (21.7c): the element's status without damage. Like damage
         /// over time, it is not a hit — no Shatter, no Thermal Shock, no escalation — but Wet reactions happen:
         /// water under current stuns a wet enemy, ice freezes it. How hard Burning and Poisoned hit comes from the
@@ -83,7 +89,7 @@ namespace ProjectB.Enemies
         /// </summary>
         public void ApplyEnvironmentElement(Element element, ElementOwner owner, HitTraits traits = HitTraits.None)
         {
-            if (!isAlive || element == Element.None) return;
+            if (!isAlive || element == Element.None || IgnoresGroundElement(element)) return;
             float statusDps = ElementPowerSource.StatusDps(element, owner);
             HitOutcome outcome = ElementRules.ApplyHit(ref elementState, element, ElementSource.Surface,
                 statusDps, ElementClass, traits, ElementCfg, ReactionCfg);

@@ -1131,6 +1131,86 @@ namespace ProjectB.Elements
         }
 
         /// <summary>
+        /// Chunks <see cref="TryFindNearestAny"/> reads at most, nearest rectangle first. Reading stops by itself once no
+        /// unread chunk is nearer than the best cell (usually after one or two); the limit only bounds a sparse map.
+        /// </summary>
+        public const int NearestAnyChunkLimit = 16;
+
+        /// <summary>Chunks whose cells <see cref="TryFindNearestAny"/> has read since the start (cost probe of 22.3a4).</summary>
+        public long NearestAnyChunksRead { get; private set; }
+
+        /// <summary>
+        /// 22.3a4: the surface cell of any kind nearest to <paramref name="from"/> within <paramref name="maxDistance"/>
+        /// (the goblin shaman walks to a puddle; <see cref="PuddleFinder"/> asks). Unlike <see cref="TryFindNearest"/>,
+        /// which looks up cells ring by ring, it walks the list of active chunks: chunks with nothing in them or farther
+        /// than the best cell so far are skipped by their 8 × 8 m rectangle, and the 256 cells of the nearest ones are
+        /// read — usually one or two chunks, at most <see cref="NearestAnyChunkLimit"/>. <paramref name="enemyOnly"/> keeps
+        /// only enemy puddles. Allocates nothing.
+        /// </summary>
+        public bool TryFindNearestAny(Vector3 from, float maxDistance, out Vector3 point, out SurfaceType type,
+            bool enemyOnly = false)
+        {
+            point = default;
+            type = SurfaceType.None;
+            if (map.OccupiedCells == 0 || maxDistance <= 0f) return false;
+
+            Vector2 p = ToXZ(from);
+            const float chunkMetres = SurfaceCellMap.ChunkSize * SurfaceCellMap.CellSize;
+            float best = maxDistance * maxDistance;
+            int bestX = -1, bestZ = -1;
+            // Chunks are read in order of (rectangle distance, list index), each once.
+            float lastDistance = -1f;
+            int lastIndex = -1;
+            for (int read = 0; read < NearestAnyChunkLimit; read++)
+            {
+                int pick = -1;
+                float pickDistance = 0f;
+                for (int i = 0; i < map.ActiveChunks; i++)
+                {
+                    SurfaceCellMap.Chunk chunk = map.GetActive(i);
+                    if (chunk.Occupied == 0) continue;
+                    float x0 = SurfaceCellMap.Origin + chunk.X * chunkMetres;
+                    float z0 = SurfaceCellMap.Origin + chunk.Z * chunkMetres;
+                    float dx = p.x < x0 ? x0 - p.x : p.x > x0 + chunkMetres ? p.x - x0 - chunkMetres : 0f;
+                    float dz = p.y < z0 ? z0 - p.y : p.y > z0 + chunkMetres ? p.y - z0 - chunkMetres : 0f;
+                    float d = dx * dx + dz * dz;
+                    if (d > best) continue;
+                    if (d < lastDistance || (d == lastDistance && i <= lastIndex)) continue;
+                    if (pick >= 0 && (d > pickDistance || (d == pickDistance && i > pick))) continue;
+                    pick = i;
+                    pickDistance = d;
+                }
+                if (pick < 0) break;
+                lastDistance = pickDistance;
+                lastIndex = pick;
+                NearestAnyChunksRead++;
+
+                SurfaceCellMap.Chunk near = map.GetActive(pick);
+                int baseX = near.X << SurfaceCellMap.ChunkShift;
+                int baseZ = near.Z << SurfaceCellMap.ChunkShift;
+                for (int local = 0; local < SurfaceCellMap.ChunkCells; local++)
+                {
+                    if (near.Type[local] == 0) continue;
+                    if (enemyOnly && spills.Get(near.Spill[local]).Owner != ElementOwner.Enemy) continue;
+                    int x = baseX + (local & SurfaceCellMap.ChunkMask);
+                    int z = baseZ + (local >> SurfaceCellMap.ChunkShift);
+                    float d = (SurfaceCellMap.CellCenter(x, z) - p).sqrMagnitude;
+                    if (d >= best) continue;
+                    best = d;
+                    bestX = x;
+                    bestZ = z;
+                }
+            }
+            if (bestX < 0) return false;
+
+            SurfaceCellMap.Chunk found = map.Find(bestX, bestZ);
+            type = (SurfaceType)found.Type[SurfaceCellMap.Local(bestX, bestZ)];
+            Vector2 c = SurfaceCellMap.CellCenter(bestX, bestZ);
+            point = new Vector3(c.x, from.y, c.y);
+            return true;
+        }
+
+        /// <summary>
         /// Direction away from the surface cells of <paramref name="owner"/> within <paramref name="radius"/> of the
         /// point, weighted by how close they are (the bot steps out of enemy ice and fire). False when there are none.
         /// </summary>

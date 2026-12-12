@@ -124,6 +124,14 @@ namespace ProjectB.Elements
 
         internal void AttachHeroStatus(HeroElementStatus status) => HeroStatus = status;
 
+        /// <summary>
+        /// Queue of puddle searches for enemies that walk to a puddle (22.3a4). Null in tests without one — then such an
+        /// enemy searches at once (<see cref="PuddleFinder.Answer"/>).
+        /// </summary>
+        public PuddleFinder PuddleFinder { get; private set; }
+
+        internal void AttachPuddleFinder(PuddleFinder finder) => PuddleFinder = finder;
+
         private bool? ownSurfacesHurtHeroOverride;
         private bool? enemySurfacesHurtEnemiesOverride;
 
@@ -328,6 +336,7 @@ namespace ProjectB.Elements
             enemy.ApplyEnvironmentElement(Element.Water, owner);
             if (enemy.IsDead) return;
             enemy.ApplyEnvironmentElement(Element.Lightning, owner);
+            if (enemy.IgnoresGroundElement(Element.Lightning)) return;
             int damage = Power.CurrentPerTick(owner);
             if (damage <= 0 || enemy.IsDead) return;
             int dealt = enemy.ApplyEnvironmentDamage(damage, Element.Lightning);

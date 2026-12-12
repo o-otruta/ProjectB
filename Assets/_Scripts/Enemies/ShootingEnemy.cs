@@ -33,6 +33,15 @@ namespace ProjectB.Enemies
             sharedProjectilePool = pool;
         }
 
+        /// <summary>Walks at the hero like a melee enemy (the goblin shaman away from puddles, 22.3a4).</summary>
+        protected void ChaseHero() => base.UpdateMovement();
+
+        /// <summary>Bites on contact like a melee enemy (the goblin shaman away from puddles, 22.3a4).</summary>
+        protected void ContactAttack() => base.UpdateAttack();
+
+        /// <summary>Drops the shot being wound up without delaying the next one (the shaman left its puddle).</summary>
+        protected void CancelShot() => windupRemaining = -1f;
+
         public override void Initialize(EnemyData data, Transform heroTarget,
             IObjectPool<EnemyBase> enemyPool, GameEventBus bus, float difficultyMultiplier = 1f, float damageDifficultyMultiplier = -1f)
         {

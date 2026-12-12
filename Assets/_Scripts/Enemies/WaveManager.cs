@@ -401,12 +401,14 @@ namespace ProjectB.Enemies
         /// <summary>
         /// Makes one instance of every pooled enemy type that has none (22.3a1), before the fight: the first enemy of a
         /// type then comes from its pool instead of an Instantiate in the middle of the fight. Bosses are not warmed.
+        /// Shooters get their projectiles too (22.3a4, <see cref="EnemyShotWarmup"/>): the shaman's six elements included.
         /// </summary>
         public void WarmEnemyPools()
         {
             EnsurePoolsInitialized();
             foreach (KeyValuePair<EnemyData, IObjectPool<EnemyBase>> pair in enemyPools)
             {
+                EnemyShotWarmup.Warm(enemyProjectilePool, pair.Key);
                 IObjectPool<EnemyBase> pool = pair.Value;
                 if (pool == null || pool.CountInactive > 0) continue;
                 pool.Release(pool.Get());

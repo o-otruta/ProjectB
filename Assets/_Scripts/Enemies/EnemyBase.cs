@@ -753,8 +753,10 @@ namespace ProjectB.Enemies
             }
             float healGlow = GetHealGlowStrength();
             Color statusTint = CurrentStatusTint;
-            if (!isElite && !isMiniBoss && !hasBossRim && !hasCustomRim && clampedFlash <= 0.001f && rimFlash <= 0.001f &&
-                healGlow <= 0.001f && statusTint.a <= 0.001f)
+            // A glow override (boss pulse, the goblin shaman's orb, 22.3a4) keeps the look even on a plain enemy.
+            bool hasGlow = TryGetGlowEmission(out Color glowEmission);
+            if (!isElite && !isMiniBoss && !hasBossRim && !hasCustomRim && !hasGlow && clampedFlash <= 0.001f &&
+                rimFlash <= 0.001f && healGlow <= 0.001f && statusTint.a <= 0.001f)
             {
                 ClearTint();
                 return;
@@ -811,8 +813,7 @@ namespace ProjectB.Enemies
 
             if (lookMaterials != null)
             {
-                bool hasGlow = TryGetGlowEmission(out Color lookEmission);
-                lookMaterials.Apply(baseTint, rimColor, rimPower, clampedFlash, statusTint, hasGlow, lookEmission, CurrentStatusIce);
+                lookMaterials.Apply(baseTint, rimColor, rimPower, clampedFlash, statusTint, hasGlow, glowEmission, CurrentStatusIce);
                 return;
             }
 
@@ -823,7 +824,7 @@ namespace ProjectB.Enemies
             propBlock.SetColor(StatusTintPropertyId, statusTint);
             propBlock.SetFloat(StatusIcePropertyId, CurrentStatusIce);
             // Only glow sub-meshes compile _EMISSION, so this pulses the glow without lighting the base material.
-            if (TryGetGlowEmission(out Color glowEmission)) propBlock.SetColor(EmissionColorPropertyId, glowEmission);
+            if (hasGlow) propBlock.SetColor(EmissionColorPropertyId, glowEmission);
 
             for (int i = 0; i < enemyRenderers.Length; i++)
             {

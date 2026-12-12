@@ -89,6 +89,8 @@ namespace ProjectB.Core
             // Element statuses on the hero (22.4c). Every mode: VContainer has no optional parameters; behind the
             // menu it switches itself off (RunLaunchContext.IsAttract).
             builder.RegisterEntryPoint<HeroElementStatus>(Lifetime.Scoped).AsSelf();
+            // Puddle searches of the goblin shaman, a few per frame (22.3a4). Every mode: nobody asks behind the menu.
+            builder.RegisterEntryPoint<PuddleFinder>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();

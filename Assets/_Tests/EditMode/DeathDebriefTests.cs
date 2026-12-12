@@ -13,6 +13,7 @@ namespace ProjectB.Tests.EditMode
         [TestCase("GoblinRaiderData", "goblin_raider", "melee")]
         [TestCase("OilSlimeData", "oil_slime", "melee")]
         [TestCase("GoblinData", "goblin", "projectile")]
+        [TestCase("GoblinShamanData", "goblin_shaman", "projectile")]
         [TestCase("BombSlimeData", "bomb_slime", "explosion")]
         [TestCase("StoneGolem_Slam", "golem_slam", "telegraph")]
         [TestCase("FrostLich_Blizzard", "blizzard", "ground")]

@@ -65,6 +65,9 @@ MonoBehaviour:
   - id: OilSlimeData
     nameKey: ui.gameover.source.oil_slime
     category: melee
+  - id: GoblinShamanData
+    nameKey: ui.gameover.source.goblin_shaman
+    category: projectile
   - id: EnemyProjectile
     nameKey: ui.gameover.source.projectile
     category: projectile

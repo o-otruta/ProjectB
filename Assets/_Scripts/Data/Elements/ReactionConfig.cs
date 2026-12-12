@@ -123,6 +123,9 @@ namespace ProjectB.Elements
         [Header("Budgets")]
         [Tooltip("Clouds at once. A new one over the limit replaces the oldest")]
         [Range(1, 32)] public int maxClouds = 10;
+        [Tooltip("Puddle searches answered per frame for enemies that look for a puddle (the goblin shaman, 22.3a4); " +
+                 "the others wait in the queue for the next frames")]
+        [Range(1, 16)] public int puddleQueriesPerFrame = 2;
 
         [Header("Abilities (21.7d)")]
         [Tooltip("A hero projectile carrying an element touches surfaces this far around the point it hits")]
