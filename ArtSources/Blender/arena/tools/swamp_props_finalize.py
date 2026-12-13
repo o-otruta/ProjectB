@@ -1,0 +1,54 @@
+# Sprint 22.5a4. Builds the swamp props (arena/swamp_props.py) and exports them into Unity: one OBJ per model
+# (submesh 0 = palette, submesh 1 = glow when the model has glowing voxels) and the shared palette png.
+# Prefabs, materials and the ArenaConfig_Swamp slots are built in Unity by ProjectB/Arena/Build Swamp Props
+# (SwampPropsBuilder.cs).
+#
+#   blender -b --python ArtSources/Blender/arena/tools/swamp_props_finalize.py -- [--only A,B]
+import json
+import os
+import sys
+
+import bpy
+
+REPO = os.path.normpath(r"D:/UnityProjects/ProjectB")
+SRC = os.path.join(REPO, "ArtSources", "Blender")
+OUT = os.path.join(REPO, "Assets", "_VoxelModels", "SwampProps")
+PALETTE_PNG = "swamp_props.png"
+argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ONLY = argv[argv.index("--only") + 1].split(",") if "--only" in argv else None
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+ns = {}
+exec(open(os.path.join(SRC, "voxel_boss_builder.py"), encoding="utf-8").read(), ns)
+exec(open(os.path.join(SRC, "arena", "swamp_props.py"), encoding="utf-8").read(), ns)
+models = ns["build_models"](ONLY)
+os.makedirs(OUT, exist_ok=True)
+
+stats = {}
+palette_saved = False
+for name, m in models.items():
+    m.build()
+    stats[name] = m.stats()
+    if not palette_saved:
+        img = m.palette_image()
+        img.filepath_raw = os.path.join(OUT, PALETTE_PNG)
+        img.file_format = "PNG"
+        img.save()
+        palette_saved = True
+    for part in m.parts:
+        obj = bpy.data.objects[f"{name}_{part.name}"]
+        obj.location = (0.0, 0.0, 0.0)
+        bpy.ops.object.select_all(action="DESELECT")
+        obj.select_set(True)
+        bpy.context.view_layer.objects.active = obj
+        path = os.path.join(OUT, f"{name}_{part.name}.obj")
+        bpy.ops.wm.obj_export(
+            filepath=path, export_selected_objects=True, export_materials=True, export_uv=True,
+            export_normals=True, forward_axis="NEGATIVE_Z", up_axis="Y",
+        )
+        # Unity materials are assigned by the prefab builder, but the .mtl stays next to the OBJ: without it Unity's
+        # OBJ importer ignores usemtl and merges the glow faces into the palette submesh.
+
+with open(os.path.join(SRC, "arena", "swamp_props_stats.json"), "w", encoding="utf-8") as f:
+    json.dump(stats, f, indent=1)
+print("EXPORTED " + json.dumps({k: v.get("size_m") for k, v in stats.items()}))

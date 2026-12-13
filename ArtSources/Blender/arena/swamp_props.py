@@ -1,0 +1,491 @@
+"""Sprint 22.5a4: arena props of the Poison Swamp (map 2) - draft set, one model per ArenaConfig slot.
+
+Run after voxel_boss_builder.py in the same namespace (see tools/swamp_props_preview.py):
+
+    models = ns["build_models"]()          # {"SwampDeadTree": VoxelModel, ...}
+
+Palette A (author, 13.12.2026): blue-grey peat, pale lilac fog, olive moss. Light green belongs to poison only, red to
+danger only: wood is cold grey-brown, moss olive, mushrooms lilac, flames amber. All models share one palette
+(one material pair in Unity, like the arena border). The game camera looks down at ~59 degrees, so every model is
+designed by its top: wide readable tops (grave slabs, mounds, crowns of branches), not thin vertical detail.
+
+Slots (forest model -> swamp model):
+    obstacles   OakTree -> SwampDeadTree, PineTree -> SwampSnag, TreeStump -> SwampStump,
+                BoulderLarge -> SwampCrypt, BoulderSmall -> SwampGrave, ForestBush -> SwampReeds,
+                FallenLog -> SwampFence
+    lights      StoneLantern -> SwampCandles, Brazier -> SwampLantern
+    small props MossyRuin -> SwampBones, ForestMushroom -> SwampMushrooms, WildFlower -> SwampCross
+"""
+
+import math
+
+PALETTE = [
+    "#25222a", "#37323a", "#4c4649", "#665e5b", "#827970",   # 0-4   dead wood, cold grey, dark -> bleached
+    "#2a2f37", "#3c434d", "#545d69", "#6d7784", "#8b95a2",   # 5-9   grave stone, cool blue-grey
+    "#2e3419", "#434a24", "#5b6331",                         # 10-12 moss, olive
+    "#5d645a", "#80867a",                                    # 13-14 hanging moss / lichen, pale grey-sage
+    "#3d4529", "#57603a", "#757b4c",                         # 15-17 reed stems
+    "#3b2b24", "#5b4333",                                    # 18-19 cattail heads
+    "#8e887a", "#b6b09e", "#d9d3c0",                         # 20-22 bone
+    "#5e4f78", "#8d7aae", "#c3b2de",                         # 23-25 mushroom caps, lilac
+    "#b5ada5",                                               # 26    mushroom stem
+    "#e2d4ff",                                               # 27    mushroom spots (glow)
+    "#c9bfa7", "#e7dfc9",                                    # 28-29 candle wax
+    "#e8812f", "#ffb04a", "#ffe08a", "#fff6dc",              # 30-33 ember, flame, flame light, core (glow)
+    "#22242a", "#383b43", "#545862",                         # 34-36 iron
+    "#ffd88f", "#fff0c8",                                    # 37-38 lantern glass (glow)
+    "#2a2426", "#3b3335",                                    # 39-40 peat
+    "#7a6e72", "#a29498",                                    # 41-42 bracket fungus
+]
+
+WOOD_DK, WOOD_1, WOOD, WOOD_LT, WOOD_HI = range(0, 5)
+STONE_DK, STONE_1, STONE, STONE_LT, STONE_HI = range(5, 10)
+MOSS_DK, MOSS, MOSS_LT = range(10, 13)
+LICHEN, LICHEN_LT = 13, 14
+REED_DK, REED, REED_LT, CATTAIL_DK, CATTAIL = range(15, 20)
+BONE_DK, BONE, BONE_HI = range(20, 23)
+CAP_DK, CAP, CAP_LT, STEM, SPOT = range(23, 28)
+WAX, WAX_LT = 28, 29
+EMBER, FLAME, FLAME_LT, FLAME_CORE = range(30, 34)
+IRON_DK, IRON, IRON_HI = range(34, 37)
+GLASS, GLASS_HI = 37, 38
+PEAT_DK, PEAT = 39, 40
+FUNGUS, FUNGUS_LT = 41, 42
+
+WOOD_COLS = (WOOD_DK, WOOD_1, WOOD, WOOD_LT, WOOD_HI)
+STONE_COLS = (STONE_DK, STONE_1, STONE, STONE_LT, STONE_HI)
+
+
+# --- shading ------------------------------------------------------------------------------------------------------
+def _is_top(part, p):
+    x, y, z = p
+    return (x, y, z + 1) not in part.vox
+
+
+def wood_shade(part, seed, moss=0.0):
+    """Bark: vertical streaks (noise stretched along z), lighter tops, optional olive moss on top faces."""
+
+    def fn(p, v):
+        col, glow = v
+        if glow or col not in WOOD_COLS:
+            return None
+        x, y, z = p
+        streak = vnoise(x * 2.2, y * 2.2, z * 0.35, 3.0, seed)
+        c = WOOD_1 if streak < 0.33 else (WOOD_LT if streak > 0.7 else WOOD)
+        if _is_top(part, p):
+            c = WOOD_HI if streak > 0.55 else WOOD_LT
+            if moss > 0 and vnoise(x, y, z, 2.5, seed + 11) < moss:
+                c = MOSS_LT if streak > 0.5 else MOSS
+        return (c, False)
+
+    part.paint(fn)
+
+
+def stone_shade(part, seed, moss=0.35, cracks=0.0):
+    """Weathered grave stone: blotchy value noise, light tops, moss creeping from ledges, a few dark cracks."""
+
+    def fn(p, v):
+        col, glow = v
+        if glow or col not in STONE_COLS:
+            return None
+        x, y, z = p
+        n = vnoise(x, y, z, 3.0, seed)
+        c = STONE_1 if n < 0.32 else (STONE_LT if n > 0.72 else STONE)
+        if cracks > 0 and vnoise(x * 3, y * 3, z, 2.0, seed + 5) < cracks:
+            c = STONE_DK
+        if _is_top(part, p):
+            c = STONE_HI if n > 0.55 else STONE_LT
+            if vnoise(x, y, z, 2.6, seed + 7) < moss:
+                c = MOSS_LT if n > 0.5 else MOSS
+        return (c, False)
+
+    part.paint(fn)
+
+
+def peat_mound(part, cx, cy, rx, ry, h, seed, moss=0.5):
+    """Low earth mound (grave, reed bed) with olive moss on top."""
+    part.ellipsoid((cx, cy, 0.0), (rx, ry, h), PEAT)
+
+    def fn(p, v):
+        col, glow = v
+        if col not in (PEAT, PEAT_DK):
+            return None
+        x, y, z = p
+        n = vnoise(x, y, z, 2.4, seed)
+        if _is_top(part, p) and n < moss:
+            return (MOSS_LT if n < moss * 0.35 else (MOSS if n < moss * 0.75 else MOSS_DK), False)
+        return (PEAT_DK if n > 0.6 else PEAT, False)
+
+    part.paint(fn)
+
+
+def hang_strands(part, seed, chance=0.18, min_len=2, max_len=6, min_z=10):
+    """Grey-olive moss hanging from the undersides of branches (swamp 'beards')."""
+    adds = {}
+    for (x, y, z), (col, glow) in list(part.vox.items()):
+        if glow or col not in WOOD_COLS or z < min_z:
+            continue
+        if (x, y, z - 1) in part.vox:
+            continue
+        r = vnoise(x * 5.1, y * 5.1, z * 5.1, 1.0, seed)
+        if r > chance:
+            continue
+        length = min_len + int(vnoise(x, y, z, 1.7, seed + 3) * (max_len - min_len + 1))
+        for k in range(1, length + 1):
+            q = (x, y, z - k)
+            if q in part.vox:
+                break
+            adds[q] = (LICHEN_LT if k <= 1 else LICHEN, False)
+    part.vox.update(adds)
+
+
+def mushroom(part, x, y, z, cap_r, stem_h, seed):
+    """Lilac mushroom with a few faintly glowing spots on the cap."""
+    part.box(x, x, y, y, z, z + stem_h - 1, STEM)
+    part.ellipsoid((x + 0.5, y + 0.5, z + stem_h + 0.2), (cap_r, cap_r, max(1.1, cap_r * 0.6)), CAP)
+
+    def fn(p, v):
+        col, glow = v
+        if col not in (CAP, CAP_DK, CAP_LT):
+            return None
+        px, py, pz = p
+        if abs(px - x) > cap_r + 1 or abs(py - y) > cap_r + 1 or pz < z + stem_h - 1:
+            return None
+        if pz < z + stem_h:
+            return (CAP_DK, False)
+        if _is_top(part, p):
+            if vnoise(px * 4.3, py * 4.3, pz, 1.0, seed) > 0.78:
+                return (SPOT, True)
+            return (CAP_LT, False)
+        return (CAP, False)
+
+    part.paint(fn)
+
+
+# --- obstacles ----------------------------------------------------------------------------------------------------
+def build_dead_tree():
+    """Crooked bare tree (~2.6 x 3.4 m): leaning twisted trunk, flared roots, a crown of bent branches with moss
+    beards; replaces the oak. The crown is wide so the camera reads a dark spiky star from above."""
+    m = VoxelModel("SwampDeadTree", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    # Trunk in three bends.
+    p.capsule((0, 0, 0), (2, 1, 10), 3.6, 2.8, WOOD)
+    p.capsule((2, 1, 10), (-1, 2, 18), 2.8, 2.2, WOOD)
+    p.capsule((-1, 2, 18), (0, 1, 23), 2.2, 1.7, WOOD)
+    # Roots.
+    for dx, dy in ((8, 3), (-7, 4), (5, -6), (-6, -5), (1, 8)):
+        p.capsule((0, 0, 2.5), (dx, dy, 0.3), 2.2, 1.0, WOOD)
+    # Branches: (start, mid, end, r0, r1) - thick enough to read as a crown of bent limbs from above.
+    branches = [
+        ((-1, 2, 17), (-7, 1, 22), (-13, -2, 27), 1.7, 1.0),
+        ((1, 1, 13), (8, -1, 18), (13, -4, 24), 1.6, 1.0),
+        ((0, 1, 22), (3, 5, 28), (5, 10, 32), 1.5, 1.0),
+        ((-1, 2, 20), (-5, 8, 25), (-9, 11, 27), 1.4, 0.9),
+        ((1, 1, 21), (7, 4, 25), (11, 8, 29), 1.4, 0.9),
+        ((0, 1, 22), (-2, -4, 27), (-3, -8, 30), 1.3, 0.9),
+    ]
+    for a, b, c, r0, r1 in branches:
+        mid_r = (r0 + r1) * 0.5
+        p.capsule(a, b, r0, mid_r, WOOD)
+        p.capsule(b, c, mid_r, r1, WOOD)
+    # Twigs off branch ends.
+    for a, b in (((-13, -2, 27), (-16, -5, 30)), ((-13, -2, 27), (-16, 0, 29)), ((13, -4, 24), (16, -5, 27)),
+                 ((13, -4, 24), (15, -1, 26)), ((5, 10, 32), (4, 13, 34)), ((5, 10, 32), (8, 12, 33)),
+                 ((11, 8, 29), (14, 10, 31)), ((-9, 11, 27), (-11, 13, 29)), ((-3, -8, 30), (-5, -10, 32)),
+                 ((-3, -8, 30), (0, -10, 31))):
+        p.capsule(a, b, 0.8, 0.6, WOOD)
+    # Hollow (dark knot) on the front of the trunk.
+    p.ellipsoid((1.2, -2.4, 7.5), (1.5, 1.3, 2.0), WOOD_DK)
+    p.ellipsoid((1.2, -3.4, 7.5), (1.1, 1.1, 1.5), carve=True)
+    wood_shade(p, seed=3, moss=0.4)
+    p.ellipsoid((1.2, -2.2, 7.5), (1.0, 0.6, 1.3), WOOD_DK)
+    hang_strands(p, seed=9, chance=0.24, min_len=3, max_len=8, min_z=14)
+    return m
+
+
+def build_snag():
+    """Tall broken dead trunk (~1.9 x 3.8 m) with a jagged top and bracket fungi; replaces the pine."""
+    m = VoxelModel("SwampSnag", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    p.capsule((0, 0, 0), (2, 0, 32), 4.0, 2.8, WOOD)
+    for dx, dy in ((7, 2), (-6, 3), (3, -6), (-5, -5), (1, 7)):
+        p.capsule((0, 0, 2.0), (dx, dy, 0.3), 2.2, 1.0, WOOD)
+    # Broken stubs and two long dead limbs.
+    p.capsule((0, 0, 15), (-7, -1, 19), 1.5, 1.0, WOOD)
+    p.capsule((1, 0, 21), (8, 2, 24), 1.4, 0.9, WOOD)
+    p.capsule((2, 0, 26), (7, -5, 33), 1.3, 0.9, WOOD)
+    p.capsule((-7, -1, 19), (-9, -4, 23), 1.0, 0.8, WOOD)
+    # Jagged break: carve everything above a noisy line, then hollow the top so it reads from above.
+    for (x, y, z) in list(p.vox):
+        if z >= 26 and abs(x - 2) <= 4 and abs(y) <= 4 and z > 27 + vnoise(x * 3, y * 3, 0, 1.2, 4) * 7:
+            p.vox.pop((x, y, z), None)
+    p.capsule((2, 0, 24), (2, 0, 36), 1.6, 1.6, carve=True)
+    wood_shade(p, seed=5, moss=0.25)
+    for x in range(0, 5):
+        for y in range(-2, 3):
+            if (x, y, 23) in p.vox and (x, y, 24) not in p.vox:
+                p.vox[(x, y, 23)] = (WOOD_DK, False)
+    # Bracket fungi: half discs on the trunk.
+    for cx, cy, cz, r in ((-3.5, -2.0, 8, 2.4), (3.8, -1.5, 12, 2.0), (-2.0, 3.0, 18, 1.8)):
+        p.ellipsoid((cx, cy, cz), (r, r, 0.6), FUNGUS)
+        p.ellipsoid((cx, cy, cz + 1.0), (r - 0.5, r - 0.5, 0.5), FUNGUS_LT)
+    hang_strands(p, seed=21, chance=0.2, min_len=3, max_len=7, min_z=14)
+    return m
+
+
+def build_stump():
+    """Hollow rotten stump (~1.5 x 0.9 m) with moss on the rim and lilac mushrooms at its foot."""
+    m = VoxelModel("SwampStump", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    p.capsule((0, 0, 0), (0, 0, 6), 5.0, 4.4, WOOD)
+    for dx, dy in ((7, 1), (-6, 3), (2, -7), (-3, -6)):
+        p.capsule((0, 0, 2.0), (dx, dy, 0.3), 1.7, 0.8, WOOD)
+    # Hollow top with a jagged rim.
+    p.capsule((0, 0, 4), (0, 0, 9), 3.3, 3.3, carve=True)
+    for (x, y, z) in list(p.vox):
+        if z >= 5 and z > 5 + vnoise(x * 2.5, y * 2.5, 0, 1.3, 8) * 3.5:
+            p.vox.pop((x, y, z), None)
+    wood_shade(p, seed=13, moss=0.55)
+    for x in range(-3, 4):
+        for y in range(-3, 4):
+            if x * x + y * y <= 9 and (x, y, 3) not in p.vox:
+                p.vox[(x, y, 3)] = (PEAT_DK, False)
+    mushroom(p, 5, -4, 0, 1.6, 2, seed=1)
+    mushroom(p, 3, -6, 0, 1.1, 1, seed=2)
+    mushroom(p, -6, -2, 1, 1.3, 2, seed=3)
+    return m
+
+
+def build_crypt():
+    """Stone sarcophagus on a plinth with an arched headstone (~1.9 x 1.3 x 1.5 m); replaces the large boulder.
+    The lid with a relief cross is the part the camera sees."""
+    m = VoxelModel("SwampCrypt", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    p.box(-10, 9, -7, 6, 0, 1, STONE)          # plinth
+    p.box(-9, 8, -5, 4, 2, 6, STONE)            # chest
+    p.box(-10, 9, -6, 5, 7, 7, STONE)           # lid, overhangs the chest
+    p.box(-8, 7, -5, 4, 8, 8, STONE)            # raised lid top
+    # Relief cross on the lid (lighter, one voxel proud).
+    p.box(-6, 5, -1, 0, 9, 9, STONE_HI)
+    p.box(-3, -2, -4, 3, 9, 9, STONE_HI)
+    # Arched headstone behind the head end.
+    p.box(-6, 5, 6, 7, 2, 12, STONE)
+    p.ellipsoid((-0.5, 6.5, 12.0), (6.0, 1.0, 3.5), STONE)
+    p.box(-1, 0, 5, 5, 8, 13, STONE_DK)         # carved cross on its face
+    p.box(-3, 2, 5, 5, 11, 11, STONE_DK)
+    # Broken corner of the plinth.
+    p.box(7, 9, -7, -5, 0, 1, carve=True)
+    p.ellipsoid((9, -7, 0), (2.5, 2.0, 1.6), STONE_1)
+    stone_shade(p, seed=17, moss=0.4, cracks=0.08)
+    # Keep the relief and the carved cross readable after shading.
+    p.box(-6, 5, -1, 0, 9, 9, STONE_HI)
+    p.box(-3, -2, -4, 3, 9, 9, STONE_HI)
+    p.box(-1, 0, 5, 5, 8, 13, STONE_DK)
+    p.box(-3, 2, 5, 5, 11, 11, STONE_DK)
+    return m
+
+
+def build_grave():
+    """Leaning rounded headstone over a mossy grave mound (~1.0 x 1.4 x 1.0 m); replaces the small boulder."""
+    m = VoxelModel("SwampGrave", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    peat_mound(p, 0.0, -2.5, 4.2, 6.5, 2.0, seed=31, moss=0.3)
+    # Headstone leaning back: every 3 voxels up, one voxel further back; thick so its top reads from above.
+    for z in range(0, 12):
+        off = z // 3
+        p.box(-5, 4, 4 + off, 6 + off, z, z, STONE)
+    p.ellipsoid((-0.5, 9.0, 12.0), (5.0, 1.6, 2.6), STONE)
+    stone_shade(p, seed=37, moss=0.4, cracks=0.06)
+    # Carved cross on the front face.
+    for z in range(4, 11):
+        off = z // 3
+        p.vox[(-1, 4 + off, z)] = (STONE_DK, False)
+        p.vox[(0, 4 + off, z)] = (STONE_DK, False)
+    for x in (-2, 1):
+        p.vox[(x, 7, 9)] = (STONE_DK, False)
+    return m
+
+
+def build_reeds():
+    """Reed bed (~1.5 x 1.3 x 1.3 m): peat mound, a dense clump of stems and leaves, brown cattails on top;
+    replaces the bush."""
+    m = VoxelModel("SwampReeds", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    peat_mound(p, 0.0, 0.0, 7.0, 6.0, 1.8, seed=41, moss=0.35)
+    # Blades: thin straight stems fanning out from the bed; every fourth one carries a fat cattail head.
+    for i in range(34):
+        a = i * 2.39996 + vnoise(i * 7.3, 0, 0, 1.0, 43)
+        r = math.sqrt((i + 0.5) / 34.0) * 5.5
+        x, y = math.cos(a) * r, math.sin(a) * r * 0.85
+        h = 8 + int(vnoise(i * 5.7, 2, 0, 1.0, 45) * 9)
+        lean = 0.35 + vnoise(i * 1.3, 3, 0, 1.0, 46) * 0.25
+        col = (REED_DK, REED, REED_LT)[i % 3]
+        top = (x * (1 + lean), y * (1 + lean), 1.0 + h)
+        p.capsule((x, y, 1.0), top, 0.55, 0.5, col)
+        if i % 4 == 0:
+            cx, cy = int(math.floor(top[0])), int(math.floor(top[1]))
+            cz = int(top[2])
+            p.box(cx, cx + 1, cy, cy + 1, cz - 1, cz + 2, CATTAIL)
+            p.box(cx, cx + 1, cy, cy + 1, cz - 1, cz - 1, CATTAIL_DK)
+            p.vox[(cx, cy, cz + 3)] = (REED_LT, False)
+    # Lighter blade tips so the clump reads as spiky from above.
+
+    def tips(pt, v):
+        col, glow = v
+        if col in (REED_DK, REED) and _is_top(p, pt) and pt[2] > 8:
+            return (REED_LT, False)
+        return None
+
+    p.paint(tips)
+    return m
+
+
+def build_fence():
+    """Broken wooden graveyard fence (~2.3 x 0.6 x 1.1 m): three posts, one leaning, a sagging and a broken rail;
+    replaces the fallen log."""
+    m = VoxelModel("SwampFence", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    # Posts with pointed tops.
+    for px_, lean in ((-11, 0), (0, 0), (10, 3)):
+        for z in range(0, 10):
+            off = (z * lean) // 10
+            p.box(px_ + off, px_ + off + 1, 0, 1, z, z, WOOD)
+        tip = px_ + lean
+        p.box(tip, tip + 1, 0, 1, 10, 10, WOOD_LT)
+    # Upper rail between the first two posts, lower rail sagging, the right rail broken and lying on the ground.
+    p.box(-10, -1, 0, 0, 7, 7, WOOD)
+    for x in range(-10, 0):
+        sag = 1 if -7 <= x <= -4 else 0
+        p.vox[(x, 1, 3 - sag)] = (WOOD, False)
+    p.capsule((1.5, 0.5, 7.5), (5.0, -0.5, 4.5), 0.6, 0.6, WOOD)
+    p.capsule((4.0, -2.0, 0.5), (10.0, -3.0, 0.5), 0.6, 0.6, WOOD)
+    p.capsule((1.5, 1.0, 3.5), (9.5, 1.0, 3.5), 0.6, 0.6, WOOD)
+    # Weeds at the foot of the posts.
+    peat_mound(p, -11.0, 0.5, 2.5, 2.2, 1.2, seed=51, moss=0.8)
+    peat_mound(p, 10.0, 0.5, 2.5, 2.2, 1.2, seed=52, moss=0.8)
+    wood_shade(p, seed=53, moss=0.35)
+    return m
+
+
+# --- lights -------------------------------------------------------------------------------------------------------
+def build_candles():
+    """Candles on a sunken grave slab (~0.9 x 0.7 m): a warm low light; replaces the stone lantern."""
+    m = VoxelModel("SwampCandles", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    p.box(-5, 4, -4, 3, 0, 1, STONE)
+    p.box(-4, 3, 3, 4, 2, 6, STONE)              # small headstone at the back
+    stone_shade(p, seed=61, moss=0.35, cracks=0.05)
+    candles = ((-3, -2, 4), (-1, 0, 6), (1, -2, 3), (2, 1, 5), (-3, 1, 2), (0, -3, 2))
+    for cx, cy, h in candles:
+        p.box(cx, cx, cy, cy, 2, 1 + h, WAX)
+        p.vox[(cx, cy, 1 + h)] = (WAX_LT, False)
+        # Melted wax pool around the base.
+        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            q = (cx + dx, cy + dy, 2)
+            if q not in p.vox:
+                p.vox[q] = (WAX, False)
+        p.vox[(cx, cy, 2 + h)] = (FLAME, True)
+        p.vox[(cx, cy, 3 + h)] = (FLAME_LT, True)
+    return m
+
+
+def build_lantern():
+    """Iron lantern hanging from a crooked wooden pole (~1.0 x 2.4 m); replaces the brazier."""
+    m = VoxelModel("SwampLantern", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    p.capsule((0, 0, 0), (-1, 0, 12), 1.4, 1.1, WOOD)
+    p.capsule((-1, 0, 12), (0, 1, 23), 1.1, 0.9, WOOD)
+    p.capsule((0, 1, 21), (6, 0, 23), 0.7, 0.6, WOOD)     # arm
+    for dx, dy in ((3, 1), (-3, 2), (1, -3)):
+        p.capsule((0, 0, 1.5), (dx, dy, 0.3), 1.2, 0.7, WOOD)
+    peat_mound(p, 0.0, 0.0, 3.5, 3.5, 1.2, seed=71, moss=0.7)
+    wood_shade(p, seed=73, moss=0.3)
+    # Chain and lantern.
+    p.box(6, 6, 0, 0, 19, 21, IRON)
+    p.box(4, 8, -2, 2, 18, 18, IRON_DK)                  # cap
+    p.box(5, 7, -1, 1, 19, 19, IRON)
+    p.box(4, 8, -2, 2, 12, 17, GLASS, glow=True)
+    p.box(5, 7, -1, 1, 13, 16, GLASS_HI, glow=True)
+    for cx in (4, 8):
+        for cy in (-2, 2):
+            p.box(cx, cx, cy, cy, 12, 17, IRON)
+    p.box(4, 8, -2, 2, 11, 11, IRON_DK)                  # base
+    hang_strands(p, seed=77, chance=0.25, min_len=2, max_len=4, min_z=18)
+    return m
+
+
+# --- small props (instanced, many) ---------------------------------------------------------------------------------
+def build_bones():
+    """Skull and scattered bones (~0.6 x 0.45 m); replaces the mossy ruin."""
+    m = VoxelModel("SwampBones", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    # Skull looking at the camera.
+    p.ellipsoid((0.0, 0.0, 1.8), (1.8, 2.0, 1.7), BONE)
+    p.box(-1, 0, -2, -2, 0, 1, BONE)                     # jaw
+    p.box(-1, -1, -2, -2, 2, 2, PEAT_DK)                # eye sockets
+    p.box(0, 0, -2, -2, 2, 2, PEAT_DK)
+    p.vox[(-1, -2, 2)] = (PEAT_DK, False)
+    p.vox[(0, -2, 2)] = (PEAT_DK, False)
+    # Long bones with knobby ends.
+    for a, b in (((2.5, -1.0, 0.5), (5.5, 1.5, 0.5)), ((-2.5, 1.5, 0.5), (-5.0, -1.0, 0.5)),
+                 ((1.0, 2.5, 0.5), (3.5, 3.5, 0.5))):
+        p.capsule(a, b, 0.55, 0.55, BONE)
+        p.ellipsoid(a, (0.9, 0.9, 0.7), BONE_HI)
+        p.ellipsoid(b, (0.9, 0.9, 0.7), BONE_HI)
+
+    def fn(pt, v):
+        col, glow = v
+        if col != BONE:
+            return None
+        if _is_top(p, pt):
+            return (BONE_HI, False)
+        if pt[2] == 0:
+            return (BONE_DK, False)
+        return None
+
+    p.paint(fn)
+    return m
+
+
+def build_mushrooms():
+    """Cluster of lilac swamp mushrooms with faintly glowing spots (~0.6 x 0.45 m); replaces the forest mushroom."""
+    m = VoxelModel("SwampMushrooms", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    p.ellipsoid((0.0, 0.0, 0.0), (3.0, 2.5, 0.9), MOSS)
+    mushroom(p, -1, 0, 0, 1.9, 3, seed=81)
+    mushroom(p, 2, -1, 0, 1.3, 2, seed=82)
+    mushroom(p, 1, 2, 0, 1.0, 1, seed=83)
+    mushroom(p, -3, -2, 0, 0.9, 1, seed=84)
+    return m
+
+
+def build_cross():
+    """Small leaning wooden grave cross on a low mound (~0.5 x 0.5 x 0.6 m); replaces the wild flower."""
+    m = VoxelModel("SwampCross", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    peat_mound(p, 0.0, -1.0, 2.6, 3.2, 1.0, seed=91, moss=0.3)
+    for z in range(0, 6):
+        off = z // 3
+        p.vox[(0, 1 + off, z)] = (WOOD, False)
+    p.box(-2, 2, 2, 2, 4, 4, WOOD)
+    p.vox[(0, 2, 5)] = (WOOD_LT, False)
+    wood_shade(p, seed=93, moss=0.0)
+    return m
+
+
+def build_models(only=None):
+    builders = {
+        "SwampDeadTree": build_dead_tree,
+        "SwampSnag": build_snag,
+        "SwampStump": build_stump,
+        "SwampCrypt": build_crypt,
+        "SwampGrave": build_grave,
+        "SwampReeds": build_reeds,
+        "SwampFence": build_fence,
+        "SwampCandles": build_candles,
+        "SwampLantern": build_lantern,
+        "SwampBones": build_bones,
+        "SwampMushrooms": build_mushrooms,
+        "SwampCross": build_cross,
+    }
+    return {name: fn() for name, fn in builders.items() if only is None or name in only}

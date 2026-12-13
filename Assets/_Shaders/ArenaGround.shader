@@ -6,6 +6,8 @@
 // so the per-pixel pass and every relief-trace step read it with a texel fetch instead of recomputing noise.
 // The lowest graphics levels go further: the whole surface (BakeSurface pass, GroundSurfaceBake.cs) is baked into a
 // world-space ring texture around the camera, and the floor pass only samples and lights it (_GROUND_BAKED).
+// Sprint 22.5a4: the _GROUND_PEAT material keyword turns the same machinery into the peat bog of map 2 - square
+// 0.5 m blocks on four terraces (the relief trace draws their walls), moss carpets, wet hollows and grave slabs.
 Shader "ProjectB/ArenaGround"
 {
     Properties
@@ -38,6 +40,16 @@ Shader "ProjectB/ArenaGround"
         _MossCushionChance ("Full moss cushion stone share", Range(0, 0.35)) = 0.16
         _MossCapBevel ("Moss cap step bevel normal", Range(0, 1.5)) = 0.65
         _MossCapShadow ("Moss cap shadow on stone", Range(0, 1)) = 0.38
+        [Header(Peat bog (map 2))]
+        [Toggle(_GROUND_PEAT)] _GroundPeat ("Peat blocks instead of cobblestone", Float) = 0
+        _PeatStep ("Terrace step (m)", Range(0, 0.08)) = 0.045
+        _PeatLevelScale ("Terrace noise scale (m)", Float) = 9
+        _PeatHollows ("Hollow share", Range(0, 1)) = 0.5
+        _PeatToneScale ("Peat tone noise scale (m)", Float) = 2.2
+        _PeatMoss ("Moss carpet share outside lawns", Range(0, 1)) = 0.45
+        _PeatHummocks ("Moss hummock share", Range(0, 1)) = 0.3
+        _PeatPathSlabs ("Stepping stone share on paths", Range(0, 1)) = 0.5
+        _PeatSlabChance ("Loose grave slab share", Range(0, 0.2)) = 0.02
     }
 
     SubShader
@@ -76,6 +88,15 @@ Shader "ProjectB/ArenaGround"
             half _MossCushionChance;
             half _MossCapBevel;
             half _MossCapShadow;
+            float _GroundPeat;
+            float _PeatStep;
+            float _PeatLevelScale;
+            half _PeatHollows;
+            float _PeatToneScale;
+            half _PeatMoss;
+            half _PeatHummocks;
+            half _PeatPathSlabs;
+            half _PeatSlabChance;
         CBUFFER_END
 
         half4 _GroundBase;
@@ -139,7 +160,11 @@ Shader "ProjectB/ArenaGround"
 
         float RowOffset(float row)
         {
+            #if defined(_GROUND_PEAT)
+            return 0.0; // peat blocks sit on a square grid
+            #else
             return frac(row * 0.5);
+            #endif
         }
 
         float2 CellOrigin(float2 cell)
@@ -277,6 +302,15 @@ Shader "ProjectB/ArenaGround"
         void EvaluateCellStone(CellData data, float relief, float maxSlope,
             out float2 slope, out float topHeight, out float stoneSize, out float stoneRadius, out float cellBottom)
         {
+            #if defined(_GROUND_PEAT)
+            // A peat block fills its cell: no groove, no rounding. Its top sits on one of four terraces (variation holds
+            // level / 3, the highest at the floor plane), so neighbours of different levels show voxel walls.
+            slope = data.tilt * maxSlope;
+            topHeight = relief * (data.variation * 3.0 - 3.0) * _PeatStep;
+            stoneSize = 0.5;
+            stoneRadius = 0.0;
+            cellBottom = _GrooveDepth * max(0.35, relief);
+            #else
             half path = data.path;
             slope = data.tilt * (maxSlope * lerp(1.0, 0.35, path));
             float variation = data.variation;
@@ -296,6 +330,7 @@ Shader "ProjectB/ArenaGround"
                 stoneSize = min(0.492, stoneSize + 0.018 * relief);
                 stoneRadius = min(stoneSize * 0.65, stoneRadius * 1.45);
             }
+            #endif
         }
 
         // Coherent 1/8-tile moss cap creeping inward from groove anchor lobes toward center.
@@ -440,7 +475,13 @@ Shader "ProjectB/ArenaGround"
                     surface.mossAmount = mossAmount;
                     surface.isCushion = isCushion ? 1.0h : 0.0h;
                     surface.tileUV = firstGrid + travel * hit - cellOrigin;
+                    #if defined(_GROUND_PEAT)
+                    // Only a real step is a block face: a ray grazing the border of two blocks of one height enters
+                    // the next one a hair below its top, which would draw a dotted line along every border.
+                    surface.groove = wall * (_GrooveDepth * 0.5) > 0.006 ? GrooveFromWall(wall, cellBottom) : 0.0h;
+                    #else
                     surface.groove = GrooveFromWall(wall, cellBottom);
+                    #endif
                     topSlope = slope;
                     halfSize = stoneSize;
                     radius = stoneRadius;
@@ -579,12 +620,17 @@ Shader "ProjectB/ArenaGround"
             bevel *= saturate(1.0h - (half)(wMax / max(1e-3, _BevelWidth))) * lerp(1.0h, 0.4h, surface.path);
 
             float2 sub = clamp(floor(f * 8.0), 0.0, 7.0);
+            #if defined(_GROUND_PEAT)
+            half capMoss = 0.0h; // peat moss covers whole blocks (PeatAlbedo): no 8x8 caps, no mask fetches
+            #else
+            half capMoss = surface.mossAmount;
+            #endif
             bool hitCushion = surface.isCushion > 0.5h;
             bool inCap = false;
             // The cap bit and its four neighbours come out of the mask right after the fetch, so the two texels die at
             // once instead of staying alive (8 values) through the bevel code below.
             bool bitR = false, bitL = false, bitU = false, bitD = false;
-            if (surface.mossAmount > 0.04h)
+            if (capMoss > 0.04h)
             {
                 int2 mossTexel = CellTexel(surface.cell);
                 float4 mossLo = LOAD_TEXTURE2D(_GroundMossLo, mossTexel);
@@ -611,7 +657,7 @@ Shader "ProjectB/ArenaGround"
             }
 
             half2 mossGrad = 0.0h;
-            if (surface.mossAmount > 0.04h && !hitCushion && surface.capLod > 0.02h)
+            if (capMoss > 0.04h && !hitCushion && surface.capLod > 0.02h)
             {
                 float2 suv = frac(f * 8.0);
                 if (inCap)
@@ -680,8 +726,57 @@ Shader "ProjectB/ArenaGround"
             SampleGroundAt(positionWS, pixelWidth, distanceFade, GetWorldSpaceViewDir(positionWS), surface);
         }
 
+        // Prop-base darkening from the occlusion map (1 = open ground).
+        half GroundOcclusion(float2 xz)
+        {
+            if (_GroundOcclusionRect.z <= 0.0) return 1.0h;
+            float2 uv = (xz - _GroundOcclusionRect.xy) * _GroundOcclusionRect.zw;
+            half inBounds = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
+            // The map has no mips: LOD 0 reads the same texels without implicit derivatives (cheaper on weak GPUs).
+            half occ = lerp(1.0h, SAMPLE_TEXTURE2D_LOD(_GroundOcclusion, sampler_GroundOcclusion, saturate(uv), 0).r, inBounds);
+            return lerp(1.0h, occ, _OcclusionStrength);
+        }
+
+        #if defined(_GROUND_PEAT)
+        // Peat bog (map 2): each block is one flat colour picked in the bake - peat in four tones from a smooth field
+        // (coherent patches, not per-block noise), wet peat in the hollows, olive moss carpets where the grass grows,
+        // pale lichen flecks on moss, and grave slabs. The preset's ground colours: dark / base / light = peat,
+        // patch = wet peat, moss = moss, path = slab stone. Block walls darken by _GrooveShade.
+        half3 PeatAlbedo(GroundSurface surface)
+        {
+            half3 baseCol = _GroundBase.rgb;
+            half3 lightCol = _GroundLight.rgb;
+            half3 darkCol = _GroundDark.rgb;
+            half3 patchCol = _GroundPatch.rgb;
+            half3 pathCol = _GroundPath.rgb;
+            half3 mossCol = _GroundMoss.rgb;
+
+            float2 cell = surface.cell;
+            half4 cells2 = LOAD_TEXTURE2D(_GroundCells2, CellTexel(cell)); // r wet, g large-scale value, b tone, a lichen
+            half tone = cells2.b;
+            half3 col = tone < 0.17h ? darkCol
+                : (tone < 0.5h ? lerp(darkCol, baseCol, 0.5h) : (tone < 0.83h ? baseCol : lightCol));
+            col = lerp(col, patchCol * lerp(0.92h, 1.08h, tone), cells2.r);
+            half3 mossTone = mossCol * lerp(0.8h, 1.2h, tone);
+            col = lerp(col, mossTone, surface.mossAmount);
+            col = lerp(col, lerp(mossCol, pathCol, 0.55h) * 1.25h, cells2.a * surface.mossAmount);
+            col = lerp(col, pathCol * (0.85h + tone * 0.45h), surface.path); // slab blocks: bands 0-2 = x0.85 / x1 / x1.15
+            col *= 1.0h + (cells2.g - 0.5h) * 2.0h * _LargeAmount;
+
+            half nearProp = saturate((1.0h - surface.occCell) * 3.0h);
+            half nearMoss = step(Hash12(cell + 5.3), nearProp * _MossNearProps) * (1.0h - surface.path);
+            col = lerp(col, mossTone, nearMoss);
+            col *= (1.0h + surface.pebble * 0.2h) * (1.0h - surface.crack * 0.44h);
+            col *= 1.0h - surface.groove * surface.relief * (1.0h - _GrooveShade);
+            return col * GroundOcclusion(surface.positionWS.xz);
+        }
+        #endif
+
         half3 GroundAlbedo(GroundSurface surface)
         {
+            #if defined(_GROUND_PEAT)
+            return PeatAlbedo(surface);
+            #else
             // Fallback palette until a lighting preset has set the globals (alpha 0 = unset).
             half3 baseCol = _GroundBase.a > 0.5h ? _GroundBase.rgb : half3(0.13h, 0.27h, 0.07h);
             half3 lightCol = _GroundLight.a > 0.5h ? _GroundLight.rgb : half3(0.19h, 0.35h, 0.09h);
@@ -744,16 +839,8 @@ Shader "ProjectB/ArenaGround"
             half seamMask = 1.0h - saturate(min(seam.x, seam.y) - 0.5h);
             half seamFade = saturate(1.0h - max(w.x, w.y) * 6.0h);
             col *= 1.0h - _EdgeDarken * seamMask * seamFade * (1.0h - surface.isCushion * 0.65h);
-
-            if (_GroundOcclusionRect.z > 0.0)
-            {
-                float2 uv = (xz - _GroundOcclusionRect.xy) * _GroundOcclusionRect.zw;
-                half inBounds = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-                // The map has no mips: LOD 0 reads the same texels without implicit derivatives (cheaper on weak GPUs).
-                half occ = lerp(1.0h, SAMPLE_TEXTURE2D_LOD(_GroundOcclusion, sampler_GroundOcclusion, saturate(uv), 0).r, inBounds);
-                col *= lerp(1.0h, occ, _OcclusionStrength);
-            }
-            return col;
+            return col * GroundOcclusion(xz);
+            #endif
         }
         ENDHLSL
 
@@ -771,6 +858,8 @@ Shader "ProjectB/ArenaGround"
             // _GROUND_FLAT: DEV-menu measurement variant (GraphicsDebugToggles) — same lighting, no procedural surface.
             // _GROUND_BAKED: the surface comes from the GroundSurfaceBake ring texture (lowest graphics levels).
             #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_GROOVES _GROUND_FLAT _GROUND_BAKED
+            // Peat bog floor of map 2 (material keyword: only its material carries these variants).
+            #pragma shader_feature_local_fragment _ _GROUND_PEAT
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -885,6 +974,7 @@ Shader "ProjectB/ArenaGround"
             #pragma vertex DepthNormalsVertex
             #pragma fragment DepthNormalsFragment
             #pragma multi_compile_local_fragment _ _GROUND_RELIEF
+            #pragma shader_feature_local_fragment _ _GROUND_PEAT
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
 
             struct DepthNormalsVaryings
@@ -929,6 +1019,7 @@ Shader "ProjectB/ArenaGround"
             #pragma target 3.5
             #pragma vertex BakeVertex
             #pragma fragment BakeCellsFragment
+            #pragma shader_feature_local_fragment _ _GROUND_PEAT
 
             float4 BakeVertex(uint vertexID : SV_VertexID) : SV_POSITION
             {
@@ -942,10 +1033,84 @@ Shader "ProjectB/ArenaGround"
                 float4 cells2 : SV_Target2;
             };
 
+            #if defined(_GROUND_PEAT)
+            // One peat block: its terrace level, moss, wet hollow, tone and grave slabs (see PeatAlbedo).
+            CellTargets BakePeatCell(float2 cell, float tile)
+            {
+                float2 center = (cell + 0.5) * tile;
+                half2 mask = SampleCellMask(center);
+                half occ = mask.r;
+                half grassCoverage = mask.g;
+
+                // Bare ground on three terraces: the top one at -_PeatStep, hollows one and two steps lower. Level 3 (the
+                // floor plane) is kept for moss hummocks, prop mounds and slabs, so characters stand at most a few
+                // centimetres above the ground and puddles drawn just above the plane are never covered.
+                float scale = max(0.5, _PeatLevelScale);
+                float terrain = ValueNoise(center / scale + 3.1) * 0.7 + ValueNoise(center / (scale * 0.39) + 7.7) * 0.3;
+                float hollowEdge = lerp(0.2, 0.55, _PeatHollows);
+                float level = terrain < hollowEdge ? 0.0 : (terrain < hollowEdge + 0.24 ? 1.0 : 2.0);
+
+                // Moss carpets on any terrace: a coarse field of their own plus the lawns where the grass grows, with
+                // ragged block edges. Hummocks rise a step in clumps inside the carpets.
+                float mossField = ValueNoise(center / 11.0 + 13.3) * 0.75 + ValueNoise(center / 2.6 + 5.2) * 0.25;
+                half lawn = saturate((grassCoverage - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
+                bool inMoss = mossField > lerp(0.75, 0.35, _PeatMoss) || lawn > Hash12(cell + 109.7) * 0.8 + 0.1;
+                half moss = inMoss ? 1.0h : 0.0h;
+                if (inMoss && ValueNoise(center / 1.3 + 2.9) > 1.0 - _PeatHummocks * 0.5) level += 1.0;
+                if (occ < 0.8h) level = 3.0; // props stand on low mounds instead of floating over hollows
+
+                float tone = ValueNoise(center / max(0.2, _PeatToneScale) + 21.4) + (Hash12(cell + 5.1) - 0.5) * 0.18;
+                float band = tone < 0.36 ? 0.0 : (tone < 0.5 ? 1.0 : (tone < 0.64 ? 2.0 : 3.0));
+                half wet = !inMoss && level < 0.5 && tone < 0.42 ? 1.0h : 0.0h;
+
+                // Grave slabs: one 1-1.5 m stone per 2 m unit, at a random place inside it - stepping stones on part of
+                // the path units, a few loose ones elsewhere. A slab is one height; its blocks differ a little in tone.
+                // The rest of a path unit is bare ground a step or two lower, so the stones stand out of a trodden trail.
+                float2 unit = floor(cell / 4.0);
+                float2 local = cell - unit * 4.0;
+                float2 unitCenter = (unit * 4.0 + 2.0) * tile;
+                bool pathUnit = TilePath(unitCenter) > 0.5h;
+                float slabRoll = Hash12(unit + 61.7);
+                bool slabUnit = pathUnit ? slabRoll < _PeatPathSlabs : slabRoll < _PeatSlabChance;
+                float2 slabSize = 2.0 + floor(float2(Hash12(unit + 7.9), Hash12(unit + 8.3)) * 1.99);
+                float2 slabOffset = floor(float2(Hash12(unit + 4.4), Hash12(unit + 9.6)) * (4.999 - slabSize));
+                float2 slabLocal = local - slabOffset;
+                half slab = 0.0h;
+                float2 tilt = CellTilt(cell);
+                if (slabUnit && occ >= 0.8h && all(slabLocal >= 0.0) && all(slabLocal < slabSize))
+                {
+                    slab = 1.0h;
+                    moss = 0.0h;
+                    wet = 0.0h;
+                    level = 3.0;
+                    tilt = 0.0;
+                    float shade = Hash12(cell + 3.3);
+                    band = shade < 0.3 ? 0.0 : (shade < 0.85 ? 1.0 : 2.0);
+                }
+                else if (pathUnit && occ >= 0.8h)
+                {
+                    moss = 0.0h;
+                    level = min(level, 1.0);
+                }
+
+                CellTargets o;
+                o.cells0 = float4(slab, moss, occ, grassCoverage);
+                o.cells1 = float4(tilt * 0.5 + 0.5, level / 3.0, 0.0);
+                float large = ValueNoise(center / max(1.0, _LargeScale) + 73.1) * 0.7
+                            + ValueNoise(center / max(1.0, _LargeScale * 0.37) + 11.9) * 0.3;
+                half lichen = moss > 0.5h && Hash12(cell + 33.3) < 0.015 ? 1.0h : 0.0h;
+                o.cells2 = float4(wet, large, band / 3.0, lichen);
+                return o;
+            }
+            #endif
+
             CellTargets BakeCellsFragment(float4 positionCS : SV_POSITION)
             {
                 float tile = max(0.05, _TileSize);
                 float2 cell = _GroundCellRect.xy + floor(positionCS.xy);
+                #if defined(_GROUND_PEAT)
+                return BakePeatCell(cell, tile);
+                #else
                 float2 cellOrigin = CellOrigin(cell);
                 float2 cellCenter = (cellOrigin + 0.5) * tile;
                 half path = TilePath(cellCenter);
@@ -965,6 +1130,7 @@ Shader "ProjectB/ArenaGround"
                 o.cells1 = float4(CellTilt(cell) * 0.5 + 0.5, Hash12(cell + 76.1), isCushion ? 1.0 : 0.0);
                 o.cells2 = float4(smoothstep(1.0 - _PatchAmount, 1.0 - _PatchAmount + 0.08, patchNoise), large, 0.0, 0.0);
                 return o;
+                #endif
             }
             ENDHLSL
         }
@@ -979,6 +1145,7 @@ Shader "ProjectB/ArenaGround"
             #pragma target 3.5
             #pragma vertex BakeVertex
             #pragma fragment BakeMossFragment
+            #pragma shader_feature_local_fragment _ _GROUND_PEAT
 
             float4 BakeVertex(uint vertexID : SV_VertexID) : SV_POSITION
             {
@@ -1016,6 +1183,7 @@ Shader "ProjectB/ArenaGround"
                 MossTargets o;
                 o.lo = 0.0;
                 o.hi = 0.0;
+                #if !defined(_GROUND_PEAT) // peat moss covers whole blocks: no caps
                 if (mossAmount > 0.04h)
                 {
                     o.lo = float4(MossRow(cell, 0.0, mossAmount), MossRow(cell, 1.0, mossAmount),
@@ -1023,6 +1191,7 @@ Shader "ProjectB/ArenaGround"
                     o.hi = float4(MossRow(cell, 4.0, mossAmount), MossRow(cell, 5.0, mossAmount),
                                   MossRow(cell, 6.0, mossAmount), MossRow(cell, 7.0, mossAmount));
                 }
+                #endif
                 return o;
             }
             ENDHLSL
@@ -1042,6 +1211,7 @@ Shader "ProjectB/ArenaGround"
             #pragma vertex BakeRectVertex
             #pragma fragment BakeSurfaceFragment
             #pragma multi_compile_local_fragment _ _GROUND_GROOVES
+            #pragma shader_feature_local_fragment _ _GROUND_PEAT
 
             float4 _GroundBakeRect;   // texels of the target mip: xy min corner, zw max corner
             float4 _GroundBakeTarget; // xy target mip size in texels, zw its inverse

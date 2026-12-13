@@ -14,14 +14,15 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.ArenaConfig
   ArenaSize: 500
   Seed: 0
+  FloorMaterial: {fileID: 2100000, guid: e2673a8bcb4481547bf97214ecabcdd5, type: 2}
   ObstaclePrefabs:
-  - {fileID: 866483678164217022, guid: b1488fb63c32ab848b1599ecb685a1f2, type: 3}
-  - {fileID: 549104703993092672, guid: a4fb8fea6cbe8eb46a04c2ecfa53f039, type: 3}
-  - {fileID: 7942041867721286460, guid: 67814634391abe6429ee3a650122aabe, type: 3}
-  - {fileID: 6282653562000698078, guid: c218c6cfcc1e16a41b3062091db1c3fd, type: 3}
-  - {fileID: 6121849812016224462, guid: 141d28fd49b32a241943cbb687f3485a, type: 3}
-  - {fileID: 1395455251146192658, guid: 7c396e56a5a450e44aebae2e4b382f35, type: 3}
-  - {fileID: 154233769247628660, guid: 7e2a07b52bc22b849aa1473f307c8c72, type: 3}
+  - {fileID: 6689357994203152866, guid: a9f0562ebab9d3d42b26c2e728f58f5d, type: 3}
+  - {fileID: 9042319160900188837, guid: a403124b06d0f044fb68b14fc30032cf, type: 3}
+  - {fileID: 8098794771715178201, guid: 17c93a605aeffd54e99d38302f19b4c1, type: 3}
+  - {fileID: 7929899112538625937, guid: 8e4ba079cdb861648985fb568dc341bc, type: 3}
+  - {fileID: 7912868198376114674, guid: 69611cbe10914a645a184ec2a4cd9bd0, type: 3}
+  - {fileID: 918471811398392027, guid: 99ddf1325d983ef468710de33cdfc0a1, type: 3}
+  - {fileID: 8452913302013307415, guid: 7114cb111caf746488679f08774d2ddd, type: 3}
   MinObstacles: 180
   MaxObstacles: 190
   SafeZoneRadius: 5
@@ -36,8 +37,8 @@ MonoBehaviour:
   GroundOcclusionOuter: 1.35
   ObstacleClearancePadding: 1
   LightPrefabs:
-  - {fileID: 86231149562851434, guid: 8afc3f0d07eab6646aeae27129d241f5, type: 3}
-  - {fileID: 301356242581837428, guid: a0beabd009880a340b5bdb4aca8bb95b, type: 3}
+  - {fileID: 533763664298645290, guid: 8fd99f8a6b98b6a43b4daceeafb991e0, type: 3}
+  - {fileID: 1740749077711748183, guid: 12470f10b2d4cb54399af4136efd0bf3, type: 3}
   LightPrefabWeights:
   - 0.6
   - 0.4
@@ -46,19 +47,19 @@ MonoBehaviour:
   LightMaxDistanceFromCenter: 150
   LightMinSpacing: 26
   DecorationPrefabs:
-  - {fileID: 919132149155446097, guid: 29ddab907df321b4497a4a376a0c6bd4, type: 3}
-  - {fileID: 919132149155446097, guid: 9ce5ee94ae7b66142bd5488b7cecc23e, type: 3}
-  - {fileID: 919132149155446097, guid: b1f036f0348c2d2499108c326541aff4, type: 3}
-  - {fileID: 919132149155446097, guid: a9d3d3037b7a1af438b19bf04d1c3250, type: 3}
-  - {fileID: 919132149155446097, guid: 894fa788f6de6dc4da7d4e28d5f53f3f, type: 3}
+  - {fileID: 919132149155446097, guid: 67ddfb1e5389dc24d9ba552c51ef0503, type: 3}
+  - {fileID: 919132149155446097, guid: 8b7f3646760ab4c4f9480f71ce6bcc94, type: 3}
+  - {fileID: 919132149155446097, guid: f5bf2a6c6a991254c9d4b6a2dcec594b, type: 3}
+  - {fileID: 919132149155446097, guid: db4a238825fae1d4a83563f6945e2386, type: 3}
+  - {fileID: 919132149155446097, guid: 7b09cf4fe7d02d444b0e0c0764b1ad2c, type: 3}
   MinDecorations: 20500
   MaxDecorations: 20500
   GrassVariantWeights:
-  - 6.8
+  - 6
+  - 1.6
+  - 4
   - 1.4
-  - 6.2
-  - 1.1
-  - 0.5
+  - 0.8
   GrassPatchScale: 21.5
   GrassPatchThreshold: 0.545
   GrassPatchEdge: 0.065
@@ -68,25 +69,25 @@ MonoBehaviour:
   GrassPatchCenterScale: 1.28
   LawnEdgeStart: 0.15
   LawnEdgeEnd: 0.68
-  MossCushionChance: 0.16
-  SeamGrassPrefab: {fileID: 919132149155446097, guid: 83acad6f745a8c64cab3ac4d9678e75a, type: 3}
-  MinSeamGrass: 2400
-  MaxSeamGrass: 2400
+  MossCushionChance: 0
+  SeamGrassPrefab: {fileID: 919132149155446097, guid: dcce5f56805c7b34b95d47af24a54bab, type: 3}
+  MinSeamGrass: 0
+  MaxSeamGrass: 0
   SeamGrassMinScale: 0.85
   SeamGrassMaxScale: 1.15
-  EdgeGrassPrefab: {fileID: 919132149155446097, guid: dba71362dc327c94791fbe33c52ca27c, type: 3}
+  EdgeGrassPrefab: {fileID: 919132149155446097, guid: ae4a669591b52db4795430af52c04289, type: 3}
   MinEdgeGrass: 1600
   MaxEdgeGrass: 1600
   EdgeGrassMinScale: 0.78
   EdgeGrassMaxScale: 1.08
   PropDecorationPrefabs:
-  - {fileID: 7948656569620401389, guid: 40e2ff5c91028114cbf439a9cfda356d, type: 3}
-  - {fileID: 3595000718546885656, guid: 40a5a8c6d98b3b3418be1619f6e49f5a, type: 3}
-  - {fileID: 5169182000439435091, guid: 888a6e8fa46440a4abe823b46be07322, type: 3}
+  - {fileID: 616198040326424626, guid: d4b6df6adbc430048868c03662d341a8, type: 3}
+  - {fileID: 7387674955454940925, guid: 1e50a53121c78cf47bcdee7ff52563e0, type: 3}
+  - {fileID: 811785907669240307, guid: 5660e698055b1da48b39d5edd32b3e86, type: 3}
   PropDecorationWeights:
-  - 0.35
-  - 0.5
-  - 0.15
+  - 0.45
+  - 0.3
+  - 0.25
   MinPropDecorations: 1400
   MaxPropDecorations: 1800
   PropLawnBias: 0.82

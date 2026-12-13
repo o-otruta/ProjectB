@@ -73,6 +73,9 @@ namespace ProjectB.Arena
         public ArenaDecorationRenderer DecorationRenderer => _decorationRenderer;
         public ArenaBorderRenderer BorderRenderer => _borderRenderer;
 
+        /// <summary>The floor material of this arena: the map's own (22.5a4) or the scene's default.</summary>
+        private Material FloorSource => _config != null && _config.FloorMaterial != null ? _config.FloorMaterial : _floorMaterial;
+
         [Inject]
         public void Construct(
             IObjectResolver resolver = null,
@@ -226,7 +229,7 @@ namespace ProjectB.Arena
                 _config.ResolveGrassPattern(), _decorationRenderer != null ? _decorationRenderer.GrassPatchOffset : null);
             GroundOcclusionMap.Bind(_groundOcclusion, _config.ArenaSize);
             // Per-tile floor data reads the occlusion / grass mask, so it bakes right after it.
-            _groundCells = GroundCellMap.Bake(_floorMaterial, FloorSize());
+            _groundCells = GroundCellMap.Bake(FloorSource, FloorSize());
         }
 
         private void ReleaseGroundOcclusion()
@@ -324,16 +327,17 @@ namespace ProjectB.Arena
             var renderer = floor.GetComponent<MeshRenderer>();
             if (renderer != null)
             {
-                if (_floorMaterial != null)
+                Material floorSource = FloorSource;
+                if (floorSource != null)
                 {
                     // Weak GPUs draw the floor through a cheaper relief path: the quality service owns a copy that
                     // switches keywords with the graphics level.
                     renderer.sharedMaterial = _graphicsQuality != null
-                        ? _graphicsQuality.GetFloorMaterial(_floorMaterial)
-                        : _floorMaterial;
+                        ? _graphicsQuality.GetFloorMaterial(floorSource)
+                        : floorSource;
                     // The lowest levels draw the floor from a bake around the camera (edit-mode arenas never bake).
                     if (_graphicsQuality != null && Application.isPlaying)
-                        floor.AddComponent<GroundSurfaceBakeDriver>().Init(_floorMaterial, renderer, _graphicsQuality);
+                        floor.AddComponent<GroundSurfaceBakeDriver>().Init(floorSource, renderer, _graphicsQuality);
                 }
                 else
                 {
@@ -663,14 +667,15 @@ namespace ProjectB.Arena
                 }
             }
 
-            float tileSize = (_floorMaterial != null && _floorMaterial.HasProperty("_TileSize"))
-                ? _floorMaterial.GetFloat("_TileSize")
+            Material floor = FloorSource;
+            float tileSize = (floor != null && floor.HasProperty("_TileSize"))
+                ? floor.GetFloat("_TileSize")
                 : 1f;
-            float lawnEdgeEnd = (_floorMaterial != null && _floorMaterial.HasProperty("_LawnEdgeEnd"))
-                ? _floorMaterial.GetFloat("_LawnEdgeEnd")
+            float lawnEdgeEnd = (floor != null && floor.HasProperty("_LawnEdgeEnd"))
+                ? floor.GetFloat("_LawnEdgeEnd")
                 : _config.LawnEdgeEnd;
-            float mossCushionChance = (_floorMaterial != null && _floorMaterial.HasProperty("_MossCushionChance"))
-                ? _floorMaterial.GetFloat("_MossCushionChance")
+            float mossCushionChance = (floor != null && floor.HasProperty("_MossCushionChance"))
+                ? floor.GetFloat("_MossCushionChance")
                 : _config.MossCushionChance;
 
             _decorationRenderer.BuildWithProps(

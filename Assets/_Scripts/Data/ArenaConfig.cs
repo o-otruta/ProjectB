@@ -12,6 +12,9 @@ namespace ProjectB.Data
         [Tooltip("Seed for procedural generation. 0 means random seed.")]
         public int Seed = 0;
 
+        [Tooltip("ProjectB/ArenaGround material of this map's floor (tile size, relief, lawns). Empty = the scene's floor.")]
+        public Material FloorMaterial;
+
         [Header("Obstacles")]
         [Tooltip("List of prefabs to spawn as obstacles")]
         public GameObject[] ObstaclePrefabs;
