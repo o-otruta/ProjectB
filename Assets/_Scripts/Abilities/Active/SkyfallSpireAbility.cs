@@ -18,7 +18,7 @@ namespace ProjectB.Abilities
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentStrikeCount, EffectiveStrikeRadius);
 
-        public const int MAX_CONCURRENT_STRIKES = 6;
+        private const int INITIAL_STRIKE_CAPACITY = 6;
         private const int MAX_CANDIDATES = 64;
 
         private struct StrikeState
@@ -33,9 +33,9 @@ namespace ProjectB.Abilities
 
         private readonly Collider[] hitBuffer = new Collider[128];
         private readonly Vector3[] candidatePositions = new Vector3[MAX_CANDIDATES];
-        private readonly StrikeState[] strikes = new StrikeState[MAX_CONCURRENT_STRIKES];
-        private readonly Transform[] spireVisuals = new Transform[MAX_CONCURRENT_STRIKES];
-        private readonly Vector3[] chosenBuffer = new Vector3[MAX_CONCURRENT_STRIKES];
+        private StrikeState[] strikes = new StrikeState[INITIAL_STRIKE_CAPACITY];
+        private Transform[] spireVisuals = new Transform[INITIAL_STRIKE_CAPACITY];
+        private Vector3[] chosenBuffer = new Vector3[INITIAL_STRIKE_CAPACITY];
         private Transform visualRoot;
 
         private float currentDamage;
@@ -73,9 +73,28 @@ namespace ProjectB.Abilities
         {
             visualRoot = new GameObject("SkyfallSpire_Visuals").transform;
             var d = SpireData;
-            for (int i = 0; i < MAX_CONCURRENT_STRIKES; i++)
+            for (int i = 0; i < strikes.Length; i++)
             {
                 spireVisuals[i] = SpawnVisual(d != null ? d.spirePrefab : null, $"Spire_{i}");
+            }
+        }
+
+        private void EnsureStrikeCapacity(int needed)
+        {
+            if (needed <= strikes.Length) return;
+            int oldLen = strikes.Length;
+            int newLen = Mathf.Max(needed, oldLen * 2);
+            System.Array.Resize(ref strikes, newLen);
+            System.Array.Resize(ref spireVisuals, newLen);
+            System.Array.Resize(ref chosenBuffer, newLen);
+            if (visualRoot != null)
+            {
+                var d = SpireData;
+                GameObject prefab = d != null ? d.spirePrefab : null;
+                for (int i = oldLen; i < newLen; i++)
+                {
+                    spireVisuals[i] = SpawnVisual(prefab, $"Spire_{i}");
+                }
             }
         }
 
@@ -100,7 +119,10 @@ namespace ProjectB.Abilities
             {
                 case ModifierType.Damage: currentDamage += value; break;
                 case ModifierType.Cooldown: currentCooldown = Mathf.Max(1.2f, currentCooldown - value); break;
-                case ModifierType.Count: currentStrikeCount = Mathf.Min(MAX_CONCURRENT_STRIKES, currentStrikeCount + Mathf.Max(1, Mathf.RoundToInt(value))); break;
+                case ModifierType.Count:
+                    currentStrikeCount += Mathf.Max(1, Mathf.RoundToInt(value));
+                    EnsureStrikeCapacity(currentStrikeCount);
+                    break;
                 case ModifierType.Radius:
                 case ModifierType.Area: currentStrikeRadius += value; break;
             }
@@ -109,7 +131,11 @@ namespace ProjectB.Abilities
         protected override void OnOverdriveTierReached(int tier)
         {
             if (tier == 1) currentStrikeRadius *= 1.2f;
-            else if (tier == 2) currentStrikeCount = Mathf.Min(MAX_CONCURRENT_STRIKES, currentStrikeCount + 1);
+            else if (tier == 2)
+            {
+                currentStrikeCount += 1;
+                EnsureStrikeCapacity(currentStrikeCount);
+            }
         }
 
         public override void SimulateFrameTick()
@@ -137,6 +163,7 @@ namespace ProjectB.Abilities
             var d = SpireData;
             if (d == null) return 0;
 
+            EnsureStrikeCapacity(currentStrikeCount);
             int chosen = FindDensestClusters(transform.position, d.searchRadius, d.clusterRadius, currentStrikeCount, d.targetLayer, chosenBuffer);
             int launched = 0;
             for (int c = 0; c < chosen; c++)
@@ -151,29 +178,38 @@ namespace ProjectB.Abilities
             var d = SpireData;
             if (d == null) return false;
 
+            int freeSlot = -1;
             for (int i = 0; i < strikes.Length; i++)
             {
-                if (strikes[i].active) continue;
-
-                position.y = 0f;
-                strikes[i].active = true;
-                strikes[i].position = position;
-                strikes[i].timer = d.telegraphDelay;
-
-                float r = EffectiveStrikeRadius;
-                strikes[i].groundHandle = groundFx?.Spawn(new GroundFxRequest(transform, position, r,
-                    GroundFxPalette.Gold, GroundFxMotion.Outline, d.telegraphDelay)) ?? 0;
-                if (spireVisuals[i] != null)
+                if (!strikes[i].active)
                 {
-                    spireVisuals[i].gameObject.SetActive(true);
-                    spireVisuals[i].position = position + Vector3.up * d.spireDropHeight;
-                    spireVisuals[i].localScale = Vector3.one * VisualScaleMultiplier;
+                    freeSlot = i;
+                    break;
                 }
-
-                eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.SkyfallTelegraph, position, r));
-                return true;
             }
-            return false;
+            if (freeSlot < 0)
+            {
+                freeSlot = strikes.Length;
+                EnsureStrikeCapacity(Mathf.Max(strikes.Length + 4, currentStrikeCount));
+            }
+
+            position.y = 0f;
+            strikes[freeSlot].active = true;
+            strikes[freeSlot].position = position;
+            strikes[freeSlot].timer = d.telegraphDelay;
+
+            float r = EffectiveStrikeRadius;
+            strikes[freeSlot].groundHandle = groundFx?.Spawn(new GroundFxRequest(transform, position, r,
+                GroundFxPalette.Gold, GroundFxMotion.Outline, d.telegraphDelay)) ?? 0;
+            if (spireVisuals[freeSlot] != null)
+            {
+                spireVisuals[freeSlot].gameObject.SetActive(true);
+                spireVisuals[freeSlot].position = position + Vector3.up * d.spireDropHeight;
+                spireVisuals[freeSlot].localScale = Vector3.one * VisualScaleMultiplier;
+            }
+
+            eventBus?.Publish(new AbilityVfxEvent(AbilityVfxType.SkyfallTelegraph, position, r));
+            return true;
         }
 
         /// <summary>Advances telegraphs/drops and resolves impacts (exposed for tests).</summary>

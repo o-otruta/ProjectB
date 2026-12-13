@@ -45,7 +45,7 @@ namespace ProjectB.Abilities
         private readonly Collider[] hitBuffer = new Collider[128];
         private readonly List<Transform> targetBuffer = new List<Transform>(8);
         private readonly Vector3[] densityCandidates = new Vector3[64];
-        private readonly Vector3[] landingBuffer = new Vector3[8];
+        private readonly Vector3[] landingBuffer = new Vector3[24];
 
         public override void SimulateFrameTick()
         {
@@ -82,7 +82,7 @@ namespace ProjectB.Abilities
                 actionOnDestroy: f => { if (f != null) SafeDestroy(f.gameObject); },
                 collectionCheck: true,
                 defaultCapacity: 4,
-                maxSize: 24);
+                maxSize: 48);
 
             if (Application.isPlaying)
             {

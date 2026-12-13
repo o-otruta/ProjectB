@@ -123,14 +123,14 @@ namespace ProjectB.Editor
             L("abl_ult_cooldown", TalentBranch.Abilities, 15, -95, P(ORIGIN_ID), "Ultimate Cooldown", "ult", 5, 5, 150, 1.30f, TalentEffectType.UltimateCooldownPercent),
             K("abl_active_1", TalentBranch.Abilities, -30, -180, P("abl_ult_cooldown"), "Active Slot +1", "slot", 4, TalentEffectType.BonusActiveSlots, 1),
             K("abl_passive_1", TalentBranch.Abilities, 75, -170, P("abl_ult_cooldown"), "Passive Slot +1", "slot", 4, TalentEffectType.BonusPassiveSlots, 1),
-            K("abl_cap_5", TalentBranch.Abilities, 25, -255, P("abl_active_1", "abl_passive_1"), "Max Level 5", "cap", 6, TalentEffectType.AbilityMaxLevel, 5),
-            K("abl_active_2", TalentBranch.Abilities, -10, -335, P("abl_cap_5"), "Active Slot +1", "slot", 10, TalentEffectType.BonusActiveSlots, 1),
-            K("abl_passive_2", TalentBranch.Abilities, 95, -330, P("abl_cap_5"), "Passive Slot +1", "slot", 10, TalentEffectType.BonusPassiveSlots, 1),
-            K("abl_cap_20", TalentBranch.Abilities, 40, -415, P("abl_active_2", "abl_passive_2"), "Max Level 20", "cap", 16, TalentEffectType.AbilityMaxLevel, 20),
+            K("abl_cap_10", TalentBranch.Abilities, 25, -255, P("abl_active_1", "abl_passive_1"), "Max Level 10", "cap", 6, TalentEffectType.AbilityMaxLevel, 10),
+            K("abl_active_2", TalentBranch.Abilities, -10, -335, P("abl_cap_10"), "Active Slot +1", "slot", 10, TalentEffectType.BonusActiveSlots, 1),
+            K("abl_passive_2", TalentBranch.Abilities, 95, -330, P("abl_cap_10"), "Passive Slot +1", "slot", 10, TalentEffectType.BonusPassiveSlots, 1),
+            K("abl_cap_15", TalentBranch.Abilities, 40, -415, P("abl_active_2", "abl_passive_2"), "Max Level 15", "cap", 16, TalentEffectType.AbilityMaxLevel, 15),
             K("abl_banish", TalentBranch.Abilities, 150, -405, P("abl_active_2", "abl_passive_2"), "Banish", "ban", 10, TalentEffectType.BanishCharges, 3),
-            K("abl_active_3", TalentBranch.Abilities, 80, -495, P("abl_cap_20", "abl_banish"), "Active Slot +1", "slot", 20, TalentEffectType.BonusActiveSlots, 1),
-            K("abl_passive_3", TalentBranch.Abilities, 190, -490, P("abl_cap_20", "abl_banish"), "Passive Slot +1", "slot", 20, TalentEffectType.BonusPassiveSlots, 1),
-            K("abl_cap_50", TalentBranch.Abilities, 135, -575, P("abl_active_3", "abl_passive_3"), "Max Level 50", "cap", 40, TalentEffectType.AbilityMaxLevel, 50),
+            K("abl_active_3", TalentBranch.Abilities, 80, -495, P("abl_cap_15", "abl_banish"), "Active Slot +1", "slot", 20, TalentEffectType.BonusActiveSlots, 1),
+            K("abl_passive_3", TalentBranch.Abilities, 190, -490, P("abl_cap_15", "abl_banish"), "Passive Slot +1", "slot", 20, TalentEffectType.BonusPassiveSlots, 1),
+            K("abl_cap_20", TalentBranch.Abilities, 135, -575, P("abl_active_3", "abl_passive_3"), "Max Level 20", "cap", 40, TalentEffectType.AbilityMaxLevel, 20),
 
         };
 

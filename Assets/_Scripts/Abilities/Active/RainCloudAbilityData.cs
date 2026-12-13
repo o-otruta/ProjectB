@@ -30,8 +30,8 @@ namespace ProjectB.Abilities
                  "densest near one. 0 = the densest group anywhere")]
         [Min(0f)] public float preferredMinGroupDistance = 1f;
         [Min(1)] public int cloudCount = 1;
-        [Tooltip("Cap of clouds per cast (the +1 cloud card stops here)")]
-        [Min(1)] public int maxCloudCount = 3;
+        [Tooltip("Cap of clouds per cast (0 = unlimited).")]
+        [Min(0)] public int maxCloudCount = 0;
         [Tooltip("Height of the cloud above the ground")]
         [Min(0.5f)] public float cloudHeight = 3.5f;
         [Tooltip("From Overdrive (Lv 10) the cloud drifts after its group at this speed")]

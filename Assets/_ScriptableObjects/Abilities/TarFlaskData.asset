@@ -38,6 +38,7 @@ MonoBehaviour:
     pieceScale: {x: 0.35, y: 0.8}
     stretch: 1
     innerRadius: 0
+    coneAngle: 0
     growthMode: 0
     countGrowth: 0.7
     sizeGrowth: 0.4
@@ -52,6 +53,6 @@ MonoBehaviour:
   flightDuration: 0.45
   surfaceType: 6
   splashRadius: 1.4
-  maxFlaskCount: 4
+  maxFlaskCount: 0
   aimAtDensestGroups: 1
   clusterRadius: 2.2

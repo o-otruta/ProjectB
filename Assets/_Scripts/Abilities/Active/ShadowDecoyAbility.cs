@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
@@ -18,12 +19,12 @@ namespace ProjectB.Abilities
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDecoyCount, ScaleArea(currentExplosionRadius));
 
-        public const int MAX_DECOYS = 4;
+        private const int INITIAL_DECOY_POOL = 4;
 
         private ShadowDecoyAbilityData DecoyData => Data as ShadowDecoyAbilityData;
 
         private readonly Collider[] hitBuffer = new Collider[128];
-        private readonly ShadowDecoyEntity[] decoys = new ShadowDecoyEntity[MAX_DECOYS];
+        private readonly List<ShadowDecoyEntity> decoys = new List<ShadowDecoyEntity>(INITIAL_DECOY_POOL);
         private Transform decoyRoot;
 
         private float currentDamage;
@@ -40,7 +41,7 @@ namespace ProjectB.Abilities
             get
             {
                 int c = 0;
-                for (int i = 0; i < decoys.Length; i++) if (decoys[i] != null && decoys[i].IsActive) c++;
+                for (int i = 0; i < decoys.Count; i++) if (decoys[i] != null && decoys[i].IsActive) c++;
                 return c;
             }
         }
@@ -59,18 +60,26 @@ namespace ProjectB.Abilities
             }
 
             decoyRoot = new GameObject("ShadowDecoys").transform;
-            for (int i = 0; i < MAX_DECOYS; i++)
+            decoys.Clear();
+            for (int i = 0; i < INITIAL_DECOY_POOL; i++)
             {
-                GameObject go = d != null && d.decoyPrefab != null
-                    ? Instantiate(d.decoyPrefab, decoyRoot)
-                    : new GameObject($"ShadowDecoy_{i}");
-                go.name = $"ShadowDecoy_{i}";
-                go.transform.SetParent(decoyRoot, false);
-                var entity = go.GetComponent<ShadowDecoyEntity>();
-                if (entity == null) entity = go.AddComponent<ShadowDecoyEntity>();
-                entity.ForceDeactivate();
-                decoys[i] = entity;
+                CreateDecoy(i);
             }
+        }
+
+        private ShadowDecoyEntity CreateDecoy(int index)
+        {
+            var d = DecoyData;
+            GameObject go = d != null && d.decoyPrefab != null
+                ? Instantiate(d.decoyPrefab, decoyRoot)
+                : new GameObject($"ShadowDecoy_{index}");
+            go.name = $"ShadowDecoy_{index}";
+            go.transform.SetParent(decoyRoot, false);
+            var entity = go.GetComponent<ShadowDecoyEntity>();
+            if (entity == null) entity = go.AddComponent<ShadowDecoyEntity>();
+            entity.ForceDeactivate();
+            decoys.Add(entity);
+            return entity;
         }
 
         public override void ApplyModifier(ModifierType type, float value)
@@ -79,7 +88,7 @@ namespace ProjectB.Abilities
             {
                 case ModifierType.Damage: currentDamage += value; break;
                 case ModifierType.Cooldown: currentCooldown = Mathf.Max(2f, currentCooldown - value); break;
-                case ModifierType.Count: currentDecoyCount = Mathf.Min(MAX_DECOYS, currentDecoyCount + Mathf.Max(1, Mathf.RoundToInt(value))); break;
+                case ModifierType.Count: currentDecoyCount += Mathf.Max(1, Mathf.RoundToInt(value)); break;
                 case ModifierType.Duration: currentLifetime += value; break;
                 case ModifierType.Radius:
                 case ModifierType.Area: currentExplosionRadius += value; break;
@@ -89,7 +98,7 @@ namespace ProjectB.Abilities
         protected override void OnOverdriveTierReached(int tier)
         {
             if (tier == 1) currentExplosionRadius *= 1.2f;
-            else if (tier == 2) currentDecoyCount = Mathf.Min(MAX_DECOYS, currentDecoyCount + 1);
+            else if (tier == 2) currentDecoyCount += 1;
         }
 
         public override void SimulateFrameTick()
@@ -134,11 +143,11 @@ namespace ProjectB.Abilities
 
         private ShadowDecoyEntity FindFreeDecoy()
         {
-            for (int i = 0; i < decoys.Length; i++)
+            for (int i = 0; i < decoys.Count; i++)
             {
                 if (decoys[i] != null && !decoys[i].IsActive) return decoys[i];
             }
-            return null;
+            return decoyRoot != null ? CreateDecoy(decoys.Count) : null;
         }
 
         /// <summary>Taunts every non-boss enemy within the taunt radius. Returns enemies taunted.</summary>

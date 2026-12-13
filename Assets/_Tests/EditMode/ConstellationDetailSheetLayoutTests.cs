@@ -359,7 +359,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(tree);
             TalentNodeData shortNode = tree.GetById("abl_active_1");
             TalentNodeData longEnNode = tree.GetById("atk_execute");
-            TalentNodeData longUkNode = tree.GetById("abl_cap_50");
+            TalentNodeData longUkNode = tree.GetById("def_second_wind");
             TalentNodeData longRuNode = tree.GetById("def_second_wind");
             Assert.IsNotNull(shortNode);
             Assert.IsNotNull(longEnNode);

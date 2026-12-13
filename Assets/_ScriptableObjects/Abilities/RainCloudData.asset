@@ -40,6 +40,7 @@ MonoBehaviour:
     pieceScale: {x: 0.4, y: 0.6}
     stretch: 1.6
     innerRadius: 0
+    coneAngle: 0
     growthMode: 0
     countGrowth: 0.5
     sizeGrowth: 0.35
@@ -51,6 +52,6 @@ MonoBehaviour:
   clusterRadius: 2.6
   preferredMinGroupDistance: 1
   cloudCount: 1
-  maxCloudCount: 3
+  maxCloudCount: 0
   cloudHeight: 3.5
   followSpeed: 1.2

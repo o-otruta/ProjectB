@@ -182,29 +182,6 @@ namespace ProjectB.LevelUp
             return card != null && modifierPickCounts.TryGetValue(card, out int count) ? count : 0;
         }
 
-        /// <summary>
-        /// Per-run pick limit of a card: modifier <see cref="AbilityModifierCardData.maxPicks"/> or weapon
-        /// <see cref="WeaponUpgradeCardData.maxStacks"/>. Returns false for unlimited cards.
-        /// </summary>
-        public bool TryGetPickLimit(CardData card, out int picked, out int max)
-        {
-            picked = 0;
-            max = 0;
-            switch (card)
-            {
-                case AbilityModifierCardData modifierCard when modifierCard.maxPicks > 0:
-                    picked = GetModifierPickCount(modifierCard);
-                    max = modifierCard.maxPicks;
-                    return true;
-                case WeaponUpgradeCardData weaponCard when weaponCard.maxStacks > 0:
-                    picked = heroCombat != null ? heroCombat.GetWeaponUpgradeStacks(weaponCard.upgradeType) : 0;
-                    max = weaponCard.maxStacks;
-                    return true;
-                default:
-                    return false;
-            }
-        }
-
         /// <summary>Called by <see cref="UpgradeApplier"/> after a modifier card actually upgraded its ability.</summary>
         public void RecordModifierPick(AbilityModifierCardData card)
         {

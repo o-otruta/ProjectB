@@ -12,7 +12,7 @@ namespace ProjectB.Abilities
     {
         private const float MAX_LIFETIME = 6f;
         private const float SPIN_DEGREES_PER_SECOND = 900f;
-        private const int MAX_HISTORY = 12;
+        private const int MAX_HISTORY = 32;
 
         private BuzzsawChakramAbility owner;
         private IObjectPool<ChakramDisc> pool;

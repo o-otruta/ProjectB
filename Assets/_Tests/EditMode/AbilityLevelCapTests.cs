@@ -1,7 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using NUnit.Framework;
+using TMPro;
+using UnityEditor;
 using UnityEngine;
+using UnityEngine.UI;
 using ProjectB.Abilities;
 using ProjectB.Core;
 using ProjectB.Core.Events;
@@ -13,8 +17,8 @@ using ProjectB.Player;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Ability level cap: base Lv 3 from <see cref="RunRulesConfig"/>, raised by the Constellation Abilities branch
-    /// key stars (Lv 5 / 20 / 50, highest bought star wins).
+    /// Ability level cap: base Lv 5 from <see cref="RunRulesConfig"/>, raised by the Constellation Abilities branch
+    /// key stars (Lv 10 / 15 / 20, highest bought star wins), without per-card <c>maxPicks</c> limits.
     /// </summary>
     public class AbilityLevelCapTests
     {
@@ -65,9 +69,9 @@ namespace ProjectB.Tests.EditMode
         {
             var objs = new List<UnityEngine.Object>();
             var lv10 = ConstellationTestUtil.Key(objs, "lv10", TalentEffectType.AbilityMaxLevel, 10f, 1);
-            var lv20 = ConstellationTestUtil.Key(objs, "lv20", TalentEffectType.AbilityMaxLevel, 20f, 1, "lv10");
-            var lv50 = ConstellationTestUtil.Key(objs, "lv50", TalentEffectType.AbilityMaxLevel, 50f, 1, "lv20");
-            var tree = ConstellationTestUtil.Tree(objs, lv10, lv20, lv50);
+            var lv15 = ConstellationTestUtil.Key(objs, "lv15", TalentEffectType.AbilityMaxLevel, 15f, 1, "lv10");
+            var lv20 = ConstellationTestUtil.Key(objs, "lv20", TalentEffectType.AbilityMaxLevel, 20f, 1, "lv15");
+            var tree = ConstellationTestUtil.Tree(objs, lv10, lv15, lv20);
             foreach (var o in objs) Track(o);
             return tree;
         }
@@ -92,24 +96,24 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void BaseCap_IsThreeFromRunRules_AndUpgradesPastItAreIgnored()
+        public void BaseCap_IsFiveFromRunRules_AndUpgradesPastItAreIgnored()
         {
             var rules = Resources.Load<RunRulesConfig>(RunRulesConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(rules);
-            Assert.AreEqual(3, rules.baseAbilityMaxLevel, "Base ability cap is Lv 3");
+            Assert.AreEqual(5, rules.baseAbilityMaxLevel, "Base ability cap is Lv 5");
 
             var ha = CreateHeroAbilities(new HeroRuntimeStats(), rules);
-            Assert.AreEqual(3, ha.MaxAbilityLevel);
+            Assert.AreEqual(5, ha.MaxAbilityLevel);
 
             Assert.IsTrue(ha.AddAbility(MakePassive("BattleFury")));
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 4; i++)
             {
                 Assert.IsTrue(ha.UpgradeAbility("BattleFury", ModifierType.Damage, 1f));
             }
-            Assert.AreEqual(3, ha.GetAbilityLevel("BattleFury"));
+            Assert.AreEqual(5, ha.GetAbilityLevel("BattleFury"));
             Assert.IsTrue(ha.IsAbilityAtMaxLevel("BattleFury"));
             Assert.IsFalse(ha.UpgradeAbility("BattleFury", ModifierType.Damage, 1f));
-            Assert.AreEqual(3, ha.GetAbilityLevel("BattleFury"));
+            Assert.AreEqual(5, ha.GetAbilityLevel("BattleFury"));
 
             // Fallback without config uses the same default.
             Assert.AreEqual(RunRulesConfig.DEFAULT_BASE_ABILITY_MAX_LEVEL, CreateHeroAbilities(new HeroRuntimeStats()).MaxAbilityLevel);
@@ -127,16 +131,16 @@ namespace ProjectB.Tests.EditMode
             var stats = new HeroRuntimeStats(null, mgr);
             Assert.AreEqual(0, stats.TalentAbilityLevelCap);
             var ha = CreateHeroAbilities(stats);
-            Assert.AreEqual(3, ha.MaxAbilityLevel);
+            Assert.AreEqual(5, ha.MaxAbilityLevel);
 
             Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv10"));
             stats.ApplyTalentBonuses(mgr);
             Assert.AreEqual(10, ha.MaxAbilityLevel);
 
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv20"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv15"));
             stats.ApplyTalentBonuses(mgr);
-            Assert.AreEqual(20, ha.MaxAbilityLevel, "Lv 10 + Lv 20 stars give a Lv 20 cap, not Lv 30");
-            Assert.AreEqual(30f, mgr.GetTotalEffect(TalentEffectType.AbilityMaxLevel), 0.001f, "Raw sum stays available, cap uses the max");
+            Assert.AreEqual(15, ha.MaxAbilityLevel, "Lv 10 + Lv 15 stars give a Lv 15 cap, not Lv 25");
+            Assert.AreEqual(25f, mgr.GetTotalEffect(TalentEffectType.AbilityMaxLevel), 0.001f, "Raw sum stays available, cap uses the max");
         }
 
         [Test]
@@ -148,13 +152,13 @@ namespace ProjectB.Tests.EditMode
             disposables.Add(mgr);
             save.AddBossShards(10);
 
-            Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.CanBuy("lv50"));
-            Assert.AreEqual(TalentNodeState.Locked, mgr.GetState("lv50"));
+            Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.CanBuy("lv20"));
+            Assert.AreEqual(TalentNodeState.Locked, mgr.GetState("lv20"));
             mgr.TryBuy("lv10");
-            mgr.TryBuy("lv20");
-            Assert.AreEqual(TalentNodeState.Available, mgr.GetState("lv50"));
-            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv50"));
-            Assert.AreEqual(50, mgr.GetAbilityLevelCapBonus());
+            mgr.TryBuy("lv15");
+            Assert.AreEqual(TalentNodeState.Available, mgr.GetState("lv20"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("lv20"));
+            Assert.AreEqual(20, mgr.GetAbilityLevelCapBonus());
         }
 
         [Test]
@@ -178,8 +182,8 @@ namespace ProjectB.Tests.EditMode
             mgr.InitializeRunPool();
             Assert.AreEqual(2, mgr.GetRandomCards(3).Count);
 
-            for (int i = 0; i < 2; i++) applier.ApplyCard(mod, mgr);
-            Assert.AreEqual(3, ha.GetAbilityLevel("IronSkin"));
+            for (int i = 0; i < 4; i++) applier.ApplyCard(mod, mgr);
+            Assert.AreEqual(5, ha.GetAbilityLevel("IronSkin"));
 
             var offered = mgr.GetRandomCards(3);
             Assert.AreEqual(1, offered.Count);
@@ -187,108 +191,105 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void UpgradeManager_DropsModifierAtMaxPicks_KeepsUnlimitedModifier()
+        public void UpgradeManager_ModifierCardsHaveNoPickLimit_LevelCapStopsThem()
         {
             var ha = CreateHeroAbilities(new HeroRuntimeStats());
             Assert.IsTrue(ha.AddAbility(MakePassive("IronSkin")));
 
-            var capped = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
-            capped.targetAbilityId = "IronSkin";
-            capped.modifierType = ModifierType.Damage;
-            capped.value = 1f;
-            capped.maxPicks = 1;
-            var unlimited = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
-            unlimited.targetAbilityId = "IronSkin";
-            unlimited.modifierType = ModifierType.Damage;
-            unlimited.value = 1f;
+            var mod = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
+            mod.targetAbilityId = "IronSkin";
+            mod.modifierType = ModifierType.Damage;
+            mod.value = 1f;
+            mod.maxPicks = 0;
 
             var applier = new UpgradeApplier(null, null, ha);
-            var mgr = Track(new GameObject("MaxPicksUpgradeManager")).AddComponent<UpgradeManager>();
-            mgr.cardPool = new List<CardData> { capped, unlimited };
+            var mgr = Track(new GameObject("UnlimitedModifierManager")).AddComponent<UpgradeManager>();
+            mgr.cardPool = new List<CardData> { mod };
             mgr.Construct(null, null, null, ha, applier, null);
             mgr.InitializeRunPool();
-            Assert.AreEqual(2, mgr.GetRandomCards(3).Count);
 
-            applier.ApplyCard(capped, mgr);
-            Assert.AreEqual(1, mgr.GetModifierPickCount(capped));
-            Assert.AreEqual(2, ha.GetAbilityLevel("IronSkin"));
-
-            var offered = mgr.GetRandomCards(3);
-            Assert.AreEqual(1, offered.Count);
-            Assert.AreSame(unlimited, offered[0], "A modifier at its maxPicks leaves the pool; unlimited ones stay");
-
-            mgr.InitializeRunPool();
-            Assert.AreEqual(0, mgr.GetModifierPickCount(capped), "Pick counts reset with the run pool");
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.AreEqual(1, mgr.GetRandomCards(3).Count, $"Offer before Lv {i + 2}");
+                applier.ApplyCard(mod, mgr);
+            }
+            Assert.AreEqual(5, ha.GetAbilityLevel("IronSkin"));
+            Assert.AreEqual(0, mgr.GetRandomCards(3).Count, "Level cap stops modifier offers once ability reaches Lv 5");
         }
 
         [Test]
-        public void PickLimitLabel_CountsThisPick_AndSitsBeforeTheFinalPeriod()
+        public void CardUI_ShowsNoPickLimitCounter_AndKeepsMaxAndOverdriveBadges()
         {
+            var cardGo = Track(new GameObject("Card", typeof(RectTransform), typeof(Image), typeof(Button), typeof(CardUI)));
+            var descGo = Track(new GameObject("Desc", typeof(RectTransform), typeof(TextMeshProUGUI)));
+            descGo.transform.SetParent(cardGo.transform, false);
+            var cardUi = cardGo.GetComponent<CardUI>();
+            var descTmp = descGo.GetComponent<TextMeshProUGUI>();
+            typeof(CardUI).GetField("descriptionText", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(cardUi, descTmp);
+
+            var mod = AssetDatabase.LoadAssetAtPath<AbilityModifierCardData>("Assets/_ScriptableObjects/Cards/FireballMod_Count.asset");
+            Assert.IsNotNull(mod);
+            cardUi.Setup(mod, _ => { });
+            Assert.AreEqual(Loc.Desc(mod), descTmp.text);
+            StringAssert.DoesNotContain("1/", descTmp.text);
+            StringAssert.DoesNotContain("max ", descTmp.text);
+
             var ha = CreateHeroAbilities(new HeroRuntimeStats());
-            Assert.IsTrue(ha.AddAbility(MakePassive("IronSkin")));
-
-            var capped = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
-            capped.targetAbilityId = "IronSkin";
-            capped.modifierType = ModifierType.Damage;
-            capped.value = 1f;
-            capped.maxPicks = 3;
-            var unlimited = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
-            unlimited.targetAbilityId = "IronSkin";
-
-            var applier = new UpgradeApplier(null, null, ha);
-            var mgr = Track(new GameObject("PickLimitUpgradeManager")).AddComponent<UpgradeManager>();
-            mgr.cardPool = new List<CardData> { capped, unlimited };
-            mgr.Construct(null, null, null, ha, applier, null);
-            mgr.InitializeRunPool();
-
-            Assert.AreEqual(Loc.Format("ui.card.pick_limit", 1, 3), CardSelectionUI.FormatPickLimit(capped, mgr),
-                "First offer shows the count after taking it");
-            applier.ApplyCard(capped, mgr);
-            Assert.AreEqual(Loc.Format("ui.card.pick_limit", 2, 3), CardSelectionUI.FormatPickLimit(capped, mgr));
-            Assert.IsNull(CardSelectionUI.FormatPickLimit(unlimited, mgr));
-            Assert.IsNull(CardSelectionUI.FormatPickLimit(capped, null));
-
-            Assert.AreEqual("Adds armor (max 2/3).", CardUI.AppendPickLimit("Adds armor.", "max 2/3"));
-            Assert.AreEqual("+1 disc (max 1/5)", CardUI.AppendPickLimit("+1 disc", "max 1/5"));
-            Assert.AreEqual("Adds armor.", CardUI.AppendPickLimit("Adds armor.", null));
+            Assert.IsTrue(ha.AddAbility(MakePassive("SwiftBoots")));
+            var swiftMod = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
+            swiftMod.targetAbilityId = "SwiftBoots";
+            for (int i = 0; i < 3; i++) ha.UpgradeAbility("SwiftBoots", ModifierType.Speed, 1f);
+            string badge = CardSelectionUI.FormatLevelBadge(swiftMod, ha, out _);
+            StringAssert.Contains(Loc.Get("ui.card.max", "MAX"), badge);
+            StringAssert.Contains("5", badge);
         }
 
         [Test]
-        public void CardCatalog_EveryActiveAbility_KeepsAnUnlimitedModifier_AndCapsCountAndCooldown()
+        public void CardCatalog_NoModifierHasPickLimit_OnlyLevelCapHoldsThem()
         {
             var catalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(catalog);
 
-            var abilityHasUnlimited = new Dictionary<string, bool>();
+            var abilityHasModifier = new Dictionary<string, bool>();
             foreach (var card in catalog.cards)
             {
                 if (card is AbilityCardData abilityCard && abilityCard.abilityData != null
                     && abilityCard.abilityData.type == AbilityType.Active)
                 {
-                    abilityHasUnlimited[abilityCard.abilityData.id] = false;
+                    abilityHasModifier[abilityCard.abilityData.id] = false;
                 }
             }
-            Assert.Greater(abilityHasUnlimited.Count, 0);
+            Assert.Greater(abilityHasModifier.Count, 0);
 
             foreach (var card in catalog.cards)
             {
+                if (card is AbilityModifierCardData directMod)
+                {
+                    Assert.AreEqual(0, directMod.maxPicks, $"{directMod.name}: maxPicks must be 0");
+                }
                 if (!(card is AbilityCardData abilityCard) || abilityCard.unlockedModifiers == null) continue;
                 foreach (var unlocked in abilityCard.unlockedModifiers)
                 {
                     if (!(unlocked is AbilityModifierCardData mod)) continue;
-                    if (!abilityHasUnlimited.ContainsKey(mod.targetAbilityId)) continue;
-
-                    if (mod.modifierType == ModifierType.Count || mod.modifierType == ModifierType.Cooldown)
+                    Assert.AreEqual(0, mod.maxPicks, $"{mod.name}: maxPicks must be 0");
+                    if (abilityHasModifier.ContainsKey(mod.targetAbilityId))
                     {
-                        Assert.Greater(mod.maxPicks, 0, $"{mod.name}: count / cooldown modifiers need maxPicks");
+                        abilityHasModifier[mod.targetAbilityId] = true;
                     }
-                    if (mod.maxPicks == 0) abilityHasUnlimited[mod.targetAbilityId] = true;
                 }
             }
 
-            foreach (var kv in abilityHasUnlimited)
+            foreach (string guid in AssetDatabase.FindAssets("t:AbilityModifierCardData"))
             {
-                Assert.IsTrue(kv.Value, $"{kv.Key} needs an unlimited modifier to reach Lv 30 under the Lv 50 star");
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                var asset = AssetDatabase.LoadAssetAtPath<AbilityModifierCardData>(path);
+                Assert.IsNotNull(asset, path);
+                Assert.AreEqual(0, asset.maxPicks, $"{path}: maxPicks must be 0");
+            }
+
+            foreach (var kv in abilityHasModifier)
+            {
+                Assert.IsTrue(kv.Value, $"{kv.Key} needs modifiers to level up");
             }
         }
 
@@ -300,39 +301,121 @@ namespace ProjectB.Tests.EditMode
             var mod = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
             mod.targetAbilityId = "SwiftBoots";
 
-            ha.UpgradeAbility("SwiftBoots", ModifierType.Damage, 1f);
-            Assert.AreEqual(2, ha.GetAbilityLevel("SwiftBoots"));
+            for (int i = 0; i < 3; i++) ha.UpgradeAbility("SwiftBoots", ModifierType.Damage, 1f);
+            Assert.AreEqual(4, ha.GetAbilityLevel("SwiftBoots"));
             string badge = CardSelectionUI.FormatLevelBadge(mod, ha, out _);
             StringAssert.Contains(Loc.Get("ui.card.max", "MAX"), badge, "MAX label in the current language");
-            StringAssert.Contains("3", badge);
+            StringAssert.Contains("5", badge);
         }
 
         [Test]
-        public void TalentTreeAsset_HasMaxLevelStars_5_20_50_InTheAbilitiesBranch()
+        public void TalentTreeAsset_HasMaxLevelStars_10_15_20_InTheAbilitiesBranch()
         {
             var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
             Assert.IsNotNull(tree);
 
-            TalentNodeData lv5 = tree.GetById("abl_cap_5");
+            Assert.IsNull(tree.GetById("abl_cap_5"));
+            Assert.IsNull(tree.GetById("abl_cap_50"));
+            TalentNodeData lv10 = tree.GetById("abl_cap_10");
+            TalentNodeData lv15 = tree.GetById("abl_cap_15");
             TalentNodeData lv20 = tree.GetById("abl_cap_20");
-            TalentNodeData lv50 = tree.GetById("abl_cap_50");
-            Assert.IsNotNull(lv5);
+            Assert.IsNotNull(lv10);
+            Assert.IsNotNull(lv15);
             Assert.IsNotNull(lv20);
-            Assert.IsNotNull(lv50);
 
-            Assert.AreEqual(5f, lv5.GetEffectValue(TalentEffectType.AbilityMaxLevel));
+            Assert.AreEqual(10f, lv10.GetEffectValue(TalentEffectType.AbilityMaxLevel));
+            Assert.AreEqual(15f, lv15.GetEffectValue(TalentEffectType.AbilityMaxLevel));
             Assert.AreEqual(20f, lv20.GetEffectValue(TalentEffectType.AbilityMaxLevel));
-            Assert.AreEqual(50f, lv50.GetEffectValue(TalentEffectType.AbilityMaxLevel));
-            foreach (TalentNodeData n in new[] { lv5, lv20, lv50 })
+            Assert.AreEqual(6, lv10.shardCost);
+            Assert.AreEqual(16, lv15.shardCost);
+            Assert.AreEqual(40, lv20.shardCost);
+            foreach (TalentNodeData n in new[] { lv10, lv15, lv20 })
             {
                 Assert.AreEqual(TalentNodeType.Key, n.nodeType, $"{n.id}: key star (shards)");
                 Assert.AreEqual(TalentBranch.Abilities, n.branch);
             }
-            Assert.Greater(lv20.shardCost, lv5.shardCost);
-            Assert.Greater(lv50.shardCost, lv20.shardCost);
             foreach (TalentNodeData n in tree.nodes)
             {
-                Assert.LessOrEqual(n.shardCost, lv50.shardCost, $"{n.id}: Max Level 50 is the priciest star");
+                Assert.LessOrEqual(n.shardCost, lv20.shardCost, $"{n.id}: Max Level 20 is the priciest star");
+            }
+        }
+
+        [Test]
+        public void AbilityLevelAchievements_Are10_15_20_WithOriginalCoinRewards()
+        {
+            var lvl10 = Resources.Load<AchievementData>("Achievements/ability_lvl_10");
+            var lvl15 = Resources.Load<AchievementData>("Achievements/ability_lvl_15");
+            var lvl20 = Resources.Load<AchievementData>("Achievements/ability_lvl_20");
+            Assert.IsNull(Resources.Load<AchievementData>("Achievements/ability_lvl_30"));
+            Assert.IsNotNull(lvl10);
+            Assert.IsNotNull(lvl15);
+            Assert.IsNotNull(lvl20);
+
+            Assert.AreEqual(10, lvl10.targetValue);
+            Assert.AreEqual(800, lvl10.rewardValue);
+            Assert.AreEqual(15, lvl15.targetValue);
+            Assert.AreEqual(1500, lvl15.rewardValue);
+            Assert.AreEqual(20, lvl20.targetValue);
+            Assert.AreEqual(3000, lvl20.rewardValue);
+
+            var save = NewSave();
+            var mgr = new AchievementManager(save);
+            int coins = save.Data.coins;
+
+            mgr.OnAbilityUpgraded("Fireball", 9);
+            Assert.IsFalse(save.Data.completedAchievements.Contains("ability_lvl_10"));
+
+            mgr.OnAbilityUpgraded("Fireball", 10);
+            Assert.IsTrue(save.Data.completedAchievements.Contains("ability_lvl_10"));
+            Assert.IsFalse(save.Data.completedAchievements.Contains("ability_lvl_15"));
+            Assert.AreEqual(coins + 800, save.Data.coins);
+
+            mgr.OnAbilityUpgraded("Fireball", 15);
+            Assert.IsTrue(save.Data.completedAchievements.Contains("ability_lvl_15"));
+            Assert.IsFalse(save.Data.completedAchievements.Contains("ability_lvl_20"));
+            Assert.AreEqual(coins + 800 + 1500, save.Data.coins);
+
+            mgr.OnAbilityUpgraded("Fireball", 20);
+            Assert.IsTrue(save.Data.completedAchievements.Contains("ability_lvl_20"));
+            Assert.AreEqual(coins + 800 + 1500 + 3000, save.Data.coins);
+        }
+
+        [Test]
+        public void CappedAbilities_ReachLv20CountWithoutHiddenInternalCaps()
+        {
+            foreach (string assetName in new[] { "RainCloudData", "TarFlaskData", "ShadowDecoyData", "SkyfallSpireData" })
+            {
+                var ha = CreateHeroAbilities(new HeroRuntimeStats());
+                ha.SetAbilityLevelCapOverride(20);
+                var data = AssetDatabase.LoadAssetAtPath<AbilityData>($"Assets/_ScriptableObjects/Abilities/{assetName}.asset");
+                Assert.IsNotNull(data, assetName);
+                Assert.IsTrue(ha.AddAbility(data), assetName);
+                for (int i = 0; i < 19; i++)
+                {
+                    Assert.IsTrue(ha.UpgradeAbility(data.id, ModifierType.Count, 1f), $"{assetName} pick {i + 1}");
+                }
+                Assert.AreEqual(20, ha.GetAbilityLevel(data.id));
+                ActiveAbility ab = ha.GetActiveAbilityById(data.id);
+                Assert.GreaterOrEqual(ab.Readout.Count.GetValueOrDefault(), 20, $"{assetName} should reach 20+ count at Lv 20");
+            }
+        }
+
+        [Test]
+        public void ChakramDisc_Remembers24HitTargets_WithoutForgettingAfter12()
+        {
+            var go = Track(new GameObject("Disc"));
+            var disc = go.AddComponent<ChakramDisc>();
+            var targets = new GameObject[24];
+            for (int i = 0; i < targets.Length; i++)
+            {
+                targets[i] = Track(new GameObject($"Enemy_{i}"));
+                disc.ExcludeTarget(targets[i].transform);
+            }
+
+            Assert.AreEqual(24, disc.HitCount);
+            for (int i = 0; i < targets.Length; i++)
+            {
+                Assert.IsTrue(disc.HasHit(targets[i].transform), $"Disc forgot target {i}");
             }
         }
     }

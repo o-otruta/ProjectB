@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using ProjectB.Combat;
 using ProjectB.Elements;
@@ -13,8 +14,8 @@ namespace ProjectB.Abilities
     /// </summary>
     public class RainCloudAbility : ActiveAbility
     {
-        /// <summary>Pool size: up to three clouds per cast, and casts may overlap when the rain lasts long.</summary>
-        public const int MAX_CLOUDS = 9;
+        /// <summary>Initial pooled cloud capacity; grows dynamically when more clouds are active at once.</summary>
+        private const int INITIAL_CLOUD_POOL = 9;
         private const int MAX_CANDIDATES = 64;
 
         private float FireInterval => GetEffectiveCooldown(currentCooldown, 1f);
@@ -23,10 +24,10 @@ namespace ProjectB.Abilities
 
         private RainCloudAbilityData CloudData => Data as RainCloudAbilityData;
 
-        private readonly RainCloudEntity[] clouds = new RainCloudEntity[MAX_CLOUDS];
+        private readonly List<RainCloudEntity> clouds = new List<RainCloudEntity>(INITIAL_CLOUD_POOL);
         private readonly Collider[] hitBuffer = new Collider[128];
         private readonly Vector3[] candidates = new Vector3[MAX_CANDIDATES];
-        private readonly Vector3[] groups = new Vector3[MAX_CLOUDS];
+        private Vector3[] groups = new Vector3[24];
         private Transform cloudRoot;
 
         private float currentDamage;
@@ -38,7 +39,7 @@ namespace ProjectB.Abilities
         public float EffectiveRadius => ScaleArea(currentRadius);
         public float CurrentRainDuration => currentDuration;
         public int CurrentCloudCount => currentCloudCount;
-        public int MaxCloudCount => CloudData != null ? Mathf.Clamp(CloudData.maxCloudCount, 1, MAX_CLOUDS) : 3;
+        public int MaxCloudCount => CloudData != null && CloudData.maxCloudCount > 0 ? CloudData.maxCloudCount : int.MaxValue;
         /// <summary>Enemies the last rain tick soaked.</summary>
         public int LastSoakedCount { get; private set; }
 
@@ -47,7 +48,7 @@ namespace ProjectB.Abilities
             get
             {
                 int count = 0;
-                for (int i = 0; i < clouds.Length; i++) if (clouds[i] != null && clouds[i].IsActive) count++;
+                for (int i = 0; i < clouds.Count; i++) if (clouds[i] != null && clouds[i].IsActive) count++;
                 return count;
             }
         }
@@ -66,18 +67,26 @@ namespace ProjectB.Abilities
             }
 
             cloudRoot = new GameObject($"RainClouds_{Data.id}").transform;
-            for (int i = 0; i < MAX_CLOUDS; i++)
+            clouds.Clear();
+            for (int i = 0; i < INITIAL_CLOUD_POOL; i++)
             {
-                GameObject go = d != null && d.cloudPrefab != null
-                    ? Instantiate(d.cloudPrefab, cloudRoot)
-                    : AbilityVisualScale.CreatePlaceholder($"RainCloud_{i}", cloudRoot, PrimitiveType.Sphere,
-                        new Vector3(3.2f, 0.9f, 2.4f), receiveShadows: false);
-                go.name = $"RainCloud_{i}";
-                var cloud = go.GetComponent<RainCloudEntity>();
-                if (cloud == null) cloud = go.AddComponent<RainCloudEntity>();
-                cloud.Deactivate();
-                clouds[i] = cloud;
+                CreateCloud(i);
             }
+        }
+
+        private RainCloudEntity CreateCloud(int index)
+        {
+            var d = CloudData;
+            GameObject go = d != null && d.cloudPrefab != null
+                ? Instantiate(d.cloudPrefab, cloudRoot)
+                : AbilityVisualScale.CreatePlaceholder($"RainCloud_{index}", cloudRoot, PrimitiveType.Sphere,
+                    new Vector3(3.2f, 0.9f, 2.4f), receiveShadows: false);
+            go.name = $"RainCloud_{index}";
+            var cloud = go.GetComponent<RainCloudEntity>();
+            if (cloud == null) cloud = go.AddComponent<RainCloudEntity>();
+            cloud.Deactivate();
+            clouds.Add(cloud);
+            return cloud;
         }
 
         public override void ApplyModifier(ModifierType type, float value)
@@ -125,6 +134,11 @@ namespace ProjectB.Abilities
             var d = CloudData;
             if (d == null) return 0;
 
+            if (groups.Length < currentCloudCount)
+            {
+                groups = new Vector3[currentCloudCount];
+            }
+
             float radius = EffectiveRadius;
             int groupCount = DensityTargeting.FindDensestGroups(transform.position, d.searchRadius,
                 Mathf.Max(d.clusterRadius, radius), currentCloudCount, d.targetLayer, hitBuffer, candidates, groups,
@@ -154,11 +168,11 @@ namespace ProjectB.Abilities
 
         private RainCloudEntity FindFreeCloud()
         {
-            for (int i = 0; i < clouds.Length; i++)
+            for (int i = 0; i < clouds.Count; i++)
             {
                 if (clouds[i] != null && !clouds[i].IsActive) return clouds[i];
             }
-            return null;
+            return cloudRoot != null ? CreateCloud(clouds.Count) : null;
         }
 
         private void StepClouds(float dt)
@@ -166,7 +180,7 @@ namespace ProjectB.Abilities
             var d = CloudData;
             float now = Time.time;
             bool follow = d != null && OverdriveTier >= 1 && d.followSpeed > 0f;
-            for (int i = 0; i < clouds.Length; i++)
+            for (int i = 0; i < clouds.Count; i++)
             {
                 RainCloudEntity cloud = clouds[i];
                 if (cloud == null || !cloud.IsActive) continue;

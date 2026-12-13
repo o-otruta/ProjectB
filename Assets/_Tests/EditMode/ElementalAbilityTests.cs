@@ -409,11 +409,13 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void RainCloud_Cards_GrowTheRain_AndTheCloudCountStopsAtTheCap()
+        public void RainCloud_Cards_GrowTheRain_WithoutHiddenCountCap()
         {
             ElementalSystem system = NewSystem();
             HeroAbilities hero = CreateHero(system);
-            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "RainCloudData.asset")));
+            var data = LoadAsset<RainCloudAbilityData>(ABILITIES + "RainCloudData.asset");
+            Assert.AreEqual(0, data.maxCloudCount, "RainCloudData has no hidden count cap");
+            Assert.IsTrue(hero.AddAbility(data));
             var rain = hero.GetActiveAbility<RainCloudAbility>();
 
             float radius = rain.EffectiveRadius;
@@ -424,8 +426,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(duration + 1f, rain.CurrentRainDuration, 1e-4f);
 
             for (int i = 0; i < 5; i++) rain.ApplyModifier(ModifierType.Count, 1f);
-            Assert.AreEqual(rain.MaxCloudCount, rain.CurrentCloudCount);
-            Assert.AreEqual(3, rain.MaxCloudCount);
+            Assert.AreEqual(6, rain.CurrentCloudCount);
         }
 
         [Test]

@@ -24,7 +24,7 @@ MonoBehaviour:
   branch: 4
   position: {x: 418, y: 1078}
   prerequisiteIds:
-  - abl_cap_20
+  - abl_cap_15
   - abl_banish
   maxLevel: 1
   coinBaseCost: 0

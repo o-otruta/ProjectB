@@ -24,7 +24,7 @@ MonoBehaviour:
   branch: 4
   position: {x: -22, y: 737}
   prerequisiteIds:
-  - abl_cap_5
+  - abl_cap_10
   maxLevel: 1
   coinBaseCost: 0
   coinCostMultiplier: 1

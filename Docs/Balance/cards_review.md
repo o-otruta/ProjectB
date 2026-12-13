@@ -510,3 +510,72 @@
   - Релизная компиляция скриптов WebGL (`PlayerBuildInterface.CompilePlayerScripts`, `ScriptCompilationOptions.None`): 28 сборок, 0 ошибок.
   - PlayMode-кадры `LevelUpCardFramesTests.Capture2120dFrames` (пройдено, все тексты `>= UiTheme.minTextSize`): `Screenshots/Sprint21/21_20/21_20d_levelup_1920x1080.png`, `21_20d_levelup_1080x1920.png`, `21_20d_codex_1920x1080.png`, `21_20d_codex_1080x1920.png`.
 - **Не проверено:** живой забег руками и проверка на реальном устройстве (Samsung S10 / планшет); баланс с новыми числами брони и сопротивлений через BalanceBot отложен до завершения всей серии 21.20.
+
+---
+
+## Итоги 21.20e (13.12.2026)
+
+- **Потолок уровня и звёзды Созвездия:**
+  - Базовый потолок (`RunRulesConfig.DEFAULT_BASE_ABILITY_MAX_LEVEL`): 3 → **5**.
+  - Ключевые звёзды «Макс. уровень» (`ConstellationTreeBuilder` + `TalentTree.asset`): `abl_cap_5 / 20 / 50` заменены на **`abl_cap_10 / 15 / 20`** со значениями **Lv 10 / 15 / 20**, цены прежние (**6 / 16 / 40 Осколков**, всего по дереву по-прежнему **180 Осколков**). Берётся максимум среди купленных, а не сумма (`TalentTreeManager.GetAbilityLevelCapBonus()`). `BalanceBotMetaProfile.MidKeyStarIds` обновлён на `abl_cap_10`.
+  - Пороги Overdrive прежние: **Lv 10** (`OVERDRIVE!`) и **Lv 20** (`AWAKENED!`); `MYTHIC!` (Lv 30+) сохранён в коде (`ActiveAbility.cs`, `OverdriveComboAndDamageTests`), хотя дойти до него в обычном забеге теперь нельзя.
+- **Ачивки Lv 10 / 15 / 20:**
+  - `ability_lvl_10` (Ур. 10, 800 монет), создана `ability_lvl_15` (`Overload`, Ур. 15, **1500 монет**), обновлена `ability_lvl_20` (`Absolute`, Ур. 20, **3000 монет**), удалена `ability_lvl_30`. Всего 57 ачивок; тексты обновлены в EN / UK / RU.
+- **Снятие предела взятий (`maxPicks`) и счётчика вида «1/6»:**
+  - На всех **47** карточках-модификаторах (`AbilityModifierCardData`) `maxPicks` обнулён до **0**.
+  - Удалены `CardSelectionUI.FormatPickLimit`, `CardUI.AppendPickLimit`, `UpgradeManager.TryGetPickLimit` и ключ локализации `ui.card.pick_limit`; убраны `(max 3)` / `(max 4)` из описаний `RainCloudMod_Count` и `TarFlaskMod_Count`.
+  - Пометка **`MAX`** на последнем улучшении перед потолком (`Lv 4 → Lv 5 MAX`, `Lv 14 → Lv 15 MAX` и т. д.) сохранена.
+  - Сняты 4 старых скрытых внутренних лимита числа в способностях, которые раньше резали прокачку: `RainCloudData.maxCloudCount` (`3 → 0`, динамический пул в `RainCloudAbility`), `TarFlaskData.maxFlaskCount` (`4 → 0`), `ShadowDecoyAbility` (`MAX_DECOYS = 4` → динамический список), `SkyfallSpireAbility` (`MAX_CONCURRENT_STRIKES = 6` → расширяемые массивы). Расширены пулы (`Boomerang` 64, `BuzzsawChakram` 64 + `ChakramDisc.MAX_HISTORY` 12 → 32, `MiniDragon` 160, `VoxelTornado` 64, `LaserTurret` 32, `PoisonFlask` `landingBuffer` 24 / `maxSize` 48).
+  - Карты улучшений оружия (`WeaponUpgradeCardData.maxStacks` на 3 картах) не трогались: они переедут в слот «Оружие» под общий потолок уровня в **21.20h**.
+
+### Расчёт улучшений числа и полов на Lv 20 (19 взятий + Overdrive II)
+
+| Способность / карта | База | За карту | Overdrive II (Lv 20) | Итог на Lv 20 (19 взятий) | Примечание |
+|---|---:|---:|---:|---|---|
+| **Orbital Sword** (`Plus1Sphere`) | 2 | +1 | +1 | **22 меча** | В 21.20f переделка в сферы |
+| **Guardian Shields** (`Count`) | 2 | +1 | +1 | **22 щита** | В 21.20f переделка в волну |
+| **Fireball** (`Count`) | 1 | +1 | +1 | **21 огненный шар** | До 21 взрыва и 21 очага огня раз в 1 с |
+| **Boomerang** (`Count`) | 1 | +1 | +1 | **21 бумеранг** | Веер 300° (по 15°) |
+| **Boomerang** (`Pierce`) | 5 | +2 (+1.5м) | +2 | **45 пробитий**, дальность **38.1м** | — |
+| **Shooter** (`Count`) | 1 | +1 | +1 | **21 снаряд** | Залп каждые 1 с |
+| **Shooter** (`Ricochet`) | 0 | +1 | — | **19 рикошетов** / снаряд | При 2 снарядах = 40 попаданий |
+| **Buzzsaw Chakram** (`Count`) | 1 | +1 | +1 | **21 диск** × 4 отскока | До 105 попаданий / залп |
+| **Buzzsaw Chakram** (`Ricochet`) | 3 | +1 | +1 | **23 рикошета** / диск | `MAX_HISTORY` расширен до 32 |
+| **Chain Lightning** (`Count`) | 3 | +2 | +2 | **43 отскока (44 цели)** | +1 цель по мокрым/воде (= 45) |
+| **Poison Flask** (`Count`) | 1 | +1 | +1 | **21 колба** | Раз в 2.5 с |
+| **Tar Flask** (`Count`) | 1 | +1 | +1 | **21 колба смолы** | Раз в 4.5 с |
+| **Rain Cloud** (`Count`) | 1 | +1 | — | **20 туч** | Без лимита `maxCloudCount` |
+| **Dragon Whelp** (`Count`) | 1 | +1 | +1 | **21 дракончик** | Залп = 63 огненных снаряда (×3 конусом) |
+| **Arcane Tornado** (`Count`) | 1 | +1 | +1 | **21 торнадо / каст** | При длит. 4.8 с и КД 3.2 с — до 42 сразу |
+| **Skyfall Spire** (`Count`) | 1 | +1 | +1 | **21 шпиль** | По скоплениям в 12м |
+| **Shadow Decoy** (`Count`) | 1 | +1 | +1 | **21 двойник** | Кольцом 2.5м вокруг героя |
+
+Дополнительно: у всех КД-модификаторов полы уже есть в коде (`0.1–2.0 с` + общий потолок CDR 50 %); `IceAuraMod_Slow` упирается в пол `0.1f` (замедление 90 %, скорость не падает до 0).
+
+### Стресс-тест на 300 врагах на Lv 20 (`AbilityLv20StressTests`, Editor PlayMode, `Time.captureFramerate = 60`)
+
+| Сценарий (300 живых врагов, 180+120 кадров) | Выход на Lv 20 | `frame P50 / P95` (мс) | `main P50 / P95` (мс) | `enemy Mean` (мс) | Лужи (макс. кл. / м²) | Облака пара | `gc Mean / Max` |
+|---|---|---:|---:|---:|---:|---:|---:|
+| `Fireball` ×19 Count | 21 шар | 16.61 / 17.96 | 16.66 / 17.25 | 0.97 | 409 / 102 м² | 0 | 111 КБ / 130 КБ |
+| `MiniDragon` ×19 Count | 21 дракон | 16.54 / 18.25 | 16.64 / 17.27 | 0.78 | 12 / 3 м² | 0 | 114 КБ / 135 КБ |
+| `RainCloud` ×19 Count | 20 туч | 16.54 / 18.25 | 16.60 / 17.43 | 0.85 | 784 / 196 м² | 0 | 193 КБ / **4.12 МБ** |
+| `VoxelTornado` ×19 Count | 21 торнадо | 16.63 / **21.64** | 16.68 / **21.60** | 0.91 | 0 / 0 м² | 0 | 69 КБ / 148 КБ |
+| `ChainLightning` ×19 Count | 43 отскока | 16.71 / 18.19 | 16.70 / 17.31 | 0.72 | 0 / 0 м² | 0 | 117 КБ / 144 КБ |
+| `TarFlask` ×19 Count | 21 колба | 16.62 / 18.33 | 16.68 / 17.27 | 0.80 | 1071 / **268 м²** | 0 | 115 КБ / 149 КБ |
+| `BuzzsawChakram` ×19 Count | 21 диск | 16.64 / 17.87 | 16.63 / 17.38 | 0.71 | 0 / 0 м² | 0 | 113 КБ / 130 КБ |
+| `Shooter` (10 Count + 9 Ricochet) | 12 × 9 рик. | 16.66 / 18.25 | 16.62 / 17.28 | 0.72 | 0 / 0 м² | 0 | 173 КБ / **5.19 МБ** |
+| `OrbitalSword` + `GuardianShield` ×19 | 22 + 22 | 16.60 / 17.79 | 16.64 / 17.28 | 0.76 | 0 / 0 м² | 0 | 115 КБ / 135 КБ |
+| `Decoy` + `Spire` + `Boomerang` ×19 | 21 + 21 + 21 | 16.62 / 18.25 | 16.70 / 17.29 | 0.80 | 0 / 0 м² | 0 | 113 КБ / 132 КБ |
+| **Комбо 6 худших** (`Fireball` + `MiniDragon` + `RainCloud` + `VoxelTornado` + `ChainLightning` + `OrbitalSword`) | все Lv 20 | 16.64 / 18.62 | 16.63 / 17.32 | 0.99 | 615 / 154 м² | **10** | 95 КБ / 121 КБ |
+
+- **Проблемы производительности и картинки (скрытых пределов не ставили):**
+  - **Arcane Tornado (×19 Count):** единственный сольный тест с просадкой кадра до **`21.64 мс` P95** (`mainP95 = 21.60 мс` при перекрытии двух волн до 42 торнадо сразу — `Physics.OverlapSphereNonAlloc` и перетягивание врагов/луж в каждом); на слабых мобильных WebGL просядет ниже 25–30 к/с. Визуально 21 торнадо образуют сплошное светящееся кольцо (`21_20e_stress_worst_1920x1080.png`), за которым не видно врагов.
+  - **Разовые GC-пики при дорасширении пулов:** `RainCloud` (`4.12 МБ`, при инстансе туч сверх начальных 9) и `Shooter` (`5.19 МБ`, при росте пула сверх `DefaultPoolCapacity = 10` при 12+ активных снарядах); без дорасширения пула в одном билде пик не повторяется.
+  - **Dragon Whelp / Orbital Sword / Guardian Shields (×19 Count):** на кадрах `21_20e_stress_worst_1920x1080.png` и `21_20e_stress_orbitals_1920x1080.png` 21 дракончик сливаются в сплошную оранжевую дугу за спиной героя, а 22 меча и 22 щита — в сплошные зубчатые кольца. Причём в **21.20f** мечи, щиты и полёт дракончика переделываются отдельно — но численно 21 дракончик / 22 сферы всё равно требуют решения, оставлять ли их число без ограничения или ограничить рост числа альтернативной прокачкой/переделкой.
+
+- **Тесты и проверки:**
+  - Весь EditMode: **1376/1376** прошли (0 падений, чистая `Boot.unity`, `--timeout 1200`), включая переделанные `AbilityLevelCapTests` (12 тестов) и обновлённые `Sprint2DepthAndUxTests`, `BalanceAutomationTests`, `ConstellationDetailSheetLayoutTests`, `ElementalAbilityTests`.
+  - Релизная компиляция WebGL (`PlayerBuildInterface.CompilePlayerScripts`, `ScriptCompilationOptions.None`): 28 сборок, 0 ошибок.
+  - PlayMode стресс: `AbilityLv20StressTests` **11/11** пройдены.
+  - PlayMode кадры `LevelUpCardFramesTests.Capture2120eFrames` (пройдено, все тексты `>= UiTheme.minTextSize`, без `1/N` и `max`, с `MAX` перед потолком Lv 5): `Screenshots/Sprint21/21_20/21_20e_levelup_1920x1080.png`, `21_20e_levelup_1080x1920.png`, а также стресс-кадры `21_20e_stress_worst_1920x1080.png`, `21_20e_stress_orbitals_1920x1080.png`.
+- **Не проверено:** замер в реальном браузере WebGL / Samsung S10 (в Editor `captureFramerate = 60` выравнивает лёгкие кадры к `16.67 мс` — на телефоне нагрузка от 42 торнадо или 21 взрыва fireballs будет заметнее); `WeaponUpgradeCardData.maxStacks` на 3 картах оружия намеренно оставлен до `21.20h`.

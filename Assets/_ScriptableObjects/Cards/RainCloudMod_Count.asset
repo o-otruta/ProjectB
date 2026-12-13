@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: RainCloudMod_Count
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Rain Cloud: +1 Cloud'
-  description: Summons 1 additional rain cloud (max 3).
+  description: Summons 1 additional rain cloud.
   nameKey: card.mod.rain_cloud_mod_count.name
   descriptionKey: card.mod.rain_cloud_mod_count.desc
   icon: {fileID: 21300000, guid: 2d962dc7f06dfce429388e845de56df3, type: 3}
@@ -25,4 +25,4 @@ MonoBehaviour:
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
-  maxPicks: 2
+  maxPicks: 0

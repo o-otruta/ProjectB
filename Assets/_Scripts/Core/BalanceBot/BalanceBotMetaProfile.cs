@@ -36,10 +36,10 @@ namespace ProjectB.Core.BalanceBot
         public List<string> customUnlockedTalentIds = new List<string>();
         public List<string> customUnlockedAbilityIds = new List<string>();
 
-        /// <summary>Mid profile (Sprint 21.6): first slot pair and Max level 5.</summary>
+        /// <summary>Mid profile (Sprint 21.6): first slot pair and Max level 10.</summary>
         public static readonly string[] MidKeyStarIds =
         {
-            "abl_active_1", "abl_passive_1", "abl_cap_5"
+            "abl_active_1", "abl_passive_1", "abl_cap_10"
         };
 
         public string ResolvedProfileId => !string.IsNullOrEmpty(profileId) ? profileId : tier.ToString();

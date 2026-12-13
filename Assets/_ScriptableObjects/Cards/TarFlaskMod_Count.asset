@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: TarFlaskMod_Count
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
   cardName: 'Tar Flask: +1 Flask'
-  description: Throws 1 additional tar flask (max 4).
+  description: Throws 1 additional tar flask.
   nameKey: card.mod.tar_flask_mod_count.name
   descriptionKey: card.mod.tar_flask_mod_count.desc
   icon: {fileID: 21300000, guid: d046d2bdc2d41bb46af840fd23bf4e0e, type: 3}
@@ -25,4 +25,4 @@ MonoBehaviour:
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0
-  maxPicks: 3
+  maxPicks: 0

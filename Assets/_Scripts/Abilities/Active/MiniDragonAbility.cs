@@ -65,7 +65,7 @@ namespace ProjectB.Abilities
                 actionOnDestroy: f => { if (f != null) SafeDestroy(f.gameObject); },
                 collectionCheck: true,
                 defaultCapacity: 9,
-                maxSize: 60);
+                maxSize: 160);
 
             if (Application.isPlaying)
             {

@@ -5,7 +5,7 @@ namespace ProjectB.Abilities
     public class BoomerangAbility : ProjectileAbilityBase<BoomerangAbilityData>
     {
         protected override int DefaultPoolCapacity => 5;
-        protected override int MaxPoolCapacity => 20;
+        protected override int MaxPoolCapacity => 64;
 
         protected override void LoadBaseStats()
         {

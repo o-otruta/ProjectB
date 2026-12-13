@@ -65,7 +65,7 @@ namespace ProjectB.Abilities
                 },
                 collectionCheck: true,
                 defaultCapacity: 3,
-                maxSize: 10
+                maxSize: 32
             );
 
             if (Application.isPlaying)

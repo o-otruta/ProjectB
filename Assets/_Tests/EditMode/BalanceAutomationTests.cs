@@ -297,7 +297,7 @@ namespace ProjectB.Tests.EditMode
             Assert.Greater(mid.totalRuns, 0);
             Assert.Greater(mid.talentLevels.Count, 0);
             Assert.Less(mid.talentLevels.Count, talentTree.nodes.Count - 1, "Mid buys part of the map");
-            Assert.AreEqual(1, mid.talentLevels["abl_cap_5"], "Mid owns the Lv 5 cap star");
+            Assert.AreEqual(1, mid.talentLevels["abl_cap_10"], "Mid owns the Lv 10 cap star");
 
             SaveData full = fullProfile.BuildSaveData("necromancer", talentTree, null, heroCatalog);
             Assert.Greater(full.totalRuns, 0);

@@ -22,14 +22,14 @@ MonoBehaviour:
   icon: {fileID: 21300000, guid: 5a71e7ce041ad9044b3596649c14e2a6, type: 3}
   nodeType: 3
   branch: 4
-  position: {x: 88, y: 913}
+  position: {x: 297, y: 1265}
   prerequisiteIds:
-  - abl_active_2
-  - abl_passive_2
+  - abl_active_3
+  - abl_passive_3
   maxLevel: 1
   coinBaseCost: 0
   coinCostMultiplier: 1
-  shardCost: 16
+  shardCost: 40
   effects:
   - type: 21
     value: 20

@@ -93,6 +93,117 @@ namespace ProjectB.Tests.PlayMode
             }
         }
 
+        [UnityTest, Explicit("Switches the Game view size and writes screenshots; run by hand")]
+        public IEnumerator Capture2120eFrames()
+        {
+            if (!RootServices.TryResolve<SaveManager>(out var save))
+            {
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+                Assert.That(RootServices.TryResolve(out save), Is.True);
+            }
+
+            using var saveIsolation = new BalanceBotSaveIsolationScope(save);
+            RootServices.TryResolve<AudioManager>(out var audio);
+            audio?.SetRequiresUserGestureForTesting(true);
+            var profile = ScriptableObject.CreateInstance<BalanceBotMetaProfile>();
+            profile.tier = BalanceBotMetaTier.Fresh;
+            profile.profileId = "Fresh";
+            var randomState = UnityEngine.Random.state;
+            Directory.CreateDirectory(OutputDirectory);
+            try
+            {
+                foreach (Vector2Int size in Sizes)
+                {
+                    Assert.That(SelectGameViewSize(size.x, size.y), Is.True, $"Game view {size.x}x{size.y}");
+                    yield return WaitFrames(8);
+                    string suffix = $"{size.x}x{size.y}";
+
+                    SaveData fresh = profile.BuildSaveData("knight");
+                    fresh.bonusActiveSlots = 1; // Fireball, GlacialShatter, RainCloud
+                    foreach (AchievementData achievement in Resources.LoadAll<AchievementData>("Achievements"))
+                        if (!string.IsNullOrEmpty(achievement.id) && !fresh.completedAchievements.Contains(achievement.id))
+                            fresh.completedAchievements.Add(achievement.id);
+                    save.ReplaceDataInMemory(fresh, saveToActiveStorage: true);
+
+                    UnityEngine.Random.InitState(Seed);
+                    ArenaGenerator.SetNextRunSeedOverride(Seed);
+                    if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+                    yield return SceneManager.LoadSceneAsync("Gameplay");
+                    var game = Object.FindAnyObjectByType<GameManager>();
+                    for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+                    Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+                    Assert.That(Screen.width, Is.EqualTo(size.x));
+
+                    yield return Capture2120eRun(game, suffix);
+                }
+            }
+            finally
+            {
+                ArenaGenerator.SetNextRunSeedOverride(null);
+                audio?.SetRequiresUserGestureForTesting(false);
+                UnityEngine.Random.state = randomState;
+                Object.Destroy(profile);
+                SelectGameViewSize(1080, 1920);
+            }
+        }
+
+        private static IEnumerator Capture2120eRun(GameManager game, string suffix)
+        {
+            var hero = Object.FindAnyObjectByType<HeroHealth>();
+            hero.SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            var waves = Object.FindAnyObjectByType<EnemySpawner>();
+            waves.SetSpawnFrozen(true);
+            waves.DespawnAllActiveEnemies();
+
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            Assert.That(heroAbilities, Is.Not.Null);
+            Assert.That(heroAbilities.MaxAbilityLevel, Is.EqualTo(5), "Base ability cap Lv 5");
+            Assert.That(heroAbilities.AddAbility(Load<AbilityData>(Abilities + "FireballData.asset")), Is.True);
+            Assert.That(heroAbilities.AddAbility(Load<AbilityData>(Abilities + "GlacialShatterData.asset")), Is.True);
+            Assert.That(heroAbilities.AddAbility(Load<AbilityData>(Abilities + "RainCloudData.asset")), Is.True);
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.That(heroAbilities.UpgradeAbility("Fireball", ModifierType.Count, 1f), Is.True);
+            }
+            yield return WaitFrames(4);
+
+            var cardUI = Object.FindAnyObjectByType<CardSelectionUI>(FindObjectsInactive.Include);
+            Assert.That(game.PauseForLevelUp(), Is.True);
+            var offer = new List<CardData>
+            {
+                Load<CardData>(Cards + "FireballMod_Count.asset"),
+                Load<CardData>(Cards + "GlacialShatterMod_Cooldown.asset"),
+                Load<CardData>(Cards + "RainCloudMod_Count.asset")
+            };
+            cardUI.ShowCards(offer, _ => { });
+            yield return WaitRealtime(0.8f);
+            AssertTextsAboveMinSize(cardUI.transform, $"LevelUp2120e {suffix}");
+
+            CardUI firstSlot = null;
+            foreach (CardUI slot in cardUI.GetComponentsInChildren<CardUI>(includeInactive: false))
+            {
+                if (slot.CurrentData == null) continue;
+                foreach (TMP_Text tmp in slot.GetComponentsInChildren<TMP_Text>(includeInactive: false))
+                {
+                    if (tmp.name.IndexOf("Desc", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        StringAssert.DoesNotContain("1/", tmp.text);
+                        StringAssert.DoesNotContain("max ", tmp.text);
+                        StringAssert.DoesNotContain("макс", tmp.text);
+                    }
+                }
+                if (slot.CurrentData == offer[0]) firstSlot = slot;
+            }
+            Assert.That(firstSlot, Is.Not.Null);
+            StringAssert.Contains(Loc.Get("ui.card.max", "MAX"), firstSlot.LevelBadgeLabel);
+            StringAssert.Contains("5", firstSlot.LevelBadgeLabel);
+
+            yield return Capture($"21_20e_levelup_{suffix}.png");
+            cardUI.Hide();
+            game.ResumeFromLevelUp();
+        }
+
         private static void PrepareSave(SaveManager save, BalanceBotMetaProfile profile)
         {
             save.ReplaceDataInMemory(profile.BuildSaveData("knight"), saveToActiveStorage: true);

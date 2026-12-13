@@ -61,7 +61,7 @@ namespace ProjectB.Abilities
                 },
                 collectionCheck: false,
                 defaultCapacity: 6,
-                maxSize: 32);
+                maxSize: 64);
 
             if (Application.isPlaying) PrewarmPools(4);
         }
