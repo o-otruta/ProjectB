@@ -417,7 +417,7 @@ namespace ProjectB.Enemies
                 int dmg = Mathf.Max(1, Mathf.RoundToInt(bossData.demonChargeDamage * currentDamageMultiplier));
                 if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
                 {
-                    heroHealth.TakeDamage(dmg, "DemonLord_FireCharge");
+                    heroHealth.TakeDamage(dmg, "DemonLord_FireCharge", fromBoss: IsBossOrMiniBoss);
                 }
                 else
                 {
@@ -456,7 +456,8 @@ namespace ProjectB.Enemies
                         finalDmg,
                         target,
                         targetDamageable,
-                        "DemonLord_Fireball");
+                        "DemonLord_Fireball",
+                        fromBoss: IsBossOrMiniBoss);
                 }
             }
 
@@ -537,7 +538,7 @@ namespace ProjectB.Enemies
                         int dmg = Mathf.Max(1, Mathf.RoundToInt(bossData.demonMeteorDamage * currentDamageMultiplier));
                         if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
                         {
-                            heroHealth.TakeDamage(dmg, "DemonLord_Meteor");
+                            heroHealth.TakeDamage(dmg, "DemonLord_Meteor", fromBoss: IsBossOrMiniBoss);
                         }
                         else
                         {

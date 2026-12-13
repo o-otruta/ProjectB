@@ -241,7 +241,7 @@ namespace ProjectB.Enemies
                     int dmg = Mathf.Max(1, Mathf.RoundToInt(bossData.spikeDamage * currentDamageMultiplier));
                     if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
                     {
-                        heroHealth.TakeDamage(dmg, "FrostLich_IceSpikes");
+                        heroHealth.TakeDamage(dmg, "FrostLich_IceSpikes", fromBoss: IsBossOrMiniBoss);
                     }
                     else
                     {
@@ -303,7 +303,7 @@ namespace ProjectB.Enemies
             int dmg = Mathf.Max(1, Mathf.RoundToInt(bossData.blizzardTickDamage * currentDamageMultiplier));
             if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
             {
-                heroHealth.TakeDamage(dmg, "FrostLich_Blizzard");
+                heroHealth.TakeDamage(dmg, "FrostLich_Blizzard", fromBoss: IsBossOrMiniBoss);
             }
             else
             {

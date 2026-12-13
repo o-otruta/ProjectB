@@ -142,8 +142,12 @@ namespace ProjectB.UI.DevMenu
         {
             HeroElementStatus h = Elemental?.HeroStatus;
             if (h == null) return "No hero statuses";
-            return $"On the hero now: x{h.EnemyFactor:0.00}  |  fire {h.BurningPerSecond:0.#}/s  |  " +
-                   $"poison {h.PoisonedPerSecond:0.#}/s  |  current {h.CurrentPerTick}/tick  |  explosion {h.ExplosionDamage}";
+            string fire = h.SignedBurningPerSecond < 0f ? $"+{-h.SignedBurningPerSecond:0.#}HP" : $"{h.SignedBurningPerSecond:0.#}";
+            string poison = h.SignedPoisonedPerSecond < 0f ? $"+{-h.SignedPoisonedPerSecond:0.#}HP" : $"{h.SignedPoisonedPerSecond:0.#}";
+            string current = h.SignedCurrentPerTick < 0 ? $"+{-h.SignedCurrentPerTick}HP" : $"{h.SignedCurrentPerTick}";
+            string explosion = h.SignedExplosionDamage < 0 ? $"+{-h.SignedExplosionDamage}HP" : $"{h.SignedExplosionDamage}";
+            return $"On the hero now: x{h.EnemyFactor:0.00}  |  fire {fire}/s  |  " +
+                   $"poison {poison}/s  |  current {current}/tick  |  explosion {explosion}";
         }
 
         /// <summary>The hero's element statuses and the speed they leave him.</summary>

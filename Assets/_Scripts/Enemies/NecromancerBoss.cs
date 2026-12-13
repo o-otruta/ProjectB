@@ -146,7 +146,8 @@ namespace ProjectB.Enemies
                     finalDamage,
                     target,
                     targetDamageable,
-                    "Necromancer_Volley");
+                    "Necromancer_Volley",
+                    fromBoss: IsBossOrMiniBoss);
             }
 
             TriggerCastPose();

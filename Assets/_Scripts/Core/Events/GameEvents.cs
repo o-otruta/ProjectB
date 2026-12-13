@@ -956,6 +956,23 @@ namespace ProjectB.Core.Events
         }
     }
 
+    /// <summary>Hero was healed by an element whose resistance exceeded 100% (21.20d).</summary>
+    public struct HeroHealedEvent
+    {
+        public int Amount;
+        public int CurrentHp;
+        public int MaxHp;
+        public ProjectB.Elements.Element Element;
+
+        public HeroHealedEvent(int amount, int currentHp, int maxHp, ProjectB.Elements.Element element)
+        {
+            Amount = amount;
+            CurrentHp = currentHp;
+            MaxHp = maxHp;
+            Element = element;
+        }
+    }
+
     /// <summary>
     /// Игроку показан набор карточек LevelUp (начальный или после реролла).
     /// </summary>

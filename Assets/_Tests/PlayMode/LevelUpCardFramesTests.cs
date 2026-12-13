@@ -1,0 +1,203 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using NUnit.Framework;
+using ProjectB.Abilities;
+using ProjectB.Arena;
+using ProjectB.Core;
+using ProjectB.Core.BalanceBot;
+using ProjectB.Data;
+using ProjectB.Elements;
+using ProjectB.Enemies;
+using ProjectB.LevelUp;
+using ProjectB.Meta;
+using ProjectB.Player;
+using ProjectB.UI;
+using TMPro;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using VContainer;
+using Object = UnityEngine.Object;
+
+namespace ProjectB.Tests.PlayMode
+{
+    /// <summary>
+    /// Acceptance screenshots for 21.20d in landscape (1920x1080) and portrait (1080x1920):
+    /// LevelUp with IronSkinMod, IronSkinMod_BossResist, TitanHeartMod_FireResist; and Pause Reaction Codex
+    /// scrolled to "On you" with 150% fire resistance and 50% shared elemental protection.
+    /// </summary>
+    public class LevelUpCardFramesTests
+    {
+        private const string OutputDirectory = "Screenshots/Sprint21/21_20";
+        private const string Abilities = "Assets/_ScriptableObjects/Abilities/";
+        private const string Cards = "Assets/_ScriptableObjects/Cards/";
+        private const int Seed = 1900;
+
+        private static readonly Vector2Int[] Sizes =
+        {
+            new Vector2Int(1920, 1080),
+            new Vector2Int(1080, 1920)
+        };
+
+        [UnityTest, Explicit("Switches the Game view size and writes screenshots; run by hand")]
+        public IEnumerator Capture2120dFrames()
+        {
+            if (!RootServices.TryResolve<SaveManager>(out var save))
+            {
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+                Assert.That(RootServices.TryResolve(out save), Is.True);
+            }
+
+            using var saveIsolation = new BalanceBotSaveIsolationScope(save);
+            RootServices.TryResolve<AudioManager>(out var audio);
+            audio?.SetRequiresUserGestureForTesting(true);
+            var profile = ScriptableObject.CreateInstance<BalanceBotMetaProfile>();
+            profile.tier = BalanceBotMetaTier.Full;
+            profile.profileId = "Full";
+            var randomState = UnityEngine.Random.state;
+            Directory.CreateDirectory(OutputDirectory);
+            try
+            {
+                foreach (Vector2Int size in Sizes)
+                {
+                    Assert.That(SelectGameViewSize(size.x, size.y), Is.True, $"Game view {size.x}x{size.y}");
+                    yield return WaitFrames(8);
+                    string suffix = $"{size.x}x{size.y}";
+
+                    PrepareSave(save, profile);
+                    UnityEngine.Random.InitState(Seed);
+                    ArenaGenerator.SetNextRunSeedOverride(Seed);
+                    if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+                    yield return SceneManager.LoadSceneAsync("Gameplay");
+                    var game = Object.FindAnyObjectByType<GameManager>();
+                    for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+                    Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+                    Assert.That(Screen.width, Is.EqualTo(size.x));
+
+                    yield return CaptureRun(game, suffix);
+                }
+            }
+            finally
+            {
+                ArenaGenerator.SetNextRunSeedOverride(null);
+                audio?.SetRequiresUserGestureForTesting(false);
+                UnityEngine.Random.state = randomState;
+                Object.Destroy(profile);
+                SelectGameViewSize(1080, 1920);
+            }
+        }
+
+        private static void PrepareSave(SaveManager save, BalanceBotMetaProfile profile)
+        {
+            save.ReplaceDataInMemory(profile.BuildSaveData("knight"), saveToActiveStorage: true);
+            save.SetTalentLevel("loot_start_level", 0, saveImmediately: false);
+            foreach (AchievementData achievement in Resources.LoadAll<AchievementData>("Achievements"))
+                if (!string.IsNullOrEmpty(achievement.id) && !save.Data.completedAchievements.Contains(achievement.id))
+                    save.Data.completedAchievements.Add(achievement.id);
+        }
+
+        private static IEnumerator CaptureRun(GameManager game, string suffix)
+        {
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            var stats = scope.Container.Resolve<HeroRuntimeStats>();
+
+            var hero = Object.FindAnyObjectByType<HeroHealth>();
+            hero.SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            var waves = Object.FindAnyObjectByType<EnemySpawner>();
+            waves.SetSpawnFrozen(true);
+            waves.DespawnAllActiveEnemies();
+
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            Assert.That(heroAbilities, Is.Not.Null);
+            heroAbilities.AddAbility(Load<AbilityData>(Abilities + "IronSkinData.asset"));
+            heroAbilities.AddAbility(Load<AbilityData>(Abilities + "TitanHeartData.asset"));
+            yield return WaitFrames(4);
+
+            // 1. LevelUp showing the 21.20d passive modifier cards
+            var cardUI = Object.FindAnyObjectByType<CardSelectionUI>(FindObjectsInactive.Include);
+            Assert.That(game.PauseForLevelUp(), Is.True);
+            var offer = new List<CardData>
+            {
+                Load<CardData>(Cards + "IronSkinMod.asset"),
+                Load<CardData>(Cards + "IronSkinMod_BossResist.asset"),
+                Load<CardData>(Cards + "TitanHeartMod_FireResist.asset")
+            };
+            cardUI.ShowCards(offer, _ => { });
+            yield return WaitRealtime(0.8f);
+            AssertTextsAboveMinSize(cardUI.transform, $"LevelUp {suffix}");
+            yield return Capture($"21_20d_levelup_{suffix}.png");
+            cardUI.Hide();
+            game.ResumeFromLevelUp();
+            yield return WaitFrames(4);
+
+            // 2. Pause Reaction Codex scrolled to "On you" with 150% fire / 50% poison & lightning
+            stats.SetElementalProtection(0.5f);
+            stats.AddElementResistancePercent(Element.Fire, 100f);
+            var pause = Object.FindAnyObjectByType<PauseMenuUI>(FindObjectsInactive.Include);
+            pause.OnPauseClicked();
+            yield return WaitRealtime(0.5f);
+            pause.OnReactionsClicked();
+            yield return WaitRealtime(0.4f);
+            Assert.That(pause.IsReactionCodexOpen, Is.True);
+            var scroll = pause.ReactionCodex.Card.GetComponent<ScrollRect>();
+            scroll.verticalNormalizedPosition = 0f;
+            yield return WaitFrames(4);
+            AssertTextsAboveMinSize(pause.ReactionCodex.transform, $"Codex {suffix}");
+            yield return Capture($"21_20d_codex_{suffix}.png");
+        }
+
+        private static void AssertTextsAboveMinSize(Transform root, string context)
+        {
+            float minSize = UiTheme.Current != null ? UiTheme.Current.minTextSize : 24f;
+            foreach (TMP_Text text in root.GetComponentsInChildren<TMP_Text>(includeInactive: false))
+            {
+                if (!text.isActiveAndEnabled || string.IsNullOrWhiteSpace(text.text)) continue;
+                Assert.That(text.fontSize, Is.GreaterThanOrEqualTo(minSize - 0.01f),
+                    $"{context}: {text.name} fontSize={text.fontSize} < minTextSize={minSize} ('{text.text}')");
+            }
+        }
+
+        private static T Load<T>(string path) where T : Object
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            Assert.That(asset, Is.Not.Null, path);
+            return asset;
+        }
+
+        private static bool SelectGameViewSize(int width, int height)
+        {
+            Type presets = Type.GetType("ProjectB.EditorScripts.GameViewPresets, ProjectB.Editor");
+            MethodInfo select = presets?.GetMethod("SelectSize", BindingFlags.Public | BindingFlags.Static);
+            return select != null && (bool)select.Invoke(null, new object[] { width, height });
+        }
+
+        private static IEnumerator WaitFrames(int frames)
+        {
+            for (int i = 0; i < frames; i++) yield return null;
+        }
+
+        private static IEnumerator WaitRealtime(float seconds)
+        {
+            float end = Time.realtimeSinceStartup + seconds;
+            while (Time.realtimeSinceStartup < end) yield return null;
+        }
+
+        private static IEnumerator Capture(string fileName)
+        {
+            yield return new WaitForEndOfFrame();
+            Texture2D texture = ScreenCapture.CaptureScreenshotAsTexture();
+            string path = Path.Combine(OutputDirectory, fileName);
+            File.WriteAllBytes(path, texture.EncodeToPNG());
+            Debug.Log($"[LevelUpCardFrames] {path} {texture.width}x{texture.height}");
+            Object.Destroy(texture);
+        }
+    }
+}
+#endif

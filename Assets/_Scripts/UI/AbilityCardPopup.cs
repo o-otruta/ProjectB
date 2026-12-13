@@ -143,6 +143,10 @@ namespace ProjectB.UI
                 AddValue(key, type == PassiveEffectType.HealthRegenPerSecond ? passive.CurrentRegenPerSecond : passive.CurrentEffectValue);
             if (passive.CurrentCritMultiplierBonus != 0f)
                 AddValue("crit_multiplier", passive.CurrentCritMultiplierBonus);
+            if (passive.CurrentBossDamageReductionPercent > 0f)
+                AddValue("boss_damage_reduction", passive.CurrentBossDamageReductionPercent);
+            if (passive.CurrentFireResistancePercent > 0f)
+                AddValue("fire_resistance", passive.CurrentFireResistancePercent);
         }
 
         private void Build()

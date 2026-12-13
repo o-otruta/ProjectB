@@ -147,7 +147,7 @@ namespace ProjectB.Enemies
                 {
                     if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
                     {
-                        heroHealth.TakeDamage(baseExplosionDamage, HeroDamageSourceId);
+                        heroHealth.TakeDamage(baseExplosionDamage, HeroDamageSourceId, fromBoss: IsBossOrMiniBoss);
                     }
                     else
                     {

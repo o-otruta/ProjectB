@@ -61,6 +61,8 @@ namespace ProjectB.Elements
         private string poisonedSource;
         private bool burningSelf;
         private bool poisonedSelf;
+        private int burningSign;
+        private int poisonedSign;
 
         [Inject]
         public HeroElementStatus(ElementalSystem elemental, HeroHealth hero, HeroMovement movement,
@@ -97,6 +99,9 @@ namespace ProjectB.Elements
         /// <summary>The part of <see cref="DamageTaken"/> that came from his own puddles, clouds and fronts.</summary>
         public int OwnDamageTaken { get; private set; }
 
+        /// <summary>Health restored by elements whose resistance exceeded 100% this run (21.20d).</summary>
+        public int HealedTotal { get; private set; }
+
         /// <summary>Seconds of the run the statuses slowed the hero (Chilled, Tarred, Frozen, Stunned).</summary>
         public float SlowedSeconds { get; private set; }
 
@@ -118,15 +123,31 @@ namespace ProjectB.Elements
         /// <summary>Share of element damage and of Freeze / Stun time the hero still takes (elemental protection).</summary>
         public float TakenMultiplier => stats != null ? stats.ElementalDamageTakenMultiplier : 1f;
 
-        public float BurningPerSecond => Amount(Config.burningPerSecond);
+        public float ElementResistance(Element element) => stats != null ? stats.GetElementResistance(element) : 0f;
+        public float ElementDamageMultiplier(Element element) => stats != null ? stats.GetElementDamageMultiplier(element) : 1f;
+        public float ControlDurationMultiplier(Element element) => stats != null ? stats.GetElementControlDurationMultiplier(element) : 1f;
 
-        public float PoisonedPerSecond => Amount(Config.poisonedPerSecond);
+        /// <summary>Signed damage (&gt; 0) or heal (&lt; 0) per second of Burning (fire resistance).</summary>
+        public float SignedBurningPerSecond => SignedHealthDamage(Config.burningPerSecond, EnemyFactor, ElementDamageMultiplier(Element.Fire));
 
-        /// <summary>Damage of one tick of current; at least 1 when it has power.</summary>
-        public int CurrentPerTick => Round(Amount(Config.currentPerTick));
+        /// <summary>Signed damage (&gt; 0) or heal (&lt; 0) per second of Poisoned (poison resistance).</summary>
+        public float SignedPoisonedPerSecond => SignedHealthDamage(Config.poisonedPerSecond, EnemyFactor, ElementDamageMultiplier(Element.Poison));
 
-        /// <summary>Damage of one Explosion; at least 1 when it has power.</summary>
-        public int ExplosionDamage => Round(Amount(Config.explosionDamage));
+        /// <summary>Signed damage (&gt; 0) or heal (&lt; 0) of one tick of electric current (lightning resistance).</summary>
+        public int SignedCurrentPerTick => RoundSignedDamage(SignedHealthDamage(Config.currentPerTick, EnemyFactor, ElementDamageMultiplier(Element.Lightning)));
+
+        /// <summary>Signed damage (&gt; 0) or heal (&lt; 0) of one Explosion (fire resistance).</summary>
+        public int SignedExplosionDamage => RoundSignedDamage(SignedHealthDamage(Config.explosionDamage, EnemyFactor, ElementDamageMultiplier(Element.Fire)));
+
+        public float BurningPerSecond => Mathf.Max(0f, SignedBurningPerSecond);
+
+        public float PoisonedPerSecond => Mathf.Max(0f, SignedPoisonedPerSecond);
+
+        /// <summary>Damage of one tick of current; at least 1 when it has power and resistance &lt; 100%.</summary>
+        public int CurrentPerTick => Mathf.Max(0, SignedCurrentPerTick);
+
+        /// <summary>Damage of one Explosion; at least 1 when it has power and resistance &lt; 100%.</summary>
+        public int ExplosionDamage => Mathf.Max(0, SignedExplosionDamage);
 
         void ITickable.Tick() => Tick(Time.deltaTime);
 
@@ -150,11 +171,13 @@ namespace ProjectB.Elements
 
             if (state.Active && !hero.IsDead)
             {
+                SyncActiveStatusDps();
                 StatusTick tick = ElementRules.Tick(ref state, deltaTime, EnemyClass.Hero, ElementCfg, ReactionCfg, config);
-                if (tick.BurnDamage > 0) Deal(tick.BurnDamage, BurningSource(tick.BurnFromWildfire), burningSelf);
+                if (tick.BurnDamage > 0)
+                    ResolveElementTick(Element.Fire, tick.BurnDamage, BurningSource(tick.BurnFromWildfire), burningSelf);
                 if (tick.PoisonDamage > 0 && !hero.IsDead)
                 {
-                    Deal(tick.PoisonDamage,
+                    ResolveElementTick(Element.Poison, tick.PoisonDamage,
                         poisonedSelf ? PoisonedSelfSourceId : poisonedSource ?? StatusDamageIds.Poisoned, poisonedSelf);
                 }
             }
@@ -170,7 +193,7 @@ namespace ProjectB.Elements
         /// itself through <see cref="HeroHealth.TakeDamage"/> (armour, i-frames) with the reaction's multiplier
         /// (Wet + frost or lightning +25 %, Thermal Shock). Returns the outcome on the hero.
         /// </summary>
-        public HitOutcome ApplyElementHit(Element element, int hitDamage, string sourceId)
+        public HitOutcome ApplyElementHit(Element element, int hitDamage, string sourceId, bool fromBoss = false)
         {
             HitOutcome outcome = HitOutcome.None;
             if (!Enabled || hero.IsDead) return outcome;
@@ -181,28 +204,42 @@ namespace ProjectB.Elements
                 int damage = Mathf.Approximately(outcome.DamageMultiplier, 1f)
                     ? hitDamage
                     : Mathf.Max(1, Mathf.RoundToInt(hitDamage * outcome.DamageMultiplier));
-                hero.TakeDamage(damage, sourceId);
+                hero.TakeDamage(damage, sourceId, fromBoss);
             }
             RefreshSpeed();
             return outcome;
         }
 
         /// <summary>
-        /// An Explosion front reached the hero: <see cref="ExplosionDamage"/> once (× Thermal Shock on a Frozen hero),
-        /// then the fire of the blast (Burning, or a puff on a Wet hero). The same numbers for an enemy and an own front
-        /// (<paramref name="owner"/> names the death cause). Returns the damage dealt.
+        /// An Explosion front reached the hero: <see cref="SignedExplosionDamage"/> once (× Thermal Shock on a Frozen hero),
+        /// then the fire of the blast (Burning, or a puff on a Wet hero). When fire resistance exceeds 100%, the blast
+        /// heals instead of hurting. Returns the damage dealt (0 when immune or healed).
         /// </summary>
         public int ApplyExplosion(ElementOwner owner = ElementOwner.Enemy)
         {
             if (!Enabled || hero.IsDead || hero.IsStatusImmune) return 0;
             HitOutcome outcome = Apply(Element.Fire, ElementSource.Enemy, HitTraits.None, null, owner);
-            int damage = ExplosionDamage;
-            if (damage > 0 && !Mathf.Approximately(outcome.DamageMultiplier, 1f))
-                damage = Mathf.Max(1, Mathf.RoundToInt(damage * outcome.DamageMultiplier));
-            bool own = owner == ElementOwner.Hero;
-            int dealt = damage > 0
-                ? Deal(damage, own ? ExplosionSelfSourceId : ExplosionSourceId, own, HeroDamageKind.Hit)
-                : 0;
+            int signed = SignedExplosionDamage;
+            if (signed == 0)
+            {
+                RefreshSpeed();
+                return 0;
+            }
+
+            int magnitude = Mathf.Abs(signed);
+            if (!Mathf.Approximately(outcome.DamageMultiplier, 1f))
+                magnitude = Mathf.Max(1, Mathf.RoundToInt(magnitude * outcome.DamageMultiplier));
+
+            int dealt = 0;
+            if (signed > 0)
+            {
+                bool own = owner == ElementOwner.Hero;
+                dealt = Deal(magnitude, own ? ExplosionSelfSourceId : ExplosionSourceId, own, HeroDamageKind.Hit);
+            }
+            else
+            {
+                HealFromElement(Element.Fire, magnitude);
+            }
             RefreshSpeed();
             return dealt;
         }
@@ -216,6 +253,8 @@ namespace ProjectB.Elements
             poisonedSource = null;
             burningSelf = false;
             poisonedSelf = false;
+            burningSign = 0;
+            poisonedSign = 0;
             RefreshSpeed();
         }
 
@@ -295,15 +334,22 @@ namespace ProjectB.Elements
             }
         }
 
-        /// <summary>Water and steam under current: Wet, then lightning on the Wet hero (Stun), and the jolt.</summary>
+        /// <summary>Water and steam under current: Wet, then lightning on the Wet hero (Stun), and the jolt (or heal above 100%).</summary>
         private void ApplyCurrent(string sourceId, ElementOwner owner)
         {
             Apply(Element.Water, ElementSource.Surface, HitTraits.None, null, owner);
             Apply(Element.Lightning, ElementSource.Surface, HitTraits.None, null, owner);
-            int damage = CurrentPerTick;
-            if (damage <= 0 || hero.IsDead) return;
-            bool own = owner == ElementOwner.Hero;
-            Deal(damage, own ? CurrentSelfSourceId : sourceId ?? CurrentSourceId, own);
+            int signed = SignedCurrentPerTick;
+            if (signed == 0 || hero.IsDead) return;
+            if (signed > 0)
+            {
+                bool own = owner == ElementOwner.Hero;
+                Deal(signed, own ? CurrentSelfSourceId : sourceId ?? CurrentSourceId, own);
+            }
+            else
+            {
+                HealFromElement(Element.Lightning, -signed);
+            }
         }
 
         /// <summary>Element damage the quiet way; counts the health the hero actually lost. Returns it.</summary>
@@ -317,15 +363,71 @@ namespace ProjectB.Elements
             return dealt;
         }
 
+        private int HealFromElement(Element element, int amount)
+        {
+            if (hero.IsStatusImmune || amount <= 0) return 0;
+            int healed = hero.HealFromElement(amount, element);
+            HealedTotal += healed;
+            return healed;
+        }
+
+        private void ResolveElementTick(Element element, int magnitude, string sourceId, bool own)
+        {
+            float mult = ElementDamageMultiplier(element);
+            if (mult > 0f)
+            {
+                Deal(magnitude, sourceId, own);
+            }
+            else if (mult < 0f)
+            {
+                HealFromElement(element, magnitude);
+            }
+        }
+
+        private void SyncActiveStatusDps()
+        {
+            if (state.Has(StatusFlags.Burning))
+            {
+                float signed = SignedBurningPerSecond;
+                int sign = signed > 0f ? 1 : signed < 0f ? -1 : 0;
+                if (sign != burningSign)
+                {
+                    state.BurnCarry = 0f;
+                    burningSign = sign;
+                }
+                state.BurningBaseDps = Mathf.Abs(signed);
+            }
+            else
+            {
+                burningSign = 0;
+            }
+
+            if (state.Has(StatusFlags.Poisoned))
+            {
+                float signed = SignedPoisonedPerSecond;
+                int sign = signed > 0f ? 1 : signed < 0f ? -1 : 0;
+                if (sign != poisonedSign)
+                {
+                    state.PoisonCarry = 0f;
+                    poisonedSign = sign;
+                }
+                state.PoisonedDps = Mathf.Abs(signed);
+            }
+            else
+            {
+                poisonedSign = 0;
+            }
+        }
+
         private HitOutcome Apply(Element element, int source, HitTraits traits, string sourceId, ElementOwner owner)
         {
-            float statusDps = element switch
+            float signedDps = element switch
             {
-                Element.Fire => BurningPerSecond,
-                Element.Poison => PoisonedPerSecond,
+                Element.Fire => SignedBurningPerSecond,
+                Element.Poison => SignedPoisonedPerSecond,
                 _ => 0f
             };
-            HitOutcome outcome = ElementRules.ApplyHit(ref state, element, source, statusDps, EnemyClass.Hero, traits,
+            HitOutcome outcome = ElementRules.ApplyHit(ref state, element, source, Mathf.Abs(signedDps), EnemyClass.Hero, traits,
                 ElementCfg, ReactionCfg, config);
             if (!outcome.Applied) return outcome;
 
@@ -335,19 +437,37 @@ namespace ProjectB.Elements
             {
                 burningSource = self ? null : sourceId;
                 burningSelf = self;
+                int sign = signedDps > 0f ? 1 : signedDps < 0f ? -1 : 0;
+                if (sign != burningSign)
+                {
+                    state.BurnCarry = 0f;
+                    burningSign = sign;
+                }
+                state.BurningBaseDps = Mathf.Abs(signedDps);
             }
             if (element == Element.Poison)
             {
                 poisonedSource = self ? null : sourceId;
                 poisonedSelf = self;
+                int sign = signedDps > 0f ? 1 : signedDps < 0f ? -1 : 0;
+                if (sign != poisonedSign)
+                {
+                    state.PoisonCarry = 0f;
+                    poisonedSign = sign;
+                }
+                state.PoisonedDps = Mathf.Abs(signedDps);
             }
 
             // Elemental protection shortens the strong slows of Freeze and Stun as it cuts the damage.
-            float taken = TakenMultiplier;
-            if (taken < 1f)
+            if ((outcome.Added & StatusFlags.Frozen) != 0)
             {
-                if ((outcome.Added & StatusFlags.Frozen) != 0) state.FrozenTime *= taken;
-                if ((outcome.Added & StatusFlags.Stunned) != 0) state.StunnedTime *= taken;
+                float frostMult = ControlDurationMultiplier(Element.Frost);
+                if (frostMult < 1f) state.FrozenTime *= frostMult;
+            }
+            if ((outcome.Added & StatusFlags.Stunned) != 0)
+            {
+                float lightningMult = ControlDurationMultiplier(Element.Lightning);
+                if (lightningMult < 1f) state.StunnedTime *= lightningMult;
             }
             return outcome;
         }
@@ -378,7 +498,16 @@ namespace ProjectB.Elements
         public static float HealthDamage(float healthAtStart, float enemyFactor, float takenMultiplier) =>
             Mathf.Max(0f, healthAtStart) * Mathf.Max(0f, enemyFactor) * Mathf.Max(0f, takenMultiplier);
 
+        /// <summary>Signed element damage (&gt; 0) or healing (&lt; 0) when resistance exceeds 100% (21.20d).</summary>
+        public static float SignedHealthDamage(float healthAtStart, float enemyFactor, float multiplier) =>
+            Mathf.Max(0f, healthAtStart) * Mathf.Max(0f, enemyFactor) * multiplier;
+
         /// <summary>Whole damage of one tick or one blast: at least 1 when it has power.</summary>
         public static int RoundDamage(float raw) => raw > 0f ? Mathf.Max(1, Mathf.RoundToInt(raw)) : 0;
+
+        /// <summary>Whole damage (&gt; 0) or healing (&lt; 0) of one tick or one blast: at least 1 in magnitude when non-zero.</summary>
+        public static int RoundSignedDamage(float raw) =>
+            raw > 0f ? Mathf.Max(1, Mathf.RoundToInt(raw)) :
+            raw < 0f ? -Mathf.Max(1, Mathf.RoundToInt(-raw)) : 0;
     }
 }

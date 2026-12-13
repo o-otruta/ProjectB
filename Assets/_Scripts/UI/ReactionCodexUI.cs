@@ -262,6 +262,9 @@ namespace ProjectB.UI
             {
                 SetGlyph(onYouLines[i].Icon, ReactionCodexText.OnYouGlyph(i), elements, true);
                 onYouLines[i].Text.text = ReactionCodexText.OnYouLine(i, in figures, reactions);
+                onYouLines[i].Text.color = ReactionCodexText.IsOnYouHealing(i, in figures)
+                    ? theme.success
+                    : theme.textPrimary;
             }
             slowLine.text = ReactionCodexText.SlowLine(elements);
             wetLine.text = ReactionCodexText.WetLine(in figures);

@@ -62,10 +62,22 @@ namespace ProjectB.UI
             UiCanvasIsolation.Isolate(gameObject);
         }
 
+        public static StatusFlags FilterDamagingStatuses(HeroElementStatus status)
+        {
+            if (status == null) return StatusFlags.None;
+            StatusFlags flags = status.Flags;
+            if (flags == StatusFlags.None) return StatusFlags.None;
+            if (status.ElementDamageMultiplier(Element.Fire) <= 0f) flags &= ~StatusFlags.Burning;
+            if (status.ElementDamageMultiplier(Element.Poison) <= 0f) flags &= ~StatusFlags.Poisoned;
+            if (status.ElementDamageMultiplier(Element.Lightning) <= 0f)
+                flags &= ~(StatusFlags.Shocked | StatusFlags.Stunned);
+            return flags;
+        }
+
         private void Update()
         {
             HeroHealth hero = status != null && status.Enabled ? status.Hero : null;
-            StatusFlags flags = hero != null && !hero.IsDead ? status.Flags : StatusFlags.None;
+            StatusFlags flags = hero != null && !hero.IsDead ? FilterDamagingStatuses(status) : StatusFlags.None;
             HeroStatusFeedback mode = hero != null ? hero.StatusFeedback : HeroStatusFeedback.Full;
             Tick(flags, mode, Time.unscaledDeltaTime);
         }

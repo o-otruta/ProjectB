@@ -92,7 +92,7 @@ namespace ProjectB.Editor
 
             // --- Defense ---
             L("def_hp", TalentBranch.Defense, -75, 70, P(ORIGIN_ID), "Health", "heart", 10, 8, 80, 1.25f, TalentEffectType.MaxHpPercent),
-            L("def_armor", TalentBranch.Defense, -160, 95, P("def_hp"), "Armor", "shield", 5, 3, 150, 1.30f, TalentEffectType.ArmorFlat),
+            L("def_armor", TalentBranch.Defense, -160, 95, P("def_hp"), "Armor", "shield", 5, 1, 150, 1.30f, TalentEffectType.ArmorFlat),
             L("def_healing", TalentBranch.Defense, -100, 155, P("def_hp"), "Healing", "heal", 5, 10, 150, 1.30f, TalentEffectType.HealingPercent),
             L("def_speed", TalentBranch.Defense, -250, 135, P("def_armor", "def_healing"), "Move Speed", "bolt", 5, 3, 200, 1.30f, TalentEffectType.MoveSpeedPercent),
             L("def_regen", TalentBranch.Defense, -185, 215, P("def_armor", "def_healing"), "Regeneration", "regen", 5, 0.2f, 250, 1.30f, TalentEffectType.RegenPerSecond),

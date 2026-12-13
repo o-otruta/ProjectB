@@ -40,6 +40,7 @@ namespace ProjectB.Combat
         private string sourceId;
         private Element element;
         private ElementalSystem elemental;
+        private bool fromBoss;
         private bool isReturned;
         private float age;
         private float travelled;
@@ -74,10 +75,11 @@ namespace ProjectB.Combat
             IObjectPool<EnemyProjectile> projectilePool,
             Transform targetHero = null,
             IDamageable targetHeroDamageable = null,
-            string sourceId = "EnemyProjectile")
+            string sourceId = "EnemyProjectile",
+            bool fromBoss = false)
         {
             Initialize(damage, speed, shootDirection, projectilePool, targetHero, targetHeroDamageable, sourceId,
-                Element.None, null);
+                Element.None, null, fromBoss);
         }
 
         /// <summary>
@@ -94,7 +96,8 @@ namespace ProjectB.Combat
             IDamageable targetHeroDamageable,
             string sourceId,
             Element shotElement,
-            ElementalSystem elementalSystem)
+            ElementalSystem elementalSystem,
+            bool fromBoss = false)
         {
             EnsureLayerMasks();
             this.damage = damage;
@@ -107,6 +110,7 @@ namespace ProjectB.Combat
             this.sourceId = !string.IsNullOrEmpty(sourceId) ? sourceId : "EnemyProjectile";
             this.element = shotElement;
             this.elemental = shotElement != Element.None ? elementalSystem : null;
+            this.fromBoss = fromBoss;
             this.isReturned = false;
             this.age = 0f;
             this.travelled = 0f;
@@ -197,13 +201,13 @@ namespace ProjectB.Combat
             HeroElementStatus status = elemental != null ? elemental.HeroStatus : null;
             if (status != null && ReferenceEquals(status.Hero, heroDamageable))
             {
-                status.ApplyElementHit(element, damage, sourceId);
+                status.ApplyElementHit(element, damage, sourceId, fromBoss);
                 return;
             }
 
             if (heroDamageable is HeroHealth heroHealth)
             {
-                heroHealth.TakeDamage(damage, sourceId);
+                heroHealth.TakeDamage(damage, sourceId, fromBoss);
             }
             else
             {

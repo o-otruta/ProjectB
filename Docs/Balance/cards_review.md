@@ -487,3 +487,26 @@
    - Ответ:  Норм
 6. **Шипы из земли.** A — полоса шипов бежит от героя к ближайшей группе врагов; B — шипы вырастают под несколькими врагами вокруг; C — кольцо вокруг героя (похоже на Seismic Hammer). Стихия — физика: шипы раскалывают замороженных. Улучшения: урон, число шипов, перезарядка, длина. Рекомендация — A.
    - Ответ: В
+
+---
+
+## Итоги 21.20d (13.12.2026)
+
+- **Броня (−1 с удара, минимум 1):** `HeroRuntimeStats.CalculateMitigatedDamage` переведён со старой формулы `damage * 100 / (100 + armor)` на порядок «сначала проценты (снижение урона от боссов и мини-боссов по `IsBoss || isMiniBoss`), затем вычет `Armor`, минимум 1». Урон стихий по-прежнему проходит через `HeroHealth.TakeStatusDamage` мимо брони.
+- **Аудит источников брони:**
+  - `IronSkinData` / `IronSkinCard`: 20 → **1** (`−1` урон с удара).
+  - `IronSkinMod`: +10 → **1** (`−1` урон с удара).
+  - Звезда Созвездия `def_armor` (`ConstellationTreeBuilder` + `def_armor.asset`): 5 × 3 → **5 × 1**, цены прежние (150 × 1.30^ур.).
+  - Герои (`Knight`, `Mage`, `Ranger`, `Necromancer`): пассивной брони нет.
+  - Прочие бонусы забега (`StatUpgradeCardData`, `SecretItemSpawner`, мутаторы): карточек/бонусов с `StatType.Armor` нет (только enum `StatType.Armor`).
+  - Враги: `SiegeGolemite` / `BoneGolem` `shellFlatArmor = 18` — броня панциря врага, не героя, оставлена без изменений.
+- **Снижение урона от боссов:** `ModifierType.BossDamageReduction = 11`, карточка `IronSkinMod_BossResist.asset` (Rare, −5 % урона от боссов и мини-боссов, добавлена в `IronSkinCard.unlockedModifiers` и `CardCatalog.asset`, 106 карт); `fromBoss: IsBossOrMiniBoss` прокинут во все атаки и снаряды врагов и боссов.
+- **Сопротивления стихиям и лечение свыше 100 %:** в `HeroRuntimeStats` добавлены раздельные сопротивления по стихиям поверх общей звезды `def_elements`. В `HeroElementStatus` при сопротивлении `> 100 %` урон огня (Горение, огненные лужи, Взрыв, Пожар), яда и молнии (ток) лечит героя на остаток через `HeroHealth.HealFromElement` (`HeroHealedEvent`), без вспышки удара, без виньетки урона, без свечения статуса (`HeroStatusGlowUI.FilterDamagingStatuses`) и без сброса таймера ачивок «без урона» (`AchievementRunTracker`).
+- **Titan Heart:** `ModifierType.FireResistance = 12`, карточка `TitanHeartMod_FireResist.asset` (Epic, +50 % сопротивления огню, добавлена в `TitanHeartCard.unlockedModifiers` и `CardCatalog.asset`).
+- **Справочник реакций («На вас»):** `ReactionCodexFigures` / `ReactionCodexText` / `ReactionCodexUI` показывают раздельные сопротивления и выводят лечение стихией зелёным цветом в формате `+N HP`.
+- **Локализация EN / UK / RU:** обновлены и добавлены ключи карточек, звезды `def_armor`, `ui.ability_detail.*` и строк лечения в «На вас»; ключевые наборы во всех трёх файлах совпадают.
+- **Тесты и проверки:**
+  - Весь EditMode: **1373/1373** прошли (0 падений), включая новые системные тесты и `GcAllocs` на нулевые аллокации в пути урона и лечения стихией (`HeroRuntimeStatsTests`, `HeroElementStatusTests`, `PassivesAndSecretsTests`, `ReactionUiTests`).
+  - Релизная компиляция скриптов WebGL (`PlayerBuildInterface.CompilePlayerScripts`, `ScriptCompilationOptions.None`): 28 сборок, 0 ошибок.
+  - PlayMode-кадры `LevelUpCardFramesTests.Capture2120dFrames` (пройдено, все тексты `>= UiTheme.minTextSize`): `Screenshots/Sprint21/21_20/21_20d_levelup_1920x1080.png`, `21_20d_levelup_1080x1920.png`, `21_20d_codex_1920x1080.png`, `21_20d_codex_1080x1920.png`.
+- **Не проверено:** живой забег руками и проверка на реальном устройстве (Samsung S10 / планшет); баланс с новыми числами брони и сопротивлений через BalanceBot отложен до завершения всей серии 21.20.

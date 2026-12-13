@@ -12,6 +12,8 @@ namespace ProjectB.Abilities
         PierceCount,
         SlowAmount,
         CritMultiplier = 9,
-        RicochetCount
+        RicochetCount,
+        BossDamageReduction = 11,
+        FireResistance = 12
     }
 }

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: IronSkinMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Iron Skin: +10 Armor'
-  description: Further increases Armor by +10.
+  cardName: 'Iron Skin: -1 Hit Damage'
+  description: Reduces damage from every enemy hit by 1 more (min 1).
   nameKey: card.mod.iron_skin_mod.name
   descriptionKey: card.mod.iron_skin_mod.desc
   icon: {fileID: 21300000, guid: 8ce0d906c7fcd944eab4bd915f26272e, type: 3}
@@ -21,7 +21,7 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: IronSkin
   modifierType: 5
-  value: 10
+  value: 1
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0

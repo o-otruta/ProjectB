@@ -626,6 +626,7 @@ namespace ProjectB.Visuals
                 eventBus.Subscribe<EnemySplitEvent>(OnEnemySplit);
                 eventBus.Subscribe<FrostWispZoneSpawnedEvent>(OnFrostWispZoneSpawned);
                 eventBus.Subscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
+                eventBus.Subscribe<HeroHealedEvent>(OnHeroHealed);
             }
 
             if (heroHealth != null)
@@ -687,6 +688,7 @@ namespace ProjectB.Visuals
                 eventBus.Unsubscribe<EnemySplitEvent>(OnEnemySplit);
                 eventBus.Unsubscribe<FrostWispZoneSpawnedEvent>(OnFrostWispZoneSpawned);
                 eventBus.Unsubscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
+                eventBus.Unsubscribe<HeroHealedEvent>(OnHeroHealed);
             }
 
             if (heroHealth != null)
@@ -830,6 +832,18 @@ namespace ProjectB.Visuals
             HeroHitFeedbackCount++;
             audioManager?.PlaySfx(SfxType.HeroHit, volumeScale: 0.9f, randomizePitch: true);
             cameraController?.AddHeroHitTrauma();
+        }
+
+        private void OnHeroHealed(HeroHealedEvent evt)
+        {
+            if (heroHealth == null || evt.Amount <= 0) return;
+            Vector3 heroPos = heroHealth.transform.position;
+            EmitBurst(heroPos + Vector3.up * 0.95f, SoulHealTextColor, 5, 2.8f, 0.16f);
+            if (textPopupPool != null)
+            {
+                var item = AcquireTextPopupItem();
+                item?.ShowText(heroPos, DamageNumberItem.GetCachedHealText(evt.Amount), SoulHealTextColor, 1.0f, 1.2f, mainCamera, textPopupPool);
+            }
         }
 
         private void OnXpCollected(XpCollectedEvent _)

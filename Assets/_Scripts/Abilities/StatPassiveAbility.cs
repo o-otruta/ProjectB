@@ -1,5 +1,6 @@
 using UnityEngine;
 using ProjectB.Core.Events;
+using ProjectB.Elements;
 
 namespace ProjectB.Abilities
 {
@@ -17,6 +18,8 @@ namespace ProjectB.Abilities
         public int KillsPerTrigger => statData != null ? Mathf.Max(1, statData.killsPerTrigger) : 8;
         public float CurrentEffectValue { get; private set; }
         public float CurrentCritMultiplierBonus { get; private set; }
+        public float CurrentBossDamageReductionPercent { get; private set; }
+        public float CurrentFireResistancePercent { get; private set; }
 
         public override void Initialize(AbilityData data)
         {
@@ -28,6 +31,8 @@ namespace ProjectB.Abilities
             killsSinceHeal = 0;
             CurrentEffectValue = 0f;
             CurrentCritMultiplierBonus = 0f;
+            CurrentBossDamageReductionPercent = 0f;
+            CurrentFireResistancePercent = 0f;
 
             if (statData != null)
             {
@@ -41,6 +46,18 @@ namespace ProjectB.Abilities
             {
                 runtimeStats?.AddCritMultiplier(value);
                 CurrentCritMultiplierBonus += value;
+                return;
+            }
+            if (type == ModifierType.BossDamageReduction)
+            {
+                runtimeStats?.AddBossDamageReductionPercent(value);
+                CurrentBossDamageReductionPercent += value;
+                return;
+            }
+            if (type == ModifierType.FireResistance)
+            {
+                runtimeStats?.AddElementResistancePercent(Element.Fire, value);
+                CurrentFireResistancePercent += value;
                 return;
             }
 

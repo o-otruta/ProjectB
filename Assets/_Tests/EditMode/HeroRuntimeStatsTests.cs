@@ -1,6 +1,9 @@
 using NUnit.Framework;
 using UnityEngine;
+using ProjectB.Core;
+using ProjectB.Core.Events;
 using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.Meta;
 using ProjectB.Player;
 
@@ -62,20 +65,80 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Armor_AppliesDiminishingReturnsWithMinimumOneDamage()
+        public void ArmorAndBossReduction_ApplyPercentFirstThenFlatMinusOne_WithMinimumOneDamage()
         {
             var stats = new HeroRuntimeStats();
 
             Assert.AreEqual(50, stats.CalculateMitigatedDamage(50));
             Assert.AreEqual(0, stats.CalculateMitigatedDamage(0));
 
-            stats.AddArmor(100f); // 100 / (100 + 100) = 0.5x
-            Assert.AreEqual(50, stats.CalculateMitigatedDamage(100));
+            stats.AddArmor(3f);
+            Assert.AreEqual(47, stats.CalculateMitigatedDamage(50));
+            Assert.AreEqual(1, stats.CalculateMitigatedDamage(3));
             Assert.AreEqual(1, stats.CalculateMitigatedDamage(1));
 
-            stats.AddArmor(900f); // 1000 armor -> 100 / 1100 ≈ 0.0909x
-            Assert.AreEqual(9, stats.CalculateMitigatedDamage(100));
-            Assert.AreEqual(1, stats.CalculateMitigatedDamage(2));
+            stats.AddBossDamageReductionPercent(20f); // 100 * 0.8 - 3 = 77 from boss, 97 from regular enemy
+            Assert.AreEqual(77, stats.CalculateMitigatedDamage(100, fromBoss: true));
+            Assert.AreEqual(97, stats.CalculateMitigatedDamage(100, fromBoss: false));
+
+            stats.AddBossDamageReductionPercent(85f); // capped at 100% reduction, still minimum 1 damage
+            Assert.AreEqual(1, stats.CalculateMitigatedDamage(100, fromBoss: true));
+        }
+
+        [Test]
+        public void PerElementResistance_StacksWithElementalProtection_AndExceedsOneHundredPercent()
+        {
+            var stats = new HeroRuntimeStats();
+            stats.SetElementalProtection(0.5f);
+            stats.AddElementResistancePercent(Element.Fire, 50f);
+            stats.AddElementResistancePercent(Element.Fire, 50f);
+
+            Assert.AreEqual(1.5f, stats.GetElementResistance(Element.Fire), 1e-4f);
+            Assert.AreEqual(-0.5f, stats.GetElementDamageMultiplier(Element.Fire), 1e-4f);
+            Assert.AreEqual(0f, stats.GetElementControlDurationMultiplier(Element.Fire), 1e-4f);
+
+            Assert.AreEqual(0.5f, stats.GetElementResistance(Element.Poison), 1e-4f);
+            Assert.AreEqual(0.5f, stats.GetElementDamageMultiplier(Element.Poison), 1e-4f);
+            Assert.AreEqual(0.5f, stats.GetElementResistance(Element.Lightning), 1e-4f);
+            Assert.AreEqual(0f, stats.GetElementResistance(Element.None), 1e-4f);
+        }
+
+        [Test]
+        public void HeroTakeDamage_WithBossAndArmorMitigation_IsZeroGcAfterWarmup()
+        {
+            var bus = new GameEventBus();
+            var stats = new HeroRuntimeStats();
+            stats.AddArmor(2f);
+            stats.AddBossDamageReductionPercent(10f);
+
+            var go = new GameObject("GcHeroHealth");
+            var health = go.AddComponent<HeroHealth>();
+            var rules = ScriptableObject.CreateInstance<RunRulesConfig>();
+            rules.postHitInvulnerabilityDuration = 0f;
+            health.SetRunRulesConfig(rules);
+            health.Construct(stats, bus, null);
+            health.IncreaseMaxHealth(10000);
+            try
+            {
+                health.TakeDamage(20, "enemy", fromBoss: false);
+                health.TakeDamage(20, "boss", fromBoss: true);
+
+                Assert.IsTrue(GcAllocs.CanCount(), "GcAllocs must be available");
+                GcAllocs.Begin();
+                for (int i = 0; i < 64; i++)
+                {
+                    health.TakeDamage(20, "enemy", fromBoss: false);
+                    health.TakeDamage(20, "boss", fromBoss: true);
+                }
+                int allocations = GcAllocs.End();
+                Assert.AreEqual(0, allocations, "Hero damage mitigation path must not allocate");
+            }
+            finally
+            {
+                Object.DestroyImmediate(rules);
+                Object.DestroyImmediate(go);
+                bus.Dispose();
+            }
         }
 
         [Test]

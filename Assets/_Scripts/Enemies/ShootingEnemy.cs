@@ -184,7 +184,8 @@ namespace ProjectB.Enemies
                 target,
                 targetDamageable,
                 HeroDamageSourceId,
-                ShotElement);
+                ShotElement,
+                fromBoss: IsBossOrMiniBoss);
         }
     }
 }

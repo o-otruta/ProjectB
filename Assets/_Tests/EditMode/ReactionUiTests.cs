@@ -124,9 +124,10 @@ namespace ProjectB.Tests.EditMode
                      {
                          ReactionCodexText.PowerKey, ReactionCodexText.PowerAtStartKey, ReactionCodexText.BurningDescKey,
                          ReactionCodexText.PoisonedDescKey, ReactionCodexText.OnYouTitleKey, ReactionCodexText.OnYouTimeKey,
-                         ReactionCodexText.OwnersKey, ReactionCodexText.ProtectionKey, ReactionCodexText.SlowKey,
-                         ReactionCodexText.WetKey, ReactionCodexText.PerSecondKey, ReactionCodexText.PerTickKey,
-                         ReactionCodexText.OnceKey
+                         ReactionCodexText.OwnersKey, ReactionCodexText.ProtectionKey, ReactionCodexText.ResistancesKey,
+                         ReactionCodexText.SlowKey, ReactionCodexText.WetKey, ReactionCodexText.PerSecondKey,
+                         ReactionCodexText.PerTickKey, ReactionCodexText.OnceKey, ReactionCodexText.HealPerSecondKey,
+                         ReactionCodexText.HealPerTickKey, ReactionCodexText.HealOnceKey
                      })
             {
                 yield return key;
@@ -924,6 +925,49 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(slot.IsElementDotVisible);
             slot.SetEmpty(AbilityType.Active);
             Assert.IsFalse(slot.IsElementDotVisible);
+        }
+
+        [Test]
+        public void Codex_OnYou_ShowsPerElementResistances_AndFormatsFireHealingInGreen()
+        {
+            RunScheduleConfig schedule = RunScheduleProvider.LoadDefault();
+            HeroStatusConfig hero = HeroStatusConfig.Default;
+            ReactionCodexUI codex = ReactionCodexUI.Create(Area(1920f, 1080f));
+
+            // 50% fire only: fire halved, poison/current unchanged
+            ReactionCodexFigures fireOnly = ReactionCodexFigures.At(ElementPower.Default, 0f, schedule, hero,
+                0.5f, 0f, 0f, 0f, ownPuddlesHurtHero: true, live: true);
+            codex.Show(null, fireOnly);
+            Assert.AreEqual("Burning: 1.5 damage per second", codex.GetOnYouLine(0));
+            Assert.AreEqual("Poison: 2 damage per second", codex.GetOnYouLine(1));
+            Assert.AreEqual("Electric current: 3 damage every 0.5 s", codex.GetOnYouLine(2));
+            Assert.AreEqual("Explosion: 4 damage", codex.GetOnYouLine(3));
+            StringAssert.Contains("Fire 50%", codex.ProtectionText);
+            codex.Hide();
+
+            // 150% fire (50% star + 2x Titan Heart), 50% poison/lightning/frost
+            ReactionCodexFigures healing = ReactionCodexFigures.At(ElementPower.Default, 0f, schedule, hero,
+                1.5f, 0.5f, 0.5f, 0.5f, ownPuddlesHurtHero: true, live: true);
+            codex.Show(null, healing);
+            Assert.IsTrue(ReactionCodexText.IsOnYouHealing(0, in healing));
+            Assert.IsFalse(ReactionCodexText.IsOnYouHealing(1, in healing));
+            Assert.IsFalse(ReactionCodexText.IsOnYouHealing(2, in healing));
+            Assert.IsTrue(ReactionCodexText.IsOnYouHealing(3, in healing));
+            Assert.AreEqual("Burning: +1.5 HP per second", codex.GetOnYouLine(0));
+            Assert.AreEqual("Poison: 1 damage per second", codex.GetOnYouLine(1));
+            Assert.AreEqual("Electric current: 2 damage every 0.5 s", codex.GetOnYouLine(2));
+            Assert.AreEqual("Explosion: +4 HP", codex.GetOnYouLine(3));
+            StringAssert.Contains("Fire 150%", codex.ProtectionText);
+            StringAssert.Contains("Poison 50%", codex.ProtectionText);
+            StringAssert.Contains("Lightning 50%", codex.ProtectionText);
+
+            var burningLineText = codex.Content.Find("On You Line 0").GetComponent<TMP_Text>();
+            Assert.AreEqual(UiTheme.Current.success, burningLineText.color, "Healing line uses success colour");
+            foreach (TMP_Text text in codex.GetComponentsInChildren<TMP_Text>(true))
+            {
+                Assert.GreaterOrEqual(text.fontSize, UiTheme.Current.minTextSize - 0.01f);
+            }
+            codex.Hide();
         }
     }
 }

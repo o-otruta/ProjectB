@@ -275,6 +275,7 @@ namespace ProjectB.Enemies
         public bool IsElite => isElite;
         public EliteArchetype EliteType => eliteArchetype;
         public bool IsMiniBoss => isMiniBoss;
+        public bool IsBossOrMiniBoss => IsBoss || isMiniBoss;
         public int ShardRewardMultiplier => shardRewardMultiplier;
         /// <summary>Призван боссом или саммонером. Сбрасывается в <see cref="Initialize"/>.</summary>
         public bool IsSummoned => isSummoned;
@@ -1216,7 +1217,7 @@ namespace ProjectB.Enemies
                             : heroDamageSourceId;
                         // Укус в i-frames урон не наносит — и не замедляет.
                         biteLands &= !heroHealth.IsInvulnerable;
-                        heroHealth.TakeDamage(currentDamage, src);
+                        heroHealth.TakeDamage(currentDamage, src, fromBoss: IsBossOrMiniBoss);
                     }
                     else
                     {

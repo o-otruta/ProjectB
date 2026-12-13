@@ -22,3 +22,4 @@ MonoBehaviour:
   abilityData: {fileID: 11400000, guid: d6df9c018f39ac440978876b47ed8a70, type: 2}
   unlockedModifiers:
   - {fileID: 11400000, guid: 64bf8dc27d554174692be4a256936b6b, type: 2}
+  - {fileID: 11400000, guid: 100b548eca55b2f45a83747a065eb797, type: 2}

@@ -326,6 +326,8 @@ namespace ProjectB.EditorScripts
                 ModifierType.PierceCount or ModifierType.RicochetCount => FireOrange,
                 ModifierType.SlowAmount => IceBlue,
                 ModifierType.CritMultiplier => FireOrange,
+                ModifierType.BossDamageReduction => Crimson,
+                ModifierType.FireResistance => FireOrange,
                 _ => Gold
             };
 

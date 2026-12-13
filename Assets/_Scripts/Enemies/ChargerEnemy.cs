@@ -251,7 +251,7 @@ namespace ProjectB.Enemies
                 int dmg = Mathf.Max(1, Mathf.RoundToInt(chargerData.chargeDamage * currentDamageMultiplier));
                 if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
                 {
-                    heroHealth.TakeDamage(dmg, HeroDamageSourceId);
+                    heroHealth.TakeDamage(dmg, HeroDamageSourceId, fromBoss: IsBossOrMiniBoss);
                 }
                 else
                 {

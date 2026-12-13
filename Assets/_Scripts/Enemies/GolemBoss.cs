@@ -197,7 +197,7 @@ namespace ProjectB.Enemies
             int finalDamage = Mathf.Max(1, Mathf.RoundToInt(baseDamage * currentDamageMultiplier));
             if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
             {
-                heroHealth.TakeDamage(finalDamage, sourceId);
+                heroHealth.TakeDamage(finalDamage, sourceId, fromBoss: IsBossOrMiniBoss);
             }
             else
             {
@@ -250,7 +250,7 @@ namespace ProjectB.Enemies
                 int finalDamage = Mathf.Max(1, Mathf.RoundToInt(bossData.slamDamage * currentDamageMultiplier));
                 if (targetDamageable is ProjectB.Player.HeroHealth heroHealth)
                 {
-                    heroHealth.TakeDamage(finalDamage, "StoneGolem_Slam");
+                    heroHealth.TakeDamage(finalDamage, "StoneGolem_Slam", fromBoss: IsBossOrMiniBoss);
                 }
                 else
                 {

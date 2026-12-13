@@ -250,14 +250,19 @@ namespace ProjectB.Player
 
         public void TakeDamage(int amount)
         {
-            TakeDamage(amount, null);
+            TakeDamage(amount, null, fromBoss: false);
         }
 
         public void TakeDamage(int amount, string sourceId)
         {
+            TakeDamage(amount, sourceId, fromBoss: false);
+        }
+
+        public void TakeDamage(int amount, string sourceId, bool fromBoss)
+        {
             if (isDead || IsInvulnerable || amount <= 0) return;
 
-            int finalDamage = runtimeStats != null ? runtimeStats.CalculateMitigatedDamage(amount) : amount;
+            int finalDamage = runtimeStats != null ? runtimeStats.CalculateMitigatedDamage(amount, fromBoss) : amount;
             if (finalDamage <= 0) return;
 
             ApplyDamage(finalDamage, sourceId, startInvulnerability: true, HeroDamageKind.Hit);
@@ -403,6 +408,20 @@ namespace ProjectB.Player
             int finalAmount = runtimeStats != null ? runtimeStats.GetHealAmount(amount) : amount;
             currentHp = Mathf.Min(currentHp + finalAmount, currentMaxHp);
             OnHealthChanged?.Invoke(currentHp, currentMaxHp);
+        }
+
+        /// <summary>Heals the hero when resistance to <paramref name="element"/> exceeds 100% (no hit flash, no damage event).</summary>
+        public int HealFromElement(int amount, Element element)
+        {
+            if (isDead || amount <= 0) return 0;
+            int before = currentHp;
+            Heal(amount);
+            int healed = Mathf.Max(0, currentHp - before);
+            if (healed > 0)
+            {
+                eventBus?.Publish(new HeroHealedEvent(healed, currentHp, currentMaxHp, element));
+            }
+            return healed;
         }
 
         public void RestoreFullHealth()

@@ -5,10 +5,13 @@ using UnityEditor;
 using UnityEngine;
 using ProjectB.Abilities;
 using ProjectB.Arena;
+using ProjectB.Combat;
 using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
+using ProjectB.Data.Combat;
 using ProjectB.Elements;
+using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 using ProjectB.Player;
@@ -243,10 +246,107 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, ricochetMod.maxPicks);
 
             var catalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
-            Assert.AreEqual(104, catalog.cards.Count);
+            Assert.AreEqual(106, catalog.cards.Count);
             Assert.IsFalse(catalog.cards.Contains(null));
             Assert.Contains(fullHeal, catalog.cards);
             Assert.Contains(ricochetMod, catalog.cards);
+        }
+
+        [Test]
+        public void Cards2120d_AssetsAndMechanics_MatchSpec()
+        {
+            var ironData = AssetDatabase.LoadAssetAtPath<StatPassiveAbilityData>("Assets/_ScriptableObjects/Abilities/IronSkinData.asset");
+            var ironCard = AssetDatabase.LoadAssetAtPath<AbilityCardData>("Assets/_ScriptableObjects/Cards/IronSkinCard.asset");
+            var ironMod = AssetDatabase.LoadAssetAtPath<AbilityModifierCardData>("Assets/_ScriptableObjects/Cards/IronSkinMod.asset");
+            var bossMod = AssetDatabase.LoadAssetAtPath<AbilityModifierCardData>("Assets/_ScriptableObjects/Cards/IronSkinMod_BossResist.asset");
+            var titanCard = AssetDatabase.LoadAssetAtPath<AbilityCardData>("Assets/_ScriptableObjects/Cards/TitanHeartCard.asset");
+            var fireMod = AssetDatabase.LoadAssetAtPath<AbilityModifierCardData>("Assets/_ScriptableObjects/Cards/TitanHeartMod_FireResist.asset");
+            var armorStar = AssetDatabase.LoadAssetAtPath<TalentNodeData>("Assets/_ScriptableObjects/Talents/def_armor.asset");
+            var catalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
+
+            Assert.AreEqual(1f, ironData.baseValue, 0.001f);
+            Assert.AreEqual(1f, ironMod.value, 0.001f);
+            Assert.IsNotNull(bossMod);
+            Assert.AreEqual(CardRarity.Rare, bossMod.rarity);
+            Assert.AreEqual(ModifierType.BossDamageReduction, bossMod.modifierType);
+            Assert.AreEqual(5f, bossMod.value, 0.001f);
+            Assert.AreEqual("IronSkin", bossMod.targetAbilityId);
+            Assert.Contains(bossMod, ironCard.unlockedModifiers);
+            Assert.Contains(bossMod, catalog.cards);
+
+            Assert.IsNotNull(fireMod);
+            Assert.AreEqual(CardRarity.Epic, fireMod.rarity);
+            Assert.AreEqual(ModifierType.FireResistance, fireMod.modifierType);
+            Assert.AreEqual(50f, fireMod.value, 0.001f);
+            Assert.AreEqual("TitanHeart", fireMod.targetAbilityId);
+            Assert.Contains(fireMod, titanCard.unlockedModifiers);
+            Assert.Contains(fireMod, catalog.cards);
+
+            Assert.AreEqual(5, armorStar.MaxLevel);
+            Assert.AreEqual(1f, armorStar.GetEffectValue(TalentEffectType.ArmorFlat), 0.001f);
+            Assert.AreEqual(150, armorStar.GetCostForLevel(0));
+
+            // End-to-end check: Iron Skin + Boss Resist + Titan Heart Fire Resist + Elemental Protection star
+            var tree = Resources.Load<TalentTreeData>(TalentTreeData.RESOURCE_PATH);
+            using var save = new SaveManager(new InMemorySaveStorage());
+            save.SetTalentLevel("def_armor", 5, saveImmediately: false);    // -5 hit damage
+            save.SetTalentLevel("def_elements", 5, saveImmediately: false); // +50% elemental resist
+            using var talents = new TalentTreeManager(save, tree);
+
+            var stats = new HeroRuntimeStats(null, talents);
+            var bus = new GameEventBus();
+            var heroGo = Track(new GameObject("Hero2120d"));
+            var heroHealth = heroGo.AddComponent<HeroHealth>();
+            var rules = Track(ScriptableObject.CreateInstance<RunRulesConfig>());
+            rules.postHitInvulnerabilityDuration = 0f;
+            heroHealth.SetRunRulesConfig(rules);
+            heroHealth.Construct(stats, bus, null, rules);
+            heroHealth.IncreaseMaxHealth(1000);
+
+            var heroAbilities = heroGo.AddComponent<HeroAbilities>();
+            heroAbilities.Construct(stats, bus, null, heroHealth);
+            heroAbilities.SetAbilityLevelCapOverride(20);
+
+            Assert.IsTrue(heroAbilities.AddAbility(ironData));
+            Assert.IsTrue(heroAbilities.UpgradeAbility(ironMod.targetAbilityId, ironMod.modifierType, ironMod.value));
+            // 4x Boss Damage Reduction (-20% from bosses/mini-bosses) + 5 star armor + 1 IronSkin + 1 IronSkinMod = 7 armor
+            for (int i = 0; i < 4; i++)
+            {
+                Assert.IsTrue(heroAbilities.UpgradeAbility(bossMod.targetAbilityId, bossMod.modifierType, bossMod.value));
+            }
+            Assert.AreEqual(7f, stats.Armor, 0.001f);
+            Assert.AreEqual(0.20f, stats.BossDamageReduction, 0.001f);
+
+            // Regular projectile vs boss projectile through EnemyProjectilePool
+            var weapon = Track(ScriptableObject.CreateInstance<EnemyWeaponData>());
+            weapon.projectileSpeed = 20f;
+            weapon.damage = 100;
+            var pool = new EnemyProjectilePool();
+            try
+            {
+                int hp0 = heroHealth.CurrentHp;
+                var normalShot = pool.Spawn(weapon, Vector3.back, Vector3.forward, 100, heroGo.transform, heroHealth, "normal", fromBoss: false);
+                normalShot.Advance(0.2f);
+                Assert.AreEqual(93, hp0 - heroHealth.CurrentHp, "Normal shot: 100 - 7 armor = 93");
+
+                int hp1 = heroHealth.CurrentHp;
+                var bossShot = pool.Spawn(weapon, Vector3.back, Vector3.forward, 100, heroGo.transform, heroHealth, "boss", fromBoss: true);
+                bossShot.Advance(0.2f);
+                Assert.AreEqual(73, hp1 - heroHealth.CurrentHp, "Boss shot: 100 * 0.8 - 7 armor = 73");
+            }
+            finally
+            {
+                pool.Dispose();
+            }
+
+            // Titan Heart + 2x Fire Resistance (+100%) + star (+50%) = 150% fire resistance
+            var titanData = AssetDatabase.LoadAssetAtPath<StatPassiveAbilityData>("Assets/_ScriptableObjects/Abilities/TitanHeartData.asset");
+            Assert.IsTrue(heroAbilities.AddAbility(titanData));
+            Assert.IsTrue(heroAbilities.UpgradeAbility(fireMod.targetAbilityId, fireMod.modifierType, fireMod.value));
+            Assert.IsTrue(heroAbilities.UpgradeAbility(fireMod.targetAbilityId, fireMod.modifierType, fireMod.value));
+            Assert.AreEqual(1.5f, stats.GetElementResistance(Element.Fire), 0.001f);
+            Assert.AreEqual(-0.5f, stats.GetElementDamageMultiplier(Element.Fire), 0.001f);
+            bus.Dispose();
         }
     }
 }

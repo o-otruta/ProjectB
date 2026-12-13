@@ -51,10 +51,11 @@ namespace ProjectB.Combat
             int damage,
             Transform heroTarget,
             IDamageable heroDamageable,
-            string sourceId = "EnemyProjectile")
+            string sourceId = "EnemyProjectile",
+            bool fromBoss = false)
         {
             return Spawn(weaponData, position, direction, damage, heroTarget, heroDamageable, sourceId,
-                EnemyWeaponData.ElementOf(weaponData));
+                EnemyWeaponData.ElementOf(weaponData), fromBoss);
         }
 
         /// <summary>A shot carrying <paramref name="element"/>, from the weapon's pool of that element (22.4i).</summary>
@@ -66,7 +67,8 @@ namespace ProjectB.Combat
             Transform heroTarget,
             IDamageable heroDamageable,
             string sourceId,
-            Element element)
+            Element element,
+            bool fromBoss = false)
         {
             if (weaponData == null) return null;
 
@@ -77,7 +79,7 @@ namespace ProjectB.Combat
 
             proj.transform.position = position;
             proj.Initialize(damage, weaponData.projectileSpeed, direction, pool, heroTarget, heroDamageable, sourceId,
-                element, _elemental);
+                element, _elemental, fromBoss);
             return proj;
         }
 

@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using ProjectB.Core;
 using ProjectB.Data;
+using ProjectB.Elements;
 using ProjectB.Meta;
 
 namespace ProjectB.Player
@@ -58,6 +59,8 @@ namespace ProjectB.Player
         public float GlobalDamageMultiplier { get; private set; } = 1f;
 
         private float runArmor;
+        private float runBossDamageReduction;
+        private readonly float[] elementResistanceBonus = new float[7];
         private float runCooldownReduction;
         private float runAreaPercent;
         private float appliedTalentCrit;
@@ -66,6 +69,9 @@ namespace ProjectB.Player
 
         /// <summary>Total flat armor: run cards/passives + hero passive + Constellation stars.</summary>
         public float Armor => Mathf.Max(0f, runArmor + TalentArmor);
+
+        /// <summary>Percentage reduction for incoming hits from bosses and mini-bosses (0..1).</summary>
+        public float BossDamageReduction => Mathf.Clamp01(runBossDamageReduction);
 
         /// <summary>
         /// Global radius/area multiplier for AoE abilities, weapon splash and ultimates
@@ -103,10 +109,28 @@ namespace ProjectB.Player
         public float ElementalProtection { get; private set; }
 
         /// <summary>Share of element damage and control time the hero still takes: 1 − protection.</summary>
-        public float ElementalDamageTakenMultiplier => 1f - Mathf.Clamp01(ElementalProtection);
+        public float ElementalDamageTakenMultiplier => Mathf.Max(0f, 1f - ElementalProtection);
 
-        /// <summary>Sets the elemental protection share (0..1).</summary>
-        public void SetElementalProtection(float share) => ElementalProtection = Mathf.Clamp01(share);
+        /// <summary>Sets the elemental protection share (non-negative; may exceed 1.0).</summary>
+        public void SetElementalProtection(float share) => ElementalProtection = Mathf.Max(0f, share);
+
+        /// <summary>Total resistance share for <paramref name="element"/>: shared Elemental Protection + per-element bonus.</summary>
+        public float GetElementResistance(Element element)
+        {
+            if (element == Element.None) return 0f;
+            int idx = (int)element;
+            float bonus = idx > 0 && idx < elementResistanceBonus.Length ? elementResistanceBonus[idx] : 0f;
+            return ElementalProtection + bonus;
+        }
+
+        /// <summary>
+        /// Damage multiplier for <paramref name="element"/>: positive = damage taken, 0 = immune,
+        /// negative = heals hero for <c>|multiplier|</c> of the raw element damage (21.20d).
+        /// </summary>
+        public float GetElementDamageMultiplier(Element element) => 1f - GetElementResistance(element);
+
+        /// <summary>Multiplier for Freeze/Stun slow durations (0..1, never negative).</summary>
+        public float GetElementControlDurationMultiplier(Element element) => Mathf.Clamp01(1f - GetElementResistance(element));
 
         public event Action OnStatsChanged;
 
@@ -275,6 +299,23 @@ namespace ProjectB.Player
             OnStatsChanged?.Invoke();
         }
 
+        public void AddBossDamageReductionPercent(float percent)
+        {
+            if (Mathf.Approximately(percent, 0f)) return;
+            runBossDamageReduction = Mathf.Max(0f, runBossDamageReduction + percent / 100f);
+            OnStatsChanged?.Invoke();
+        }
+
+        public void AddElementResistance(Element element, float share)
+        {
+            int idx = (int)element;
+            if (idx <= 0 || idx >= elementResistanceBonus.Length || Mathf.Approximately(share, 0f)) return;
+            elementResistanceBonus[idx] += share;
+            OnStatsChanged?.Invoke();
+        }
+
+        public void AddElementResistancePercent(Element element, float percent) => AddElementResistance(element, percent / 100f);
+
         public void AddMoveSpeed(float flatAmount)
         {
             if (Mathf.Approximately(flatAmount, 0f)) return;
@@ -371,16 +412,26 @@ namespace ProjectB.Player
         }
 
         /// <summary>
-        /// Процентное снижение входящего урона с убывающей отдачей:
-        /// damage * 100 / (100 + armor), минимум 1 урона при положительном входящем уроне.
+        /// Incoming hit mitigation (21.20d): percentage reductions first (boss/mini-boss damage reduction),
+        /// then flat armor subtraction (-1 damage per armor), minimum 1 damage on any positive hit.
+        /// Elemental damage does not go through this method (Decision 26).
         /// </summary>
-        public int CalculateMitigatedDamage(int incomingDamage)
+        public int CalculateMitigatedDamage(int incomingDamage, bool fromBoss = false)
         {
             if (incomingDamage <= 0) return 0;
-            if (Armor <= 0f) return incomingDamage;
 
-            float factor = 100f / (100f + Armor);
-            return Mathf.Max(1, Mathf.RoundToInt(incomingDamage * factor));
+            float reduced = incomingDamage;
+            if (fromBoss && BossDamageReduction > 0f)
+            {
+                reduced *= 1f - BossDamageReduction;
+            }
+
+            if (Armor > 0f)
+            {
+                reduced -= Armor;
+            }
+
+            return Mathf.Max(1, Mathf.RoundToInt(reduced));
         }
     }
 }

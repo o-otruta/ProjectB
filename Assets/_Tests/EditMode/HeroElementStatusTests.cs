@@ -653,6 +653,163 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1f, r.Movement.StatusSpeedFactor);
         }
 
+        [Test]
+        public void PerElementResistance_IsolatesElements_AndHundredPercentGivesImmunity()
+        {
+            Rig r = NewRig();
+            r.Stats.AddElementResistancePercent(Element.Fire, 100f);
+
+            Assert.AreEqual(0f, r.Status.BurningPerSecond, 1e-4f);
+            Assert.AreEqual(0, r.Status.ExplosionDamage);
+            Assert.AreEqual(2f, r.Status.PoisonedPerSecond, 1e-4f);
+            Assert.AreEqual(3, r.Status.CurrentPerTick);
+
+            r.System.Surfaces.Create(SurfaceType.Poison, new Vector3(0.6f, 0f, 0f), 1.4f, 10f, ElementOwner.Enemy);
+            Advance(r, 0.0625f);
+            r.System.Surfaces.Touch(Element.Fire, new Vector3(1.5f, 0f, 0f), 0.6f, ElementOwner.Enemy);
+            Advance(r, 1f);
+
+            Assert.AreEqual(0, r.DamageFrom(ReactionIds.DamageSourceId(ReactionId.Explosion)), "100% fire resist ignores Explosion");
+            Assert.AreEqual(0, r.DamageFrom(StatusDamageIds.Burning), "100% fire resist ignores Burning");
+            Assert.AreEqual(0, r.Status.HealedTotal, "100% does not heal");
+            Assert.IsFalse(r.Hero.IsHitFlashing, "No hit flash at 100%");
+            Assert.Greater(r.DamageFrom(StatusDamageIds.Poisoned), 0, "Poison still hurts without poison resist");
+        }
+
+        [Test]
+        public void ResistanceOverHundredPercent_HealsOnFireWildfireExplosionPoisonAndCurrent_WithoutDamageEvents()
+        {
+            // Fire at 150%: Burning (3/s -> +1.5/s), Explosion (8 -> +4), Wildfire (9/s -> +4.5/s)
+            Rig fire = NewRig();
+            fire.Hero.TakeStatusDamage(150, "setup");
+            Assert.AreEqual(50, fire.Hero.CurrentHp);
+            int damageEventsBefore = fire.Damage.Count;
+            var healedEvents = new List<HeroHealedEvent>();
+            fire.Bus.Subscribe<HeroHealedEvent>(healedEvents.Add);
+
+            fire.Stats.AddElementResistancePercent(Element.Fire, 150f);
+            fire.Stats.AddElementResistancePercent(Element.Poison, 100f); // isolate fire blast + burning from poison ticks
+            Assert.AreEqual(-1.5f, fire.Status.SignedBurningPerSecond, 1e-4f);
+            Assert.AreEqual(-4, fire.Status.SignedExplosionDamage);
+
+            // Explosion heals 4 HP and sets Burning which heals 1.5 HP/s
+            fire.System.Surfaces.Create(SurfaceType.Poison, new Vector3(0.6f, 0f, 0f), 1.4f, 10f, ElementOwner.Enemy);
+            Advance(fire, 0.0625f);
+            int hpBeforeBlast = fire.Hero.CurrentHp;
+            fire.System.Surfaces.Touch(Element.Fire, new Vector3(1.5f, 0f, 0f), 0.6f, ElementOwner.Enemy);
+            Advance(fire, 2f);
+
+            Assert.Greater(fire.Hero.CurrentHp, hpBeforeBlast, "Fire explosion and burning heal at 150%");
+            Assert.GreaterOrEqual(fire.Status.HealedTotal, 6, "At least 4 from explosion + 2*1.5 from burning");
+            Assert.AreEqual(damageEventsBefore, fire.Damage.Count, "Healing emits no HeroDamagedEvent");
+            Assert.IsFalse(fire.Hero.IsHitFlashing, "Healing triggers no hit flash");
+            Assert.Greater(healedEvents.Count, 0, "Emits HeroHealedEvent");
+
+            // Wildfire heals 3x as fast (4.5 HP/s)
+            Rig wildfire = NewRig();
+            wildfire.Hero.TakeStatusDamage(150, "setup");
+            wildfire.Stats.AddElementResistancePercent(Element.Fire, 150f);
+            wildfire.Status.ApplyElementHit(Element.Tar, 0, null);
+            wildfire.Status.ApplyElementHit(Element.Fire, 0, null);
+            int hpBeforeWildfire = wildfire.Hero.CurrentHp;
+            Advance(wildfire, 2f);
+            Assert.AreEqual(9, wildfire.Hero.CurrentHp - hpBeforeWildfire, 1, "Wildfire heals 4.5 HP/s at 150% fire resist");
+
+            // Poison at 150%: 2/s -> +1 HP/s
+            Rig poison = NewRig();
+            poison.Hero.TakeStatusDamage(100, "setup");
+            poison.Stats.AddElementResistancePercent(Element.Poison, 150f);
+            poison.Status.ApplyElementHit(Element.Poison, 0, null);
+            int hpBeforePoison = poison.Hero.CurrentHp;
+            Advance(poison, 2f);
+            Assert.AreEqual(2, poison.Hero.CurrentHp - hpBeforePoison, 1, "Poison heals 1 HP/s at 150% poison resist");
+
+            // Lightning at 150%: 3/tick -> +1.5 -> rounds to +2 HP/tick
+            Rig shock = NewRig();
+            shock.Hero.TakeStatusDamage(100, "setup");
+            shock.Stats.AddElementResistancePercent(Element.Lightning, 150f);
+            shock.System.Surfaces.Create(SurfaceType.ElectrifiedWater, Vector3.zero, 2f, 10f, ElementOwner.Enemy);
+            int hpBeforeShock = shock.Hero.CurrentHp;
+            Advance(shock, 0.0625f);
+            Assert.AreEqual(2, shock.Hero.CurrentHp - hpBeforeShock, "150% lightning heals 0.5*3=1.5 -> 2 HP on tick");
+        }
+
+        [Test]
+        public void ElementalHealing_DoesNotTriggerVignette_Glow_OrBreakNoDamageAchievements()
+        {
+            Rig r = NewRig();
+            r.Hero.TakeStatusDamage(100, "setup");
+            r.Stats.AddElementResistancePercent(Element.Fire, 150f);
+
+            var vignette = Track(new GameObject("Vignette")).AddComponent<ProjectB.UI.DamageVignetteUI>();
+            vignette.Construct(r.Hero);
+
+            var glowGo = Track(new GameObject("Glow"));
+            var glowImg = glowGo.AddComponent<UnityEngine.UI.Image>();
+            var glow = glowGo.AddComponent<ProjectB.UI.HeroStatusGlowUI>();
+            glow.EditorSetup(glowImg);
+            glow.Construct(r.Status, cfg, heroCfg);
+
+            var clock = new RunClock();
+            clock.Tick(10f, GameState.Playing);
+            using var save = new ProjectB.Meta.SaveManager(new ProjectB.Meta.InMemorySaveStorage());
+            var achievements = new ProjectB.Meta.AchievementManager(save);
+            var tracker = new AchievementRunTracker(r.Bus, achievements, null, null, null, r.Hero, r.Rules, clock);
+            tracker.Start();
+            try
+            {
+                clock.Tick(20f, GameState.Playing);
+                Assert.AreEqual(20, tracker.NoDamageSeconds);
+
+                r.Status.ApplyElementHit(Element.Fire, 0, null);
+                Advance(r, 1f);
+                glow.Tick(ProjectB.UI.HeroStatusGlowUI.FilterDamagingStatuses(r.Status), HeroStatusFeedback.Quiet, 0.5f);
+
+                Assert.AreEqual(0f, vignette.CurrentAlpha, 1e-5f, "Healing triggers no damage vignette");
+                Assert.AreEqual(StatusFlags.None, glow.GlowStatus, "Healing fire shows no damaging status edge glow");
+                Assert.AreEqual(20, tracker.NoDamageSeconds, "Elemental healing does not break no-damage stretch");
+            }
+            finally
+            {
+                tracker.Dispose();
+            }
+        }
+
+        [Test]
+        public void ElementalHealing_StandingInFirePoisonAndLightning_IsZeroGcAfterWarmup()
+        {
+            Rig r = NewRig();
+            r.Stats.AddElementResistancePercent(Element.Fire, 150f);
+            r.Stats.AddElementResistancePercent(Element.Poison, 150f);
+            r.Stats.AddElementResistancePercent(Element.Lightning, 150f);
+            r.Damage.Capacity = 8192;
+
+            void Frame(int frame)
+            {
+                if (frame % 40 == 0)
+                {
+                    r.System.Surfaces.Create(SurfaceType.Fire, Vector3.zero, 2f, 1.5f, ElementOwner.Enemy, "fire");
+                    r.System.Surfaces.Create(SurfaceType.Poison, new Vector3(1.2f, 0f, 0f), 1.5f, 1.5f, ElementOwner.Enemy);
+                    r.System.Surfaces.Create(SurfaceType.ElectrifiedWater, Vector3.zero, 2f, 1.5f, ElementOwner.Enemy);
+                }
+                r.System.TickEnvironment(0.05f);
+                r.Status.Tick(0.05f);
+                if (r.Hero.CurrentHp > MaxHp - 20) r.Hero.TakeStatusDamage(50, "drain");
+            }
+
+            for (int frame = 0; frame < 160; frame++) Frame(frame);
+            Assert.Greater(r.Status.HealedTotal, 0, "Warmup must enter elemental healing paths");
+            int warmHealed = r.Status.HealedTotal;
+
+            Assert.IsTrue(GcAllocs.CanCount(), "GC.Alloc recorder required");
+            GcAllocs.Begin();
+            for (int frame = 160; frame < 480; frame++) Frame(frame);
+            int allocations = GcAllocs.End();
+
+            Assert.Greater(r.Status.HealedTotal, warmHealed, "Hero keeps healing while measured");
+            Assert.AreEqual(0, allocations, "Elemental healing path must not allocate");
+        }
+
         // ---------------------------------------------------------------- frame cost
 
         [Test]
@@ -710,7 +867,7 @@ namespace ProjectB.Tests.EditMode
             r.Rules = Track(ScriptableObject.CreateInstance<RunRulesConfig>());
             r.Rules.postHitInvulnerabilityDuration = 0f;
             r.Hero.SetRunRulesConfig(r.Rules);
-            r.Hero.Construct(r.Stats, r.Bus, null);
+            r.Hero.Construct(r.Stats, r.Bus, null, r.Rules);
             typeof(HeroHealth).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic)?.Invoke(r.Hero, null);
             SetPrivateField(r.Movement, "heroData", heroData);
             r.Movement.Construct(null, r.Stats, null);
