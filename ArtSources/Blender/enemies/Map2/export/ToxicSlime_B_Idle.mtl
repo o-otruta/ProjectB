@@ -1,0 +1,15 @@
+# ProjectB Voxel Model (map-2 enemy candidates, Sprint 22.5a3)
+
+newmtl palette_ToxicSlime_B
+illum 1
+Ka 0.000 0.000 0.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+map_Kd toxic_slime_b.png
+
+newmtl palette_glow_ToxicSlime_B
+illum 1
+Ka 0.000 0.000 0.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+map_Kd toxic_slime_b.png
