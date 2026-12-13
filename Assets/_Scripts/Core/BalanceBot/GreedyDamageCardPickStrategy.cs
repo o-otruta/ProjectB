@@ -108,8 +108,10 @@ namespace ProjectB.Core.BalanceBot
                     float statBase = statCard.statType switch
                     {
                         StatType.FullHeal => 260f,
+                        StatType.XpBonusPercent => 250f,
                         StatType.MoveSpeed => 240f,
                         StatType.Armor => 230f,
+                        StatType.CoinBag => 210f,
                         StatType.MagnetRadius => 200f,
                         _ => 200f
                     };

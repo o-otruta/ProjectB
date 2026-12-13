@@ -54,6 +54,8 @@ namespace ProjectB.LevelUp
         private InputModeService inputModeService;
         private InputConfig inputConfig;
         private GameEventBus eventBus;
+        private RunClock runClock;
+        private RunRulesConfig runRulesConfig;
         private System.Func<float> unscaledTimeProvider;
         private System.Func<bool> cachedIsInputLockedCheck;
         private System.Action<CardData>[] cachedSlotClickHandlers;
@@ -146,7 +148,9 @@ namespace ProjectB.LevelUp
             GameInputService gameInput = null,
             InputModeService inputModeService = null,
             InputConfig inputConfig = null,
-            GameEventBus eventBus = null)
+            GameEventBus eventBus = null,
+            RunClock runClock = null,
+            RunRulesConfig runRulesConfig = null)
         {
             UnsubscribeInputMode();
             this.adManager = adManager;
@@ -157,6 +161,8 @@ namespace ProjectB.LevelUp
             this.inputModeService = inputModeService;
             if (inputConfig != null) this.inputConfig = inputConfig;
             if (eventBus != null) this.eventBus = eventBus;
+            this.runClock = runClock;
+            this.runRulesConfig = runRulesConfig;
             SubscribeInputMode();
         }
 
@@ -588,15 +594,51 @@ namespace ProjectB.LevelUp
                     badgeColor = new Color(0.45f, 0.35f, 0.72f, 1f);
                     return Loc.Get("ui.card.stat_boost", "STAT BOOST");
 
+                case WeaponUpgradeCardData:
+                    int weaponLevel = heroAbilities != null ? heroAbilities.GetAbilityLevel(WeaponPassiveAbilityData.ABILITY_ID) : 0;
+                    if (weaponLevel > 0)
+                    {
+                        int next = weaponLevel + 1;
+                        // Weapon passive slot has no Overdrive (21.20h).
+                        if (next >= heroAbilities.MaxAbilityLevel)
+                        {
+                            badgeColor = new Color(0.86f, 0.30f, 0.30f, 1f);
+                            return Loc.Format("ui.card.lv_progress_od", weaponLevel, next, Loc.Get("ui.card.max", "MAX"));
+                        }
+                        badgeColor = new Color(0.16f, 0.56f, 0.88f, 1f);
+                        return Loc.Format("ui.card.lv_progress", weaponLevel, next);
+                    }
+                    badgeColor = new Color(0.14f, 0.64f, 0.76f, 1f);
+                    return Loc.Get("ui.card.new_passive", "NEW PASSIVE");
+
                 default:
                     badgeColor = Color.clear;
                     return string.Empty;
             }
         }
 
+        public static string FormatCardDescription(CardData card, RunRulesConfig rules, float runSeconds)
+        {
+            if (card == null) return string.Empty;
+            if (card is StatUpgradeCardData stat && stat.statType == StatType.CoinBag)
+            {
+                string template = Loc.Desc(card);
+                int coins = RunRulesConfig.CalculateCoinBagAmount(rules, runSeconds);
+                try
+                {
+                    return string.Format(template, coins);
+                }
+                catch (System.FormatException)
+                {
+                    return template;
+                }
+            }
+            return Loc.Desc(card);
+        }
+
         /// <summary>
-        /// Level progress a card grants: a new ability goes 0 → 1, an ability modifier cur → cur + 1, both against the
-        /// current ability level cap. Stat / weapon cards have no ability level (cap 0).
+        /// Level progress a card grants: a new ability or first weapon upgrade goes 0 → 1, a modifier or subsequent
+        /// weapon upgrade cur → cur + 1, both against the current ability level cap. Stat cards have no ability level (cap 0).
         /// </summary>
         public static void GetLevelProgress(CardData card, HeroAbilities heroAbilities, out int current, out int next, out int cap)
         {
@@ -614,6 +656,11 @@ namespace ProjectB.LevelUp
                 case AbilityModifierCardData modCard:
                     current = heroAbilities != null ? heroAbilities.GetAbilityLevel(modCard.targetAbilityId) : 0;
                     if (current <= 0) return;
+                    next = current + 1;
+                    cap = maxLevel;
+                    break;
+                case WeaponUpgradeCardData:
+                    current = heroAbilities != null ? heroAbilities.GetAbilityLevel(WeaponPassiveAbilityData.ABILITY_ID) : 0;
                     next = current + 1;
                     cap = maxLevel;
                     break;
@@ -673,7 +720,8 @@ namespace ProjectB.LevelUp
                         canWatchAd,
                         badgeLabel,
                         badgeColor,
-                        cachedIsInputLockedCheck);
+                        cachedIsInputLockedCheck,
+                        FormatCardDescription(cardData, runRulesConfig, runClock != null ? runClock.Seconds : 0f));
                     GetLevelProgress(cardData, heroAbilities, out int current, out int next, out int cap);
                     cardSlots[i].SetLevelProgress(current, next, cap);
                     AbilityData elementAbility = ResolveElementAbility(cardData, heroAbilities);

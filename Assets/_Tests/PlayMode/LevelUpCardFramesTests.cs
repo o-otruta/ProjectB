@@ -204,6 +204,138 @@ namespace ProjectB.Tests.PlayMode
             game.ResumeFromLevelUp();
         }
 
+        [UnityTest, Explicit("Switches the Game view size and writes screenshots; run by hand")]
+        public IEnumerator Capture2120hFrames()
+        {
+            if (!RootServices.TryResolve<SaveManager>(out var save))
+            {
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+                Assert.That(RootServices.TryResolve(out save), Is.True);
+            }
+
+            using var saveIsolation = new BalanceBotSaveIsolationScope(save);
+            RootServices.TryResolve<AudioManager>(out var audio);
+            audio?.SetRequiresUserGestureForTesting(true);
+            var profile = ScriptableObject.CreateInstance<BalanceBotMetaProfile>();
+            profile.tier = BalanceBotMetaTier.Fresh;
+            profile.profileId = "Fresh";
+            var randomState = UnityEngine.Random.state;
+            Directory.CreateDirectory(OutputDirectory);
+            try
+            {
+                foreach (Vector2Int size in Sizes)
+                {
+                    Assert.That(SelectGameViewSize(size.x, size.y), Is.True, $"Game view {size.x}x{size.y}");
+                    yield return WaitFrames(8);
+                    string suffix = $"{size.x}x{size.y}";
+
+                    SaveData fresh = profile.BuildSaveData("knight");
+                    fresh.totalRuns = 1;
+                    foreach (AchievementData achievement in Resources.LoadAll<AchievementData>("Achievements"))
+                        if (!string.IsNullOrEmpty(achievement.id) && !fresh.completedAchievements.Contains(achievement.id))
+                            fresh.completedAchievements.Add(achievement.id);
+                    save.ReplaceDataInMemory(fresh, saveToActiveStorage: true);
+
+                    UnityEngine.Random.InitState(Seed);
+                    ArenaGenerator.SetNextRunSeedOverride(Seed);
+                    if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+                    yield return SceneManager.LoadSceneAsync("Gameplay");
+                    var game = Object.FindAnyObjectByType<GameManager>();
+                    for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+                    Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+                    Assert.That(Screen.width, Is.EqualTo(size.x));
+
+                    yield return Capture2120hRun(game, suffix);
+                }
+            }
+            finally
+            {
+                ArenaGenerator.SetNextRunSeedOverride(null);
+                audio?.SetRequiresUserGestureForTesting(false);
+                UnityEngine.Random.state = randomState;
+                Object.Destroy(profile);
+                SelectGameViewSize(1080, 1920);
+            }
+        }
+
+        private static IEnumerator Capture2120hRun(GameManager game, string suffix)
+        {
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            var clock = scope.Container.Resolve<RunClock>();
+            var applier = scope.Container.Resolve<UpgradeApplier>();
+            var startGate = scope.Container.Resolve<RunStartGate>();
+            startGate.Release();
+            clock.JumpTo(600f); // 10:00 -> Bag of Coins gives +80
+
+            var hero = Object.FindAnyObjectByType<HeroHealth>();
+            hero.SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            var waves = Object.FindAnyObjectByType<EnemySpawner>();
+            waves.SetSpawnFrozen(true);
+            waves.DespawnAllActiveEnemies();
+
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            Assert.That(heroAbilities, Is.Not.Null);
+            Assert.That(heroAbilities.AddAbility(Load<AbilityData>(Abilities + "FireballData.asset")), Is.True);
+            Assert.That(heroAbilities.AddAbility(Load<AbilityData>(Abilities + "IronSkinData.asset")), Is.True);
+            applier.ApplyCard(Load<CardData>(Cards + "WeaponMod_Power.asset"), null);
+            applier.ApplyCard(Load<CardData>(Cards + "WeaponMod_FireRate.asset"), null);
+            Assert.That(heroAbilities.GetAbilityLevel(WeaponPassiveAbilityData.ABILITY_ID), Is.EqualTo(2));
+            yield return WaitFrames(6);
+
+            // 1. HUD showing the Weapon passive slot with Lv 2 in the passive row
+            var hud = Object.FindAnyObjectByType<AbilityHudUI>(FindObjectsInactive.Include);
+            Assert.That(hud, Is.Not.Null);
+            bool foundWeaponInHud = false;
+            for (int i = 0; i < hud.PassiveSlots.Count; i++)
+            {
+                AbilityHudSlotUI slot = hud.PassiveSlots[i];
+                if (slot != null && slot.CurrentData != null && slot.CurrentData.id == WeaponPassiveAbilityData.ABILITY_ID)
+                {
+                    foundWeaponInHud = true;
+                    Assert.That(slot.OverdriveTier, Is.EqualTo(0));
+                }
+            }
+            Assert.That(foundWeaponInHud, Is.True, "Weapon passive socket must appear in HUD passive row");
+            AssertTextsAboveMinSize(hud.transform, $"Hud2120h {suffix}");
+            yield return Capture($"21_20h_hud_{suffix}.png");
+
+            // 2. LevelUp showing XP +10%, Bag of Coins (+80 at 10:00), and WeaponMod_Radius (Lv 2 -> Lv 3)
+            var cardUI = Object.FindAnyObjectByType<CardSelectionUI>(FindObjectsInactive.Include);
+            Assert.That(game.PauseForLevelUp(), Is.True);
+            var xpCard = Load<CardData>(Cards + "Stat_XpBonus.asset");
+            var coinCard = Load<CardData>(Cards + "Stat_CoinBag.asset");
+            var weaponCard = Load<CardData>(Cards + "WeaponMod_Radius.asset");
+            var offer = new List<CardData> { xpCard, coinCard, weaponCard };
+            cardUI.ShowCards(offer, _ => { });
+            yield return WaitRealtime(0.8f);
+            AssertTextsAboveMinSize(cardUI.transform, $"LevelUp2120h {suffix}");
+
+            CardUI coinSlot = null;
+            CardUI weaponSlot = null;
+            foreach (CardUI slot in cardUI.GetComponentsInChildren<CardUI>(includeInactive: false))
+            {
+                if (slot.CurrentData == coinCard) coinSlot = slot;
+                if (slot.CurrentData == weaponCard) weaponSlot = slot;
+            }
+            Assert.That(coinSlot, Is.Not.Null);
+            Assert.That(weaponSlot, Is.Not.Null);
+            StringAssert.DoesNotContain("OVERDRIVE", weaponSlot.LevelBadgeLabel);
+            StringAssert.Contains("2", weaponSlot.LevelBadgeLabel);
+            StringAssert.Contains("3", weaponSlot.LevelBadgeLabel);
+            foreach (TMP_Text tmp in coinSlot.GetComponentsInChildren<TMP_Text>(includeInactive: false))
+            {
+                if (tmp.name.IndexOf("Desc", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    StringAssert.Contains("+80", tmp.text);
+                }
+            }
+
+            yield return Capture($"21_20h_levelup_{suffix}.png");
+            cardUI.Hide();
+            game.ResumeFromLevelUp();
+        }
+
         private static void PrepareSave(SaveManager save, BalanceBotMetaProfile profile)
         {
             save.ReplaceDataInMemory(profile.BuildSaveData("knight"), saveToActiveStorage: true);

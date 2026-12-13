@@ -579,3 +579,25 @@
   - PlayMode стресс: `AbilityLv20StressTests` **11/11** пройдены.
   - PlayMode кадры `LevelUpCardFramesTests.Capture2120eFrames` (пройдено, все тексты `>= UiTheme.minTextSize`, без `1/N` и `max`, с `MAX` перед потолком Lv 5): `Screenshots/Sprint21/21_20/21_20e_levelup_1920x1080.png`, `21_20e_levelup_1080x1920.png`, а также стресс-кадры `21_20e_stress_worst_1920x1080.png`, `21_20e_stress_orbitals_1920x1080.png`.
 - **Не проверено:** замер в реальном браузере WebGL / Samsung S10 (в Editor `captureFramerate = 60` выравнивает лёгкие кадры к `16.67 мс` — на телефоне нагрузка от 42 торнадо или 21 взрыва fireballs будет заметнее); `WeaponUpgradeCardData.maxStacks` на 3 картах оружия намеренно оставлен до `21.20h`.
+
+---
+
+## Итоги 21.20h (13.12.2026)
+
+- **Общий пассивный слот «Оружие» (`Weapon` / `Оружие` / `Зброя`):**
+  - Добавлены `WeaponPassiveAbilityData` (`Assets/Resources/Abilities/WeaponPassiveData.asset`, без добавления в каталог открываемых пассивок меню `AbilityCatalog.asset`) и `WeaponPassiveAbility`. Иконка `ability_Weapon.png` упакована в `HudIcons.spriteatlasv2` (34 иконки в атласе).
+  - Первое взятие любой карты улучшения оружия занимает пассивный слот (`Lv 1`); без свободного пассивного слота (`!CanAddPassive()`) карты оружия не выпадают и не применяются. Все дальнейшие улучшения оружия (`Fire Rate`, `Multishot`, `Overcharge`, `Wide Sweep`) поднимают уровень этого общего слота до потолка `HeroAbilities.MaxAbilityLevel` (Lv 5 база / Lv 10 / 15 / 20 со звёздами Созвездия).
+  - Сняты старые пределы `maxStacks` на `WeaponMod_FireRate`, `WeaponMod_Multishot` и `WeaponMod_Radius` (на всех четырёх `WeaponMod_*` теперь `maxStacks = 0`).
+  - В HUD (`AbilityHudUI`), полосе «Твой билд» на LevelUp (`LevelUpBuildBarUI`) и паузе отображается ячейка «Оружие» с уровнем в ряду пассивок; при осмотре в `AbilityCardPopup` выводятся накопленные бонусы оружия (`weapon_damage`, `weapon_fire_rate`, `weapon_multishot`, `weapon_radius`).
+  - Overdrive у этого слота отсутствует (не срабатывает на Lv 10 / Lv 20, `AbilityHudSlotUI.OverdriveTier == 0`, бейдж на карточках не показывает `OVERDRIVE!`).
+  - Ограничения по героям сохранены: `Multishot` — только у дальнего боя, `Wide Sweep` (`Radius`) — только у Knight (`HeroCombat.SupportsWeaponUpgrade`).
+- **Новые баффы героя (без слота):**
+  - **`Stat_XpBonus.asset` (`XP +10%` / `Опыт +10%` / `Досвід +10%`, Common):** добавляет `+10%` к опыту до конца забега через `HeroRuntimeStats.AddXpBonusPercent` (учтено в `HeroRuntimeStats.XpMultiplier` и `HeroExperience`).
+  - **`Stat_CoinBag.asset` (`Bag of Coins` / `Мешок монет` / `Мішок монет`, Common):** сразу выдаёт `+N` монет через `HeroEconomy.AddCoin`, чтобы работали множители монет забега, квесты (`CollectCoins` по `CoinCollectedEvent`) и множитель награды за победу (`RunStatistics.RecordVictory`). Числа формулы вынесены в конфиг `RunRulesConfig` (`coinBagBaseCoins = 20`, `coinBagCoinsPerMinute = 6` -> `20 + 6 × минута`, на 10:00 — `80`); описание карточки динамически подставляет актуальное `+N` (`CardSelectionUI.FormatCardDescription`).
+  - Оба баффа добавлены в `CardCatalog.asset` (`106 -> 108` карт) и учтены в `GreedyDamageCardPickStrategy`; добавлены иконки `card_stat_XpBonusPercent.png` и `card_stat_CoinBag.png`.
+- **Локализация EN / UK / RU:** добавлены ключи `ability.weapon.*`, `card.stat.stat_xp_bonus.*`, `card.stat.stat_coin_bag.*` и `ui.ability_detail.weapon_*`; наборы ключей и плейсхолдеры `{0}` во всех трёх таблицах совпадают, все глифы есть в запечённых атласах.
+- **Тесты и проверки:**
+  - Весь EditMode: **1383/1383** прошли (0 падений, чистая `Boot.unity`, `--timeout 1200`), включая 7 новых системных тестов `WeaponSlotAndHeroBuffsTests` (с проверкой `GcAllocs` = 0 байт на пути урона героя) и обновлённые `PassivesAndSecretsTests`, `LevelUpCardsTests`, `AbilityLevelCapTests`.
+  - Релизная компиляция WebGL (`PlayerBuildInterface.CompilePlayerScripts`, `ScriptCompilationOptions.None`): 28 сборок, 0 ошибок.
+  - PlayMode кадры `LevelUpCardFramesTests.Capture2120hFrames` (пройдено, все тексты `>= UiTheme.minTextSize`, визуально проверены в обеих ориентациях): `Screenshots/Sprint21/21_20/21_20h_hud_1920x1080.png`, `21_20h_hud_1080x1920.png` (ячейка «Оружие» с ур. 2 в ряду пассивок HUD), `21_20h_levelup_1920x1080.png`, `21_20h_levelup_1080x1920.png` (новые карточки `XP +10%`, `Мешок монет +80` на 10:00 и `Широкий замах` с прогрессом `Рв 2 → Рв 3` и пипсами уровня).
+- **Не проверено:** живой забег руками и проверка на реальном устройстве; прогон BalanceBot по итоговому балансу всей серии 21.20.

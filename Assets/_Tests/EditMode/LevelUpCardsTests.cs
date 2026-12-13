@@ -89,7 +89,17 @@ namespace ProjectB.Tests.EditMode
 
             var weapon = Track(ScriptableObject.CreateInstance<WeaponUpgradeCardData>());
             CardSelectionUI.GetLevelProgress(weapon, null, out cur, out next, out cap);
-            Assert.AreEqual(0, cap, "weapon cards carry no ability level");
+            Assert.AreEqual(0, cur);
+            Assert.AreEqual(1, next, "first weapon upgrade grants level 1 of the shared Weapon slot");
+            Assert.AreEqual(0, cap, "without HeroAbilities there is no cap");
+
+            var heroGo = Track(new GameObject("LevelProgressHero"));
+            var ha = heroGo.AddComponent<HeroAbilities>();
+            CardSelectionUI.GetLevelProgress(weapon, ha, out cur, out next, out cap);
+            Assert.AreEqual((0, 1, ha.MaxAbilityLevel), (cur, next, cap));
+            Assert.IsTrue(ha.ApplyWeaponUpgradeSlot(WeaponUpgradeType.Power, 20f));
+            CardSelectionUI.GetLevelProgress(weapon, ha, out cur, out next, out cap);
+            Assert.AreEqual((1, 2, ha.MaxAbilityLevel), (cur, next, cap));
 
             var ability = Track(ScriptableObject.CreateInstance<AbilityCardData>());
             CardSelectionUI.GetLevelProgress(ability, null, out cur, out next, out cap);

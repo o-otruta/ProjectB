@@ -54,10 +54,11 @@ namespace ProjectB.Player
         public int MiniBossBonusShards { get; private set; }
         public int BanishCharges { get; private set; }
 
-        public float XpMultiplier => HeroPassiveXpMultiplier * TalentXpMultiplier;
+        public float XpMultiplier => HeroPassiveXpMultiplier * TalentXpMultiplier * (1f + runXpBonusPercent / 100f);
 
         public float GlobalDamageMultiplier { get; private set; } = 1f;
 
+        private float runXpBonusPercent;
         private float runArmor;
         private float runBossDamageReduction;
         private readonly float[] elementResistanceBonus = new float[7];
@@ -289,6 +290,13 @@ namespace ProjectB.Player
         {
             if (Mathf.Approximately(percent, 0f)) return;
             GlobalDamageMultiplier = Mathf.Max(0.1f, GlobalDamageMultiplier + percent / 100f);
+            OnStatsChanged?.Invoke();
+        }
+
+        public void AddXpBonusPercent(float percent)
+        {
+            if (Mathf.Approximately(percent, 0f)) return;
+            runXpBonusPercent = Mathf.Max(-90f, runXpBonusPercent + percent);
             OnStatsChanged?.Invoke();
         }
 

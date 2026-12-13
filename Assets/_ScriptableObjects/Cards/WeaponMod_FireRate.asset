@@ -21,4 +21,4 @@ MonoBehaviour:
   isConsumable: 0
   upgradeType: 1
   value: 15
-  maxStacks: 10
+  maxStacks: 0

@@ -267,6 +267,10 @@ namespace ProjectB.Tests.EditMode
                 {
                     Assert.AreEqual(0, directMod.maxPicks, $"{directMod.name}: maxPicks must be 0");
                 }
+                else if (card is WeaponUpgradeCardData weaponCard)
+                {
+                    Assert.AreEqual(0, weaponCard.maxStacks, $"{weaponCard.name}: maxStacks must be 0 (Weapon slot uses ability cap)");
+                }
                 if (!(card is AbilityCardData abilityCard) || abilityCard.unlockedModifiers == null) continue;
                 foreach (var unlocked in abilityCard.unlockedModifiers)
                 {

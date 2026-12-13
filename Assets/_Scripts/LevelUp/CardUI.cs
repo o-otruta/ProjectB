@@ -85,7 +85,8 @@ namespace ProjectB.LevelUp
             bool canWatchAd = true,
             string levelBadge = null,
             Color? levelBadgeColor = null,
-            Func<bool> isInputLockedCheck = null)
+            Func<bool> isInputLockedCheck = null,
+            string descriptionOverride = null)
         {
             UiTheme theme = UiTheme.Current;
             currentData = data;
@@ -115,7 +116,7 @@ namespace ProjectB.LevelUp
             currentReactionLine = string.Empty;
             if (descriptionText != null)
             {
-                string desc = Loc.Desc(data);
+                string desc = descriptionOverride ?? CardSelectionUI.FormatCardDescription(data, null, 0f);
                 currentDescription = rarityBand ? HighlightNumbers(desc, ColorUtility.ToHtmlStringRGB(theme.success)) : desc;
                 descriptionText.text = currentDescription;
             }
@@ -219,7 +220,7 @@ namespace ProjectB.LevelUp
                 if (tagText != null) tagText.color = theme.background;
                 if (levelBadgeBg != null) levelBadgeBg.color = Color.clear;
                 if (levelBadgeText != null) levelBadgeText.color = theme.background;
-                bool isNew = data is AbilityCardData;
+                bool isNew = data is AbilityCardData || (data is WeaponUpgradeCardData && hasLevelBadge && !showLevelBadge);
                 if (newTag != null) newTag.SetActive(isNew);
                 if (newTagText != null && isNew) newTagText.text = Loc.Get("ui.card.new", "NEW!");
                 SetLevelProgress(0, 0, 0);

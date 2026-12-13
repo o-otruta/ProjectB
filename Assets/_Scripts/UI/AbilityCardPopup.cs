@@ -89,6 +89,15 @@ namespace ProjectB.UI
                     break;
                 }
             }
+            else if (data is WeaponPassiveAbilityData)
+            {
+                foreach (var ability in hero.PassiveAbilities)
+                {
+                    if (ability is not WeaponPassiveAbility weapon || weapon.Data != data) continue;
+                    FillWeaponValues(weapon);
+                    break;
+                }
+            }
             stats.text = values.Count == 0 ? string.Empty :
                 "<nobr>" + string.Join("</nobr>   ·   <nobr>", values) + "</nobr>";
 
@@ -147,6 +156,18 @@ namespace ProjectB.UI
                 AddValue("boss_damage_reduction", passive.CurrentBossDamageReductionPercent);
             if (passive.CurrentFireResistancePercent > 0f)
                 AddValue("fire_resistance", passive.CurrentFireResistancePercent);
+        }
+
+        private void FillWeaponValues(WeaponPassiveAbility weapon)
+        {
+            if (weapon.DamageBonusPercent > 0f)
+                AddValue("weapon_damage", weapon.DamageBonusPercent);
+            if (weapon.FireRateBonusPercent > 0f)
+                AddValue("weapon_fire_rate", weapon.FireRateBonusPercent);
+            if (weapon.ExtraProjectiles > 0)
+                AddValue("weapon_multishot", weapon.ExtraProjectiles);
+            if (weapon.RadiusBonusPercent > 0f)
+                AddValue("weapon_radius", weapon.RadiusBonusPercent);
         }
 
         private void Build()

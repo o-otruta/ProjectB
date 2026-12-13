@@ -7,7 +7,9 @@ namespace ProjectB.LevelUp
         MoveSpeed = 1,
         Armor = 3,
         MagnetRadius = 4,
-        FullHeal = 5
+        FullHeal = 5,
+        XpBonusPercent = 6,
+        CoinBag = 7
     }
 
     [CreateAssetMenu(fileName = "NewStatUpgradeCard", menuName = "ProjectB/Data/Cards/Stat Upgrade Card")]

@@ -246,7 +246,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, ricochetMod.maxPicks);
 
             var catalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
-            Assert.AreEqual(106, catalog.cards.Count);
+            Assert.AreEqual(108, catalog.cards.Count);
             Assert.IsFalse(catalog.cards.Contains(null));
             Assert.Contains(fullHeal, catalog.cards);
             Assert.Contains(ricochetMod, catalog.cards);

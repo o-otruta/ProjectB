@@ -1,8 +1,10 @@
 using UnityEngine;
 using ProjectB.Player;
 using ProjectB.Abilities;
+using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Combat;
+using ProjectB.Data;
 
 namespace ProjectB.LevelUp
 {
@@ -13,6 +15,9 @@ namespace ProjectB.LevelUp
         private readonly HeroAbilities heroAbilities;
         private readonly GameEventBus eventBus;
         private readonly HeroCombat heroCombat;
+        private readonly HeroEconomy heroEconomy;
+        private readonly RunClock runClock;
+        private readonly RunRulesConfig runRulesConfig;
 
         internal bool CanApplyFullHeal => heroHealth != null && !heroHealth.IsDead && heroHealth.CurrentHp < heroHealth.MaxHp;
 
@@ -21,13 +26,19 @@ namespace ProjectB.LevelUp
             HeroRuntimeStats runtimeStats,
             HeroAbilities heroAbilities,
             GameEventBus eventBus = null,
-            HeroCombat heroCombat = null)
+            HeroCombat heroCombat = null,
+            HeroEconomy heroEconomy = null,
+            RunClock runClock = null,
+            RunRulesConfig runRulesConfig = null)
         {
             this.heroCombat = heroCombat;
             this.heroHealth = heroHealth;
             this.runtimeStats = runtimeStats;
             this.heroAbilities = heroAbilities;
             this.eventBus = eventBus;
+            this.heroEconomy = heroEconomy;
+            this.runClock = runClock;
+            this.runRulesConfig = runRulesConfig;
         }
 
         public void ApplyCard(CardData card, UpgradeManager upgradeManager)
@@ -77,6 +88,15 @@ namespace ProjectB.LevelUp
                     runtimeStats?.AddArmor(card.value);
                     break;
 
+                case StatType.XpBonusPercent:
+                    runtimeStats?.AddXpBonusPercent(card.value);
+                    break;
+
+                case StatType.CoinBag:
+                    int coins = RunRulesConfig.CalculateCoinBagAmount(runRulesConfig, runClock != null ? runClock.Seconds : 0f);
+                    heroEconomy?.AddCoin(coins);
+                    break;
+
                 default:
                     Debug.LogWarning($"[UpgradeApplier] Unknown StatType: {card.statType} with value {card.value}");
                     break;
@@ -86,14 +106,18 @@ namespace ProjectB.LevelUp
         private void ApplyWeaponUpgrade(WeaponUpgradeCardData card)
         {
             if (card == null) return;
-            if (heroCombat != null)
-            {
-                heroCombat.ApplyWeaponUpgrade(card.upgradeType, card.value);
-            }
-            else
+            if (heroCombat == null)
             {
                 Debug.LogWarning("[UpgradeApplier] HeroCombat missing; weapon upgrade card ignored.");
+                return;
             }
+
+            if (heroAbilities != null && !heroAbilities.ApplyWeaponUpgradeSlot(card.upgradeType, card.value))
+            {
+                return;
+            }
+
+            heroCombat.ApplyWeaponUpgrade(card.upgradeType, card.value);
         }
 
         private void ApplyAbilityCard(AbilityCardData card, UpgradeManager upgradeManager)

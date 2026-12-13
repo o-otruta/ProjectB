@@ -14,6 +14,8 @@ namespace ProjectB.Data
         public const float DEFAULT_AUTO_PICK_NEW_RARE_BONUS = 12f;
         public const float DEFAULT_REACTIVE_ABILITY_CARD_WEIGHT = 2f;
         public const int DEFAULT_BASE_ABILITY_MAX_LEVEL = 5;
+        public const int DEFAULT_COIN_BAG_BASE_COINS = 20;
+        public const int DEFAULT_COIN_BAG_COINS_PER_MINUTE = 6;
         public const float DEFAULT_POST_HIT_IFRAMES = 0.18f;
         public const float DEFAULT_SECOND_WIND_HP_PERCENT = 0.30f;
         public const float DEFAULT_SECOND_WIND_INVULNERABILITY = 2.5f;
@@ -47,6 +49,15 @@ namespace ProjectB.Data
         [Min(1)]
         [Tooltip("Базовый максимальный уровень способности за забег. Звёзды Созвездия поднимают потолок (10 / 15 / 20).")]
         public int baseAbilityMaxLevel = DEFAULT_BASE_ABILITY_MAX_LEVEL;
+
+        [Header("LevelUp Coin Bag")]
+        [Min(0)]
+        [Tooltip("Базовое число монет карты «Мешок монет» на 0:00.")]
+        public int coinBagBaseCoins = DEFAULT_COIN_BAG_BASE_COINS;
+
+        [Min(0)]
+        [Tooltip("Прибавка монет за каждую полную минуту забега (на 10:00 = 20 + 6 * 10 = 80).")]
+        public int coinBagCoinsPerMinute = DEFAULT_COIN_BAG_COINS_PER_MINUTE;
 
         [Header("Hero Defense & Second Wind")]
         [Min(0f)]
@@ -107,5 +118,13 @@ namespace ProjectB.Data
 
         public static bool GetSummonedCountsAsKill(RunRulesConfig rules) =>
             rules != null ? rules.summonedCountsAsKill : DEFAULT_SUMMONED_COUNTS_AS_KILL;
+
+        public static int CalculateCoinBagAmount(RunRulesConfig rules, float runSeconds)
+        {
+            int baseCoins = rules != null ? Mathf.Max(0, rules.coinBagBaseCoins) : DEFAULT_COIN_BAG_BASE_COINS;
+            int perMinute = rules != null ? Mathf.Max(0, rules.coinBagCoinsPerMinute) : DEFAULT_COIN_BAG_COINS_PER_MINUTE;
+            int minutes = Mathf.Max(0, Mathf.FloorToInt(runSeconds / 60f));
+            return Mathf.Max(0, baseCoins + perMinute * minutes);
+        }
     }
 }

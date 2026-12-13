@@ -424,9 +424,27 @@ namespace ProjectB.LevelUp
                             !heroAbilities.IsAbilityAtMaxLevel(modifier.targetAbilityId))) &&
                         (modifier.maxPicks <= 0 || GetModifierPickCount(modifier) < modifier.maxPicks);
                 case WeaponUpgradeCardData weapon:
-                    if (heroCombat == null) return weapon.upgradeType != WeaponUpgradeType.Radius;
-                    return heroCombat.SupportsWeaponUpgrade(weapon.upgradeType) &&
-                        (weapon.maxStacks <= 0 || heroCombat.GetWeaponUpgradeStacks(weapon.upgradeType) < weapon.maxStacks);
+                    if (heroCombat == null)
+                    {
+                        if (weapon.upgradeType == WeaponUpgradeType.Radius) return false;
+                    }
+                    else if (!heroCombat.SupportsWeaponUpgrade(weapon.upgradeType))
+                    {
+                        return false;
+                    }
+                    if (heroAbilities != null)
+                    {
+                        bool hasWeapon = heroAbilities.HasAbility(WeaponPassiveAbilityData.ABILITY_ID);
+                        if (hasWeapon)
+                        {
+                            if (heroAbilities.IsAbilityAtMaxLevel(WeaponPassiveAbilityData.ABILITY_ID)) return false;
+                        }
+                        else if (!canAddPassive)
+                        {
+                            return false;
+                        }
+                    }
+                    return weapon.maxStacks <= 0 || heroCombat == null || heroCombat.GetWeaponUpgradeStacks(weapon.upgradeType) < weapon.maxStacks;
                 case StatUpgradeCardData stat when stat.statType == StatType.FullHeal:
                     return upgradeApplier != null && upgradeApplier.CanApplyFullHeal;
                 default:

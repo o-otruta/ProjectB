@@ -60,7 +60,7 @@ namespace ProjectB.EditorScripts
 
             // 1. Abilities
             var abilityIconsById = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
-            foreach (string guid in AssetDatabase.FindAssets("t:AbilityData", new[] { "Assets/_ScriptableObjects/Abilities" }))
+            foreach (string guid in AssetDatabase.FindAssets("t:AbilityData", new[] { "Assets/_ScriptableObjects/Abilities", "Assets/Resources/Abilities" }))
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 var ability = AssetDatabase.LoadAssetAtPath<AbilityData>(path);
@@ -241,6 +241,13 @@ namespace ProjectB.EditorScripts
             Sprite sprite = WriteAndImportSprite(fileName, canvas);
             cache[fileName] = sprite;
             return sprite;
+        }
+
+        public static Sprite GenerateIconAsset(string fileName, string templateKey, CardRarity rarity)
+        {
+            EnsureFolder(ICON_OUTPUT_DIR);
+            var cache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+            return GetOrCreateSprite(fileName, framed: true, cache, templateKey, GetRarityFrameColor(rarity));
         }
 
         private static Sprite GetOrCreateModifierSprite(
@@ -501,6 +508,7 @@ namespace ProjectB.EditorScripts
                 "AreaTome" => "area_tome",
                 "RainCloud" => "rain_cloud",
                 "TarFlask" => "tar_flask",
+                "Weapon" => "weapon_slot",
                 _ => "fallback_star"
             };
         }
@@ -513,6 +521,8 @@ namespace ProjectB.EditorScripts
                 StatType.MoveSpeed => "swift_boots",
                 StatType.Armor => "iron_skin",
                 StatType.MagnetRadius => "magnet",
+                StatType.XpBonusPercent => "secret_crystal",
+                StatType.CoinBag => "coin_bag",
                 _ => "fallback_star"
             };
         }
@@ -1210,6 +1220,44 @@ namespace ProjectB.EditorScripts
                     "....KKKKKKKK....",
                     "................",
                     "................",
+                    "................",
+                    "................"
+                },
+                ["weapon_slot"] = new[]
+                {
+                    "................",
+                    "................",
+                    "..KK........KK..",
+                    "..KWHK....KWHK..",
+                    "...KWSD..KWSD...",
+                    "....KWSDKWSD....",
+                    ".....KWWWWK.....",
+                    ".....KWSSWK.....",
+                    "....KWSKWSDK....",
+                    "...KGGK..KGGK...",
+                    "..KBGK....KGBK..",
+                    "..KBBK....KBBK..",
+                    "................",
+                    "................",
+                    "................",
+                    "................"
+                },
+                ["coin_bag"] = new[]
+                {
+                    "................",
+                    "................",
+                    ".....KKKKKK.....",
+                    "....KBBBBBBK....",
+                    ".....KGGGGK.....",
+                    "....KBBBBBBK....",
+                    "...KBBBBBBBBK...",
+                    "..KBBBHHHHBBBK..",
+                    "..KBBHGGGGHBBK..",
+                    "..KBBHGGGGABBK..",
+                    "..KBBBGGGGABBK..",
+                    "..KBBBBAAAABBK..",
+                    "..KNNBBBBBBNNK..",
+                    "...KNNNNNNNNK...",
                     "................",
                     "................"
                 },

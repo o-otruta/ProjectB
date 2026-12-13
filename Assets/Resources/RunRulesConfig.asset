@@ -18,6 +18,9 @@ MonoBehaviour:
   autoPickReactionBonus: 40
   autoPickActiveUpgradeBonus: 25
   autoPickNewRareBonus: 12
+  baseAbilityMaxLevel: 5
+  coinBagBaseCoins: 20
+  coinBagCoinsPerMinute: 6
   postHitInvulnerabilityDuration: 0.18
   secondWindHpPercent: 0.3
   secondWindInvulnerability: 2.5
@@ -27,3 +30,6 @@ MonoBehaviour:
   maxActiveEnemiesForSummon: 80
   reviveSafeRadius: 4.5
   revivePushDistance: 5.5
+  summonedXpMultiplier: 0.2
+  summonedCoinChanceMultiplier: 0
+  summonedCountsAsKill: 1

@@ -275,6 +275,43 @@ namespace ProjectB.Abilities
             return true;
         }
 
+        /// <summary>
+        /// Equips the shared "Weapon" passive slot on first weapon upgrade (requires a free passive slot)
+        /// or levels it up on subsequent upgrades up to <see cref="MaxAbilityLevel"/>.
+        /// </summary>
+        public bool ApplyWeaponUpgradeSlot(WeaponUpgradeType upgradeType, float value, WeaponPassiveAbilityData dataOverride = null)
+        {
+            if (!HasPassive(WeaponPassiveAbilityData.ABILITY_ID, out PassiveAbility existing))
+            {
+                if (!CanAddPassive()) return false;
+                WeaponPassiveAbilityData data = dataOverride != null ? dataOverride : WeaponPassiveAbilityData.LoadDefault();
+                if (!AddAbility(data)) return false;
+                if (HasPassive(WeaponPassiveAbilityData.ABILITY_ID, out existing) && existing is WeaponPassiveAbility newlyAdded)
+                {
+                    newlyAdded.RecordUpgrade(upgradeType, value);
+                }
+                return true;
+            }
+
+            if (IsAbilityAtMaxLevel(WeaponPassiveAbilityData.ABILITY_ID))
+            {
+                DevLog.Log($"[HeroAbilities] {WeaponPassiveAbilityData.ABILITY_ID} is at the level cap (Lv {MaxAbilityLevel}); upgrade ignored.");
+                return false;
+            }
+
+            if (existing is WeaponPassiveAbility weaponPassive)
+            {
+                weaponPassive.RecordUpgrade(upgradeType, value);
+            }
+            existing.IncrementLevel();
+            if (launchContext == null || !launchContext.IsAttract)
+            {
+                achievementManager?.OnAbilityUpgraded(WeaponPassiveAbilityData.ABILITY_ID, existing.Level);
+            }
+            OnAbilitiesChanged();
+            return true;
+        }
+
         /// <summary>Clears all active and passive abilities cleanly for Attract soft reset.</summary>
         public void ClearAllForAttract()
         {
