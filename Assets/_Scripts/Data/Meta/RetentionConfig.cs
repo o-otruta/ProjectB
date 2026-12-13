@@ -41,7 +41,44 @@ namespace ProjectB.Data
     }
 
     /// <summary>
-    /// Plan 22.7: retention without ads — offline income and playtime gifts now, the lucky wheel and quests next.
+    /// Plan 22.7c: one sector of the lucky wheel — its chance and its prize. All eight sectors are drawn the same size;
+    /// the chance is written on each sector, so the player sees the odds without opening anything.
+    /// </summary>
+    [Serializable]
+    public struct WheelSector
+    {
+        [Tooltip("Chance in percent; chances are relative to the sum of all sectors (100 in the shipped config).")]
+        [Min(0f)] public float chancePercent;
+        [Tooltip("Coins as a percent of the best run's coins; 0 = no coins.")]
+        [Min(0f)] public float coinPercentOfBest;
+        [Tooltip("The coins never drop below this (also the amount before the first run).")]
+        [Min(0)] public int minCoins;
+        [Min(0)] public int shards;
+        [Tooltip("Lucky wheel tickets (a ticket sector gives the spin back).")]
+        [Min(0)] public int tickets;
+
+        public WheelSector(float chancePercent, float coinPercentOfBest = 0f, int minCoins = 0, int shards = 0, int tickets = 0)
+        {
+            this.chancePercent = chancePercent;
+            this.coinPercentOfBest = coinPercentOfBest;
+            this.minCoins = minCoins;
+            this.shards = shards;
+            this.tickets = tickets;
+        }
+
+        public bool HasCoins => coinPercentOfBest > 0f || minCoins > 0;
+
+        /// <summary>Coins of the sector for a player whose best run earned <paramref name="bestRunCoins"/>.</summary>
+        public int Coins(int bestRunCoins)
+        {
+            if (!HasCoins) return 0;
+            int share = Mathf.RoundToInt(Mathf.Max(0, bestRunCoins) * coinPercentOfBest / 100f);
+            return Mathf.Max(minCoins, share);
+        }
+    }
+
+    /// <summary>
+    /// Plan 22.7: retention without ads — offline income, playtime gifts and the lucky wheel now, quests next.
     /// Every coin reward here scales with the player's best run (<c>SaveData.bestRunCoins</c>) and has a floor, so a new
     /// player with a small best run still gets a useful reward. Starting numbers; tuned by Basic Launch metrics.
     /// Loaded from <c>Resources/RetentionConfig</c> and injected through <c>RootLifetimeScope</c>.
@@ -76,6 +113,30 @@ namespace ProjectB.Data
             new PlaytimeGiftReward(30f, coinPercentOfBest: 50f, minCoins: 100),
             new PlaytimeGiftReward(45f, shards: 2, tickets: 1),
             new PlaytimeGiftReward(60f, coinPercentOfBest: 75f, minCoins: 150, shards: 3, tickets: 1),
+        };
+
+        [Header("Lucky wheel (22.7c)")]
+        [Tooltip("Sectors clockwise from the top. The outcome is picked by chance before the wheel turns; the wheel then stops inside that sector, away from its edges.")]
+        public WheelSector[] wheelSectors = DefaultWheelSectors();
+        [Tooltip("Length of a spin in seconds; a press skips to the result.")]
+        [Min(0.5f)] public float wheelSpinSeconds = 3f;
+        [Tooltip("Full turns of the wheel before it slows down on the result.")]
+        [Min(1)] public int wheelSpinTurns = 5;
+
+        /// <summary>
+        /// The starting sectors of the brief, clockwise from the top; big prizes are spread around the wheel, not
+        /// grouped. Chances: coins 25 / 20 / 8 / 5 %, shards 17 / 10 / 3 %, a ticket back 12 %.
+        /// </summary>
+        public static WheelSector[] DefaultWheelSectors() => new[]
+        {
+            new WheelSector(25f, coinPercentOfBest: 25f, minCoins: 50),
+            new WheelSector(17f, shards: 1),
+            new WheelSector(20f, coinPercentOfBest: 50f, minCoins: 100),
+            new WheelSector(12f, tickets: 1),
+            new WheelSector(8f, coinPercentOfBest: 100f, minCoins: 200),
+            new WheelSector(10f, shards: 2),
+            new WheelSector(5f, coinPercentOfBest: 200f, minCoins: 400),
+            new WheelSector(3f, shards: 5),
         };
 
         /// <summary>Defaults for tests and scenes without the asset.</summary>

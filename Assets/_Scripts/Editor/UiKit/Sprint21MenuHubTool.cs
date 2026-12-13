@@ -25,6 +25,10 @@ namespace ProjectB.EditorScripts.UiKit
         public const string BOOT_SCENE = "Assets/_Scenes/Boot.unity";
         /// <summary>The hub icon that opens the playtime gifts (22.7b; was the daily bonus button).</summary>
         public const string GIFTS_BUTTON = "GiftsButton";
+        /// <summary>The hub icon that opens the lucky wheel (22.7c).</summary>
+        public const string WHEEL_BUTTON = "WheelButton";
+        /// <summary>Row of the retention icons (22.7c): above the nav icons in landscape, left of them in portrait.</summary>
+        public const string RETENTION_ROW = "RetentionRow";
         public const string ABILITY_ITEM_PREFAB = "Assets/_Prefabs/UI/AbilityCollectionItem.prefab";
         public const string ACHIEVEMENT_ITEM_PREFAB = "Assets/_Prefabs/UI/AchievementItem.prefab";
 
@@ -286,11 +290,9 @@ namespace ProjectB.EditorScripts.UiKit
             public Button constellationButton;
             public Button abilitiesButton;
             public Button achievementsButton;
-            public Button giftsButton;
             public Button settingsButton;
             public BadgeUI constellationShardBadge;
             public BadgeUI achievementsDotBadge;
-            public BadgeUI giftsBadge;
             public CurrencyLabel coinsLabel;
             public CurrencyLabel shardsLabel;
         }
@@ -327,25 +329,21 @@ namespace ProjectB.EditorScripts.UiKit
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 194f), new Vector2(984f, 114f)),
                 P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -396f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
 
-            // 5. Four Square Icon Buttons (Abilities, Achievements, Gifts, Settings)
+            // 5. Nav icons (Abilities, Achievements, Settings); the retention icons get their own row (EnsureRetentionRow).
             var iconRowGo = Go("IconRow", hubGo.transform, typeof(HorizontalLayoutGroup));
             var iconHl = iconRowGo.GetComponent<HorizontalLayoutGroup>();
-            iconHl.spacing = 16f;
+            iconHl.spacing = ICON_SPACING;
             iconHl.childAlignment = TextAnchor.MiddleLeft;
             iconHl.childControlWidth = false;
             iconHl.childControlHeight = false;
-            Presets(Rt(iconRowGo),
-                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -28f), new Vector2(440f, 98f)),
-                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(LANDSCAPE_COLUMN_X, 44f), new Vector2(440f, 98f)));
 
             Button abilitiesBtn = BuildSquareIconButton(iconRowGo.transform, "AbilitiesButton", Theme.tabAbilities,
                 tintIcon: false, 52f, "ui.menu.abilities", "Abilities", out BadgeUI _unused1);
             Button achievementsBtn = BuildSquareIconButton(iconRowGo.transform, "AchievementsButton", Theme.tabAchievements,
                 tintIcon: false, 52f, "ui.menu.achievements", "Achievements", out BadgeUI achBadge, withBadge: true);
-            Button giftsBtn = BuildSquareIconButton(iconRowGo.transform, GIFTS_BUTTON, Theme.tabBonus,
-                tintIcon: false, 52f, "ui.menu.gifts", "Playtime Gifts", out BadgeUI giftsBadge, withBadge: true);
             Button settingsBtn = BuildSquareIconButton(iconRowGo.transform, "SettingsButton", Theme.iconGear,
                 tintIcon: true, 44f, "ui.menu.settings", "Settings", out BadgeUI _unused2);
+            LayoutIconRow(Rt(iconRowGo));
 
             // 6. CurrencyPill (frameless readout: top-right in Landscape, top-left in Portrait)
             (CurrencyLabel coinsLbl, CurrencyLabel shardsLbl) = BuildCurrencyPill(hubGo.transform);
@@ -353,6 +351,7 @@ namespace ProjectB.EditorScripts.UiKit
             // 7. Compact HeroCard (HeroSelectionUI + PlayGoalCardUI using UiSprite.Card + UiToySurface.mat)
             BuildCompactHeroCard(hubGo.transform, abilityCatalogObj);
             EnsureMapCard(hubGo.transform);
+            EnsureRetentionRow(hubGo.transform);
 
             return new HubRefs
             {
@@ -361,11 +360,9 @@ namespace ProjectB.EditorScripts.UiKit
                 constellationButton = constBtn,
                 abilitiesButton = abilitiesBtn,
                 achievementsButton = achievementsBtn,
-                giftsButton = giftsBtn,
                 settingsButton = settingsBtn,
                 constellationShardBadge = constBadge,
                 achievementsDotBadge = achBadge,
-                giftsBadge = giftsBadge,
                 coinsLabel = coinsLbl,
                 shardsLabel = shardsLbl
             };
@@ -551,7 +548,7 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static Button BuildSquareIconButton(
             Transform parent, string name, Sprite iconSprite, bool tintIcon, float iconSize, string locKey, string fallback,
-            out BadgeUI badge, bool withBadge = false)
+            out BadgeUI badge, bool withBadge = false, bool countBadge = false)
         {
             var go = Go(name, parent, typeof(Image), typeof(Button), typeof(ThemedButton), typeof(MenuHoverTooltip));
             Rt(go).sizeDelta = new Vector2(98f, 98f); // >= 40 px even at 800x450
@@ -578,7 +575,9 @@ namespace ProjectB.EditorScripts.UiKit
             if (withBadge)
             {
                 var badgeGo = Go("Badge", go.transform, typeof(Image), typeof(BadgeUI));
-                Place(Rt(badgeGo), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-4f, -4f), new Vector2(26f, 26f));
+                // A dot (26) says "something new"; a count badge (44) fits "9+" at the 30-unit caption.
+                float badgeSize = countBadge ? 44f : 26f;
+                Place(Rt(badgeGo), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-4f, -4f), new Vector2(badgeSize, badgeSize));
                 var bImg = badgeGo.GetComponent<Image>();
                 bImg.raycastTarget = false;
 
@@ -899,6 +898,112 @@ namespace ProjectB.EditorScripts.UiKit
             var heroUi = cardGo.GetComponent<HeroSelectionUI>();
             heroUi.EditorConfigureCompactCard(nameTmp, sumTmp, prevBtn, nextBtn);
             EditorUtility.SetDirty(heroUi);
+        }
+
+        private const float ICON_SIZE = 98f;
+        private const float ICON_SPACING = 16f;
+        private const int ICONS_PER_ROW = 3;
+        private const float ICON_ROW_WIDTH = ICONS_PER_ROW * ICON_SIZE + (ICONS_PER_ROW - 1) * ICON_SPACING;
+
+        /// <summary>
+        /// Nav icons: top-right in portrait, bottom of the left column in landscape (three icons since 22.7c).
+        /// </summary>
+        private static void LayoutIconRow(RectTransform iconRow)
+        {
+            Presets(iconRow,
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f, -28f), new Vector2(ICON_ROW_WIDTH, ICON_SIZE)),
+                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(LANDSCAPE_COLUMN_X, 44f), new Vector2(ICON_ROW_WIDTH, ICON_SIZE)));
+        }
+
+        /// <summary>
+        /// 22.7c: the retention icons (Wheel, Gifts, Quests) in their own row — a second row above the nav icons in
+        /// landscape, and left of them in portrait, so the six make one top row (author's layout, 13.12.2026). Builds
+        /// what is missing and moves the gifts icon out of the nav row; a second run changes nothing. Wires the icons
+        /// and their count badges into <see cref="MainMenuUI"/>. Returns true when something changed.
+        /// </summary>
+        public static bool EnsureRetentionRow(Transform hub)
+        {
+            if (hub == null) return false;
+            bool changed = false;
+            Transform iconRow = hub.Find("IconRow");
+            if (iconRow != null)
+            {
+                Transform oldGifts = iconRow.Find(GIFTS_BUTTON);
+                if (oldGifts != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(oldGifts.gameObject);
+                    changed = true;
+                }
+                LayoutIconRow((RectTransform)iconRow);
+            }
+
+            Transform row = hub.Find(RETENTION_ROW);
+            if (row == null)
+            {
+                var rowGo = Go(RETENTION_ROW, hub, typeof(AdaptiveLayoutGroup));
+                var stack = rowGo.GetComponent<AdaptiveLayoutGroup>();
+                stack.childControlWidth = false;
+                stack.childControlHeight = false;
+                stack.childForceExpandWidth = false;
+                stack.childForceExpandHeight = false;
+                // Portrait: right-aligned against the nav icons; landscape: left-aligned on the column edge.
+                stack.SetSettings(LayoutMode.Portrait, new StackModeSettings
+                {
+                    axis = LayoutAxis.Horizontal, spacing = ICON_SPACING, childAlignment = TextAnchor.MiddleRight
+                });
+                stack.SetSettings(LayoutMode.Landscape, new StackModeSettings
+                {
+                    axis = LayoutAxis.Horizontal, spacing = ICON_SPACING, childAlignment = TextAnchor.MiddleLeft
+                });
+                stack.ApplyLayoutMode(LayoutMode.Portrait);
+                row = rowGo.transform;
+                if (iconRow != null) row.SetSiblingIndex(iconRow.GetSiblingIndex());
+                changed = true;
+            }
+            Presets((RectTransform)row,
+                P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-36f - ICON_ROW_WIDTH - ICON_SPACING, -28f), new Vector2(ICON_ROW_WIDTH, ICON_SIZE)),
+                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(LANDSCAPE_COLUMN_X, 44f + ICON_SIZE + ICON_SPACING), new Vector2(ICON_ROW_WIDTH, ICON_SIZE)));
+
+            changed |= EnsureRetentionIcon(row, WHEEL_BUTTON, 0, Theme.tabWheel, "ui.menu.wheel", "Lucky Wheel");
+            changed |= EnsureRetentionIcon(row, GIFTS_BUTTON, 1, Theme.tabBonus, "ui.menu.gifts", "Playtime Gifts");
+
+            MainMenuUI menu = hub.GetComponentInParent<MainMenuUI>(true);
+            if (menu != null)
+            {
+                var so = new SerializedObject(menu);
+                WireIcon(so, row, WHEEL_BUTTON, "wheelButton", "wheelBadge");
+                WireIcon(so, row, GIFTS_BUTTON, "giftsButton", "giftsBadge");
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+            return changed;
+        }
+
+        private static bool EnsureRetentionIcon(Transform row, string name, int index, Sprite icon, string key, string fallback)
+        {
+            bool changed = false;
+            Transform existing = row.Find(name);
+            if (existing == null)
+            {
+                Button button = BuildSquareIconButton(row, name, icon, tintIcon: false, 56f, key, fallback, out BadgeUI _,
+                    withBadge: true, countBadge: true);
+                existing = button.transform;
+                changed = true;
+            }
+            int target = Mathf.Min(index, row.childCount - 1);
+            if (existing.GetSiblingIndex() != target)
+            {
+                existing.SetSiblingIndex(target);
+                changed = true;
+            }
+            return changed;
+        }
+
+        private static void WireIcon(SerializedObject menu, Transform row, string name, string buttonField, string badgeField)
+        {
+            Transform icon = row.Find(name);
+            if (icon == null) return;
+            menu.FindProperty(buttonField).objectReferenceValue = icon.GetComponent<Button>();
+            menu.FindProperty(badgeField).objectReferenceValue = icon.Find("Badge")?.GetComponent<BadgeUI>();
         }
 
         public static void EnsureMapCard(Transform hub)
@@ -1697,6 +1802,7 @@ namespace ProjectB.EditorScripts.UiKit
                 safe.Find("AchievementsPanel"),
                 hubRoot,
                 safe.Find(RetentionPopupBuilder.GIFTS_POPUP),
+                safe.Find(RetentionPopupBuilder.WHEEL_POPUP),
                 safe.Find(RetentionPopupBuilder.OFFLINE_INCOME_POPUP),
                 safe.Find("SettingsPopup"),
                 safe.Find("AchievementPopup")
@@ -1759,14 +1865,12 @@ namespace ProjectB.EditorScripts.UiKit
             so.FindProperty("constellationButton").objectReferenceValue = hub.constellationButton;
             so.FindProperty("abilitiesButton").objectReferenceValue = hub.abilitiesButton;
             so.FindProperty("achievementsButton").objectReferenceValue = hub.achievementsButton;
-            so.FindProperty("giftsButton").objectReferenceValue = hub.giftsButton;
             so.FindProperty("settingsButton").objectReferenceValue = hub.settingsButton;
 
             so.FindProperty("coinsLabel").objectReferenceValue = hub.coinsLabel;
             so.FindProperty("shardsLabel").objectReferenceValue = hub.shardsLabel;
             so.FindProperty("constellationShardBadge").objectReferenceValue = hub.constellationShardBadge;
             so.FindProperty("achievementsDotBadge").objectReferenceValue = hub.achievementsDotBadge;
-            so.FindProperty("giftsBadge").objectReferenceValue = hub.giftsBadge;
 
             so.FindProperty("constellationBackButton").objectReferenceValue = constBack;
             so.FindProperty("abilitiesBackButton").objectReferenceValue = abilitiesBack;

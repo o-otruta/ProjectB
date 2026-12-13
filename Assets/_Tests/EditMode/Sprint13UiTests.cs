@@ -326,7 +326,8 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(theme.tabConstellations, hub.Find("ConstellationButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabAbilities, hub.Find("IconRow/AbilitiesButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabAchievements, hub.Find("IconRow/AchievementsButton/Icon").GetComponent<Image>().sprite);
-                Assert.AreSame(theme.tabBonus, hub.Find("IconRow/GiftsButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabWheel, hub.Find("RetentionRow/WheelButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabBonus, hub.Find("RetentionRow/GiftsButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.iconGear, hub.Find("IconRow/SettingsButton/Icon").GetComponent<Image>().sprite);
             });
         }
@@ -397,6 +398,13 @@ namespace ProjectB.Tests.EditMode
                 Assert.LessOrEqual(upg.anchorMax.x, 0.5f, "Constellation in left column");
                 Assert.AreEqual(play.sizeDelta.x, upg.sizeDelta.x, 0.01f, "Constellation as wide as PLAY");
                 Assert.LessOrEqual(icons.anchorMax.x, 0.5f, "IconRow in bottom-left");
+                // 22.7c: the retention icons are a second row right above the nav icons, on the same column edge.
+                RectPreset retention = Land("RetentionRow");
+                Assert.IsTrue(retention.captured);
+                Assert.AreEqual(icons.anchorMin, retention.anchorMin, "Both rows hang from the bottom-left corner");
+                Assert.AreEqual(icons.anchoredPosition.x, retention.anchoredPosition.x, 0.01f, "Same column edge");
+                Assert.AreEqual(icons.anchoredPosition.y + icons.sizeDelta.y, retention.anchoredPosition.y, 32f, "Right above the nav row");
+                Assert.Greater(retention.anchoredPosition.y, icons.anchoredPosition.y + icons.sizeDelta.y - 0.01f, "Not overlapping the nav row");
                 Assert.GreaterOrEqual(currency.anchorMin.x, 0.5f, "CurrencyPill in top-right");
                 Assert.GreaterOrEqual(hero.anchorMin.x, 0.5f, "HeroCard in bottom-right");
             });

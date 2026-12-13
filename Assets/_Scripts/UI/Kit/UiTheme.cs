@@ -93,7 +93,8 @@ namespace ProjectB.UI
         RibbonTail = 22,
         MenuBg = 23,
         Pip = 24,
-        LevelRibbon = 25
+        LevelRibbon = 25,
+        Disc = 26
     }
 
     [Serializable]
@@ -270,6 +271,7 @@ namespace ProjectB.UI
         public Sprite ribbonTailSprite;
         public Sprite menuBgSprite;
         public Sprite pipSprite;
+        public Sprite discSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
         public Sprite softPlateSprite;
         [Tooltip("Bookmark ribbon with swallowtail bottom notch hanging from the full-width XP bar.")]
@@ -332,6 +334,8 @@ namespace ProjectB.UI
         public Sprite tabPlay;
         public Sprite tabAchievements;
         public Sprite tabBonus;
+        public Sprite tabWheel;
+        public Sprite iconPointer;
 
         [Header("TMP inline sprites (<sprite name=coin>)")]
         public TMP_SpriteAsset iconSpriteAsset;
@@ -567,6 +571,7 @@ namespace ProjectB.UI
                 case UiSprite.MenuBg: return menuBgSprite;
                 case UiSprite.Pip: return pipSprite;
                 case UiSprite.LevelRibbon: return levelRibbonSprite;
+                case UiSprite.Disc: return discSprite;
                 default: return null;
             }
         }

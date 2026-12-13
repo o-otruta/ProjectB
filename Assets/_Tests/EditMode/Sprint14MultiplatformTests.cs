@@ -1452,7 +1452,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(LayoutAxis.Vertical, currencyAdaptive.GetSettings(LayoutMode.Portrait).axis);
                 Assert.AreEqual(LayoutAxis.Horizontal, currencyAdaptive.GetSettings(LayoutMode.Landscape).axis);
 
-                foreach (string hubChild in new[] { "LogoBlock", "PlayButton", "ConstellationButton", "IconRow", "CurrencyPill", "HeroCard" })
+                foreach (string hubChild in new[] { "LogoBlock", "PlayButton", "ConstellationButton", "IconRow", "RetentionRow", "CurrencyPill", "HeroCard" })
                 {
                     Transform child = hub.Find(hubChild);
                     Assert.IsNotNull(child, $"HubRoot/{hubChild} missing");

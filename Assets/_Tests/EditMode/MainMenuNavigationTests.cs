@@ -19,7 +19,7 @@ using ProjectB.UI;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Top-level Constellations tab, TopBar Daily Bonus modal popup and the shard affordability badge.
+    /// Top-level Constellations tab, the hub's retention windows (gifts, lucky wheel) and the hub badges.
     /// </summary>
     public class MainMenuNavigationTests
     {
@@ -110,7 +110,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MainMenuUI_DrivesConstellationsNumericBadge_AndGiftsDotBadge()
+        public void MainMenuUI_DrivesConstellationsNumericBadge_AndRetentionCountBadges()
         {
             var save = new SaveManager(new InMemorySaveStorage());
             disposables.Add(save);
@@ -124,15 +124,18 @@ namespace ProjectB.Tests.EditMode
             var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(MainMenuUI)));
             BadgeUI constBadge = CreateTestBadge(rootGo.transform, "ConstellationBadge");
             BadgeUI giftsBadge = CreateTestBadge(rootGo.transform, "GiftsBadge");
+            BadgeUI wheelBadge = CreateTestBadge(rootGo.transform, "WheelBadge");
 
             var menu = rootGo.GetComponent<MainMenuUI>();
             SetPrivate(menu, "constellationShardBadge", constBadge);
             SetPrivate(menu, "giftsBadge", giftsBadge);
+            SetPrivate(menu, "wheelBadge", wheelBadge);
 
             menu.Construct(save, gifts, talentTreeManager: talentMgr);
 
             Assert.IsFalse(constBadge.IsVisible, "Nothing affordable -> no Constellation badge");
-            Assert.IsFalse(giftsBadge.IsVisible, "No gift open yet -> no gifts dot");
+            Assert.IsFalse(giftsBadge.IsVisible, "No gift open yet -> no gifts badge");
+            Assert.IsFalse(wheelBadge.IsVisible, "No tickets -> no wheel badge");
 
             save.AddCoins(150, saveImmediately: false);
             Assert.IsTrue(constBadge.IsVisible);
@@ -142,14 +145,19 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(constBadge.IsVisible, "Coins spent, the next stars need shards");
 
             gifts.AddPlaytime(gifts.GiftSeconds(0));
-            Assert.IsTrue(giftsBadge.IsVisible, "The first gift opened -> gifts dot visible");
+            Assert.IsTrue(giftsBadge.IsVisible, "The first gift opened -> gifts badge visible");
+            Assert.AreEqual(1, giftsBadge.Count, "The gifts badge counts the open gifts");
 
             Assert.AreEqual(1, gifts.ClaimAllReady());
-            Assert.IsFalse(giftsBadge.IsVisible, "Claiming the open gifts hides the dot");
+            Assert.IsFalse(giftsBadge.IsVisible, "Claiming the open gifts hides the badge");
+
+            save.AddWheelTickets(2, saveImmediately: false);
+            Assert.IsTrue(wheelBadge.IsVisible, "Tickets -> wheel badge");
+            Assert.AreEqual(2, wheelBadge.Count, "The wheel badge counts the tickets");
         }
 
         [Test]
-        public void MainMenuScene_HasPortalHubNavigation_AndGiftsPopupBelowAchievementPopup()
+        public void MainMenuScene_HasPortalHubNavigation_AndRetentionPopupsBelowAchievementPopup()
         {
             UiTheme theme = UiTheme.Current;
             Assert.IsNotNull(theme.tabConstellations, "UiTheme.tabConstellations must be assigned");
@@ -188,13 +196,26 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(theme.tabConstellations, constBtn.Find("Icon").GetComponent<Image>().sprite);
                 Assert.AreEqual("ui.menu.constellation", constBtn.Find("Label").GetComponent<LocalizedText>().Key);
 
+                // 22.7c: nav icons in one row, retention icons (wheel, gifts) in their own row.
                 Transform iconRow = hub.Find("IconRow");
                 Assert.IsNotNull(iconRow, "HubRoot/IconRow");
-                Transform giftsBtnT = iconRow.Find("GiftsButton");
-                Assert.IsNotNull(giftsBtnT, "IconRow/GiftsButton must exist");
+                Assert.AreEqual(3, iconRow.childCount, "Abilities, Achievements, Settings");
+                Assert.IsNull(iconRow.Find("GiftsButton"), "22.7c: the gifts icon moved to the retention row");
                 Assert.IsNull(iconRow.Find("DailyBonusButton"), "22.7b: the daily bonus became playtime gifts");
+                Transform retentionRow = hub.Find("RetentionRow");
+                Assert.IsNotNull(retentionRow, "HubRoot/RetentionRow");
+                Transform wheelBtnT = retentionRow.Find("WheelButton");
+                Transform giftsBtnT = retentionRow.Find("GiftsButton");
+                Assert.IsNotNull(wheelBtnT, "RetentionRow/WheelButton must exist");
+                Assert.IsNotNull(giftsBtnT, "RetentionRow/GiftsButton must exist");
+                Assert.AreEqual(0, wheelBtnT.GetSiblingIndex(), "Wheel first");
+                Assert.AreEqual(1, giftsBtnT.GetSiblingIndex(), "Gifts second");
+                Assert.AreSame(theme.tabWheel, wheelBtnT.Find("Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabBonus, giftsBtnT.Find("Icon").GetComponent<Image>().sprite);
+                Assert.IsNotNull(wheelBtnT.Find("Badge")?.GetComponent<BadgeUI>());
                 Assert.IsNotNull(giftsBtnT.Find("Badge")?.GetComponent<BadgeUI>());
+                Assert.AreSame(wheelBtnT.GetComponent<Button>(), GetPrivate(menu, "wheelButton"));
+                Assert.AreSame(wheelBtnT.Find("Badge").GetComponent<BadgeUI>(), GetPrivate(menu, "wheelBadge"));
                 Assert.AreSame(giftsBtnT.GetComponent<Button>(), GetPrivate(menu, "giftsButton"));
                 Assert.AreSame(giftsBtnT.Find("Badge").GetComponent<BadgeUI>(), GetPrivate(menu, "giftsBadge"));
 
@@ -217,6 +238,25 @@ namespace ProjectB.Tests.EditMode
                 var tiles = (PlaytimeGiftTileUI[])GetPrivate(giftsUi, "tiles");
                 Assert.AreEqual(RetentionConfig.DefaultPlaytimeGifts().Length, tiles.Length, "One tile per gift");
                 foreach (PlaytimeGiftTileUI tile in tiles) Assert.IsNotNull(tile);
+
+                // 22.7c: the lucky wheel window, between the gifts and the offline income window.
+                Transform wheelPopup = safe.Find("LuckyWheelPopup");
+                Transform offlinePopup = safe.Find("OfflineIncomePopup");
+                Assert.IsNotNull(wheelPopup);
+                Assert.IsNotNull(offlinePopup);
+                Assert.Less(giftsPopup.GetSiblingIndex(), wheelPopup.GetSiblingIndex());
+                Assert.Less(wheelPopup.GetSiblingIndex(), offlinePopup.GetSiblingIndex(), "Offline income opens by itself over the others");
+                Assert.Less(offlinePopup.GetSiblingIndex(), achPopup.GetSiblingIndex());
+                var wheelUi = wheelPopup.GetComponent<LuckyWheelPopupUI>();
+                Assert.IsNotNull(wheelUi);
+                Assert.AreSame(wheelUi, menu.FindMenuPopup<LuckyWheelPopupUI>());
+                Assert.IsFalse(((GameObject)GetPrivate(wheelUi, "popupPanel")).activeSelf, "The wheel window starts closed");
+                foreach (string field in new[] { "closeButton", "backgroundButton", "wheel", "ticketsText", "resultText", "hintText", "spinButton", "wheelButton" })
+                    Assert.IsNotNull(GetPrivate(wheelUi, field), field);
+                int sectors = RetentionConfig.DefaultWheelSectors().Length;
+                Assert.AreEqual(sectors, ((Image[])GetPrivate(wheelUi, "sectorSlices")).Length, "One slice per sector");
+                Assert.AreEqual(sectors, ((TMP_Text[])GetPrivate(wheelUi, "sectorLabels")).Length, "One label per sector");
+                Assert.AreEqual(sectors, ((RectTransform[])GetPrivate(wheelUi, "sectorDividers")).Length, "One divider per sector");
 
                 // 4. Obsolete navigation removed
                 Assert.IsNull(safe.Find("UpgradesPanel"), "UpgradesPanel removed (Sprint 21.6)");

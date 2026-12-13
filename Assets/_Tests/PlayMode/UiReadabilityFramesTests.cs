@@ -274,6 +274,31 @@ namespace ProjectB.Tests.PlayMode
             yield return Capture($"menu_gifts_{suffix}.png");
             giftsPopup.Hide();
             yield return null;
+
+            // Lucky wheel (22.7c): the window with two tickets, then the result of a skipped spin with one left,
+            // then without tickets (Spin disabled, the hint about tickets).
+            Assert.That(RootServices.TryResolve<SaveManager>(out var save), Is.True, "SaveManager");
+            save.Data.wheelTickets = 0;
+            save.AddWheelTickets(2, saveImmediately: false);
+            menu.OnWheelClicked();
+            yield return WaitRealtime(0.6f);
+            var wheel = menu.FindMenuPopup<LuckyWheelPopupUI>();
+            Assert.That(wheel != null && wheel.IsOpen, Is.True, "Lucky wheel window");
+            yield return Capture($"menu_wheel_{suffix}.png");
+            wheel.OnSpinClicked();
+            yield return WaitRealtime(0.4f);
+            yield return Capture($"menu_wheel_spinning_{suffix}.png");
+            wheel.OnSpinClicked(); // skip to the result
+            yield return WaitRealtime(0.4f);
+            yield return Capture($"menu_wheel_result_{suffix}.png");
+            save.Data.wheelTickets = 0;
+            wheel.Hide();
+            yield return null;
+            wheel.Show();
+            yield return WaitRealtime(0.6f);
+            yield return Capture($"menu_wheel_empty_{suffix}.png");
+            wheel.Hide();
+            yield return null;
         }
 
         private static IEnumerator CaptureMenuFtue(SaveManager save, string suffix)

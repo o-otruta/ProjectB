@@ -132,6 +132,7 @@ MonoBehaviour:
   ribbonTailSprite: {fileID: 21300000, guid: 5c328d166f4e23c4f850ce25ec8eedca, type: 3}
   menuBgSprite: {fileID: 21300000, guid: d001b3b4f671d2641a297db7f0cfc285, type: 3}
   pipSprite: {fileID: 21300000, guid: b51653855076f5444b07e295641cb4e2, type: 3}
+  discSprite: {fileID: 21300000, guid: a6fa3e0939212d44fb395c404205018b, type: 3}
   softPlateSprite: {fileID: 21300000, guid: ab026b03afcfa2c4bb9372bbc1b7ac64, type: 3}
   levelRibbonSprite: {fileID: 21300000, guid: ed568662d913e414eb3939bb949c789d, type: 3}
   surfaceMaterial: {fileID: 2100000, guid: e9b1f5b31ab0e994a8dab66ac2ac4197, type: 2}
@@ -177,4 +178,6 @@ MonoBehaviour:
   tabPlay: {fileID: 21300000, guid: 345689560a27ba445ad4e628334033cb, type: 3}
   tabAchievements: {fileID: 21300000, guid: 405d88c7b0ee3054991b3205e1be9d5f, type: 3}
   tabBonus: {fileID: 21300000, guid: ef6b24a3bebcb7f41aee777221597cba, type: 3}
+  tabWheel: {fileID: 21300000, guid: 5d4c5666c3d8d0d49acf13f0236627e5, type: 3}
+  iconPointer: {fileID: 21300000, guid: d2c6b065b0353ad43b5de3e3d9a37ee9, type: 3}
   iconSpriteAsset: {fileID: 11400000, guid: 50b71e1051984504cafc970917867882, type: 2}

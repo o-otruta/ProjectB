@@ -81,6 +81,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.ribbonTailSprite = UiKitGenerator.LoadFrame("kit_ribbon_tail");
             theme.menuBgSprite = UiKitGenerator.LoadFrame("kit_menu_bg");
             theme.pipSprite = UiKitGenerator.LoadFrame("kit_pip");
+            theme.discSprite = UiKitGenerator.LoadFrame("kit_disc");
             theme.softPlateSprite = UiKitGenerator.LoadFrame("kit_soft_plate");
             theme.levelRibbonSprite = UiKitGenerator.LoadFrame("kit_level_ribbon");
             theme.surfaceMaterial = UiKitGenerator.EnsureSurfaceMaterial();
@@ -151,6 +152,8 @@ namespace ProjectB.EditorScripts.UiKit
             theme.tabPlay = UiKitGenerator.LoadIcon("tab_play");
             theme.tabAchievements = UiKitGenerator.LoadIcon("tab_achievements");
             theme.tabBonus = UiKitGenerator.LoadIcon("tab_bonus");
+            theme.tabWheel = UiKitGenerator.LoadIcon("tab_wheel");
+            theme.iconPointer = UiKitGenerator.LoadIcon("pointer");
 
             theme.displayFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiFontBuilder.DISPLAY_ASSET);
             theme.bodyFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiFontBuilder.BODY_ASSET);

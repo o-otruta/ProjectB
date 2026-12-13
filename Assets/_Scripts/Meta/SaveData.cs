@@ -66,9 +66,11 @@ namespace ProjectB.Meta
         // Days in which at least one gift was opened (achievement "Regular")
         public int giftDays;
 
-        // --- Lucky wheel (22.7) ---
-        // Tickets for the wheel; no cap
+        // --- Lucky wheel (22.7c) ---
+        // Tickets for the wheel (from gifts and quests); no cap
         public int wheelTickets;
+        // Spins made, for the stats and later achievements
+        public int wheelSpins;
 
         // --- Настройки ---
         public const float DEFAULT_MUSIC_VOLUME = 0.85f;

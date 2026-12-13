@@ -409,7 +409,7 @@ namespace ProjectB.Tests.EditMode
                 }
 
                 // Verify top-level Hub widgets do not overlap each other in Landscape and Portrait.
-                string[] hubBlocks = { "LogoBlock", "PlayButton", "ConstellationButton", "IconRow", "CurrencyPill", "HeroCard" };
+                string[] hubBlocks = { "LogoBlock", "PlayButton", "ConstellationButton", "IconRow", "RetentionRow", "CurrencyPill", "HeroCard" };
                 foreach (LayoutMode mode in new[] { LayoutMode.Landscape, LayoutMode.Portrait })
                 {
                     foreach (GameObject root in scene.GetRootGameObjects())

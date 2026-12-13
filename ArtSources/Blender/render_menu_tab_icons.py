@@ -1,7 +1,7 @@
 """
 ProjectB — 3D Voxel Main Menu Tab Icon Generator (Blender 5.3 + BLENDER_EEVEE)
-Builds 6 cohesive 3D voxel sculptures (Upgrades, Abilities, Play, Achievements, Bonus,
-Constellations), renders each solo at 512x512 RGBA under unified 3-point studio lighting,
+Builds cohesive 3D voxel sculptures (Upgrades, Abilities, Play, Achievements, Bonus,
+Constellations, Wheel), renders each solo at 512x512 RGBA under unified 3-point studio lighting,
 post-processes with a #16132A contour + soft drop shadow into crisp 256x256 sprites, saves
 ArtSources/Blender/MenuTabIcons.blend, and arranges the icon showcase in the viewport.
 """
@@ -815,6 +815,68 @@ def build_constellations_voxels() -> dict:
 # Studio Lighting & Camera Framing
 # ---------------------------------------------------------------------------
 
+# ---------------------------------------------------------------------------
+# 7. Tab_Wheel — Lucky wheel (22.7c): eight calm sectors, gold rim, white pointer, violet stand
+#    (no bulbs, no casino props — PEGI asks the wheel not to look like gambling)
+# ---------------------------------------------------------------------------
+def build_wheel_voxels() -> dict:
+    v: dict = {}
+    sectors = ["#8A4FE8", "#3FCF7A", "#3D7BFF", "#D957C8"]  # violet, emerald, blue, magenta
+    RIM, RIM_HI, RIM_DK = "#FFC019", "#FFE66E", "#C76E08"
+    HUB, HUB_DK = "#F4F1FF", "#B9B0E0"
+    LINE, BACK = "#2A2350", "#3A2F6B"
+    STAND, STAND_HI, STAND_DK = "#5A4A9A", "#7B6BC0", "#3A2F6B"
+    radius = 9.6
+
+    # Disc in the X-Z plane, facing the camera (-Y): front y = -1, body y = 0, back y = 1.
+    for z in range(-10, 11):
+        for x in range(-10, 11):
+            d = math.hypot(x, z)
+            if d > radius + 0.4:
+                continue
+            for y in (-1, 0, 1):
+                if d > radius - 1.3:
+                    if y == -1 and x + z < -3:
+                        col = RIM_HI
+                    elif y == 1 or x + z > 7:
+                        col = RIM_DK
+                    else:
+                        col = RIM
+                    set_vox(v, x, y, z, MAT_METAL, col)
+                elif y == 1:
+                    set_vox(v, x, y, z, MAT_MATTE, BACK)
+                else:
+                    ang = (math.degrees(math.atan2(z, x)) + 360.0 + 22.5) % 360.0
+                    edge = min(ang % 45.0, 45.0 - ang % 45.0) * math.pi / 180.0 * d
+                    col = LINE if (y == -1 and edge < 0.55 and d > 2.2) else sectors[int(ang // 45.0) % 4]
+                    set_vox(v, x, y, z, MAT_MATTE, col)
+
+    # Raised gold hub.
+    for z in range(-2, 3):
+        for x in range(-2, 3):
+            if math.hypot(x, z) <= 1.9:
+                set_vox(v, x, -2, z, MAT_METAL, RIM_HI if x + z <= 0 else RIM)
+    set_vox(v, 0, -3, 0, MAT_METAL, HUB)
+
+    # Chunky white pointer above the wheel, in front of the rim, pointing down at the top sector.
+    for row, half in ((14, 3), (13, 3), (12, 2), (11, 1), (10, 1), (9, 0)):
+        for x in range(-half, half + 1):
+            for y in (-3, -2):
+                set_vox(v, x, y, row, MAT_METAL, HUB if (x <= 0 and y == -3) else HUB_DK)
+
+    # Stand: two legs and a base plate.
+    for i, z in enumerate(range(-10, -14, -1)):
+        for side in (-1, 1):
+            x = side * (2 + i)
+            set_box(v, x, x + side, 0, 1, z, z, MAT_MATTE, STAND_HI if side < 0 else STAND)
+    for x in range(-7, 8):
+        for y in range(-2, 3):
+            set_vox(v, x, y, -14, MAT_MATTE, STAND_HI if (y == -2 and x < 3) else STAND)
+            set_vox(v, x, y, -15, MAT_MATTE, STAND_DK)
+
+    return v
+
+
 def setup_studio(scene: bpy.types.Scene) -> tuple[bpy.types.Collection, bpy.types.Object]:
     studio_col = bpy.data.collections.new("Studio")
     scene.collection.children.link(studio_col)
@@ -1066,6 +1128,7 @@ def main(only_names: set[str] | None = None):
         ("Tab_Achievements", "icon_tab_achievements.png", build_achievements_voxels, 2.2, -21.0, 25.0, 0.81),
         ("Tab_Bonus", "icon_tab_bonus.png", build_bonus_voxels, 4.4, -24.0, 25.0, 0.81),
         ("Tab_Constellations", "icon_tab_constellations.png", build_constellations_voxels, 6.6, -20.0, 18.0, 0.84),
+        ("Tab_Wheel", "icon_tab_wheel.png", build_wheel_voxels, 8.8, -18.0, 12.0, 0.84),
     ]
 
     collections: list[bpy.types.Collection] = []

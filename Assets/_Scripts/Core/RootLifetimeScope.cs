@@ -31,6 +31,7 @@ namespace ProjectB.Core
             builder.Register<AppPresenceService>(Lifetime.Singleton);
             builder.RegisterEntryPoint<OfflineIncomeService>().AsSelf();
             builder.RegisterEntryPoint<PlaytimeGiftService>().AsSelf();
+            builder.Register<LuckyWheelService>(Lifetime.Singleton);
             builder.Register<SelectedHeroService>(Lifetime.Singleton);
             MapCatalog maps = Resources.Load<MapCatalog>(MapCatalog.ResourcePath);
             builder.RegisterInstance(maps != null ? maps : ScriptableObject.CreateInstance<MapCatalog>());

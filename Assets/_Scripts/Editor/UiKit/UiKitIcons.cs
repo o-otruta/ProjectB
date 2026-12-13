@@ -79,6 +79,11 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Star(10, 8.2f, 3.6f, 1.6f, Y);
                 p.Set(10, 6, YL); p.Set(9, 7, YL);
             });
+            // Lucky wheel pointer (22.7c): a white arrow pointing down, tinted by the theme.
+            yield return Def("pointer", true, p =>
+            {
+                p.Poly(W, V2(1.5f, 2f), V2(14.5f, 2f), V2(8f, 14.5f));
+            });
             yield return Def("heart", false, p =>
             {
                 p.Circle(5.4f, 6, 3.3f, R);
@@ -390,6 +395,22 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Rect(6, 18, 17, 21, T);
                 p.Rect(9, 19, 14, 19, Y);
                 p.Star(13.6f, 7.4f, 2.8f, 1.2f, W);
+            });
+            // Lucky wheel (22.7c): pixel fallback of the Blender-rendered icon_tab_wheel.png.
+            yield return Tab("tab_wheel", p =>
+            {
+                p.Circle(12, 11, 9.5f, Y);
+                p.Arc(12, 11, 0f, 8f, -90f, -45f, V);
+                p.Arc(12, 11, 0f, 8f, -45f, 0f, N);
+                p.Arc(12, 11, 0f, 8f, 0f, 45f, B);
+                p.Arc(12, 11, 0f, 8f, 45f, 90f, V);
+                p.Arc(12, 11, 0f, 8f, 90f, 135f, N);
+                p.Arc(12, 11, 0f, 8f, 135f, 180f, B);
+                p.Arc(12, 11, 0f, 8f, 180f, 225f, V);
+                p.Arc(12, 11, 0f, 8f, 225f, 270f, N);
+                p.Circle(12, 11, 1.8f, YL);
+                p.Poly(W, V2(9.5f, 0.5f), V2(14.5f, 0.5f), V2(12f, 4f));
+                p.Rect(6, 21, 17, 22, VD);
             });
             yield return Tab("tab_bonus", p =>
             {

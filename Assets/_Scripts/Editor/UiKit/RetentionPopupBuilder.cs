@@ -14,7 +14,8 @@ namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
     /// Plan 22.7: builds the retention windows of the hub (<c>MainMenu.unity</c>) under <c>SafeAreaRoot</c> — offline
-    /// income and playtime gifts now; wheel and quests next. Only these windows are touched, never the rest of the hub: a
+    /// income, playtime gifts and the lucky wheel; quests next — and their icon row on the hub
+    /// (<see cref="Sprint21MenuHubTool.EnsureRetentionRow"/>). Only these are touched, never the rest of the hub: a
     /// window that already exists is left as it is, so a second run changes nothing. <c>rebuild</c> replaces them (while
     /// their layout is being tuned). <see cref="Sprint21MenuHubTool.RebuildScene"/> calls <see cref="EnsureAll"/> too.
     /// 22.7b also retires the daily bonus: its window goes, and its hub icon becomes the gifts icon.
@@ -23,6 +24,7 @@ namespace ProjectB.EditorScripts.UiKit
     {
         public const string OFFLINE_INCOME_POPUP = "OfflineIncomePopup";
         public const string GIFTS_POPUP = "PlaytimeGiftsPopup";
+        public const string WHEEL_POPUP = "LuckyWheelPopup";
         private const string LEGACY_DAILY_POPUP = "DailyBonusPopup";
         private const string LEGACY_DAILY_BUTTON = "HubRoot/IconRow/DailyBonusButton";
 
@@ -34,6 +36,13 @@ namespace ProjectB.EditorScripts.UiKit
         /// <summary>Gift tiles: two columns in portrait, four in landscape (eight gifts in both).</summary>
         private static readonly GridModeSettings GiftGridPortrait = new GridModeSettings { columns = 2, cellSize = new Vector2(420f, 196f), spacing = new Vector2(20f, 20f) };
         private static readonly GridModeSettings GiftGridLandscape = new GridModeSettings { columns = 4, cellSize = new Vector2(310f, 236f), spacing = new Vector2(20f, 20f) };
+        /// <summary>Wheel window: the wheel above the tickets and "Spin" in portrait, beside them in landscape.</summary>
+        private static readonly Vector2 WheelWindowPortrait = new Vector2(940f, 1320f);
+        private static readonly Vector2 WheelWindowLandscape = new Vector2(1360f, 860f);
+        private const float WHEEL_AREA = 620f;
+        private const float WHEEL_RIM = 20f;
+        /// <summary>Sector labels sit at this share of the wheel radius.</summary>
+        private const float WHEEL_LABEL_RADIUS = 0.6f;
 
         [MenuItem("ProjectB/UI/Ensure Retention Windows (22.7)")]
         public static void EnsureInMainMenu() => Run(rebuild: false);
@@ -65,15 +74,21 @@ namespace ProjectB.EditorScripts.UiKit
             return null;
         }
 
-        /// <summary>Builds the missing windows (all of them with <paramref name="rebuild"/>); returns how many were built.</summary>
+        /// <summary>
+        /// Builds the missing windows (all of them with <paramref name="rebuild"/>) and the hub's retention icon row;
+        /// returns how many things were built or changed. The offline income window stays last: it opens by itself over the others.
+        /// </summary>
         public static int EnsureAll(Transform safe, bool rebuild = false)
         {
             int built = 0;
             if (RetireDailyBonus(safe)) built++;
+            if (Sprint21MenuHubTool.EnsureRetentionRow(safe.Find("HubRoot"))) built++;
             if (EnsureGiftsPopup(safe, rebuild)) built++;
+            if (EnsureWheelPopup(safe, rebuild)) built++;
             if (EnsureOfflineIncomePopup(safe, rebuild)) built++;
             PlaceAfter(safe, "HubRoot", GIFTS_POPUP);
-            PlaceAfter(safe, GIFTS_POPUP, OFFLINE_INCOME_POPUP);
+            PlaceAfter(safe, GIFTS_POPUP, WHEEL_POPUP);
+            PlaceAfter(safe, WHEEL_POPUP, OFFLINE_INCOME_POPUP);
             return built;
         }
 
@@ -282,6 +297,192 @@ namespace ProjectB.EditorScripts.UiKit
             Set(tile, "contentGroup", group);
             EditorUtility.SetDirty(tile);
             return tile;
+        }
+
+        // --- Lucky wheel (22.7c) ---
+
+        private static bool EnsureWheelPopup(Transform safe, bool rebuild)
+        {
+            Transform existing = safe.Find(WHEEL_POPUP);
+            if (existing != null && !rebuild) return false;
+            if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+            Shell shell = BuildShell(safe, WHEEL_POPUP, typeof(LuckyWheelPopupUI),
+                "ui.wheel.title", "LUCKY WHEEL", WheelWindowPortrait, WheelWindowLandscape);
+            Transform window = shell.window;
+
+            var body = Go("Body", window, typeof(AdaptiveLayoutGroup));
+            LE(body, flexH: 1f);
+            var stack = body.GetComponent<AdaptiveLayoutGroup>();
+            stack.childControlWidth = true;
+            stack.childControlHeight = true;
+            stack.childForceExpandWidth = false;
+            stack.childForceExpandHeight = false;
+            stack.SetSettings(LayoutMode.Portrait, new StackModeSettings
+            {
+                axis = LayoutAxis.Vertical, spacing = 28f, childAlignment = TextAnchor.MiddleCenter
+            });
+            stack.SetSettings(LayoutMode.Landscape, new StackModeSettings
+            {
+                axis = LayoutAxis.Horizontal, spacing = 56f, childAlignment = TextAnchor.MiddleCenter
+            });
+            stack.ApplyLayoutMode(LayoutMode.Portrait);
+            EditorUtility.SetDirty(stack);
+
+            WheelParts parts = BuildWheel(body.transform);
+
+            var info = Go("Info", body.transform);
+            LE(info, prefW: 540f);
+            VL(info, 16f, null, TextAnchor.MiddleCenter, controlW: true, controlH: true, expandW: true, expandH: false);
+
+            TextMeshProUGUI tickets = Txt(info.transform, "TicketsText", "<sprite name=\"ticket\"> Tickets: 3", UiTextStyle.H2,
+                UiColor.TextPrimary);
+            NoWrap(tickets);
+            LE(tickets.gameObject, prefH: 64f);
+
+            // Fixed slots: showing the result or the hint never moves the button.
+            var resultSlot = Go("ResultSlot", info.transform);
+            LE(resultSlot, prefH: 112f);
+            TextMeshProUGUI result = Txt(resultSlot.transform, "ResultText", "+120 <sprite name=\"coin\">", UiTextStyle.H1, UiColor.Gold);
+            Stretch(Rt(result));
+            NoWrap(result);
+            result.enableAutoSizing = true;
+            result.fontSizeMin = Theme.minTextSize;
+            result.fontSizeMax = Theme.h1Size;
+            result.gameObject.SetActive(false);
+
+            var row = Go("Buttons", info.transform);
+            HL(row, 24f, null, TextAnchor.MiddleCenter, controlW: true, controlH: true, expandW: false, expandH: false);
+            LE(row, prefH: Theme.buttonLarge.height);
+            ThemedButton spin = ActionButton(row.transform, "SpinButton", "ui.wheel.spin", "SPIN", ButtonStyle.Primary, 420f);
+
+            var hintSlot = Go("HintSlot", info.transform);
+            LE(hintSlot, prefH: 84f);
+            TextMeshProUGUI hint = Txt(hintSlot.transform, "HintText", "Get tickets from playtime gifts", UiTextStyle.Body,
+                UiColor.TextSecondary);
+            Stretch(Rt(hint));
+            hint.enableAutoSizing = true;
+            hint.fontSizeMin = Theme.minTextSize;
+            hint.fontSizeMax = Theme.GetFontSize(UiTextStyle.Body);
+            hint.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.wheel.hint");
+
+            var ui = shell.root.GetComponent<LuckyWheelPopupUI>();
+            WireShell(ui, shell);
+            Set(ui, "wheel", parts.wheel);
+            SetArray(ui, "sectorSlices", parts.slices);
+            SetArray(ui, "sectorDividers", parts.dividers);
+            SetArray(ui, "sectorLabels", parts.labels);
+            Set(ui, "ticketsText", tickets);
+            Set(ui, "resultText", result);
+            Set(ui, "hintText", hint);
+            Set(ui, "spinButton", spin.GetComponent<Button>());
+            Set(ui, "wheelButton", parts.press);
+            EditorUtility.SetDirty(ui);
+            shell.panel.SetActive(false);
+            return true;
+        }
+
+        private struct WheelParts
+        {
+            public RectTransform wheel;
+            public Object[] slices;
+            public Object[] dividers;
+            public Object[] labels;
+            public Button press;
+        }
+
+        /// <summary>
+        /// The wheel: a gold rim, the turning disc (slices, dividers, labels — laid out again from the config when the
+        /// window opens), a gold hub, the pointer over the top, and a clear press area that skips a spin.
+        /// </summary>
+        private static WheelParts BuildWheel(Transform parent)
+        {
+            var area = Go("WheelArea", parent);
+            LE(area, prefW: WHEEL_AREA, prefH: WHEEL_AREA);
+
+            Image rim = Img(area.transform, "Rim", UiSprite.Disc, UiColor.Gold);
+            Place(Rt(rim), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(WHEEL_AREA, WHEEL_AREA));
+
+            float size = WHEEL_AREA - 2f * WHEEL_RIM;
+            float radius = size * 0.5f;
+            var wheelGo = Go("Wheel", area.transform);
+            RectTransform wheel = Rt(wheelGo);
+            Place(wheel, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
+
+            WheelSector[] samples = RetentionConfig.DefaultWheelSectors();
+            int count = samples.Length;
+            float step = 360f / count;
+            var slices = new Object[count];
+            var dividers = new Object[count];
+            var labels = new Object[count];
+
+            var sliceRoot = Go("Slices", wheel);
+            Stretch(Rt(sliceRoot));
+            for (int i = 0; i < count; i++)
+            {
+                Image slice = Img(sliceRoot.transform, $"Slice_{i + 1}", UiSprite.Disc, LuckyWheelPopupUI.SectorColor(samples[i]));
+                Stretch(Rt(slice));
+                slice.type = Image.Type.Filled;
+                slice.fillMethod = Image.FillMethod.Radial360;
+                slice.fillOrigin = (int)Image.Origin360.Top;
+                slice.fillClockwise = true;
+                slice.fillAmount = 1f / count;
+                Rt(slice).localEulerAngles = new Vector3(0f, 0f, step * 0.5f - i * step);
+                slices[i] = slice;
+            }
+
+            var dividerRoot = Go("Dividers", wheel);
+            Stretch(Rt(dividerRoot));
+            for (int i = 0; i < count; i++)
+            {
+                Image line = Img(dividerRoot.transform, $"Divider_{i + 1}", UiSprite.Solid, UiColor.Background, 0.55f);
+                RectTransform lineRt = Rt(line);
+                Place(lineRt, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0f), Vector2.zero, new Vector2(6f, radius));
+                lineRt.localEulerAngles = new Vector3(0f, 0f, -(i + 0.5f) * step);
+                dividers[i] = lineRt;
+            }
+
+            const float labelSize = 34f;
+            var labelRoot = Go("Labels", wheel);
+            Stretch(Rt(labelRoot));
+            for (int i = 0; i < count; i++)
+            {
+                var holder = Go($"Sector_{i + 1}", labelRoot.transform);
+                Place(Rt(holder), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                Rt(holder).localEulerAngles = new Vector3(0f, 0f, -i * step);
+                TextMeshProUGUI label = Txt(holder.transform, "Label", "<size=140%><sprite name=\"coin\"></size>\n120\n<size=80%>25 %</size>",
+                    UiTextStyle.Number, UiColor.White, TextAlignmentOptions.Center, true, labelSize / Theme.numberSize);
+                Place(Rt(label), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, radius * WHEEL_LABEL_RADIUS),
+                    new Vector2(170f, 168f));
+                NoWrap(label);
+                label.lineSpacing = -12f;
+                // The chance line is 80 % of the label: its floor keeps that line at the minimum size.
+                label.enableAutoSizing = true;
+                label.fontSizeMin = Theme.minTextSize / 0.8f;
+                label.fontSizeMax = labelSize;
+                labels[i] = label;
+            }
+
+            Image hub = Img(area.transform, "Hub", UiSprite.Disc, UiColor.Gold);
+            Place(Rt(hub), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(112f, 112f));
+            Image hubCentre = Img(hub.transform, "Centre", UiSprite.Disc, UiColor.SurfaceRaised);
+            Place(Rt(hubCentre), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(56f, 56f));
+
+            Image pointer = Icon(area.transform, "Pointer", Theme.iconPointer, 84f);
+            pointer.gameObject.AddComponent<ThemedGraphic>().Configure(UiColor.White);
+            Place(Rt(pointer), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 30f), new Vector2(84f, 84f));
+
+            // Last child: catches presses over the whole wheel (the labels keep their shadow — they are not inside a button).
+            Image pressImage = Img(area.transform, "PressArea", UiSprite.Solid, UiColor.White, 0f, raycast: true, themed: false);
+            Stretch(Rt(pressImage));
+            var press = pressImage.gameObject.AddComponent<Button>();
+            press.targetGraphic = pressImage;
+            press.transition = Selectable.Transition.None;
+            var nav = press.navigation;
+            nav.mode = Navigation.Mode.None;
+            press.navigation = nav;
+
+            return new WheelParts { wheel = wheel, slices = slices, dividers = dividers, labels = labels, press = press };
         }
 
         // --- Shared window shell ---

@@ -172,7 +172,7 @@ namespace ProjectB.EditorScripts.UiKit
         // (ArtSources/Blender/render_menu_tab_icons.py) and must not be overwritten by 24x24 pixel art.
         private static readonly HashSet<string> BlenderAuthoredIcons = new HashSet<string>
         {
-            "tab_upgrades", "tab_constellations", "tab_abilities", "tab_play", "tab_achievements", "tab_bonus"
+            "tab_upgrades", "tab_constellations", "tab_abilities", "tab_play", "tab_achievements", "tab_bonus", "tab_wheel"
         };
 
         public struct FrameSpec
@@ -209,6 +209,8 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_ribbon_tail", width = 64, height = 64, border = Vector4.zero },
             new FrameSpec { name = "kit_menu_bg", width = 256, height = 256, border = Vector4.zero },
             new FrameSpec { name = "kit_pip", width = 48, height = 28, border = new Vector4(12, 13, 12, 11) },
+            // 22.7c: plain smooth disc — the lucky wheel's sectors (radial fill), rim and hub.
+            new FrameSpec { name = "kit_disc", width = 256, height = 256, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_left", width = 128, height = 8, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_top", width = 8, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_bottom", width = 8, height = 128, border = Vector4.zero },
@@ -456,6 +458,7 @@ namespace ProjectB.EditorScripts.UiKit
                     FillButtonCircle(buf, w, h, ButtonKitSpec.KnobLedge, ButtonKitSpec.KnobShadowHeight, ButtonKitSpec.PillShadowOffsetY);
                     break;
                 case "kit_ring_thin": FillCircleRing(buf, w, h, 12f); break;
+                case "kit_disc": FillDisc(buf, w, h); break;
                 case "kit_vignette": FillVignette(buf, w, h); break;
                 case "kit_starfield": FillStarfield(buf, w, h); break;
                 case "kit_squircle":
@@ -982,6 +985,18 @@ namespace ProjectB.EditorScripts.UiKit
                 float outer = Mathf.Clamp01(0.5f - d);
                 float inner = Mathf.Clamp01(0.5f + d + thickness);
                 float alpha = Mathf.Min(outer, inner);
+                buf[y * w + x] = alpha > 0f ? Lum(1f, alpha) : default;
+            }
+        }
+
+        private static void FillDisc(Color32[] buf, int w, int h)
+        {
+            float cx = w * 0.5f, cy = h * 0.5f, r = w * 0.5f - 1f;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float dx = x + 0.5f - cx, dy = y + 0.5f - cy;
+                float alpha = Mathf.Clamp01(0.5f - (Mathf.Sqrt(dx * dx + dy * dy) - r));
                 buf[y * w + x] = alpha > 0f ? Lum(1f, alpha) : default;
             }
         }

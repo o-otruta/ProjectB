@@ -57,3 +57,46 @@ MonoBehaviour:
     minCoins: 150
     shards: 3
     tickets: 1
+  wheelSectors:
+  - chancePercent: 25
+    coinPercentOfBest: 25
+    minCoins: 50
+    shards: 0
+    tickets: 0
+  - chancePercent: 17
+    coinPercentOfBest: 0
+    minCoins: 0
+    shards: 1
+    tickets: 0
+  - chancePercent: 20
+    coinPercentOfBest: 50
+    minCoins: 100
+    shards: 0
+    tickets: 0
+  - chancePercent: 12
+    coinPercentOfBest: 0
+    minCoins: 0
+    shards: 0
+    tickets: 1
+  - chancePercent: 8
+    coinPercentOfBest: 100
+    minCoins: 200
+    shards: 0
+    tickets: 0
+  - chancePercent: 10
+    coinPercentOfBest: 0
+    minCoins: 0
+    shards: 2
+    tickets: 0
+  - chancePercent: 5
+    coinPercentOfBest: 200
+    minCoins: 400
+    shards: 0
+    tickets: 0
+  - chancePercent: 3
+    coinPercentOfBest: 0
+    minCoins: 0
+    shards: 5
+    tickets: 0
+  wheelSpinSeconds: 3
+  wheelSpinTurns: 5
