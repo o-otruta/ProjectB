@@ -139,7 +139,7 @@ namespace ProjectB.Tests.EditMode
             }
 
             var cardCatalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
-            Assert.AreEqual(108, cardCatalog.cards.Count);
+            Assert.AreEqual(113, cardCatalog.cards.Count);
             Assert.Contains(xpCard, cardCatalog.cards);
             Assert.Contains(coinCard, cardCatalog.cards);
 

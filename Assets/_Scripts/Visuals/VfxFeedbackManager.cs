@@ -1010,10 +1010,15 @@ namespace ProjectB.Visuals
                 case AbilityVfxType.VampiricHeal:
                     EmitBurst(p + Vector3.up * 1.0f, CrimsonHealColor, 6, 2.6f, 0.16f);
                     break;
+                case AbilityVfxType.EarthSpikesErupt:
+                    EmitBurst(p + Vector3.up * 0.35f, EarthDustColor, 6, 3.6f, 0.18f);
+                    audioManager?.PlaySfx(SfxType.Hit, volumeScale: 0.5f * ComputeWorldSfxScale(p, 0.35f), randomizePitch: true);
+                    break;
             }
         }
 
         private static readonly Color CrimsonHealColor = new Color(1f, 0.25f, 0.38f, 1f);
+        private static readonly Color EarthDustColor = new Color(0.86f, 0.66f, 0.38f, 1f);
 
         private void OnBossShardsGained(BossShardsGainedEvent evt)
         {

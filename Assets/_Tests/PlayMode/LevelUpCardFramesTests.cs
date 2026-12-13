@@ -10,6 +10,7 @@ using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.BalanceBot;
 using ProjectB.Data;
+using ProjectB.Data.Enemies;
 using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
@@ -334,6 +335,124 @@ namespace ProjectB.Tests.PlayMode
             yield return Capture($"21_20h_levelup_{suffix}.png");
             cardUI.Hide();
             game.ResumeFromLevelUp();
+        }
+
+        [UnityTest, Explicit("Switches the Game view size and writes screenshots; run by hand")]
+        public IEnumerator Capture2120gFrames()
+        {
+            if (!RootServices.TryResolve<SaveManager>(out var save))
+            {
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+                Assert.That(RootServices.TryResolve(out save), Is.True);
+            }
+
+            using var saveIsolation = new BalanceBotSaveIsolationScope(save);
+            RootServices.TryResolve<AudioManager>(out var audio);
+            audio?.SetRequiresUserGestureForTesting(true);
+            var profile = ScriptableObject.CreateInstance<BalanceBotMetaProfile>();
+            profile.tier = BalanceBotMetaTier.Fresh;
+            profile.profileId = "Fresh";
+            var randomState = UnityEngine.Random.state;
+            Directory.CreateDirectory(OutputDirectory);
+            try
+            {
+                foreach (Vector2Int size in Sizes)
+                {
+                    Assert.That(SelectGameViewSize(size.x, size.y), Is.True, $"Game view {size.x}x{size.y}");
+                    yield return WaitFrames(8);
+                    string suffix = $"{size.x}x{size.y}";
+
+                    SaveData fresh = profile.BuildSaveData("knight");
+                    fresh.totalRuns = 1;
+                    foreach (AchievementData achievement in Resources.LoadAll<AchievementData>("Achievements"))
+                        if (!string.IsNullOrEmpty(achievement.id) && !fresh.completedAchievements.Contains(achievement.id))
+                            fresh.completedAchievements.Add(achievement.id);
+                    save.ReplaceDataInMemory(fresh, saveToActiveStorage: true);
+
+                    UnityEngine.Random.InitState(Seed);
+                    ArenaGenerator.SetNextRunSeedOverride(Seed);
+                    if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+                    yield return SceneManager.LoadSceneAsync("Gameplay");
+                    var game = Object.FindAnyObjectByType<GameManager>();
+                    for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+                    Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+                    Assert.That(Screen.width, Is.EqualTo(size.x));
+
+                    yield return Capture2120gRun(game, suffix);
+                }
+            }
+            finally
+            {
+                ArenaGenerator.SetNextRunSeedOverride(null);
+                audio?.SetRequiresUserGestureForTesting(false);
+                UnityEngine.Random.state = randomState;
+                Object.Destroy(profile);
+                SelectGameViewSize(1080, 1920);
+            }
+        }
+
+        private static IEnumerator Capture2120gRun(GameManager game, string suffix)
+        {
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            var startGate = scope.Container.Resolve<RunStartGate>();
+            startGate.Release();
+
+            var hero = Object.FindAnyObjectByType<HeroHealth>();
+            hero.SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            var waves = Object.FindAnyObjectByType<EnemySpawner>();
+            waves.SetSpawnFrozen(true);
+            waves.DespawnAllActiveEnemies();
+
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            Assert.That(heroAbilities, Is.Not.Null);
+            yield return WaitFrames(4);
+
+            // 1. LevelUp showing EarthSpikesCard (NEW ACTIVE + physical Shatter) + Count + Damage modifiers
+            var cardUI = Object.FindAnyObjectByType<CardSelectionUI>(FindObjectsInactive.Include);
+            Assert.That(game.PauseForLevelUp(), Is.True);
+            var spikesCard = Load<CardData>(Cards + "EarthSpikesCard.asset");
+            var countCard = Load<CardData>(Cards + "EarthSpikesMod_Count.asset");
+            var dmgCard = Load<CardData>(Cards + "EarthSpikesMod_Damage.asset");
+            var offer = new List<CardData> { spikesCard, countCard, dmgCard };
+            cardUI.ShowCards(offer, _ => { });
+            yield return WaitRealtime(0.8f);
+            AssertTextsAboveMinSize(cardUI.transform, $"LevelUp2120g {suffix}");
+            yield return Capture($"21_20g_levelup_{suffix}.png");
+            cardUI.Hide();
+            game.ResumeFromLevelUp();
+            yield return WaitFrames(4);
+
+            // 2. Combat frame: equip Earth Spikes (5 spikes), spawn enemies around hero, trigger eruption
+            var spikesData = Load<EarthSpikesAbilityData>(Abilities + "EarthSpikesData.asset");
+            Assert.That(heroAbilities.AddAbility(spikesData), Is.True);
+            Assert.That(heroAbilities.UpgradeAbility("EarthSpikes", ModifierType.Count, 1f), Is.True);
+            Assert.That(heroAbilities.UpgradeAbility("EarthSpikes", ModifierType.Count, 1f), Is.True);
+            Assert.That(heroAbilities.UpgradeAbility("EarthSpikes", ModifierType.Radius, 0.4f), Is.True);
+            var spikes = heroAbilities.GetActiveAbility<EarthSpikesAbility>();
+            Assert.That(spikes, Is.Not.Null);
+
+            EnemyData slimeData = AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_ScriptableObjects/Enemies/SlimeData.asset")
+                ?? AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_ScriptableObjects/Enemies/GoblinRaiderData.asset");
+            Assert.That(slimeData, Is.Not.Null, "Need an enemy asset to show Earth Spikes erupting under enemies");
+            for (int i = 0; i < 8; i++)
+            {
+                waves.DebugSpawnEnemyNearHero(slimeData, 3.2f + (i % 3) * 0.9f, hpScale: 5f);
+            }
+            yield return null;
+            Physics.SyncTransforms();
+
+            // Wait for EarthSpikes.Update() to erupt naturally on ready cooldown, then capture mid-hold.
+            float waited = 0f;
+            while (spikes.ActiveSpikeCount == 0 && waited < 1f)
+            {
+                waited += Time.deltaTime;
+                yield return null;
+            }
+            Assert.That(spikes.ActiveSpikeCount, Is.EqualTo(5), "Should erupt 5 Earth Spikes under enemies");
+            yield return new WaitForSeconds(0.10f);
+            Assert.That(spikes.ActiveSpikeCount, Is.EqualTo(5));
+            yield return Capture($"21_20g_combat_{suffix}.png");
         }
 
         private static void PrepareSave(SaveManager save, BalanceBotMetaProfile profile)

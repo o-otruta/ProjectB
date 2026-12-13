@@ -96,6 +96,7 @@ namespace ProjectB.Tests.EditMode
                 { "EarthquakeSlam", Element.None },
                 { "RainCloud", Element.Water },
                 { "TarFlask", Element.Tar },
+                { "EarthSpikes", Element.None },
             };
 
             var catalog = LoadAsset<AbilityCatalog>(ABILITIES + "AbilityCatalog.asset");

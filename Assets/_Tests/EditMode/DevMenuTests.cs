@@ -161,13 +161,13 @@ namespace ProjectB.Tests.EditMode
                 menu.View.ShowTab(menu.View.IndexOf("Abilities"));
                 var tab = menu.GetTab<DevAbilitiesTab>();
 
-                Assert.AreEqual(19, tab.ListedCount, "all 19 actives");
-                Assert.IsTrue(HasButtonLabel(menu, "Actives (19)"));
+                Assert.AreEqual(20, tab.ListedCount, "all 20 actives");
+                Assert.IsTrue(HasButtonLabel(menu, "Actives (20)"));
                 Assert.IsTrue(HasButtonLabel(menu, "Passives (9)"));
 
                 tab.Show(true);
                 Assert.AreEqual(9, tab.ListedCount, "all 9 passives, no leftovers");
-                Assert.AreEqual(28, menu.Granter.Cards.Count, "19 actives + 9 passives");
+                Assert.AreEqual(29, menu.Granter.Cards.Count, "20 actives + 9 passives");
             }
             finally
             {

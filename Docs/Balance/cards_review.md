@@ -613,3 +613,24 @@
 - `GcAllocs` показал **0 аллокаций** при запуске двух залпов Shooter после Count, Ricochet и Overdrive II с первым залпом в полёте, а также при заполнении пула Rain Cloud двумя перекрывающимися кастами после Count. Весь EditMode — **1385/1385**.
 
 - Релизная компиляция скриптов WebGL через `PlayerBuildInterface.CompilePlayerScripts` с `ScriptCompilationOptions.None` прошла. Unity вернула 28 сборок, включая `ProjectB.Runtime.dll`.
+
+---
+
+## Итоги 21.20g (13.12.2026)
+
+- **Новая активная способность `EarthSpikes` (`Earth Spikes` / `Земляные шипы` / `Земляні шипи`):**
+  - Стихия — физика (`Element.None`), редкость — `Rare`, открыта сразу (`unlockedByDefault = true`, без ачивки). Зарегистрирована в `AbilityCatalog.asset` (`19 -> 20` активных, `28 -> 29` всего) и `CardCatalog.asset` (`108 -> 113` карт); обновлены `ElementalAbilityTests`, `DevMenuTests`, `PassivesAndSecretsTests`, `WeaponSlotAndHeroBuffsTests`.
+  - В `Fire()` находит живых врагов в радиусе `10 м`, выбирает до `3` целей (`minSpikeSeparation = 1.1 м` в первом проходе и добивка ближайшими во втором), поднимает под ними шипы на `0.08 / 0.40 / 0.14 с` (подъём / удержание / уход) и наносит физический AoE-урон (`18`, радиус `1.6 м`, перезарядка `2.4 с` с полом `0.6 с`) через `DealDamage` -> `ElementalSystem.OnHit`, поэтому Раскол (`Shatter`, ×2.5) по замороженным срабатывает штатно.
+  - Под каждым шипом спавнится короткое кольцо `GroundFxPalette.Earth` (`0.28 с`, палитра игрока, красного телеграфа нет) и всплеск `AbilityVfxType.EarthSpikesErupt` (`EarthDustColor` в `VfxFeedbackManager`).
+  - Карточки улучшений без предела взятий (`maxPicks = 0`): `EarthSpikesMod_Damage` (`Common`, `+8` урона), `EarthSpikesMod_Count` (`Rare`, `+1` шип), `EarthSpikesMod_Cooldown` (`Common`, `-0.3 с` перезарядки), `EarthSpikesMod_Radius` (`Common`, `+0.4 м` радиуса). Overdrive I (`Lv 10`): `+20 %` радиуса; Overdrive II (`Lv 20`): `+1` шип и расширение пула.
+  - Пул шипов и визуалов (`EnsureSpikeCapacity` через `AbilityPool.OverlappingCasts`) расширяется заранее в `Initialize`, `PrewarmPools`, `ApplyModifier(Count | Cooldown)` и на Overdrive II — без аллокаций и роста пула в бою.
+- **Модель-заготовка, иконки и локализация:**
+  - Собрана воксельная заготовка (`EarthSpikeMesh.asset`, `EarthSpikeVisual.prefab`), палитра `EarthSpikes_Palette.png` (`isReadable = true`, без красного опасности) и материал `EarthSpikes_Mat.mat` (`ProjectB/VoxelLit`, GPU instancing включён).
+  - В `VoxelIconGenerator` добавлен глиф `"earth_spikes"` и генерация иконок модификаторов (`ability_EarthSpikes.png` и 4 `card_mod_EarthSpikes_*.png`); пересобран `HudIcons.spriteatlasv2`.
+  - В `en.json`, `ru.json`, `uk.json` добавлены по 12 ключей (`ability.earth_spikes.*`, `card.ability.earth_spikes_card.*`, `card.mod.earth_spikes_mod_*.*`).
+- **Тесты и проверки:**
+  - Системный набор `EarthSpikesAbilityTests` (6 тестов), включая `GcAllocs` = 0 и `AbilityPool.CreateInstance` = 0 в боевом цикле после предпрогрева на LevelUp, срабатывание Раскола по замороженным врагам и жизненный цикл колец `GroundFxPalette.Earth`.
+  - Весь EditMode: **1391/1391** прошли (0 падений, чистая `Boot.unity`, `--timeout 1200`).
+  - Релизная компиляция WebGL (`PlayerBuildInterface.CompilePlayerScripts`, `ScriptCompilationOptions.None`): **28** сборок, 0 ошибок (`typeDB: true`).
+  - PlayMode кадры `LevelUpCardFramesTests.Capture2120gFrames` (**1/1** пройден, все тексты `>= UiTheme.minTextSize`, проверены в обеих ориентациях): `Screenshots/Sprint21/21_20/21_20g_levelup_1920x1080.png`, `21_20g_levelup_1080x1920.png`, `21_20g_combat_1920x1080.png`, `21_20g_combat_1080x1920.png`.
+- **Не проверено:** живой забег руками и проверка на реальном устройстве / Samsung S10; замена воксельной заготовки на финальную модель из Blender; прогон BalanceBot по итоговому балансу.

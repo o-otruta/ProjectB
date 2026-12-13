@@ -250,6 +250,17 @@ namespace ProjectB.EditorScripts
             return GetOrCreateSprite(fileName, framed: true, cache, templateKey, GetRarityFrameColor(rarity));
         }
 
+        public static Sprite GenerateModifierIconAsset(
+            string fileName,
+            string baseTemplateKey,
+            ModifierType modifierType,
+            CardRarity rarity)
+        {
+            EnsureFolder(ICON_OUTPUT_DIR);
+            var cache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+            return GetOrCreateModifierSprite(fileName, baseTemplateKey, modifierType, GetRarityFrameColor(rarity), cache);
+        }
+
         private static Sprite GetOrCreateModifierSprite(
             string fileName,
             string baseTemplateKey,
@@ -496,6 +507,7 @@ namespace ProjectB.EditorScripts
                 "MiniDragon" => "mini_dragon",
                 "VoxelTornado" => "voxel_tornado",
                 "EarthquakeSlam" => "seismic_hammer",
+                "EarthSpikes" => "earth_spikes",
                 "ChronoTome" => "chrono_tome",
                 "CriticalLens" => "critical_lens",
                 "TitanHeart" => "titan_heart",
@@ -1488,6 +1500,25 @@ namespace ProjectB.EditorScripts
                     "...KHHKKKKHHK...",
                     "................",
                     "................",
+                    "................",
+                    "................"
+                },
+                ["earth_spikes"] = new[]
+                {
+                    "................",
+                    "................",
+                    ".......KK.......",
+                    "......KWHK......",
+                    "......KWGK......",
+                    "...KK.KSGK.KK...",
+                    "..KWHKKSGKWHK...",
+                    "..KWGKKSGKSGK...",
+                    "..KSGKKSGKSGK...",
+                    "..KSDKKSDKSGK...",
+                    "..KBDKBDDKBDK...",
+                    "..KBNNKNNBNNK...",
+                    "..KNNNNNNNNNK...",
+                    "...KKKKKKKKK....",
                     "................",
                     "................"
                 },

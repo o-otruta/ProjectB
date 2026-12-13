@@ -731,7 +731,8 @@ namespace ProjectB.Core.Events
         DecoyDeploy = 4,
         DecoyDetonate = 5,
         ChakramRicochet = 6,
-        VampiricHeal = 10
+        VampiricHeal = 10,
+        EarthSpikesErupt = 11
     }
 
     /// <summary>
