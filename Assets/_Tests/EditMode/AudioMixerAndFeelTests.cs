@@ -61,6 +61,7 @@ namespace ProjectB.Tests.EditMode
             cat.pitchLadderResetSeconds = 0.6f;
             cat.musicCrossfadeDuration = 0.75f;
             cat.attractModeSfxMultiplier = 0.2f;
+            cat.onsetGainBudget = 0f; // Off unless a test covers it: other tests check single-voice gains.
             cat.categories = new[]
             {
                 new SfxCategoryConfig { category = SfxCategory.Ui, volume = 1f, maxVoices = 3 },
@@ -349,6 +350,80 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(audio.IsCrossfading);
             Assert.AreEqual(0.8f, audio.ActiveMusicSourceVolume, 0.001f);
             Assert.AreEqual(0f, audio.OutgoingMusicSourceVolume, 0.001f);
+        }
+
+        [Test]
+        public void AudioManager_MusicTrackVolume_ScalesEachTrackThroughCrossfade()
+        {
+            AudioClip gameClip = MakeClip("game", 5f);
+            AudioClip bossClip = MakeClip("boss", 5f);
+            AudioCatalog cat = MakeTestCatalog(c =>
+            {
+                c.gameplayMusicClip = gameClip;
+                c.bossMusicClip = bossClip;
+                c.musicBaseVolume = 0.8f;
+                c.musicCrossfadeDuration = 0.8f;
+                c.bossMusicVolume = 0.5f;
+            });
+
+            using var audio = new AudioManager(saveManager, cat);
+            audio.SetRequiresUserGestureForTesting(false);
+            audio.InitializePreviewHostForEditor(ensureListener: false);
+
+            audio.PlayMusic(MusicType.Gameplay);
+            Assert.AreEqual(0.8f, audio.ActiveMusicSourceVolume, 0.001f);
+
+            audio.PlayMusic(MusicType.Boss);
+            audio.Tick(0.4f);
+            Assert.AreEqual(0.2f, audio.ActiveMusicSourceVolume, 0.001f, "Incoming boss track keeps its own gain mid-fade.");
+            Assert.AreEqual(0.4f, audio.OutgoingMusicSourceVolume, 0.001f, "Outgoing gameplay track keeps its own gain mid-fade.");
+
+            audio.Tick(0.5f);
+            Assert.AreEqual(0.4f, audio.ActiveMusicSourceVolume, 0.001f);
+
+            audio.SetMusicDucked(true);
+            Assert.AreEqual(0.2f, audio.ActiveMusicSourceVolume, 0.001f, "Ducking multiplies the track gain.");
+
+            audio.SetMusicDucked(false);
+            audio.PlayMusic(MusicType.Gameplay);
+            audio.Tick(1f);
+            Assert.AreEqual(0.8f, audio.ActiveMusicSourceVolume, 0.001f, "Returning to gameplay music restores its gain.");
+        }
+
+        [Test]
+        public void AudioManager_OnsetBudget_ScalesVoicesThatStartTogether()
+        {
+            SfxType[] types = { SfxType.Explosion, SfxType.LevelUp, SfxType.BossSpawn, SfxType.Fanfare };
+            AudioCatalog cat = MakeTestCatalog(c =>
+            {
+                c.onsetGainBudget = 2f;
+                c.onsetWindowSeconds = 0.035f;
+                c.categories[4].maxVoices = 8;
+                c.sfxEntries = new SfxEntry[types.Length];
+                for (int i = 0; i < types.Length; i++)
+                {
+                    c.sfxEntries[i] = new SfxEntry
+                    {
+                        type = types[i], clips = new[] { MakeClip("big" + i, 0.5f) }, category = SfxCategory.Big,
+                        volume = 1f, minInterval = 0f, maxVoices = 2, useDensityAttenuation = false
+                    };
+                }
+            });
+
+            using var audio = new AudioManager(saveManager, cat);
+            audio.SetRequiresUserGestureForTesting(false);
+            audio.InitializePreviewHostForEditor(ensureListener: false);
+            audio.SetManualTimeForTesting(0f);
+
+            Assert.AreEqual(1f, audio.PlaySfxDetailed(types[0], 1f, randomizePitch: false).Volume, 0.001f);
+            Assert.AreEqual(1f, audio.PlaySfxDetailed(types[1], 1f, randomizePitch: false).Volume, 0.001f, "Two voices fit the budget.");
+            Assert.AreEqual(2f / 3f, audio.PlaySfxDetailed(types[2], 1f, randomizePitch: false).Volume, 0.001f,
+                "The third onset scales the group of three to the budget.");
+            Assert.AreEqual(2f / 3f, audio.PlaySfxDetailed(types[3], 1f, randomizePitch: false).Volume, 0.001f);
+
+            audio.AdvanceManualTimeForTesting(0.05f);
+            Assert.AreEqual(1f, audio.PlaySfxDetailed(types[0], 1f, randomizePitch: false).Volume, 0.001f,
+                "A voice after the onset window plays at full gain.");
         }
 
         [Test]

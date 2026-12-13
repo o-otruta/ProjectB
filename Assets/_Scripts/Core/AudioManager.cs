@@ -39,6 +39,10 @@ namespace ProjectB.Core
     /// </summary>
     public class AudioManager : IDisposable
     {
+#if UNITY_EDITOR
+        public event Action<SfxType, AudioClip, float, float> BenchmarkVoicePlayed;
+#endif
+
         public const string CATALOG_RESOURCE_PATH = "AudioCatalog";
         private const int DEFAULT_VOICE_POOL_SIZE = 24;
         private const int DENSITY_RING_CAPACITY = 16;
@@ -82,6 +86,9 @@ namespace ProjectB.Core
         private AudioSource musicSourceA;
         private AudioSource musicSourceB;
         private int activeMusicIndex;
+        // Per-source gain of the track each source holds (AudioCatalog.GetMusicVolume), so a crossfade keeps both levels.
+        private float musicTrackGainA = 1f;
+        private float musicTrackGainB = 1f;
         private AudioSource[] sfxSources;
         private int nextLegacySlotIndex;
 
@@ -479,6 +486,7 @@ namespace ProjectB.Core
             lastClipIndices[typeIdx] = variantIndex;
             RecordRecentPlay(typeIdx, now);
 
+            finalVolume = FitOnsetBudget(slotIndex, finalVolume, now);
             CommitVoicePlay(slotIndex, type, category, clip, finalVolume, pitch, entry.priority, now);
 
             CountActiveVoices(type, category, out result.ActiveTypeVoices, out result.ActiveCategoryVoices, out result.ActiveTotalVoices);
@@ -537,6 +545,36 @@ namespace ProjectB.Core
             return result;
         }
 
+        /// <summary>
+        /// 21.19: voices that start together add up in phase. When the summed gain of this voice and the voices started
+        /// within <see cref="AudioCatalog.onsetWindowSeconds"/> exceeds <see cref="AudioCatalog.onsetGainBudget"/>,
+        /// the whole group is scaled down to the budget. Ordinary fights stay under it; explosion chains do not.
+        /// </summary>
+        private float FitOnsetBudget(int slotIndex, float volume, float now)
+        {
+            float budget = catalog.onsetGainBudget;
+            float window = catalog.onsetWindowSeconds;
+            if (budget <= 0f || window <= 0f) return volume;
+
+            float sum = volume;
+            for (int i = 0; i < voices.Length; i++)
+            {
+                if (i == slotIndex || !voices[i].Active || now - voices[i].StartTime >= window) continue;
+                sum += voices[i].EffectiveVolume;
+            }
+            if (sum <= budget) return volume;
+
+            float scale = budget / sum;
+            for (int i = 0; i < voices.Length; i++)
+            {
+                if (i == slotIndex || !voices[i].Active || now - voices[i].StartTime >= window) continue;
+                voices[i].EffectiveVolume *= scale;
+                if (sfxSources != null && i < sfxSources.Length && sfxSources[i] != null)
+                    sfxSources[i].volume = voices[i].EffectiveVolume;
+            }
+            return volume * scale;
+        }
+
         private void CommitVoicePlay(int slotIndex, SfxType type, SfxCategory category, AudioClip clip, float volume, float pitch, int priority, float now)
         {
             float clipDuration = clip.length > 0.01f ? clip.length / Mathf.Max(0.25f, pitch) : 0.1f;
@@ -563,6 +601,9 @@ namespace ProjectB.Core
                     src.pitch = pitch;
                     src.volume = volume;
                     src.Play();
+#if UNITY_EDITOR
+                    BenchmarkVoicePlayed?.Invoke(type, clip, volume, pitch);
+#endif
                 }
             }
         }
@@ -838,6 +879,7 @@ namespace ProjectB.Core
                 activeMusicIndex = 1 - activeMusicIndex;
                 AudioSource incoming = activeMusicIndex == 0 ? musicSourceA : musicSourceB;
                 incoming.clip = clip;
+                SetTrackGain(activeMusicIndex, catalog.GetMusicVolume(type));
                 incoming.volume = 0f;
                 incoming.Play();
 
@@ -861,6 +903,7 @@ namespace ProjectB.Core
             {
                 active.clip = clip;
             }
+            SetTrackGain(activeMusicIndex, catalog.GetMusicVolume(type));
             ApplyVolumes();
             if (isAudioUnlocked && !active.isPlaying)
             {
@@ -929,7 +972,7 @@ namespace ProjectB.Core
 
             AudioSource active = activeMusicIndex == 0 ? musicSourceA : musicSourceB;
             AudioSource inactive = activeMusicIndex == 0 ? musicSourceB : musicSourceA;
-            if (active != null) active.volume = EffectiveMusicVolume;
+            if (active != null) active.volume = EffectiveMusicVolume * TrackGain(activeMusicIndex);
             if (inactive != null) inactive.volume = 0f;
         }
 
@@ -938,8 +981,16 @@ namespace ProjectB.Core
             float targetVol = EffectiveMusicVolume;
             AudioSource incoming = activeMusicIndex == 0 ? musicSourceA : musicSourceB;
             AudioSource outgoing = activeMusicIndex == 0 ? musicSourceB : musicSourceA;
-            if (incoming != null) incoming.volume = targetVol * t;
-            if (outgoing != null) outgoing.volume = targetVol * (1f - t);
+            if (incoming != null) incoming.volume = targetVol * TrackGain(activeMusicIndex) * t;
+            if (outgoing != null) outgoing.volume = targetVol * TrackGain(1 - activeMusicIndex) * (1f - t);
+        }
+
+        private float TrackGain(int sourceIndex) => sourceIndex == 0 ? musicTrackGainA : musicTrackGainB;
+
+        private void SetTrackGain(int sourceIndex, float gain)
+        {
+            if (sourceIndex == 0) musicTrackGainA = Mathf.Max(0f, gain);
+            else musicTrackGainB = Mathf.Max(0f, gain);
         }
 
         public void Dispose()

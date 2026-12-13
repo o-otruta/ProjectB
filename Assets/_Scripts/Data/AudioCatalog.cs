@@ -95,6 +95,10 @@ namespace ProjectB.Data
         public AudioClip menuMusicClip;
         public AudioClip gameplayMusicClip;
         public AudioClip bossMusicClip;
+        [Tooltip("Per-track gain that evens out the loudness of the music files (1 = the file as is).")]
+        [Range(0f, 1.5f)] public float menuMusicVolume = 1f;
+        [Range(0f, 1.5f)] public float gameplayMusicVolume = 1f;
+        [Range(0f, 1.5f)] public float bossMusicVolume = 1f;
 
         [Header("Base Mix Levels")]
         [Range(0f, 1.5f)] public float musicBaseVolume = 0.75f;
@@ -106,6 +110,10 @@ namespace ProjectB.Data
         [Range(8, 48)] public int voicePoolSize = 24;
         [Range(0.05f, 1f)] public float densityWindowSeconds = 0.25f;
         [Range(0.05f, 1f)] public float densityMinGain = 0.25f;
+        [Tooltip("Voices that start within this window add up in phase (a chain of explosions and reactions).")]
+        [Range(0f, 0.2f)] public float onsetWindowSeconds = 0.035f;
+        [Tooltip("Largest summed gain of the voices that start together; a louder group is scaled down as a whole. 0 = off.")]
+        [Range(0f, 10f)] public float onsetGainBudget = 4f;
 
         [Header("XP Pitch Ladder")]
         [Range(0, 24)] public int pitchLadderMaxSemitones = 12;
@@ -272,6 +280,17 @@ namespace ProjectB.Data
                 MusicType.Gameplay => gameplayMusicClip,
                 MusicType.Boss => bossMusicClip,
                 _ => null
+            };
+        }
+
+        public float GetMusicVolume(MusicType type)
+        {
+            return type switch
+            {
+                MusicType.Menu => menuMusicVolume,
+                MusicType.Gameplay => gameplayMusicVolume,
+                MusicType.Boss => bossMusicVolume,
+                _ => 1f
             };
         }
 

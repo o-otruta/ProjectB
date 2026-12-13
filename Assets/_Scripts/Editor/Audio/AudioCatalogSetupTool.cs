@@ -235,12 +235,19 @@ namespace ProjectB.EditorScripts
                 catalog.bossMusicClip = AssetDatabase.LoadAssetAtPath<AudioClip>("Assets/_Audio/Music/music_boss.wav");
 
             catalog.musicBaseVolume = 0.96f;
+            // The boss loop is mastered 4.7 LU hotter than the gameplay loop (21.19); -4 dB keeps it 4-6 LU under the fight.
+            catalog.menuMusicVolume = 1f;
+            catalog.gameplayMusicVolume = 1f;
+            catalog.bossMusicVolume = 0.63f;
             catalog.sfxBaseVolume = 1.00f;
             catalog.musicCrossfadeDuration = 0.75f;
             catalog.attractModeSfxMultiplier = 0f;
             catalog.voicePoolSize = 24;
             catalog.densityWindowSeconds = 0.25f;
             catalog.densityMinGain = 0.38f;
+            // 21.19: chains of explosions and reactions start 8-12 voices in one frame and reached 0 dBTP.
+            catalog.onsetWindowSeconds = 0.035f;
+            catalog.onsetGainBudget = 4f;
             catalog.pitchLadderMaxSemitones = 12;
             catalog.pitchLadderResetSeconds = 0.6f;
             catalog.offscreenInnerPadding = 0.04f;
