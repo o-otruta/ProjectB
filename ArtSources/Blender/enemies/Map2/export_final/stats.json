@@ -1,0 +1,1156 @@
+{
+  "voxel_m": 0.1,
+  "note": "x = width (right +), y = depth (front -), z = height; Unity: width = x, height = y, depth = z (front +Z)",
+  "meshes": {
+    "ToxicSlime_Idle": {
+      "size_m": [
+        1.4,
+        1.2,
+        1.0
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.0
+      ],
+      "voxels": 768,
+      "quads": 346,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "ToxicSlime_Walk_00": {
+      "size_m": [
+        1.6,
+        1.4,
+        0.8
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        0.8
+      ],
+      "voxels": 788,
+      "quads": 319,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "ToxicSlime_Walk_01": {
+      "size_m": [
+        1.0,
+        1.0,
+        1.1
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.1,
+        1.2
+      ],
+      "voxels": 700,
+      "quads": 280,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "ToxicSlime_Walk_02": {
+      "size_m": [
+        1.2,
+        1.0,
+        1.0
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.2,
+        1.2
+      ],
+      "voxels": 740,
+      "quads": 310,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "ToxicSlime_Walk_03": {
+      "size_m": [
+        1.2,
+        1.0,
+        1.1
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.1,
+        1.2
+      ],
+      "voxels": 724,
+      "quads": 291,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SwampZombie_Idle": {
+      "size_m": [
+        1.9,
+        1.3,
+        2.2
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 1112,
+      "quads": 466,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SwampZombie_Walk_00": {
+      "size_m": [
+        1.9,
+        1.4,
+        2.2
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 1112,
+      "quads": 468,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SwampZombie_Walk_01": {
+      "size_m": [
+        1.9,
+        1.3,
+        2.3
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 1157,
+      "quads": 467,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SwampZombie_Walk_02": {
+      "size_m": [
+        1.9,
+        1.2,
+        2.2
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 1112,
+      "quads": 467,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SwampZombie_Walk_03": {
+      "size_m": [
+        1.9,
+        1.3,
+        2.3
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 1157,
+      "quads": 466,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SwampZombie_Attack_00": {
+      "size_m": [
+        1.9,
+        1.3,
+        2.4
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.4
+      ],
+      "voxels": 1043,
+      "quads": 471,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SwampZombie_Attack_01": {
+      "size_m": [
+        1.9,
+        1.8,
+        2.2
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.4,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 1141,
+      "quads": 474,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Idle": {
+      "size_m": [
+        1.2,
+        1.5,
+        1.5
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 683,
+      "quads": 341,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Walk_00": {
+      "size_m": [
+        1.2,
+        1.5,
+        1.5
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 681,
+      "quads": 332,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Walk_01": {
+      "size_m": [
+        1.2,
+        1.5,
+        1.6
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.6
+      ],
+      "voxels": 687,
+      "quads": 341,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Walk_02": {
+      "size_m": [
+        1.2,
+        1.5,
+        1.5
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 681,
+      "quads": 332,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Walk_03": {
+      "size_m": [
+        1.2,
+        1.5,
+        1.6
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.6
+      ],
+      "voxels": 687,
+      "quads": 341,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Spit_00": {
+      "size_m": [
+        1.2,
+        1.2,
+        1.5
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 696,
+      "quads": 355,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Spit_01": {
+      "size_m": [
+        1.2,
+        2.0,
+        1.5
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 718,
+      "quads": 412,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Attack_00": {
+      "size_m": [
+        1.2,
+        1.5,
+        1.7
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.7
+      ],
+      "voxels": 697,
+      "quads": 346,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BloatedCorpse_Attack_01": {
+      "size_m": [
+        1.2,
+        1.6,
+        1.5
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -1.1,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 685,
+      "quads": 339,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SkeletonArcher_Idle": {
+      "size_m": [
+        1.3,
+        1.8,
+        1.8
+      ],
+      "x_m": [
+        -0.6,
+        0.7
+      ],
+      "y_front_back_m": [
+        -1.3,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.8
+      ],
+      "voxels": 419,
+      "quads": 313,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SkeletonArcher_Walk_00": {
+      "size_m": [
+        1.3,
+        1.3,
+        1.8
+      ],
+      "x_m": [
+        -0.6,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.8
+      ],
+      "voxels": 404,
+      "quads": 254,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SkeletonArcher_Walk_01": {
+      "size_m": [
+        1.3,
+        1.3,
+        1.9
+      ],
+      "x_m": [
+        -0.6,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.9
+      ],
+      "voxels": 408,
+      "quads": 253,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SkeletonArcher_Walk_02": {
+      "size_m": [
+        1.3,
+        1.3,
+        1.8
+      ],
+      "x_m": [
+        -0.6,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.8
+      ],
+      "voxels": 404,
+      "quads": 254,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SkeletonArcher_Walk_03": {
+      "size_m": [
+        1.3,
+        1.3,
+        1.9
+      ],
+      "x_m": [
+        -0.6,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.9
+      ],
+      "voxels": 408,
+      "quads": 253,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SkeletonArcher_Shoot_00": {
+      "size_m": [
+        1.3,
+        1.6,
+        1.8
+      ],
+      "x_m": [
+        -0.6,
+        0.7
+      ],
+      "y_front_back_m": [
+        -1.1,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.8
+      ],
+      "voxels": 415,
+      "quads": 322,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SkeletonArcher_Shoot_01": {
+      "size_m": [
+        1.3,
+        1.3,
+        1.8
+      ],
+      "x_m": [
+        -0.6,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.8
+      ],
+      "voxels": 407,
+      "quads": 271,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BogWitch_Idle": {
+      "size_m": [
+        1.7,
+        1.3,
+        2.3
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 938,
+      "quads": 387,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BogWitch_Walk_00": {
+      "size_m": [
+        1.7,
+        1.4,
+        2.3
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.0,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 936,
+      "quads": 389,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BogWitch_Walk_01": {
+      "size_m": [
+        1.7,
+        1.3,
+        2.4
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.4
+      ],
+      "voxels": 939,
+      "quads": 395,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BogWitch_Walk_02": {
+      "size_m": [
+        1.7,
+        1.3,
+        2.3
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 940,
+      "quads": 398,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BogWitch_Walk_03": {
+      "size_m": [
+        1.7,
+        1.3,
+        2.4
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.4
+      ],
+      "voxels": 939,
+      "quads": 395,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BogWitch_Cast_00": {
+      "size_m": [
+        1.7,
+        1.3,
+        2.3
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 952,
+      "quads": 373,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BogWitch_Cast_01": {
+      "size_m": [
+        1.7,
+        1.9,
+        2.3
+      ],
+      "x_m": [
+        -0.9,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 946,
+      "quads": 396,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Shell_Idle": {
+      "size_m": [
+        2.0,
+        1.2,
+        2.2
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 936,
+      "quads": 555,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Shell_Walk_00": {
+      "size_m": [
+        2.0,
+        1.2,
+        2.2
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 936,
+      "quads": 555,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Shell_Walk_01": {
+      "size_m": [
+        2.0,
+        1.2,
+        2.3
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 942,
+      "quads": 555,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Shell_Walk_02": {
+      "size_m": [
+        2.0,
+        1.2,
+        2.2
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 936,
+      "quads": 555,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Shell_Walk_03": {
+      "size_m": [
+        2.0,
+        1.2,
+        2.3
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 942,
+      "quads": 555,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Core_Idle": {
+      "size_m": [
+        1.4,
+        1.1,
+        0.9
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        0.9
+      ],
+      "voxels": 230,
+      "quads": 221,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Core_Walk_00": {
+      "size_m": [
+        1.4,
+        1.2,
+        0.9
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        0.9
+      ],
+      "voxels": 231,
+      "quads": 220,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Core_Walk_01": {
+      "size_m": [
+        1.4,
+        1.1,
+        1.0
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.0
+      ],
+      "voxels": 234,
+      "quads": 221,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Core_Walk_02": {
+      "size_m": [
+        1.4,
+        1.2,
+        0.9
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        0.9
+      ],
+      "voxels": 231,
+      "quads": 220,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneGolem_Core_Walk_03": {
+      "size_m": [
+        1.4,
+        1.1,
+        1.0
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.0
+      ],
+      "voxels": 234,
+      "quads": 221,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "BoneArrow_BoneArrow": {
+      "size_m": [
+        0.3,
+        1.0,
+        0.1
+      ],
+      "x_m": [
+        -0.1,
+        0.2
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        0.1
+      ],
+      "voxels": 16,
+      "quads": 38,
+      "submeshes": [
+        0,
+        1
+      ]
+    }
+  }
+}
