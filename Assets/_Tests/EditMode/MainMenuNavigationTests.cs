@@ -110,27 +110,29 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MainMenuUI_DrivesConstellationsNumericBadge_AndDailyBonusDotBadge()
+        public void MainMenuUI_DrivesConstellationsNumericBadge_AndGiftsDotBadge()
         {
             var save = new SaveManager(new InMemorySaveStorage());
             disposables.Add(save);
-            var bonus = new DailyBonusManager(save);
+            var gifts = new PlaytimeGiftService(save, null, null);
+            gifts.Initialize();
+            disposables.Add(gifts);
             var tree = BuildTestTree();
             var talentMgr = new TalentTreeManager(save, tree, null);
             disposables.Add(talentMgr);
 
             var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(MainMenuUI)));
             BadgeUI constBadge = CreateTestBadge(rootGo.transform, "ConstellationBadge");
-            BadgeUI dailyBadge = CreateTestBadge(rootGo.transform, "DailyBadge");
+            BadgeUI giftsBadge = CreateTestBadge(rootGo.transform, "GiftsBadge");
 
             var menu = rootGo.GetComponent<MainMenuUI>();
             SetPrivate(menu, "constellationShardBadge", constBadge);
-            SetPrivate(menu, "dailyBonusBadge", dailyBadge);
+            SetPrivate(menu, "giftsBadge", giftsBadge);
 
-            menu.Construct(save, bonus, talentTreeManager: talentMgr);
+            menu.Construct(save, gifts, talentTreeManager: talentMgr);
 
             Assert.IsFalse(constBadge.IsVisible, "Nothing affordable -> no Constellation badge");
-            Assert.IsTrue(dailyBadge.IsVisible, "Daily reward available -> DailyBonus badge visible");
+            Assert.IsFalse(giftsBadge.IsVisible, "No gift open yet -> no gifts dot");
 
             save.AddCoins(150, saveImmediately: false);
             Assert.IsTrue(constBadge.IsVisible);
@@ -139,16 +141,19 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(TalentUnlockResult.Success, talentMgr.TryBuy("root_a"));
             Assert.IsFalse(constBadge.IsVisible, "Coins spent, the next stars need shards");
 
-            Assert.IsTrue(bonus.ClaimReward(watchAdForDouble: false));
-            Assert.IsFalse(dailyBadge.IsVisible, "Claiming daily bonus hides DailyBonus dot badge");
+            gifts.AddPlaytime(gifts.GiftSeconds(0));
+            Assert.IsTrue(giftsBadge.IsVisible, "The first gift opened -> gifts dot visible");
+
+            Assert.AreEqual(1, gifts.ClaimAllReady());
+            Assert.IsFalse(giftsBadge.IsVisible, "Claiming the open gifts hides the dot");
         }
 
         [Test]
-        public void MainMenuScene_HasPortalHubNavigation_AndDailyBonusPopupBelowAchievementPopup()
+        public void MainMenuScene_HasPortalHubNavigation_AndGiftsPopupBelowAchievementPopup()
         {
             UiTheme theme = UiTheme.Current;
             Assert.IsNotNull(theme.tabConstellations, "UiTheme.tabConstellations must be assigned");
-            Assert.IsNotNull(theme.tabBonus, "UiTheme.tabBonus must remain assigned for DailyBonusButton");
+            Assert.IsNotNull(theme.tabBonus, "UiTheme.tabBonus must remain assigned for GiftsButton");
 
             Scene loaded = SceneManager.GetSceneByPath(MainMenuPath);
             bool openedHere = !loaded.isLoaded;
@@ -185,26 +190,33 @@ namespace ProjectB.Tests.EditMode
 
                 Transform iconRow = hub.Find("IconRow");
                 Assert.IsNotNull(iconRow, "HubRoot/IconRow");
-                Transform dailyBtnT = iconRow.Find("DailyBonusButton");
-                Assert.IsNotNull(dailyBtnT, "IconRow/DailyBonusButton must exist");
-                Assert.AreSame(theme.tabBonus, dailyBtnT.Find("Icon").GetComponent<Image>().sprite);
-                Assert.IsNotNull(dailyBtnT.Find("Badge")?.GetComponent<BadgeUI>());
-                Assert.AreSame(dailyBtnT.GetComponent<Button>(), GetPrivate(menu, "dailyBonusButton"));
-                Assert.AreSame(dailyBtnT.Find("Badge").GetComponent<BadgeUI>(), GetPrivate(menu, "dailyBonusBadge"));
+                Transform giftsBtnT = iconRow.Find("GiftsButton");
+                Assert.IsNotNull(giftsBtnT, "IconRow/GiftsButton must exist");
+                Assert.IsNull(iconRow.Find("DailyBonusButton"), "22.7b: the daily bonus became playtime gifts");
+                Assert.AreSame(theme.tabBonus, giftsBtnT.Find("Icon").GetComponent<Image>().sprite);
+                Assert.IsNotNull(giftsBtnT.Find("Badge")?.GetComponent<BadgeUI>());
+                Assert.AreSame(giftsBtnT.GetComponent<Button>(), GetPrivate(menu, "giftsButton"));
+                Assert.AreSame(giftsBtnT.Find("Badge").GetComponent<BadgeUI>(), GetPrivate(menu, "giftsBadge"));
 
-                Transform dailyPopup = safe.Find("DailyBonusPopup");
+                Assert.IsNull(safe.Find("DailyBonusPopup"), "22.7b: the daily bonus window is gone");
+                Transform giftsPopup = safe.Find("PlaytimeGiftsPopup");
                 Transform achPopup = safe.Find("AchievementPopup");
-                Assert.IsNotNull(dailyPopup);
+                Assert.IsNotNull(giftsPopup);
                 Assert.IsNotNull(achPopup);
-                Assert.Less(dailyPopup.GetSiblingIndex(), achPopup.GetSiblingIndex(), "Achievement toasts must render above DailyBonusPopup");
+                Assert.Less(giftsPopup.GetSiblingIndex(), achPopup.GetSiblingIndex(), "Achievement toasts must render above the gifts window");
 
-                var dailyUi = dailyPopup.GetComponent<DailyBonusScreenUI>();
-                Assert.IsNotNull(dailyUi);
-                var popupPanel = (GameObject)GetPrivate(dailyUi, "popupPanel");
+                var giftsUi = giftsPopup.GetComponent<PlaytimeGiftsPopupUI>();
+                Assert.IsNotNull(giftsUi);
+                Assert.AreSame(giftsUi, menu.FindMenuPopup<PlaytimeGiftsPopupUI>());
+                var popupPanel = (GameObject)GetPrivate(giftsUi, "popupPanel");
                 Assert.IsNotNull(popupPanel);
-                Assert.IsFalse(popupPanel.activeSelf, "DailyBonusPopup starts closed");
-                Assert.IsNotNull(GetPrivate(dailyUi, "closeButton"));
-                Assert.IsNotNull(GetPrivate(dailyUi, "backgroundButton"));
+                Assert.IsFalse(popupPanel.activeSelf, "The gifts window starts closed");
+                Assert.IsNotNull(GetPrivate(giftsUi, "closeButton"));
+                Assert.IsNotNull(GetPrivate(giftsUi, "backgroundButton"));
+                Assert.IsNotNull(GetPrivate(giftsUi, "claimButton"));
+                var tiles = (PlaytimeGiftTileUI[])GetPrivate(giftsUi, "tiles");
+                Assert.AreEqual(RetentionConfig.DefaultPlaytimeGifts().Length, tiles.Length, "One tile per gift");
+                foreach (PlaytimeGiftTileUI tile in tiles) Assert.IsNotNull(tile);
 
                 // 4. Obsolete navigation removed
                 Assert.IsNull(safe.Find("UpgradesPanel"), "UpgradesPanel removed (Sprint 21.6)");

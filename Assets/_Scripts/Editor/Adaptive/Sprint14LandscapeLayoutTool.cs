@@ -175,49 +175,6 @@ namespace ProjectB.EditorScripts
                 }
             }
 
-            Transform daily = safe.Find("DailyBonusScreenPanel");
-            if (daily != null)
-            {
-                SetLandscapePreset(daily, landscapePanelPreset);
-                SetLandscapePreset(daily.Find("Title"),
-                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(0f, -18f), new Vector2(-80f, 68f));
-                SetLandscapePreset(daily.Find("CycleText"),
-                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(0f, -92f), new Vector2(-80f, 40f));
-                SetLandscapePreset(daily.Find("TimerText"),
-                    new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f),
-                    new Vector2(0f, -136f), new Vector2(-80f, 34f));
-
-                Transform daysContainer = daily.Find("DaysContainer");
-                if (daysContainer != null)
-                {
-                    ReplaceWithAdaptiveLayoutGroup(
-                        daysContainer.gameObject,
-                        portrait: new StackModeSettings { axis = LayoutAxis.Vertical, spacing = 20f, childAlignment = TextAnchor.MiddleCenter },
-                        landscape: new StackModeSettings { axis = LayoutAxis.Horizontal, spacing = 16f, childAlignment = TextAnchor.MiddleCenter },
-                        padding: new RectOffset(0, 0, 0, 0),
-                        ctrlW: true, ctrlH: true, expandW: true, expandH: true);
-
-                    SetLandscapePreset(daysContainer,
-                        new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f),
-                        new Vector2(0f, 20f), new Vector2(-72f, 380f));
-
-                    SetFlexLayoutElement(daysContainer.Find("Row1"), 4f, 1f);
-                    SetFlexLayoutElement(daysContainer.Find("Row2"), 3.35f, 1f);
-                }
-
-                SetLandscapePreset(daily.Find("ClaimButton"),
-                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(-270f, 44f), new Vector2(500f, 116f));
-                SetLandscapePreset(daily.Find("ClaimDoubleButton"),
-                    new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(270f, 44f), new Vector2(500f, 116f));
-                SetLandscapePreset(daily.Find("AllClaimedMessage"),
-                    new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(0.5f, 0f),
-                    new Vector2(0f, 60f), new Vector2(-160f, 80f));
-            }
-
             Transform constellationPanel = safe.Find("ConstellationScreen/ConstellationPanel");
             if (constellationPanel != null)
             {

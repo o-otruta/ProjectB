@@ -453,7 +453,7 @@ namespace ProjectB.Tests.EditMode
             var tree = ConstellationTestUtil.Tree(objs, cheap, pricey);
             foreach (var o in objs) Track(o);
             var talents = new TalentTreeManager(sm, tree);
-            var bonusManager = new DailyBonusManager(sm);
+            var gifts = new PlaytimeGiftService(sm, null, null);
             var loc = new LocalizationService();
 
             talents.GetCheapestLeveled(out int cheapestCost);
@@ -496,7 +496,7 @@ namespace ProjectB.Tests.EditMode
             SetPrivate(menu, "playButton", playBtn);
             SetPrivate(menu, "constellationBackButton", constBack);
             SetPrivate(menu, "ftueHost", safeArea.transform as RectTransform);
-            menu.Construct(sm, bonusManager, null, null, loc, talentTreeManager: talents);
+            menu.Construct(sm, gifts, null, null, loc, talentTreeManager: talents);
 
             // Before the first run: no onboarding, no free coins.
             Assert.IsFalse(menu.BeginFtueMenuFlow());

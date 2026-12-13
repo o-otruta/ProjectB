@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: daily_7
   title: Regular
-  description: Claim the daily bonus 7 times
+  description: Open playtime gifts on 7 different days
   category: 6
   sortOrder: 4
   nameKey: ach.daily_7.title

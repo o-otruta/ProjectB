@@ -37,6 +37,8 @@ namespace ProjectB.UI.DevMenu
         public RunClock Clock;
         /// <summary>Offline income (22.7a): DEV absences fill the pile the hub window shows.</summary>
         public OfflineIncomeService OfflineIncome;
+        /// <summary>Playtime gifts (22.7b): DEV minutes and a new day.</summary>
+        public PlaytimeGiftService Gifts;
 
         public DevAbilityGranter Granter;
         public GraphicsDebugToggles Graphics;

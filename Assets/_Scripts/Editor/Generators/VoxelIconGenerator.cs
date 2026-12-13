@@ -6,7 +6,6 @@ using UnityEngine;
 using ProjectB.Abilities;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
-using ProjectB.Data.Meta;
 using ProjectB.LevelUp;
 
 namespace ProjectB.EditorScripts
@@ -186,42 +185,6 @@ namespace ProjectB.EditorScripts
 
                 ach.icon = GetOrCreateSprite($"ach_{ach.id}", framed: true, spriteCache, key, frameCol);
                 EditorUtility.SetDirty(ach);
-            }
-
-            // 6. Daily Bonus Rewards
-            var dailyBonus = AssetDatabase.LoadAssetAtPath<DailyBonusRewardData>("Assets/Resources/DailyBonusRewardData.asset");
-            if (dailyBonus != null && dailyBonus.rewards != null)
-            {
-                for (int i = 0; i < dailyBonus.rewards.Length; i++)
-                {
-                    var reward = dailyBonus.rewards[i];
-                    string key;
-                    Color32 frameCol;
-                    if (reward.rewardType == DailyBonusRewardType.Ability && !string.IsNullOrEmpty(reward.abilityId))
-                    {
-                        key = ResolveAbilityTemplateKey(reward.abilityId);
-                        frameCol = Purple;
-                    }
-                    else if (i >= 6)
-                    {
-                        key = "secret_chest";
-                        frameCol = Gold;
-                    }
-                    else if (i >= 3)
-                    {
-                        key = "coin_stack";
-                        frameCol = Gold;
-                    }
-                    else
-                    {
-                        key = "coin_single";
-                        frameCol = Gold;
-                    }
-
-                    reward.icon = GetOrCreateSprite($"daily_day_{i + 1}", framed: true, spriteCache, key, frameCol);
-                    dailyBonus.rewards[i] = reward;
-                }
-                EditorUtility.SetDirty(dailyBonus);
             }
 
             // 7. Constellation stars use line icons from ConstellationTreeBuilder (Sprint 21.6).
@@ -635,7 +598,7 @@ namespace ProjectB.EditorScripts
                 case AchievementConditionType.TalentsUnlocked:
                 case AchievementConditionType.KeyNodesUnlocked: return "fallback_star";
                 case AchievementConditionType.MetaUpgradeLevels: return "coin_stack";
-                case AchievementConditionType.DailyBonusClaims: return "coin_single";
+                case AchievementConditionType.GiftDays: return "coin_single";
                 case AchievementConditionType.AbilitiesUnlocked: return "tome_arsenal";
                 default: return "fallback_star";
             }

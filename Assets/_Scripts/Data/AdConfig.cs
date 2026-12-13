@@ -6,7 +6,7 @@ namespace ProjectB.Data
     {
         GameOverDoubleCoins = 0,
         GameOverRevive = 1,
-        DailyBonusDouble = 2,
+        // 2 was DailyBonusDouble (the daily bonus became playtime gifts in 22.7b); values are never reused.
         BetweenRunsInterstitial = 3,
         LevelUpThirdCard = 4, // Legacy: all 3 LevelUp cards are now free by default
         LevelUpReroll = 5,

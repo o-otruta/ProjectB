@@ -195,6 +195,11 @@ MonoBehaviour:
     m_GlyphIndex: 22
     m_Scale: 1
     m_Name: el_water
+  - m_ElementType: 2
+    m_Unicode: 65534
+    m_GlyphIndex: 23
+    m_Scale: 1
+    m_Name: ticket
   m_GlyphTable:
   - m_Index: 0
     m_Metrics:
@@ -236,7 +241,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 256
+      m_X: 384
       m_Y: 640
       m_Width: 128
       m_Height: 128
@@ -252,8 +257,8 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 384
-      m_Y: 640
+      m_X: 0
+      m_Y: 512
       m_Width: 128
       m_Height: 128
     m_Scale: 1
@@ -268,7 +273,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 0
+      m_X: 128
       m_Y: 512
       m_Width: 128
       m_Height: 128
@@ -284,7 +289,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 128
+      m_X: 256
       m_Y: 512
       m_Width: 128
       m_Height: 128
@@ -300,7 +305,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 256
+      m_X: 384
       m_Y: 512
       m_Width: 128
       m_Height: 128
@@ -316,8 +321,8 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 384
-      m_Y: 512
+      m_X: 0
+      m_Y: 384
       m_Width: 128
       m_Height: 128
     m_Scale: 1
@@ -332,7 +337,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 0
+      m_X: 128
       m_Y: 384
       m_Width: 128
       m_Height: 128
@@ -348,7 +353,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 128
+      m_X: 256
       m_Y: 384
       m_Width: 128
       m_Height: 128
@@ -364,7 +369,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 256
+      m_X: 384
       m_Y: 384
       m_Width: 128
       m_Height: 128
@@ -380,8 +385,8 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 384
-      m_Y: 384
+      m_X: 0
+      m_Y: 256
       m_Width: 128
       m_Height: 128
     m_Scale: 1
@@ -396,7 +401,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 0
+      m_X: 128
       m_Y: 256
       m_Width: 128
       m_Height: 128
@@ -412,7 +417,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 128
+      m_X: 256
       m_Y: 256
       m_Width: 128
       m_Height: 128
@@ -428,7 +433,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 128
+      m_X: 256
       m_Y: 0
       m_Width: 128
       m_Height: 128
@@ -444,8 +449,8 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 384
-      m_Y: 256
+      m_X: 0
+      m_Y: 128
       m_Width: 128
       m_Height: 128
     m_Scale: 1
@@ -460,7 +465,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 128
+      m_X: 256
       m_Y: 128
       m_Width: 128
       m_Height: 128
@@ -476,7 +481,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 256
+      m_X: 384
       m_Y: 128
       m_Width: 128
       m_Height: 128
@@ -492,7 +497,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 256
+      m_X: 384
       m_Y: 256
       m_Width: 128
       m_Height: 128
@@ -508,8 +513,8 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 384
-      m_Y: 128
+      m_X: 0
+      m_Y: 0
       m_Width: 128
       m_Height: 128
     m_Scale: 1
@@ -524,7 +529,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 256
+      m_X: 384
       m_Y: 0
       m_Width: 128
       m_Height: 128
@@ -540,7 +545,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 0
+      m_X: 128
       m_Y: 0
       m_Width: 128
       m_Height: 128
@@ -556,7 +561,7 @@ MonoBehaviour:
       m_HorizontalBearingY: 102.4
       m_HorizontalAdvance: 128
     m_GlyphRect:
-      m_X: 0
+      m_X: 128
       m_Y: 128
       m_Width: 128
       m_Height: 128
@@ -564,5 +569,21 @@ MonoBehaviour:
     m_AtlasIndex: 0
     m_ClassDefinitionType: 0
     sprite: {fileID: 8006446799771161860, guid: fe51f2fb706fb59499cef0da04ef689b, type: 3}
+  - m_Index: 23
+    m_Metrics:
+      m_Width: 128
+      m_Height: 128
+      m_HorizontalBearingX: -0
+      m_HorizontalBearingY: 102.4
+      m_HorizontalAdvance: 128
+    m_GlyphRect:
+      m_X: 256
+      m_Y: 640
+      m_Width: 128
+      m_Height: 128
+    m_Scale: 1
+    m_AtlasIndex: 0
+    m_ClassDefinitionType: 0
+    sprite: {fileID: -5620002107940604298, guid: fe51f2fb706fb59499cef0da04ef689b, type: 3}
   spriteInfoList: []
   fallbackSpriteAssets: []

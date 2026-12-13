@@ -7,7 +7,6 @@ using UnityEngine;
 using ProjectB.Data;
 using ProjectB.Data.Combat;
 using ProjectB.Data.Enemies;
-using ProjectB.Data.Meta;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 
@@ -112,7 +111,8 @@ namespace ProjectB.EditorScripts
         private const float XP_PICKUP_EFFICIENCY = 0.90f;
         private const float MENU_OVERHEAD_MULTIPLIER = 1.25f;
         private const float SLAYER_ACHIEVEMENT_COINS = 200f;
-        private const float DAILY_BONUS_COINS_PER_HOUR = 300f;
+        /// <summary>Play hours a day the retention estimate assumes (gifts are per day, not per hour).</summary>
+        private const float PLAY_HOURS_PER_DAY = 1.33f;
         private const float BOSS_TARGET_FIGHT_SECONDS = 40f;
         private const float BOSS_WAVE_SECONDS = 25f;
         private const int TARGET_ALIVE_SAMPLES_PER_WAVE = 8;
@@ -394,7 +394,7 @@ namespace ProjectB.EditorScripts
         public static EconomySimulationSummary SimulateEconomy(
             EnemyRulesConfig config,
             TalentNodeData[] talents = null,
-            DailyBonusRewardData dailyBonus = null,
+            RetentionConfig retention = null,
             ComboConfig comboConfig = null)
         {
             if (config == null) config = LoadDefaultEnemyRules();
@@ -403,9 +403,9 @@ namespace ProjectB.EditorScripts
                 var tree = Resources.Load<TalentTreeData>("TalentTree");
                 talents = tree != null && tree.nodes != null ? tree.nodes.ToArray() : Array.Empty<TalentNodeData>();
             }
-            if (dailyBonus == null)
+            if (retention == null)
             {
-                dailyBonus = Resources.Load<DailyBonusRewardData>("DailyBonusRewardData");
+                retention = Resources.Load<RetentionConfig>(RetentionConfig.RESOURCE_PATH);
             }
             if (comboConfig == null)
             {
@@ -483,7 +483,7 @@ namespace ProjectB.EditorScripts
             float cph5 = CoinsPerHour(stage5);
             float sph3 = stage3.TotalMinutes > 0f ? stage3.CumulativeShards / (stage3.TotalMinutes * MENU_OVERHEAD_MULTIPLIER / 60f) : 0f;
 
-            float dailyPerHour = EstimateDailyCoinsPerHour(dailyBonus);
+            float dailyPerHour = EstimateGiftCoinsPerHour(retention);
             int fullCoinTarget = totalMetaCoins + innerCoins;
 
             SimulateCareerHours(halfCost, fullCoinTarget, cph1, cph2, cph3, cph4, cph5, 0f, out float halfNoDaily, out float fullNoDaily);
@@ -702,8 +702,8 @@ namespace ProjectB.EditorScripts
             sb.AppendLine($"  - 15:00 runs (Mid-Late, old W50):  {summary.CoinsPerHourStage15Min,6:F0} coins/hr");
             sb.AppendLine($"  - 26:30 runs (Endgame, old W100):  {summary.CoinsPerHourStage26_5Min,6:F0} coins/hr");
             sb.AppendLine();
-            sb.AppendLine($"Estimated Hours (Pure F2P, 0 daily):     50% = {summary.EstimatedHoursToHalfMeta:F1}h | 100% = {summary.EstimatedHoursToFullMeta:F1}h");
-            sb.AppendLine($"Estimated Hours (F2P + ~300/h daily):    50% = {summary.EstimatedHoursToHalfMetaWithDaily:F1}h | 100% = {summary.EstimatedHoursToFullMetaWithDaily:F1}h");
+            sb.AppendLine($"Estimated Hours (Pure F2P, no gifts):    50% = {summary.EstimatedHoursToHalfMeta:F1}h | 100% = {summary.EstimatedHoursToFullMeta:F1}h");
+            sb.AppendLine($"Estimated Hours (F2P + playtime gifts):  50% = {summary.EstimatedHoursToHalfMetaWithDaily:F1}h | 100% = {summary.EstimatedHoursToFullMetaWithDaily:F1}h");
             return sb.ToString();
         }
 
@@ -816,23 +816,20 @@ namespace ProjectB.EditorScripts
             return realMinutes > 0f ? run.CumulativeCoins / (realMinutes / 60f) : 0f;
         }
 
-        private static float EstimateDailyCoinsPerHour(DailyBonusRewardData daily)
+        /// <summary>
+        /// 22.7b: coins of the playtime gifts per play hour, at their floors (a new player's best run is small); a day of
+        /// play is <see cref="PLAY_HOURS_PER_DAY"/> hours. Offline income, the wheel and quests are not counted.
+        /// </summary>
+        private static float EstimateGiftCoinsPerHour(RetentionConfig retention)
         {
-            if (daily == null || daily.rewards == null || daily.rewards.Length == 0) return DAILY_BONUS_COINS_PER_HOUR;
-            float sum = 0f;
-            int count = 0;
-            for (int i = 0; i < daily.rewards.Length; i++)
+            PlaytimeGiftReward[] gifts = retention != null ? retention.playtimeGifts : RetentionConfig.DefaultPlaytimeGifts();
+            if (gifts == null) return 0f;
+            float perDay = 0f;
+            for (int i = 0; i < gifts.Length; i++)
             {
-                if (daily.rewards[i].coinsAmount > 0)
-                {
-                    sum += daily.rewards[i].coinsAmount;
-                    count++;
-                }
+                if (gifts[i].minutes <= PLAY_HOURS_PER_DAY * 60f) perDay += gifts[i].Coins(0);
             }
-            if (count == 0) return DAILY_BONUS_COINS_PER_HOUR;
-            float avgDay = sum / count;
-            // Assume ~1.33 hours played per day -> ~0.75 daily bonus claims per play-hour
-            return avgDay * 0.75f;
+            return perDay / PLAY_HOURS_PER_DAY;
         }
 
         private static void SimulateCareerHours(

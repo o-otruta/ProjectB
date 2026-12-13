@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using ProjectB.Core;
+using ProjectB.Data;
 using ProjectB.Data.Platform;
 using ProjectB.UI;
 using static ProjectB.EditorScripts.UiKit.UiBuilder;
@@ -13,17 +14,26 @@ namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
     /// Plan 22.7: builds the retention windows of the hub (<c>MainMenu.unity</c>) under <c>SafeAreaRoot</c> — offline
-    /// income now; gifts, wheel and quests next. Only these windows are touched, never the rest of the hub: a window that
-    /// already exists is left as it is, so a second run changes nothing. <c>rebuild</c> replaces them (while their layout
-    /// is being tuned). <see cref="Sprint21MenuHubTool.RebuildScene"/> calls <see cref="EnsureAll"/> too.
+    /// income and playtime gifts now; wheel and quests next. Only these windows are touched, never the rest of the hub: a
+    /// window that already exists is left as it is, so a second run changes nothing. <c>rebuild</c> replaces them (while
+    /// their layout is being tuned). <see cref="Sprint21MenuHubTool.RebuildScene"/> calls <see cref="EnsureAll"/> too.
+    /// 22.7b also retires the daily bonus: its window goes, and its hub icon becomes the gifts icon.
     /// </summary>
     public static class RetentionPopupBuilder
     {
         public const string OFFLINE_INCOME_POPUP = "OfflineIncomePopup";
+        public const string GIFTS_POPUP = "PlaytimeGiftsPopup";
+        private const string LEGACY_DAILY_POPUP = "DailyBonusPopup";
+        private const string LEGACY_DAILY_BUTTON = "HubRoot/IconRow/DailyBonusButton";
 
         /// <summary>Window sizes (portrait, landscape): wide enough for two buttons side by side.</summary>
         private static readonly Vector2 OfflineWindowPortrait = new Vector2(920f, 590f);
         private static readonly Vector2 OfflineWindowLandscape = new Vector2(900f, 600f);
+        private static readonly Vector2 GiftsWindowPortrait = new Vector2(980f, 1320f);
+        private static readonly Vector2 GiftsWindowLandscape = new Vector2(1400f, 900f);
+        /// <summary>Gift tiles: two columns in portrait, four in landscape (eight gifts in both).</summary>
+        private static readonly GridModeSettings GiftGridPortrait = new GridModeSettings { columns = 2, cellSize = new Vector2(420f, 196f), spacing = new Vector2(20f, 20f) };
+        private static readonly GridModeSettings GiftGridLandscape = new GridModeSettings { columns = 4, cellSize = new Vector2(310f, 236f), spacing = new Vector2(20f, 20f) };
 
         [MenuItem("ProjectB/UI/Ensure Retention Windows (22.7)")]
         public static void EnsureInMainMenu() => Run(rebuild: false);
@@ -59,9 +69,40 @@ namespace ProjectB.EditorScripts.UiKit
         public static int EnsureAll(Transform safe, bool rebuild = false)
         {
             int built = 0;
+            if (RetireDailyBonus(safe)) built++;
+            if (EnsureGiftsPopup(safe, rebuild)) built++;
             if (EnsureOfflineIncomePopup(safe, rebuild)) built++;
-            PlaceAfter(safe, "DailyBonusPopup", OFFLINE_INCOME_POPUP);
+            PlaceAfter(safe, "HubRoot", GIFTS_POPUP);
+            PlaceAfter(safe, GIFTS_POPUP, OFFLINE_INCOME_POPUP);
             return built;
+        }
+
+        /// <summary>
+        /// 22.7b: the daily bonus window is removed and its hub icon becomes the gifts icon (same place, same picture;
+        /// <see cref="Sprint21MenuHubTool"/> builds it under the new name). Returns true when something changed.
+        /// </summary>
+        private static bool RetireDailyBonus(Transform safe)
+        {
+            bool changed = false;
+            Transform popup = safe.Find(LEGACY_DAILY_POPUP);
+            if (popup != null)
+            {
+                Object.DestroyImmediate(popup.gameObject);
+                changed = true;
+            }
+            Transform button = safe.Find(LEGACY_DAILY_BUTTON);
+            if (button != null)
+            {
+                button.name = Sprint21MenuHubTool.GIFTS_BUTTON;
+                var tooltip = button.GetComponent<MenuHoverTooltip>();
+                if (tooltip != null)
+                {
+                    tooltip.Configure("ui.menu.gifts", "Playtime Gifts", new Vector2(0f, 14f));
+                    EditorUtility.SetDirty(tooltip);
+                }
+                changed = true;
+            }
+            return changed;
         }
 
         /// <summary>Retention windows sit with the other popups: above the hub, under Settings and the achievement popup.</summary>
@@ -122,6 +163,125 @@ namespace ProjectB.EditorScripts.UiKit
             EditorUtility.SetDirty(ui);
             shell.panel.SetActive(false); // the scene keeps the window closed, like the other hub popups
             return true;
+        }
+
+        // --- Playtime gifts (22.7b) ---
+
+        private static bool EnsureGiftsPopup(Transform safe, bool rebuild)
+        {
+            Transform existing = safe.Find(GIFTS_POPUP);
+            if (existing != null && !rebuild) return false;
+            if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+            Shell shell = BuildShell(safe, GIFTS_POPUP, typeof(PlaytimeGiftsPopupUI),
+                "ui.gifts.title", "PLAYTIME GIFTS", GiftsWindowPortrait, GiftsWindowLandscape);
+            Transform window = shell.window;
+
+            TextMeshProUGUI today = Txt(window, "TodayText", "Today in the game: 12:05 · next gift in 2:55", UiTextStyle.Body,
+                UiColor.TextSecondary);
+            today.enableAutoSizing = true;
+            today.fontSizeMin = Theme.minTextSize;
+            today.fontSizeMax = Theme.GetFontSize(UiTextStyle.Body);
+            LE(today.gameObject, prefH: 96f);
+
+            var grid = Go("Tiles", window);
+            LE(grid, flexH: 1f);
+            var adaptive = GetOrAdd<AdaptiveGridLayout>(grid);
+            adaptive.SetSettings(LayoutMode.Portrait, GiftGridPortrait);
+            adaptive.SetSettings(LayoutMode.Landscape, GiftGridLandscape);
+            adaptive.Grid.childAlignment = TextAnchor.MiddleCenter;
+            adaptive.ApplyLayoutMode(LayoutMode.Portrait);
+            EditorUtility.SetDirty(adaptive);
+
+            var tiles = new Object[RetentionConfig.DefaultPlaytimeGifts().Length];
+            PlaytimeGiftReward[] samples = RetentionConfig.DefaultPlaytimeGifts();
+            for (int i = 0; i < tiles.Length; i++) tiles[i] = BuildGiftTile(grid.transform, i, samples[i]);
+
+            var row = Go("Buttons", window);
+            HL(row, 24f, null, TextAnchor.MiddleCenter, controlW: true, controlH: true, expandW: false, expandH: false);
+            LE(row, prefH: Theme.buttonLarge.height);
+            ThemedButton claim = ActionButton(row.transform, "ClaimButton", "ui.common.claim", "CLAIM", ButtonStyle.Primary, 420f);
+
+            var ui = shell.root.GetComponent<PlaytimeGiftsPopupUI>();
+            WireShell(ui, shell);
+            SetArray(ui, "tiles", tiles);
+            Set(ui, "todayText", today);
+            Set(ui, "claimButton", claim.GetComponent<Button>());
+            EditorUtility.SetDirty(ui);
+            shell.panel.SetActive(false);
+            return true;
+        }
+
+        /// <summary>
+        /// One gift: a card (the button) with the minutes, the reward and a progress bar; a gold frame with "Claim" when
+        /// the gift is open, a check mark when it is claimed.
+        /// </summary>
+        private static PlaytimeGiftTileUI BuildGiftTile(Transform parent, int index, PlaytimeGiftReward sample)
+        {
+            Image card = Img(parent, $"Gift_{index + 1}", UiSprite.Card, UiColor.SurfaceRaised, 1f, raycast: true);
+            var button = card.gameObject.AddComponent<Button>();
+            button.targetGraphic = card;
+            button.transition = Selectable.Transition.ColorTint;
+            button.colors = Theme.GetInteractionColors(button.colors);
+            var tile = card.gameObject.AddComponent<PlaytimeGiftTileUI>();
+
+            var content = Go("Content", card.transform, typeof(CanvasGroup));
+            Stretch(Rt(content));
+            var group = content.GetComponent<CanvasGroup>();
+            group.interactable = false;
+            group.blocksRaycasts = false;
+            VL(content, 4f, Pad(16, 16, 18, 22), TextAnchor.UpperCenter, true, true, true, false);
+
+            TextMeshProUGUI time = Txt(content.transform, "TimeText", $"{sample.minutes:0} min", UiTextStyle.H2, UiColor.TextPrimary);
+            NoWrap(time);
+            LE(time.gameObject, prefH: 56f);
+
+            TextMeshProUGUI reward = Txt(content.transform, "RewardText", "<sprite name=\"coin\"> 60", UiTextStyle.Body, UiColor.Gold);
+            reward.enableAutoSizing = true;
+            reward.fontSizeMin = Theme.minTextSize;
+            reward.fontSizeMax = Theme.GetFontSize(UiTextStyle.Body);
+            LE(reward.gameObject, prefH: 84f, flexH: 1f);
+
+            var footer = Go("Footer", content.transform);
+            LE(footer, prefH: 40f);
+
+            // Progress toward the gift: a bar frame with a fill whose right anchor is the progress.
+            Image bar = Img(footer.transform, "Progress", UiSprite.BarFrame, UiColor.SurfaceSunken);
+            Place(Rt(bar), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(220f, 24f));
+            Image fill = Img(bar.transform, "Fill", UiSprite.BarFill, UiColor.Gold);
+            RectTransform fillRt = Rt(fill);
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = new Vector2(0.4f, 1f);
+            fillRt.offsetMin = new Vector2(4f, 4f);
+            fillRt.offsetMax = new Vector2(-4f, -4f);
+
+            // Claimed: a check mark in place of the bar.
+            Image check = Icon(footer.transform, "Claimed", Theme.iconCheck, 44f);
+            check.gameObject.AddComponent<ThemedGraphic>().Configure(UiColor.Success);
+            Place(Rt(check), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(44f, 44f));
+            check.gameObject.SetActive(false);
+
+            // Open: a gold frame around the card and "Claim" in place of the bar.
+            var ready = Go("Ready", card.transform);
+            Stretch(Rt(ready));
+            Image frame = Img(ready.transform, "Frame", UiSprite.Outline, UiColor.Gold);
+            Stretch(Rt(frame));
+            TextMeshProUGUI readyLabel = Txt(ready.transform, "Label", "CLAIM", UiTextStyle.Button, UiColor.Gold);
+            NoWrap(readyLabel);
+            Place(Rt(readyLabel), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 20f), new Vector2(260f, 44f));
+            readyLabel.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.common.claim");
+            ready.SetActive(false);
+
+            Set(tile, "button", button);
+            Set(tile, "timeText", time);
+            Set(tile, "rewardText", reward);
+            Set(tile, "progressRoot", bar.gameObject);
+            Set(tile, "progressFill", fillRt);
+            Set(tile, "readyMark", ready);
+            Set(tile, "claimedMark", check.gameObject);
+            Set(tile, "contentGroup", group);
+            EditorUtility.SetDirty(tile);
+            return tile;
         }
 
         // --- Shared window shell ---

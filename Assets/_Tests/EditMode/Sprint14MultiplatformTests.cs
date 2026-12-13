@@ -20,7 +20,6 @@ using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
-using ProjectB.Data.Meta;
 using ProjectB.Data.Platform;
 using ProjectB.EditorScripts;
 using ProjectB.Enemies;
@@ -979,7 +978,7 @@ namespace ProjectB.Tests.EditMode
             try
             {
                 using var save = new SaveManager();
-                var bonus = new DailyBonusManager(save);
+                using var gifts = new PlaytimeGiftService(save, null, null);
 
                 var menuGo = Track(new GameObject("MainMenu", typeof(RectTransform), typeof(MainMenuUI)));
                 var playPanel = new GameObject("PlayPanel", typeof(RectTransform));
@@ -992,29 +991,31 @@ namespace ProjectB.Tests.EditMode
                 var settings = settingsGo.GetComponent<SettingsPopupUI>();
                 typeof(SettingsPopupUI).GetField("popupPanel", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(settings, settingsPanel);
 
-                var dailyGo = Track(new GameObject("DailyBonus", typeof(RectTransform), typeof(DailyBonusScreenUI)));
-                var dailyPanel = new GameObject("PopupPanel", typeof(RectTransform));
-                dailyPanel.transform.SetParent(dailyGo.transform, false);
-                dailyPanel.SetActive(false);
-                var daily = dailyGo.GetComponent<DailyBonusScreenUI>();
-                typeof(DailyBonusScreenUI).GetField("popupPanel", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(daily, dailyPanel);
+                // 22.7: hub windows are found under the menu canvas, so the gifts window is its child.
+                var giftsGo = new GameObject("PlaytimeGiftsPopup", typeof(RectTransform), typeof(PlaytimeGiftsPopupUI));
+                giftsGo.transform.SetParent(menuGo.transform, false);
+                var giftsPanel = new GameObject("PopupPanel", typeof(RectTransform));
+                giftsPanel.transform.SetParent(giftsGo.transform, false);
+                giftsPanel.SetActive(false);
+                var giftsPopup = giftsGo.GetComponent<PlaytimeGiftsPopupUI>();
+                typeof(MenuPopupUI).GetField("popupPanel", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(giftsPopup, giftsPanel);
+                giftsPopup.Construct(gifts);
 
                 var menu = menuGo.GetComponent<MainMenuUI>();
                 typeof(MainMenuUI).GetField("playScreenPanel", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(menu, playPanel);
                 typeof(MainMenuUI).GetField("settingsPopupUI", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(menu, settings);
-                typeof(MainMenuUI).GetField("dailyBonusScreenUI", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(menu, daily);
-                menu.Construct(save, bonus);
+                menu.Construct(save, gifts);
 
                 // Switch to Abilities tab
                 menu.OnAbilitiesClicked();
                 Assert.AreEqual(MainMenuUI.TAB_ABILITIES, menu.SelectedTab);
 
-                // Open Daily Bonus modal -> Cancel closes Daily Bonus without leaving Abilities tab
-                menu.OnBonusClicked();
-                Assert.IsTrue(daily.IsOpen);
+                // Open the gifts window -> Cancel closes it without leaving Abilities tab
+                menu.OnGiftsClicked();
+                Assert.IsTrue(giftsPopup.IsOpen);
                 Assert.AreEqual(MainMenuUI.TAB_ABILITIES, menu.SelectedTab);
                 menu.HandleCancelInput();
-                Assert.IsFalse(daily.IsOpen);
+                Assert.IsFalse(giftsPopup.IsOpen);
                 Assert.AreEqual(MainMenuUI.TAB_ABILITIES, menu.SelectedTab);
 
                 // Open settings -> Cancel closes settings first
@@ -1485,13 +1486,13 @@ namespace ProjectB.Tests.EditMode
                     Assert.AreEqual(3, adaptiveGrid.UltraWideColumns);
                 }
 
-                Transform daysContainer = safe.Find("DailyBonusPopup/PopupPanel/Window/DaysContainer");
-                Assert.IsNotNull(daysContainer);
-                var daysAdaptive = daysContainer.GetComponent<AdaptiveLayoutGroup>();
-                Assert.IsNotNull(daysAdaptive);
-                Assert.AreEqual(LayoutAxis.Vertical, daysAdaptive.GetSettings(LayoutMode.Portrait).axis);
-                Assert.AreEqual(LayoutAxis.Horizontal, daysAdaptive.GetSettings(LayoutMode.Landscape).axis, "Daily 7 days sit in one row in Landscape");
-                Assert.IsTrue(safe.Find("DailyBonusPopup/PopupPanel/Window").GetComponent<ResponsiveRect>().HasPreset(LayoutMode.Landscape));
+                Transform giftGrid = safe.Find("PlaytimeGiftsPopup/PopupPanel/Window/Tiles");
+                Assert.IsNotNull(giftGrid, "Playtime gifts grid");
+                var giftAdaptive = giftGrid.GetComponent<AdaptiveGridLayout>();
+                Assert.IsNotNull(giftAdaptive);
+                Assert.AreEqual(2, giftAdaptive.GetSettings(LayoutMode.Portrait).columns);
+                Assert.AreEqual(4, giftAdaptive.GetSettings(LayoutMode.Landscape).columns, "The eight gifts sit in two rows of four in Landscape");
+                Assert.IsTrue(safe.Find("PlaytimeGiftsPopup/PopupPanel/Window").GetComponent<ResponsiveRect>().HasPreset(LayoutMode.Landscape));
 
                 Transform detailSheet = safe.Find("ConstellationScreen/ConstellationPanel/DetailSheet");
                 Assert.IsNotNull(detailSheet);
@@ -1784,20 +1785,20 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsFalse(reviveBtn.gameObject.activeSelf, "Revive ad button must be hidden when no ad SDK");
                 Assert.IsFalse(doubleBtn.gameObject.activeSelf, "Double coins ad button must be hidden when no ad SDK");
 
-                // 3. DailyBonusScreenUI: Claim stays visible, ClaimDouble hidden
-                var bonusManager = new DailyBonusManager(save);
-                var dailyGo = Track(new GameObject("Daily", typeof(RectTransform), typeof(DailyBonusScreenUI)));
+                // 3. Offline income window (22.7a): Claim stays visible, Claim x2 hidden
+                var income = new OfflineIncomeService(save, null, null);
+                var offlineGo = Track(new GameObject("Offline", typeof(RectTransform), typeof(OfflineIncomePopupUI)));
                 var claimBtn = new GameObject("ClaimBtn", typeof(RectTransform), typeof(Button)).GetComponent<Button>();
                 var claimDoubleBtn = new GameObject("ClaimDoubleBtn", typeof(RectTransform), typeof(Button)).GetComponent<Button>();
-                claimBtn.transform.SetParent(dailyGo.transform, false);
-                claimDoubleBtn.transform.SetParent(dailyGo.transform, false);
-                var dailyUi = dailyGo.GetComponent<DailyBonusScreenUI>();
-                SetField(dailyUi, "claimButton", claimBtn);
-                SetField(dailyUi, "claimDoubleButton", claimDoubleBtn);
-                dailyUi.Construct(bonusManager, adManager);
-                typeof(DailyBonusScreenUI).GetMethod("RefreshUI", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(dailyUi, null);
+                claimBtn.transform.SetParent(offlineGo.transform, false);
+                claimDoubleBtn.transform.SetParent(offlineGo.transform, false);
+                var offlineUi = offlineGo.GetComponent<OfflineIncomePopupUI>();
+                SetField(offlineUi, "claimButton", claimBtn);
+                SetField(offlineUi, "claimDoubleButton", claimDoubleBtn);
+                offlineUi.Construct(income, save, adManager: adManager);
+                offlineUi.Show();
                 Assert.IsTrue(claimBtn.gameObject.activeSelf);
-                Assert.IsFalse(claimDoubleBtn.gameObject.activeSelf, "Daily double ad button must be hidden when no ad SDK");
+                Assert.IsFalse(claimDoubleBtn.gameObject.activeSelf, "Offline income x2 ad button must be hidden when no ad SDK");
             }
             finally
             {

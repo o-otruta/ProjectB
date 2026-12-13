@@ -65,7 +65,8 @@ namespace ProjectB.Data
         TalentsUnlocked = 27,
         KeyNodesUnlocked = 28,
         MetaUpgradeLevels = 29,
-        DailyBonusClaims = 30,
+        /// <summary>Days in which at least one playtime gift was opened (22.7b; was daily bonus claims).</summary>
+        GiftDays = 30,
         AbilitiesUnlocked = 31
     }
 }

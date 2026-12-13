@@ -56,10 +56,19 @@ namespace ProjectB.Meta
         // Away time behind the pending income, for the window
         public long offlinePendingSeconds;
 
-        // --- Ежедневный бонус ---
-        public int dailyBonusDay = 1;      // текущий день цикла (1-7)
-        public int dailyBonusCycle;        // номер цикла (для увеличения наград)
-        public string lastDailyClaimDate;  // ISO 8601, "2026-08-15"
+        // --- Playtime gifts (22.7b) ---
+        // Local date the gifts belong to, "yyyy-MM-dd"; a later date resets them
+        public string giftDay;
+        // Seconds in the game that day (tab visible and focused)
+        public float giftSecondsToday;
+        // Bit i = gift i of the day claimed
+        public int giftsClaimedMask;
+        // Days in which at least one gift was opened (achievement "Regular")
+        public int giftDays;
+
+        // --- Lucky wheel (22.7) ---
+        // Tickets for the wheel; no cap
+        public int wheelTickets;
 
         // --- Настройки ---
         public const float DEFAULT_MUSIC_VOLUME = 0.85f;

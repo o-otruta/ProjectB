@@ -282,6 +282,7 @@ namespace ProjectB.UI
         [Header("Icons")]
         public Sprite iconCoin;
         public Sprite iconShard;
+        public Sprite iconTicket;
         public Sprite iconAd;
         public Sprite iconGear;
         public Sprite iconPause;

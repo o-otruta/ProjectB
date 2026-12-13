@@ -154,12 +154,12 @@ namespace ProjectB.UI
             long minutes = System.Math.Max(0L, seconds) / 60;
             long hours = minutes / 60;
             minutes %= 60;
-            if (hours > 0 && minutes > 0) return Loc.Format("ui.offline.hours_minutes", hours, minutes);
-            if (hours > 0) return Loc.Format("ui.offline.hours", hours);
-            return Loc.Format("ui.offline.minutes", minutes);
+            if (hours > 0 && minutes > 0) return Loc.Format("ui.time.hours_minutes", hours, minutes);
+            if (hours > 0) return Loc.Format("ui.time.hours", hours);
+            return Loc.Format("ui.time.minutes", minutes);
         }
 
-        private static string FormatHours(float hours) => Loc.Format("ui.offline.hours", FormatNumber(hours));
+        private static string FormatHours(float hours) => Loc.Format("ui.time.hours", FormatNumber(hours));
 
         private static string FormatNumber(float value) => ConstellationTreeUI.FormatNumber(value);
     }

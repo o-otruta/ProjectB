@@ -17,7 +17,6 @@ namespace ProjectB.Core
             builder.RegisterComponentInHierarchy<AbilitiesScreenUI>();
             builder.RegisterComponentInHierarchy<AchievementScreenUI>();
             builder.RegisterComponentInHierarchy<AchievementPopupUI>();
-            builder.RegisterComponentInHierarchy<DailyBonusScreenUI>();
             builder.RegisterComponentInHierarchy<SettingsPopupUI>();
             builder.RegisterComponentInHierarchy<ConstellationTreeUI>();
             builder.RegisterComponentInHierarchy<MenuAttractHost>();

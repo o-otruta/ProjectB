@@ -3,6 +3,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Serialization;
 using UnityEngine.UI;
 using TMPro;
 using VContainer;
@@ -37,7 +38,8 @@ namespace ProjectB.UI
         [SerializeField] private Button constellationButton;
         [SerializeField] private Button abilitiesButton;
         [SerializeField] private Button achievementsButton;
-        [SerializeField] private Button dailyBonusButton;
+        [FormerlySerializedAs("dailyBonusButton")]
+        [SerializeField] private Button giftsButton;
         [SerializeField] private Button settingsButton;
 
         [Header("Currency & Badges")]
@@ -47,14 +49,13 @@ namespace ProjectB.UI
         [SerializeField] private BadgeUI constellationShardBadge;
         [SerializeField] private BadgeUI achievementsDotBadge;
         [SerializeField] private GameObject achievementsBadge;
-        [SerializeField] private BadgeUI dailyBonusBadge;
-        [SerializeField] private GameObject bonusBadge;
+        [FormerlySerializedAs("dailyBonusBadge")]
+        [SerializeField] private BadgeUI giftsBadge;
 
         [Header("Overlay Screens & Popups")]
         [SerializeField] private ConstellationTreeUI constellationTreeUI;
         [SerializeField] private AbilitiesScreenUI abilitiesScreenUI;
         [SerializeField] private AchievementScreenUI achievementScreenUI;
-        [SerializeField] private DailyBonusScreenUI dailyBonusScreenUI;
         [SerializeField] private SettingsPopupUI settingsPopupUI;
 
         [Header("Overlay Back Buttons")]
@@ -67,7 +68,7 @@ namespace ProjectB.UI
         [SerializeField] private RectTransform ftueHost;
 
         private SaveManager saveManager;
-        private DailyBonusManager bonusManager;
+        private PlaytimeGiftService gifts;
         private AchievementManager achievementManager;
         private AudioManager audioManager;
         private LocalizationService localization;
@@ -86,7 +87,8 @@ namespace ProjectB.UI
         private MenuFtueStep ftueStep;
         private readonly Button[] tabOrderBuffer = new Button[10];
         // 22.7: hub windows built on MenuPopupUI (offline income, gifts, wheel, quests) — found under the canvas.
-        private MenuPopupUI[] menuPopups = Array.Empty<MenuPopupUI>();
+        private MenuPopupUI[] menuPopups;
+        private MenuPopupUI[] MenuPopups => menuPopups ??= GetComponentsInChildren<MenuPopupUI>(true);
 
         public int SelectedTab => selectedTab;
         public MenuFtueStep FtueStep => ftueStep;
@@ -95,7 +97,7 @@ namespace ProjectB.UI
         public Button ConstellationButton => constellationButton;
         public Button AbilitiesButton => abilitiesButton;
         public Button AchievementsButton => achievementsButton;
-        public Button DailyBonusButton => dailyBonusButton;
+        public Button GiftsButton => giftsButton;
         public Button SettingsButton => settingsButton;
         public bool IsHubVisible => hubRoot == null ? selectedTab == TAB_PLAY : hubRoot.activeSelf;
         /// <summary>A modal window (settings, a retention window, an achievement reward) covers the hub.</summary>
@@ -104,7 +106,7 @@ namespace ProjectB.UI
         [Inject]
         public void Construct(
             SaveManager saveManager,
-            DailyBonusManager bonusManager,
+            PlaytimeGiftService gifts,
             AchievementManager achievementManager = null,
             AudioManager audioManager = null,
             LocalizationService localization = null,
@@ -120,7 +122,8 @@ namespace ProjectB.UI
             }
 
             this.saveManager = saveManager;
-            this.bonusManager = bonusManager;
+            if (this.gifts != null) this.gifts.Changed -= UpdateBadges;
+            this.gifts = gifts;
             this.achievementManager = achievementManager;
             this.audioManager = audioManager;
             this.localization = localization;
@@ -140,10 +143,10 @@ namespace ProjectB.UI
                 UpdateCoinsDisplay();
             }
 
-            if (this.bonusManager != null)
+            if (this.gifts != null)
             {
-                this.bonusManager.OnBonusStateChanged -= UpdateBadges;
-                this.bonusManager.OnBonusStateChanged += UpdateBadges;
+                this.gifts.Changed -= UpdateBadges;
+                this.gifts.Changed += UpdateBadges;
             }
 
             if (this.achievementManager != null)
@@ -177,7 +180,6 @@ namespace ProjectB.UI
 
             cachedSettingsClosedHandler ??= HandlePopupClosed;
             if (settingsPopupUI != null) settingsPopupUI.OnClosed += cachedSettingsClosedHandler;
-            if (dailyBonusScreenUI != null) dailyBonusScreenUI.OnClosed += cachedSettingsClosedHandler;
             menuPopups = GetComponentsInChildren<MenuPopupUI>(true);
             for (int i = 0; i < menuPopups.Length; i++) menuPopups[i].OnClosed += cachedSettingsClosedHandler;
         }
@@ -228,8 +230,7 @@ namespace ProjectB.UI
             UnsubscribeInputMode();
 
             if (settingsPopupUI != null && cachedSettingsClosedHandler != null) settingsPopupUI.OnClosed -= cachedSettingsClosedHandler;
-            if (dailyBonusScreenUI != null && cachedSettingsClosedHandler != null) dailyBonusScreenUI.OnClosed -= cachedSettingsClosedHandler;
-            for (int i = 0; i < menuPopups.Length; i++)
+            for (int i = 0; menuPopups != null && i < menuPopups.Length; i++)
             {
                 if (menuPopups[i] != null && cachedSettingsClosedHandler != null) menuPopups[i].OnClosed -= cachedSettingsClosedHandler;
             }
@@ -237,7 +238,7 @@ namespace ProjectB.UI
             if (saveManager != null) saveManager.OnDataChanged -= RefreshPlayAvailability;
             if (mapSelection != null) mapSelection.SelectionChanged -= HandleMapChanged;
             if (heroSelectionUI != null) heroSelectionUI.AvailabilityChanged -= RefreshPlayAvailability;
-            if (bonusManager != null) bonusManager.OnBonusStateChanged -= UpdateBadges;
+            if (gifts != null) gifts.Changed -= UpdateBadges;
             if (achievementManager != null) achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
             if (talentTreeManager != null) talentTreeManager.OnTreeChanged -= UpdateBadges;
             if (localization != null) localization.LanguageChanged -= RefreshFtueGuide;
@@ -249,7 +250,7 @@ namespace ProjectB.UI
             if (constellationButton != null) constellationButton.onClick.AddListener(OnConstellationClicked);
             if (abilitiesButton != null) abilitiesButton.onClick.AddListener(OnAbilitiesClicked);
             if (achievementsButton != null) achievementsButton.onClick.AddListener(OnAchievementsClicked);
-            if (dailyBonusButton != null) dailyBonusButton.onClick.AddListener(OnBonusClicked);
+            if (giftsButton != null) giftsButton.onClick.AddListener(OnGiftsClicked);
             if (settingsButton != null) settingsButton.onClick.AddListener(OnSettingsClicked);
             if (constellationBackButton != null) constellationBackButton.onClick.AddListener(OnPlayClicked);
             if (abilitiesBackButton != null) abilitiesBackButton.onClick.AddListener(OnPlayClicked);
@@ -262,7 +263,7 @@ namespace ProjectB.UI
             if (constellationButton != null) constellationButton.onClick.RemoveListener(OnConstellationClicked);
             if (abilitiesButton != null) abilitiesButton.onClick.RemoveListener(OnAbilitiesClicked);
             if (achievementsButton != null) achievementsButton.onClick.RemoveListener(OnAchievementsClicked);
-            if (dailyBonusButton != null) dailyBonusButton.onClick.RemoveListener(OnBonusClicked);
+            if (giftsButton != null) giftsButton.onClick.RemoveListener(OnGiftsClicked);
             if (settingsButton != null) settingsButton.onClick.RemoveListener(OnSettingsClicked);
             if (constellationBackButton != null) constellationBackButton.onClick.RemoveListener(OnPlayClicked);
             if (abilitiesBackButton != null) abilitiesBackButton.onClick.RemoveListener(OnPlayClicked);
@@ -271,16 +272,15 @@ namespace ProjectB.UI
 
         private bool IsPopupOpen()
         {
-            return (settingsPopupUI != null && settingsPopupUI.IsOpen) ||
-                   (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen) ||
-                   OpenMenuPopup() != null;
+            return (settingsPopupUI != null && settingsPopupUI.IsOpen) || OpenMenuPopup() != null;
         }
 
         private MenuPopupUI OpenMenuPopup()
         {
-            for (int i = 0; i < menuPopups.Length; i++)
+            MenuPopupUI[] popups = MenuPopups;
+            for (int i = 0; i < popups.Length; i++)
             {
-                if (menuPopups[i] != null && menuPopups[i].IsOpen) return menuPopups[i];
+                if (popups[i] != null && popups[i].IsOpen) return popups[i];
             }
             return null;
         }
@@ -346,7 +346,7 @@ namespace ProjectB.UI
             Add(constellationButton);
             Add(abilitiesButton);
             Add(achievementsButton);
-            Add(dailyBonusButton);
+            Add(giftsButton);
             Add(settingsButton);
             if (mapSelectionUI != null)
             {
@@ -403,12 +403,6 @@ namespace ProjectB.UI
                 return;
             }
 
-            if (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen)
-            {
-                dailyBonusScreenUI.Hide();
-                return;
-            }
-
             MenuPopupUI openPopup = OpenMenuPopup();
             if (openPopup != null)
             {
@@ -455,15 +449,14 @@ namespace ProjectB.UI
         {
             int newAchievements = achievementManager != null ? achievementManager.unlockedThisRun.Count : 0;
             int affordableStars = talentTreeManager != null ? talentTreeManager.GetAffordableCount() : 0;
-            bool bonusAvailable = bonusManager != null && bonusManager.IsRewardAvailable();
+            bool giftReady = gifts != null && gifts.ReadyCount > 0;
 
             RefreshFtueGuide();
 
             if (constellationShardBadge != null) constellationShardBadge.SetCount(affordableStars);
             if (achievementsDotBadge != null) achievementsDotBadge.SetDot(newAchievements > 0);
             if (achievementsBadge != null) achievementsBadge.SetActive(newAchievements > 0);
-            if (dailyBonusBadge != null) dailyBonusBadge.SetDot(bonusAvailable);
-            if (dailyBonusBadge == null && bonusBadge != null) bonusBadge.SetActive(bonusAvailable);
+            if (giftsBadge != null) giftsBadge.SetDot(giftReady);
         }
 
         /// <summary>Re-evaluates onboarding step and moves highlight + bubble onto a visible target.</summary>
@@ -556,7 +549,11 @@ namespace ProjectB.UI
         {
             if (achievementScreenUI != null) achievementScreenUI.Hide();
             if (abilitiesScreenUI != null) abilitiesScreenUI.Hide();
-            if (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen) dailyBonusScreenUI.Hide();
+            MenuPopupUI[] popups = MenuPopups;
+            for (int i = 0; i < popups.Length; i++)
+            {
+                if (popups[i] != null && popups[i].IsOpen) popups[i].Hide();
+            }
             if (settingsPopupUI != null && settingsPopupUI.IsOpen) settingsPopupUI.Hide();
             if (constellationTreeUI != null) constellationTreeUI.Hide();
             if (playScreenPanel != null) playScreenPanel.SetActive(!showOverlayBackdrop);
@@ -646,12 +643,24 @@ namespace ProjectB.UI
             }
         }
 
-        public void OnBonusClicked()
+        public void OnGiftsClicked()
         {
             audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
-            if (dailyBonusScreenUI != null) dailyBonusScreenUI.Show();
-            else Debug.LogWarning("[MainMenuUI] DailyBonusScreenUI reference is missing!");
+            MenuPopupUI giftsPopup = FindMenuPopup<PlaytimeGiftsPopupUI>();
+            if (giftsPopup != null) giftsPopup.Show();
+            else Debug.LogWarning("[MainMenuUI] PlaytimeGiftsPopupUI is missing under the menu canvas!");
             RefreshFtueGuide();
+        }
+
+        /// <summary>The hub window of type <typeparamref name="T"/> (22.7: gifts, wheel, quests), or null.</summary>
+        public T FindMenuPopup<T>() where T : MenuPopupUI
+        {
+            MenuPopupUI[] popups = MenuPopups;
+            for (int i = 0; i < popups.Length; i++)
+            {
+                if (popups[i] is T popup) return popup;
+            }
+            return null;
         }
 
         public void OnSettingsClicked()

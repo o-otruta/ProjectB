@@ -15,7 +15,6 @@ using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Data.Combat;
 using ProjectB.Data.Enemies;
-using ProjectB.Data.Meta;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
@@ -355,14 +354,6 @@ namespace ProjectB.Tests.EditMode
             {
                 var star = AssetDatabase.LoadAssetAtPath<TalentNodeData>(AssetDatabase.GUIDToAssetPath(guid));
                 Assert.IsNotNull(star.icon, $"Constellation star missing icon: {star.name}");
-            }
-
-            var daily = AssetDatabase.LoadAssetAtPath<DailyBonusRewardData>("Assets/Resources/DailyBonusRewardData.asset");
-            Assert.IsNotNull(daily);
-            Assert.AreEqual(7, daily.rewards.Length);
-            for (int i = 0; i < daily.rewards.Length; i++)
-            {
-                Assert.IsNotNull(daily.rewards[i].icon, $"DailyBonus day {i + 1} missing icon");
             }
         }
 

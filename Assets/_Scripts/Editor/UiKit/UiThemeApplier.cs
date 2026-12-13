@@ -110,6 +110,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             theme.iconCoin = UiKitGenerator.LoadIcon("coin");
             theme.iconShard = UiKitGenerator.LoadIcon("shard");
+            theme.iconTicket = UiKitGenerator.LoadIcon("ticket");
             theme.iconAd = UiKitGenerator.LoadIcon("ad");
             theme.iconGear = UiKitGenerator.LoadIcon("gear");
             theme.iconPause = UiKitGenerator.LoadIcon("pause");

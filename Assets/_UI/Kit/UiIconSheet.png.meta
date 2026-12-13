@@ -29,6 +29,9 @@ TextureImporter:
   - first:
       213: -8155756981757231701
     second: el_surface
+  - first:
+      213: -5620002107940604298
+    second: ticket
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -207,10 +210,32 @@ TextureImporter:
       edges: []
       weights: []
     - serializedVersion: 2
-      name: ad
+      name: ticket
       rect:
         serializedVersion: 2
         x: 256
+        y: 640
+        width: 128
+        height: 128
+      alignment: 9
+      pivot: {x: 0, y: 0.2}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 676f04fdbddb102b0800000000000000
+      internalID: -5620002107940604298
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: ad
+      rect:
+        serializedVersion: 2
+        x: 384
         y: 640
         width: 128
         height: 128
@@ -232,8 +257,8 @@ TextureImporter:
       name: heart
       rect:
         serializedVersion: 2
-        x: 384
-        y: 640
+        x: 0
+        y: 512
         width: 128
         height: 128
       alignment: 9
@@ -254,7 +279,7 @@ TextureImporter:
       name: speed
       rect:
         serializedVersion: 2
-        x: 0
+        x: 128
         y: 512
         width: 128
         height: 128
@@ -276,7 +301,7 @@ TextureImporter:
       name: sword
       rect:
         serializedVersion: 2
-        x: 128
+        x: 256
         y: 512
         width: 128
         height: 128
@@ -298,7 +323,7 @@ TextureImporter:
       name: clock
       rect:
         serializedVersion: 2
-        x: 256
+        x: 384
         y: 512
         width: 128
         height: 128
@@ -320,8 +345,8 @@ TextureImporter:
       name: skull
       rect:
         serializedVersion: 2
-        x: 384
-        y: 512
+        x: 0
+        y: 384
         width: 128
         height: 128
       alignment: 9
@@ -342,7 +367,7 @@ TextureImporter:
       name: star
       rect:
         serializedVersion: 2
-        x: 0
+        x: 128
         y: 384
         width: 128
         height: 128
@@ -364,7 +389,7 @@ TextureImporter:
       name: flame
       rect:
         serializedVersion: 2
-        x: 128
+        x: 256
         y: 384
         width: 128
         height: 128
@@ -386,7 +411,7 @@ TextureImporter:
       name: lock
       rect:
         serializedVersion: 2
-        x: 256
+        x: 384
         y: 384
         width: 128
         height: 128
@@ -408,8 +433,8 @@ TextureImporter:
       name: check
       rect:
         serializedVersion: 2
-        x: 384
-        y: 384
+        x: 0
+        y: 256
         width: 128
         height: 128
       alignment: 9
@@ -430,7 +455,7 @@ TextureImporter:
       name: play
       rect:
         serializedVersion: 2
-        x: 0
+        x: 128
         y: 256
         width: 128
         height: 128
@@ -452,7 +477,7 @@ TextureImporter:
       name: reroll
       rect:
         serializedVersion: 2
-        x: 128
+        x: 256
         y: 256
         width: 128
         height: 128
@@ -474,7 +499,7 @@ TextureImporter:
       name: el_physical
       rect:
         serializedVersion: 2
-        x: 256
+        x: 384
         y: 256
         width: 128
         height: 128
@@ -496,8 +521,8 @@ TextureImporter:
       name: el_fire
       rect:
         serializedVersion: 2
-        x: 384
-        y: 256
+        x: 0
+        y: 128
         width: 128
         height: 128
       alignment: 9
@@ -518,7 +543,7 @@ TextureImporter:
       name: el_water
       rect:
         serializedVersion: 2
-        x: 0
+        x: 128
         y: 128
         width: 128
         height: 128
@@ -540,7 +565,7 @@ TextureImporter:
       name: el_frost
       rect:
         serializedVersion: 2
-        x: 128
+        x: 256
         y: 128
         width: 128
         height: 128
@@ -562,7 +587,7 @@ TextureImporter:
       name: el_lightning
       rect:
         serializedVersion: 2
-        x: 256
+        x: 384
         y: 128
         width: 128
         height: 128
@@ -584,8 +609,8 @@ TextureImporter:
       name: el_poison
       rect:
         serializedVersion: 2
-        x: 384
-        y: 128
+        x: 0
+        y: 0
         width: 128
         height: 128
       alignment: 9
@@ -606,7 +631,7 @@ TextureImporter:
       name: el_tar
       rect:
         serializedVersion: 2
-        x: 0
+        x: 128
         y: 0
         width: 128
         height: 128
@@ -628,7 +653,7 @@ TextureImporter:
       name: el_air
       rect:
         serializedVersion: 2
-        x: 128
+        x: 256
         y: 0
         width: 128
         height: 128
@@ -650,7 +675,7 @@ TextureImporter:
       name: el_surface
       rect:
         serializedVersion: 2
-        x: 256
+        x: 384
         y: 0
         width: 128
         height: 128
@@ -705,6 +730,7 @@ TextureImporter:
       speed: -2108063346615870399
       star: 3802091392676919337
       sword: 2330866738244189442
+      ticket: -5620002107940604298
   mipmapLimitGroupName: 
   pSDRemoveMatte: 0
   userData: 

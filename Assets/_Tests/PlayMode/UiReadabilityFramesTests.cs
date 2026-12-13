@@ -235,7 +235,7 @@ namespace ProjectB.Tests.PlayMode
             MainMenuUI menu = null;
             yield return LoadMenu(m => menu = m);
             yield return Capture($"menu_hub_{suffix}.png");
-            yield return CaptureRetentionWindows(suffix);
+            yield return CaptureRetentionWindows(menu, suffix);
 
             var tree = Object.FindAnyObjectByType<ConstellationTreeUI>(FindObjectsInactive.Include);
             save.SetTalentLevel("loot_coins", Mathf.Max(1, save.GetTalentLevel("loot_coins")), saveImmediately: false);
@@ -250,7 +250,7 @@ namespace ProjectB.Tests.PlayMode
             yield return WaitRealtime(0.6f);
         }
 
-        private static IEnumerator CaptureRetentionWindows(string suffix)
+        private static IEnumerator CaptureRetentionWindows(MainMenuUI menu, string suffix)
         {
             // Offline income: an absence of 1 h 25 min opens the window on the hub by itself.
             Assert.That(RootServices.TryResolve<OfflineIncomeService>(out var income), Is.True, "OfflineIncomeService");
@@ -260,6 +260,19 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(offline.IsOpen, Is.True, "Offline income window");
             yield return Capture($"menu_offline_{suffix}.png");
             offline.Hide();
+            yield return null;
+
+            // Playtime gifts (22.7b): 12 minutes today, the first gift claimed, two open, the rest ahead.
+            Assert.That(RootServices.TryResolve<PlaytimeGiftService>(out var gifts), Is.True, "PlaytimeGiftService");
+            gifts.DevStartNextDay();
+            gifts.DevAddMinutes(12f);
+            gifts.Claim(0);
+            menu.OnGiftsClicked();
+            yield return WaitRealtime(0.6f);
+            var giftsPopup = menu.FindMenuPopup<PlaytimeGiftsPopupUI>();
+            Assert.That(giftsPopup != null && giftsPopup.IsOpen, Is.True, "Playtime gifts window");
+            yield return Capture($"menu_gifts_{suffix}.png");
+            giftsPopup.Hide();
             yield return null;
         }
 
@@ -295,14 +308,7 @@ namespace ProjectB.Tests.PlayMode
             settings.Hide();
             yield return null;
 
-            var daily = Object.FindAnyObjectByType<DailyBonusScreenUI>(FindObjectsInactive.Include);
-            menu.OnBonusClicked();
-            yield return WaitRealtime(0.6f);
-            yield return Capture($"menu_daily_{suffix}.png");
-            daily.Hide();
-            yield return null;
-
-            yield return CaptureRetentionWindows(suffix);
+            yield return CaptureRetentionWindows(menu, suffix);
 
             var tree = Object.FindAnyObjectByType<ConstellationTreeUI>(FindObjectsInactive.Include);
             menu.OnConstellationClicked();

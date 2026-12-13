@@ -68,6 +68,17 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Poly(CL, V2(8, 1.2f), V2(8, 7), V2(2.4f, 7));
                 p.Poly(CD, V2(8, 7), V2(13.6f, 7), V2(8, 14.8f));
             });
+            // Lucky wheel ticket (22.7b): violet stub with side notches, perforation and a gold star.
+            yield return Def("ticket", false, p =>
+            {
+                p.Rect(1, 3, 14, 12, V);
+                p.Rect(2, 4, 4, 11, VL);
+                p.Circle(1.5f, 8, 2.2f, X);
+                p.Circle(14.5f, 8, 2.2f, X);
+                p.Set(5, 4, VD); p.Set(5, 6, VD); p.Set(5, 9, VD); p.Set(5, 11, VD);
+                p.Star(10, 8.2f, 3.6f, 1.6f, Y);
+                p.Set(10, 6, YL); p.Set(9, 7, YL);
+            });
             yield return Def("heart", false, p =>
             {
                 p.Circle(5.4f, 6, 3.3f, R);

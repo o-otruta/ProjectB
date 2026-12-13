@@ -263,6 +263,14 @@ namespace ProjectB.Meta
             CommitChange(saveImmediately);
         }
 
+        /// <summary>22.7: lucky wheel tickets (gifts, quests, the wheel's own ticket sector).</summary>
+        public void AddWheelTickets(int amount, bool saveImmediately = true)
+        {
+            if (amount <= 0 || Data == null) return;
+            Data.wheelTickets += amount;
+            CommitChange(saveImmediately);
+        }
+
         public bool SpendBossShards(int amount, bool saveImmediately = true)
         {
             if (Data == null || amount < 0 || Data.bossShards < amount) return false;

@@ -163,7 +163,7 @@ namespace ProjectB.EditorScripts.UiKit
         private const int ICON_SCALE = 8;
         private static readonly string[] InlineSpriteIcons =
         {
-            "coin", "shard", "ad", "heart", "speed", "sword", "clock", "skull", "star", "flame", "lock", "check", "play", "reroll",
+            "coin", "shard", "ticket", "ad", "heart", "speed", "sword", "clock", "skull", "star", "flame", "lock", "check", "play", "reroll",
             // Sprint 21.7e: element glyphs for reaction lines (<sprite name="el_fire" color=#...>).
             "el_physical", "el_fire", "el_water", "el_frost", "el_lightning", "el_poison", "el_tar", "el_air", "el_surface"
         };

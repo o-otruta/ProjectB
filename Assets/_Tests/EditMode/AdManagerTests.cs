@@ -102,7 +102,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(2, manager.SessionRewardedCount);
             Assert.AreEqual(2, manager.DailyRewardedCount);
             Assert.IsFalse(manager.CanShowRewarded());
-            Assert.IsFalse(manager.ShowRewarded(AdPlacement.DailyBonusDouble, () => granted++));
+            Assert.IsFalse(manager.ShowRewarded(AdPlacement.OfflineIncomeDouble, () => granted++));
             Assert.AreEqual(2, granted);
 
             // New session (reload SaveManager) keeps daily count = 2, allows 1 more up to daily limit = 3
@@ -112,7 +112,7 @@ namespace ProjectB.Tests.EditMode
                 var nextSessionMgr = new AdManager(nextSessionSave, config, new MockAdProvider());
                 Assert.AreEqual(2, nextSessionMgr.DailyRewardedCount);
                 Assert.IsTrue(nextSessionMgr.CanShowRewarded());
-                Assert.IsTrue(nextSessionMgr.ShowRewarded(AdPlacement.DailyBonusDouble, () => granted++));
+                Assert.IsTrue(nextSessionMgr.ShowRewarded(AdPlacement.OfflineIncomeDouble, () => granted++));
                 Assert.AreEqual(3, granted);
                 Assert.AreEqual(3, nextSessionMgr.DailyRewardedCount);
                 Assert.IsFalse(nextSessionMgr.CanShowRewarded());

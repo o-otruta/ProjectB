@@ -23,6 +23,8 @@ namespace ProjectB.EditorScripts.UiKit
     {
         public const string MAIN_MENU_SCENE = "Assets/_Scenes/MainMenu.unity";
         public const string BOOT_SCENE = "Assets/_Scenes/Boot.unity";
+        /// <summary>The hub icon that opens the playtime gifts (22.7b; was the daily bonus button).</summary>
+        public const string GIFTS_BUTTON = "GiftsButton";
         public const string ABILITY_ITEM_PREFAB = "Assets/_Prefabs/UI/AbilityCollectionItem.prefab";
         public const string ACHIEVEMENT_ITEM_PREFAB = "Assets/_Prefabs/UI/AchievementItem.prefab";
 
@@ -108,10 +110,9 @@ namespace ProjectB.EditorScripts.UiKit
             Button achievementsBack = RestyleOverlayWithHeader(safe.Find("AchievementsPanel"), "AchievementsBackButton", "ui.menu.back", "Back");
             RestyleAchievementsGrid(safe.Find("AchievementsPanel"));
 
-            // Un-squish SettingsPopupUI + restore theme surface on DailyBonusPopup window.
+            // Un-squish SettingsPopupUI.
             LayoutSettingsPopup(safe.Find("SettingsPopup"));
-            RestorePopupWindowSurface(safe.Find("DailyBonusPopup/PopupPanel/Window"));
-            // 22.7: retention windows (built once, kept on later rebuilds).
+            // 22.7: retention windows (built once, kept on later rebuilds); the daily bonus window is gone (22.7b).
             RetentionPopupBuilder.EnsureAll(safe);
 
             // Enforce sibling layering order inside SafeAreaRoot:
@@ -285,11 +286,11 @@ namespace ProjectB.EditorScripts.UiKit
             public Button constellationButton;
             public Button abilitiesButton;
             public Button achievementsButton;
-            public Button dailyBonusButton;
+            public Button giftsButton;
             public Button settingsButton;
             public BadgeUI constellationShardBadge;
             public BadgeUI achievementsDotBadge;
-            public BadgeUI dailyBonusBadge;
+            public BadgeUI giftsBadge;
             public CurrencyLabel coinsLabel;
             public CurrencyLabel shardsLabel;
         }
@@ -326,7 +327,7 @@ namespace ProjectB.EditorScripts.UiKit
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 194f), new Vector2(984f, 114f)),
                 P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -396f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
 
-            // 5. Four Square Icon Buttons (Abilities, Achievements, DailyBonus, Settings)
+            // 5. Four Square Icon Buttons (Abilities, Achievements, Gifts, Settings)
             var iconRowGo = Go("IconRow", hubGo.transform, typeof(HorizontalLayoutGroup));
             var iconHl = iconRowGo.GetComponent<HorizontalLayoutGroup>();
             iconHl.spacing = 16f;
@@ -341,8 +342,8 @@ namespace ProjectB.EditorScripts.UiKit
                 tintIcon: false, 52f, "ui.menu.abilities", "Abilities", out BadgeUI _unused1);
             Button achievementsBtn = BuildSquareIconButton(iconRowGo.transform, "AchievementsButton", Theme.tabAchievements,
                 tintIcon: false, 52f, "ui.menu.achievements", "Achievements", out BadgeUI achBadge, withBadge: true);
-            Button dailyBtn = BuildSquareIconButton(iconRowGo.transform, "DailyBonusButton", Theme.tabBonus,
-                tintIcon: false, 52f, "ui.menu.daily_bonus", "Daily Bonus", out BadgeUI dailyBadge, withBadge: true);
+            Button giftsBtn = BuildSquareIconButton(iconRowGo.transform, GIFTS_BUTTON, Theme.tabBonus,
+                tintIcon: false, 52f, "ui.menu.gifts", "Playtime Gifts", out BadgeUI giftsBadge, withBadge: true);
             Button settingsBtn = BuildSquareIconButton(iconRowGo.transform, "SettingsButton", Theme.iconGear,
                 tintIcon: true, 44f, "ui.menu.settings", "Settings", out BadgeUI _unused2);
 
@@ -360,11 +361,11 @@ namespace ProjectB.EditorScripts.UiKit
                 constellationButton = constBtn,
                 abilitiesButton = abilitiesBtn,
                 achievementsButton = achievementsBtn,
-                dailyBonusButton = dailyBtn,
+                giftsButton = giftsBtn,
                 settingsButton = settingsBtn,
                 constellationShardBadge = constBadge,
                 achievementsDotBadge = achBadge,
-                dailyBonusBadge = dailyBadge,
+                giftsBadge = giftsBadge,
                 coinsLabel = coinsLbl,
                 shardsLabel = shardsLbl
             };
@@ -1568,7 +1569,7 @@ namespace ProjectB.EditorScripts.UiKit
                 rowsVl.childForceExpandHeight = false;
             }
 
-            // Standard Icon CloseButton matching DailyBonusPopup and Gameplay SettingsPopup (>= 96 min size).
+            // Standard Icon CloseButton matching the hub popups and Gameplay SettingsPopup (>= 96 min size).
             Transform closeBtn = window.Find("CloseButton");
             if (closeBtn != null)
             {
@@ -1695,7 +1696,7 @@ namespace ProjectB.EditorScripts.UiKit
                 safe.Find("AbilitiesPanel"),
                 safe.Find("AchievementsPanel"),
                 hubRoot,
-                safe.Find("DailyBonusPopup"),
+                safe.Find(RetentionPopupBuilder.GIFTS_POPUP),
                 safe.Find(RetentionPopupBuilder.OFFLINE_INCOME_POPUP),
                 safe.Find("SettingsPopup"),
                 safe.Find("AchievementPopup")
@@ -1758,14 +1759,14 @@ namespace ProjectB.EditorScripts.UiKit
             so.FindProperty("constellationButton").objectReferenceValue = hub.constellationButton;
             so.FindProperty("abilitiesButton").objectReferenceValue = hub.abilitiesButton;
             so.FindProperty("achievementsButton").objectReferenceValue = hub.achievementsButton;
-            so.FindProperty("dailyBonusButton").objectReferenceValue = hub.dailyBonusButton;
+            so.FindProperty("giftsButton").objectReferenceValue = hub.giftsButton;
             so.FindProperty("settingsButton").objectReferenceValue = hub.settingsButton;
 
             so.FindProperty("coinsLabel").objectReferenceValue = hub.coinsLabel;
             so.FindProperty("shardsLabel").objectReferenceValue = hub.shardsLabel;
             so.FindProperty("constellationShardBadge").objectReferenceValue = hub.constellationShardBadge;
             so.FindProperty("achievementsDotBadge").objectReferenceValue = hub.achievementsDotBadge;
-            so.FindProperty("dailyBonusBadge").objectReferenceValue = hub.dailyBonusBadge;
+            so.FindProperty("giftsBadge").objectReferenceValue = hub.giftsBadge;
 
             so.FindProperty("constellationBackButton").objectReferenceValue = constBack;
             so.FindProperty("abilitiesBackButton").objectReferenceValue = abilitiesBack;
@@ -1774,7 +1775,6 @@ namespace ProjectB.EditorScripts.UiKit
             so.FindProperty("constellationTreeUI").objectReferenceValue = FindComponentInScene<ConstellationTreeUI>(scene);
             so.FindProperty("abilitiesScreenUI").objectReferenceValue = FindComponentInScene<AbilitiesScreenUI>(scene);
             so.FindProperty("achievementScreenUI").objectReferenceValue = FindComponentInScene<AchievementScreenUI>(scene);
-            so.FindProperty("dailyBonusScreenUI").objectReferenceValue = FindComponentInScene<DailyBonusScreenUI>(scene);
             so.FindProperty("settingsPopupUI").objectReferenceValue = FindComponentInScene<SettingsPopupUI>(scene);
 
             so.FindProperty("ftueHost").objectReferenceValue = safe as RectTransform;

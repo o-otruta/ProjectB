@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
 using UnityEngine.UI;
 using ProjectB.Abilities;
 using ProjectB.Core;
@@ -325,7 +326,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(theme.tabConstellations, hub.Find("ConstellationButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabAbilities, hub.Find("IconRow/AbilitiesButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabAchievements, hub.Find("IconRow/AchievementsButton/Icon").GetComponent<Image>().sprite);
-                Assert.AreSame(theme.tabBonus, hub.Find("IconRow/DailyBonusButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabBonus, hub.Find("IconRow/GiftsButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.iconGear, hub.Find("IconRow/SettingsButton/Icon").GetComponent<Image>().sprite);
             });
         }
@@ -333,7 +334,7 @@ namespace ProjectB.Tests.EditMode
         // ───────────────────────── 13.2 Menu ─────────────────────────
 
         [Test]
-        public void MainMenu_Overlays_HideHub_WhileDailyBonusKeepsHubVisible()
+        public void MainMenu_Overlays_HideHub_WhileGiftsKeepHubVisible()
         {
             var menuGo = Track(new GameObject("Menu", typeof(RectTransform)));
             var hubGo = Track(new GameObject("HubRoot", typeof(RectTransform)));
@@ -354,8 +355,9 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(hubGo.activeSelf, "Returning to hub shows HubRoot");
             Assert.IsFalse(backdropGo.activeSelf);
 
-            // Daily Bonus is a popup: opening it on Hub keeps Hub visible and SelectedTab == TAB_PLAY.
-            menu.OnBonusClicked();
+            // Playtime gifts are a popup: opening them on Hub keeps Hub visible and SelectedTab == TAB_PLAY.
+            LogAssert.Expect(LogType.Warning, "[MainMenuUI] PlaytimeGiftsPopupUI is missing under the menu canvas!");
+            menu.OnGiftsClicked();
             Assert.AreEqual(MainMenuUI.TAB_PLAY, menu.SelectedTab);
             Assert.IsTrue(hubGo.activeSelf);
 
@@ -799,7 +801,7 @@ namespace ProjectB.Tests.EditMode
         // ───────────────────────── Formatting helpers ─────────────────────────
 
         [Test]
-        public void Formatting_GroupsThousands_ClocksDeltasCyclesAndWeapons()
+        public void Formatting_GroupsThousands_ClocksDeltasAndWeapons()
         {
             var buffer = new char[32];
             int len = UiFormat.WriteGrouped(buffer, 0, 14702);
@@ -810,9 +812,9 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("03:41", new string(buffer, 0, len));
 
 
-            Assert.AreEqual("Cycle 2 · ×1.2", DailyBonusScreenUI.FormatCycle(1, 1.2f, 5));
-            Assert.AreEqual("Cycle 1 · ×1", DailyBonusScreenUI.FormatCycle(0, 1.2f, 5));
-            Assert.AreEqual(3600, DailyBonusScreenUI.SecondsUntilNextReward(new DateTime(2026, 11, 23, 23, 0, 0, DateTimeKind.Utc)));
+            Assert.AreEqual("0:42", PlaytimeGiftsPopupUI.FormatClock(42));
+            Assert.AreEqual("12:05", PlaytimeGiftsPopupUI.FormatClock(725));
+            Assert.AreEqual("1:02:05", PlaytimeGiftsPopupUI.FormatClock(3725));
 
             HeroSelectionUI.SplitPassiveDescription("+100% Max HP\n<b>Weapon:</b> Steady Bolt (10 dmg, 2/s, 8m range)", out string passive, out string weapon);
             Assert.AreEqual("+100% Max HP", passive);

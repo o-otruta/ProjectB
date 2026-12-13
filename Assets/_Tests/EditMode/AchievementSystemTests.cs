@@ -564,10 +564,10 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MetaSync_CountsRunsStarsKeyStarsLevelsDailyAndAbilities()
+        public void MetaSync_CountsRunsStarsKeyStarsLevelsGiftDaysAndAbilities()
         {
             var tree = new TalentTreeManager(save);
-            var sync = new MetaAchievementSync(manager, save, tree, null);
+            var sync = new MetaAchievementSync(manager, save, tree);
 
             save.Data.totalRuns = 25;
             save.SetTalentLevel("def_hp", 10, saveImmediately: false);
@@ -575,8 +575,7 @@ namespace ProjectB.Tests.EditMode
             save.SetTalentLevel("loot_magnet", 5, saveImmediately: false);
             save.SetTalentLevel("abl_ult_cooldown", 1, saveImmediately: false);
             save.SetTalentLevel("abl_active_1", 1, saveImmediately: false);
-            save.Data.dailyBonusCycle = 1;
-            save.Data.dailyBonusDay = 1;
+            save.Data.giftDays = 7;
             int lockedAbilityTarget = Find("all_abilities").targetValue;
             for (int i = 0; i < lockedAbilityTarget; i++) save.Data.unlockedAbilityIds.Add("ability_" + i);
 
@@ -589,7 +588,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(Completed("first_keystone"));
             Assert.AreEqual(shardsBefore + Find("first_keystone").rewardValue, save.Data.bossShards);
             Assert.IsTrue(Completed("meta_levels_25"));
-            Assert.IsTrue(Completed("daily_7"), "One full 7-day cycle = 7 claims");
+            Assert.IsTrue(Completed("daily_7"), "Gifts opened on 7 different days");
             Assert.IsTrue(Completed("all_abilities"));
 
             // Idempotent.
