@@ -242,6 +242,44 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void BuildWithProps_OnSoilLawns_SpreadsTuftsFreelyInsideTheLawns()
+        {
+            ArenaConfig config = ShippedConfig();
+            var go = new GameObject("SoilLawnScatterTest");
+            spawned.Add(go);
+            var renderer = go.AddComponent<ArenaDecorationRenderer>();
+            GrassScatterPattern pattern = config.ResolveGrassPattern();
+
+            renderer.BuildWithProps(config.DecorationPrefabs, 120f, 1800, null, null, 0, new System.Random(1900),
+                primaryPattern: pattern, primaryWeights: config.GrassVariantWeights, floorTileSize: 1f,
+                edgePrefab: config.EdgeGrassPrefab, edgeCount: 300, lawnEdgeEnd: config.LawnEdgeEnd, edgeRngSeed: 84,
+                grassOnSoil: true);
+
+            Assert.That(renderer.PrimaryInstanceCount, Is.EqualTo(1800));
+            Vector2 offset = renderer.GrassPatchOffset.Value;
+            var positions = new List<Vector3>();
+            renderer.CollectInstancePositions(ArenaDecorationRenderer.KindPrimary, positions);
+            int offSeam = 0;
+            foreach (Vector3 p in positions)
+            {
+                float cov = pattern.Acceptance(pattern.Noise(p.x, p.z, offset.x, offset.y));
+                Assert.That(cov, Is.GreaterThanOrEqualTo(pattern.LawnEdgeStart - 1e-5f), "tuft outside the lawn");
+                if (CobblestoneGrid.DistanceToNearestSeam(p.x, p.z, 1f) > 0.10f) offSeam++;
+            }
+            // Snapped tufts all sit within 0.1 tile of a seam; on soil most of the lawn is far from any.
+            Assert.That(offSeam, Is.GreaterThan(positions.Count / 3), "soil-lawn tufts must not snap to stone seams");
+
+            renderer.CollectInstancePositions(ArenaDecorationRenderer.KindEdge, positions);
+            Assert.That(positions.Count, Is.EqualTo(renderer.EdgeInstanceCount));
+            foreach (Vector3 p in positions)
+            {
+                float cov = pattern.Acceptance(pattern.Noise(p.x, p.z, offset.x, offset.y));
+                Assert.That(cov, Is.InRange(pattern.LawnEdgeStart - 1e-5f, config.LawnEdgeEnd + 1e-5f), "edge tuft off the border");
+            }
+            renderer.Clear();
+        }
+
+        [Test]
         public void BuildWithProps_Patches_PlaceEveryRequestedTuft()
         {
             ArenaConfig config = ShippedConfig();

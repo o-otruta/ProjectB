@@ -42,6 +42,8 @@ namespace ProjectB.Visuals
         [Tooltip("Olive-moss colour on overgrown cobblestone lawns (ProjectB/ArenaGround _GroundMoss).")]
         [FormerlySerializedAs("groundSoil")]
         public Color groundMoss = new(0.265f, 0.33f, 0.165f);
+        [Tooltip("Lawn ground of a soil-lawn floor (ArenaGround _GROUND_SOIL, _GroundLawn); the mud uses groundPatch.")]
+        public Color groundLawn = new(0.16f, 0.24f, 0.17f);
 
         [Header("Hero light (20.2)")]
         [Tooltip("Warm pool of light carried by the hero (LocalLightService, not a URP light). Intensity 0 disables it.")]

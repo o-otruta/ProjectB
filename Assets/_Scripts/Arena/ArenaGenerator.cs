@@ -677,6 +677,8 @@ namespace ProjectB.Arena
             float mossCushionChance = (floor != null && floor.HasProperty("_MossCushionChance"))
                 ? floor.GetFloat("_MossCushionChance")
                 : _config.MossCushionChance;
+            // Soil lawns (22.5a4): the lawn has no stones, so grass does not snap to stone junctions and seams.
+            bool grassOnSoil = floor != null && floor.IsKeywordEnabled("_GROUND_SOIL");
 
             _decorationRenderer.BuildWithProps(
                 _config.DecorationPrefabs,
@@ -701,7 +703,8 @@ namespace ProjectB.Arena
                 edgeMaxScale: _config.EdgeGrassMaxScale,
                 lawnEdgeEnd: lawnEdgeEnd,
                 edgeRngSeed: unchecked(CurrentSeed * 41 + 2096),
-                mossCushionChance: mossCushionChance);
+                mossCushionChance: mossCushionChance,
+                grassOnSoil: grassOnSoil);
         }
 
         private void GenerateBorderScenery()

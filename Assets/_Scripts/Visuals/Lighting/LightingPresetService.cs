@@ -21,6 +21,7 @@ namespace ProjectB.Visuals
         private static readonly int GroundPatchId = Shader.PropertyToID("_GroundPatch");
         private static readonly int GroundPathId = Shader.PropertyToID("_GroundPath");
         private static readonly int GroundMossId = Shader.PropertyToID("_GroundMoss");
+        private static readonly int GroundLawnId = Shader.PropertyToID("_GroundLawn");
 
         private readonly LightingConfig config;
         private readonly RunEventService runEvents;
@@ -112,6 +113,7 @@ namespace ProjectB.Visuals
             Shader.SetGlobalColor(GroundPatchId, Opaque(preset.groundPatch));
             Shader.SetGlobalColor(GroundPathId, Opaque(preset.groundPath));
             Shader.SetGlobalColor(GroundMossId, Opaque(preset.groundMoss));
+            Shader.SetGlobalColor(GroundLawnId, Opaque(preset.groundLawn));
             GroundPaletteVersion++;
         }
 

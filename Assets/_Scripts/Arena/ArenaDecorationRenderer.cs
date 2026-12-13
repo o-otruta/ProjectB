@@ -149,7 +149,8 @@ namespace ProjectB.Arena
             float edgeMaxScale = 1.08f,
             float lawnEdgeEnd = 0.68f,
             int? edgeRngSeed = null,
-            float mossCushionChance = 0.16f)
+            float mossCushionChance = 0.16f,
+            bool grassOnSoil = false)
         {
             Clear();
 
@@ -391,7 +392,26 @@ namespace ProjectB.Arena
                         float resolvedEnd = Mathf.Max(edgeMin, lawnEdgeEnd);
                         bool onCushion = ProjectB.Data.CobblestoneGrid.IsMossCushion(cell.x, cell.y, cellCov, edgeMin, resolvedEnd, mossCushionChance);
 
-                        if (onCushion)
+                        if (grassOnSoil)
+                        {
+                            // Soil lawns (ArenaGround _GROUND_SOIL): no stones to anchor to, the clump spreads freely.
+                            float spread = Mathf.Max(0.15f, clumpRadius);
+                            for (int k = 0; k < clump && placed < actualPrimary; k++)
+                            {
+                                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                                float r = spread * Mathf.Sqrt((float)rng.NextDouble());
+                                float px = Mathf.Clamp(x + Mathf.Cos(a) * r, -halfSize, halfSize);
+                                float pz = Mathf.Clamp(z + Mathf.Sin(a) * r, -halfSize, halfSize);
+                                if (edgeMin > 0f)
+                                {
+                                    float tuftCov = primaryPattern.Acceptance(primaryPattern.Noise(px, pz, lawnOffsetX, lawnOffsetZ));
+                                    if (tuftCov < edgeMin) continue;
+                                }
+                                PlaceInstanceAt(PickPrimary(), px, pz, primaryMinScale * patchScale, primaryMaxScale * patchScale);
+                                placed++;
+                            }
+                        }
+                        else if (onCushion)
                         {
                             float cushionRadius = 0.24f * Mathf.Max(0.05f, floorTileSize);
                             for (int k = 0; k < clump && placed < actualPrimary; k++)
@@ -549,8 +569,12 @@ namespace ProjectB.Arena
                     {
                         float rx = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
                         float rz = -halfSize + (float)edgeRng.NextDouble() * arenaSize;
-                        float ex, ez;
-                        if (edgeRng.Next(2) == 0)
+                        float ex = rx, ez = rz;
+                        if (grassOnSoil)
+                        {
+                            // Soil lawns: the lawn edge is soil too, nothing to snap to.
+                        }
+                        else if (edgeRng.Next(2) == 0)
                             ProjectB.Data.CobblestoneGrid.SnapToJunction(rx, rz, floorTileSize, out ex, out ez);
                         else
                             ProjectB.Data.CobblestoneGrid.SnapToSeam(rx, rz, floorTileSize, edgeRng.Next(2) == 0, out ex, out ez);

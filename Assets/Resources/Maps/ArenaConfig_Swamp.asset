@@ -60,8 +60,8 @@ MonoBehaviour:
   - 4
   - 1.4
   - 0.8
-  GrassPatchScale: 21.5
-  GrassPatchThreshold: 0.545
+  GrassPatchScale: 16
+  GrassPatchThreshold: 0.48
   GrassPatchEdge: 0.065
   GrassClumpMin: 3
   GrassClumpMax: 5
@@ -71,8 +71,8 @@ MonoBehaviour:
   LawnEdgeEnd: 0.68
   MossCushionChance: 0
   SeamGrassPrefab: {fileID: 919132149155446097, guid: dcce5f56805c7b34b95d47af24a54bab, type: 3}
-  MinSeamGrass: 0
-  MaxSeamGrass: 0
+  MinSeamGrass: 1200
+  MaxSeamGrass: 1200
   SeamGrassMinScale: 0.85
   SeamGrassMaxScale: 1.15
   EdgeGrassPrefab: {fileID: 919132149155446097, guid: ae4a669591b52db4795430af52c04289, type: 3}

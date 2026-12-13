@@ -15,8 +15,6 @@ namespace ProjectB.Arena
         private const string MossPassName = "BakeMoss";
         private const int MaxTexels = 2048; // WebGL2 guaranteed texture size
         private const int Margin = 3;       // brick row offset + relief parallax neighbours
-        private const int FirstMossTexture = 3;
-        private const string PeatKeyword = "_GROUND_PEAT";
 
         private static readonly int RectId = Shader.PropertyToID("_GroundCellRect");
         private static readonly int[] TextureIds =
@@ -52,13 +50,9 @@ namespace ProjectB.Arena
             }
 
             var map = new GroundCellMap { rect = new Vector4(first, first, size, 1f) };
-            // The peat floor (22.5a4) has no 8x8 moss caps: its moss textures stay 1x1 (its 0.5 m blocks make the
-            // cell textures four times the cobblestone's).
-            bool peat = floorMaterial.IsKeywordEnabled(PeatKeyword);
             for (int i = 0; i < map.textures.Length; i++)
             {
-                int side = peat && i >= FirstMossTexture ? 1 : size;
-                var texture = new RenderTexture(side, side, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
+                var texture = new RenderTexture(size, size, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
                 {
                     name = "GroundCellMap_" + i,
                     filterMode = FilterMode.Point,

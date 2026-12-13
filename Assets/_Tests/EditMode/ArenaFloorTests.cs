@@ -7,12 +7,13 @@ using UnityEngine;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// The floor of each map (22.5a4): the swamp brings its own peat material through ArenaConfig.FloorMaterial, the
-    /// forest keeps the scene's cobblestone, and the peat cell map bakes on the GPU within the WebGL texture limit.
+    /// The floor of each map (22.5a4): the swamp brings its own material through ArenaConfig.FloorMaterial - the
+    /// forest's cobblestone with soil lawns - the forest keeps the scene's floor, and the swamp's cell map bakes on the
+    /// GPU within the WebGL texture limit.
     /// </summary>
     public sealed class ArenaFloorTests
     {
-        private const string PeatKeyword = "_GROUND_PEAT";
+        private const string SoilKeyword = "_GROUND_SOIL";
         private const string SceneFloorPath = "Assets/_Materials/FloorMat.mat";
         private const int MaxTexels = 2048;
 
@@ -20,18 +21,18 @@ namespace ProjectB.Tests.EditMode
             AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/" + name + ".asset");
 
         [Test]
-        public void Swamp_HasItsPeatFloor_AndTheForestKeepsTheCobblestone()
+        public void Swamp_HasSoilLawns_AndTheForestKeepsTheMossyStones()
         {
             MapData swamp = LoadMap("Map_PoisonSwamp");
             Assert.IsNotNull(swamp, "Map_PoisonSwamp");
             Assert.IsNotNull(swamp.arena, "swamp arena");
-            Material peat = swamp.arena.FloorMaterial;
-            Assert.IsNotNull(peat, "swamp floor material");
-            Assert.AreEqual("ProjectB/ArenaGround", peat.shader.name);
-            Assert.IsTrue(peat.IsKeywordEnabled(PeatKeyword), "swamp floor is peat");
-            Assert.LessOrEqual(peat.GetFloat("_PeatStep") * 3f, peat.GetFloat("_GrooveDepth"),
-                "the relief trace must reach the lowest terrace");
-            Assert.AreEqual(0, swamp.arena.MaxSeamGrass, "peat has no stone grooves for seam grass");
+            Material soil = swamp.arena.FloorMaterial;
+            Assert.IsNotNull(soil, "swamp floor material");
+            Assert.AreEqual("ProjectB/ArenaGround", soil.shader.name);
+            Assert.IsTrue(soil.IsKeywordEnabled(SoilKeyword), "swamp lawns are soil");
+            Assert.AreEqual(1f, soil.GetFloat("_GroundSoil"), "the toggle matches the keyword");
+            Assert.Less(soil.GetFloat("_SoilDepth"), soil.GetFloat("_GrooveDepth") * 0.35f,
+                "the soil must sit above the shallowest groove floor, or the relief trace never hits it");
 
             MapData forest = LoadMap("Map_NightForest");
             Assert.IsNotNull(forest, "Map_NightForest");
@@ -39,18 +40,18 @@ namespace ProjectB.Tests.EditMode
                 ? forest.arena.FloorMaterial
                 : AssetDatabase.LoadAssetAtPath<Material>(SceneFloorPath);
             Assert.IsNotNull(forestFloor, "forest floor material");
-            Assert.IsFalse(forestFloor.IsKeywordEnabled(PeatKeyword), "the forest keeps the cobblestone");
+            Assert.IsFalse(forestFloor.IsKeywordEnabled(SoilKeyword), "the forest keeps its overgrown stones");
         }
 
         [Test]
-        public void PeatCellMap_BakesWithinTheTextureLimit()
+        public void SwampCellMap_BakesWithinTheTextureLimit()
         {
             ArenaConfig arena = LoadMap("Map_PoisonSwamp").arena;
             float skirt = arena.HasBorderPrefabs() ? Mathf.Max(0f, arena.BorderSkirtWidth) : 0f;
             GroundCellMap map = GroundCellMap.Bake(arena.FloorMaterial, arena.ArenaSize + skirt * 2f);
             try
             {
-                Assert.IsNotNull(map, "the peat cell map bakes");
+                Assert.IsNotNull(map, "the swamp cell map bakes");
                 Assert.LessOrEqual(map.TexelsPerSide, MaxTexels);
             }
             finally
