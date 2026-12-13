@@ -1832,6 +1832,7 @@ GameObject:
   - component: {fileID: 49486944}
   - component: {fileID: 49486943}
   - component: {fileID: 49486945}
+  - component: {fileID: 49486946}
   m_Layer: 5
   m_Name: DetailSheet
   m_TagString: Untagged
@@ -1930,6 +1931,19 @@ MonoBehaviour:
     anchoredPosition: {x: -16, y: -60}
     sizeDelta: {x: 660, y: -152}
   appliedMode: 0
+--- !u!114 &49486946
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 49486941}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aae94a2b93a44d47b99c55aa9943ab2e, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.UI.ConstellationDetailSheetLayout
+  maxPortraitHeightFraction: 0.45
 --- !u!1 &49809540
 GameObject:
   m_ObjectHideFlags: 0

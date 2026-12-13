@@ -193,6 +193,7 @@ namespace ProjectB.UI
         private TalentNodeData selectedNode;
         private Action cachedLanguageChanged;
         private LayoutModeBinding layoutBinding;
+        private ConstellationDetailSheetLayout detailSheetLayout;
         private bool descriptionLayoutDirty;
         private bool zoomRangeDirty = true;
         private Action cachedScreenChanged;
@@ -279,6 +280,7 @@ namespace ProjectB.UI
 
         private void Awake()
         {
+            if (detailSheet != null) detailSheet.TryGetComponent(out detailSheetLayout);
             if (descriptionScrollRect == null && detailDescription != null)
             {
                 descriptionScrollRect = detailDescription.GetComponentInParent<ScrollRect>(true);
@@ -1342,6 +1344,7 @@ namespace ProjectB.UI
             if (contentRect != null)
             {
                 LayoutRebuilder.ForceRebuildLayoutImmediate(contentRect);
+                detailSheetLayout?.FitDescription(contentRect, viewportRect);
             }
             LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)descriptionScrollRect.transform);
 
