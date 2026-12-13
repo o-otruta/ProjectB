@@ -212,7 +212,7 @@ namespace ProjectB.Tests.PlayMode
                 float angle = (Mathf.PI * 2f * i) / 105f;
                 float radius = 2.5f + (i % 10) * 0.8f;
                 Vector3 pos = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-                waveMgr.SpawnEnemyForWave(enemyData, pos, waveNumber: 40, makeElite: (i % 7) == 0);
+                waveMgr.SpawnEventEnemy(enemyData, pos, makeElite: (i % 7) == 0);
             }
 
             Assert.AreEqual(105, waveMgr.EnemiesAlive);

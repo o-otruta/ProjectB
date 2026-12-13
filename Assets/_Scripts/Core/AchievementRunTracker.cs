@@ -88,7 +88,7 @@ namespace ProjectB.Core
             eventBus.Subscribe<WaveEventEndedEvent>(OnWaveEventEnded);
             eventBus.Subscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
             eventBus.Subscribe<SecondWindTriggeredEvent>(OnSecondWind);
-            eventBus.Subscribe<GameOverEvent>(OnGameOver);
+            eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
             eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
             if (heroHealth != null)
             {
@@ -148,7 +148,7 @@ namespace ProjectB.Core
             eventBus.Unsubscribe<WaveEventEndedEvent>(OnWaveEventEnded);
             eventBus.Unsubscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
             eventBus.Unsubscribe<SecondWindTriggeredEvent>(OnSecondWind);
-            eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
+            eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
             eventBus.Unsubscribe<ReactionTriggeredEvent>(OnReactionTriggered);
             if (heroHealth != null && cachedOnHeroDamaged != null) heroHealth.OnDamageTaken -= cachedOnHeroDamaged;
         }
@@ -308,7 +308,7 @@ namespace ProjectB.Core
             achievementManager.OnReactionTriggered(id, distinctReactionsThisRun);
         }
 
-        private void OnGameOver(GameOverEvent evt)
+        private void OnRunEnded(RunEndedEvent evt)
         {
             if (runClock != null) PollRunClock();
             achievementManager.OnKillsInRun(killsThisRun);

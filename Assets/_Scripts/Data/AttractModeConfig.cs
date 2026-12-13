@@ -10,13 +10,16 @@ namespace ProjectB.Data
     public class AttractModeConfig : ScriptableObject
     {
         public const string RESOURCE_PATH = "AttractModeConfig";
+        public const float DefaultAttractMinute = 4f;
 
         [Header("Arena")]
         [Tooltip("Lightweight ArenaConfig used in Attract mode (smaller arena, fewer props & grass for fast Web load).")]
         public ArenaConfig attractArenaConfig;
 
-        [Header("Population & Wave")]
-        [Min(1)] public int attractWave = 14;
+        [Header("Population & Moment")]
+        [Tooltip("Run minute the attract fight holds for the whole session (22.1h; was wave 14, 4:04): its roster, enemy " +
+                 "scaling and element power read this moment.")]
+        [Min(0f)] public float attractMinute = DefaultAttractMinute;
         [Tooltip("Hero level the element power table uses behind the menu (22.4a): puddles, statuses and reactions " +
                  "hit as they would at this level, whatever the bot's own level")]
         [Min(1)] public int heroLevel = 12;
@@ -79,6 +82,9 @@ namespace ProjectB.Data
         [Range(0f, 0.1f)] public float staticBackdropPan = 0.02f;
         [Min(5f)] public float staticBackdropDriftPeriodSeconds = 40f;
 
+        /// <summary>Run second the attract fight holds (<see cref="attractMinute"/>).</summary>
+        public float AttractSeconds => Mathf.Max(0f, attractMinute) * 60f;
+
         public static AttractModeConfig CreateRuntimeDefault()
         {
             var cfg = CreateInstance<AttractModeConfig>();
@@ -88,7 +94,7 @@ namespace ProjectB.Data
 
         private void OnValidate()
         {
-            attractWave = Mathf.Max(1, attractWave);
+            attractMinute = Mathf.Max(0f, attractMinute);
             heroLevel = Mathf.Max(1, heroLevel);
             targetAlivePlateau = Mathf.Max(10, targetAlivePlateau);
             presetAbilityLevel = Mathf.Clamp(presetAbilityLevel, 1, 20);

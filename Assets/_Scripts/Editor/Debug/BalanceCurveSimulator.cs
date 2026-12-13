@@ -80,8 +80,9 @@ namespace ProjectB.EditorScripts
     public class BalanceCurveSimulator : EditorWindow
     {
         /// <summary>
-        /// Run minutes the reports sample (plan 22.1b). While waves still time mini-bosses, bosses and events the
-        /// simulation steps wave by wave; scaling, roster and drops come from the run schedule by run time (22.1c).
+        /// Run minutes the reports sample (plan 22.1b). The simulation steps through the run in steps of
+        /// <see cref="SIM_STEP_SECONDS"/>; scaling, roster, drops and the run's moments come from the run schedule by run
+        /// time (22.1c, 22.1d).
         /// </summary>
         public static readonly float[] DefaultSampleMinutes = { 1f, 3f, 5f, 8f, 10f, 12f, 15f };
         public static readonly float[] ExtendedSampleMinutes = { 1f, 2f, 3f, 4f, 5f, 6f, 7f, 8f, 9f, 10f, 11f, 12f, 13f, 14f, 15f, 17.5f, 20f };
@@ -115,6 +116,8 @@ namespace ProjectB.EditorScripts
         private const float BOSS_TARGET_FIGHT_SECONDS = 40f;
         private const float BOSS_WAVE_SECONDS = 25f;
         private const int TARGET_ALIVE_SAMPLES_PER_WAVE = 8;
+        /// <summary>Length of one simulation step (22.1h: the run has no waves; the steps were wave phases, 13-19 s).</summary>
+        private const float SIM_STEP_SECONDS = 15f;
 
         /// <summary>
         /// Kill rate model (21.10): SpawnDirector keeps the alive population near
@@ -301,8 +304,7 @@ namespace ProjectB.EditorScripts
                 sb.AppendLine(
                     $"Density: TargetAlive 1m={density.EvaluateTargetAlive(1f):F0} / 3m={density.EvaluateTargetAlive(3f):F0} / " +
                     $"5m={density.EvaluateTargetAlive(5f):F0} / 10m={density.EvaluateTargetAlive(10f):F0} (cap {config.maxActiveEnemies}), " +
-                    $"Wave number W1={density.EvaluateWavePhaseDuration(1):F1}s / W25={density.EvaluateWavePhaseDuration(25):F1}s / " +
-                    $"W50={density.EvaluateWavePhaseDuration(50):F1}s, {KILL_MODEL_LABEL}");
+                    $"steps of {SIM_STEP_SECONDS:F0}s, {KILL_MODEL_LABEL}");
             }
             else
             {
@@ -319,7 +321,6 @@ namespace ProjectB.EditorScripts
             {
                 float sampleSeconds = Mathf.Max(0f, sampleMinutes[i] * 60f);
                 WaveSimRow row = rows[FindRowAt(rows, sampleSeconds)];
-                int wave = row.Wave;
                 float hpMult = schedule.EvaluateHp(sampleSeconds);
                 float dmgMult = schedule.EvaluateDamage(sampleSeconds);
                 float coinMult = schedule.EvaluateCoin(sampleSeconds);
@@ -331,7 +332,7 @@ namespace ProjectB.EditorScripts
                 bool isMiniBoss = row.MiniBosses > 0;
 
                 sb.Append(
-                    $"t {clock / 60,2}:{clock % 60:00} | W{wave,3} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | " +
+                    $"t {clock / 60,2}:{clock % 60:00} | HP x{hpMult:F2} | Dmg x{dmgMult:F2} | Coin x{coinMult:F2} | " +
                     $"Alive {row.AvgTargetAlive,3:F0} | Kills/min {killsPerMinute,4:F0} | Lv {LevelAtSeconds(rows, sampleSeconds, baseXp, xpExp),2} | Elite {elitePct,2:F0}%");
                 if (isMiniBoss) sb.Append(" | MINI-BOSS");
                 if (isBoss) sb.Append(" | BOSS");
@@ -775,7 +776,7 @@ namespace ProjectB.EditorScripts
 
         private struct WaveSimRow
         {
-            public int Wave;
+            public int Step;
             public bool IsBoss;
             /// <summary>Mini-bosses whose run-schedule moment falls in this wave (22.1d1).</summary>
             public int MiniBosses;
@@ -1017,13 +1018,13 @@ namespace ProjectB.EditorScripts
             float xpBuffer = 0f;
 
             float avgEliteHpMult = (config.eliteHpMultiplier + config.juggernautHpMultiplier + config.hasteAuraHpMultiplier) / 3f;
-            // The map's boss comes once, at its run-schedule moment (22.1d2): an extra row before the wave it falls in.
+            // The map's boss comes once, at its run-schedule moment (22.1d2): an extra row before the step it falls in.
             bool bossPending = schedule.boss != null;
 
             for (int wave = 1; wave <= maxWave; wave++)
             {
                 bool isBoss = bossPending &&
-                    runSeconds + startDelay + EvaluateWavePhaseSeconds(config, density, wave) > schedule.bossTimeSeconds;
+                    runSeconds + startDelay + SIM_STEP_SECONDS > schedule.bossTimeSeconds;
                 if (isBoss) bossPending = false;
 
                 float waveStartSeconds = runSeconds;
@@ -1058,7 +1059,7 @@ namespace ProjectB.EditorScripts
                 }
                 else
                 {
-                    waveDuration = EvaluateWavePhaseSeconds(config, density, wave);
+                    waveDuration = SIM_STEP_SECONDS;
                     // Mini-bosses and event slots by run time (22.1d1): the ones whose moment falls in this wave.
                     miniBosses = CountMoments(schedule.miniBossSeconds, arrivalSeconds, arrivalSeconds + waveDuration);
                     eventSlots = CountEventSlots(schedule, arrivalSeconds, arrivalSeconds + waveDuration);
@@ -1132,7 +1133,7 @@ namespace ProjectB.EditorScripts
 
                 rows.Add(new WaveSimRow
                 {
-                    Wave = wave,
+                    Step = wave,
                     IsBoss = isBoss,
                     MiniBosses = miniBosses,
                     TotalHp = waveHp,
@@ -1149,7 +1150,7 @@ namespace ProjectB.EditorScripts
                     Coins = finalWaveCoins,
                     Shards = cumShards - shardsBefore
                 });
-                // The boss row does not use up a wave number: the same wave follows it.
+                // The boss row does not use up a step: the same step follows it.
                 if (isBoss) wave--;
             }
 
@@ -1172,13 +1173,6 @@ namespace ProjectB.EditorScripts
         {
             if (alive <= 0f) return 0f;
             return KILLS_PER_SECOND_AT_REFERENCE_ALIVE * Mathf.Pow(alive / REFERENCE_ALIVE, KILL_RATE_DENSITY_EXPONENT);
-        }
-
-        /// <summary>Seconds of wave number <paramref name="wave"/> (<c>LegacyWaveCounter</c>).</summary>
-        private static float EvaluateWavePhaseSeconds(WaveConfig config, DensityCurveConfig density, int wave)
-        {
-            if (density != null) return density.EvaluateWavePhaseDuration(wave);
-            return ProjectB.Core.LegacyWaveCounter.FallbackWaveSeconds;
         }
 
         /// <summary>Mean SpawnDirector target over the wave; play time drives the curve, the global cap clamps it.</summary>

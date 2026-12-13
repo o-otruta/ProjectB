@@ -1784,7 +1784,7 @@ namespace ProjectB.Tests.EditMode
                 SetField(goUi, "reviveButton", reviveBtn);
                 SetField(goUi, "doubleCoinsButton", doubleBtn);
                 goUi.Construct(gm, null, saveManager: save);
-                goUi.Show(4, 120);
+                goUi.Show(120);
                 Assert.IsFalse(reviveBtn.gameObject.activeSelf, "Revive ad button must be hidden when no ad SDK");
                 Assert.IsFalse(doubleBtn.gameObject.activeSelf, "Double coins ad button must be hidden when no ad SDK");
 

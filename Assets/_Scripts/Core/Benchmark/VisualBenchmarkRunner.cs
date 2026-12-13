@@ -511,10 +511,10 @@ namespace ProjectB.Core.Benchmark
                 string id = abilityIds[i];
                 if (!heroAbilities.HasAbility(id)) GrantLevels(id, 1);
             }
-            waveManager.JumpToWave(settings.StagedWave);
+            waveManager.JumpToTime(settings.StagedSeconds);
             waveManager.SetWavesFrozen(true);
             cheatMenu.ClearAllMobs();
-            DevLog.Log($"[VisualBenchmark] Staged: actives {heroAbilities.ActiveAbilities.Count}/{heroAbilities.UnlockedActiveSlots}, wave {waveManager.CurrentWave}");
+            DevLog.Log($"[VisualBenchmark] Staged: actives {heroAbilities.ActiveAbilities.Count}/{heroAbilities.UnlockedActiveSlots}, run {waveManager.RunSeconds:F0}s");
         }
 
         private void GrantLevels(string id, int times)
@@ -756,7 +756,7 @@ namespace ProjectB.Core.Benchmark
 
                 case VisualBenchmarkScene.NaturalW34:
                     waveManager.SetWavesFrozen(false);
-                    waveManager.JumpToWave(settings.StagedWave);
+                    waveManager.JumpToTime(settings.StagedSeconds);
                     settle = settings.NaturalSettleSeconds;
                     break;
 
@@ -860,11 +860,14 @@ namespace ProjectB.Core.Benchmark
             ability.ApplyModifier(ModifierType.Radius, (3f * baseline - current) / ability.AreaMultiplier);
         }
 
+        /// <summary>How far the run clock may run past the staged moment before a scene restages it (about a former wave).</summary>
+        private const float StagedDriftSeconds = 15f;
+
         private void Refreeze()
         {
-            if (waveManager.CurrentWave != settings.StagedWave || !waveManager.IsWaveFrozen)
+            if (Mathf.Abs(waveManager.RunSeconds - settings.StagedSeconds) > StagedDriftSeconds || !waveManager.IsWaveFrozen)
             {
-                waveManager.JumpToWave(settings.StagedWave);
+                waveManager.JumpToTime(settings.StagedSeconds);
                 waveManager.SetWavesFrozen(true);
                 cheatMenu.ClearAllMobs();
             }

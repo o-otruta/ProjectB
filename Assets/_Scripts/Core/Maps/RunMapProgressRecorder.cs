@@ -10,7 +10,7 @@ namespace ProjectB.Core
         private readonly RunClock clock;
         private readonly RunScheduleProvider schedule;
         private readonly MapSelectionService maps;
-        private readonly Action<GameOverEvent> onGameOver;
+        private readonly Action<RunEndedEvent> onRunEnded;
 
         public RunMapProgressRecorder(GameEventBus events, RunClock clock, RunScheduleProvider schedule,
             MapSelectionService maps)
@@ -19,12 +19,12 @@ namespace ProjectB.Core
             this.clock = clock;
             this.schedule = schedule;
             this.maps = maps;
-            onGameOver = Record;
+            onRunEnded = Record;
         }
 
-        public void Start() => events.Subscribe(onGameOver);
-        public void Dispose() => events.Unsubscribe(onGameOver);
+        public void Start() => events.Subscribe(onRunEnded);
+        public void Dispose() => events.Unsubscribe(onRunEnded);
 
-        private void Record(GameOverEvent result) => maps.RecordRun(schedule.Map, clock.Seconds, result.Outcome);
+        private void Record(RunEndedEvent result) => maps.RecordRun(schedule.Map, clock.Seconds, result.Outcome);
     }
 }

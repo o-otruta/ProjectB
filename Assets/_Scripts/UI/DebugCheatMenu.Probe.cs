@@ -28,7 +28,7 @@ namespace ProjectB.UI
     public partial class DebugCheatMenu
     {
         private const string ProbeHelp =
-            "status | stage <wave> <ids,csv> <level> | wave <n> | waves frozen|live | ring <count> <rMin> <rMax> | " +
+            "status | stage <minute> <ids,csv> <level> | time <minute> | spawns frozen|live | ring <count> <rMin> <rMax> | " +
             "topup <target> <rMin> <rMax> | clear | grant <id> <level> | god 0|1 | autopause 0|1 | resume | pick | " +
             "freeze 0|1 | ult | hero | hud 0|1 [all] | bot 0|1 | restore | " + DeviceProbeCore.Help;
 
@@ -84,15 +84,16 @@ namespace ProjectB.UI
 
                 case "stage":
                 {
-                    int wave = DeviceProbeCore.Int(a, 1, 20);
+                    // The staged moment in run minutes (22.1h; was a wave number: wave 20 was 5:57).
+                    float minute = DeviceProbeCore.Float(a, 1, 6f);
                     string[] ids = a.Length > 2 ? a[2].Split(',') : Array.Empty<string>();
                     int level = DeviceProbeCore.Int(a, 3, 5);
                     StageProbeBuild(ids, level);
-                    waveManager?.JumpToWave(wave);
+                    waveManager?.JumpToTime(minute * 60f);
                     return ProbeStatus();
                 }
-                case "wave": waveManager?.JumpToWave(DeviceProbeCore.Int(a, 1, 1)); return "ok";
-                case "waves": waveManager?.SetWavesFrozen(a.Length > 1 && a[1] == "frozen"); return "ok";
+                case "time": waveManager?.JumpToTime(DeviceProbeCore.Float(a, 1, 0f) * 60f); return "ok";
+                case "spawns": waveManager?.SetWavesFrozen(a.Length > 1 && a[1] == "frozen"); return "ok";
                 case "ring": return "spawned " + SpawnProbeRing(DeviceProbeCore.Int(a, 1, 60), DeviceProbeCore.Float(a, 2, 8f), DeviceProbeCore.Float(a, 3, 14f));
                 case "topup":
                     probeTopUpTarget = DeviceProbeCore.Int(a, 1, 0);
@@ -199,17 +200,18 @@ namespace ProjectB.UI
             for (int i = 0; i < abilityIds.Length; i++) Granter.GrantUpTo(abilityIds[i].Trim(), level);
         }
 
-        /// <summary>Regular enemies of the current wave's schedule, spawned around the hero at rMin..rMax.</summary>
+        /// <summary>The run's enemies available at its moment (the map's schedule), spawned around the hero at rMin..rMax.</summary>
         private int SpawnProbeRing(int count, float rMin, float rMax)
         {
-            WaveConfig config = waveManager != null ? waveManager.Config : null;
-            if (config == null || config.enemySchedule == null || config.enemySchedule.Count == 0) return 0;
-            int wave = waveManager.CurrentWave;
+            if (waveManager == null) return 0;
+            EnemyRoster roster = waveManager.Scaling.Roster;
+            if (roster == null || roster.Count == 0) return 0;
+            float seconds = waveManager.Scaling.Seconds;
             int spawned = 0;
             for (int i = 0, tries = 0; i < count && tries < count * 4; tries++)
             {
-                EnemyWaveEntry entry = config.enemySchedule[probeMixCursor++ % config.enemySchedule.Count];
-                if (entry == null || entry.enemy == null || entry.minWave > wave || entry.enemy is BossData) continue;
+                RunEnemyEntry entry = roster[probeMixCursor++ % roster.Count];
+                if (entry == null || entry.enemy == null || !entry.IsAvailableAt(seconds) || entry.enemy is BossData) continue;
                 i++;
                 if (waveManager.DebugSpawnEnemyNearHero(entry.enemy, UnityEngine.Random.Range(rMin, rMax)) != null) spawned++;
             }
@@ -245,8 +247,8 @@ namespace ProjectB.UI
         {
             var sb = new StringBuilder(256);
             var inv = CultureInfo.InvariantCulture;
-            sb.Append("{\"wave\":").Append(waveManager != null ? waveManager.CurrentWave : 0);
-            sb.Append(",\"wavesFrozen\":").Append(waveManager != null && waveManager.IsWaveFrozen ? "true" : "false");
+            sb.Append("{\"time\":").Append((waveManager != null ? waveManager.RunSeconds : 0f).ToString("0.#", inv));
+            sb.Append(",\"spawnsFrozen\":").Append(waveManager != null && waveManager.IsWaveFrozen ? "true" : "false");
             sb.Append(",\"alive\":").Append(waveManager != null ? waveManager.EnemiesAlive : 0);
             sb.Append(",\"timeScale\":").Append(Time.timeScale.ToString("0.###", inv));
             sb.Append(",\"fps\":").Append(Context.Fps.ToString("0.#", inv));

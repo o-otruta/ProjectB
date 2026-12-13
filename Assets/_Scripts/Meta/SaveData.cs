@@ -38,7 +38,6 @@ namespace ProjectB.Meta
         // --- Кумулятивная статистика (для ачивок) ---
         public int totalKills;
         public int totalRuns;
-        public int bestWave;
         // 22.1e: runs won by killing the map's boss
         public int victories;
         // 22.1f: the longest run in combat seconds (the record on Game Over and in the menu); old saves start at 0

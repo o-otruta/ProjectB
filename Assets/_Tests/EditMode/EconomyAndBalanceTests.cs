@@ -252,12 +252,12 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void BalanceCurveSimulator_SamplesRunMinutes_AndPlacesWavesOnTheRunClock()
+        public void BalanceCurveSimulator_SamplesRunMinutes_OnTheRunClock()
         {
             WaveConfig config = BalanceCurveSimulator.LoadDefaultWaveConfig();
             Assert.IsNotNull(config);
 
-            // 22.1b: reports sample run minutes {1, 3, 5, 8, 10, 12, 15}; waves only stand in for the schedule until 22.1c.
+            // 22.1b: reports sample run minutes {1, 3, 5, 8, 10, 12, 15}; 22.1h: the run has no wave numbers.
             CollectionAssert.AreEqual(new[] { 1f, 3f, 5f, 8f, 10f, 12f, 15f }, BalanceCurveSimulator.DefaultSampleMinutes);
             string report = BalanceCurveSimulator.BuildSimulationReport(config);
             foreach (string clock in new[] { "t  1:00", "t  3:00", "t  5:00", "t  8:00", "t 10:00", "t 12:00", "t 15:00" })
@@ -269,7 +269,9 @@ namespace ProjectB.Tests.EditMode
             DpsSimulationSummary dps = BalanceCurveSimulator.SimulateBuildDps(config);
             Assert.AreEqual(15f, dps.MapBossArrivalMinutes, 1e-3f);
             StringAssert.Contains("BOSS", BalanceCurveSimulator.BuildSimulationReport(config, new[] { 15f }));
-            StringAssert.Contains("t  1:30 | W  5 |", BalanceCurveSimulator.BuildSimulationReport(config, new[] { 1.5f }), "1:30 falls in W5 (1:14–1:33)");
+            string at130 = BalanceCurveSimulator.BuildSimulationReport(config, new[] { 1.5f });
+            StringAssert.Contains("t  1:30 | HP x", at130, "a sampled minute is a row of run time");
+            StringAssert.DoesNotContain("| W", at130, "no wave numbers in the report");
 
             // Level is non-decreasing over the sampled minutes.
             XpSimulationSummary xp = BalanceCurveSimulator.SimulateXpCurve(config, 1f);

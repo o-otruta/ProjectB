@@ -216,7 +216,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(3, events);
 
             var save = NewSave();
-            save.RecordRunResult(new RunResult { waveReached = 10, bossShardsEarned = runStats.BossShardsEarned });
+            save.RecordRunResult(new RunResult { bossShardsEarned = runStats.BossShardsEarned });
             Assert.AreEqual(8, save.BossShards);
             Assert.AreEqual(8, save.Data.totalBossShardsEarned);
             Assert.IsTrue(save.SpendBossShards(5));

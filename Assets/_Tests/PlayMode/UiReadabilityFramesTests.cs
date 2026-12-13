@@ -489,7 +489,7 @@ namespace ProjectB.Tests.PlayMode
             if (gameOver != null && inTile != null)
             {
                 inTile.SetValue(gameOver, true);
-                gameOver.Show(1, stats.CoinsEarned, RunOutcome.Death);
+                gameOver.Show(stats.CoinsEarned, RunOutcome.Death);
                 yield return WaitRealtime(3.5f);
                 yield return Capture($"run_gameover_tile_{suffix}.png");
                 inTile.SetValue(gameOver, false);

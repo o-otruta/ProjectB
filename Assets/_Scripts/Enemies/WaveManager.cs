@@ -85,17 +85,7 @@ namespace ProjectB.Enemies
         private int separationFrameCounter;
 
         private bool isFtueRun;
-        private LegacyWaveCounter waveCounter;
-        private bool hasInjectedWaveCounter;
 
-        /// <summary>The wave number, a function of run time (22.1d2: <see cref="LegacyWaveCounter"/>).</summary>
-        public int CurrentWave => WaveCounter.CurrentWave;
-
-        /// <summary>
-        /// The run's wave counter. Without a game scope (tests) it follows the director's clock and is advanced by this
-        /// manager's Update and by wave jumps.
-        /// </summary>
-        public LegacyWaveCounter WaveCounter => waveCounter ??= new LegacyWaveCounter(Director.Clock, ResolveDensityConfig(), eventBus);
         public bool IsFtueRun => isFtueRun;
         public void SetFtueRun(bool value) { isFtueRun = value; }
         public int EnemiesAlive => activeEnemies.Count;
@@ -109,6 +99,8 @@ namespace ProjectB.Enemies
         public WaveConfig Config => waveConfig;
         public DensityCurveConfig DensityConfig => densityConfig;
         public SpawnDirector Director => spawnDirector ??= new SpawnDirector(this, densityConfig);
+        /// <summary>Seconds of combat in this run (the run clock the director follows).</summary>
+        public float RunSeconds => Director.Clock.Seconds;
         /// <summary>21.10: the run's seeded spawn stream (enemy picks, packs, formations, spawn points, elites, summons).</summary>
         public SpawnRandom SpawnRng => spawnRandom;
         public bool IsHeroDead => heroHealth != null && heroHealth.IsDead;
@@ -140,7 +132,6 @@ namespace ProjectB.Enemies
         public void SetDensityCurveConfig(DensityCurveConfig cfg)
         {
             densityConfig = cfg;
-            if (!hasInjectedWaveCounter) waveCounter?.SetDensityConfig(cfg);
         }
 
         public static EliteArchetype PickEliteArchetype(float normalizedRoll)
@@ -173,18 +164,12 @@ namespace ProjectB.Enemies
             AttractModeConfig attractConfig = null,
             ProjectB.Elements.ElementalSystem elemental = null,
             EnemyScaling enemyScaling = null,
-            LegacyWaveCounter waveCounter = null,
             AttackMotionConfig attackMotion = null)
         {
             if (enemyScaling != null)
             {
                 this.enemyScaling = enemyScaling;
                 hasInjectedScaling = true;
-            }
-            if (waveCounter != null)
-            {
-                this.waveCounter = waveCounter;
-                hasInjectedWaveCounter = true;
             }
             this.heroHealth = heroHealth;
             this.groundFx = groundFx;
@@ -251,11 +236,9 @@ namespace ProjectB.Enemies
                 return;
             }
 
-            int attractWave = 0;
             if (IsAttractMode)
             {
                 isFtueRun = false;
-                attractWave = attractConfig != null ? Mathf.Max(1, attractConfig.attractWave) : 8;
             }
             else if (saveManager != null)
             {
@@ -269,12 +252,11 @@ namespace ProjectB.Enemies
 
             if (IsAttractMode)
             {
-                // The attract fight keeps the wave number, roster and scaling of its staged wave for the session (22.1c).
-                WaveCounter.Pin(attractWave);
-                if (densityConfig != null) Scaling.PinSeconds(densityConfig.EvaluateWaveStartSeconds(attractWave));
+                // The attract fight keeps the roster and scaling of its staged moment for the session (22.1c, 22.1h).
+                Scaling.PinSeconds(attractConfig != null ? attractConfig.AttractSeconds : AttractModeConfig.DefaultAttractMinute * 60f);
             }
 
-            eventBus?.Subscribe<GameOverEvent>(OnGameOver);
+            eventBus?.Subscribe<RunEndedEvent>(OnRunEnded);
             leashCoroutine = StartCoroutine(LeashCheckCoroutine());
         }
 
@@ -296,7 +278,6 @@ namespace ProjectB.Enemies
             {
                 Director.TickWithDeltaTime(Time.deltaTime);
             }
-            if (!hasInjectedWaveCounter && waveCounter != null) waveCounter.Advance();
 
             if (hasScopedEnemyTick || activeEnemies.Count == 0) return;
             fallbackEnemyTick ??= new EnemyTickSystem(this);
@@ -534,7 +515,7 @@ namespace ProjectB.Enemies
         {
             if (eventBus != null)
             {
-                eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
+                eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
             }
             StopAllCoroutines();
             ClearActiveFrostZones();
@@ -561,7 +542,7 @@ namespace ProjectB.Enemies
             }
         }
 
-        private void OnGameOver(GameOverEvent evt)
+        private void OnRunEnded(RunEndedEvent evt)
         {
             StopAllCoroutines();
             activeSummonedCount = 0;
@@ -879,7 +860,6 @@ namespace ProjectB.Enemies
             Scaling.GetDifficulty(isFtueRun, out hpMult, out dmgMult, applyMutatorHp);
         }
 
-        /// <summary>Multipliers of the moment wave <paramref name="wave"/> starts at (legacy wave-addressed spawns).</summary>
         private DensityCurveConfig ResolveDensityConfig()
         {
             if (densityConfig == null)
@@ -887,15 +867,6 @@ namespace ProjectB.Enemies
                 densityConfig = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
             }
             return densityConfig;
-        }
-
-        private void GetWaveDifficultyMultipliersForWave(int wave, out float hpMult, out float dmgMult, bool applyMutatorHp = true)
-        {
-            DensityCurveConfig density = ResolveDensityConfig();
-            float seconds = density != null
-                ? density.EvaluateWaveStartSeconds(Mathf.Max(1, wave))
-                : Scaling.Seconds;
-            Scaling.GetDifficultyAt(seconds, isFtueRun, out hpMult, out dmgMult, applyMutatorHp);
         }
 
         public EnemyBase SpawnDirectedEnemy(
@@ -936,24 +907,6 @@ namespace ProjectB.Enemies
                 }
             }
 
-            return enemy;
-        }
-
-        public EnemyBase SpawnEnemyForWave(
-            EnemyData selectedType,
-            Vector3 spawnPos,
-            int waveNumber,
-            bool makeElite = false,
-            EliteArchetype eliteArchetype = EliteArchetype.Berserker)
-        {
-            if (selectedType == null) return null;
-            EnsurePoolsInitialized();
-            GetWaveDifficultyMultipliersForWave(waveNumber, out float hpMultiplier, out float damageMultiplier);
-            EnemyBase enemy = SpawnEnemyInstance(selectedType, spawnPos, hpMultiplier, damageMultiplier);
-            if (makeElite && enemy != null)
-            {
-                enemy.MakeElite(eliteArchetype, waveConfig);
-            }
             return enemy;
         }
 
@@ -1327,10 +1280,10 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>
-        /// Moves the run clock to the start of <paramref name="targetWave"/> (DEV menu, staged scenes, benchmarks) and
-        /// clears the map. The wave number follows the clock (22.1d2).
+        /// Moves the run clock to <paramref name="seconds"/> (DEV menu, staged scenes, benchmarks; also backwards) and
+        /// clears the map. The density, roster, enemy scaling and the run's moments follow the clock.
         /// </summary>
-        public void JumpToWave(int targetWave)
+        public void JumpToTime(float seconds)
         {
             if (!Application.isPlaying) return;
             activeSummonedCount = 0;
@@ -1349,21 +1302,19 @@ namespace ProjectB.Enemies
             enemyIterationBuffer.Clear();
             ClearActiveFrostZones();
 
-            int wave = Mathf.Max(1, targetWave);
-            Director.OnJumpToWave(wave);
-            WaveCounter.Advance();
+            Director.OnJumpTo(Mathf.Max(0f, seconds));
             EnsureSpawnRandomSeeded();
         }
 
         // ---- Debug / test mode (used by DebugCheatMenu) ----
 
-        /// <summary>True while spawning is suspended for testing (<see cref="SetWavesFrozen"/>); the wave number still
-        /// follows the run clock - pin it with <see cref="LegacyWaveCounter.Pin"/> to hold it.</summary>
+        /// <summary>True while spawning is suspended for testing (<see cref="SetWavesFrozen"/>); the run clock keeps its
+        /// own course.</summary>
         public bool IsWaveFrozen { get; private set; }
 
         /// <summary>
         /// Freezes or unfreezes the spawn flow. While frozen no horde, mini-boss, map boss or event spawns; enemies
-        /// already on the map (and their summons) keep acting. The run clock and the wave number keep their own course.
+        /// already on the map (and their summons) keep acting. The run clock keeps its own course.
         /// </summary>
         public void SetWavesFrozen(bool frozen)
         {
@@ -1394,7 +1345,7 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>
-        /// Spawns one enemy (or boss) near the hero with the current wave's HP/damage scaling.
+        /// Spawns one enemy (or boss) near the hero with the HP/damage scaling of the run's moment.
         /// Bosses use the full boss initialization (patterns, summons, HP bar).
         /// </summary>
         public EnemyBase DebugSpawnEnemyNearHero(EnemyData data, float distance = 7f, bool makeElite = false, float hpScale = 1f)
@@ -1410,9 +1361,6 @@ namespace ProjectB.Enemies
             {
                 return SpawnBossAt(bossData, pos);
             }
-
-            if (Mathf.Approximately(hpScale, 1f))
-                return SpawnEnemyForWave(data, pos, CurrentWave, makeElite, PickEliteArchetype(Random.value));
 
             return SpawnEventEnemy(data, pos, makeElite, PickEliteArchetype(Random.value), hpScale);
         }
@@ -1532,8 +1480,5 @@ namespace ProjectB.Enemies
 
             PurgeInactiveEnemies();
         }
-
-        [ContextMenu("Debug: Jump To Wave 5")]
-        public void DebugJumpToWave5() => JumpToWave(5);
     }
 }

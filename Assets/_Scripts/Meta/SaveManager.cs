@@ -338,10 +338,6 @@ namespace ProjectB.Meta
             Data.totalKills += result.enemiesKilled;
             Data.totalPlayTime += result.playTime;
             
-            if (result.waveReached > Data.bestWave)
-            {
-                Data.bestWave = result.waveReached;
-            }
             if (result.runSeconds > Data.bestRunSeconds)
             {
                 Data.bestRunSeconds = result.runSeconds;
@@ -352,7 +348,6 @@ namespace ProjectB.Meta
         }
 
         public bool ApplyRunProgressDelta(
-            int wave,
             int deltaCoins,
             int deltaShards,
             int deltaKills,
@@ -388,12 +383,6 @@ namespace ProjectB.Meta
             if (deltaPlayTime > 0f)
             {
                 Data.totalPlayTime += deltaPlayTime;
-                changed = true;
-            }
-
-            if (wave > Data.bestWave)
-            {
-                Data.bestWave = wave;
                 changed = true;
             }
 

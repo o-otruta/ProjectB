@@ -677,7 +677,7 @@ namespace ProjectB.Tests.EditMode
                 stats2.Clock.JumpTo(400f);
                 bus2.Publish(new BossSpawnedEvent("golem", "Golem", 1000, 1000, isMiniBoss: false));
                 stats2.Clock.JumpTo(430f);
-                bus2.Publish(new GameOverEvent(25, 0));
+                bus2.Publish(new RunEndedEvent(0));
                 dying.Dispose();
                 CompletedRunSummary died = RunTelemetrySession.CompletedRuns[1];
                 Assert.AreEqual(RunOutcome.Death, died.Outcome);

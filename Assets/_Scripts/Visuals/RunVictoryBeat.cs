@@ -8,7 +8,7 @@ using VContainer.Unity;
 namespace ProjectB.Visuals
 {
     /// <summary>
-    /// Plan 22.1e: the victory beat. Save, <c>GameOverEvent</c>, achievements and telemetry fire at the victory moment in
+    /// Plan 22.1e: the victory beat. Save, <c>RunEndedEvent</c>, achievements and telemetry fire at the victory moment in
     /// <see cref="GameManager.EndRun"/>; this only delays the victory screen. A fanfare, the world in slow motion while
     /// the boss crumbles, the arena empties and the pickups fly to the hero, then the screen. The hero stays
     /// invulnerable all along. Times are in <see cref="RunVictoryConfig"/>. Zero-GC per tick.

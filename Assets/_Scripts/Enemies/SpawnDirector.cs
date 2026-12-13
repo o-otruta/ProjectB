@@ -256,18 +256,13 @@ namespace ProjectB.Enemies
             return Mathf.Clamp(fallbackTarget, 0f, Mathf.Max(1, maxActive));
         }
 
-        public void OnJumpToWave(int targetWave)
+        /// <summary>
+        /// A time jump (DEV menu, staged scenes, benchmarks): moves the run clock to <paramref name="seconds"/>, also
+        /// backwards, so the density, the roster, the enemy scaling and the run's moments follow it.
+        /// </summary>
+        public void OnJumpTo(float seconds)
         {
-            // A wave jump moves the run clock to the wave's start (22.1d2: also backwards), so the wave number, the
-            // density, the roster, the enemy scaling and the run's moments follow it.
-            // The wave grid is the wave counter's, so the jump lands exactly on the number it shows.
-            int wave = Mathf.Max(1, targetWave);
-            float waveStartSeconds = waveManager != null
-                ? waveManager.WaveCounter.WaveStartSeconds(wave)
-                : densityConfig != null
-                    ? densityConfig.EvaluateWaveStartSeconds(wave)
-                    : (wave - 1) * LegacyWaveCounter.FallbackWaveSeconds;
-            runClock.JumpTo(waveStartSeconds);
+            runClock.JumpTo(Mathf.Max(0f, seconds));
             spawnAccumulator = 0f;
             ClearPendingPack();
             stampedeTracked.Clear();

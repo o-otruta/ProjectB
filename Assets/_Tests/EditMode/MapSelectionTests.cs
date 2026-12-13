@@ -92,9 +92,9 @@ namespace ProjectB.Tests.EditMode
             recorder.Start();
 
             clock.JumpTo(921f);
-            bus.Publish(new GameOverEvent(1, 0, RunOutcome.Victory));
+            bus.Publish(new RunEndedEvent(0, RunOutcome.Victory));
             clock.JumpTo(300f);
-            bus.Publish(new GameOverEvent(1, 0, RunOutcome.Death));
+            bus.Publish(new RunEndedEvent(0, RunOutcome.Death));
 
             Assert.That(maps.GetWins(forest), Is.EqualTo(1));
             Assert.That(maps.GetBestTime(forest), Is.EqualTo(921f));

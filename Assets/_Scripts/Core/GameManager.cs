@@ -26,9 +26,10 @@ namespace ProjectB.Core
         /// End of the run (death, or a victory since 22.1e — see <see cref="Outcome"/>): save, telemetry, run cleanup.
         /// The panel listens to <see cref="OnGameOverPresented"/>.
         /// </summary>
-        public event System.Action<int, int> OnGameOver;
-        /// <summary>Sprint 20.10e: the Game Over panel may appear (after the death or victory beat, or at once without it).</summary>
-        public event System.Action<int, int> OnGameOverPresented;
+        public event System.Action<int> OnGameOver;
+        /// <summary>Sprint 20.10e: the Game Over panel may appear (after the death or victory beat, or at once without it);
+        /// the argument is the run's coins.</summary>
+        public event System.Action<int> OnGameOverPresented;
         public event System.Action OnHeroRevived;
         public event System.Action<int> OnCoinsDoubled;
         public event System.Action<bool> OnPauseStateChanged;
@@ -62,7 +63,6 @@ namespace ProjectB.Core
         private RunVictoryBeat victoryBeat;
         private RunOutcome outcome = RunOutcome.Death;
         private System.Action cachedPresentGameOver;
-        private int presentedWave;
         private float gameplaySpeed = 1f;
         private RunClock runClock;
 
@@ -264,9 +264,8 @@ namespace ProjectB.Core
                 return;
             }
 
-            int wave = waveManager != null ? waveManager.CurrentWave : 1;
             int coins = runStatistics != null ? runStatistics.CoinsEarned : 0;
-            RecordRunProgressToSave(wave, coins, notifyAdRunCompleted: false, isCheckpoint: true);
+            RecordRunProgressToSave(coins, notifyAdRunCompleted: false, isCheckpoint: true);
         }
 
         private void HandleHeroDeath()
@@ -277,7 +276,7 @@ namespace ProjectB.Core
         /// <summary>
         /// Ends the run as <see cref="RunOutcome.Death"/> (the hero died) or <see cref="RunOutcome.Victory"/> (22.1e: the
         /// map's boss was killed, from <c>RunVictoryService</c>). Same path for both: GameOver state, save with the
-        /// checkpoint cleared, <see cref="OnGameOver"/> and <see cref="GameOverEvent"/> with the outcome, then the
+        /// checkpoint cleared, <see cref="OnGameOver"/> and <see cref="RunEndedEvent"/> with the outcome, then the
         /// death or victory beat before the panel. False when the run is already over, in the attract fight, or for
         /// an outcome the game does not end runs with.
         /// </summary>
@@ -292,17 +291,15 @@ namespace ProjectB.Core
             audioManager?.SetMusicDucked(true);
             virtualJoystick?.ResetJoystick();
 
-            int wave = waveManager != null ? waveManager.CurrentWave : 1;
             int coins = runStatistics != null ? runStatistics.CoinsEarned : 0;
             lastShownRunCoins = coins;
 
-            RecordRunProgressToSave(wave, coins, notifyAdRunCompleted: true);
+            RecordRunProgressToSave(coins, notifyAdRunCompleted: true);
 
-            OnGameOver?.Invoke(wave, coins);
-            eventBus?.Publish(new GameOverEvent(wave, coins, outcome));
+            OnGameOver?.Invoke(coins);
+            eventBus?.Publish(new RunEndedEvent(coins, outcome));
 
             // Sprint 20.10e: the panel waits for the death (or victory) beat; everything above runs at the end moment.
-            presentedWave = wave;
             IsGameOverPresented = false;
             cachedPresentGameOver ??= PresentGameOver;
             bool beatPlays = outcome == RunOutcome.Victory
@@ -316,10 +313,10 @@ namespace ProjectB.Core
         {
             if (currentState != GameState.GameOver || IsGameOverPresented) return;
             IsGameOverPresented = true;
-            OnGameOverPresented?.Invoke(presentedWave, lastShownRunCoins);
+            OnGameOverPresented?.Invoke(lastShownRunCoins);
         }
 
-        private void RecordRunProgressToSave(int wave, int coins, bool notifyAdRunCompleted, bool isCheckpoint = false)
+        private void RecordRunProgressToSave(int coins, bool notifyAdRunCompleted, bool isCheckpoint = false)
         {
             int deltaCoins = 0;
             int deltaShards = 0;
@@ -345,7 +342,6 @@ namespace ProjectB.Core
 
                 bool? markInProgress = hasCountedRunInTotals ? (bool?)null : true;
                 saveManager.ApplyRunProgressDelta(
-                    wave,
                     deltaCoins,
                     deltaShards,
                     deltaKills,
@@ -376,7 +372,6 @@ namespace ProjectB.Core
                 {
                     RunResult result = new RunResult
                     {
-                        waveReached = wave,
                         enemiesKilled = deltaKills,
                         coinsEarned = deltaCoins,
                         playTime = deltaTime,
@@ -404,7 +399,6 @@ namespace ProjectB.Core
             else if (runStatistics != null && saveManager != null)
             {
                 saveManager.ApplyRunProgressDelta(
-                    wave,
                     deltaCoins,
                     deltaShards,
                     deltaKills,
@@ -446,9 +440,8 @@ namespace ProjectB.Core
                 return;
             }
 
-            int wave = waveManager != null ? waveManager.CurrentWave : 1;
             int coins = runStatistics != null ? runStatistics.CoinsEarned : 0;
-            RecordRunProgressToSave(wave, coins, notifyAdRunCompleted: false);
+            RecordRunProgressToSave(coins, notifyAdRunCompleted: false);
         }
 
         public void AbandonRunAndGoToMenu()

@@ -46,12 +46,12 @@ namespace ProjectB.UI.DevMenu
             b.Button(() => $"Count: x{count}", () => count = count == 1 ? 3 : count == 3 ? 5 : count == 5 ? 10 : 1);
             b.Toggle("Elite", () => elite, on => elite = on);
 
-            b.Section("Scaling wave");
-            ScaleButton(b, "W-5", -5);
-            ScaleButton(b, "W-1", -1);
-            ScaleButton(b, "W+1", 1);
-            ScaleButton(b, "W+5", 5);
-            b.Button("W25", () => SetScalingWave(25), DevMenuStyle.Boss);
+            b.Section("Scaling moment");
+            ScaleButton(b, "-1 min", -60f);
+            ScaleButton(b, "-15 s", -15f);
+            ScaleButton(b, "+15 s", 15f);
+            ScaleButton(b, "+1 min", 60f);
+            b.Button("15:00", () => SetScalingTime(c.Waves != null ? c.Waves.Scaling.Schedule.bossTimeSeconds : 900f), DevMenuStyle.Boss);
 
             b.Section("Arena");
             b.Button("Barrel", () => Close(() => c.Arena?.SpawnBarrelNearHero(4.5f)), DevMenuStyle.Fire);
@@ -81,16 +81,16 @@ namespace ProjectB.UI.DevMenu
             c.CloseMenu();
         }
 
-        private void ScaleButton(DevMenuBuilder b, string label, int delta) =>
-            b.Button(label, () => SetScalingWave((c.Waves != null ? c.Waves.CurrentWave : 1) + delta), DevMenuStyle.Action);
+        private void ScaleButton(DevMenuBuilder b, string label, float deltaSeconds) =>
+            b.Button(label, () => SetScalingTime((c.Waves != null ? c.Waves.RunSeconds : 0f) + deltaSeconds), DevMenuStyle.Action);
 
-        /// <summary>Changes the current wave (HP / damage scaling of spawned enemies); clears the map like any jump.</summary>
-        private void SetScalingWave(int wave)
+        /// <summary>Moves the run clock (HP / damage scaling and roster of spawned enemies); clears the map like any jump.</summary>
+        private void SetScalingTime(float seconds)
         {
             if (c.Waves == null) return;
-            c.Waves.JumpToWave(Mathf.Max(1, wave));
+            c.Waves.JumpToTime(Mathf.Max(0f, seconds));
             if (c.TestMode) c.HideBossBar();
-            notice = c.TestMode ? null : "Waves are running: turn on Test mode to stop spawns";
+            notice = c.TestMode ? null : "Spawning runs: turn on Test mode to stop it";
         }
 
         /// <summary>One button per formation of the density config: "Formation: bat ring", "Formation: goblin corridor"...</summary>
@@ -118,8 +118,8 @@ namespace ProjectB.UI.DevMenu
         private string StatusLine()
         {
             if (!string.IsNullOrEmpty(notice)) return "<color=#FF9966>" + notice + "</color>";
-            int wave = c.Waves != null ? c.Waves.CurrentWave : 0;
-            return $"W{wave} scaling  |  {(c.TestMode ? "test mode: waves stopped" : "waves running")}";
+            int seconds = c.Waves != null ? Mathf.FloorToInt(c.Waves.RunSeconds) : 0;
+            return $"{seconds / 60}:{seconds % 60:00} scaling  |  {(c.TestMode ? "test mode: spawning stopped" : "spawning runs")}";
         }
 
         private void Rebuild()

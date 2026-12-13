@@ -600,7 +600,7 @@ namespace ProjectB.UI
             if (sfxValueText != null) sfxValueText.text = $"{Mathf.RoundToInt(sfx * 100f)}%";
         }
 
-        private void HandleGameOver(int _, int __)
+        private void HandleGameOver(int _)
         {
             abilityCard?.Hide(restoreFocus: false);
             if (IsReactionCodexOpen) reactionCodex.Hide();

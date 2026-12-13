@@ -29,8 +29,8 @@ namespace ProjectB.Tests.EditMode
                     entries.Add(new RunEnemyEntry
                     {
                         enemy = e.enemy,
-                        debutSeconds = e.minWave <= 1 ? 0f : clock.EvaluateWaveStartSeconds(e.minWave),
-                        endSeconds = e.maxWave > 0 ? clock.EvaluateWaveStartSeconds(e.maxWave + 1) : 0f,
+                        debutSeconds = e.minWave <= 1 ? 0f : WaveStartSeconds(clock, e.minWave),
+                        endSeconds = e.maxWave > 0 ? WaveStartSeconds(clock, e.maxWave + 1) : 0f,
                         spawnWeight = e.spawnWeight
                     });
                 }
@@ -61,6 +61,12 @@ namespace ProjectB.Tests.EditMode
             schedule.ftueWindows = windows.ToArray();
             return schedule;
         }
+
+        /// <summary>Seconds of one wave of a rig's wave-addressed enemy list (the run has no waves since 22.1h).</summary>
+        public const float RigWaveSeconds = 18f;
+
+        private static float WaveStartSeconds(DensityCurveConfig clock, int wave) =>
+            Mathf.Max(0f, clock.initialStartDelay) + (wave - 1) * RigWaveSeconds;
 
         private static AnimationCurve Flat(float value)
         {

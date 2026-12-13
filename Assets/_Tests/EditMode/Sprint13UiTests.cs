@@ -903,7 +903,7 @@ namespace ProjectB.Tests.EditMode
             SetPrivate(ui, "runStatistics", stats);
 
             // EditMode Show() snaps immediately to final values.
-            ui.Show(12, 500);
+            ui.Show(500);
             Assert.IsFalse(ui.IsCounting, "EditMode Show snaps without leaving active counters");
             Assert.AreEqual("1\u00A0234", kills.text);
             Assert.AreEqual(Loc.Format("ui.gameover.time_upper", "02:05"), wave.text, "22.1f: the run time under the title");
@@ -913,11 +913,11 @@ namespace ProjectB.Tests.EditMode
 
             // Variant B: the run time stays in the tile, the line under the title hides.
             SetPrivate(ui, "runTimeInTile", true);
-            ui.Show(12, 500);
+            ui.Show(500);
             Assert.IsFalse(wave.gameObject.activeSelf);
             Assert.AreEqual("02:05", time.text);
             SetPrivate(ui, "runTimeInTile", false);
-            ui.Show(12, 500);
+            ui.Show(500);
             Assert.IsTrue(wave.gameObject.activeSelf);
 
             // Deterministic animated count-up stepping + Zero-GC check.

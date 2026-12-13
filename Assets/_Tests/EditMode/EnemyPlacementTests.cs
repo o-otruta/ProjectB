@@ -79,7 +79,7 @@ namespace ProjectB.Tests.EditMode
 
         private EnemyBase Spawn(WaveManager waves, EnemyData data, Vector3 position)
         {
-            EnemyBase enemy = waves.SpawnEnemyForWave(data, position, 1);
+            EnemyBase enemy = waves.SpawnEventEnemy(data, position);
             Assert.IsNotNull(enemy);
             enemy.gameObject.layer = enemyLayer;
             Assert.IsNotNull(enemy.GetComponent<Rigidbody>(), "Enemies carry a kinematic Rigidbody");

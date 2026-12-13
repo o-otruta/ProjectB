@@ -58,7 +58,6 @@ namespace ProjectB.Tests.EditMode
             public RunScheduleConfig Schedule;
             public RunClock Clock;
             public MapBossDirector Boss;
-            public LegacyWaveCounter Counter;
             public MiniBossSpawner MiniBosses;
             public RunTimeline Timeline;
 
@@ -67,7 +66,6 @@ namespace ProjectB.Tests.EditMode
                 Clock.Tick(dt, GameState.Playing);
                 Timeline.Advance();
                 Boss.Advance();
-                Counter.Advance();
                 MiniBosses.Tick();
             }
 
@@ -123,11 +121,9 @@ namespace ProjectB.Tests.EditMode
             rig.Waves.SetRunSchedule(rig.Schedule);
             rig.Waves.EnsurePoolsInitialized();
 
-            var density = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
             rig.Clock = rig.Waves.Director.Clock;
             var provider = new RunScheduleProvider(rig.Schedule);
             rig.Boss = new MapBossDirector(rig.Waves, provider, rig.Clock, rig.Bus);
-            rig.Counter = new LegacyWaveCounter(rig.Clock, density, rig.Bus);
             rig.Timeline = new RunTimeline(provider, rig.Clock, rig.Bus);
             rig.Timeline.Reseed(1);
             rig.MiniBosses = new MiniBossSpawner(rig.Waves, rig.Bus, bossDirector: rig.Boss);
@@ -245,25 +241,6 @@ namespace ProjectB.Tests.EditMode
             rig.Step(0.5f);
             rig.Step(0.5f);
             Assert.AreEqual(1, rig.MiniBosses.SpawnedCount, "the waiting mini-boss comes after the fight");
-        }
-
-        [Test]
-        public void WaveNumber_KeepsCounting_ThroughTheBossFight()
-        {
-            Rig rig = CreateRig();
-            var waves = new List<int>();
-            rig.Bus.Subscribe<WaveCompletedEvent>(e => waves.Add(e.NextWave));
-            rig.Clock.JumpTo(BossSeconds);
-            rig.Boss.Advance();
-            rig.Counter.Advance();
-            Assert.IsTrue(rig.Boss.IsBossPhase);
-            int atBoss = rig.Counter.CurrentWave;
-            waves.Clear();
-
-            for (int i = 0; i < 240; i++) rig.Step(0.25f); // 60 s of boss fight
-            Assert.IsTrue(rig.Boss.IsBossPhase);
-            Assert.Greater(rig.Counter.CurrentWave, atBoss + 2, "the wave number does not stop on the boss");
-            Assert.AreEqual(rig.Counter.CurrentWave - atBoss, waves.Count, "one event per wave in the fight");
         }
 
         [Test]

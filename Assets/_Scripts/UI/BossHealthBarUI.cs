@@ -251,7 +251,7 @@ namespace ProjectB.UI
             eventBus.Subscribe<BossSpawnedEvent>(OnBossSpawned);
             eventBus.Subscribe<BossHealthChangedEvent>(OnBossHealthChanged);
             eventBus.Subscribe<BossDefeatedEvent>(OnBossDefeated);
-            eventBus.Subscribe<GameOverEvent>(OnGameOver);
+            eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
             isSubscribed = true;
         }
 
@@ -262,7 +262,7 @@ namespace ProjectB.UI
             eventBus.Unsubscribe<BossSpawnedEvent>(OnBossSpawned);
             eventBus.Unsubscribe<BossHealthChangedEvent>(OnBossHealthChanged);
             eventBus.Unsubscribe<BossDefeatedEvent>(OnBossDefeated);
-            eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
+            eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
             isSubscribed = false;
         }
 
@@ -316,7 +316,7 @@ namespace ProjectB.UI
             }
         }
 
-        private void OnGameOver(GameOverEvent _)
+        private void OnRunEnded(RunEndedEvent _)
         {
             Hide();
         }

@@ -170,7 +170,7 @@ namespace ProjectB.UI
                 eventBus.Subscribe<WaveEventEndedEvent>(OnWaveEventEnded);
                 eventBus.Subscribe<WaveMutatorStartedEvent>(OnWaveMutatorStarted);
                 eventBus.Subscribe<WaveMutatorEndedEvent>(OnWaveMutatorEnded);
-                eventBus.Subscribe<GameOverEvent>(OnGameOver);
+                eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
                 isSubscribed = true;
             }
         }
@@ -187,7 +187,7 @@ namespace ProjectB.UI
                 eventBus.Unsubscribe<WaveEventEndedEvent>(OnWaveEventEnded);
                 eventBus.Unsubscribe<WaveMutatorStartedEvent>(OnWaveMutatorStarted);
                 eventBus.Unsubscribe<WaveMutatorEndedEvent>(OnWaveMutatorEnded);
-                eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
+                eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
                 isSubscribed = false;
             }
         }
@@ -310,7 +310,7 @@ namespace ProjectB.UI
                 }
         }
 
-        private void OnGameOver(GameOverEvent _)
+        private void OnRunEnded(RunEndedEvent _)
         {
             Hide();
         }

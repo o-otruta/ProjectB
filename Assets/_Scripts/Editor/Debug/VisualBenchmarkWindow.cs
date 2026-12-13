@@ -19,7 +19,7 @@ namespace ProjectB.EditorScripts
         public int seed = 1900;
         public string heroId = "knight";
         public string metaProfilePath = BalanceBotEditorStartup.FULL_PROFILE_PATH;
-        public int stagedWave = 34;
+        public float stagedMinute = 10f;
         public bool sceneNatural = true;
         public bool sceneHorde = true;
         public bool sceneBoss = true;
@@ -183,7 +183,7 @@ namespace ProjectB.EditorScripts
                 HeroId = string.IsNullOrEmpty(o.heroId) ? "knight" : o.heroId,
                 BotConfigTemplate = AssetDatabase.LoadAssetAtPath<BalanceBotConfig>(BalanceBotEditorStartup.DEFAULT_CONFIG_PATH),
                 MetaProfile = AssetDatabase.LoadAssetAtPath<BalanceBotMetaProfile>(o.metaProfilePath),
-                StagedWave = Mathf.Max(1, o.stagedWave),
+                StagedMinute = Mathf.Max(0f, o.stagedMinute),
                 CaptureLandscape = o.landscape,
                 CapturePortrait = o.portrait,
                 LandscapeFovVariants = o.ParseFovs(),
@@ -297,7 +297,7 @@ namespace ProjectB.EditorScripts
             options.seed = EditorGUILayout.IntField("Arena seed", options.seed);
             options.heroId = EditorGUILayout.TextField("Hero id", options.heroId);
             metaProfile = (BalanceBotMetaProfile)EditorGUILayout.ObjectField("Meta profile", metaProfile, typeof(BalanceBotMetaProfile), false);
-            options.stagedWave = EditorGUILayout.IntSlider("Staged wave", options.stagedWave, 1, 100);
+            options.stagedMinute = EditorGUILayout.Slider("Staged minute", options.stagedMinute, 0f, 20f);
             boss = (EnemyData)EditorGUILayout.ObjectField("Boss", boss, typeof(EnemyData), false);
 
             EditorGUILayout.Space(6f);

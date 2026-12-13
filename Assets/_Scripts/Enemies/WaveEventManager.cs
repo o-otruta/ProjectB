@@ -207,7 +207,7 @@ namespace ProjectB.Enemies
         private void Subscribe()
         {
             if (isSubscribed || eventBus == null || (launchContext != null && launchContext.IsAttract)) return;
-            eventBus.Subscribe<GameOverEvent>(OnGameOver);
+            eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
             isSubscribed = true;
         }
 
@@ -216,7 +216,7 @@ namespace ProjectB.Enemies
         private void Unsubscribe()
         {
             if (!isSubscribed || eventBus == null) return;
-            eventBus.Unsubscribe<GameOverEvent>(OnGameOver);
+            eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
             isSubscribed = false;
         }
 
@@ -611,7 +611,7 @@ namespace ProjectB.Enemies
             eventBus?.Publish(new WaveEventEndedEvent(endedType, completed, rewardPosition));
         }
 
-        private void OnGameOver(GameOverEvent _)
+        private void OnRunEnded(RunEndedEvent _)
         {
             EndCurrentEvent(completed: false, Vector3.zero);
             EndCurrentMutator(completed: false);

@@ -174,7 +174,6 @@ namespace ProjectB.Tests.EditMode
         {
             using var save = new SaveManager(new InMemorySaveStorage());
             save.Data.bestRunSeconds = 492.8f; // 08:12
-            save.Data.bestWave = 1; // ignored by time goals
             save.CompleteAchievement("reach_wave_5", saveImmediately: false);
             save.CompleteAchievement("reach_wave_10", saveImmediately: false);
             save.CompleteAchievement("reach_wave_20", saveImmediately: false);

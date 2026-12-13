@@ -52,7 +52,7 @@ namespace ProjectB.Tests.EditMode
             game = Track(new GameObject("Game")).AddComponent<GameManager>();
             game.Construct(hero, null, null, null, null, bus);
             Method<GameManager>("Start").Invoke(game, null);
-            game.OnGameOverPresented += (_, _) => presentedCount++;
+            game.OnGameOverPresented += _ => presentedCount++;
 
             config = Track(ScriptableObject.CreateInstance<HeroDeathConfig>());
             var hitFeel = Resources.Load<HitFeelConfig>("HitFeelConfig");
@@ -81,7 +81,7 @@ namespace ProjectB.Tests.EditMode
         public void Death_FiresGameOverAtOnce_ButShowsThePanelAfterTheBeat()
         {
             int gameOverEvents = 0;
-            bus.Subscribe<GameOverEvent>(_ => gameOverEvents++);
+            bus.Subscribe<RunEndedEvent>(_ => gameOverEvents++);
 
             Kill();
             Assert.That(game.IsGameOver, Is.True);

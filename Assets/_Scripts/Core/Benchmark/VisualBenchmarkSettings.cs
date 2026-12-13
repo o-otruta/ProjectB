@@ -59,7 +59,9 @@ namespace ProjectB.Core.Benchmark
         public string HeroId = "knight";
         public BalanceBotConfig BotConfigTemplate;
         public BalanceBotMetaProfile MetaProfile;
-        public int StagedWave = 34;
+        /// <summary>Run minute the staged scenes hold (22.1h; was wave 34, 10:06).</summary>
+        public float StagedMinute = 10f;
+        public float StagedSeconds => Mathf.Max(0f, StagedMinute) * 60f;
         public List<VisualBenchmarkScene> Scenes = new List<VisualBenchmarkScene>
         {
             VisualBenchmarkScene.NaturalW34,

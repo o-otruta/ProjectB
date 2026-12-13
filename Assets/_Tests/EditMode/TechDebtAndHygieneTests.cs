@@ -176,23 +176,6 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveManager_SpawnEnemyForWave_DoesNotMutateCurrentWave()
-        {
-            var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
-            enemyData.hp = 100;
-            enemyData.speed = 3f;
-            enemyData.contactDamage = 5;
-
-            var waveGo = Track(new GameObject("G8WaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            Assert.AreEqual(1, waveMgr.CurrentWave);
-
-            EnemyBase spawnedEnemy = waveMgr.SpawnEnemyForWave(enemyData, Vector3.right * 4f, waveNumber: 25);
-            Assert.IsNotNull(spawnedEnemy);
-            Assert.AreEqual(1, waveMgr.CurrentWave, "SpawnEnemyForWave must not mutate WaveManager.CurrentWave");
-        }
-
-        [Test]
         public void UrpSettings_UseSingleProjectBPostFxProfile_NoSampleSceneProfile_AndMobileShadowDistance30()
         {
             Assert.IsFalse(File.Exists("Assets/Settings/SampleSceneProfile.asset"), "SampleSceneProfile.asset must be deleted");

@@ -473,7 +473,7 @@ namespace ProjectB.Tests.EditMode
                         _ => EliteArchetype.HasteAura
                     };
 
-                    EnemyBase enemy = waveMgr.SpawnEnemyForWave(archetypeData, pos, waveNumber: 40, makeElite: isElite, eliteArchetype: eliteType);
+                    EnemyBase enemy = waveMgr.SpawnEventEnemy(archetypeData, pos, makeElite: isElite, eliteArchetype: eliteType);
                     // Give high HP so enemies survive multiple frames of heavy AoE bombardment during the stress test
                     typeof(EnemyBase).GetField("maxHp", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(enemy, 50000);
                     typeof(EnemyBase).GetField("currentHp", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(enemy, 50000);

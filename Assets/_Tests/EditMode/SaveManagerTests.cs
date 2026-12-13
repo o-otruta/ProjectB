@@ -71,32 +71,32 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void RecordRunResult_UpdatesTotalsAndBestWave()
+        public void RecordRunResult_UpdatesTotalsAndBestRunTime()
         {
             saveManager.RecordRunResult(new RunResult
             {
-                waveReached = 12,
                 enemiesKilled = 85,
                 coinsEarned = 240,
-                playTime = 180f
+                playTime = 180f,
+                runSeconds = 180f
             });
 
             Assert.AreEqual(1, saveManager.Data.totalRuns);
-            Assert.AreEqual(12, saveManager.Data.bestWave);
+            Assert.AreEqual(180f, saveManager.Data.bestRunSeconds, 1e-4f);
             Assert.AreEqual(85, saveManager.Data.totalKills);
             Assert.AreEqual(240, saveManager.Data.coins);
             Assert.IsFalse(saveManager.IsDirty);
 
             saveManager.RecordRunResult(new RunResult
             {
-                waveReached = 7,
                 enemiesKilled = 30,
                 coinsEarned = 60,
-                playTime = 90f
+                playTime = 90f,
+                runSeconds = 90f
             });
 
             Assert.AreEqual(2, saveManager.Data.totalRuns);
-            Assert.AreEqual(12, saveManager.Data.bestWave);
+            Assert.AreEqual(180f, saveManager.Data.bestRunSeconds, 1e-4f, "a shorter run keeps the record");
             Assert.AreEqual(115, saveManager.Data.totalKills);
             Assert.AreEqual(300, saveManager.Data.coins);
         }

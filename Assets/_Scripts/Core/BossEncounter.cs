@@ -57,7 +57,7 @@ namespace ProjectB.Core
         public void Initialize()
         {
             events.Subscribe<BossSpawnedEvent>(OnBossSpawned);
-            events.Subscribe<GameOverEvent>(OnGameOver);
+            events.Subscribe<RunEndedEvent>(OnRunEnded);
             game.OnHeroRevived += OnRevive;
         }
 
@@ -143,7 +143,7 @@ namespace ProjectB.Core
             if (compass != null) compass.BossTarget = target;
         }
 
-        private void OnGameOver(GameOverEvent evt)
+        private void OnRunEnded(RunEndedEvent evt)
         {
             if (evt.Outcome == RunOutcome.Victory)
             {
@@ -197,7 +197,7 @@ namespace ProjectB.Core
             EndEncounter(boss);
             CancelDeath();
             events.Unsubscribe<BossSpawnedEvent>(OnBossSpawned);
-            events.Unsubscribe<GameOverEvent>(OnGameOver);
+            events.Unsubscribe<RunEndedEvent>(OnRunEnded);
             game.OnHeroRevived -= OnRevive;
         }
     }

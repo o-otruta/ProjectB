@@ -8,7 +8,8 @@
 # stages the dense scene and measures live frames. The build needs the probe: a release+probe or Development build.
 #
 # Environment (defaults in brackets):
-#   WAVE [34]  ENEMIES [200]  LEVEL [5]   wave, enemies kept alive by the top-up, ability level of the staged build
+#   MINUTE [10]  ENEMIES [200]  LEVEL [5]   run minute (10:00 was wave 34), enemies kept alive by the top-up,
+#                  ability level of the staged build
 #   BOT [1]        1: the balance bot moves the hero and collects pickups (close to real play); 0: the hero stands
 #                  in god mode and pickups pile up (heavier than real play)
 #   GFX [auto]     auto: the quality ladder decides; a number fixes that level
@@ -27,7 +28,7 @@
 set -u
 cd "$(dirname "$0")/../.."
 BUILD="$1"; OUT="$2"
-WAVE="${WAVE:-34}"; ENEMIES="${ENEMIES:-200}"; LEVEL="${LEVEL:-5}"; BOT="${BOT:-1}"; GFX="${GFX:-auto}"
+MINUTE="${MINUTE:-10}"; ENEMIES="${ENEMIES:-200}"; LEVEL="${LEVEL:-5}"; BOT="${BOT:-1}"; GFX="${GFX:-auto}"
 RUNS="${RUNS:-5}"; PLAN="${PLAN:-}"; STOP="${STOP:-1}"; PORT="${PORT:-8125}"; PLAY_TAP="${PLAY_TAP:-197 197}"
 if [ "$GFX" = "auto" ]; then WARM="${WARM:-50}"; else WARM="${WARM:-25}"; fi
 export PYTHONIOENCODING=utf-8 PHONE_CDP_PORT="${PHONE_CDP_PORT:-9334}"
@@ -57,7 +58,7 @@ echo "run started: $(probe gfx | cut -c1-110)"
 sleep 32
 if [ "$GFX" != "auto" ]; then probe "gfx auto 0" >/dev/null; probe "gfx level $GFX" >/dev/null; fi
 
-"$PY" tools/webcheck/phone_probe.py stage "$OUT/dense" "$WAVE" "$ENEMIES" "$LEVEL" 2>&1 | tail -1 | cut -c1-80
+"$PY" tools/webcheck/phone_probe.py stage "$OUT/dense" "$MINUTE" "$ENEMIES" "$LEVEL" 2>&1 | tail -1 | cut -c1-80
 [ "$BOT" = "1" ] && probe "bot 1" >/dev/null
 # A LevelUp left open stops the clock (auto-pick is on after staging, but one modal can already be up); the probe
 # picks a card, so the layout of the orientation does not matter.

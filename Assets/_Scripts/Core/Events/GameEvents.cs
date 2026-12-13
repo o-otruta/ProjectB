@@ -184,22 +184,6 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// The wave number changed (22.1d2: <see cref="ProjectB.Core.LegacyWaveCounter"/>, a function of run time).
-    /// Played time publishes one event per wave, in order; a clock jump publishes one event from the old to the new wave.
-    /// </summary>
-    public struct WaveCompletedEvent
-    {
-        public int CompletedWave;
-        public int NextWave;
-
-        public WaveCompletedEvent(int completedWave, int nextWave)
-        {
-            CompletedWave = completedWave;
-            NextWave = nextWave;
-        }
-    }
-
-    /// <summary>
     /// Герой получил новый уровень. Публикуется из HeroExperience.LevelUp()
     /// </summary>
     public struct HeroLeveledUpEvent
@@ -250,21 +234,15 @@ namespace ProjectB.Core.Events
     /// <summary>
     /// The run ended: the hero died or (22.1e) the map's boss was killed — <see cref="Outcome"/>. Published once from
     /// <see cref="GameManager.EndRun"/> at the moment of the end, after the save. <see cref="CoinsEarned"/> includes
-    /// the victory reward.
+    /// the victory reward. The run's seconds are the run clock's.
     /// </summary>
-    public struct GameOverEvent
+    public struct RunEndedEvent
     {
-        public int WaveReached;
         public int CoinsEarned;
         public RunOutcome Outcome;
 
-        public GameOverEvent(int waveReached, int coinsEarned) : this(waveReached, coinsEarned, RunOutcome.Death)
+        public RunEndedEvent(int coinsEarned, RunOutcome outcome = RunOutcome.Death)
         {
-        }
-
-        public GameOverEvent(int waveReached, int coinsEarned, RunOutcome outcome)
-        {
-            WaveReached = waveReached;
             CoinsEarned = coinsEarned;
             Outcome = outcome;
         }

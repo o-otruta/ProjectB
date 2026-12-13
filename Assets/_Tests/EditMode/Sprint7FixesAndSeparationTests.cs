@@ -248,7 +248,7 @@ namespace ProjectB.Tests.EditMode
             for (int i = 0; i < 120; i++)
             {
                 Vector3 spawnPos = new Vector3((i % 10) * 0.2f, 0f, (i / 10) * 0.2f);
-                waveMgr.SpawnEnemyForWave(enemyData, spawnPos, waveNumber: 5);
+                waveMgr.SpawnEventEnemy(enemyData, spawnPos);
             }
 
             waveMgr.RunSeparationStep(); // warmup
@@ -299,9 +299,6 @@ namespace ProjectB.Tests.EditMode
 
             var waveGo = Track(new GameObject("AbandonTestWaveMgr"));
             var waveMgr = waveGo.AddComponent<WaveManager>();
-            // The wave number follows run time (22.1d2): put the run at W7's start.
-            waveMgr.Director.OnJumpToWave(7);
-            waveMgr.WaveCounter.Advance();
 
             gm.Construct(null, waveMgr, saveManager, runStats, null, bus, null, null);
 
@@ -339,7 +336,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(pauseUi.IsPanelOpen);
             Assert.IsTrue(gm.IsPaused);
 
-            // Confirm saves earned coins, kills, wave, and closes panels
+            // Confirm saves earned coins, kills, the run time record, and closes panels
             pauseUi.OnQuitToMenuClicked();
             Assert.IsTrue(pauseUi.IsQuitConfirmOpen);
             pauseUi.OnConfirmQuitClicked();
@@ -348,7 +345,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(pauseUi.IsPanelOpen);
             Assert.AreEqual(125, saveManager.Data.coins);
             Assert.AreEqual(14, saveManager.Data.totalKills);
-            Assert.AreEqual(7, saveManager.Data.bestWave);
+            Assert.AreEqual(95f, saveManager.Data.bestRunSeconds, 0.01f);
             Assert.AreEqual(1, saveManager.Data.totalRuns);
             Assert.AreEqual(95f, saveManager.Data.totalPlayTime, 0.01f);
 

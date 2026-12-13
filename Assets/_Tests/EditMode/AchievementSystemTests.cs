@@ -353,7 +353,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(Completed("reach_wave_20"));
                 Assert.IsFalse(Completed("fate_w25"), "A rerolled run cannot complete Trust in Fate");
 
-                bus.Publish(new GameOverEvent(25, 10));
+                bus.Publish(new RunEndedEvent(10));
             }
             finally
             {
@@ -362,7 +362,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void RunTracker_SurviveSeconds_TriggersFromRunClock_NotWaveCompletedEvent()
+        public void RunTracker_SurviveSeconds_TriggersFromRunClock()
         {
             using var bus = new GameEventBus();
             var clock = new RunClock();
@@ -371,7 +371,6 @@ namespace ProjectB.Tests.EditMode
             tracker.Start();
             try
             {
-                bus.Publish(new WaveCompletedEvent(1, 35));
                 Assert.IsFalse(Completed("reach_wave_5"));
                 Assert.IsFalse(Completed("reach_wave_10"));
                 Assert.IsFalse(Completed("reach_wave_20"));

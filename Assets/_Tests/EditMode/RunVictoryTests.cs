@@ -204,7 +204,7 @@ namespace ProjectB.Tests.EditMode
             {
                 float angle = i * Mathf.PI * 2f / count;
                 var position = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * 8f;
-                Assert.IsNotNull(rig.Waves.SpawnEnemyForWave(rig.Mob, position, 1));
+                Assert.IsNotNull(rig.Waves.SpawnEventEnemy(rig.Mob, position));
             }
         }
 
@@ -271,10 +271,10 @@ namespace ProjectB.Tests.EditMode
         public void Victory_EndsTheRunLikeADeath_ButAsAVictory_AndPaysTheRewardOnce()
         {
             Rig rig = CreateRig();
-            var gameOvers = new List<GameOverEvent>();
-            rig.Bus.Subscribe<GameOverEvent>(e => gameOvers.Add(e));
+            var gameOvers = new List<RunEndedEvent>();
+            rig.Bus.Subscribe<RunEndedEvent>(e => gameOvers.Add(e));
             int presented = 0;
-            rig.Game.OnGameOverPresented += (_, _) => presented++;
+            rig.Game.OnGameOverPresented += _ => presented++;
 
             rig.Statistics.AddCoin(100);
             rig.Game.CheckpointRunProgress();
@@ -319,8 +319,8 @@ namespace ProjectB.Tests.EditMode
         public void Death_StaysADeath()
         {
             Rig rig = CreateRig();
-            var gameOvers = new List<GameOverEvent>();
-            rig.Bus.Subscribe<GameOverEvent>(e => gameOvers.Add(e));
+            var gameOvers = new List<RunEndedEvent>();
+            rig.Bus.Subscribe<RunEndedEvent>(e => gameOvers.Add(e));
             rig.Statistics.AddCoin(100);
 
             Assert.IsTrue(rig.Game.EndRun(RunOutcome.Death));
@@ -328,7 +328,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(RunOutcome.Death, gameOvers[0].Outcome);
             Assert.AreEqual(100, rig.Statistics.CoinsEarned, "no reward for a death");
             Assert.AreEqual(0, rig.Save.Data.victories);
-            Assert.AreEqual(RunOutcome.Death, new GameOverEvent(3, 10).Outcome, "the old constructor is a death");
+            Assert.AreEqual(RunOutcome.Death, new RunEndedEvent(10).Outcome, "an end without an outcome is a death");
 
             Assert.IsFalse(rig.Game.EndRun(RunOutcome.TimeLimit), "the game ends runs only as Death or Victory");
             Assert.IsFalse(rig.Victory.Win(rig.Schedule.boss, 1f), "no victory after the death");
@@ -408,7 +408,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(rig.Clock.Tick(1f, rig.Game.CurrentState), "the run clock stands after the victory");
             Assert.AreEqual(seconds, rig.Clock.Seconds, 1e-4f);
 
-            rig.Waves.SpawnEnemyForWave(rig.Mob, new Vector3(5f, 0f, 5f), 1);
+            rig.Waves.SpawnEventEnemy(rig.Mob, new Vector3(5f, 0f, 5f));
             for (int i = 0; i < 20; i++) rig.Step(0.25f);
             Assert.AreEqual(0, rig.MiniBosses.SpawnedCount);
         }
@@ -422,7 +422,7 @@ namespace ProjectB.Tests.EditMode
             var time = Dispose(new HitStopService(hitFeel, rig.Game));
             var beat = Dispose(new RunVictoryBeat(config, rig.Game, rig.Hero, time));
             int presented = 0;
-            rig.Game.OnGameOverPresented += (_, _) => presented++;
+            rig.Game.OnGameOverPresented += _ => presented++;
 
             Assert.IsTrue(rig.Victory.Win(rig.Schedule.boss, 30f));
             Assert.IsTrue(beat.IsPlaying);
@@ -530,7 +530,7 @@ namespace ProjectB.Tests.EditMode
             GameOverUI ui = BuildScreen(CreateSave(totalRuns: 5), statistics, out Button restart, out Button menu,
                 out Button revive, out TMP_Text title);
 
-            ui.Show(30, statistics.CoinsEarned, RunOutcome.Victory);
+            ui.Show(statistics.CoinsEarned, RunOutcome.Victory);
 
             Assert.IsTrue(ui.IsVictoryScreen);
             Assert.AreEqual(Loc.Get("ui.gameover.victory"), title.text);
@@ -549,7 +549,7 @@ namespace ProjectB.Tests.EditMode
             }
 
             // The same screen after a death is the defeat screen again.
-            ui.Show(30, 100, RunOutcome.Death);
+            ui.Show(100, RunOutcome.Death);
             Assert.IsFalse(ui.IsVictoryScreen);
             Assert.AreEqual(Loc.Get("ui.gameover.defeated"), title.text);
             Assert.AreEqual(UiTheme.Current.danger, title.color);
@@ -565,7 +565,7 @@ namespace ProjectB.Tests.EditMode
                 out _, out _);
             Assert.IsTrue(ui.IsFirstRunGameOver);
 
-            Assert.DoesNotThrow(() => ui.Show(20, statistics.CoinsEarned, RunOutcome.Victory));
+            Assert.DoesNotThrow(() => ui.Show(statistics.CoinsEarned, RunOutcome.Victory));
             Assert.IsTrue(ui.IsVictoryScreen);
             Assert.IsTrue(restart.gameObject.activeSelf);
             Assert.IsTrue(menu.gameObject.activeSelf);

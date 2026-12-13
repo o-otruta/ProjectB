@@ -18,7 +18,7 @@ namespace ProjectB.Core
     /// kills or combo, the coins on the arena are credited and fly to the hero, the crystals fly to the hero without XP,
     /// the run gets its victory reward (<see cref="RunScheduleConfig.victoryCoinMultiplier"/>, once, before the save),
     /// and <see cref="GameManager.EndRun"/> ends the run as <see cref="RunOutcome.Victory"/>: GameOver state, save,
-    /// <see cref="GameOverEvent"/>, achievements, telemetry. The run clock stops with the GameOver state. The slow
+    /// <see cref="RunEndedEvent"/>, achievements, telemetry. The run clock stops with the GameOver state. The slow
     /// motion and the delay before the victory screen are <see cref="RunVictoryBeat"/>'s.
     /// Registered for real runs only (the attract fight never gets a boss).
     /// </summary>

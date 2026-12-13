@@ -81,15 +81,15 @@ namespace ProjectB.UI.DevMenu
             else if (Game.CurrentState == GameState.Playing) Game.SetGameplaySpeed(speed);
         }
 
-        /// <summary>Run line for the menu header: wave, enemies, level, HP and test mode.</summary>
+        /// <summary>Run line for the menu header: run time, enemies, level, HP and test mode.</summary>
         public string RunStatus()
         {
-            int wave = Waves != null ? Waves.CurrentWave : 0;
+            int seconds = Waves != null ? Mathf.FloorToInt(Waves.RunSeconds) : 0;
             int mobs = Waves != null ? Waves.EnemiesAlive : 0;
             int level = Experience != null ? Experience.CurrentLevel : 1;
             int hp = Health != null ? Health.CurrentHp : 0;
             int maxHp = Health != null ? Health.MaxHp : 0;
-            return $"W{wave} | Mobs {mobs} | Lv {level} | HP {hp}/{maxHp}{(TestMode ? " | TEST MODE" : string.Empty)}";
+            return $"{seconds / 60}:{seconds % 60:00} | Mobs {mobs} | Lv {level} | HP {hp}/{maxHp}{(TestMode ? " | TEST MODE" : string.Empty)}";
         }
     }
 }

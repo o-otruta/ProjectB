@@ -18,8 +18,7 @@ namespace ProjectB.UI.DevMenu
 
         public void Build(DevMenuBuilder b)
         {
-            b.Section("Waves and bosses");
-            b.Button("+1 Wave", () => c.Waves?.JumpToWave(c.Waves.CurrentWave + 1), DevMenuStyle.Action);
+            b.Section("Run time and bosses");
             b.Button("+1 min", () => c.Clock?.JumpTo(c.Clock.Seconds + 60f), DevMenuStyle.Action);
             b.Button("Mini-boss now", () => c.Waves?.SpawnMiniBoss(), DevMenuStyle.Warn);
             b.Button(BossLabel, JumpToBoss, () => DevMenuStyle.Boss);
@@ -31,7 +30,7 @@ namespace ProjectB.UI.DevMenu
             b.Button(() => $"Speed: {c.GameplaySpeed:0}x", () =>
                 c.SetGameplaySpeed(c.GameplaySpeed < 1.5f ? 2f : c.GameplaySpeed < 2.5f ? 3f : 1f),
                 () => c.GameplaySpeed > 1.01f ? DevMenuStyle.On : DevMenuStyle.Neutral);
-            b.Note("Test mode stops the waves and clears the map; spawn enemies by hand in the Spawn tab (other maps' bosses too).");
+            b.Note("Test mode stops spawning and clears the map; spawn enemies by hand in the Spawn tab (other maps' bosses too).");
 
             b.Section("Wave events");
             Event(b, "Gold Goblin", WaveEventType.GoldGoblin, DevMenuStyle.Gold);

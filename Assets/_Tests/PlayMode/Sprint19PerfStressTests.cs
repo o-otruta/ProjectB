@@ -28,7 +28,9 @@ namespace ProjectB.Tests.PlayMode
     public class Sprint19PerfStressTests
     {
         private const int Seed = 1900;
-        private const int Wave = 34;
+        /// <summary>The staged moment: 10:06 of run time (the former wave 34). The time achievements it passes (up to
+        /// 10:00) open at the jump, in the warm-up; the next one is at 15:00, far past the measured frames.</summary>
+        private const float StagedSeconds = 606f;
         private const int AbilityLevel = 20;
         private const int WarmupFrames = 240;
 
@@ -160,18 +162,13 @@ namespace ProjectB.Tests.PlayMode
 
                 var hero = UnityEngine.Object.FindAnyObjectByType<HeroHealth>();
                 hero.SetGodMode(true);
-                // Keep fighting on W34 when XP crosses a level-up threshold.
+                // Keep fighting at the staged moment when XP crosses a level-up threshold.
                 UnityEngine.Object.FindAnyObjectByType<HeroExperience>().enabled = false;
                 StageBuild(UnityEngine.Object.FindAnyObjectByType<HeroAbilities>(),
                     UnityEngine.Object.FindAnyObjectByType<DebugCheatMenu>(), reactionBuildIds ?? AbilityIds);
 
-                waves.JumpToWave(Wave);
+                waves.JumpToTime(StagedSeconds);
                 waves.SetWavesFrozen(true);
-                // Since 22.1d2 the wave number follows the run clock, which a frozen spawn flow does not stop: the
-                // warm-up and the measured frames (25 s) would cross into W35 and unlock "reach W35" mid-measurement
-                // (save commit, slot refresh, popup) - a one-off, not steady combat. Hold the number as the attract
-                // fight does.
-                waves.WaveCounter.Pin(Wave);
                 waves.DespawnAllActiveEnemies();
                 var mix = new EnemyData[4];
                 string[] names = { "SkeletonData", "SlimeData", "OrcChargerData", "ShieldOrcData" };
@@ -341,7 +338,6 @@ namespace ProjectB.Tests.PlayMode
             }
             finally
             {
-                if (waves != null) waves.WaveCounter.Unpin();
                 if (waves != null && runtimeConfig != null) configField.SetValue(waves, originalConfig);
                 UnityEngine.Object.Destroy(runtimeConfig);
                 UnityEngine.Object.Destroy(profile);

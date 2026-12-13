@@ -7,8 +7,8 @@ build with phone_cdp.py load first, so the frame hooks are installed and the run
 
 Usage:
     python tools/webcheck/phone_probe.py cmd "<probe command>"      one command, prints the reply ("help" lists them)
-    python tools/webcheck/phone_probe.py stage <out dir> [wave] [enemies] [level]
-                                                                     god mode, auto-pick, a reaction build, the wave,
+    python tools/webcheck/phone_probe.py stage <out dir> [minute] [enemies] [level]
+                                                                     god mode, auto-pick, a reaction build, the run minute,
                                                                      a ring of enemies kept topped up; screenshot
     python tools/webcheck/phone_probe.py parts <out dir> [seconds] [parts|floor|tier|plan.json]
                                                                      freeze the scene, then base / part off / base...
@@ -194,12 +194,13 @@ async def main():
 
         elif cmd == 'stage':
             out = args[0]
-            wave = int(args[1]) if len(args) > 1 else 30
+            # Run minute of the staged scene (9:00 was wave 30 before the run lost its waves, 22.1h).
+            minute = float(args[1]) if len(args) > 1 else 9
             enemies = int(args[2]) if len(args) > 2 else 180
             level = int(args[3]) if len(args) > 3 else 10
             os.makedirs(out, exist_ok=True)
-            print(await probe(page, f'stage {wave} {STAGE_ABILITIES} {level}'))
-            await probe(page, 'waves frozen')
+            print(await probe(page, f'stage {minute:g} {STAGE_ABILITIES} {level}'))
+            await probe(page, 'spawns frozen')
             await probe(page, f'ring {enemies} 7 15')
             await probe(page, f'topup {enemies} 8 16')
             # Let the build fire for a while so puddles, clouds and statuses fill the screen.

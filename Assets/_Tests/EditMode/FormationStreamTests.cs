@@ -127,7 +127,7 @@ namespace ProjectB.Tests.EditMode
             rig.Director.OnFreezeChanged(false);
 
             rig.Director.SpawnPattern(corridor);
-            rig.Director.OnJumpToWave(10);
+            rig.Director.OnJumpTo(168f);
             Assert.IsFalse(rig.Runner.IsActive, "A clock jump stops the stream");
 
             rig.Director.SpawnPattern(corridor);

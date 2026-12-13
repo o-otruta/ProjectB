@@ -283,7 +283,7 @@ namespace ProjectB.LevelUp
             }
         }
 
-        private void HandleGameOver(int wave, int coins)
+        private void HandleGameOver(int coins)
         {
             pendingLevelUps.Clear();
             autoPickToast?.Clear();

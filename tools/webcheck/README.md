@@ -151,13 +151,13 @@ PHONE_CDP_PORT=9334 $PY tools/webcheck/portal_load.py crazygames.com/game/<иг�
 
 ```bash
 $PY tools/webcheck/phone_cdp.py load http://localhost:8125/ Builds/webcheck/probe --dpr 1 --fresh   # первый забег
-$PY tools/webcheck/phone_probe.py cmd status                    # волна, живые враги, DPR, render scale, bloom
-$PY tools/webcheck/phone_probe.py stage Builds/webcheck/probe 30 180 10   # бессмертие, автовыбор карт, билд реакций Lv 10, волна 30, кольцо врагов
+$PY tools/webcheck/phone_probe.py cmd status                    # время забега, живые враги, DPR, render scale, bloom
+$PY tools/webcheck/phone_probe.py stage Builds/webcheck/probe 9 180 10    # бессмертие, автовыбор карт, билд реакций Lv 10, 9:00 забега, кольцо врагов
 $PY tools/webcheck/phone_probe.py parts Builds/webcheck/probe/parts 6     # заморозить и выключать части по одной
 $PY tools/webcheck/phone_probe.py cmd freeze 0                  # сцена снова живая
 ```
 
-- **В меню** (с 22.10) пробник тоже отвечает — его держит `MenuDevProbe`: те же команды графики, лесенки и `cpu` (`DeviceProbeCore`), а забежные (`stage`, `wave`, `bot`…) — только в забеге. Свои команды меню: `status` (фон, спокойный ли бой, живых врагов и плато, профиль меню, герой и карта фона, сколько раз карточки хаба меняли фон), `alive <n>` (плато врагов фона), `calm 0|1` (спокойный бой), `menuprofile 0|1` (облегчённый профиль меню, для A/B), `hero next|prev` и `map next|prev` (нажатия на карточки хаба), `restore`. Сборку с сохранённым сейвом открывать без `--fresh`: со свежим сейвом игра сразу начнёт первый забег.
+- **В меню** (с 22.10) пробник тоже отвечает — его держит `MenuDevProbe`: те же команды графики, лесенки и `cpu` (`DeviceProbeCore`), а забежные (`stage`, `time`, `bot`…) — только в забеге. Свои команды меню: `status` (фон, спокойный ли бой, живых врагов и плато, профиль меню, герой и карта фона, сколько раз карточки хаба меняли фон), `alive <n>` (плато врагов фона), `calm 0|1` (спокойный бой), `menuprofile 0|1` (облегчённый профиль меню, для A/B), `hero next|prev` и `map next|prev` (нажатия на карточки хаба), `restore`. Сборку с сохранённым сейвом открывать без `--fresh`: со свежим сейвом игра сразу начнёт первый забег.
 - В первом забеге первый LevelUp открывается окном даже с автовыбором: выберите карту тапом, затем `stage`.
 - `parts` мерит «база → часть выключена → база» и сравнивает шаг со средним двух баз вокруг него: медленный нагрев планшета и дрейф сцены не искажают разницу. Итог — `results.json` и кадр на каждый шаг.
 - Третий аргумент — план: `parts` (все части по одной, по умолчанию), `floor` (варианты рельефа пола), `tier` (наборы для лёгкого уровня графики) или свой JSON — список шагов `{"name", "set": [команды], "undo": [команды]}`.
@@ -199,8 +199,8 @@ $PY tools/webcheck/wasm_profile.py callers Builds/webcheck/x/main.cpuprofile Ene
 
 ### Плотная сцена одной командой (`dense_bench.sh`)
 ```bash
-tools/webcheck/dense_bench.sh Builds/Web_probe17_rel Builds/webcheck/dense_X            # волна 34, 200 врагов, бот, автолесенка
-GFX=8 BOT=0 WAVE=30 ENEMIES=180 LEVEL=10 tools/webcheck/dense_bench.sh <сборка> <папка>  # прежняя постановка: герой стоит, нижний уровень лесенки (8)
+tools/webcheck/dense_bench.sh Builds/Web_probe17_rel Builds/webcheck/dense_X            # 10:00 забега, 200 врагов, бот, автолесенка
+GFX=8 BOT=0 MINUTE=9 ENEMIES=180 LEVEL=10 tools/webcheck/dense_bench.sh <сборка> <папка>  # прежняя постановка: герой стоит, нижний уровень лесенки (8)
 PLAN=Builds/webcheck/plans/dense_gpu_l10.json tools/webcheck/dense_bench.sh <сборка> <папка>  # после замеров — части по плану
 ```
 - Порт сервера — `PORT` (по умолчанию 8125, устройству нужен `adb reverse tcp:PORT tcp:PORT`). Если порт уже занят другим сервером, скрипт останавливается: иначе устройство откроет чужую сборку и пробник не найдётся.

@@ -316,13 +316,13 @@ namespace ProjectB.UI
             UiFocusHelper.SetFirstSelected(first, inputModeService);
         }
 
-        public void Show(int currentWave, int coinsEarned)
+        public void Show(int coinsEarned)
         {
-            Show(currentWave, coinsEarned, gameManager != null ? gameManager.Outcome : RunOutcome.Death);
+            Show(coinsEarned, gameManager != null ? gameManager.Outcome : RunOutcome.Death);
         }
 
         /// <summary>The end-of-run screen; after a victory (22.1e) it is the victory screen (<see cref="VictoryPresenter"/>).</summary>
-        public void Show(int currentWave, int coinsEarned, RunOutcome outcome)
+        public void Show(int coinsEarned, RunOutcome outcome)
         {
             StopCounters(snapToTarget: false);
             isVictoryScreen = outcome == RunOutcome.Victory;

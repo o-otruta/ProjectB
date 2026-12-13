@@ -11,7 +11,7 @@ using VContainer.Unity;
 namespace ProjectB.Visuals
 {
     /// <summary>
-    /// Sprint 20.10e: the hero's death beat. Save, <c>GameOverEvent</c>, achievements and telemetry still fire at the
+    /// Sprint 20.10e: the hero's death beat. Save, <c>RunEndedEvent</c>, achievements and telemetry still fire at the
     /// moment of death in <see cref="GameManager"/>; this only delays the Game Over panel. Freeze, slow motion, the hero
     /// falls and shatters into voxels, the camera leans in, the scene darkens and loses colour, then the panel appears.
     /// Revive restores the hero model, the frame and time.

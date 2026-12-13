@@ -315,7 +315,7 @@ namespace ProjectB.Tests.EditMode
         public void MenuFtueFlow_NeverPointsToHiddenHubButtonsOverOverlays()
         {
             using var save = new SaveManager(new InMemorySaveStorage());
-            save.RecordRunResult(new RunResult { waveReached = 2, coinsEarned = 5 });
+            save.RecordRunResult(new RunResult { coinsEarned = 5 });
             save.AddCoins(500, saveImmediately: false);
             save.AddBossShards(1, saveImmediately: false);
 

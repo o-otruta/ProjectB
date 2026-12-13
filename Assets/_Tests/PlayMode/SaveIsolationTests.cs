@@ -57,14 +57,14 @@ namespace ProjectB.Tests.PlayMode
             runGo.AddComponent<GameManager>();
 
             var scope = new BalanceBotSaveIsolationScope(save);
-            save.ApplyRunProgressDelta(5, 40, 1, 120, 30f, setRunInProgress: true);
+            save.ApplyRunProgressDelta(40, 1, 120, 30f, setRunInProgress: true);
             scope.Dispose();
 
             Assert.IsTrue(scope.IsWaitingForRun, "the batch ended with its run alive");
             Assert.IsInstanceOf<InMemorySaveStorage>(save.Storage);
 
             // The run keeps playing after the batch: checkpoints, kills and best-in-run progress.
-            save.ApplyRunProgressDelta(6, 10, 0, 1480, 10f);
+            save.ApplyRunProgressDelta(10, 0, 1480, 10f);
             save.UpdateAchievementProgress(KILLS_IN_RUN, 1480, saveImmediately: true);
             Assert.AreEqual(playerJson, PlayerPrefs.GetString(SaveManager.SAVE_KEY), "the player's save is untouched while the run lives");
 

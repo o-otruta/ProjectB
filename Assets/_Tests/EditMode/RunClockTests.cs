@@ -157,17 +157,16 @@ namespace ProjectB.Tests.EditMode
             director.TickWithDeltaTime(0.1f);
             Assert.AreEqual(density.EvaluateTargetAlive(5f), director.CurrentTargetAlive, 0.01f);
 
-            // A wave jump sets the clock to the wave's start on the wave clock (22.1c: the scaling follows it).
+            // A time jump sets the shared clock (22.1h; the scaling follows it).
             clock.Reset();
-            director.OnJumpToWave(11);
-            float waveStart = density.EvaluateWaveStartSeconds(11);
-            Assert.AreEqual(waveStart, clock.Seconds, 1e-3f);
+            director.OnJumpTo(186f);
+            Assert.AreEqual(186f, clock.Seconds, 1e-3f);
             director.TickWithDeltaTime(0.1f);
-            Assert.AreEqual(density.EvaluateTargetAlive(waveStart / 60f), director.CurrentTargetAlive, 0.01f);
+            Assert.AreEqual(density.EvaluateTargetAlive(186f / 60f), director.CurrentTargetAlive, 0.01f);
 
-            // A jump to an earlier wave moves the clock back to that wave's start (DEV menu, 22.1d).
-            director.OnJumpToWave(2);
-            Assert.AreEqual(density.EvaluateWaveStartSeconds(2), clock.Seconds, 1e-3f);
+            // A jump back moves the clock back (DEV menu, 22.1d).
+            director.OnJumpTo(18f);
+            Assert.AreEqual(18f, clock.Seconds, 1e-3f);
         }
 
         [Test]
@@ -215,7 +214,6 @@ namespace ProjectB.Tests.EditMode
         {
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f, 0f, 19f), new Keyframe(10f, 200f, 19f, 0f));
-            density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 18f), new Keyframe(50f, 18f));
             density.initialStartDelay = 0f;
             density.fodderPackMin = 1;
             density.fodderPackMax = 1;

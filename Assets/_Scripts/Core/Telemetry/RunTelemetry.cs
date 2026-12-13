@@ -52,7 +52,7 @@ namespace ProjectB.Core.Telemetry
         }
 
         public const string MINUTES_HEADER =
-            "run_id,hero,strategy,meta_profile,seed,minute,phase,segment_start_s,segment_duration_s,run_time_s,wave,enemies_alive_at_end,kills,damage_taken,hero_hp_end,hero_max_hp,hero_level,levelups,coins,shards,event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp,combo_expirations,combo_tier_seconds,reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p50,surfaces_p90,clouds_p50,clouds_p90";
+            "run_id,hero,strategy,meta_profile,seed,minute,phase,segment_start_s,segment_duration_s,run_time_s,enemies_alive_at_end,kills,damage_taken,hero_hp_end,hero_max_hp,hero_level,levelups,coins,shards,event_mutator,top5_damage_sources,abilities,alive_p50,alive_p90,alive_max,surround_pct,kills_per_s,spawns_per_s,xp,combo_expirations,combo_tier_seconds,reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p50,surfaces_p90,clouds_p50,clouds_p90";
 
         public const string RUNS_HEADER =
             "run_id,hero,strategy,meta_profile,seed,end_time_s,outcome,death_cause,boss_reached,boss_reached_s,boss_defeated,boss_fight_s,final_level,total_kills,total_coins,total_shards,best_combo,top_damage_sources,avg_levelup_interval_0_3m_s,avg_levelup_interval_3_9m_s,avg_levelup_interval_9m_plus_s,picked_cards,alive_p50_min1,alive_p50_min3,alive_p50_min6plus,alive_p90_min6plus,surround_pct_after_min3,total_xp,combo_expirations,combo_tier_pct,reactions_total,unique_reactions,reactions_by_type,reaction_status_damage_pct,control_pct,surfaces_p90,clouds_p90,damage_taken,hero_element_damage,hero_element_damage_self,hero_slowed_pct,map";
@@ -128,7 +128,7 @@ namespace ProjectB.Core.Telemetry
         private readonly Action<WaveMutatorStartedEvent> onWaveMutatorStarted;
         private readonly Action<CardOfferShownEvent> onCardOfferShown;
         private readonly Action<CardSelectedEvent> onCardSelected;
-        private readonly Action<GameOverEvent> onGameOver;
+        private readonly Action<RunEndedEvent> onRunEnded;
         private readonly Action<ReactionTriggeredEvent> onReactionTriggered;
         private readonly Action<BossSpawnedEvent> onBossSpawned;
         private readonly Action<BossDefeatedEvent> onBossDefeated;
@@ -220,7 +220,7 @@ namespace ProjectB.Core.Telemetry
             onWaveMutatorStarted = HandleWaveMutatorStarted;
             onCardOfferShown = HandleCardOfferShown;
             onCardSelected = HandleCardSelected;
-            onGameOver = HandleGameOver;
+            onRunEnded = HandleRunEnded;
             onReactionTriggered = HandleReactionTriggered;
             onBossSpawned = HandleBossSpawned;
             onBossDefeated = HandleBossDefeated;
@@ -386,7 +386,7 @@ namespace ProjectB.Core.Telemetry
             eventBus.Subscribe(onWaveMutatorStarted);
             eventBus.Subscribe(onCardOfferShown);
             eventBus.Subscribe(onCardSelected);
-            eventBus.Subscribe(onGameOver);
+            eventBus.Subscribe(onRunEnded);
             eventBus.Subscribe(onReactionTriggered);
             eventBus.Subscribe(onBossSpawned);
             eventBus.Subscribe(onBossDefeated);
@@ -403,7 +403,7 @@ namespace ProjectB.Core.Telemetry
             eventBus.Unsubscribe(onWaveMutatorStarted);
             eventBus.Unsubscribe(onCardOfferShown);
             eventBus.Unsubscribe(onCardSelected);
-            eventBus.Unsubscribe(onGameOver);
+            eventBus.Unsubscribe(onRunEnded);
             eventBus.Unsubscribe(onReactionTriggered);
             eventBus.Unsubscribe(onBossSpawned);
             eventBus.Unsubscribe(onBossDefeated);
@@ -578,7 +578,7 @@ namespace ProjectB.Core.Telemetry
             }
         }
 
-        private void HandleGameOver(GameOverEvent evt)
+        private void HandleRunEnded(RunEndedEvent evt)
         {
             if (!RunTelemetrySession.IsEnabled) return;
             // 22.1e: the game ends a run as a death or a victory (the map's boss killed).
@@ -677,8 +677,6 @@ namespace ProjectB.Core.Telemetry
             int hpEnd = heroHealth != null ? heroHealth.CurrentHp : 0;
             int maxHp = heroHealth != null ? heroHealth.MaxHp : 0;
             int heroLevel = heroExperience != null ? heroExperience.CurrentLevel : 1;
-            // Until 22.1h removes waves, the wave at the segment's end ties minutes to the old wave reports.
-            int wave = waveManager != null ? waveManager.CurrentWave : 0;
 
             string eventMutatorStr = FormatSegmentEventAndMutator();
             string top5Str = FormatSegmentTop5DamageSources(segmentDuration);
@@ -695,7 +693,6 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendFloat(lineSb, segmentStartSeconds);
             CsvUtility.AppendFloat(lineSb, segmentDuration);
             CsvUtility.AppendFloat(lineSb, runTime);
-            CsvUtility.AppendInt(lineSb, wave);
             CsvUtility.AppendInt(lineSb, enemiesAlive);
             CsvUtility.AppendInt(lineSb, kills);
             CsvUtility.AppendInt(lineSb, damageTakenInSegment);

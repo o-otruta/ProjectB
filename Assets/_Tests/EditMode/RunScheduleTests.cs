@@ -190,9 +190,9 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(p.IsActiveAt(p.minMinute), $"{p.patternId} at its minute");
                 Assert.GreaterOrEqual(p.EvaluateCount(14f), p.EvaluateCount(1f), $"{p.patternId} grows with the run");
             }
-            // The earliest formations come at the old W2 (0:19), the stampede at the old W6 (1:33).
-            Assert.AreEqual(density.EvaluateWaveStartSeconds(2) / 60f, Find(density, "arc_wall").minMinute, 0.002f);
-            Assert.AreEqual(density.EvaluateWaveStartSeconds(6) / 60f, Find(density, "stampede").minMinute, 0.002f);
+            // The earliest formations come at 0:19, the stampede at 1:33 (the starts of the former waves 2 and 6).
+            Assert.AreEqual(19f / 60f, Find(density, "arc_wall").minMinute, 0.002f);
+            Assert.AreEqual(93.2f / 60f, Find(density, "stampede").minMinute, 0.002f);
         }
 
         [Test]
@@ -301,7 +301,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveJump_MovesTheClock_SoScalingAndRosterMatchThatWave()
+        public void TimeJump_MovesTheClock_SoScalingFollows()
         {
             var (wave, density) = LoadWaveData();
             var bus = new GameEventBus();
@@ -314,14 +314,12 @@ namespace ProjectB.Tests.EditMode
             var director = new SpawnDirector(wm, density, runClock: clock);
             director.Initialize();
 
-            director.OnJumpToWave(20);
-            Assert.AreEqual(density.EvaluateWaveStartSeconds(20), clock.Seconds, 1e-3f);
+            director.OnJumpTo(357f);
+            Assert.AreEqual(357f, clock.Seconds, 1e-3f);
             wm.Scaling.GetDifficulty(false, out float hp, out float dmg);
             RunScheduleConfig s = wm.Scaling.Schedule;
             Assert.AreEqual(s.EvaluateHp(clock.Seconds), hp, 1e-5f);
             Assert.AreEqual(s.EvaluateDamage(clock.Seconds), dmg, 1e-5f);
-            wm.WaveCounter.Advance();
-            Assert.AreEqual(20, wm.CurrentWave, "The wave number follows the moved clock");
         }
 
         [Test]

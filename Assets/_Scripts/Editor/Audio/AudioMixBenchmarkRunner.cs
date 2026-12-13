@@ -330,7 +330,8 @@ namespace ProjectB.EditorScripts
                         }
                     }
 
-                    waveManager?.JumpToWave(10);
+                    // 2:48 of run time (the old wave 10): a mid-early crowd for the mix.
+                    waveManager?.JumpToTime(168f);
                     // Brief settle so enemies close in before 60s window starts
                     float settleEnd = Time.realtimeSinceStartup + 2.5f;
                     while (Time.realtimeSinceStartup < settleEnd)

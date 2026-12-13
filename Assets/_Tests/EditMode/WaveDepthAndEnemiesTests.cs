@@ -127,70 +127,6 @@ namespace ProjectB.Tests.EditMode
         // --- Sprint 16.1 ---
         // Corridor Horde became the goblin corridor formation in 22.3b: FormationStreamTests.
 
-        [Test]
-        public void WaveNumber_FollowsRunTime_IgnoresDespawns_AndAdvancesWithSurvivors()
-        {
-            var dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
-            dummyEnemy.hp = 100;
-            dummyEnemy.speed = 1f;
-            dummyEnemy.contactDamage = 5;
-
-            var cfg = CreateMinimalWaveConfig(dummyEnemy);
-
-            var (_, heroHealth, _, bus) = CreateHero();
-            int completedEvents = 0;
-            bus.Subscribe<WaveCompletedEvent>(_ => completedEvents++);
-
-            var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
-            density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 15f), new Keyframe(50f, 15f));
-            density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
-            density.initialStartDelay = 0f;
-            density.patterns = new List<SpawnPatternData>();
-
-            var waveGo = Track(new GameObject("OverlapWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
-            waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, null, null, null, density);
-            waveMgr.EnsurePoolsInitialized();
-
-            var director = new SpawnDirector(waveMgr, density);
-            director.Initialize();
-            // JumpToWave without Play Mode: the clock to W14's start, then the counter follows it.
-            director.OnJumpToWave(14);
-            waveMgr.WaveCounter.Advance();
-            Assert.AreEqual(14, waveMgr.CurrentWave);
-            completedEvents = 0;
-
-            for (int step = 0; step < 40; step++)
-            {
-                director.TickWithDeltaTime(0.1f);
-                waveMgr.WaveCounter.Advance();
-            }
-
-            Assert.AreEqual(10, waveMgr.EnemiesAlive);
-            Assert.AreEqual(14, waveMgr.CurrentWave);
-
-            // Kills never move the wave number: it is a function of run time (22.1d2).
-            var buffer = new List<EnemyBase>(waveMgr.ActiveEnemies);
-            for (int i = 0; i < 7; i++)
-            {
-                waveMgr.DespawnTrackedEnemy(buffer[i]);
-            }
-            waveMgr.WaveCounter.Advance();
-            Assert.AreEqual(14, waveMgr.CurrentWave);
-            Assert.AreEqual(0, completedEvents);
-
-            // Past the 15 s wave length the number moves to W15 with enemies still alive.
-            for (int step = 0; step < 12; step++)
-            {
-                director.TickWithDeltaTime(1.0f);
-                waveMgr.WaveCounter.Advance();
-            }
-            Assert.AreEqual(15, waveMgr.CurrentWave);
-            Assert.AreEqual(1, completedEvents);
-            Assert.Greater(waveMgr.EnemiesAlive, 0);
-        }
-
         // --- Sprint 16.2: Splitter Slime, Frost Wisp, Siege Golemite ---
 
         [Test]
@@ -373,11 +309,11 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(sawBlockedEvent);
             Assert.AreEqual(bodyBeforePhase2Hit - 10, golemite.CurrentHp);
 
-            // Kill golemite -> returns to pool, then spawn again at wave 1 -> resets cleanly to Phase 1!
+            // Kill golemite -> returns to pool, then spawn again at the same moment -> resets cleanly to Phase 1!
             golemite.TakeDamage(9999);
             Assert.IsTrue(golemite.IsDead);
 
-            var reused = waveMgr.SpawnEnemyForWave(siegeData, Vector3.left * 5f, waveNumber: 1) as SiegeGolemiteEnemy;
+            var reused = waveMgr.SpawnEventEnemy(siegeData, Vector3.left * 5f) as SiegeGolemiteEnemy;
             Assert.AreSame(golemite, reused, "Pooled SiegeGolemite instance should be reused");
             Assert.IsTrue(reused.IsShellIntact);
             Assert.IsFalse(reused.IsShellBroken);
@@ -387,10 +323,11 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(coreTr.gameObject.activeSelf);
             Assert.AreEqual(phase1Speed, reused.EffectiveMoveSpeed, 0.01f);
 
-            // Shell HP scales with the horde's HP curve (W61 is past 15:00, where the forest curve stays at x3.16)
-            var highWaveGolemite = waveMgr.SpawnEnemyForWave(siegeData, Vector3.right * 7f, waveNumber: 61) as SiegeGolemiteEnemy;
-            Assert.IsNotNull(highWaveGolemite);
-            Assert.Greater(highWaveGolemite.MaxShellHp, initialShell * 3, "Shell durability must scale with the HP curve");
+            // Shell HP scales with the horde's HP curve (past 15:00 the forest curve stays at x3.16)
+            waveMgr.Director.OnJumpTo(1100f);
+            var lateGolemite = waveMgr.SpawnEventEnemy(siegeData, Vector3.right * 7f) as SiegeGolemiteEnemy;
+            Assert.IsNotNull(lateGolemite);
+            Assert.Greater(lateGolemite.MaxShellHp, initialShell * 3, "Shell durability must scale with the HP curve");
         }
 
         [Test]
@@ -653,11 +590,11 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsFalse(overlay.FogImage.enabled);
                 Assert.AreEqual(1.2f, dirLight.intensity, 0.01f);
 
-                // Re-trigger and verify GameOverEvent immediately restores fog & modifiers
+                // Re-trigger and verify RunEndedEvent immediately restores fog & modifiers
                 Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.Fog));
                 evtMgr.TickEvent(1.0f);
                 Assert.IsTrue(RenderSettings.fog);
-                bus.Publish(new GameOverEvent(31, 0));
+                bus.Publish(new RunEndedEvent(0));
                 Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
                 Assert.IsFalse(RenderSettings.fog);
                 Assert.AreEqual(1f, waveMgr.RuntimeModifiers.MutatorXpMultiplier, 0.001f);
@@ -757,7 +694,6 @@ namespace ProjectB.Tests.EditMode
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
-            density.wavePhaseDurationByWave = new AnimationCurve(new Keyframe(1f, 10f), new Keyframe(60f, 10f));
             density.initialStartDelay = 0f;
             density.spawnRateGainK = 2f;
             density.maxSpawnRate = 60f;

@@ -71,15 +71,7 @@ namespace ProjectB.Tests.EditMode
             field.SetValue(target, value);
         }
 
-        /// <summary>Puts the run at the start of <paramref name="wave"/>: the wave number follows run time (22.1d2).</summary>
-        private static void SetWave(WaveManager waveMgr, int wave)
-        {
-            waveMgr.Director.OnJumpToWave(wave);
-            waveMgr.WaveCounter.Advance();
-            Assert.AreEqual(wave, waveMgr.CurrentWave);
-        }
-
-        private (GameManager gm, HeroHealth heroHealth, WaveManager waveMgr, RunStatistics runStats, SaveManager saveManager, PauseMenuUI pauseUi) CreateRunRig(int startWave = 5)
+        private (GameManager gm, HeroHealth heroHealth, WaveManager waveMgr, RunStatistics runStats, SaveManager saveManager, PauseMenuUI pauseUi) CreateRunRig()
         {
             var saveManager = new SaveManager();
             var runStats = new RunStatistics();
@@ -94,7 +86,6 @@ namespace ProjectB.Tests.EditMode
 
             var waveGo = Track(new GameObject("LifecycleWaveMgr"));
             var waveMgr = waveGo.AddComponent<WaveManager>();
-            SetWave(waveMgr, startWave);
 
             var gmGo = Track(new GameObject("LifecycleGameManager"));
             var gm = gmGo.AddComponent<GameManager>();
@@ -115,7 +106,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ApplicationBackgrounded_InPlaying_AutoPausesAndOpensPauseMenu_AndStaysPausedOnFocusReturn()
         {
-            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig(4);
+            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig();
             try
             {
                 Assert.AreEqual(GameState.Playing, gm.CurrentState);
@@ -152,7 +143,7 @@ namespace ProjectB.Tests.EditMode
         public void ApplicationBackgrounded_WhenRunsKeepGoingInBackground_DoesNotPause()
         {
             // BalanceBot batches and the DEV device probe set this: a bot's paused run is never resumed.
-            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig(4);
+            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig();
             bool original = GameManager.DebugKeepRunningInBackground;
             try
             {
@@ -175,7 +166,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ApplicationPause_InPlaying_AutoPausesGame()
         {
-            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig(3);
+            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig();
             try
             {
                 InvokeLifecycle(gm, "OnApplicationPause", true);
@@ -193,7 +184,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void HiddenPageRunGuard_RunStartsInAHiddenTab_PausesOnTheFirstFrame_AndChecksAgainAfterResume()
         {
-            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig(1);
+            var (gm, _, _, _, saveManager, pauseUi) = CreateRunRig();
             try
             {
                 bool hidden = true;
@@ -236,7 +227,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void HiddenPageRunGuard_VisiblePage_LeavesTheRunAlone()
         {
-            var (gm, _, _, _, saveManager, _) = CreateRunRig(1);
+            var (gm, _, _, _, saveManager, _) = CreateRunRig();
             try
             {
                 float now = 0f;
@@ -259,7 +250,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ApplicationBackgrounded_InLevelUpAndGameOver_DoesNotChangeState()
         {
-            var (gm, heroHealth, _, runStats, saveManager, pauseUi) = CreateRunRig(6);
+            var (gm, heroHealth, _, runStats, saveManager, pauseUi) = CreateRunRig();
             try
             {
                 runStats.AddCoin(45);
@@ -301,7 +292,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Checkpoints_RepeatedAndFollowedByDeath_NeverDoubleCountProgressOrRuns()
         {
-            var (gm, heroHealth, waveMgr, runStats, saveManager, _) = CreateRunRig(4);
+            var (gm, heroHealth, _, runStats, saveManager, _) = CreateRunRig();
             try
             {
                 runStats.AddCoin(50);
@@ -317,13 +308,12 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(2, saveManager.Data.bossShards);
                 Assert.AreEqual(10, saveManager.Data.totalKills);
                 Assert.AreEqual(30f, saveManager.Data.totalPlayTime, 0.001f);
-                Assert.AreEqual(4, saveManager.Data.bestWave);
+                Assert.AreEqual(30f, saveManager.Data.bestRunSeconds, 0.001f);
                 Assert.AreEqual(0, saveManager.Data.totalRuns, "Checkpoint must not increment totalRuns yet");
                 Assert.IsTrue(saveManager.Data.runInProgress);
 
-                // Resume, gain more progress, checkpoint again at wave 8
+                // Resume, gain more progress, checkpoint again
                 gm.ResumeGame();
-                SetWave(waveMgr, 8);
                 runStats.AddCoin(35);
                 runStats.AddBossShards(1);
                 for (int i = 0; i < 5; i++) runStats.AddKill();
@@ -335,12 +325,11 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(3, saveManager.Data.bossShards);
                 Assert.AreEqual(15, saveManager.Data.totalKills);
                 Assert.AreEqual(55f, saveManager.Data.totalPlayTime, 0.001f);
-                Assert.AreEqual(8, saveManager.Data.bestWave);
+                Assert.AreEqual(55f, saveManager.Data.bestRunSeconds, 0.001f);
                 Assert.IsTrue(saveManager.Data.runInProgress);
 
                 // Resume, gain final progress, then die
                 gm.ResumeGame();
-                SetWave(waveMgr, 9);
                 runStats.AddCoin(15);
                 for (int i = 0; i < 3; i++) runStats.AddKill();
                 runStats.Clock.Tick(10f, GameState.Playing);
@@ -351,7 +340,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(3, saveManager.Data.bossShards);
                 Assert.AreEqual(18, saveManager.Data.totalKills);
                 Assert.AreEqual(65f, saveManager.Data.totalPlayTime, 0.001f);
-                Assert.AreEqual(9, saveManager.Data.bestWave);
+                Assert.AreEqual(65f, saveManager.Data.bestRunSeconds, 0.001f);
                 Assert.AreEqual(1, saveManager.Data.totalRuns);
                 Assert.IsFalse(saveManager.Data.runInProgress);
 
@@ -371,7 +360,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ColdStartAfterOsKill_RecoversCheckpointedProgress_CountsRunOnceAndClearsFlag()
         {
-            var (gm, _, _, runStats, saveManager, _) = CreateRunRig(7);
+            var (gm, _, _, runStats, saveManager, _) = CreateRunRig();
             try
             {
                 runStats.AddCoin(120);
@@ -398,7 +387,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(4, recovered.Data.bossShards);
                 Assert.AreEqual(4, recovered.Data.totalBossShardsEarned);
                 Assert.AreEqual(22, recovered.Data.totalKills);
-                Assert.AreEqual(7, recovered.Data.bestWave);
+                Assert.AreEqual(90f, recovered.Data.bestRunSeconds, 0.001f);
                 Assert.AreEqual(90f, recovered.Data.totalPlayTime, 0.001f);
             }
 
@@ -415,7 +404,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ReviveThenBackgroundAndOsKill_SavesPostReviveDeltasWithoutDoubleCountingRuns()
         {
-            var (gm, heroHealth, waveMgr, runStats, saveManager, _) = CreateRunRig(10);
+            var (gm, heroHealth, _, runStats, saveManager, _) = CreateRunRig();
             try
             {
                 runStats.AddCoin(80);
@@ -427,14 +416,14 @@ namespace ProjectB.Tests.EditMode
                 gm.ReviveHero();
                 Assert.AreEqual(GameState.Playing, gm.CurrentState);
 
-                SetWave(waveMgr, 12);
+                runStats.Clock.Tick(20f, GameState.Playing);
                 runStats.AddCoin(40);
                 runStats.AddBossShards(1);
                 InvokeLifecycle(gm, "OnApplicationFocus", false);
 
                 Assert.AreEqual(120, saveManager.Data.coins);
                 Assert.AreEqual(1, saveManager.Data.bossShards);
-                Assert.AreEqual(12, saveManager.Data.bestWave);
+                Assert.AreEqual(20f, saveManager.Data.bestRunSeconds, 0.001f);
                 Assert.AreEqual(1, saveManager.Data.totalRuns);
                 Assert.IsFalse(saveManager.Data.runInProgress, "Already-counted run must not re-set runInProgress on revive checkpoint");
             }

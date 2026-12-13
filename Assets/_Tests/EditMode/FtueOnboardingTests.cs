@@ -246,7 +246,7 @@ namespace ProjectB.Tests.EditMode
             }
             Assert.IsTrue(gate.IsHolding);
             Assert.AreEqual(0, waveMgr.EnemiesAlive, "No enemy may spawn before the first move of the first run");
-            Assert.AreEqual(1, waveMgr.CurrentWave, "The wave clock stands before the first move");
+            Assert.AreEqual(0f, director.Clock.Seconds, 1e-4f, "The run clock stands before the first move");
 
             moveInput.SetOverride(new Vector2(0f, 1f));
             gate.Tick();
@@ -437,7 +437,7 @@ namespace ProjectB.Tests.EditMode
         public void GameplayFtueUI_SubsequentRun_KeepsAllHintsHidden()
         {
             SaveManager sm = CreateSaveManager();
-            sm.RecordRunResult(new RunResult { waveReached = 5, coinsEarned = 20 });
+            sm.RecordRunResult(new RunResult { coinsEarned = 20 });
             Assert.IsFalse(sm.IsFirstRun);
 
             var ftueGo = Track(new GameObject("GameplayFtueSecondRun", typeof(RectTransform), typeof(GameplayFtueUI)));
@@ -517,7 +517,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNull(menu.FtueSpotlight, "No onboarding dim before the first run");
 
             // First death with too few coins -> topped up exactly to the cheapest round star, only once.
-            sm.RecordRunResult(new RunResult { waveReached = 3, coinsEarned = 10 });
+            sm.RecordRunResult(new RunResult { coinsEarned = 10 });
             Assert.IsTrue(menu.BeginFtueMenuFlow());
             Assert.AreEqual(cheapestCost, sm.Data.coins);
             Assert.IsTrue(sm.Data.ftueStarterCoinsGranted);
@@ -578,7 +578,7 @@ namespace ProjectB.Tests.EditMode
         public void MenuFtueFlow_ShardsAloneAddNoStep_AndBuyStepIsSkippedWhenAStarIsOwned()
         {
             SaveManager sm = CreateSaveManager();
-            sm.RecordRunResult(new RunResult { waveReached = 3 });
+            sm.RecordRunResult(new RunResult { runSeconds = 60f });
             sm.Data.ftueMenuFlowCompleted = true;
 
             Assert.AreEqual(MenuFtueStep.None, MenuFtueFlow.Evaluate(sm, MainMenuUI.TAB_PLAY, canAffordStar: true));
@@ -606,7 +606,7 @@ namespace ProjectB.Tests.EditMode
         {
             SaveManager sm = CreateSaveManager();
             Assert.AreEqual(BootRouter.GAMEPLAY_SCENE, BootRouter.ResolveStartScene(sm));
-            sm.RecordRunResult(new RunResult { waveReached = 2 });
+            sm.RecordRunResult(new RunResult { runSeconds = 30f });
             Assert.AreEqual(BootRouter.MAIN_MENU_SCENE, BootRouter.ResolveStartScene(sm));
             Assert.AreEqual(BootRouter.MAIN_MENU_SCENE, BootRouter.ResolveStartScene(null));
 

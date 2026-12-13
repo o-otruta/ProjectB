@@ -28,15 +28,6 @@ namespace ProjectB.Data.Enemies
         [Min(1f)] public float maxSpawnRate = 55f;
         [Min(0f)] public float initialStartDelay = 0.5f;
 
-        [Header("Wave Numbers (LegacyWaveCounter, until 22.6)")]
-        [Tooltip("Seconds of each wave number; the wave number is a function of run time (22.1d2), waves time nothing in the run")]
-        public AnimationCurve wavePhaseDurationByWave = new AnimationCurve(
-            new Keyframe(1f, 18f),
-            new Keyframe(15f, 19f),
-            new Keyframe(25f, 18f),
-            new Keyframe(45f, 14f),
-            new Keyframe(80f, 13f));
-
         [Header("Pack Sizes By Tier")]
         [Min(1)] public int fodderPackMin = 6;
         [Min(1)] public int fodderPackMax = 12;
@@ -108,15 +99,6 @@ namespace ProjectB.Data.Enemies
             return Mathf.Clamp(target, 0f, Mathf.Max(1, maxActiveEnemies));
         }
 
-        /// <summary>Seconds of wave number <paramref name="wave"/> (the wave number only, 22.1d2).</summary>
-        public float EvaluateWavePhaseDuration(int wave)
-        {
-            float raw = wavePhaseDurationByWave != null && wavePhaseDurationByWave.length > 0
-                ? wavePhaseDurationByWave.Evaluate(Mathf.Max(1, wave))
-                : 18f;
-            return Mathf.Max(5f, raw);
-        }
-
         public float GetHpMultiplier(EnemyTier tier)
         {
             switch (tier)
@@ -145,20 +127,6 @@ namespace ProjectB.Data.Enemies
                 case EnemyTier.Heavy: return Mathf.Max(0.05f, heavySpawnWeightMultiplier);
                 default: return Mathf.Max(0.05f, regularSpawnWeightMultiplier);
             }
-        }
-
-        /// <summary>
-        /// Run second wave <paramref name="wave"/> starts at: the start delay plus the phases of the waves before it.
-        /// The wave number is a function of run time (<c>LegacyWaveCounter</c>, 22.1d2); wave jumps move the run clock here.
-        /// </summary>
-        public float EvaluateWaveStartSeconds(int wave)
-        {
-            float seconds = Mathf.Max(0f, initialStartDelay);
-            for (int w = 1; w < wave; w++)
-            {
-                seconds += EvaluateWavePhaseDuration(w);
-            }
-            return seconds;
         }
 
         /// <summary>XP multiplier of a tier (the run-time part comes from the run schedule).</summary>
