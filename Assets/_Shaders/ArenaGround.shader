@@ -45,6 +45,7 @@ Shader "ProjectB/ArenaGround"
         [Toggle(_GROUND_SOIL)] _GroundSoil ("Lawns are flat soil instead of mossy stones", Float) = 0
         _SoilDepth ("Soil level below the stone tops (m)", Range(0, 0.1)) = 0.035
         _SoilEdge ("Stones scattered into the lawn edge", Range(0, 1)) = 0.5
+        _SoilWallShade ("Groove shade on the side of a stone standing out of the soil", Range(0, 1)) = 0.45
         _SoilToneScale ("Soil blotch scale (m)", Float) = 1.6
         _SoilContrast ("Soil blotch contrast", Range(0, 0.4)) = 0.1
         _MudScale ("Mud patch scale (m)", Float) = 7
@@ -90,6 +91,7 @@ Shader "ProjectB/ArenaGround"
             float _GroundSoil;
             float _SoilDepth;
             half _SoilEdge;
+            half _SoilWallShade;
             float _SoilToneScale;
             half _SoilContrast;
             float _MudScale;
@@ -247,6 +249,7 @@ Shader "ProjectB/ArenaGround"
             float variation;
             bool isCushion;
             bool isSoil;
+            bool nearSoil;  // _GROUND_SOIL: a stone cell touching soil, its groove is filled with soil to soil level
         };
 
         int2 CellTexel(float2 cell)
@@ -269,10 +272,12 @@ Shader "ProjectB/ArenaGround"
             data.variation = b.b;
             #if defined(_GROUND_SOIL)
             data.isCushion = false;
-            data.isSoil = b.a > 0.5;
+            data.isSoil = b.a > 0.75;
+            data.nearSoil = b.a > 0.25 && !data.isSoil;
             #else
             data.isCushion = b.a > 0.5;
             data.isSoil = false;
+            data.nearSoil = false;
             #endif
             return data;
         }
@@ -326,13 +331,20 @@ Shader "ProjectB/ArenaGround"
             }
 
             // Soil lawn (_GROUND_SOIL): the whole cell is flat ground a step below the stone tops, so the stones
-            // around a lawn show their walls and soil cells meet each other without a seam.
+            // around a lawn show their walls and soil cells meet each other without a seam. A stone touching soil has
+            // its groove filled with soil up to soil level: it stands out of the ground instead of being ringed by a
+            // sunken channel.
             if (data.isSoil)
             {
                 slope = 0.0;
                 topHeight = -_SoilDepth * relief;
                 stoneSize = 0.5;
                 stoneRadius = 0.0;
+                cellBottom = max(cellBottom, _SoilDepth * relief + 0.005);
+            }
+            else if (data.nearSoil)
+            {
+                cellBottom = min(cellBottom, _SoilDepth * relief);
             }
         }
 
@@ -483,6 +495,8 @@ Shader "ProjectB/ArenaGround"
                     // A ray grazing the border of two soil cells enters the next one a hair below its top: that is
                     // no wall, or every soil border would draw a dotted line.
                     if (data.isSoil && wall * (_GrooveDepth * 0.5) < 0.006) surface.groove = 0.0h;
+                    // The side of a stone standing out of the soil reads as stone in shade, not as a dark groove.
+                    if (data.nearSoil) surface.groove *= _SoilWallShade;
                     topSlope = slope;
                     halfSize = stoneSize;
                     radius = stoneRadius;
@@ -501,8 +515,8 @@ Shader "ProjectB/ArenaGround"
                     surface.mossAmount = mossAmount;
                     surface.isCushion = isCushion ? 1.0h : 0.0h;
                     surface.tileUV = firstGrid + travel * grooveHit - cellOrigin;
-                    surface.groove = 1.0h;
-                    surface.soil = 0.0h;
+                    surface.groove = data.nearSoil ? 0.0h : 1.0h;
+                    surface.soil = data.nearSoil ? 1.0h : 0.0h;
                     topSlope = 0.0;
                     halfSize = 0.0;
                     return;
@@ -599,10 +613,18 @@ Shader "ProjectB/ArenaGround"
                 float depth = behind * tile / max(1e-3, abs(facing) * travelPerDepth);
                 surface.groove = 1.0h;
                 surface.normalWS = half3(0.0h, 1.0h, 0.0h);
+                #if defined(_GROUND_SOIL)
+                if (cellData.nearSoil)
+                {
+                    surface.groove = 0.0h;
+                    surface.soil = 1.0h;
+                }
+                #endif
                 if (depth < cellBottom)
                 {
                     half2 wallNormal = (half2)(facing < 0.0 ? outward : -outward);
-                    surface.groove = GrooveFromWallDepth(depth, cellBottom);
+                    surface.groove = GrooveFromWallDepth(depth, cellBottom) * (cellData.nearSoil ? _SoilWallShade : 1.0h);
+                    surface.soil = 0.0h;
                     surface.normalWS = normalize(half3(wallNormal.x, 0.15h, wallNormal.y));
                 }
                 surface.positionWS.y -= min(depth, cellBottom);
@@ -1042,6 +1064,31 @@ Shader "ProjectB/ArenaGround"
                 float4 cells2 : SV_Target2;
             };
 
+            #if defined(_GROUND_SOIL)
+            // Inside a lawn the stones give way to soil; at its edge they thin out at random, so the lawn border is
+            // ragged and a few stones stand alone in the soil. Paths stay stone.
+            bool IsSoilCell(float2 cell, float tile)
+            {
+                float2 cellOrigin = CellOrigin(cell);
+                half path = TilePath((cellOrigin + 0.5) * tile);
+                half occCell, grassCoverage, mossAmount;
+                bool isCushion;
+                EvaluateCellMoss(cell, cellOrigin, tile, path, occCell, grassCoverage, mossAmount, isCushion);
+                half lawnCov = grassCoverage * (1.0h - saturate(path * 1.5h));
+                half lawnT = saturate((lawnCov - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
+                return lawnT > 0.0h && lawnT > Hash12(cell + 211.3) * _SoilEdge;
+            }
+
+            // The six neighbours of a running-bond cell: two in its row, two above and two below.
+            bool TouchesSoil(float2 cell, float tile)
+            {
+                float2 o = CellOrigin(cell);
+                return IsSoilCell(cell + float2(-1.0, 0.0), tile) || IsSoilCell(cell + float2(1.0, 0.0), tile)
+                    || IsSoilCell(GridCell(o + float2(0.25, 1.5)), tile) || IsSoilCell(GridCell(o + float2(0.75, 1.5)), tile)
+                    || IsSoilCell(GridCell(o + float2(0.25, -0.5)), tile) || IsSoilCell(GridCell(o + float2(0.75, -0.5)), tile);
+            }
+            #endif
+
             CellTargets BakeCellsFragment(float4 positionCS : SV_POSITION)
             {
                 float tile = max(0.05, _TileSize);
@@ -1060,13 +1107,10 @@ Shader "ProjectB/ArenaGround"
                 float large = ValueNoise(cellCenter / max(1.0, _LargeScale) + 73.1) * 0.7
                             + ValueNoise(cellCenter / max(1.0, _LargeScale * 0.37) + 11.9) * 0.3;
 
-                // Soil lawns (_GROUND_SOIL): inside a lawn the stones give way to soil; at its edge they thin out at
-                // random, so the lawn border is ragged and a few stones stand alone in the soil. Paths stay stone.
+                // Soil lawns (_GROUND_SOIL): 1 = soil, 0.5 = a stone touching soil (its groove fills with soil).
                 float cellFlag = isCushion ? 1.0 : 0.0;
                 #if defined(_GROUND_SOIL)
-                half lawnCov = grassCoverage * (1.0h - saturate(path * 1.5h));
-                half lawnT = saturate((lawnCov - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
-                cellFlag = lawnT > 0.0h && lawnT > Hash12(cell + 211.3) * _SoilEdge ? 1.0 : 0.0;
+                cellFlag = IsSoilCell(cell, tile) ? 1.0 : (TouchesSoil(cell, tile) ? 0.5 : 0.0);
                 #endif
 
                 CellTargets o;

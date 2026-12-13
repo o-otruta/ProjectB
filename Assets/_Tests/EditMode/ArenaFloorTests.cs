@@ -31,8 +31,11 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("ProjectB/ArenaGround", soil.shader.name);
             Assert.IsTrue(soil.IsKeywordEnabled(SoilKeyword), "swamp lawns are soil");
             Assert.AreEqual(1f, soil.GetFloat("_GroundSoil"), "the toggle matches the keyword");
-            Assert.Less(soil.GetFloat("_SoilDepth"), soil.GetFloat("_GrooveDepth") * 0.35f,
-                "the soil must sit above the shallowest groove floor, or the relief trace never hits it");
+            float soilDepth = soil.GetFloat("_SoilDepth");
+            Assert.Less(soilDepth, soil.GetFloat("_GrooveDepth"), "the relief trace must reach the soil");
+            // ArenaGround's lowest stone top (a path stone) is 0.028 + 0.026 m below the floor plane: the soil goes
+            // deeper, so every stone at a lawn edge stands out of the ground (the author's mockup, 14.12.2026).
+            Assert.Greater(soilDepth, 0.054f, "stones must stand out of the soil");
 
             MapData forest = LoadMap("Map_NightForest");
             Assert.IsNotNull(forest, "Map_NightForest");

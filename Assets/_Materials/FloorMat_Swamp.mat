@@ -56,9 +56,10 @@ Material:
     - _PathScale: 46
     - _PathWidth: 0.03
     - _SoilContrast: 0.16
-    - _SoilDepth: 0.035
+    - _SoilDepth: 0.075
     - _SoilEdge: 0.5
     - _SoilToneScale: 1.6
+    - _SoilWallShade: 0.45
     - _TileJitter: 0.4
     - _TileSize: 1
     - _TopTilt: 5
