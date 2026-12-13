@@ -24,7 +24,7 @@ namespace ProjectB.Enemies
         private readonly WaveManager _waveManager;
         private readonly VacuumMagnetSpawner _vacuumMagnetSpawner;
         private readonly RunComboTracker _comboTracker;
-        private readonly WaveEventManager _waveEventManager;
+        private readonly RunEventService _runEvents;
         private readonly RunRulesConfig _runRulesConfig;
         private readonly DensityCurveConfig _densityConfig;
         private readonly BossEncounterConfig _bossEncounterConfig;
@@ -41,7 +41,7 @@ namespace ProjectB.Enemies
             WaveManager waveManager = null,
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             RunComboTracker comboTracker = null,
-            WaveEventManager waveEventManager = null,
+            RunEventService runEvents = null,
             RunRulesConfig runRulesConfig = null,
             DensityCurveConfig densityConfig = null,
             BossEncounterConfig bossEncounterConfig = null,
@@ -61,7 +61,7 @@ namespace ProjectB.Enemies
             _waveManager = waveManager;
             _vacuumMagnetSpawner = vacuumMagnetSpawner;
             _comboTracker = comboTracker;
-            _waveEventManager = waveEventManager;
+            _runEvents = runEvents;
         }
 
         public void Start()
@@ -82,8 +82,8 @@ namespace ProjectB.Enemies
 
             if (evt.EnemyData != null)
             {
-                float xpMult = _waveEventManager != null ? _waveEventManager.ActiveXpMultiplier : 1f;
-                float coinMult = _waveEventManager != null ? _waveEventManager.ActiveCoinMultiplier : 1f;
+                float xpMult = _runEvents != null ? _runEvents.ActiveXpMultiplier : 1f;
+                float coinMult = _runEvents != null ? _runEvents.ActiveCoinMultiplier : 1f;
                 // Drops grow with run time (22.1c): the run schedule's curves at the moment of death.
                 EnemyScaling scaling = _scaling ??= _waveManager != null ? _waveManager.Scaling : null;
                 float waveCoinMult = scaling != null ? scaling.CoinMultiplier : 1f;

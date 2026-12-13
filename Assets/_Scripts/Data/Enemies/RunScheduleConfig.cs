@@ -66,7 +66,7 @@ namespace ProjectB.Data.Enemies
     [Serializable]
     public struct RunEventPoolEntry
     {
-        public WaveEventType type;
+        public RunEventType type;
 
         [Min(0f)]
         [Tooltip("Run second from which an event slot may pick this event")]

@@ -3,14 +3,14 @@ using UnityEngine;
 namespace ProjectB.Data.Enemies
 {
     /// <summary>
-    /// Data-driven configuration for Sprint 16.3 Wave Mutators (Fog, Elite Surge, Glass Horde).
+    /// A run mutator (Sprint 16.3: Fog, Elite Surge, Glass Horde): a mutator slot of the run's event stream starts one.
     /// </summary>
-    [CreateAssetMenu(fileName = "WaveMutatorData", menuName = "ProjectB/Data/Enemies/WaveMutatorData")]
-    public class WaveMutatorData : ScriptableObject
+    [CreateAssetMenu(fileName = "RunMutatorData", menuName = "ProjectB/Data/Enemies/RunMutatorData")]
+    public class RunMutatorData : ScriptableObject
     {
         [Header("Identity & Localization")]
         public string mutatorId;
-        public WaveMutatorType mutatorType = WaveMutatorType.None;
+        public RunMutatorType mutatorType = RunMutatorType.None;
         public string titleFallback;
         public string subtitleFallback;
         public string titleKey;
@@ -59,7 +59,7 @@ namespace ProjectB.Data.Enemies
 
         public bool IsEligibleAt(float runSeconds)
         {
-            return mutatorType != WaveMutatorType.None
+            return mutatorType != RunMutatorType.None
                 && selectionWeight > 0f
                 && runSeconds >= minSeconds;
         }

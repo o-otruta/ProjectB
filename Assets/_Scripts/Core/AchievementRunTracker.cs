@@ -85,8 +85,8 @@ namespace ProjectB.Core
             eventBus.Subscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
             eventBus.Subscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnet);
             eventBus.Subscribe<UltimateActivatedEvent>(OnUltimateActivated);
-            eventBus.Subscribe<WaveEventEndedEvent>(OnWaveEventEnded);
-            eventBus.Subscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
+            eventBus.Subscribe<RunEventEndedEvent>(OnRunEventEnded);
+            eventBus.Subscribe<RunMutatorEndedEvent>(OnMutatorEnded);
             eventBus.Subscribe<SecondWindTriggeredEvent>(OnSecondWind);
             eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
             eventBus.Subscribe<ReactionTriggeredEvent>(OnReactionTriggered);
@@ -145,8 +145,8 @@ namespace ProjectB.Core
             eventBus.Unsubscribe<SiegeShellBrokenEvent>(OnSiegeShellBroken);
             eventBus.Unsubscribe<VacuumMagnetCollectedEvent>(OnVacuumMagnet);
             eventBus.Unsubscribe<UltimateActivatedEvent>(OnUltimateActivated);
-            eventBus.Unsubscribe<WaveEventEndedEvent>(OnWaveEventEnded);
-            eventBus.Unsubscribe<WaveMutatorEndedEvent>(OnMutatorEnded);
+            eventBus.Unsubscribe<RunEventEndedEvent>(OnRunEventEnded);
+            eventBus.Unsubscribe<RunMutatorEndedEvent>(OnMutatorEnded);
             eventBus.Unsubscribe<SecondWindTriggeredEvent>(OnSecondWind);
             eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
             eventBus.Unsubscribe<ReactionTriggeredEvent>(OnReactionTriggered);
@@ -281,12 +281,12 @@ namespace ProjectB.Core
             achievementManager.OnUltimateUsed();
         }
 
-        private void OnWaveEventEnded(WaveEventEndedEvent evt)
+        private void OnRunEventEnded(RunEventEndedEvent evt)
         {
-            if (evt.Completed) achievementManager.OnWaveEventCompleted(evt.EventType);
+            if (evt.Completed) achievementManager.OnRunEventCompleted(evt.EventType);
         }
 
-        private void OnMutatorEnded(WaveMutatorEndedEvent evt)
+        private void OnMutatorEnded(RunMutatorEndedEvent evt)
         {
             if (evt.Completed) achievementManager.OnMutatorSurvived(evt.MutatorType);
         }

@@ -511,15 +511,15 @@ namespace ProjectB.Meta
             }
         }
 
-        public void OnWaveEventCompleted(WaveEventType eventType)
+        public void OnRunEventCompleted(RunEventType eventType)
         {
-            if (eventType == WaveEventType.None) return;
-            string name = WaveEventName(eventType);
-            AddProgressByType(AchievementConditionType.WaveEventsCompleted, 1, name);
-            AddSetMemberByType(AchievementConditionType.UniqueWaveEvents, name);
+            if (eventType == RunEventType.None) return;
+            string name = RunEventName(eventType);
+            AddProgressByType(AchievementConditionType.RunEventsCompleted, 1, name);
+            AddSetMemberByType(AchievementConditionType.UniqueRunEvents, name);
         }
 
-        public void OnMutatorSurvived(WaveMutatorType mutatorType)
+        public void OnMutatorSurvived(RunMutatorType mutatorType)
         {
             AddSetMemberByType(AchievementConditionType.UniqueMutators, mutatorType.ToString());
         }
@@ -529,13 +529,13 @@ namespace ProjectB.Meta
             AddProgressByType(AchievementConditionType.SecondWindTriggers, 1);
         }
 
-        private static string WaveEventName(WaveEventType type)
+        private static string RunEventName(RunEventType type)
         {
             switch (type)
             {
-                case WaveEventType.GoldGoblin: return "GoldGoblin";
-                case WaveEventType.BloodMoon: return "BloodMoon";
-                case WaveEventType.EliteAmbush: return "EliteAmbush";
+                case RunEventType.GoldGoblin: return "GoldGoblin";
+                case RunEventType.BloodMoon: return "BloodMoon";
+                case RunEventType.EliteAmbush: return "EliteAmbush";
                 default: return type.ToString();
             }
         }

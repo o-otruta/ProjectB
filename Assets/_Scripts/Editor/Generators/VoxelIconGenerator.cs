@@ -625,9 +625,9 @@ namespace ProjectB.EditorScripts
                 case AchievementConditionType.UltimatesUsed: return "ult_meteor";
                 case AchievementConditionType.BossBeforeEnrage: return "boss_golem";
                 case AchievementConditionType.BossAtLowHp: return "vampiric_fang";
-                case AchievementConditionType.WaveEventsCompleted:
+                case AchievementConditionType.RunEventsCompleted:
                     return ach.targetId == "GoldGoblin" ? "golden_idol" : "wave_banner";
-                case AchievementConditionType.UniqueWaveEvents: return "wave_banner";
+                case AchievementConditionType.UniqueRunEvents: return "wave_banner";
                 case AchievementConditionType.UniqueMutators: return "black_hole";
                 case AchievementConditionType.SecondWindTriggers: return "guardian_shield";
                 case AchievementConditionType.HeroesSurvivedSeconds: return "hero_knight";

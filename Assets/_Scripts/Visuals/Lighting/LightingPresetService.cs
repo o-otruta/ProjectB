@@ -9,7 +9,7 @@ namespace ProjectB.Visuals
 {
     /// <summary>
     /// Sprint 19.7 (D3): applies a <see cref="LightingPreset"/> to the arena — key light, trilight ambient,
-    /// fog and a runtime grading volume over the scene's Global Volume. Wave events blend on top of it.
+    /// fog and a runtime grading volume over the scene's Global Volume. Run events blend on top of it (<see cref="EventAtmosphere"/>).
     /// </summary>
     public sealed class LightingPresetService : IStartable, IDisposable
     {
@@ -23,7 +23,7 @@ namespace ProjectB.Visuals
         private static readonly int GroundMossId = Shader.PropertyToID("_GroundMoss");
 
         private readonly LightingConfig config;
-        private readonly WaveEventManager waveEvents;
+        private readonly RunEventService runEvents;
         private readonly RunScheduleProvider schedule;
         private Light sun;
         private Volume grading;
@@ -33,11 +33,11 @@ namespace ProjectB.Visuals
         public int Count => config != null ? config.Count : 0;
         public event Action<LightingPreset> Changed;
 
-        public LightingPresetService(LightingConfig config = null, WaveEventManager waveEvents = null,
+        public LightingPresetService(LightingConfig config = null, RunEventService runEvents = null,
             RunScheduleProvider schedule = null)
         {
             this.config = config;
-            this.waveEvents = waveEvents;
+            this.runEvents = runEvents;
             this.schedule = schedule;
         }
 
@@ -99,7 +99,7 @@ namespace ProjectB.Visuals
                 grading.enabled = preset.grading != null;
             }
 
-            waveEvents?.SetAtmosphereBase(preset.sunColor, preset.sunIntensity);
+            runEvents?.Atmosphere.SetBase(preset.sunColor, preset.sunIntensity);
             Changed?.Invoke(preset);
         }
 
@@ -130,7 +130,7 @@ namespace ProjectB.Visuals
         private Light ResolveSun()
         {
             if (sun != null) return sun;
-            sun = waveEvents != null ? waveEvents.ArenaDirectionalLight : null;
+            sun = runEvents != null ? runEvents.ArenaDirectionalLight : null;
             if (sun != null) return sun;
 
             Light[] lights = UnityEngine.Object.FindObjectsByType<Light>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);

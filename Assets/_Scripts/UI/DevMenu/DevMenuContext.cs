@@ -31,7 +31,7 @@ namespace ProjectB.UI.DevMenu
         public UpgradeManager Upgrades;
         public ArenaGenerator Arena;
         public VacuumMagnetSpawner Magnets;
-        public WaveEventManager Events;
+        public RunEventService Events;
         public LightingPresetService Lighting;
         /// <summary>The run clock (22.1a): DEV time jumps move it.</summary>
         public RunClock Clock;

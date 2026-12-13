@@ -157,7 +157,7 @@ namespace ProjectB.Core
             // Register Managers & Environment
             builder.RegisterComponentInHierarchy<GameManager>();
             builder.RegisterComponentInHierarchy<WaveManager>();
-            builder.RegisterComponentInHierarchy<WaveEventManager>();
+            builder.RegisterComponentInHierarchy<RunEventService>();
             builder.RegisterComponentInHierarchy<XpManager>();
             builder.RegisterComponentInHierarchy<CoinManager>();
             builder.RegisterComponentInHierarchy<UpgradeManager>();
@@ -177,7 +177,7 @@ namespace ProjectB.Core
                 builder.RegisterComponentInHierarchy<XpBarUI>();
                 builder.RegisterComponentInHierarchy<RunTimerHudUI>();
                 builder.RegisterComponentInHierarchy<BossTrackUI>();
-                builder.RegisterComponentInHierarchy<WaveEventBannerUI>();
+                builder.RegisterComponentInHierarchy<RunEventBannerUI>();
                 builder.RegisterComponentInHierarchy<CoinHudUI>();
                 builder.RegisterComponentInHierarchy<ComboHudUI>();
                 builder.RegisterComponentInHierarchy<AbilityHudUI>();
@@ -189,7 +189,7 @@ namespace ProjectB.Core
                 // The hero's status badges by the health bar and the quiet glow of a damaging status (22.4d).
                 builder.RegisterComponentInHierarchy<HeroStatusHudUI>();
                 builder.RegisterComponentInHierarchy<HeroStatusGlowUI>();
-                builder.RegisterComponentInHierarchy<WaveMutatorFogOverlayUI>();
+                builder.RegisterComponentInHierarchy<MutatorFogOverlayUI>();
                 builder.RegisterComponentInHierarchy<DebugCheatMenu>();
                 builder.RegisterComponentInHierarchy<AchievementPopupUI>();
                 builder.RegisterComponentInHierarchy<PauseMenuUI>();

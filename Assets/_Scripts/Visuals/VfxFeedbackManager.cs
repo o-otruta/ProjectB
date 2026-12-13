@@ -609,10 +609,10 @@ namespace ProjectB.Visuals
                 eventBus.Subscribe<ComboMilestoneEvent>(OnComboMilestone);
                 eventBus.Subscribe<BossDefeatedEvent>(OnBossDefeated);
                 eventBus.Subscribe<AbilitySfxEvent>(OnAbilitySfx);
-                eventBus.Subscribe<WaveEventStartedEvent>(OnWaveEventStarted);
-                eventBus.Subscribe<WaveEventEndedEvent>(OnWaveEventEnded);
-                eventBus.Subscribe<WaveMutatorStartedEvent>(OnWaveMutatorStarted);
-                eventBus.Subscribe<WaveMutatorEndedEvent>(OnWaveMutatorEnded);
+                eventBus.Subscribe<RunEventStartedEvent>(OnRunEventStarted);
+                eventBus.Subscribe<RunEventEndedEvent>(OnRunEventEnded);
+                eventBus.Subscribe<RunMutatorStartedEvent>(OnRunMutatorStarted);
+                eventBus.Subscribe<RunMutatorEndedEvent>(OnRunMutatorEnded);
                 eventBus.Subscribe<EnemySummonHealEvent>(OnEnemySummonHeal);
                 eventBus.Subscribe<EnemyHealedEvent>(OnEnemyHealed);
                 eventBus.Subscribe<DemonLordEnragedEvent>(OnDemonLordEnraged);
@@ -670,10 +670,10 @@ namespace ProjectB.Visuals
                 eventBus.Unsubscribe<ComboMilestoneEvent>(OnComboMilestone);
                 eventBus.Unsubscribe<BossDefeatedEvent>(OnBossDefeated);
                 eventBus.Unsubscribe<AbilitySfxEvent>(OnAbilitySfx);
-                eventBus.Unsubscribe<WaveEventStartedEvent>(OnWaveEventStarted);
-                eventBus.Unsubscribe<WaveEventEndedEvent>(OnWaveEventEnded);
-                eventBus.Unsubscribe<WaveMutatorStartedEvent>(OnWaveMutatorStarted);
-                eventBus.Unsubscribe<WaveMutatorEndedEvent>(OnWaveMutatorEnded);
+                eventBus.Unsubscribe<RunEventStartedEvent>(OnRunEventStarted);
+                eventBus.Unsubscribe<RunEventEndedEvent>(OnRunEventEnded);
+                eventBus.Unsubscribe<RunMutatorStartedEvent>(OnRunMutatorStarted);
+                eventBus.Unsubscribe<RunMutatorEndedEvent>(OnRunMutatorEnded);
                 eventBus.Unsubscribe<EnemySummonHealEvent>(OnEnemySummonHeal);
                 eventBus.Unsubscribe<EnemyHealedEvent>(OnEnemyHealed);
                 eventBus.Unsubscribe<DemonLordEnragedEvent>(OnDemonLordEnraged);
@@ -881,37 +881,37 @@ namespace ProjectB.Visuals
             audioManager?.PlaySfx(evt.SfxType, volumeScale: evt.VolumeScale, randomizePitch: true);
         }
 
-        private void OnWaveEventStarted(WaveEventStartedEvent evt)
+        private void OnRunEventStarted(RunEventStartedEvent evt)
         {
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            Color accent = ProjectB.UI.WaveEventBannerUI.GetEventAccentColor(evt.EventType);
+            Color accent = ProjectB.UI.RunEventBannerUI.GetEventAccentColor(evt.EventType);
             EmitExplosionRing(heroPos + Vector3.up * 0.7f, 2.8f, accent, LevelUpColor, 5.8f, 0.28f, GroundFxPalette.Gold);
-            audioManager?.PlaySfx(evt.EventType == WaveEventType.GoldGoblin ? SfxType.ComboMilestone : SfxType.ShrineStart, volumeScale: 0.9f, randomizePitch: false);
+            audioManager?.PlaySfx(evt.EventType == RunEventType.GoldGoblin ? SfxType.ComboMilestone : SfxType.ShrineStart, volumeScale: 0.9f, randomizePitch: false);
             cameraController?.Shake(0.2f, 0.14f);
         }
 
-        private void OnWaveEventEnded(WaveEventEndedEvent evt)
+        private void OnRunEventEnded(RunEventEndedEvent evt)
         {
             if (!evt.Completed) return;
-            Color accent = ProjectB.UI.WaveEventBannerUI.GetEventAccentColor(evt.EventType);
+            Color accent = ProjectB.UI.RunEventBannerUI.GetEventAccentColor(evt.EventType);
             EmitExplosionRing(evt.RewardPosition + Vector3.up * 0.6f, 2.6f, accent, CoinSparkColor, 6.0f, 0.3f, GroundFxPalette.Gold);
             audioManager?.PlaySfx(SfxType.Fanfare, volumeScale: 0.85f, randomizePitch: false);
         }
 
-        private void OnWaveMutatorStarted(WaveMutatorStartedEvent evt)
+        private void OnRunMutatorStarted(RunMutatorStartedEvent evt)
         {
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            Color accent = ProjectB.UI.WaveEventBannerUI.GetMutatorAccentColor(evt.MutatorType);
+            Color accent = ProjectB.UI.RunEventBannerUI.GetMutatorAccentColor(evt.MutatorType);
             EmitExplosionRing(heroPos + Vector3.up * 0.7f, 3.0f, accent, LevelUpColor, 5.8f, 0.28f, GroundFxPalette.Gold);
             audioManager?.PlaySfx(SfxType.ShrineStart, volumeScale: 0.9f, randomizePitch: false);
             cameraController?.Shake(0.18f, 0.14f);
         }
 
-        private void OnWaveMutatorEnded(WaveMutatorEndedEvent evt)
+        private void OnRunMutatorEnded(RunMutatorEndedEvent evt)
         {
             if (!evt.Completed) return;
             Vector3 heroPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            Color accent = ProjectB.UI.WaveEventBannerUI.GetMutatorAccentColor(evt.MutatorType);
+            Color accent = ProjectB.UI.RunEventBannerUI.GetMutatorAccentColor(evt.MutatorType);
             EmitExplosionRing(heroPos + Vector3.up * 0.6f, 2.4f, accent, CoinSparkColor, 5.2f, 0.24f, GroundFxPalette.Gold);
         }
 

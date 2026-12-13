@@ -8,18 +8,19 @@ using ProjectB.Core.Events;
 using ProjectB.Data.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Player;
+using ProjectB.Visuals;
 
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// Drives wave events (Gold Goblin, Blood Moon, Elite Ambush) and wave mutators
-    /// (Fog, Elite Surge, Glass Horde) once started. Since 22.1d1 they start from the run schedule's event stream
-    /// (<see cref="RunEventScheduler"/>) or the DEV menu; a mutator lasts its combat seconds. Zero GC allocations during Update.
+    /// Runs the run's events (Gold Goblin, Blood Moon, Elite Ambush) and mutators (Fog, Elite Surge, Glass Horde) once
+    /// started: their state, enemies, rewards and modifiers. They start from the run schedule's event stream
+    /// (<see cref="RunEventScheduler"/>, which picks what and when) or the DEV menu; a mutator lasts its combat seconds.
+    /// Their look over the lighting preset — Blood Moon light, mutator fog — is <see cref="EventAtmosphere"/>.
+    /// Zero GC allocations during Update.
     /// </summary>
-    public class WaveEventManager : MonoBehaviour
+    public class RunEventService : MonoBehaviour
     {
-        private static readonly Color BloodMoonLightColor = new Color(1.0f, 0.28f, 0.24f, 1.0f);
-
         [SerializeField] private WaveConfig overrideConfig;
         [SerializeField] private Light arenaDirectionalLight;
 
@@ -36,8 +37,8 @@ namespace ProjectB.Enemies
         private Action<EnemyBase> cachedGoblinDiedHandler;
         private Action<EnemyBase> cachedAmbushEliteDiedHandler;
 
-        private WaveEventType activeEventType = WaveEventType.None;
-        private WaveEventType lastTriggeredEventType = WaveEventType.None;
+        private RunEventType activeEventType = RunEventType.None;
+        private RunEventType lastTriggeredEventType = RunEventType.None;
         private float eventDuration;
         private float remainingTime;
         private int ambushTotalElites;
@@ -45,49 +46,36 @@ namespace ProjectB.Enemies
         private FleeingLootEnemy activeGoldGoblin;
         private bool isSubscribed;
 
-        private WaveMutatorData activeMutator;
-        private WaveMutatorType lastTriggeredMutatorType = WaveMutatorType.None;
+        private RunMutatorData activeMutator;
+        private RunMutatorType lastTriggeredMutatorType = RunMutatorType.None;
         private float mutatorRemainingSeconds;
         private float mutatorDurationSeconds;
 
         private bool hasSearchedForLight;
-        private bool hasCapturedLightBase;
-        private Color originalLightColor = Color.white;
-        private float originalLightIntensity = 1f;
-        private float bloodMoonBlend;
+        private readonly EventAtmosphere atmosphere = new EventAtmosphere();
 
-        private float fogBlend;
-        private bool hasCapturedFogBase;
-        private bool originalFogEnabled;
-        private FogMode originalFogMode;
-        private Color originalFogColor;
-        private float originalFogStartDistance;
-        private float originalFogEndDistance;
-        private float originalFogDensity;
-        private WaveMutatorData lastFogVisualMutator;
-
-        public WaveEventType ActiveEventType => activeEventType;
-        public bool IsEventActive => activeEventType != WaveEventType.None;
-        public bool IsBloodMoonActive => activeEventType == WaveEventType.BloodMoon;
+        public RunEventType ActiveEventType => activeEventType;
+        public bool IsEventActive => activeEventType != RunEventType.None;
+        public bool IsBloodMoonActive => activeEventType == RunEventType.BloodMoon;
         public float EventDuration => eventDuration;
         public float RemainingTime => remainingTime;
         public float NormalizedRemainingTime => eventDuration > 0.001f ? Mathf.Clamp01(remainingTime / eventDuration) : 1f;
-        public WaveEventType LastTriggeredEventType => lastTriggeredEventType;
+        public RunEventType LastTriggeredEventType => lastTriggeredEventType;
         public int AmbushTotalElites => ambushTotalElites;
         public int AmbushRemainingElites => ambushElites.Count;
         public FleeingLootEnemy ActiveGoldGoblin => activeGoldGoblin;
         public Light ArenaDirectionalLight => arenaDirectionalLight;
 
-        public WaveMutatorData ActiveMutator => activeMutator;
-        public WaveMutatorType ActiveMutatorType => activeMutator != null ? activeMutator.mutatorType : WaveMutatorType.None;
-        public bool IsMutatorActive => activeMutator != null && activeMutator.mutatorType != WaveMutatorType.None;
-        public WaveMutatorType LastTriggeredMutatorType => lastTriggeredMutatorType;
+        /// <summary>Blood Moon light and mutator fog over the lighting preset.</summary>
+        public EventAtmosphere Atmosphere => atmosphere;
+
+        public RunMutatorData ActiveMutator => activeMutator;
+        public RunMutatorType ActiveMutatorType => activeMutator != null ? activeMutator.mutatorType : RunMutatorType.None;
+        public bool IsMutatorActive => activeMutator != null && activeMutator.mutatorType != RunMutatorType.None;
+        public RunMutatorType LastTriggeredMutatorType => lastTriggeredMutatorType;
         public float MutatorRemainingSeconds => mutatorRemainingSeconds;
         public float MutatorDurationSeconds => mutatorDurationSeconds;
         public float NormalizedMutatorRemaining => mutatorDurationSeconds > 0.001f ? Mathf.Clamp01(mutatorRemainingSeconds / mutatorDurationSeconds) : 0f;
-        public float FogBlend => fogBlend;
-        public float FogOverlayTargetAlpha => lastFogVisualMutator != null ? Mathf.Clamp01(lastFogVisualMutator.fogOverlayAlpha) * fogBlend : 0f;
-
         public float ActiveMutatorXpMultiplier => activeMutator != null ? Mathf.Max(0.1f, activeMutator.xpMultiplier) : 1f;
         public float ActiveMutatorCoinMultiplier => activeMutator != null ? Mathf.Max(0.1f, activeMutator.coinMultiplier) : 1f;
         public float ActiveXpMultiplier => (IsBloodMoonActive ? BloodMoonXpMultiplier : 1f) * ActiveMutatorXpMultiplier;
@@ -149,7 +137,7 @@ namespace ProjectB.Enemies
         {
             arenaDirectionalLight = light;
             hasSearchedForLight = true;
-            hasCapturedLightBase = false;
+            atmosphere.ForgetLightBase();
         }
 
         private EnemyRuntimeModifiers ResolveEnemyModifiers()
@@ -199,8 +187,7 @@ namespace ProjectB.Enemies
                 mods.EventSpeedMultiplier = 1f;
                 mods.ResetMutatorModifiers();
             }
-            RestoreLightImmediate();
-            RestoreFogImmediate();
+            atmosphere.RestoreImmediate(arenaDirectionalLight);
             CleanupTrackedEntities();
         }
 
@@ -232,8 +219,7 @@ namespace ProjectB.Enemies
         {
             if (deltaTime < 0f) return;
 
-            UpdateFogVisuals(deltaTime);
-            UpdateAtmosphereLighting(deltaTime);
+            atmosphere.Tick(deltaTime, arenaDirectionalLight, activeEventType == RunEventType.BloodMoon, activeMutator);
 
             if (activeMutator != null)
             {
@@ -244,9 +230,9 @@ namespace ProjectB.Enemies
                 }
             }
 
-            if (activeEventType == WaveEventType.None) return;
+            if (activeEventType == RunEventType.None) return;
 
-            if (activeEventType == WaveEventType.EliteAmbush)
+            if (activeEventType == RunEventType.EliteAmbush)
             {
                 nextAmbushPruneTime -= deltaTime;
                 if (nextAmbushPruneTime <= 0f)
@@ -268,19 +254,19 @@ namespace ProjectB.Enemies
             }
         }
 
-        public bool StartMutator(WaveMutatorType type)
+        public bool StartMutator(RunMutatorType type)
         {
-            if (type == WaveMutatorType.None) return false;
+            if (type == RunMutatorType.None) return false;
             WaveConfig cfg = ActiveConfig;
-            WaveMutatorData mutator = cfg != null ? cfg.FindMutatorByType(type) : null;
+            RunMutatorData mutator = cfg != null ? cfg.FindMutatorByType(type) : null;
             return StartMutator(mutator);
         }
 
-        public bool StartMutator(WaveMutatorData mutator)
+        public bool StartMutator(RunMutatorData mutator)
         {
-            if (mutator == null || mutator.mutatorType == WaveMutatorType.None) return false;
+            if (mutator == null || mutator.mutatorType == RunMutatorType.None) return false;
 
-            if (activeEventType != WaveEventType.None)
+            if (activeEventType != RunEventType.None)
             {
                 EndCurrentEvent(completed: false, Vector3.zero);
             }
@@ -307,9 +293,7 @@ namespace ProjectB.Enemies
 
             if (mutator.enableFogVisuals)
             {
-                CaptureLightBaseIfNeeded();
-                CaptureFogBaseIfNeeded();
-                lastFogVisualMutator = mutator;
+                atmosphere.BeginFog(arenaDirectionalLight, mutator);
             }
 
             string title = !string.IsNullOrEmpty(mutator.titleKey)
@@ -319,7 +303,7 @@ namespace ProjectB.Enemies
                 ? Loc.Get(mutator.subtitleKey, mutator.subtitleFallback)
                 : mutator.subtitleFallback;
 
-            eventBus?.Publish(new WaveMutatorStartedEvent(
+            eventBus?.Publish(new RunMutatorStartedEvent(
                 mutator.mutatorType,
                 title,
                 subtitle,
@@ -331,37 +315,37 @@ namespace ProjectB.Enemies
         {
             if (activeMutator == null) return;
 
-            WaveMutatorType endedType = activeMutator.mutatorType;
+            RunMutatorType endedType = activeMutator.mutatorType;
             activeMutator = null;
             mutatorRemainingSeconds = 0f;
             mutatorDurationSeconds = 0f;
 
             ResolveEnemyModifiers()?.ResetMutatorModifiers();
-            eventBus?.Publish(new WaveMutatorEndedEvent(endedType, completed));
+            eventBus?.Publish(new RunMutatorEndedEvent(endedType, completed));
         }
 
         /// <summary>True when <paramref name="type"/> can start with the current config (its enemy data exists).</summary>
-        public bool CanStartEvent(WaveEventType type) => IsEventAvailable(ActiveConfig, type);
+        public bool CanStartEvent(RunEventType type) => IsEventAvailable(ActiveConfig, type);
 
-        private bool IsEventAvailable(WaveConfig cfg, WaveEventType type)
+        private bool IsEventAvailable(WaveConfig cfg, RunEventType type)
         {
             if (cfg == null) return false;
             return type switch
             {
-                WaveEventType.GoldGoblin => cfg.goldGoblinData != null,
-                WaveEventType.BloodMoon => true,
-                WaveEventType.EliteAmbush => cfg.enemySchedule != null && cfg.enemySchedule.Count > 0,
+                RunEventType.GoldGoblin => cfg.goldGoblinData != null,
+                RunEventType.BloodMoon => true,
+                RunEventType.EliteAmbush => cfg.enemySchedule != null && cfg.enemySchedule.Count > 0,
                 _ => false
             };
         }
 
-        public bool StartEvent(WaveEventType type)
+        public bool StartEvent(RunEventType type)
         {
-            if (type == WaveEventType.None) return false;
+            if (type == RunEventType.None) return false;
             WaveConfig cfg = ActiveConfig;
             if (cfg == null) return false;
 
-            if (activeEventType != WaveEventType.None)
+            if (activeEventType != RunEventType.None)
             {
                 EndCurrentEvent(completed: false, Vector3.zero);
             }
@@ -372,11 +356,11 @@ namespace ProjectB.Enemies
 
             switch (type)
             {
-                case WaveEventType.GoldGoblin:
+                case RunEventType.GoldGoblin:
                     return StartGoldGoblin(cfg);
-                case WaveEventType.BloodMoon:
+                case RunEventType.BloodMoon:
                     return StartBloodMoon(cfg);
-                case WaveEventType.EliteAmbush:
+                case RunEventType.EliteAmbush:
                     return StartEliteAmbush(cfg);
                 default:
                     return false;
@@ -400,7 +384,7 @@ namespace ProjectB.Enemies
             activeGoldGoblin.OnDied += cachedGoblinDiedHandler;
 
             BeginEventState(
-                WaveEventType.GoldGoblin,
+                RunEventType.GoldGoblin,
                 cfg.goldGoblinDuration,
                 Loc.Get("event.gold_goblin.title", "GOLD GOBLIN!"),
                 Loc.Get("event.gold_goblin.subtitle", "SLAY IT BEFORE IT ESCAPES!"));
@@ -409,11 +393,11 @@ namespace ProjectB.Enemies
 
         private bool StartBloodMoon(WaveConfig cfg)
         {
-            CaptureLightBaseIfNeeded();
+            atmosphere.CaptureLightBase(arenaDirectionalLight);
             EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
             if (mods != null) mods.EventSpeedMultiplier = Mathf.Max(1f, cfg.bloodMoonEnemySpeedMultiplier);
             BeginEventState(
-                WaveEventType.BloodMoon,
+                RunEventType.BloodMoon,
                 cfg.bloodMoonDuration,
                 Loc.Get("event.blood_moon.title", "BLOOD MOON!"),
                 Loc.Get("event.blood_moon.subtitle", "x2 XP & COINS  •  +20% ENEMY SPEED"));
@@ -463,25 +447,25 @@ namespace ProjectB.Enemies
             ambushTotalElites = ambushElites.Count;
             nextAmbushPruneTime = 0.25f;
             BeginEventState(
-                WaveEventType.EliteAmbush,
+                RunEventType.EliteAmbush,
                 0f,
                 Loc.Get("event.elite_ambush.title", "ELITE AMBUSH!"),
                 Loc.Get("event.elite_ambush.subtitle", "DEFEAT 3 ELITES FOR MAGNET & COINS!"));
             return true;
         }
 
-        private void BeginEventState(WaveEventType type, float duration, string title, string subtitle)
+        private void BeginEventState(RunEventType type, float duration, string title, string subtitle)
         {
             activeEventType = type;
             lastTriggeredEventType = type;
             eventDuration = Mathf.Max(0f, duration);
             remainingTime = eventDuration;
-            eventBus?.Publish(new WaveEventStartedEvent(type, title, subtitle, eventDuration));
+            eventBus?.Publish(new RunEventStartedEvent(type, title, subtitle, eventDuration));
         }
 
         private void HandleTimedEventExpired()
         {
-            if (activeEventType == WaveEventType.GoldGoblin)
+            if (activeEventType == RunEventType.GoldGoblin)
             {
                 if (activeGoldGoblin != null && !activeGoldGoblin.IsDead)
                 {
@@ -502,7 +486,7 @@ namespace ProjectB.Enemies
 
         private void HandleGoldGoblinDied(EnemyBase enemy)
         {
-            if (enemy != activeGoldGoblin || activeEventType != WaveEventType.GoldGoblin) return;
+            if (enemy != activeGoldGoblin || activeEventType != RunEventType.GoldGoblin) return;
 
             if (cachedGoblinDiedHandler != null)
             {
@@ -524,7 +508,7 @@ namespace ProjectB.Enemies
                 ambushElites.Remove(enemy);
             }
 
-            if (activeEventType != WaveEventType.EliteAmbush) return;
+            if (activeEventType != RunEventType.EliteAmbush) return;
 
             if (ambushElites.Count <= 0)
             {
@@ -536,7 +520,7 @@ namespace ProjectB.Enemies
 
         private void PruneDeadAmbushElites()
         {
-            if (activeEventType != WaveEventType.EliteAmbush) return;
+            if (activeEventType != RunEventType.EliteAmbush) return;
 
             Vector3 lastKnownPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             bool removed = false;
@@ -593,30 +577,29 @@ namespace ProjectB.Enemies
 
         public void EndCurrentEvent(bool completed, Vector3 rewardPosition)
         {
-            if (activeEventType == WaveEventType.None) return;
+            if (activeEventType == RunEventType.None) return;
 
-            WaveEventType endedType = activeEventType;
-            activeEventType = WaveEventType.None;
+            RunEventType endedType = activeEventType;
+            activeEventType = RunEventType.None;
             eventDuration = 0f;
             remainingTime = 0f;
             ambushTotalElites = 0;
 
-            if (endedType == WaveEventType.BloodMoon)
+            if (endedType == RunEventType.BloodMoon)
             {
                 EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
                 if (mods != null) mods.EventSpeedMultiplier = 1f;
             }
 
             CleanupTrackedEntities();
-            eventBus?.Publish(new WaveEventEndedEvent(endedType, completed, rewardPosition));
+            eventBus?.Publish(new RunEventEndedEvent(endedType, completed, rewardPosition));
         }
 
         private void OnRunEnded(RunEndedEvent _)
         {
             EndCurrentEvent(completed: false, Vector3.zero);
             EndCurrentMutator(completed: false);
-            RestoreLightImmediate();
-            RestoreFogImmediate();
+            atmosphere.RestoreImmediate(arenaDirectionalLight);
         }
 
         private void CleanupTrackedEntities()
@@ -653,145 +636,7 @@ namespace ProjectB.Enemies
                 }
             }
 
-            CaptureLightBaseIfNeeded();
-        }
-
-        /// <summary>
-        /// Sprint 19.7: a lighting preset was applied — Blood Moon and fog mutators blend over this base.
-        /// Call after the preset has written RenderSettings fog, so the fog base is taken from it too.
-        /// </summary>
-        public void SetAtmosphereBase(Color lightColor, float lightIntensity)
-        {
-            originalLightColor = lightColor;
-            originalLightIntensity = lightIntensity;
-            hasCapturedLightBase = true;
-            hasCapturedFogBase = false;
-            CaptureFogBaseIfNeeded();
-        }
-
-        private void CaptureLightBaseIfNeeded()
-        {
-            if (arenaDirectionalLight != null && !hasCapturedLightBase)
-            {
-                hasCapturedLightBase = true;
-                originalLightColor = arenaDirectionalLight.color;
-                originalLightIntensity = arenaDirectionalLight.intensity;
-            }
-        }
-
-        private void UpdateAtmosphereLighting(float deltaTime)
-        {
-            if (arenaDirectionalLight == null) return;
-            CaptureLightBaseIfNeeded();
-            if (!hasCapturedLightBase) return;
-
-            float bloodTarget = activeEventType == WaveEventType.BloodMoon ? 1f : 0f;
-            if (!Mathf.Approximately(bloodMoonBlend, bloodTarget))
-            {
-                bloodMoonBlend = Mathf.MoveTowards(bloodMoonBlend, bloodTarget, deltaTime * 2.5f);
-            }
-
-            Color targetColor = originalLightColor;
-            float targetIntensity = originalLightIntensity;
-
-            if (fogBlend > 0.001f && lastFogVisualMutator != null)
-            {
-                targetColor = Color.Lerp(targetColor, lastFogVisualMutator.directionalLightTint, fogBlend);
-                targetIntensity = Mathf.Lerp(targetIntensity, originalLightIntensity * lastFogVisualMutator.directionalLightIntensityScale, fogBlend);
-            }
-
-            if (bloodMoonBlend > 0.001f)
-            {
-                targetColor = Color.Lerp(targetColor, BloodMoonLightColor, bloodMoonBlend);
-                targetIntensity = Mathf.Lerp(targetIntensity, originalLightIntensity * 0.85f, bloodMoonBlend);
-            }
-
-            arenaDirectionalLight.color = targetColor;
-            arenaDirectionalLight.intensity = targetIntensity;
-        }
-
-        private void RestoreLightImmediate()
-        {
-            bloodMoonBlend = 0f;
-            if (arenaDirectionalLight != null && hasCapturedLightBase)
-            {
-                arenaDirectionalLight.color = originalLightColor;
-                arenaDirectionalLight.intensity = originalLightIntensity;
-            }
-        }
-
-        private static float CurrentFogBias() => CameraController.Active != null ? CameraController.Active.FogDistanceBias : 0f;
-
-        private void CaptureFogBaseIfNeeded()
-        {
-            if (hasCapturedFogBase) return;
-            hasCapturedFogBase = true;
-            originalFogEnabled = RenderSettings.fog;
-            originalFogMode = RenderSettings.fogMode;
-            originalFogColor = RenderSettings.fogColor;
-            // Stored hero-relative: the camera dollies during the run (20.7), restore adds the bias of that moment.
-            float bias = CurrentFogBias();
-            originalFogStartDistance = RenderSettings.fogStartDistance - bias;
-            originalFogEndDistance = RenderSettings.fogEndDistance - bias;
-            originalFogDensity = RenderSettings.fogDensity;
-        }
-
-        private void UpdateFogVisuals(float deltaTime)
-        {
-            bool wantFog = activeMutator != null && activeMutator.enableFogVisuals;
-            if (wantFog)
-            {
-                CaptureFogBaseIfNeeded();
-                lastFogVisualMutator = activeMutator;
-            }
-
-            float target = wantFog ? 1f : 0f;
-            if (Mathf.Approximately(fogBlend, target))
-            {
-                if (!wantFog && hasCapturedFogBase && fogBlend <= 0.0001f)
-                {
-                    RestoreFogImmediate();
-                }
-                return;
-            }
-
-            fogBlend = Mathf.MoveTowards(fogBlend, target, deltaTime * 2.0f);
-
-            if (fogBlend > 0.001f && lastFogVisualMutator != null)
-            {
-                RenderSettings.fog = true;
-                RenderSettings.fogMode = FogMode.Linear;
-                // Mutator fog distances are hero-relative; add how far the lens backed the camera off (19.7.4).
-                float fogBias = CurrentFogBias();
-                float defaultStart = Mathf.Max(lastFogVisualMutator.fogEndDistance * 2.5f, 45f) + fogBias;
-                float defaultEnd = Mathf.Max(lastFogVisualMutator.fogEndDistance * 3.5f, 75f) + fogBias;
-                bool hasVisibleBaseFog = hasCapturedFogBase && originalFogEnabled && originalFogEndDistance + fogBias < 200f;
-                Color baseColor = hasVisibleBaseFog ? originalFogColor : lastFogVisualMutator.fogColor;
-                float baseStart = hasVisibleBaseFog ? originalFogStartDistance + fogBias : defaultStart;
-                float baseEnd = hasVisibleBaseFog ? originalFogEndDistance + fogBias : defaultEnd;
-                RenderSettings.fogColor = Color.Lerp(baseColor, lastFogVisualMutator.fogColor, fogBlend);
-                RenderSettings.fogStartDistance = Mathf.Lerp(baseStart, Mathf.Max(1f, lastFogVisualMutator.fogStartDistance) + fogBias, fogBlend);
-                RenderSettings.fogEndDistance = Mathf.Lerp(baseEnd, Mathf.Max(lastFogVisualMutator.fogStartDistance + 1f, lastFogVisualMutator.fogEndDistance) + fogBias, fogBlend);
-            }
-            else if (!wantFog && fogBlend <= 0.001f)
-            {
-                RestoreFogImmediate();
-            }
-        }
-
-        private void RestoreFogImmediate()
-        {
-            fogBlend = 0f;
-            lastFogVisualMutator = null;
-            if (!hasCapturedFogBase) return;
-            RenderSettings.fog = originalFogEnabled;
-            RenderSettings.fogMode = originalFogMode;
-            RenderSettings.fogColor = originalFogColor;
-            float bias = CurrentFogBias();
-            RenderSettings.fogStartDistance = originalFogStartDistance + bias;
-            RenderSettings.fogEndDistance = originalFogEndDistance + bias;
-            RenderSettings.fogDensity = originalFogDensity;
-            hasCapturedFogBase = false;
+            atmosphere.CaptureLightBase(arenaDirectionalLight);
         }
     }
 }

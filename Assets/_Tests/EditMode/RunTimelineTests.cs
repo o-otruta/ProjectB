@@ -66,10 +66,10 @@ namespace ProjectB.Tests.EditMode
             schedule.livingArenaSeconds = new[] { 300f, 600f };
             schedule.eventPool = new[]
             {
-                new RunEventPoolEntry { type = WaveEventType.GoldGoblin, fromSeconds = 0f },
-                new RunEventPoolEntry { type = WaveEventType.BloodMoon, fromSeconds = 0f },
+                new RunEventPoolEntry { type = RunEventType.GoldGoblin, fromSeconds = 0f },
+                new RunEventPoolEntry { type = RunEventType.BloodMoon, fromSeconds = 0f },
                 // Elite Ambush lasts until its elites die: only the last event slot may pick it.
-                new RunEventPoolEntry { type = WaveEventType.EliteAmbush, fromSeconds = 330f },
+                new RunEventPoolEntry { type = RunEventType.EliteAmbush, fromSeconds = 330f },
             };
             return schedule;
         }
@@ -205,7 +205,7 @@ namespace ProjectB.Tests.EditMode
             public GameEventBus Bus;
             public HeroHealth Hero;
             public WaveManager Waves;
-            public WaveEventManager Events;
+            public RunEventService Events;
             public RunTimeline Timeline;
             public MiniBossSpawner MiniBosses;
             public RunEventScheduler Scheduler;
@@ -247,15 +247,15 @@ namespace ProjectB.Tests.EditMode
             cfg.goldGoblinData = AssetDatabase.LoadAssetAtPath<FleeingLootEnemyData>("Assets/_ScriptableObjects/Enemies/GoldGoblinData.asset");
             Assert.IsNotNull(cfg.goldGoblinData);
             cfg.enemySchedule = new List<EnemyWaveEntry> { new EnemyWaveEntry { enemy = mob, minWave = 1, spawnWeight = 1f } };
-            var fog = Track(ScriptableObject.CreateInstance<WaveMutatorData>());
-            fog.mutatorType = WaveMutatorType.Fog;
+            var fog = Track(ScriptableObject.CreateInstance<RunMutatorData>());
+            fog.mutatorType = RunMutatorType.Fog;
             fog.durationSeconds = 18f;
             fog.minSeconds = 0f;
-            var glass = Track(ScriptableObject.CreateInstance<WaveMutatorData>());
-            glass.mutatorType = WaveMutatorType.GlassHorde;
+            var glass = Track(ScriptableObject.CreateInstance<RunMutatorData>());
+            glass.mutatorType = RunMutatorType.GlassHorde;
             glass.durationSeconds = 18f;
             glass.minSeconds = 0f;
-            cfg.waveMutators = new List<WaveMutatorData> { fog, glass };
+            cfg.waveMutators = new List<RunMutatorData> { fog, glass };
             if (schedule.enemies == null || schedule.enemies.Length == 0)
             {
                 schedule.enemies = new[] { new RunEnemyEntry { enemy = mob, debutSeconds = 0f, spawnWeight = 1f } };
@@ -269,8 +269,8 @@ namespace ProjectB.Tests.EditMode
             rig.Waves.SetRunSchedule(schedule);
             rig.Waves.EnsurePoolsInitialized();
 
-            var eventsGo = Track(new GameObject("TimelineEvents", typeof(WaveEventManager)));
-            rig.Events = eventsGo.GetComponent<WaveEventManager>();
+            var eventsGo = Track(new GameObject("TimelineEvents", typeof(RunEventService)));
+            rig.Events = eventsGo.GetComponent<RunEventService>();
             rig.Events.Construct(rig.Waves, rig.Hero, null, null, null, rig.Bus, null, rig.Waves.RuntimeModifiers);
 
             // The wave manager's standalone scaling runs on its director's clock: the timeline shares it.
@@ -305,13 +305,13 @@ namespace ProjectB.Tests.EditMode
         {
             RunScheduleConfig schedule = CreateSchedule();
             Rig rig = CreateRig(schedule, seed: 5);
-            var started = new List<WaveEventType>();
-            rig.Bus.Subscribe<WaveEventStartedEvent>(e => started.Add(e.EventType));
+            var started = new List<RunEventType>();
+            rig.Bus.Subscribe<RunEventStartedEvent>(e => started.Add(e.EventType));
 
             // A DEV mutator runs when the 70 s slot comes: the slot waits, no event joins the mutator.
             rig.Clock.JumpTo(60f);
             rig.Timeline.Advance();
-            Assert.IsTrue(rig.Events.StartMutator(WaveMutatorType.Fog));
+            Assert.IsTrue(rig.Events.StartMutator(RunMutatorType.Fog));
             rig.Step(10.5f);
             Assert.AreEqual(0, rig.Scheduler.PendingSlot, "the 70 s slot waits");
             Assert.AreEqual(0, started.Count, "an event never runs with a mutator");
@@ -361,8 +361,8 @@ namespace ProjectB.Tests.EditMode
         {
             Rig rig = owner.CreateRig(owner.CreateSchedule(jitter: 10f), seed);
             var log = new List<string>();
-            rig.Bus.Subscribe<WaveEventStartedEvent>(e => log.Add($"{e.EventType}@{rig.Clock.Seconds:F1}"));
-            rig.Bus.Subscribe<WaveMutatorStartedEvent>(e => log.Add($"{e.MutatorType}@{rig.Clock.Seconds:F1}"));
+            rig.Bus.Subscribe<RunEventStartedEvent>(e => log.Add($"{e.EventType}@{rig.Clock.Seconds:F1}"));
+            rig.Bus.Subscribe<RunMutatorStartedEvent>(e => log.Add($"{e.MutatorType}@{rig.Clock.Seconds:F1}"));
             while (rig.Clock.Seconds < 900f)
             {
                 rig.Step(0.25f);

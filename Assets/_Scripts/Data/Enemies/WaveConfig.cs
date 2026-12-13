@@ -173,14 +173,14 @@ namespace ProjectB.Data.Enemies
         public bool waveMutatorsEnabled = true;
 
         [Tooltip("Configured Wave Mutator SO assets")]
-        public List<WaveMutatorData> waveMutators = new List<WaveMutatorData>();
+        public List<RunMutatorData> waveMutators = new List<RunMutatorData>();
 
-        public WaveMutatorData FindMutatorByType(WaveMutatorType type)
+        public RunMutatorData FindMutatorByType(RunMutatorType type)
         {
-            if (type == WaveMutatorType.None || waveMutators == null) return null;
+            if (type == RunMutatorType.None || waveMutators == null) return null;
             for (int i = 0; i < waveMutators.Count; i++)
             {
-                WaveMutatorData m = waveMutators[i];
+                RunMutatorData m = waveMutators[i];
                 if (m != null && m.mutatorType == type)
                 {
                     return m;

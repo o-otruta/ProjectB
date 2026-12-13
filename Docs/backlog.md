@@ -93,6 +93,13 @@
 
 ## Журнал решений
 
+### 13.12.2026: 22.1h2 — события и мутаторы без слова «волна», технические решения (Claude)
+
+- `WaveEventManager` → `RunEventService`: он ведёт событие или мутатор — состояние, врагов, награды, модификаторы. Свет Blood Moon и туман мутатора вынесены в `EventAtmosphere`: обычный класс внутри сервиса, без своего компонента на сцене, поэтому ссылка на солнце осталась сериализованным полем сервиса, и сцену `Gameplay.unity` править не пришлось. `LightingPresetService` передаёт основу пресета в `EventAtmosphere.SetBase`.
+- `RunEventScheduler` с сервисом не слит (бриф 22.1 предлагал слить): планировщик выбирает, что и когда начать, а сервис ведёт начатое — две разные задачи, и планировщик уже отдельный сервис без аллокаций.
+- Переименованы типы и события: `RunEventType`, `RunMutatorType`, `RunMutatorData`, `RunEventStartedEvent` / `RunEventEndedEvent`, `RunMutatorStartedEvent` / `RunMutatorEndedEvent`, `RunEventBannerUI`, `MutatorFogOverlayUI`, условия ачивок `RunEventsCompleted` / `UniqueRunEvents`. Файлы переименованы вместе с `.meta`, GUID скриптов прежние, номера значений перечислений прежние — сцены, префабы и ассеты не менялись. Имена объектов на сцене (`WaveEventBanner`) и папка `_ScriptableObjects/WaveMutators/` остались: их ищут по имени инструменты сборки HUD и тесты.
+- Поля событий и мутаторов в `WaveConfig` (`waveMutators`, `waveEventsEnabled`, `waveMutatorsEnabled`, Blood Moon, гоблин, засада) переедут вместе с переименованием конфига в 22.1h3.
+
 ### 13.12.2026: 22.1h1 — номер волны удалён, технические решения (Claude)
 
 - 22.1h идёт тремя коммитами: h1 — номер волны и всё, что его читало; h2 — `WaveEventManager` и `RunEventScheduler` → `RunEventService`; h3 — `WaveManager` → `EnemySpawner` и `EnemyRegistry`, `WaveConfig` → `EnemyRulesConfig`. Каждый проверяется отдельно: около 40 скриптов и 30 тестов в одном коммите не разобрать на ревью.

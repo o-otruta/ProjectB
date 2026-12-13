@@ -12,12 +12,12 @@ using ProjectB.Enemies;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Two-phase HUD banner announcing active Wave Events and Wave Mutators (Sprint 20):
+    /// Two-phase HUD banner announcing active run events and mutators (Sprint 20):
     /// shows an expanded announcement card for <see cref="announceDuration"/> seconds, then collapses in-place
     /// into a compact status chip (both Portrait and Landscape) so it stays legible without blocking the arena.
     /// Zero GC allocations during Update.
     /// </summary>
-    public class WaveEventBannerUI : MonoBehaviour, ILayoutModeConsumer
+    public class RunEventBannerUI : MonoBehaviour, ILayoutModeConsumer
     {
         private readonly string[] cachedSecondsLabels = new string[61];
         private readonly string[] cachedAmbushLabels =
@@ -46,11 +46,11 @@ namespace ProjectB.UI
         [SerializeField] private Vector2 landscapeExpandedSize = new Vector2(420f, 128f);
         [SerializeField] private Vector2 landscapeCompactSize = new Vector2(380f, 64f);
 
-        private WaveEventManager waveEventManager;
+        private RunEventService runEvents;
         private GameEventBus eventBus;
         private bool isSubscribed;
-        private WaveEventType activeType = WaveEventType.None;
-        private WaveMutatorType activeMutatorType = WaveMutatorType.None;
+        private RunEventType activeType = RunEventType.None;
+        private RunMutatorType activeMutatorType = RunMutatorType.None;
         private float punchScale = 1f;
         private int lastDisplayedSeconds = -1;
         private int lastDisplayedRemainingElites = -1;
@@ -97,9 +97,9 @@ namespace ProjectB.UI
         }
 
         [Inject]
-        public void Construct(WaveEventManager waveEventManager, GameEventBus eventBus)
+        public void Construct(RunEventService runEvents, GameEventBus eventBus)
         {
-            this.waveEventManager = waveEventManager;
+            this.runEvents = runEvents;
             this.eventBus = eventBus;
             if (isActiveAndEnabled)
             {
@@ -166,10 +166,10 @@ namespace ProjectB.UI
 
             if (eventBus != null && !isSubscribed)
             {
-                eventBus.Subscribe<WaveEventStartedEvent>(OnWaveEventStarted);
-                eventBus.Subscribe<WaveEventEndedEvent>(OnWaveEventEnded);
-                eventBus.Subscribe<WaveMutatorStartedEvent>(OnWaveMutatorStarted);
-                eventBus.Subscribe<WaveMutatorEndedEvent>(OnWaveMutatorEnded);
+                eventBus.Subscribe<RunEventStartedEvent>(OnRunEventStarted);
+                eventBus.Subscribe<RunEventEndedEvent>(OnRunEventEnded);
+                eventBus.Subscribe<RunMutatorStartedEvent>(OnRunMutatorStarted);
+                eventBus.Subscribe<RunMutatorEndedEvent>(OnRunMutatorEnded);
                 eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
                 isSubscribed = true;
             }
@@ -183,18 +183,18 @@ namespace ProjectB.UI
             }
             if (eventBus != null && isSubscribed)
             {
-                eventBus.Unsubscribe<WaveEventStartedEvent>(OnWaveEventStarted);
-                eventBus.Unsubscribe<WaveEventEndedEvent>(OnWaveEventEnded);
-                eventBus.Unsubscribe<WaveMutatorStartedEvent>(OnWaveMutatorStarted);
-                eventBus.Unsubscribe<WaveMutatorEndedEvent>(OnWaveMutatorEnded);
+                eventBus.Unsubscribe<RunEventStartedEvent>(OnRunEventStarted);
+                eventBus.Unsubscribe<RunEventEndedEvent>(OnRunEventEnded);
+                eventBus.Unsubscribe<RunMutatorStartedEvent>(OnRunMutatorStarted);
+                eventBus.Unsubscribe<RunMutatorEndedEvent>(OnRunMutatorEnded);
                 eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
                 isSubscribed = false;
             }
         }
 
-        private void OnWaveEventStarted(WaveEventStartedEvent evt)
+        private void OnRunEventStarted(RunEventStartedEvent evt)
         {
-            activeMutatorType = WaveMutatorType.None;
+            activeMutatorType = RunMutatorType.None;
             activeType = evt.EventType;
             lastDisplayedSeconds = -1;
             lastDisplayedRemainingElites = -1;
@@ -217,7 +217,7 @@ namespace ProjectB.UI
             if (backgroundImage != null)
             {
                 UiTheme theme = UiTheme.Current;
-                backgroundImage.color = evt.EventType == WaveEventType.BloodMoon
+                backgroundImage.color = evt.EventType == RunEventType.BloodMoon
                     ? UiTheme.WithAlpha(UiTheme.Shade(theme.danger, 0.22f), 0.94f)
                     : UiTheme.WithAlpha(theme.surface, 0.94f);
             }
@@ -239,23 +239,23 @@ namespace ProjectB.UI
             RefreshStatusText();
         }
 
-        private void OnWaveEventEnded(WaveEventEndedEvent _)
+        private void OnRunEventEnded(RunEventEndedEvent _)
         {
-            if (activeMutatorType == WaveMutatorType.None)
+            if (activeMutatorType == RunMutatorType.None)
             {
                 Hide();
             }
             else
             {
-                activeType = WaveEventType.None;
+                activeType = RunEventType.None;
                 lastDisplayedSeconds = -1;
                 lastDisplayedRemainingElites = -1;
             }
         }
 
-        private void OnWaveMutatorStarted(WaveMutatorStartedEvent evt)
+        private void OnRunMutatorStarted(RunMutatorStartedEvent evt)
         {
-            activeType = WaveEventType.None;
+            activeType = RunEventType.None;
             activeMutatorType = evt.MutatorType;
             lastDisplayedSeconds = -1;
             lastDisplayedRemainingElites = -1;
@@ -298,15 +298,15 @@ namespace ProjectB.UI
             RefreshStatusText();
         }
 
-        private void OnWaveMutatorEnded(WaveMutatorEndedEvent _)
+        private void OnRunMutatorEnded(RunMutatorEndedEvent _)
         {
-            if (activeType == WaveEventType.None)
+            if (activeType == RunEventType.None)
             {
                 Hide();
             }
             else
             {
-                activeMutatorType = WaveMutatorType.None;
+                activeMutatorType = RunMutatorType.None;
                 }
         }
 
@@ -322,7 +322,7 @@ namespace ProjectB.UI
 
         public void TickBanner(float gameplayDeltaTime, float unscaledDeltaTime)
         {
-            if ((activeType == WaveEventType.None && activeMutatorType == WaveMutatorType.None) || bannerRoot == null || !bannerRoot.activeSelf) return;
+            if ((activeType == RunEventType.None && activeMutatorType == RunMutatorType.None) || bannerRoot == null || !bannerRoot.activeSelf) return;
 
             if (layoutDirty)
             {
@@ -527,12 +527,12 @@ namespace ProjectB.UI
 
         private void RefreshStatusText()
         {
-            if (waveEventManager == null) return;
+            if (runEvents == null) return;
 
-            if (activeMutatorType != WaveMutatorType.None)
+            if (activeMutatorType != RunMutatorType.None)
             {
                 // A mutator lasts combat seconds since 22.1d1: the same countdown as a timed event.
-                int mutatorSecs = Mathf.Max(0, Mathf.CeilToInt(waveEventManager.MutatorRemainingSeconds));
+                int mutatorSecs = Mathf.Max(0, Mathf.CeilToInt(runEvents.MutatorRemainingSeconds));
                 if (statusText != null && mutatorSecs != lastDisplayedSeconds)
                 {
                     lastDisplayedSeconds = mutatorSecs;
@@ -540,15 +540,15 @@ namespace ProjectB.UI
                 }
                 if (progressFillImage != null)
                 {
-                    UiFill.SetPixelStep(progressFillImage, waveEventManager.NormalizedMutatorRemaining);
+                    UiFill.SetPixelStep(progressFillImage, runEvents.NormalizedMutatorRemaining);
                 }
                 return;
             }
 
-            if (activeType == WaveEventType.EliteAmbush)
+            if (activeType == RunEventType.EliteAmbush)
             {
-                int remaining = Mathf.Clamp(waveEventManager.AmbushRemainingElites, 0, cachedAmbushLabels.Length - 1);
-                int total = Mathf.Max(1, waveEventManager.AmbushTotalElites);
+                int remaining = Mathf.Clamp(runEvents.AmbushRemainingElites, 0, cachedAmbushLabels.Length - 1);
+                int total = Mathf.Max(1, runEvents.AmbushTotalElites);
                 if (statusText != null && remaining != lastDisplayedRemainingElites)
                 {
                     lastDisplayedRemainingElites = remaining;
@@ -561,7 +561,7 @@ namespace ProjectB.UI
                 return;
             }
 
-            int secs = Mathf.Max(0, Mathf.CeilToInt(waveEventManager.RemainingTime));
+            int secs = Mathf.Max(0, Mathf.CeilToInt(runEvents.RemainingTime));
             if (statusText != null && secs != lastDisplayedSeconds)
             {
                 lastDisplayedSeconds = secs;
@@ -570,14 +570,14 @@ namespace ProjectB.UI
             if (progressFillImage != null)
             {
                 // The timer drains every frame; pixel steps rebuild the bar only when its edge visibly moves.
-                UiFill.SetPixelStep(progressFillImage, waveEventManager.NormalizedRemainingTime);
+                UiFill.SetPixelStep(progressFillImage, runEvents.NormalizedRemainingTime);
             }
         }
 
         public void Hide()
         {
-            activeType = WaveEventType.None;
-            activeMutatorType = WaveMutatorType.None;
+            activeType = RunEventType.None;
+            activeMutatorType = RunMutatorType.None;
             lastDisplayedSeconds = -1;
             lastDisplayedRemainingElites = -1;
             punchScale = 1f;
@@ -592,26 +592,26 @@ namespace ProjectB.UI
             }
         }
 
-        public static Color GetMutatorAccentColor(WaveMutatorType type)
+        public static Color GetMutatorAccentColor(RunMutatorType type)
         {
             UiTheme theme = UiTheme.Current;
             return type switch
             {
-                WaveMutatorType.Fog => theme.passiveSlot,
-                WaveMutatorType.EliteSurge => theme.rarityEpic,
-                WaveMutatorType.GlassHorde => theme.warning,
+                RunMutatorType.Fog => theme.passiveSlot,
+                RunMutatorType.EliteSurge => theme.rarityEpic,
+                RunMutatorType.GlassHorde => theme.warning,
                 _ => theme.textPrimary
             };
         }
 
-        public static Color GetEventAccentColor(WaveEventType type)
+        public static Color GetEventAccentColor(RunEventType type)
         {
             UiTheme theme = UiTheme.Current;
             return type switch
             {
-                WaveEventType.GoldGoblin => theme.gold,
-                WaveEventType.BloodMoon => theme.danger,
-                WaveEventType.EliteAmbush => theme.rarityEpic,
+                RunEventType.GoldGoblin => theme.gold,
+                RunEventType.BloodMoon => theme.danger,
+                RunEventType.EliteAmbush => theme.rarityEpic,
                 _ => theme.textPrimary
             };
         }

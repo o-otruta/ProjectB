@@ -12,7 +12,7 @@ namespace ProjectB.UI
 
     /// <summary>
     /// "Notification shade" for the top of the gameplay HUD: visible entries are stacked top-to-bottom in priority
-    /// order (boss HP first, then wave events, then toasts); hidden entries take no space and the rest slide up.
+    /// order (boss HP first, then run events, then toasts); hidden entries take no space and the rest slide up.
     /// In Landscape mode, entries can be routed to <see cref="HudStackChannel.RightRail"/> so only Boss HP stays
     /// in the center-top column while Combo / WaveEvent / Achievement stack along the right edge.
     /// Zero-GC: one pass over a fixed array per frame, unscaled time so it also works under pause / Game Over.

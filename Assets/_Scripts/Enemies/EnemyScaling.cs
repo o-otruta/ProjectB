@@ -7,7 +7,7 @@ namespace ProjectB.Enemies
 {
     /// <summary>
     /// Enemy multipliers at a moment of the run (plan 22.1c): HP, damage, coins, XP, coin chance and elite chance from
-    /// the run schedule's curves, with the first run's FTUE windows and the active wave mutator.
+    /// the run schedule's curves, with the first run's FTUE windows and the active run mutator.
     /// The moment is the run clock; the attract fight pins it to its staged moment. Zero-GC.
     /// </summary>
     public sealed class EnemyScaling

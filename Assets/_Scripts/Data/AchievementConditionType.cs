@@ -49,11 +49,11 @@ namespace ProjectB.Data
         /// <summary>Lifetime big bosses killed while hero HP is at or below <c>conditionParam</c> percent.</summary>
         BossAtLowHp = 19,
         // 20 (RunDurationMinutes) retired in 22.6a with marathon_30; do not reuse.
-        /// <summary>Lifetime completed wave events; <c>targetId</c> = <see cref="ProjectB.Data.Enemies.WaveEventType"/> name, empty = any.</summary>
-        WaveEventsCompleted = 21,
-        /// <summary>Distinct wave event types completed (set).</summary>
-        UniqueWaveEvents = 22,
-        /// <summary>Distinct wave mutators survived (set).</summary>
+        /// <summary>Lifetime completed run events; <c>targetId</c> = <see cref="ProjectB.Data.Enemies.RunEventType"/> name, empty = any.</summary>
+        RunEventsCompleted = 21,
+        /// <summary>Distinct run event types completed (set).</summary>
+        UniqueRunEvents = 22,
+        /// <summary>Distinct run mutators survived (set).</summary>
         UniqueMutators = 23,
         /// <summary>Lifetime Second Wind triggers.</summary>
         SecondWindTriggers = 24,

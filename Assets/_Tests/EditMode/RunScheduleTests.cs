@@ -162,12 +162,12 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(10f, s.eventSlotJitterSeconds, 1e-4f);
 
             Assert.AreEqual(3, s.eventPool.Length, "Gold Goblin, Blood Moon, Elite Ambush");
-            AssertPool(s, WaveEventType.GoldGoblin, 60f);
-            AssertPool(s, WaveEventType.BloodMoon, 60f);
-            AssertPool(s, WaveEventType.EliteAmbush, 300f);
+            AssertPool(s, RunEventType.GoldGoblin, 60f);
+            AssertPool(s, RunEventType.BloodMoon, 60f);
+            AssertPool(s, RunEventType.EliteAmbush, 300f);
         }
 
-        private static void AssertPool(RunScheduleConfig s, WaveEventType type, float fromSeconds)
+        private static void AssertPool(RunScheduleConfig s, RunEventType type, float fromSeconds)
         {
             foreach (RunEventPoolEntry e in s.eventPool)
             {

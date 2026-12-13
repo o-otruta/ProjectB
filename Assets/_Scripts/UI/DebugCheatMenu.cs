@@ -34,7 +34,7 @@ namespace ProjectB.UI
         private UpgradeApplier upgradeApplier;
         private ArenaGenerator arenaGenerator;
         private VacuumMagnetSpawner vacuumMagnetSpawner;
-        private WaveEventManager waveEventManager;
+        private RunEventService runEvents;
         private CardCatalog cardCatalog;
         private ProjectB.Visuals.LightingPresetService lighting;
         private RunClock runClock;
@@ -54,7 +54,7 @@ namespace ProjectB.UI
             UpgradeApplier upgradeApplier = null,
             ArenaGenerator arenaGenerator = null,
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
-            WaveEventManager waveEventManager = null,
+            RunEventService runEvents = null,
             CardCatalog cardCatalog = null,
             ProjectB.Visuals.LightingPresetService lighting = null,
             RunClock runClock = null)
@@ -72,7 +72,7 @@ namespace ProjectB.UI
             this.upgradeApplier = upgradeApplier;
             this.arenaGenerator = arenaGenerator;
             this.vacuumMagnetSpawner = vacuumMagnetSpawner;
-            this.waveEventManager = waveEventManager;
+            this.runEvents = runEvents;
             this.cardCatalog = cardCatalog;
             this.lighting = lighting;
             this.runClock = runClock;
@@ -113,7 +113,7 @@ namespace ProjectB.UI
             Upgrades = upgradeManager,
             Arena = arenaGenerator,
             Magnets = vacuumMagnetSpawner,
-            Events = waveEventManager,
+            Events = runEvents,
             Lighting = lighting,
             Clock = runClock,
             Granter = Granter,

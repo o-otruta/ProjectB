@@ -1,6 +1,6 @@
 namespace ProjectB.Data.Enemies
 {
-    public enum WaveMutatorType
+    public enum RunMutatorType
     {
         None = 0,
         Fog = 1,

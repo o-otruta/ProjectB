@@ -365,16 +365,16 @@ namespace ProjectB.Tests.EditMode
 
         // --- Sprint 16.3: Wave Mutators (Fog, Elite Surge, Glass Horde) ---
 
-        private WaveMutatorData CreateTestMutator(WaveMutatorType type)
+        private RunMutatorData CreateTestMutator(RunMutatorType type)
         {
-            var m = Track(ScriptableObject.CreateInstance<WaveMutatorData>());
+            var m = Track(ScriptableObject.CreateInstance<RunMutatorData>());
             m.mutatorType = type;
             m.minSeconds = 0f;
             m.selectionWeight = 1f;
             m.durationSeconds = 18f;
             switch (type)
             {
-                case WaveMutatorType.Fog:
+                case RunMutatorType.Fog:
                     m.mutatorId = "fog";
                     m.titleKey = "mutator.fog.title";
                     m.subtitleKey = "mutator.fog.subtitle";
@@ -386,7 +386,7 @@ namespace ProjectB.Tests.EditMode
                     m.fogEndDistance = 26f;
                     m.fogOverlayAlpha = 0.88f;
                     break;
-                case WaveMutatorType.EliteSurge:
+                case RunMutatorType.EliteSurge:
                     m.mutatorId = "elite_surge";
                     m.titleKey = "mutator.elite_surge.title";
                     m.subtitleKey = "mutator.elite_surge.subtitle";
@@ -395,7 +395,7 @@ namespace ProjectB.Tests.EditMode
                     m.eliteChanceMultiplier = 2f;
                     m.miniBossShardMultiplier = 2;
                     break;
-                case WaveMutatorType.GlassHorde:
+                case RunMutatorType.GlassHorde:
                     m.mutatorId = "glass_horde";
                     m.titleKey = "mutator.glass_horde.title";
                     m.subtitleKey = "mutator.glass_horde.subtitle";
@@ -409,22 +409,22 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveMutators_AssetsSceneAndDi_AreValidAndWired()
+        public void RunMutators_AssetsSceneAndDi_AreValidAndWired()
         {
-            var fog = AssetDatabase.LoadAssetAtPath<WaveMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_Fog.asset");
-            var elite = AssetDatabase.LoadAssetAtPath<WaveMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_EliteSurge.asset");
-            var glass = AssetDatabase.LoadAssetAtPath<WaveMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_GlassHorde.asset");
+            var fog = AssetDatabase.LoadAssetAtPath<RunMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_Fog.asset");
+            var elite = AssetDatabase.LoadAssetAtPath<RunMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_EliteSurge.asset");
+            var glass = AssetDatabase.LoadAssetAtPath<RunMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_GlassHorde.asset");
 
             Assert.IsNotNull(fog);
             Assert.IsNotNull(elite);
             Assert.IsNotNull(glass);
-            Assert.AreEqual(WaveMutatorType.Fog, fog.mutatorType);
+            Assert.AreEqual(RunMutatorType.Fog, fog.mutatorType);
             Assert.AreEqual(1.5f, fog.xpMultiplier, 0.001f);
             Assert.IsTrue(fog.enableFogVisuals);
-            Assert.AreEqual(WaveMutatorType.EliteSurge, elite.mutatorType);
+            Assert.AreEqual(RunMutatorType.EliteSurge, elite.mutatorType);
             Assert.AreEqual(2f, elite.eliteChanceMultiplier, 0.001f);
             Assert.AreEqual(2, elite.miniBossShardMultiplier);
-            Assert.AreEqual(WaveMutatorType.GlassHorde, glass.mutatorType);
+            Assert.AreEqual(RunMutatorType.GlassHorde, glass.mutatorType);
             Assert.AreEqual(0.5f, glass.enemyHpMultiplier, 0.001f);
             Assert.AreEqual(2f, glass.enemyCountMultiplier, 0.001f);
 
@@ -435,9 +435,9 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(18f, elite.durationSeconds, 0.001f);
             Assert.AreEqual(18f, glass.durationSeconds, 0.001f);
             Assert.AreEqual(3, cfg.waveMutators.Count);
-            Assert.AreSame(fog, cfg.FindMutatorByType(WaveMutatorType.Fog));
-            Assert.AreSame(elite, cfg.FindMutatorByType(WaveMutatorType.EliteSurge));
-            Assert.AreSame(glass, cfg.FindMutatorByType(WaveMutatorType.GlassHorde));
+            Assert.AreSame(fog, cfg.FindMutatorByType(RunMutatorType.Fog));
+            Assert.AreSame(elite, cfg.FindMutatorByType(RunMutatorType.EliteSurge));
+            Assert.AreSame(glass, cfg.FindMutatorByType(RunMutatorType.GlassHorde));
 
             Scene gameplayScene = SceneManager.GetSceneByPath("Assets/_Scenes/Gameplay.unity");
             bool openedAdditively = !gameplayScene.isLoaded;
@@ -456,14 +456,14 @@ namespace ProjectB.Tests.EditMode
             GameLifetimeScope gameScope = null;
             try
             {
-                WaveMutatorFogOverlayUI fogOverlay = null;
+                MutatorFogOverlayUI fogOverlay = null;
                 foreach (GameObject root in gameplayScene.GetRootGameObjects())
                 {
-                    if (fogOverlay == null) fogOverlay = root.GetComponentInChildren<WaveMutatorFogOverlayUI>(true);
+                    if (fogOverlay == null) fogOverlay = root.GetComponentInChildren<MutatorFogOverlayUI>(true);
                     if (gameScope == null) gameScope = root.GetComponentInChildren<GameLifetimeScope>(true);
                 }
 
-                Assert.IsNotNull(fogOverlay, "Gameplay.unity must contain FogMutatorOverlay with WaveMutatorFogOverlayUI");
+                Assert.IsNotNull(fogOverlay, "Gameplay.unity must contain FogMutatorOverlay with MutatorFogOverlayUI");
                 Assert.IsNotNull(fogOverlay.FogImage);
                 Assert.IsFalse(fogOverlay.FogImage.raycastTarget);
                 Assert.IsFalse(fogOverlay.FogImage.enabled, "Fog overlay image must start disabled");
@@ -479,7 +479,7 @@ namespace ProjectB.Tests.EditMode
                     gameScope.Build();
                 }
 
-                Assert.IsNotNull(gameScope.Container.Resolve(typeof(WaveMutatorFogOverlayUI)));
+                Assert.IsNotNull(gameScope.Container.Resolve(typeof(MutatorFogOverlayUI)));
             }
             finally
             {
@@ -496,7 +496,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveMutator_Fog_BoostsXp_DrivesFogVisualsAndOverlay_AndRestoresCleanlyWithoutLeaks()
+        public void RunMutator_Fog_BoostsXp_DrivesFogVisualsAndOverlay_AndRestoresCleanlyWithoutLeaks()
         {
             RenderSettings.fog = false;
             RenderSettings.fogColor = Color.gray;
@@ -511,7 +511,7 @@ namespace ProjectB.Tests.EditMode
             var cfg = CreateMinimalWaveConfig(enemyData);
             cfg.waveEventsEnabled = false;
             cfg.waveMutatorsEnabled = true;
-            cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.Fog) };
+            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.Fog) };
 
             var (heroGo, heroHealth, _, bus) = CreateHero();
             var heroExp = heroGo.AddComponent<HeroExperience>();
@@ -537,14 +537,14 @@ namespace ProjectB.Tests.EditMode
             dirLight.color = Color.white;
             dirLight.intensity = 1.2f;
 
-            var evtGo = Track(new GameObject("FogEventMgr", typeof(WaveEventManager)));
-            var evtMgr = evtGo.AddComponent<WaveEventManager>();
+            var evtGo = Track(new GameObject("FogEventMgr", typeof(RunEventService)));
+            var evtMgr = evtGo.AddComponent<RunEventService>();
             SetPrivateField(evtMgr, "overrideConfig", cfg);
             evtMgr.SetDirectionalLight(dirLight);
             evtMgr.Construct(waveMgr, heroHealth, null, null, null, bus, null, waveMgr.RuntimeModifiers);
 
-            var overlayGo = Track(new GameObject("FogOverlayTest", typeof(RectTransform), typeof(Image), typeof(WaveMutatorFogOverlayUI)));
-            var overlay = overlayGo.GetComponent<WaveMutatorFogOverlayUI>();
+            var overlayGo = Track(new GameObject("FogOverlayTest", typeof(RectTransform), typeof(Image), typeof(MutatorFogOverlayUI)));
+            var overlay = overlayGo.GetComponent<MutatorFogOverlayUI>();
             SetPrivateField(overlay, "fogImage", overlayGo.GetComponent<Image>());
             overlay.Construct(evtMgr);
             Assert.IsFalse(overlay.FogImage.enabled);
@@ -554,14 +554,14 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.Fog));
-                Assert.AreEqual(WaveMutatorType.Fog, evtMgr.ActiveMutatorType);
+                Assert.IsTrue(evtMgr.StartMutator(RunMutatorType.Fog));
+                Assert.AreEqual(RunMutatorType.Fog, evtMgr.ActiveMutatorType);
                 Assert.AreEqual(1.5f, evtMgr.ActiveXpMultiplier, 0.001f);
 
                 evtMgr.TickEvent(1.0f);
                 overlay.TickOverlay();
                 Assert.IsTrue(RenderSettings.fog);
-                Assert.AreEqual(1f, evtMgr.FogBlend, 0.001f);
+                Assert.AreEqual(1f, evtMgr.Atmosphere.FogBlend, 0.001f);
                 Assert.IsTrue(overlay.FogImage.enabled);
                 Assert.Greater(overlay.CurrentAlpha, 0.8f);
                 Assert.Less(dirLight.intensity, 1.0f);
@@ -580,22 +580,22 @@ namespace ProjectB.Tests.EditMode
 
                 // 18 combat seconds end Fog (22.1d1: seconds, not waves); visuals fade and RenderSettings come back
                 evtMgr.TickEvent(16.5f);
-                Assert.AreEqual(WaveMutatorType.Fog, evtMgr.ActiveMutatorType, "Fog still runs at 17.5 s of 18");
+                Assert.AreEqual(RunMutatorType.Fog, evtMgr.ActiveMutatorType, "Fog still runs at 17.5 s of 18");
                 evtMgr.TickEvent(0.6f);
-                Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
+                Assert.AreEqual(RunMutatorType.None, evtMgr.ActiveMutatorType);
                 evtMgr.TickEvent(1.0f);
                 overlay.TickOverlay();
                 Assert.IsFalse(RenderSettings.fog);
-                Assert.AreEqual(0f, evtMgr.FogBlend, 0.001f);
+                Assert.AreEqual(0f, evtMgr.Atmosphere.FogBlend, 0.001f);
                 Assert.IsFalse(overlay.FogImage.enabled);
                 Assert.AreEqual(1.2f, dirLight.intensity, 0.01f);
 
                 // Re-trigger and verify RunEndedEvent immediately restores fog & modifiers
-                Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.Fog));
+                Assert.IsTrue(evtMgr.StartMutator(RunMutatorType.Fog));
                 evtMgr.TickEvent(1.0f);
                 Assert.IsTrue(RenderSettings.fog);
                 bus.Publish(new RunEndedEvent(0));
-                Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
+                Assert.AreEqual(RunMutatorType.None, evtMgr.ActiveMutatorType);
                 Assert.IsFalse(RenderSettings.fog);
                 Assert.AreEqual(1f, waveMgr.RuntimeModifiers.MutatorXpMultiplier, 0.001f);
             }
@@ -606,7 +606,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveMutator_EliteSurge_DoublesEliteChance_AndDoublesMiniBossShardsPastItsEnd()
+        public void RunMutator_EliteSurge_DoublesEliteChance_AndDoublesMiniBossShardsPastItsEnd()
         {
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemyData.hp = 100;
@@ -617,7 +617,7 @@ namespace ProjectB.Tests.EditMode
             cfg.waveEventsEnabled = false;
             cfg.waveMutatorsEnabled = true;
             cfg.miniBossShardReward = 1;
-            cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.EliteSurge) };
+            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.EliteSurge) };
 
             var (_, heroHealth, _, bus) = CreateHero();
             var runStats = new RunStatistics();
@@ -627,8 +627,8 @@ namespace ProjectB.Tests.EditMode
             waveMgr.Construct(heroHealth, null, bus, null);
             waveMgr.EnsurePoolsInitialized();
 
-            var evtGo = Track(new GameObject("EliteSurgeEventMgr", typeof(WaveEventManager)));
-            var evtMgr = evtGo.AddComponent<WaveEventManager>();
+            var evtGo = Track(new GameObject("EliteSurgeEventMgr", typeof(RunEventService)));
+            var evtMgr = evtGo.AddComponent<RunEventService>();
             SetPrivateField(evtMgr, "overrideConfig", cfg);
             evtMgr.Construct(waveMgr, heroHealth, null, null, null, bus, null, waveMgr.RuntimeModifiers);
 
@@ -637,8 +637,8 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.EliteSurge));
-                Assert.AreEqual(WaveMutatorType.EliteSurge, evtMgr.ActiveMutatorType);
+                Assert.IsTrue(evtMgr.StartMutator(RunMutatorType.EliteSurge));
+                Assert.AreEqual(RunMutatorType.EliteSurge, evtMgr.ActiveMutatorType);
                 Assert.AreEqual(2f, waveMgr.RuntimeModifiers.MutatorEliteChanceMultiplier, 0.001f);
                 Assert.AreEqual(2, waveMgr.RuntimeModifiers.MutatorMiniBossShardMultiplier);
 
@@ -654,7 +654,7 @@ namespace ProjectB.Tests.EditMode
 
                 // Even if Elite Surge ends before the mini-boss dies, its stamped ShardRewardMultiplier yields 2 shards!
                 evtMgr.TickEvent(18.5f);
-                Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
+                Assert.AreEqual(RunMutatorType.None, evtMgr.ActiveMutatorType);
                 Assert.AreEqual(1, waveMgr.RuntimeModifiers.MutatorMiniBossShardMultiplier);
 
                 miniBossA.TakeDamage(99999);
@@ -679,7 +679,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveMutator_GlassHorde_HalvesEnemyHp_DoublesWaveCount_RespectsGlobalCap_AndResetsCleanly()
+        public void RunMutator_GlassHorde_HalvesEnemyHp_DoublesEnemyCount_RespectsGlobalCap_AndResetsCleanly()
         {
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemyData.hp = 100;
@@ -690,7 +690,7 @@ namespace ProjectB.Tests.EditMode
             cfg.maxActiveEnemies = 16; // test global cap enforcement under x2 count (10 * 2 = 20 -> capped to 16)
             cfg.waveEventsEnabled = false;
             cfg.waveMutatorsEnabled = true;
-            cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.GlassHorde) };
+            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.GlassHorde) };
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
@@ -710,13 +710,13 @@ namespace ProjectB.Tests.EditMode
             waveMgr.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
             waveMgr.EnsurePoolsInitialized();
 
-            var evtGo = Track(new GameObject("GlassEventMgr", typeof(WaveEventManager)));
-            var evtMgr = evtGo.AddComponent<WaveEventManager>();
+            var evtGo = Track(new GameObject("GlassEventMgr", typeof(RunEventService)));
+            var evtMgr = evtGo.AddComponent<RunEventService>();
             SetPrivateField(evtMgr, "overrideConfig", cfg);
             evtMgr.Construct(waveMgr, heroHealth, null, null, null, bus, null, waveMgr.RuntimeModifiers);
 
-            Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.GlassHorde));
-            Assert.AreEqual(WaveMutatorType.GlassHorde, evtMgr.ActiveMutatorType);
+            Assert.IsTrue(evtMgr.StartMutator(RunMutatorType.GlassHorde));
+            Assert.AreEqual(RunMutatorType.GlassHorde, evtMgr.ActiveMutatorType);
 
             var director = new SpawnDirector(waveMgr, density);
             director.Initialize();
@@ -734,7 +734,7 @@ namespace ProjectB.Tests.EditMode
 
             // 18 combat seconds end Glass Horde cleanly (22.1d1: seconds, not waves)
             evtMgr.TickEvent(18.5f);
-            Assert.AreEqual(WaveMutatorType.None, evtMgr.ActiveMutatorType);
+            Assert.AreEqual(RunMutatorType.None, evtMgr.ActiveMutatorType);
 
             // Despawn the Glass Horde enemies, then tick -> target returns to 10
             var w31Enemies = new List<EnemyBase>(waveMgr.ActiveEnemies);
@@ -755,11 +755,11 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveEventBannerUI_DisplaysAndHidesWaveMutators_WithZeroGcRefresh()
+        public void RunEventBannerUI_DisplaysAndHidesMutators_WithZeroGcRefresh()
         {
             var bus = new GameEventBus();
             var cfg = CreateMinimalWaveConfig(Track(ScriptableObject.CreateInstance<EnemyData>()));
-            cfg.waveMutators = new List<WaveMutatorData> { CreateTestMutator(WaveMutatorType.GlassHorde) };
+            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.GlassHorde) };
 
             var (_, heroHealth, _, _) = CreateHero();
             var waveGo = Track(new GameObject("BannerWaveMgr", typeof(WaveManager)));
@@ -767,8 +767,8 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(waveMgr, "waveConfig", cfg);
             waveMgr.Construct(heroHealth, null, bus, null);
 
-            var evtGo = Track(new GameObject("BannerEventMgr", typeof(WaveEventManager)));
-            var evtMgr = evtGo.AddComponent<WaveEventManager>();
+            var evtGo = Track(new GameObject("BannerEventMgr", typeof(RunEventService)));
+            var evtMgr = evtGo.AddComponent<RunEventService>();
             SetPrivateField(evtMgr, "overrideConfig", cfg);
             evtMgr.Construct(waveMgr, heroHealth, null, null, null, bus, null, waveMgr.RuntimeModifiers);
 
@@ -784,7 +784,7 @@ namespace ProjectB.Tests.EditMode
             var fillGo = Track(new GameObject("Fill", typeof(RectTransform), typeof(Image)));
             fillGo.transform.SetParent(contentGo.transform, false);
 
-            var banner = bannerGo.AddComponent<WaveEventBannerUI>();
+            var banner = bannerGo.AddComponent<RunEventBannerUI>();
             SetPrivateField(banner, "bannerRoot", contentGo);
             SetPrivateField(banner, "backgroundImage", contentGo.GetComponent<Image>());
             SetPrivateField(banner, "borderOutline", contentGo.GetComponent<Outline>());
@@ -794,13 +794,13 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(banner, "progressFillImage", fillGo.GetComponent<Image>());
             banner.Construct(evtMgr, bus);
 
-            Assert.IsTrue(evtMgr.StartMutator(WaveMutatorType.GlassHorde));
+            Assert.IsTrue(evtMgr.StartMutator(RunMutatorType.GlassHorde));
             Assert.IsTrue(contentGo.activeSelf);
             Assert.AreEqual("GLASS HORDE!", titleGo.GetComponent<TextMeshProUGUI>().text);
             Assert.AreEqual(banner.GetCachedSecondsLabel(18), statusGo.GetComponent<TextMeshProUGUI>().text,
                 "a mutator counts down its seconds (22.1d1)");
 
-            MethodInfo refreshMethod = typeof(WaveEventBannerUI).GetMethod("RefreshStatusText", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo refreshMethod = typeof(RunEventBannerUI).GetMethod("RefreshStatusText", BindingFlags.Instance | BindingFlags.NonPublic);
             // A bound delegate keeps reflection plumbing (MethodInfo.Invoke) out of the measured loop.
             var refreshStatus = (Action)Delegate.CreateDelegate(typeof(Action), banner, refreshMethod);
             refreshStatus(); // warmup
@@ -811,7 +811,7 @@ namespace ProjectB.Tests.EditMode
                 refreshStatus();
             }
             int allocated = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
-            Assert.AreEqual(0, allocated, $"WaveEventBannerUI mutator status refresh must be Zero-GC (allocated {allocated} times)");
+            Assert.AreEqual(0, allocated, $"RunEventBannerUI mutator status refresh must be Zero-GC (allocated {allocated} times)");
 
             evtMgr.EndCurrentMutator(completed: true);
             Assert.IsFalse(contentGo.activeSelf);

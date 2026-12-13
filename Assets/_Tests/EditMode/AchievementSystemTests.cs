@@ -210,14 +210,14 @@ namespace ProjectB.Tests.EditMode
             }
             Assert.IsTrue(Completed("all_heroes_w15"));
 
-            manager.OnWaveEventCompleted(WaveEventType.GoldGoblin);
-            manager.OnWaveEventCompleted(WaveEventType.GoldGoblin);
+            manager.OnRunEventCompleted(RunEventType.GoldGoblin);
+            manager.OnRunEventCompleted(RunEventType.GoldGoblin);
             Assert.AreEqual(1, Progress("all_wave_events"));
             Assert.AreEqual(2, Progress("gold_goblin_5"), "Gold Goblin catches are counted, not deduplicated");
-            manager.OnWaveEventCompleted(WaveEventType.BloodMoon);
+            manager.OnRunEventCompleted(RunEventType.BloodMoon);
             Assert.AreEqual(2, Progress("all_wave_events"));
             Assert.AreEqual(2, Progress("gold_goblin_5"), "Other events don't count as goblins");
-            manager.OnWaveEventCompleted(WaveEventType.EliteAmbush);
+            manager.OnRunEventCompleted(RunEventType.EliteAmbush);
             Assert.IsTrue(Completed("all_wave_events"), "All 3 events complete Eventful");
 
             manager.OnReactionTriggered("steam", 1);
@@ -229,11 +229,11 @@ namespace ProjectB.Tests.EditMode
             var storage = new InMemorySaveStorage();
             using var saveA = new SaveManager(storage);
             var mgrA = new AchievementManager(saveA);
-            mgrA.OnMutatorSurvived(WaveMutatorType.Fog);
+            mgrA.OnMutatorSurvived(RunMutatorType.Fog);
             saveA.Save();
             using var saveB = new SaveManager(storage);
             var mgrB = new AchievementManager(saveB);
-            mgrB.OnMutatorSurvived(WaveMutatorType.Fog);
+            mgrB.OnMutatorSurvived(RunMutatorType.Fog);
             saveB.Data.achievementProgress.TryGetValue("all_mutators", out int mutators);
             Assert.AreEqual(1, mutators);
         }
@@ -560,7 +560,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("2:05", AchievementItemUI.FormatProgressValue(AchievementConditionType.SurviveSeconds, 125));
             Assert.AreEqual("1:30", AchievementItemUI.FormatProgressValue(AchievementConditionType.NoDamageSeconds, 90));
             Assert.AreEqual("2", AchievementItemUI.FormatProgressValue(AchievementConditionType.HeroesSurvivedSeconds, 2));
-            Assert.AreEqual("3", AchievementItemUI.FormatProgressValue(AchievementConditionType.UniqueWaveEvents, 3));
+            Assert.AreEqual("3", AchievementItemUI.FormatProgressValue(AchievementConditionType.UniqueRunEvents, 3));
         }
 
         [Test]

@@ -533,16 +533,16 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Началось динамическое событие волны (Gold Goblin, Blood Moon, Elite Ambush).
+    /// A run event started (Gold Goblin, Blood Moon, Elite Ambush).
     /// </summary>
-    public struct WaveEventStartedEvent
+    public struct RunEventStartedEvent
     {
-        public WaveEventType EventType;
+        public RunEventType EventType;
         public string Title;
         public string Subtitle;
         public float Duration;
 
-        public WaveEventStartedEvent(WaveEventType eventType, string title, string subtitle, float duration)
+        public RunEventStartedEvent(RunEventType eventType, string title, string subtitle, float duration)
         {
             EventType = eventType;
             Title = title;
@@ -552,15 +552,15 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Динамическое событие волны завершилось (по таймеру или после победы над целью).
+    /// A run event ended (its time ran out or its target was beaten).
     /// </summary>
-    public struct WaveEventEndedEvent
+    public struct RunEventEndedEvent
     {
-        public WaveEventType EventType;
+        public RunEventType EventType;
         public bool Completed;
         public Vector3 RewardPosition;
 
-        public WaveEventEndedEvent(WaveEventType eventType, bool completed, Vector3 rewardPosition)
+        public RunEventEndedEvent(RunEventType eventType, bool completed, Vector3 rewardPosition)
         {
             EventType = eventType;
             Completed = completed;
@@ -797,17 +797,17 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Sprint 16.3: A wave mutator (Fog, Elite Surge, Glass Horde) started; since 22.1d1 it lasts combat seconds.
+    /// Sprint 16.3: a run mutator (Fog, Elite Surge, Glass Horde) started; since 22.1d1 it lasts combat seconds.
     /// </summary>
-    public struct WaveMutatorStartedEvent
+    public struct RunMutatorStartedEvent
     {
-        public WaveMutatorType MutatorType;
+        public RunMutatorType MutatorType;
         public string Title;
         public string Subtitle;
         public float DurationSeconds;
 
-        public WaveMutatorStartedEvent(
-            WaveMutatorType mutatorType,
+        public RunMutatorStartedEvent(
+            RunMutatorType mutatorType,
             string title,
             string subtitle,
             float durationSeconds)
@@ -891,14 +891,14 @@ namespace ProjectB.Core.Events
     }
 
     /// <summary>
-    /// Sprint 16.3: Active wave mutator ended cleanly.
+    /// Sprint 16.3: the active run mutator ended.
     /// </summary>
-    public struct WaveMutatorEndedEvent
+    public struct RunMutatorEndedEvent
     {
-        public WaveMutatorType MutatorType;
+        public RunMutatorType MutatorType;
         public bool Completed;
 
-        public WaveMutatorEndedEvent(WaveMutatorType mutatorType, bool completed)
+        public RunMutatorEndedEvent(RunMutatorType mutatorType, bool completed)
         {
             MutatorType = mutatorType;
             Completed = completed;

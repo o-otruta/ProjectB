@@ -289,7 +289,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void GameLifetimeScope_InjectsAllDataConfigs_AndWaveEventManagerHasSceneDirectionalLight()
+        public void GameLifetimeScope_InjectsAllDataConfigs_AndRunEventServiceHasSceneDirectionalLight()
         {
             const string gameplayScenePath = "Assets/_Scenes/Gameplay.unity";
             Scene gameplayScene = SceneManager.GetSceneByPath(gameplayScenePath);
@@ -345,7 +345,7 @@ namespace ProjectB.Tests.EditMode
                 var coinMgr = gameScope.Container.Resolve<CoinManager>();
                 var rewardsHandler = gameScope.Container.Resolve<MetaRunRewardsHandler>();
                 var comboTracker = gameScope.Container.Resolve<RunComboTracker>();
-                var waveEventMgr = gameScope.Container.Resolve<WaveEventManager>();
+                var runEvents = gameScope.Container.Resolve<RunEventService>();
 
                 Assert.AreSame(expectedCatalog, GetPrivateField<CardCatalog>(upgradeMgr, "cardCatalog"));
                 Assert.AreSame(expectedRules, GetPrivateField<RunRulesConfig>(upgradeMgr, "runRulesConfig"));
@@ -356,7 +356,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(expectedPickup, GetPrivateField<PickupConfig>(xpMgr, "pickupConfig"));
                 Assert.AreSame(expectedPickup, GetPrivateField<PickupConfig>(coinMgr, "pickupConfig"));
                 Assert.AreSame(expectedCombo, GetPrivateField<ComboConfig>(comboTracker, "comboConfig"));
-                Assert.IsNotNull(waveEventMgr.ArenaDirectionalLight, "WaveEventManager.arenaDirectionalLight must be wired in Gameplay.unity");
+                Assert.IsNotNull(runEvents.ArenaDirectionalLight, "RunEventService.arenaDirectionalLight must be wired in Gameplay.unity");
             }
             finally
             {

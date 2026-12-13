@@ -211,11 +211,11 @@ namespace ProjectB.Tests.EditMode
                 AssertKeyPresent(boss.nameKey, $"BossData:{boss.name}");
             }
 
-            foreach (string guid in AssetDatabase.FindAssets("t:WaveMutatorData"))
+            foreach (string guid in AssetDatabase.FindAssets("t:RunMutatorData"))
             {
-                var mutator = AssetDatabase.LoadAssetAtPath<WaveMutatorData>(AssetDatabase.GUIDToAssetPath(guid));
-                AssertKeyPresent(mutator.titleKey, $"WaveMutatorData:{mutator.name}");
-                AssertKeyPresent(mutator.subtitleKey, $"WaveMutatorData:{mutator.name}");
+                var mutator = AssetDatabase.LoadAssetAtPath<RunMutatorData>(AssetDatabase.GUIDToAssetPath(guid));
+                AssertKeyPresent(mutator.titleKey, $"RunMutatorData:{mutator.name}");
+                AssertKeyPresent(mutator.subtitleKey, $"RunMutatorData:{mutator.name}");
             }
 
             // Death causes and their tips on the Game Over screen (22.4e added the element ones).

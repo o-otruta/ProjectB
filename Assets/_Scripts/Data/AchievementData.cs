@@ -74,7 +74,7 @@ namespace ProjectB.Data
         [Header("Condition")]
         public AchievementConditionType conditionType;
         public int targetValue;
-        [Tooltip("Used for specific targets, e.g. Boss ID, Ability ID, WaveEventType name")]
+        [Tooltip("Used for specific targets, e.g. Boss ID, Ability ID, RunEventType name")]
         public string targetId;
         [Tooltip("Extra numeric parameter: HP percent for BossAtLowHp, seconds for HeroesSurvivedSeconds")]
         public int conditionParam;

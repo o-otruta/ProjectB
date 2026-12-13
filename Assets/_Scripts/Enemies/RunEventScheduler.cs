@@ -10,7 +10,7 @@ namespace ProjectB.Enemies
 {
     /// <summary>
     /// The run's single stream of events and mutators (plan 22.1d1): each event slot of the run schedule starts either
-    /// an event from the map's pool or a mutator, never both at once, through <see cref="WaveEventManager"/>.
+    /// an event from the map's pool or a mutator, never both at once, through <see cref="RunEventService"/>.
     /// A slot waits while another event or mutator runs, in the map's boss fight, while the wave flow is frozen and
     /// during the first run's FTUE windows; the queue does not grow — a newer slot drops a waiting one.
     /// Picks draw from the timeline's seeded stream: one run seed with the same play gives the same events at the same
@@ -18,20 +18,20 @@ namespace ProjectB.Enemies
     /// </summary>
     public sealed class RunEventScheduler : IInitializable, ITickable, IDisposable
     {
-        private readonly WaveEventManager events;
+        private readonly RunEventService events;
         private readonly WaveManager waveManager;
         private readonly RunTimeline timeline;
         private readonly GameEventBus eventBus;
         private readonly EnemyScaling injectedScaling;
         private readonly MapBossDirector bossDirector;
         private readonly Action<RunBeatEvent> cachedOnBeat;
-        private readonly WaveEventType[] eventBuffer = new WaveEventType[8];
-        private readonly List<WaveMutatorData> mutatorBuffer = new List<WaveMutatorData>(8);
+        private readonly RunEventType[] eventBuffer = new RunEventType[8];
+        private readonly List<RunMutatorData> mutatorBuffer = new List<RunMutatorData>(8);
         private bool isSubscribed;
 
         [Inject]
         public RunEventScheduler(
-            WaveEventManager events,
+            RunEventService events,
             WaveManager waveManager,
             RunTimeline timeline,
             GameEventBus eventBus,
@@ -108,13 +108,13 @@ namespace ProjectB.Enemies
             bool started;
             if (schedule.eventSlots[slotIndex].kind == RunEventSlotKind.Mutator)
             {
-                WaveMutatorData mutator = PickMutator(now);
+                RunMutatorData mutator = PickMutator(now);
                 started = mutator != null && events.StartMutator(mutator);
             }
             else
             {
-                WaveEventType type = PickEvent(schedule, now);
-                started = type != WaveEventType.None && events.StartEvent(type);
+                RunEventType type = PickEvent(schedule, now);
+                started = type != RunEventType.None && events.StartEvent(type);
             }
 
             if (started) StartedCount++;
@@ -135,23 +135,23 @@ namespace ProjectB.Enemies
         private bool IsBossPhase => bossDirector != null && bossDirector.HoldsRunMoments;
 
         /// <summary>An event of the pool open at <paramref name="now"/>, not the last one when another fits.</summary>
-        private WaveEventType PickEvent(RunScheduleConfig schedule, float now)
+        private RunEventType PickEvent(RunScheduleConfig schedule, float now)
         {
             WaveConfig cfg = events.Config;
-            if (cfg == null || schedule.eventPool == null) return WaveEventType.None;
+            if (cfg == null || schedule.eventPool == null) return RunEventType.None;
 
             int count = CollectEvents(schedule, cfg, now, events.LastTriggeredEventType);
-            if (count == 0) count = CollectEvents(schedule, cfg, now, WaveEventType.None);
-            return count > 0 ? eventBuffer[timeline.Random.Range(0, count)] : WaveEventType.None;
+            if (count == 0) count = CollectEvents(schedule, cfg, now, RunEventType.None);
+            return count > 0 ? eventBuffer[timeline.Random.Range(0, count)] : RunEventType.None;
         }
 
-        private int CollectEvents(RunScheduleConfig schedule, WaveConfig cfg, float now, WaveEventType skip)
+        private int CollectEvents(RunScheduleConfig schedule, WaveConfig cfg, float now, RunEventType skip)
         {
             int count = 0;
             for (int i = 0; i < schedule.eventPool.Length && count < eventBuffer.Length; i++)
             {
                 RunEventPoolEntry entry = schedule.eventPool[i];
-                if (entry.type == WaveEventType.None || entry.type == skip || now < entry.fromSeconds) continue;
+                if (entry.type == RunEventType.None || entry.type == skip || now < entry.fromSeconds) continue;
                 if (!cfg.waveEventsEnabled || !events.CanStartEvent(entry.type)) continue;
                 eventBuffer[count++] = entry.type;
             }
@@ -159,13 +159,13 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>A mutator open at <paramref name="now"/> by weight, not the last one when another fits.</summary>
-        private WaveMutatorData PickMutator(float now)
+        private RunMutatorData PickMutator(float now)
         {
             WaveConfig cfg = events.Config;
             if (cfg == null || !cfg.waveMutatorsEnabled || cfg.waveMutators == null) return null;
 
             CollectMutators(cfg, now, events.LastTriggeredMutatorType);
-            if (mutatorBuffer.Count == 0) CollectMutators(cfg, now, WaveMutatorType.None);
+            if (mutatorBuffer.Count == 0) CollectMutators(cfg, now, RunMutatorType.None);
             if (mutatorBuffer.Count == 0) return null;
 
             float totalWeight = 0f;
@@ -184,12 +184,12 @@ namespace ProjectB.Enemies
             return mutatorBuffer[mutatorBuffer.Count - 1];
         }
 
-        private void CollectMutators(WaveConfig cfg, float now, WaveMutatorType skip)
+        private void CollectMutators(WaveConfig cfg, float now, RunMutatorType skip)
         {
             mutatorBuffer.Clear();
             for (int i = 0; i < cfg.waveMutators.Count; i++)
             {
-                WaveMutatorData candidate = cfg.waveMutators[i];
+                RunMutatorData candidate = cfg.waveMutators[i];
                 if (candidate == null || !candidate.IsEligibleAt(now) || candidate.mutatorType == skip) continue;
                 mutatorBuffer.Add(candidate);
             }

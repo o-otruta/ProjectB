@@ -285,18 +285,18 @@ namespace ProjectB.Tests.EditMode
             GameLifetimeScope gameScope = null;
             try
             {
-                WaveEventManager sceneEventManager = null;
-                WaveEventBannerUI sceneBanner = null;
+                RunEventService sceneEventManager = null;
+                RunEventBannerUI sceneBanner = null;
                 foreach (GameObject root in gameplayScene.GetRootGameObjects())
                 {
-                    if (sceneEventManager == null) sceneEventManager = root.GetComponentInChildren<WaveEventManager>(true);
-                    if (sceneBanner == null) sceneBanner = root.GetComponentInChildren<WaveEventBannerUI>(true);
+                    if (sceneEventManager == null) sceneEventManager = root.GetComponentInChildren<RunEventService>(true);
+                    if (sceneBanner == null) sceneBanner = root.GetComponentInChildren<RunEventBannerUI>(true);
                     if (gameScope == null) gameScope = root.GetComponentInChildren<GameLifetimeScope>(true);
                 }
 
-                Assert.IsNotNull(sceneEventManager, "Gameplay.unity must have WaveEventManager");
-                Assert.IsNotNull(sceneEventManager.ArenaDirectionalLight, "WaveEventManager must reference directional Light");
-                Assert.IsNotNull(sceneBanner, "Gameplay.unity must have WaveEventBannerUI");
+                Assert.IsNotNull(sceneEventManager, "Gameplay.unity must have RunEventService");
+                Assert.IsNotNull(sceneEventManager.ArenaDirectionalLight, "RunEventService must reference directional Light");
+                Assert.IsNotNull(sceneBanner, "Gameplay.unity must have RunEventBannerUI");
 
                 var bannerRootProp = new SerializedObject(sceneBanner).FindProperty("bannerRoot").objectReferenceValue as GameObject;
                 Assert.IsNotNull(bannerRootProp);
@@ -317,8 +317,8 @@ namespace ProjectB.Tests.EditMode
                     gameScope.Build();
                 }
 
-                Assert.IsNotNull(gameScope.Container.Resolve(typeof(WaveEventManager)));
-                Assert.IsNotNull(gameScope.Container.Resolve(typeof(WaveEventBannerUI)));
+                Assert.IsNotNull(gameScope.Container.Resolve(typeof(RunEventService)));
+                Assert.IsNotNull(gameScope.Container.Resolve(typeof(RunEventBannerUI)));
             }
             finally
             {
@@ -332,7 +332,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveEventManager_SchedulingSkipsSpecialWavesAndRunsAllThreeEvents()
+        public void RunEventService_RunsAllThreeEvents()
         {
             WaveConfig realConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             WaveConfig cfg = Track(Object.Instantiate(realConfig));
@@ -362,8 +362,8 @@ namespace ProjectB.Tests.EditMode
             dirLight.color = Color.white;
             dirLight.intensity = 1f;
 
-            var emGo = Track(new GameObject("TestWaveEventManager"));
-            var em = emGo.AddComponent<WaveEventManager>();
+            var emGo = Track(new GameObject("TestRunEventService"));
+            var em = emGo.AddComponent<RunEventService>();
             var emSo = new SerializedObject(em);
             emSo.FindProperty("overrideConfig").objectReferenceValue = cfg;
             emSo.FindProperty("arenaDirectionalLight").objectReferenceValue = dirLight;
@@ -375,15 +375,15 @@ namespace ProjectB.Tests.EditMode
 
             int startedCount = 0;
             int endedCount = 0;
-            WaveEventEndedEvent lastEnded = default;
-            bus.Subscribe<WaveEventStartedEvent>(_ => startedCount++);
-            bus.Subscribe<WaveEventEndedEvent>(e => { endedCount++; lastEnded = e; });
+            RunEventEndedEvent lastEnded = default;
+            bus.Subscribe<RunEventStartedEvent>(_ => startedCount++);
+            bus.Subscribe<RunEventEndedEvent>(e => { endedCount++; lastEnded = e; });
 
             try
             {
                 // Swarm Rush and Corridor Horde became formations of the horde in 22.3b (FormationStreamTests).
                 // A. Gold Goblin: hit coins, kill burst 40-80 + Magnet, compass POI, and timeout escape without death loot
-                Assert.IsTrue(em.StartEvent(WaveEventType.GoldGoblin));
+                Assert.IsTrue(em.StartEvent(RunEventType.GoldGoblin));
                 FleeingLootEnemy goblin = em.ActiveGoldGoblin;
                 Assert.IsNotNull(goblin);
                 Assert.IsFalse(goblin.CanBeLeashed);
@@ -403,7 +403,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(magnetsBeforeKill + 1, magnetsAfterKill, "Killing GoldGoblin should guarantee a VacuumMagnet drop");
 
                 // Timeout escape test
-                Assert.IsTrue(em.StartEvent(WaveEventType.GoldGoblin));
+                Assert.IsTrue(em.StartEvent(RunEventType.GoldGoblin));
                 em.TickEvent(cfg.goldGoblinDuration + 0.5f);
                 Assert.IsFalse(em.IsEventActive);
                 Assert.IsNull(em.ActiveGoldGoblin);
@@ -434,7 +434,7 @@ namespace ProjectB.Tests.EditMode
                 int normalCoinGain = stats.CoinsEarned - startCoins;
                 Assert.AreEqual(deterministicEnemy.coinDrop, normalCoinGain, "Baseline non-BloodMoon kill should drop exact deterministic coins");
 
-                Assert.IsTrue(em.StartEvent(WaveEventType.BloodMoon));
+                Assert.IsTrue(em.StartEvent(RunEventType.BloodMoon));
                 Assert.AreEqual(1.2f, wm.RuntimeModifiers.EventSpeedMultiplier, 0.001f);
                 em.TickEvent(1.0f);
                 Assert.Greater(dirLight.color.r, dirLight.color.g, "Blood Moon should shift directional light toward crimson");
@@ -455,7 +455,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(Color.white.g, dirLight.color.g, 0.02f);
 
                 // C. Elite Ambush: 3 elites (Berserker, Juggernaut, HasteAura) & magnet+coins on final kill
-                Assert.IsTrue(em.StartEvent(WaveEventType.EliteAmbush));
+                Assert.IsTrue(em.StartEvent(RunEventType.EliteAmbush));
                 Assert.AreEqual(3, em.AmbushRemainingElites);
                 int ambushTypesMask = 0;
                 var elitesCopy = new List<EnemyBase>(wm.ActiveEnemies);

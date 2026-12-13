@@ -277,7 +277,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveEventBannerUI_CollapsesToCompactChip_InPortraitAndLandscape_ZeroGc()
+        public void RunEventBannerUI_CollapsesToCompactChip_InPortraitAndLandscape_ZeroGc()
         {
             var bus = new GameEventBus();
             var bannerGo = new GameObject("WaveEventBanner", typeof(RectTransform));
@@ -298,7 +298,7 @@ namespace ProjectB.Tests.EditMode
             var fillGo = new GameObject("BarFill", typeof(RectTransform), typeof(Image));
             fillGo.transform.SetParent(barBgGo.transform, false);
 
-            var banner = bannerGo.AddComponent<WaveEventBannerUI>();
+            var banner = bannerGo.AddComponent<RunEventBannerUI>();
             var so = new UnityEditor.SerializedObject(banner);
             so.FindProperty("bannerRoot").objectReferenceValue = contentGo;
             so.FindProperty("backgroundImage").objectReferenceValue = contentGo.GetComponent<Image>();
@@ -313,7 +313,7 @@ namespace ProjectB.Tests.EditMode
             banner.Construct(null, bus);
             banner.ApplyLayoutMode(LayoutMode.Portrait);
 
-            bus.Publish(new WaveEventStartedEvent(WaveEventType.BloodMoon, "BLOOD MOON!", "x2 XP & COINS", 25f));
+            bus.Publish(new RunEventStartedEvent(RunEventType.BloodMoon, "BLOOD MOON!", "x2 XP & COINS", 25f));
             Assert.IsFalse(banner.IsCompact);
             Assert.IsTrue(subGo.activeSelf);
             Assert.AreEqual(176f, bannerRt.sizeDelta.y, 0.01f);
@@ -329,7 +329,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(64f, bannerRt.sizeDelta.y, 0.01f);
             Assert.IsFalse(subGo.activeSelf);
 
-            bus.Publish(new WaveEventStartedEvent(WaveEventType.EliteAmbush, "ELITE AMBUSH!", "SURVIVE", 18f));
+            bus.Publish(new RunEventStartedEvent(RunEventType.EliteAmbush, "ELITE AMBUSH!", "SURVIVE", 18f));
             Assert.IsFalse(banner.IsCompact);
             Assert.IsTrue(subGo.activeSelf);
             Assert.AreEqual(420f, bannerRt.sizeDelta.x, 0.01f);

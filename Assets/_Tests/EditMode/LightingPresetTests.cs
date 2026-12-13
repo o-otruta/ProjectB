@@ -13,12 +13,11 @@ namespace ProjectB.Tests.EditMode
     /// <summary>Sprint 19.7.1: lighting presets (D3) and the shared post-processing base.</summary>
     public sealed class LightingPresetTests
     {
-        private const BindingFlags Private = BindingFlags.NonPublic | BindingFlags.Instance;
         private readonly List<Object> objects = new();
         private LightingConfig config;
         private LightingPresetService service;
         private Light sun;
-        private WaveEventManager events;
+        private RunEventService events;
 
         private AmbientMode ambientMode;
         private Color ambientSky, ambientEquator, ambientGround, fogColor;
@@ -44,7 +43,7 @@ namespace ProjectB.Tests.EditMode
             var sunObject = Track(new GameObject("Sun"));
             sun = sunObject.AddComponent<Light>();
             sun.type = LightType.Directional;
-            events = Track(new GameObject("Events")).AddComponent<WaveEventManager>();
+            events = Track(new GameObject("Events")).AddComponent<RunEventService>();
             events.SetDirectionalLight(sun);
         }
 
@@ -124,15 +123,15 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveEventsBlendOverThePresetBase()
+        public void RunEventsBlendOverThePresetBase()
         {
             service = new LightingPresetService(config, events);
             LightingPreset dusk = Preset("dusk", out int index);
             service.Apply(index);
 
-            Assert.That(typeof(WaveEventManager).GetField("originalLightColor", Private).GetValue(events), Is.EqualTo(dusk.sunColor));
-            Assert.That(typeof(WaveEventManager).GetField("originalLightIntensity", Private).GetValue(events), Is.EqualTo(dusk.sunIntensity));
-            Assert.That(typeof(WaveEventManager).GetField("originalFogColor", Private).GetValue(events), Is.EqualTo(dusk.fogColor));
+            Assert.That(events.Atmosphere.BaseLightColor, Is.EqualTo(dusk.sunColor));
+            Assert.That(events.Atmosphere.BaseLightIntensity, Is.EqualTo(dusk.sunIntensity));
+            Assert.That(events.Atmosphere.BaseFogColor, Is.EqualTo(dusk.fogColor));
         }
 
         [Test]

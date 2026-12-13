@@ -5,7 +5,7 @@ using ProjectB.Data.Enemies;
 
 namespace ProjectB.UI.DevMenu
 {
-    /// <summary>Run flow: wave jumps and bosses, test mode, clearing the map, speed, wave events, mutators, run end.</summary>
+    /// <summary>Run flow: time jumps and bosses, test mode, clearing the map, speed, run events, mutators, run end.</summary>
     public sealed class DevRunTab : IDevMenuTab
     {
         private readonly DevMenuContext c;
@@ -32,15 +32,15 @@ namespace ProjectB.UI.DevMenu
                 () => c.GameplaySpeed > 1.01f ? DevMenuStyle.On : DevMenuStyle.Neutral);
             b.Note("Test mode stops spawning and clears the map; spawn enemies by hand in the Spawn tab (other maps' bosses too).");
 
-            b.Section("Wave events");
-            Event(b, "Gold Goblin", WaveEventType.GoldGoblin, DevMenuStyle.Gold);
-            Event(b, "Blood Moon", WaveEventType.BloodMoon, DevMenuStyle.Danger);
-            Event(b, "Elite Ambush", WaveEventType.EliteAmbush, DevMenuStyle.Magic);
+            b.Section("Run events");
+            Event(b, "Gold Goblin", RunEventType.GoldGoblin, DevMenuStyle.Gold);
+            Event(b, "Blood Moon", RunEventType.BloodMoon, DevMenuStyle.Danger);
+            Event(b, "Elite Ambush", RunEventType.EliteAmbush, DevMenuStyle.Magic);
 
             b.Section("Mutators");
-            Mutator(b, "Fog", WaveMutatorType.Fog, DevMenuStyle.Action);
-            Mutator(b, "Elite Surge", WaveMutatorType.EliteSurge, DevMenuStyle.Magic);
-            Mutator(b, "Glass Horde", WaveMutatorType.GlassHorde, DevMenuStyle.Warn);
+            Mutator(b, "Fog", RunMutatorType.Fog, DevMenuStyle.Action);
+            Mutator(b, "Elite Surge", RunMutatorType.EliteSurge, DevMenuStyle.Magic);
+            Mutator(b, "Glass Horde", RunMutatorType.GlassHorde, DevMenuStyle.Warn);
             b.Button("End mutator", () => c.Events?.EndCurrentMutator(false), DevMenuStyle.Neutral);
             b.Note("The bat ring and the goblin corridor are formations of the horde now: Spawn tab.");
 
@@ -82,14 +82,14 @@ namespace ProjectB.UI.DevMenu
             c.Clock.JumpTo(UnityEngine.Mathf.Max(0f, schedule.bossTimeSeconds - 0.05f));
         }
 
-        private void Event(DevMenuBuilder b, string label, WaveEventType type, UnityEngine.Color color) =>
+        private void Event(DevMenuBuilder b, string label, RunEventType type, UnityEngine.Color color) =>
             b.Button(label, () =>
             {
                 c.Events?.StartEvent(type);
                 c.CloseMenu();
             }, color);
 
-        private void Mutator(DevMenuBuilder b, string label, WaveMutatorType type, UnityEngine.Color color) =>
+        private void Mutator(DevMenuBuilder b, string label, RunMutatorType type, UnityEngine.Color color) =>
             b.Button(label, () =>
             {
                 c.Events?.StartMutator(type);

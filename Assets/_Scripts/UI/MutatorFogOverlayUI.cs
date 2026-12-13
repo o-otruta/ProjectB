@@ -6,23 +6,23 @@ using ProjectB.Enemies;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Full-screen radial fog vignette shown during the Fog Wave Mutator.
+    /// Full-screen radial fog vignette shown during the Fog mutator.
     /// Zero GC allocations in Update; disables the Image component when alpha is zero.
     /// </summary>
-    public class WaveMutatorFogOverlayUI : MonoBehaviour
+    public class MutatorFogOverlayUI : MonoBehaviour
     {
         [SerializeField] private Image fogImage;
 
-        private WaveEventManager waveEventManager;
+        private RunEventService runEvents;
         private float currentAlpha = -1f;
 
         public float CurrentAlpha => Mathf.Max(0f, currentAlpha);
         public Image FogImage => fogImage;
 
         [Inject]
-        public void Construct(WaveEventManager waveEventManager = null)
+        public void Construct(RunEventService runEvents = null)
         {
-            this.waveEventManager = waveEventManager;
+            this.runEvents = runEvents;
             EnsureImageInitialized();
             TickOverlay();
         }
@@ -56,7 +56,7 @@ namespace ProjectB.UI
 
         public void TickOverlay()
         {
-            float target = waveEventManager != null ? waveEventManager.FogOverlayTargetAlpha : 0f;
+            float target = runEvents != null ? runEvents.Atmosphere.FogOverlayTargetAlpha : 0f;
             ApplyAlpha(target);
         }
 

@@ -66,7 +66,7 @@ namespace ProjectB.Core.Benchmark
         // Scene services of the current run
         private GameManager gameManager;
         private WaveManager waveManager;
-        private WaveEventManager waveEventManager;
+        private RunEventService runEvents;
         private ArenaGenerator arena;
         private HeroHealth heroHealth;
         private HeroAbilities heroAbilities;
@@ -78,7 +78,7 @@ namespace ProjectB.Core.Benchmark
         private CardSelectionUI cardSelection;
         private VfxFeedbackManager vfx;
         private AchievementPopupUI achievementPopup;
-        private WaveEventBannerUI eventBanner;
+        private RunEventBannerUI eventBanner;
         private GameObject cheatToggleButton;
         private readonly List<GameObject> hiddenUi = new List<GameObject>();
         private readonly Dictionary<string, AbilityCardData> cardById = new Dictionary<string, AbilityCardData>(StringComparer.Ordinal);
@@ -453,7 +453,7 @@ namespace ProjectB.Core.Benchmark
                 {
                     gameManager = FindAnyObjectByType<GameManager>();
                     waveManager = FindAnyObjectByType<WaveManager>();
-                    waveEventManager = FindAnyObjectByType<WaveEventManager>();
+                    runEvents = FindAnyObjectByType<RunEventService>();
                     arena = FindAnyObjectByType<ArenaGenerator>();
                     heroHealth = FindAnyObjectByType<HeroHealth>();
                     heroAbilities = FindAnyObjectByType<HeroAbilities>();
@@ -463,7 +463,7 @@ namespace ProjectB.Core.Benchmark
                     cardSelection = FindAnyObjectByType<CardSelectionUI>();
                     vfx = FindAnyObjectByType<VfxFeedbackManager>();
                     achievementPopup = FindAnyObjectByType<AchievementPopupUI>(FindObjectsInactive.Include);
-                    eventBanner = FindAnyObjectByType<WaveEventBannerUI>(FindObjectsInactive.Include);
+                    eventBanner = FindAnyObjectByType<RunEventBannerUI>(FindObjectsInactive.Include);
                     Transform toggle = cheatMenu != null ? cheatMenu.transform.Find("CheatToggleBtn") : null;
                     cheatToggleButton = toggle != null ? toggle.gameObject : null;
                     if (HasCoreServices() && gameManager.CurrentState == GameState.Playing)
@@ -602,10 +602,10 @@ namespace ProjectB.Core.Benchmark
             if (achievementPopup != null) HideUi(achievementPopup.gameObject);
             if (eventBanner != null && eventBanner.isActiveAndEnabled) eventBanner.Hide();
 
-            if (waveEventManager != null && heroHealth != null)
+            if (runEvents != null && heroHealth != null)
             {
-                if (waveEventManager.IsMutatorActive) waveEventManager.EndCurrentMutator(false);
-                if (waveEventManager.IsEventActive) waveEventManager.EndCurrentEvent(false, heroHealth.transform.position);
+                if (runEvents.IsMutatorActive) runEvents.EndCurrentMutator(false);
+                if (runEvents.IsEventActive) runEvents.EndCurrentEvent(false, heroHealth.transform.position);
             }
 
             if (topUpTarget > 0 && waveManager != null && Time.time >= nextTopUpTime)

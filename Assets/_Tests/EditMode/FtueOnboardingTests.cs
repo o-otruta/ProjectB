@@ -182,7 +182,7 @@ namespace ProjectB.Tests.EditMode
         // The first run's lighter windows by run time (0.75 / 0.85 HP, 0.85 / 0.90 damage): RunScheduleTests.
 
         [Test]
-        public void WaveManager_AndWaveEventManager_FtueRun_UsesLighterCounts_DisablesElitesAndEvents()
+        public void WaveManager_AndRunEventService_FtueRun_UsesLighterCounts_DisablesElitesAndEvents()
         {
             WaveConfig assetConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
             WaveConfig testConfig = Track(UnityEngine.Object.Instantiate(assetConfig));

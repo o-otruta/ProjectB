@@ -75,7 +75,7 @@ namespace ProjectB.Core.Telemetry
         private readonly HeroExperience heroExperience;
         private readonly HeroAbilities heroAbilities;
         private readonly WaveManager waveManager;
-        private readonly WaveEventManager waveEventManager;
+        private readonly RunEventService runEvents;
         private readonly ArenaGenerator arenaGenerator;
         private readonly SelectedHeroService selectedHeroService;
         private readonly RunComboTracker comboTracker;
@@ -124,8 +124,8 @@ namespace ProjectB.Core.Telemetry
         private readonly Action<HeroDamagedEvent> onHeroDamaged;
         private readonly Action<XpCollectedEvent> onXpCollected;
         private readonly Action<HeroLeveledUpEvent> onHeroLeveledUp;
-        private readonly Action<WaveEventStartedEvent> onWaveEventStarted;
-        private readonly Action<WaveMutatorStartedEvent> onWaveMutatorStarted;
+        private readonly Action<RunEventStartedEvent> onRunEventStarted;
+        private readonly Action<RunMutatorStartedEvent> onRunMutatorStarted;
         private readonly Action<CardOfferShownEvent> onCardOfferShown;
         private readonly Action<CardSelectedEvent> onCardSelected;
         private readonly Action<RunEndedEvent> onRunEnded;
@@ -186,7 +186,7 @@ namespace ProjectB.Core.Telemetry
             HeroExperience heroExperience = null,
             HeroAbilities heroAbilities = null,
             WaveManager waveManager = null,
-            WaveEventManager waveEventManager = null,
+            RunEventService runEvents = null,
             ArenaGenerator arenaGenerator = null,
             SelectedHeroService selectedHeroService = null,
             RunComboTracker comboTracker = null,
@@ -203,7 +203,7 @@ namespace ProjectB.Core.Telemetry
             this.heroExperience = heroExperience;
             this.heroAbilities = heroAbilities;
             this.waveManager = waveManager;
-            this.waveEventManager = waveEventManager;
+            this.runEvents = runEvents;
             this.arenaGenerator = arenaGenerator;
             this.selectedHeroService = selectedHeroService;
             this.comboTracker = comboTracker;
@@ -216,8 +216,8 @@ namespace ProjectB.Core.Telemetry
             onHeroDamaged = HandleHeroDamaged;
             onXpCollected = HandleXpCollected;
             onHeroLeveledUp = HandleHeroLeveledUp;
-            onWaveEventStarted = HandleWaveEventStarted;
-            onWaveMutatorStarted = HandleWaveMutatorStarted;
+            onRunEventStarted = HandleRunEventStarted;
+            onRunMutatorStarted = HandleRunMutatorStarted;
             onCardOfferShown = HandleCardOfferShown;
             onCardSelected = HandleCardSelected;
             onRunEnded = HandleRunEnded;
@@ -382,8 +382,8 @@ namespace ProjectB.Core.Telemetry
             eventBus.Subscribe(onHeroDamaged);
             eventBus.Subscribe(onXpCollected);
             eventBus.Subscribe(onHeroLeveledUp);
-            eventBus.Subscribe(onWaveEventStarted);
-            eventBus.Subscribe(onWaveMutatorStarted);
+            eventBus.Subscribe(onRunEventStarted);
+            eventBus.Subscribe(onRunMutatorStarted);
             eventBus.Subscribe(onCardOfferShown);
             eventBus.Subscribe(onCardSelected);
             eventBus.Subscribe(onRunEnded);
@@ -399,8 +399,8 @@ namespace ProjectB.Core.Telemetry
             eventBus.Unsubscribe(onHeroDamaged);
             eventBus.Unsubscribe(onXpCollected);
             eventBus.Unsubscribe(onHeroLeveledUp);
-            eventBus.Unsubscribe(onWaveEventStarted);
-            eventBus.Unsubscribe(onWaveMutatorStarted);
+            eventBus.Unsubscribe(onRunEventStarted);
+            eventBus.Unsubscribe(onRunMutatorStarted);
             eventBus.Unsubscribe(onCardOfferShown);
             eventBus.Unsubscribe(onCardSelected);
             eventBus.Unsubscribe(onRunEnded);
@@ -481,7 +481,7 @@ namespace ProjectB.Core.Telemetry
             }
         }
 
-        private void HandleWaveEventStarted(WaveEventStartedEvent evt)
+        private void HandleRunEventStarted(RunEventStartedEvent evt)
         {
             if (!RunTelemetrySession.IsEnabled) return;
             int bit = (int)evt.EventType;
@@ -491,7 +491,7 @@ namespace ProjectB.Core.Telemetry
             }
         }
 
-        private void HandleWaveMutatorStarted(WaveMutatorStartedEvent evt)
+        private void HandleRunMutatorStarted(RunMutatorStartedEvent evt)
         {
             if (!RunTelemetrySession.IsEnabled) return;
             int bit = (int)evt.MutatorType;
@@ -942,16 +942,16 @@ namespace ProjectB.Core.Telemetry
 
         private string FormatSegmentEventAndMutator()
         {
-            if (waveEventManager != null)
+            if (runEvents != null)
             {
-                if (waveEventManager.IsEventActive)
+                if (runEvents.IsEventActive)
                 {
-                    int b = (int)waveEventManager.ActiveEventType;
+                    int b = (int)runEvents.ActiveEventType;
                     if (b > 0 && b < 31) segmentEventBitmask |= (1 << b);
                 }
-                if (waveEventManager.IsMutatorActive)
+                if (runEvents.IsMutatorActive)
                 {
-                    int b = (int)waveEventManager.ActiveMutatorType;
+                    int b = (int)runEvents.ActiveMutatorType;
                     if (b > 0 && b < 31) segmentMutatorBitmask |= (1 << b);
                 }
             }
@@ -962,7 +962,7 @@ namespace ProjectB.Core.Telemetry
                 if ((segmentEventBitmask & (1 << bit)) != 0)
                 {
                     if (subFieldSb.Length > 0) subFieldSb.Append('|');
-                    subFieldSb.Append("Event:").Append(((WaveEventType)bit).ToString());
+                    subFieldSb.Append("Event:").Append(((RunEventType)bit).ToString());
                 }
             }
             for (int bit = 1; bit < 31; bit++)
@@ -970,7 +970,7 @@ namespace ProjectB.Core.Telemetry
                 if ((segmentMutatorBitmask & (1 << bit)) != 0)
                 {
                     if (subFieldSb.Length > 0) subFieldSb.Append('|');
-                    subFieldSb.Append("Mutator:").Append(((WaveMutatorType)bit).ToString());
+                    subFieldSb.Append("Mutator:").Append(((RunMutatorType)bit).ToString());
                 }
             }
 
