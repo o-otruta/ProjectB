@@ -104,6 +104,30 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void DevelopmentLaunchCanUseClosedMapAndNormalOrAttractLaunchRestoresAvailabilityCheck()
+        {
+            var launch = new RunLaunchContext();
+            Assert.IsFalse(launch.TrySetDevelopmentMap(swamp), "A map needs a schedule even in development.");
+
+            swamp.runSchedule = swampSchedule;
+            launch.SetNormal(swamp);
+            Assert.That(new RunScheduleProvider(launch, maps).Map, Is.SameAs(forest));
+
+            Assert.IsTrue(launch.TrySetDevelopmentMap(swamp));
+            var provider = new RunScheduleProvider(launch, maps);
+            Assert.That(provider.Map, Is.SameAs(swamp));
+            Assert.That(provider.Schedule, Is.SameAs(swampSchedule));
+            Assert.That(maps.GetAvailability(swamp), Is.EqualTo(MapAvailability.Locked));
+            Assert.That(maps.SelectedMap, Is.SameAs(forest));
+
+            launch.SetAttract(map: swamp);
+            Assert.That(new RunScheduleProvider(launch, maps).Map, Is.SameAs(forest));
+            launch.TrySetDevelopmentMap(swamp);
+            launch.SetNormal(swamp);
+            Assert.That(new RunScheduleProvider(launch, maps).Map, Is.SameAs(forest));
+        }
+
+        [Test]
         public void ScheduleAndBossFollowTheLaunchMapOrDefaultToForest()
         {
             var boss = ScriptableObject.CreateInstance<BossData>();

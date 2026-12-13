@@ -1,5 +1,6 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using System.Collections.Generic;
+using ProjectB.Data;
 using UnityEngine;
 
 namespace ProjectB.Core.BalanceBot
@@ -59,6 +60,8 @@ namespace ProjectB.Core.BalanceBot
         [Range(0.05f, 0.9f)] public float ultimateLowHpEmergencyThreshold = 0.35f;
 
         [Header("Batch Runner")]
+        [Tooltip("Map for the whole batch. Empty uses the first campaign map.")]
+        public MapData map;
         public List<string> heroIds = new List<string>
         {
             "knight",

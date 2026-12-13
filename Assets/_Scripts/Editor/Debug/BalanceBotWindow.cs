@@ -13,6 +13,8 @@ namespace ProjectB.EditorScripts
         private BalanceBotConfig config;
         private readonly List<string> allHeroIds = new List<string>();
         private readonly List<BalanceBotMetaProfile> availableProfiles = new List<BalanceBotMetaProfile>();
+        private readonly List<MapData> availableMaps = new List<MapData>();
+        private string[] mapLabels;
         private Vector2 scrollPos;
 
         [MenuItem("ProjectB/Debug/Balance Bot")]
@@ -46,6 +48,18 @@ namespace ProjectB.EditorScripts
 
         private void RefreshCatalogs()
         {
+            availableMaps.Clear();
+            availableMaps.Add(null);
+            var mapCatalog = Resources.Load<MapCatalog>(MapCatalog.ResourcePath);
+            if (mapCatalog != null && mapCatalog.maps != null)
+            {
+                foreach (MapData map in mapCatalog.maps)
+                {
+                    if (map != null && map.runSchedule != null) availableMaps.Add(map);
+                }
+            }
+            mapLabels = availableMaps.ConvertAll(map => map != null ? map.id : "Campaign default").ToArray();
+
             allHeroIds.Clear();
             HeroCatalog heroCatalog = Resources.Load<HeroCatalog>(SelectedHeroService.CATALOG_RESOURCE_PATH);
             if (heroCatalog != null && heroCatalog.heroes != null)
@@ -96,6 +110,10 @@ namespace ProjectB.EditorScripts
 
             scrollPos = EditorGUILayout.BeginScrollView(scrollPos);
             Undo.RecordObject(config, "Edit BalanceBotConfig");
+
+            int mapIndex = availableMaps.IndexOf(config.map);
+            int chosenMap = EditorGUILayout.Popup("Map", Mathf.Max(0, mapIndex), mapLabels);
+            if (chosenMap != mapIndex) config.map = availableMaps[chosenMap];
 
             // Heroes
             EditorGUILayout.Space(6f);

@@ -25,12 +25,28 @@ namespace ProjectB.Core
         public int AttractSeed { get; private set; }
         public MapData MapOverride { get; private set; }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal bool IsDevelopmentMapOverride { get; private set; }
+
+        public bool TrySetDevelopmentMap(MapData map)
+        {
+            if (map == null || map.runSchedule == null) return false;
+
+            SetNormal(map);
+            IsDevelopmentMapOverride = true;
+            return true;
+        }
+#endif
+
         public void SetNormal(MapData map = null)
         {
             Mode = RunLaunchMode.Normal;
             AttractHeroOverride = null;
             AttractSeed = 0;
             MapOverride = map;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            IsDevelopmentMapOverride = false;
+#endif
         }
 
         /// <summary>
@@ -42,6 +58,9 @@ namespace ProjectB.Core
             AttractHeroOverride = heroOverride;
             AttractSeed = seed;
             MapOverride = map;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            IsDevelopmentMapOverride = false;
+#endif
         }
 
         public HeroData ResolveHero(SelectedHeroService selectedHeroService)

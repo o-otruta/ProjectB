@@ -128,6 +128,15 @@ namespace ProjectB.Core.BalanceBot
             LastError = null;
             LastSummaryPath = null;
 
+            MapData map = config.map;
+            if (map != null && map.runSchedule == null)
+            {
+                LastError = $"Map '{map.id}' has no run schedule.";
+                Debug.LogError($"[BalanceBotRunner] {LastError}");
+                OnBatchCompleted?.Invoke();
+                return;
+            }
+
             BuildJobQueue();
             if (jobs.Count == 0)
             {
@@ -158,7 +167,7 @@ namespace ProjectB.Core.BalanceBot
                 Application.targetFrameRate = -1;
             }
 
-            batchCoroutine = StartCoroutine(RunBatchCoroutine());
+            batchCoroutine = StartCoroutine(RunBatchCoroutine(map));
         }
 
         public void StopBatch()
@@ -259,7 +268,7 @@ namespace ProjectB.Core.BalanceBot
             }
         }
 
-        private IEnumerator RunBatchCoroutine()
+        private IEnumerator RunBatchCoroutine(MapData map)
         {
             yield return EnsureRootServicesInitialized();
 
@@ -284,19 +293,21 @@ namespace ProjectB.Core.BalanceBot
                 BotRunJob job = jobs[i];
                 CurrentJobLabel = $"{job.HeroId} | {job.StrategyKind} | {job.MetaProfile.ResolvedProfileId} (#{job.RunIndex + 1})";
                 CurrentJobIndex = i;
-                yield return ExecuteSingleRunCoroutine(job, i + 1);
+                yield return ExecuteSingleRunCoroutine(job, i + 1, map);
                 CompletedJobs = i + 1;
             }
 
             string simulationLabel = useFixedStep
                 ? $"fixed step 1/{Mathf.RoundToInt(1f / fixedStepDelta)} s per frame, effective speed {EffectiveSpeed.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}x"
                 : null;
+            RootServices.TryResolve(out MapSelectionService maps);
             LastSummaryPath = BalanceBotReportGenerator.WriteSummaryReport(
                 LastOutputDirectory,
                 RunTelemetrySession.CompletedRuns,
                 RunTelemetrySession.CardStats,
                 activeTimeScale,
-                simulationLabel);
+                simulationLabel,
+                (map != null ? map : maps?.DefaultMap)?.id);
 
             DevLog.Log($"[BalanceBotRunner] Batch complete ({CompletedJobs}/{jobs.Count} runs, effective speed {EffectiveSpeed:F1}x). Summary: {LastSummaryPath}");
             FinalizeCleanup();
@@ -320,7 +331,7 @@ namespace ProjectB.Core.BalanceBot
             }
         }
 
-        private IEnumerator ExecuteSingleRunCoroutine(BotRunJob job, int sequenceNumber)
+        private IEnumerator ExecuteSingleRunCoroutine(BotRunJob job, int sequenceNumber, MapData map)
         {
             SaveData profileData = job.MetaProfile.BuildSaveData(
                 job.HeroId,
@@ -356,7 +367,17 @@ namespace ProjectB.Core.BalanceBot
             // Play button does, or the bot's run would be built as an attract fight without level-up cards.
             var attractHost = FindAnyObjectByType<ProjectB.UI.MenuAttractHost>();
             if (attractHost != null) attractHost.PrepareForRunTransition();
-            if (RootServices.TryResolve<RunLaunchContext>(out var launchContext)) launchContext.SetNormal();
+            RootServices.TryResolve(out RunLaunchContext launch);
+            if (map == null)
+            {
+                launch?.SetNormal();
+            }
+            else if (launch == null || !launch.TrySetDevelopmentMap(map))
+            {
+                LastError = $"Could not launch map '{map.id}'.";
+                Debug.LogError($"[BalanceBotRunner] {LastError}");
+                yield break;
+            }
 
             AsyncOperation loadOp = SceneManager.LoadSceneAsync("Gameplay");
             while (loadOp != null && !loadOp.isDone)

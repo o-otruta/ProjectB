@@ -35,6 +35,10 @@ namespace ProjectB.Core
         private static MapData ResolveMap(RunLaunchContext launch, MapSelectionService maps)
         {
             MapData requested = launch?.MapOverride;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (launch != null && launch.IsDevelopmentMapOverride && requested != null && requested.runSchedule != null)
+                return requested;
+#endif
             return requested != null && maps?.GetAvailability(requested) == MapAvailability.Playable
                 ? requested : maps?.DefaultMap;
         }

@@ -1,6 +1,8 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
 using ProjectB.Core;
+using ProjectB.Core.BalanceBot;
 using ProjectB.Core.Telemetry;
+using ProjectB.Data;
 using ProjectB.Data.Enemies;
 
 namespace ProjectB.UI.DevMenu
@@ -18,6 +20,17 @@ namespace ProjectB.UI.DevMenu
 
         public void Build(DevMenuBuilder b)
         {
+            if (c.Game != null && !c.Game.IsAttractMode && !BalanceBotRunner.IsBatchRunning &&
+                RootServices.TryResolve(out MapSelectionService maps))
+            {
+                b.Section("Start a new run");
+                foreach (MapData map in maps.Maps)
+                {
+                    if (map == null || map.runSchedule == null) continue;
+                    b.Button(Loc.Resolve(map.nameKey, map.id), () => StartMap(map), DevMenuStyle.Action);
+                }
+            }
+
             b.Section("Run time and bosses");
             b.Button("+1 min", () => c.Clock?.JumpTo(c.Clock.Seconds + 60f), DevMenuStyle.Action);
             b.Button("Mini-boss now", () => c.Waves?.SpawnMiniBoss(), DevMenuStyle.Warn);
@@ -65,6 +78,15 @@ namespace ProjectB.UI.DevMenu
         }
 
         private RunScheduleConfig Schedule => c.Waves != null ? c.Waves.Scaling.Schedule : null;
+
+        private void StartMap(MapData map)
+        {
+            if (BalanceBotRunner.IsBatchRunning || !RootServices.TryResolve(out RunLaunchContext launch) ||
+                !launch.TrySetDevelopmentMap(map)) return;
+
+            c.CloseMenu();
+            c.Game.RestartGame();
+        }
 
         private string BossLabel()
         {

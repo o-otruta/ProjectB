@@ -64,7 +64,8 @@ namespace ProjectB.Core.BalanceBot
             IReadOnlyList<CompletedRunSummary> runs,
             IReadOnlyDictionary<string, CardOfferStat> cardStats,
             float timeScale = 1f,
-            string simulationLabel = null)
+            string simulationLabel = null,
+            string mapId = null)
         {
             if (string.IsNullOrEmpty(outputDirectory))
             {
@@ -72,7 +73,7 @@ namespace ProjectB.Core.BalanceBot
             }
 
             Directory.CreateDirectory(outputDirectory);
-            string markdown = BuildSummaryMarkdown(runs, cardStats, timeScale, simulationLabel);
+            string markdown = BuildSummaryMarkdown(runs, cardStats, timeScale, simulationLabel, mapId);
             string summaryPath = Path.Combine(outputDirectory, "summary.md");
             File.WriteAllText(summaryPath, markdown, CsvUtility.Utf8NoBom);
             return summaryPath;
@@ -82,12 +83,14 @@ namespace ProjectB.Core.BalanceBot
             IReadOnlyList<CompletedRunSummary> runs,
             IReadOnlyDictionary<string, CardOfferStat> cardStats,
             float timeScale = 1f,
-            string simulationLabel = null)
+            string simulationLabel = null,
+            string mapId = null)
         {
             var sb = new StringBuilder(8192);
             sb.AppendLine("# BalanceBot Batch Summary");
             sb.AppendLine();
             sb.AppendLine($"- **Generated (UTC):** {DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)}");
+            if (!string.IsNullOrEmpty(mapId)) sb.AppendLine($"- **Map:** `{mapId}`");
             sb.AppendLine($"- **Total runs:** {(runs != null ? runs.Count : 0)}");
             if (!string.IsNullOrEmpty(simulationLabel))
             {

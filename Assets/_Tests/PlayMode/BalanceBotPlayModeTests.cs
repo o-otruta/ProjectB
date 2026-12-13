@@ -9,6 +9,7 @@ using UnityEngine;
 using UnityEngine.TestTools;
 using ProjectB.Core.BalanceBot;
 using ProjectB.Core.Telemetry;
+using ProjectB.Data;
 using ProjectB.Meta;
 
 namespace ProjectB.Tests.PlayMode
@@ -73,6 +74,16 @@ namespace ProjectB.Tests.PlayMode
                 ? UnityEngine.Object.Instantiate(source)
                 : BalanceBotConfig.CreateRuntimeDefault();
             cfg.hideFlags = HideFlags.DontSave;
+
+            string mapId = Environment.GetEnvironmentVariable("BALANCE_BOT_MAP")?.Trim();
+            if (!string.IsNullOrEmpty(mapId))
+            {
+                var catalog = Resources.Load<MapCatalog>(MapCatalog.ResourcePath);
+                cfg.map = catalog != null && catalog.maps != null
+                    ? Array.Find(catalog.maps, map => map != null && map.id == mapId && map.runSchedule != null)
+                    : null;
+                Assert.IsNotNull(cfg.map, $"BALANCE_BOT_MAP '{mapId}' has no run schedule in the map catalog.");
+            }
 
             string heroesEnv = Environment.GetEnvironmentVariable("BALANCE_BOT_HEROES");
             if (!string.IsNullOrEmpty(heroesEnv))
