@@ -118,6 +118,7 @@ namespace ProjectB.EditorScripts
         private const int TARGET_ALIVE_SAMPLES_PER_WAVE = 8;
         /// <summary>Length of one simulation step (22.1h: the run has no waves; the steps were wave phases, 13-19 s).</summary>
         private const float SIM_STEP_SECONDS = 15f;
+        private const float BOSS_MOMENT_EPSILON = 0.001f;
 
         /// <summary>
         /// Kill rate model (21.10): SpawnDirector keeps the alive population near
@@ -1015,13 +1016,14 @@ namespace ProjectB.EditorScripts
             float xpBuffer = 0f;
 
             float avgEliteHpMult = (config.eliteHpMultiplier + config.juggernautHpMultiplier + config.hasteAuraHpMultiplier) / 3f;
-            // The map's boss comes once, at its run-schedule moment (22.1d2): an extra row before the step it falls in.
+            // The map's boss comes once, at its run-schedule moment (22.1d2): the step that crosses the moment ends
+            // there, and the boss row starts exactly at it.
             bool bossPending = schedule.boss != null;
 
             for (int wave = 1; wave <= maxWave; wave++)
             {
                 bool isBoss = bossPending &&
-                    runSeconds + startDelay + SIM_STEP_SECONDS > schedule.bossTimeSeconds;
+                    runSeconds + startDelay >= schedule.bossTimeSeconds - BOSS_MOMENT_EPSILON;
                 if (isBoss) bossPending = false;
 
                 float waveStartSeconds = runSeconds;
@@ -1057,6 +1059,8 @@ namespace ProjectB.EditorScripts
                 else
                 {
                     waveDuration = SIM_STEP_SECONDS;
+                    float untilBoss = schedule.bossTimeSeconds - arrivalSeconds;
+                    if (bossPending && untilBoss > BOSS_MOMENT_EPSILON && untilBoss < waveDuration) waveDuration = untilBoss;
                     // Mini-bosses and event slots by run time (22.1d1): the ones whose moment falls in this wave.
                     miniBosses = CountMoments(schedule.miniBossSeconds, arrivalSeconds, arrivalSeconds + waveDuration);
                     eventSlots = CountEventSlots(schedule, arrivalSeconds, arrivalSeconds + waveDuration);

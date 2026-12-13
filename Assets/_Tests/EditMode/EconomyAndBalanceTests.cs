@@ -268,7 +268,14 @@ namespace ProjectB.Tests.EditMode
             // The map's boss arrives at its run-schedule moment, 15:00 (22.1d2).
             DpsSimulationSummary dps = BalanceCurveSimulator.SimulateBuildDps(config);
             Assert.AreEqual(15f, dps.MapBossArrivalMinutes, 1e-3f);
-            StringAssert.Contains("BOSS", BalanceCurveSimulator.BuildSimulationReport(config, new[] { 15f }));
+            StringAssert.Contains("| BOSS", BalanceCurveSimulator.BuildSimulationReport(config, new[] { 15f }));
+            // The boss row starts at its moment, not with the step before it (22.1h review).
+            foreach (float beforeBoss in new[] { 14f + 50f / 60f, 14f + 59f / 60f })
+            {
+                string beforeReport = BalanceCurveSimulator.BuildSimulationReport(config, new[] { beforeBoss });
+                StringAssert.DoesNotContain("| BOSS", beforeReport, $"no boss yet at {beforeBoss * 60f:F0} s");
+                StringAssert.DoesNotContain("# BOSS", beforeReport, $"no boss yet at {beforeBoss * 60f:F0} s");
+            }
             string at130 = BalanceCurveSimulator.BuildSimulationReport(config, new[] { 1.5f });
             StringAssert.Contains("t  1:30 | HP x", at130, "a sampled minute is a row of run time");
             StringAssert.DoesNotContain("| W", at130, "no wave numbers in the report");
@@ -416,6 +423,47 @@ namespace ProjectB.Tests.EditMode
             {
                 bus.Unsubscribe(onDied);
             }
+        }
+
+        [Test]
+        public void EnemySpawner_SummonCap_StillCountsLivingMinions_AfterRunEndAndRevive()
+        {
+            var bus = new GameEventBus();
+            var heroGo = Track(new GameObject("SummonCapHero"));
+            var heroHealth = heroGo.AddComponent<HeroHealth>();
+            heroHealth.Construct(new HeroRuntimeStats(), bus, null);
+
+            var spawner = Track(new GameObject("SummonCapSpawner", typeof(EnemySpawner))).GetComponent<EnemySpawner>();
+            spawner.Construct(heroHealth, null, bus, null, null);
+            spawner.EnsurePoolsInitialized();
+
+            EnemyData minionData = Track(ScriptableObject.CreateInstance<EnemyData>());
+            minionData.name = "SummonCapMinion";
+            minionData.hp = 5;
+            minionData.speed = 1f;
+            minionData.contactDamage = 1;
+
+            const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
+            MethodInfo summon = typeof(EnemySpawner).GetMethod("SpawnSummonedMinion", Private);
+            MethodInfo runEnded = typeof(EnemySpawner).GetMethod("OnRunEnded", Private);
+            Assert.IsNotNull(summon);
+            Assert.IsNotNull(runEnded);
+
+            summon.Invoke(spawner, new object[] { minionData, Vector3.forward * 5f });
+            summon.Invoke(spawner, new object[] { minionData, Vector3.back * 5f });
+            Assert.AreEqual(2, spawner.Registry.SummonedCount);
+
+            // The hero falls while the minions live: they stay on the arena, so they stay counted.
+            runEnded.Invoke(spawner, new object[] { new RunEndedEvent(0) });
+            Assert.AreEqual(2, spawner.Registry.SummonedCount, "The run end must not forget living summons");
+
+            spawner.ResumeAfterRevive();
+            Assert.AreEqual(2, spawner.Registry.SummonedCount, "After the revive the cap still sees both minions");
+
+            EnemyBase first = null;
+            foreach (EnemyBase e in spawner.Registry.Enemies) { first = e; break; }
+            first.TakeDamage(1000);
+            Assert.AreEqual(1, spawner.Registry.SummonedCount, "A minion killed after the revive leaves the count");
         }
 
         private static int SumActiveXp(XpManager xpMgr)

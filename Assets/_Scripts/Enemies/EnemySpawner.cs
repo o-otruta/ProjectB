@@ -546,7 +546,6 @@ namespace ProjectB.Enemies
         private void OnRunEnded(RunEndedEvent evt)
         {
             StopAllCoroutines();
-            registry.ForgetSummoned();
             leashCoroutine = null;
 
             CopyActiveEnemiesToBuffer();

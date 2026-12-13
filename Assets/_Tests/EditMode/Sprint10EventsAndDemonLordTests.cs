@@ -493,6 +493,98 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void RunEventService_ClockJump_EndsTheEventAndTheMutatorUnfinished_WithoutReward()
+        {
+            EnemyRulesConfig realConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            EnemyRulesConfig cfg = Track(Object.Instantiate(realConfig));
+
+            var (heroGo, heroHealth, heroEconomy, heroExp, stats, bus) = CreateTestHero();
+            var projPool = new EnemyProjectilePool();
+            var spawner = Track(new GameObject("JumpSpawner")).AddComponent<EnemySpawner>();
+            var spawnerSo = new SerializedObject(spawner);
+            spawnerSo.FindProperty("enemyRules").objectReferenceValue = cfg;
+            spawnerSo.ApplyModifiedPropertiesWithoutUndo();
+            var (coinManager, _, vacuumSpawner) = CreatePickupManagers(heroHealth, heroEconomy, heroExp, bus, spawner);
+            spawner.Construct(heroHealth, null, bus, projPool, null, coinManager);
+            spawner.SetVacuumMagnetSpawner(vacuumSpawner);
+
+            var dirLight = Track(new GameObject("JumpDirLight")).AddComponent<Light>();
+            dirLight.type = LightType.Directional;
+            dirLight.color = Color.white;
+
+            var clock = new RunClock();
+            clock.JumpTo(300f);
+            var events = Track(new GameObject("JumpRunEventService")).AddComponent<RunEventService>();
+            var eventsSo = new SerializedObject(events);
+            eventsSo.FindProperty("overrideConfig").objectReferenceValue = cfg;
+            eventsSo.FindProperty("arenaDirectionalLight").objectReferenceValue = dirLight;
+            eventsSo.ApplyModifiedPropertiesWithoutUndo();
+            events.Construct(spawner, heroHealth, heroEconomy, coinManager, vacuumSpawner, bus, runClock: clock);
+
+            var ended = new List<RunEventEndedEvent>();
+            var mutatorsEnded = new List<RunMutatorEndedEvent>();
+            System.Action<RunEventEndedEvent> onEnded = ended.Add;
+            System.Action<RunMutatorEndedEvent> onMutatorEnded = mutatorsEnded.Add;
+            bus.Subscribe(onEnded);
+            bus.Subscribe(onMutatorEnded);
+
+            // EnemySpawner.JumpToTime: the arena goes back to the pool (no deaths), then the clock moves.
+            void Jump(float seconds)
+            {
+                foreach (EnemyBase e in new List<EnemyBase>(spawner.Registry.Enemies)) spawner.DespawnTrackedEnemy(e);
+                clock.JumpTo(seconds);
+            }
+
+            try
+            {
+                // Elite Ambush: elites returned to the pool are not a cleared ambush.
+                Assert.IsTrue(events.StartEvent(RunEventType.EliteAmbush));
+                Assert.AreEqual(3, events.AmbushRemainingElites);
+                int magnets = Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length;
+                int coins = Object.FindObjectsByType<CoinPickup>(FindObjectsInactive.Exclude).Length;
+                Jump(285f);
+                events.TickEvent(0.3f);
+                Assert.IsFalse(events.IsEventActive);
+                Assert.AreEqual(1, ended.Count);
+                Assert.AreEqual(RunEventType.EliteAmbush, ended[0].EventType);
+                Assert.IsFalse(ended[0].Completed, "The jump ends the ambush unfinished");
+                Assert.AreEqual(magnets, Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length, "No magnet");
+                Assert.AreEqual(coins, Object.FindObjectsByType<CoinPickup>(FindObjectsInactive.Exclude).Length, "No coins");
+
+                // Blood Moon: its speed and its red light end with the jump, at once.
+                Assert.IsTrue(events.StartEvent(RunEventType.BloodMoon));
+                events.TickEvent(1f);
+                Assert.Greater(dirLight.color.r, dirLight.color.g, "Blood Moon reddens the light");
+                Jump(400f);
+                events.TickEvent(0.01f);
+                Assert.IsFalse(events.IsBloodMoonActive);
+                Assert.IsFalse(ended[ended.Count - 1].Completed);
+                Assert.AreEqual(1f, spawner.RuntimeModifiers.EventSpeedMultiplier, 0.001f);
+                Assert.AreEqual(Color.white.g, dirLight.color.g, 0.02f, "The light comes back at once");
+
+                // A mutator ends unfinished too; one started after the jump belongs to the new moment.
+                Assert.IsTrue(events.StartMutator(RunMutatorType.Fog));
+                Jump(500f);
+                events.TickEvent(0.01f);
+                Assert.IsFalse(events.IsMutatorActive);
+                Assert.AreEqual(1, mutatorsEnded.Count);
+                Assert.IsFalse(mutatorsEnded[0].Completed);
+
+                Jump(600f);
+                Assert.IsTrue(events.StartEvent(RunEventType.BloodMoon));
+                events.TickEvent(0.01f);
+                Assert.IsTrue(events.IsBloodMoonActive, "An event started after the jump keeps going");
+            }
+            finally
+            {
+                bus.Unsubscribe(onEnded);
+                bus.Unsubscribe(onMutatorEnded);
+                events.EndCurrentEvent(completed: false, Vector3.zero);
+                projPool.Dispose();
+            }
+        }
+
+        [Test]
         public void ShieldedEnemy_Blocks65PercentFrontalNonAoEDamage_AllowsFlankRearAoEAndResetsOnPoolReuse()
         {
             var data = AssetDatabase.LoadAssetAtPath<ShieldedEnemyData>("Assets/_ScriptableObjects/Enemies/ShieldOrcData.asset");

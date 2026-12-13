@@ -229,6 +229,30 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void ClockJump_InTheFight_ToTheBossMomentOrPastIt_BringsTheBossBack()
+        {
+            Rig rig = CreateRig();
+            while (rig.Clock.Seconds < BossSeconds + 0.5f) rig.Step(0.25f);
+            Assert.IsTrue(rig.Boss.IsBossPhase);
+
+            // EnemySpawner.JumpToTime clears the arena, the boss with it, then moves the clock.
+            foreach (float target in new[] { BossSeconds, BossSeconds + 60f })
+            {
+                rig.Waves.DespawnTrackedEnemy(rig.Boss.ActiveBoss);
+                rig.Clock.JumpTo(target);
+                rig.Step(0.1f);
+                Assert.IsTrue(rig.Boss.IsBossPhase, $"a jump to {target:0} s with the boss on the arena brings it back");
+                Assert.AreEqual(1, rig.CountBosses(), "one boss on the arena");
+            }
+
+            // Without a jump a boss gone without dying does not come back: one boss per run.
+            rig.Waves.DespawnTrackedEnemy(rig.Boss.ActiveBoss);
+            for (int i = 0; i < 8; i++) rig.Step(0.25f);
+            Assert.IsFalse(rig.Boss.IsBossPhase);
+            Assert.AreEqual(0, rig.CountBosses());
+        }
+
+        [Test]
         public void BossPhase_HoldsMiniBossesBack_UntilTheBossIsGone()
         {
             Rig rig = CreateRig(miniBossSeconds: new[] { BossSeconds + 20f });

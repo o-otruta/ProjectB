@@ -276,7 +276,7 @@ namespace ProjectB.Tests.EditMode
             rig.Timeline = new RunTimeline(new RunScheduleProvider(schedule), rig.Waves.Director.Clock, rig.Bus);
             rig.Timeline.Reseed(seed);
             rig.Boss = new MapBossDirector(rig.Waves, new RunScheduleProvider(schedule), rig.Clock, rig.Bus);
-            rig.MiniBosses = new MiniBossSpawner(rig.Waves, rig.Bus, bossDirector: rig.Boss);
+            rig.MiniBosses = new MiniBossSpawner(rig.Waves, rig.Bus, bossDirector: rig.Boss, clock: rig.Clock);
             rig.MiniBosses.Initialize();
             rig.Scheduler = new RunEventScheduler(rig.Events, rig.Waves, rig.Timeline, rig.Bus, bossDirector: rig.Boss);
             rig.Scheduler.Initialize();
@@ -297,6 +297,40 @@ namespace ProjectB.Tests.EditMode
             rig.Waves.DespawnTrackedEnemy(rig.Boss.ActiveBoss);
             rig.Boss.Advance();
             Assert.IsFalse(rig.Boss.IsBossPhase, "the boss is gone: back to the horde");
+        }
+
+        [Test]
+        public void ClockJump_DropsTheWaitingMiniBossAndSlot_AndTheyComeAgainAtTheirMoments()
+        {
+            RunScheduleConfig schedule = CreateSchedule();
+            Rig rig = CreateRig(schedule, seed: 7);
+            var started = new List<RunEventType>();
+            rig.Bus.Subscribe<RunEventStartedEvent>(e => started.Add(e.EventType));
+
+            // The boss fight from 1:00 holds the stream and the mini-boss: the 150 s slot and the 240 s mini-boss wait.
+            while (rig.Clock.Seconds < 60f) rig.Step(0.5f);
+            StartBossFight(rig, schedule);
+            while (rig.Clock.Seconds < 245f) rig.Step(0.5f);
+            Assert.AreEqual(1, rig.Scheduler.PendingSlot, "the 150 s slot waits");
+            Assert.AreEqual(1, rig.MiniBosses.PendingCount, "the 240 s mini-boss waits");
+            Assert.AreEqual(0, started.Count);
+
+            // DEV "time 0:30" (EnemySpawner.JumpToTime): the arena is cleared, the clock goes back.
+            rig.Waves.DespawnTrackedEnemy(rig.Boss.ActiveBoss);
+            rig.Clock.JumpTo(30f);
+            schedule.boss = null; // no second fight in this run
+            rig.Step(0.1f);
+            Assert.AreEqual(-1, rig.Scheduler.PendingSlot, "the waiting slot stays with the time the clock left");
+            Assert.AreEqual(0, rig.MiniBosses.PendingCount, "so does the waiting mini-boss");
+            while (rig.Clock.Seconds < 60f) rig.Step(0.5f);
+            Assert.AreEqual(0, rig.MiniBosses.SpawnedCount, "no mini-boss at 0:30");
+            Assert.AreEqual(0, started.Count, "no event at 0:30");
+
+            // The moments come again as the clock crosses them, once.
+            while (rig.Clock.Seconds < 75f) rig.Step(0.5f);
+            Assert.AreEqual(1, started.Count, "the 70 s slot starts its event");
+            while (rig.Clock.Seconds < 250f) rig.Step(0.5f);
+            Assert.AreEqual(1, rig.MiniBosses.SpawnedCount, "the 240 s mini-boss comes once");
         }
 
         [Test]

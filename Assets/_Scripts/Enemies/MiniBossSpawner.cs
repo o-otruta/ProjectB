@@ -10,7 +10,9 @@ namespace ProjectB.Enemies
     /// Spawns a mini-boss at each mini-boss moment of the run schedule (plan 22.1d1), instead of every fifth wave.
     /// A due mini-boss waits in the map's boss fight (<see cref="MapBossDirector"/>), while the wave flow is frozen (DEV, staged scenes), during the
     /// first run's FTUE windows and while the arena is at the enemy cap; due ones are kept, so a run gets every
-    /// scheduled mini-boss and its shard. Zero-GC per tick.
+    /// scheduled mini-boss and its shard. A clock jump (DEV menu, staged scenes, a new run) drops the ones still
+    /// waiting: like the moments the jump skipped (<see cref="RunTimeline"/>), they belong to the time the clock left.
+    /// Zero-GC per tick.
     /// </summary>
     public sealed class MiniBossSpawner : IInitializable, ITickable, IDisposable
     {
@@ -19,13 +21,17 @@ namespace ProjectB.Enemies
         private readonly EnemyScaling injectedScaling;
         private readonly MapBossDirector bossDirector;
         private readonly Action<RunBeatEvent> cachedOnBeat;
+        private readonly RunClock clock;
+        private int seenJumpCount;
         private bool isSubscribed;
         private EnemyBase lastMiniBoss;
 
         [Inject]
         public MiniBossSpawner(EnemySpawner enemySpawner, GameEventBus eventBus, EnemyScaling scaling = null,
-            MapBossDirector bossDirector = null)
+            MapBossDirector bossDirector = null, RunClock clock = null)
         {
+            this.clock = clock;
+            seenJumpCount = clock != null ? clock.JumpCount : 0;
             this.bossDirector = bossDirector;
             this.enemySpawner = enemySpawner;
             this.eventBus = eventBus;
@@ -57,14 +63,23 @@ namespace ProjectB.Enemies
 
         public void Tick()
         {
+            DropPendingOnClockJump();
             if (PendingCount > 0) TrySpawnPending();
         }
 
         private void OnBeat(RunBeatEvent evt)
         {
             if (evt.Kind != RunBeatKind.MiniBoss) return;
+            DropPendingOnClockJump();
             PendingCount++;
             TrySpawnPending();
+        }
+
+        private void DropPendingOnClockJump()
+        {
+            if (clock == null || clock.JumpCount == seenJumpCount) return;
+            seenJumpCount = clock.JumpCount;
+            PendingCount = 0;
         }
 
         private void TrySpawnPending()

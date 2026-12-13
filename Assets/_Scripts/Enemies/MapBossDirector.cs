@@ -16,7 +16,8 @@ namespace ProjectB.Enemies
     /// <see cref="RunPhase.Victory"/> and <see cref="RunVictoryEvent"/> goes out once (<c>RunVictoryService</c> ends the
     /// run). A victory waits for Playing (a LevelUp or a pause in the same frame) and loses to the hero's death. A boss
     /// gone without dying (DEV clock jump, scene unload) is no victory: the phase returns to the horde.
-    /// A clock jump past the boss moment brings the boss (DEV menu); a jump back before it lets it come again.
+    /// A clock jump clears the arena (DEV menu, staged scenes, a new run), so after it the boss is due again: at its
+    /// moment, or at once when the jump lands on or past it.
     /// The boss waits while the hero is dead, outside Playing and while the wave flow is frozen (DEV, staged scenes).
     /// The attract fight registers this director too (SpawnDirector asks for it) and never gets a boss. Zero-GC per tick.
     /// </summary>
@@ -34,7 +35,6 @@ namespace ProjectB.Enemies
         private float bossSpawnSeconds;
         private readonly Action<EnemyBase> handleBossDied;
         private int seenJumpCount;
-        private float lastSeconds;
 
         [Inject]
         public MapBossDirector(
@@ -86,6 +86,8 @@ namespace ProjectB.Enemies
         public void Advance()
         {
             if (phase == RunPhase.Victory) return;
+            bool jumped = clock.JumpCount != seenJumpCount;
+            seenJumpCount = clock.JumpCount;
             if (phase == RunPhase.Boss)
             {
                 if (bossKilled)
@@ -101,23 +103,17 @@ namespace ProjectB.Enemies
                     }
                     return;
                 }
-                if (activeBoss == null || activeBoss.IsDead || !activeBoss.gameObject.activeInHierarchy)
-                {
-                    ReleaseBoss();
-                    SetPhase(RunPhase.Horde);
-                }
-                return;
+                // A boss still on the arena keeps its fight, even across a bare clock change (tests).
+                if (activeBoss != null && !activeBoss.IsDead && activeBoss.gameObject.activeInHierarchy) return;
+                ReleaseBoss();
+                SetPhase(RunPhase.Horde);
+                if (!jumped) return;
             }
 
             float now = clock.Seconds;
             float bossSeconds = BossSeconds;
-            if (clock.JumpCount != seenJumpCount)
-            {
-                seenJumpCount = clock.JumpCount;
-                // A jump back before the boss moment (a new run, DEV) or across it from before lets the boss come again.
-                if (bossSeconds >= 0f && (now < bossSeconds || lastSeconds < bossSeconds)) HasSpawnedBoss = false;
-            }
-            lastSeconds = now;
+            // The jump cleared the arena: the boss is due again, at once when the jump landed on or past its moment.
+            if (jumped && bossSeconds >= 0f) HasSpawnedBoss = false;
 
             if (HasSpawnedBoss || bossSeconds < 0f || now < bossSeconds || !CanSpawnNow()) return;
 

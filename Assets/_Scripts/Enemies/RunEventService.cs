@@ -54,6 +54,9 @@ namespace ProjectB.Enemies
         private bool hasSearchedForLight;
         private readonly EventAtmosphere atmosphere = new EventAtmosphere();
 
+        private RunClock runClock;
+        private int seenJumpCount;
+
         public RunEventType ActiveEventType => activeEventType;
         public bool IsEventActive => activeEventType != RunEventType.None;
         public bool IsBloodMoonActive => activeEventType == RunEventType.BloodMoon;
@@ -114,7 +117,8 @@ namespace ProjectB.Enemies
             GameEventBus eventBus = null,
             GameManager gameManager = null,
             EnemyRuntimeModifiers enemyRuntimeModifiers = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            RunClock runClock = null)
         {
             this.enemySpawner = enemySpawner;
             this.heroHealth = heroHealth;
@@ -124,6 +128,8 @@ namespace ProjectB.Enemies
             this.eventBus = eventBus;
             this.gameManager = gameManager;
             this.launchContext = launchContext;
+            this.runClock = runClock;
+            seenJumpCount = runClock != null ? runClock.JumpCount : 0;
             this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? enemySpawner?.RuntimeModifiers;
             this.enemySpawner?.SetVacuumMagnetSpawner(vacuumMagnetSpawner);
 
@@ -218,6 +224,7 @@ namespace ProjectB.Enemies
         public void TickEvent(float deltaTime)
         {
             if (deltaTime < 0f) return;
+            EndOnClockJump();
 
             atmosphere.Tick(deltaTime, arenaDirectionalLight, activeEventType == RunEventType.BloodMoon, activeMutator);
 
@@ -254,6 +261,22 @@ namespace ProjectB.Enemies
             }
         }
 
+        /// <summary>
+        /// A clock jump (DEV menu, staged scenes) clears the arena: the event and the mutator of the moment the clock
+        /// left end unfinished, with no reward, and the light and the fog come back at once. Elites of an ambush
+        /// returned to the pool are not a cleared ambush. An event or a mutator started after the jump belongs to the
+        /// new moment.
+        /// </summary>
+        private void EndOnClockJump()
+        {
+            if (runClock == null || runClock.JumpCount == seenJumpCount) return;
+            seenJumpCount = runClock.JumpCount;
+            if (activeEventType == RunEventType.None && activeMutator == null) return;
+            EndCurrentEvent(completed: false, Vector3.zero);
+            EndCurrentMutator(completed: false);
+            atmosphere.RestoreImmediate(arenaDirectionalLight);
+        }
+
         public bool StartMutator(RunMutatorType type)
         {
             if (type == RunMutatorType.None) return false;
@@ -265,6 +288,8 @@ namespace ProjectB.Enemies
         public bool StartMutator(RunMutatorData mutator)
         {
             if (mutator == null || mutator.mutatorType == RunMutatorType.None) return false;
+            // A start in the frame of a jump first ends what the jump left behind.
+            EndOnClockJump();
 
             if (activeEventType != RunEventType.None)
             {
@@ -344,6 +369,8 @@ namespace ProjectB.Enemies
             if (type == RunEventType.None) return false;
             EnemyRulesConfig cfg = ActiveConfig;
             if (cfg == null) return false;
+            // A start in the frame of a jump first ends what the jump left behind.
+            EndOnClockJump();
 
             if (activeEventType != RunEventType.None)
             {

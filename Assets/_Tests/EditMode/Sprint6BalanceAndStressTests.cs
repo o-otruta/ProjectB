@@ -467,6 +467,14 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
+                // A late fight: the director's clock at 14:00 scales the spawned enemies, not the start of the curve.
+                const float lateFightSeconds = 14f * 60f;
+                waveMgr.Director.Clock.JumpTo(lateFightSeconds);
+                waveMgr.Scaling.GetDifficulty(false, out _, out float lateDamageMultiplier);
+                Assert.AreEqual(waveMgr.Scaling.Schedule.EvaluateDamage(lateFightSeconds), lateDamageMultiplier, 1e-4f);
+                Assert.Greater(lateDamageMultiplier, waveMgr.Scaling.Schedule.EvaluateDamage(0f) + 0.5f,
+                    "the stand fights with the damage of the late run");
+
                 // Spawn 120 active enemies on Wave 40 (20 of each of the 6 archetypes, including all 3 elite types)
                 const int totalEnemies = 120;
                 var activeEnemyList = new List<EnemyBase>(totalEnemies);
@@ -494,6 +502,10 @@ namespace ProjectB.Tests.EditMode
 
                 Physics.SyncTransforms();
                 Assert.AreEqual(totalEnemies, waveMgr.Registry.Count);
+                float spawnedDamageMultiplier = (float)typeof(EnemyBase)
+                    .GetField("currentDamageMultiplier", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .GetValue(activeEnemyList[1]);
+                Assert.AreEqual(lateDamageMultiplier, spawnedDamageMultiplier, 1e-4f, "a regular enemy carries the late damage");
 
                 // Warmup pass: execute all 6 active abilities + enemy ticks + VFX damage number recycling once
                 StepWave40CombatTick(activeEnemyList, heroAbilities, vfx);

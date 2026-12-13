@@ -12,7 +12,8 @@ namespace ProjectB.Enemies
     /// The run's single stream of events and mutators (plan 22.1d1): each event slot of the run schedule starts either
     /// an event from the map's pool or a mutator, never both at once, through <see cref="RunEventService"/>.
     /// A slot waits while another event or mutator runs, in the map's boss fight, while the wave flow is frozen and
-    /// during the first run's FTUE windows; the queue does not grow — a newer slot drops a waiting one.
+    /// during the first run's FTUE windows; the queue does not grow — a newer slot drops a waiting one, and so does a
+    /// clock jump (DEV menu, staged scenes, a new run): the waiting slot belongs to the time the clock left.
     /// Picks draw from the timeline's seeded stream: one run seed with the same play gives the same events at the same
     /// moments. Zero-GC per tick.
     /// </summary>
@@ -27,6 +28,7 @@ namespace ProjectB.Enemies
         private readonly Action<RunBeatEvent> cachedOnBeat;
         private readonly RunEventType[] eventBuffer = new RunEventType[8];
         private readonly List<RunMutatorData> mutatorBuffer = new List<RunMutatorData>(8);
+        private int seenJumpCount;
         private bool isSubscribed;
 
         [Inject]
@@ -45,6 +47,7 @@ namespace ProjectB.Enemies
             this.eventBus = eventBus;
             injectedScaling = scaling;
             cachedOnBeat = OnBeat;
+            seenJumpCount = timeline != null ? timeline.Clock.JumpCount : 0;
         }
 
         /// <summary>Index of the slot waiting to start, or -1.</summary>
@@ -73,6 +76,7 @@ namespace ProjectB.Enemies
         public void Tick()
         {
             if (events == null) return;
+            DropPendingOnClockJump();
 
             // A mutator does not run into the boss fight.
             if (events.IsMutatorActive && IsBossPhase)
@@ -86,9 +90,17 @@ namespace ProjectB.Enemies
         private void OnBeat(RunBeatEvent evt)
         {
             if (evt.Kind != RunBeatKind.EventSlot) return;
+            DropPendingOnClockJump();
             if (PendingSlot >= 0) DroppedCount++;
             PendingSlot = evt.Index;
             TryStartPending();
+        }
+
+        private void DropPendingOnClockJump()
+        {
+            if (timeline == null || timeline.Clock.JumpCount == seenJumpCount) return;
+            seenJumpCount = timeline.Clock.JumpCount;
+            PendingSlot = -1;
         }
 
         private void TryStartPending()

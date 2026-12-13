@@ -62,9 +62,6 @@ namespace ProjectB.Enemies
             SummonedCount = 0;
         }
 
-        /// <summary>The run ended: summons no longer count against the cap.</summary>
-        public void ForgetSummoned() => SummonedCount = 0;
-
         /// <summary>Copies the enemies into <paramref name="buffer"/> (cleared first) to change the set while walking it.</summary>
         public void CopyTo(List<EnemyBase> buffer)
         {
