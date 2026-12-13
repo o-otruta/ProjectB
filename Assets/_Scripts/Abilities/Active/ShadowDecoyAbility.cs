@@ -61,14 +61,23 @@ namespace ProjectB.Abilities
 
             decoyRoot = new GameObject("ShadowDecoys").transform;
             decoys.Clear();
-            for (int i = 0; i < INITIAL_DECOY_POOL; i++)
+            PrewarmPools();
+        }
+
+        public override void PrewarmPools(int count = 0)
+        {
+            if (decoyRoot == null) return;
+            // A new cast waits for every decoy in the previous cast to detonate.
+            int capacity = Mathf.Max(INITIAL_DECOY_POOL, Mathf.Max(count, currentDecoyCount));
+            while (decoys.Count < capacity)
             {
-                CreateDecoy(i);
+                CreateDecoy(decoys.Count);
             }
         }
 
         private ShadowDecoyEntity CreateDecoy(int index)
         {
+            using var sample = AbilityPool.CreateMarker.Auto();
             var d = DecoyData;
             GameObject go = d != null && d.decoyPrefab != null
                 ? Instantiate(d.decoyPrefab, decoyRoot)
@@ -77,6 +86,7 @@ namespace ProjectB.Abilities
             go.transform.SetParent(decoyRoot, false);
             var entity = go.GetComponent<ShadowDecoyEntity>();
             if (entity == null) entity = go.AddComponent<ShadowDecoyEntity>();
+            entity.CacheParts();
             entity.ForceDeactivate();
             decoys.Add(entity);
             return entity;
@@ -88,7 +98,10 @@ namespace ProjectB.Abilities
             {
                 case ModifierType.Damage: currentDamage += value; break;
                 case ModifierType.Cooldown: currentCooldown = Mathf.Max(2f, currentCooldown - value); break;
-                case ModifierType.Count: currentDecoyCount += Mathf.Max(1, Mathf.RoundToInt(value)); break;
+                case ModifierType.Count:
+                    currentDecoyCount += Mathf.Max(1, Mathf.RoundToInt(value));
+                    PrewarmPools();
+                    break;
                 case ModifierType.Duration: currentLifetime += value; break;
                 case ModifierType.Radius:
                 case ModifierType.Area: currentExplosionRadius += value; break;
@@ -98,7 +111,11 @@ namespace ProjectB.Abilities
         protected override void OnOverdriveTierReached(int tier)
         {
             if (tier == 1) currentExplosionRadius *= 1.2f;
-            else if (tier == 2) currentDecoyCount += 1;
+            else if (tier == 2)
+            {
+                currentDecoyCount += 1;
+                PrewarmPools();
+            }
         }
 
         public override void SimulateFrameTick()

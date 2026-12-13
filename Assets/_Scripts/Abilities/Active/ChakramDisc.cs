@@ -10,7 +10,7 @@ namespace ProjectB.Abilities
     /// </summary>
     public class ChakramDisc : MonoBehaviour
     {
-        private const float MAX_LIFETIME = 6f;
+        internal const float MaxLifetime = 6f;
         private const float SPIN_DEGREES_PER_SECOND = 900f;
         private const int MAX_HISTORY = 32;
 
@@ -29,6 +29,8 @@ namespace ProjectB.Abilities
 
         // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
         private void Awake() => visualSize.Bind(transform);
+
+        internal void PrewarmElementTint() => tint ??= new ProjectB.Elements.ElementTint(gameObject);
 
         // Sprint 21.7d: the disc takes the element of puddles it flies through and keeps it on every ricochet.
         private ProjectB.Elements.ElementalSystem elemental;
@@ -61,7 +63,7 @@ namespace ProjectB.Abilities
             remainingRicochets = Mathf.Max(0, ricochets);
             hitCount = 0;
             isReturned = false;
-            expireTime = Time.time + MAX_LIFETIME;
+            expireTime = Time.time + MaxLifetime;
             transform.position = position;
             visualSize.Apply(transform, Mathf.Max(0.2f, visualScale));
             SetTarget(firstTarget);

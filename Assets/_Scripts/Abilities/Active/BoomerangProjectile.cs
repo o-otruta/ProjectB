@@ -68,7 +68,7 @@ namespace ProjectB.Abilities
         {
             if (isReturned || dt <= 0f) return;
 
-            if (Time.time >= spawnTime + MAX_LIFETIME)
+            if (Time.time >= spawnTime + MaxLifetime)
             {
                 ReturnToPool();
                 return;

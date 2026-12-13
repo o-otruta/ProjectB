@@ -430,6 +430,26 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void RainCloud_CountUpgrade_ReservesTwoOverlappingCasts()
+        {
+            var data = LoadAsset<RainCloudAbilityData>(ABILITIES + "RainCloudData.asset");
+            var rain = Track(new GameObject("Rain Cloud test hero")).AddComponent<RainCloudAbility>();
+            rain.Initialize(data);
+            Assert.That(rain.SummonAt(Vector3.zero), Is.Not.Null);
+            rain.ApplyModifier(ModifierType.Count, 19f);
+
+            int overlappingClouds = rain.CurrentCloudCount * 2;
+            Assert.That(GcAllocs.CanCount(), Is.True);
+
+            GcAllocs.Begin();
+            for (int i = 1; i < overlappingClouds; i++) rain.SummonAt(Vector3.zero);
+            int allocations = GcAllocs.End();
+
+            Assert.That(allocations, Is.Zero);
+            Assert.That(rain.ActiveCloudCount, Is.EqualTo(overlappingClouds));
+        }
+
+        [Test]
         public void RainCloud_TranslucentBody_DrawsOnlyItsOuterShell_AfterTheOtherEffects()
         {
             // 21.7g: without a depth pass, every lump of the translucent voxel cloud showed through the ones in front:

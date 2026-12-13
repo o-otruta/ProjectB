@@ -14,11 +14,11 @@ namespace ProjectB.Abilities
     /// </summary>
     public class RainCloudAbility : ActiveAbility
     {
-        /// <summary>Initial pooled cloud capacity; grows dynamically when more clouds are active at once.</summary>
         private const int INITIAL_CLOUD_POOL = 9;
         private const int MAX_CANDIDATES = 64;
+        private const float MinCooldown = 1f;
 
-        private float FireInterval => GetEffectiveCooldown(currentCooldown, 1f);
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentCloudCount, EffectiveRadius);
 
@@ -68,14 +68,24 @@ namespace ProjectB.Abilities
 
             cloudRoot = new GameObject($"RainClouds_{Data.id}").transform;
             clouds.Clear();
-            for (int i = 0; i < INITIAL_CLOUD_POOL; i++)
+            PrewarmPools();
+        }
+
+        public override void PrewarmPools(int count = 0)
+        {
+            if (cloudRoot == null) return;
+            int casts = AbilityPool.OverlappingCasts(currentDuration, currentCooldown, MinCooldown);
+            int capacity = Mathf.Max(INITIAL_CLOUD_POOL, Mathf.Max(count, currentCloudCount * casts));
+            while (clouds.Count < capacity)
             {
-                CreateCloud(i);
+                CreateCloud(clouds.Count);
             }
+            if (groups.Length < currentCloudCount) System.Array.Resize(ref groups, currentCloudCount);
         }
 
         private RainCloudEntity CreateCloud(int index)
         {
+            using var sample = AbilityPool.CreateMarker.Auto();
             var d = CloudData;
             GameObject go = d != null && d.cloudPrefab != null
                 ? Instantiate(d.cloudPrefab, cloudRoot)
@@ -84,6 +94,7 @@ namespace ProjectB.Abilities
             go.name = $"RainCloud_{index}";
             var cloud = go.GetComponent<RainCloudEntity>();
             if (cloud == null) cloud = go.AddComponent<RainCloudEntity>();
+            cloud.CacheParts();
             cloud.Deactivate();
             clouds.Add(cloud);
             return cloud;
@@ -94,12 +105,19 @@ namespace ProjectB.Abilities
             switch (type)
             {
                 case ModifierType.Damage: currentDamage += value; break;
-                case ModifierType.Cooldown: currentCooldown = Mathf.Max(1f, currentCooldown - value); break;
+                case ModifierType.Cooldown:
+                    currentCooldown = Mathf.Max(MinCooldown, currentCooldown - value);
+                    PrewarmPools();
+                    break;
                 case ModifierType.Radius:
                 case ModifierType.Area: currentRadius += value; break;
-                case ModifierType.Duration: currentDuration += value; break;
+                case ModifierType.Duration:
+                    currentDuration += value;
+                    PrewarmPools();
+                    break;
                 case ModifierType.Count:
                     currentCloudCount = Mathf.Min(MaxCloudCount, currentCloudCount + Mathf.Max(1, Mathf.RoundToInt(value)));
+                    PrewarmPools();
                     break;
             }
         }
@@ -134,11 +152,6 @@ namespace ProjectB.Abilities
             var d = CloudData;
             if (d == null) return 0;
 
-            if (groups.Length < currentCloudCount)
-            {
-                groups = new Vector3[currentCloudCount];
-            }
-
             float radius = EffectiveRadius;
             int groupCount = DensityTargeting.FindDensestGroups(transform.position, d.searchRadius,
                 Mathf.Max(d.clusterRadius, radius), currentCloudCount, d.targetLayer, hitBuffer, candidates, groups,
@@ -152,7 +165,7 @@ namespace ProjectB.Abilities
             return summoned;
         }
 
-        /// <summary>A cloud over <paramref name="ground"/>; it rains at once. Null when every cloud is busy.</summary>
+        /// <summary>A cloud over <paramref name="ground"/>; it rains at once.</summary>
         public RainCloudEntity SummonAt(Vector3 ground)
         {
             var d = CloudData;

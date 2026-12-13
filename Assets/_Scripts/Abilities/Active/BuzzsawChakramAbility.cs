@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Elements;
@@ -12,7 +11,8 @@ namespace ProjectB.Abilities
     /// </summary>
     public class BuzzsawChakramAbility : ActiveAbility
     {
-        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.35f);
+        private const float MinCooldown = 0.35f;
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDiscCount, HitRadius);
 
@@ -20,7 +20,7 @@ namespace ProjectB.Abilities
 
         private readonly Collider[] hitBuffer = new Collider[96];
         private readonly List<Transform> targetBuffer = new List<Transform>(8);
-        private IObjectPool<ChakramDisc> discPool;
+        private AbilityPool<ChakramDisc> discPool;
         private Transform discContainer;
 
         private float currentDamage;
@@ -49,21 +49,8 @@ namespace ProjectB.Abilities
             }
 
             discContainer = new GameObject($"Discs_{(d != null ? d.id : "Chakram")}").transform;
-            discPool = new ObjectPool<ChakramDisc>(
-                CreateDisc,
-                disc => { if (disc != null) disc.gameObject.SetActive(true); },
-                disc => { if (disc != null) disc.gameObject.SetActive(false); },
-                disc =>
-                {
-                    if (disc == null) return;
-                    if (Application.isPlaying) Destroy(disc.gameObject);
-                    else DestroyImmediate(disc.gameObject);
-                },
-                collectionCheck: false,
-                defaultCapacity: 6,
-                maxSize: 64);
-
-            if (Application.isPlaying) PrewarmPools(4);
+            discPool = new AbilityPool<ChakramDisc>(CreateDisc);
+            PrewarmPools();
         }
 
         private ChakramDisc CreateDisc()
@@ -82,16 +69,15 @@ namespace ProjectB.Abilities
             go.name = "ChakramDisc";
             var disc = go.GetComponent<ChakramDisc>();
             if (disc == null) disc = go.AddComponent<ChakramDisc>();
+            disc.PrewarmElementTint();
             return disc;
         }
 
         public override void PrewarmPools(int count = 0)
         {
-            if (discPool == null) return;
-            int n = count > 0 ? count : 4;
-            var temp = new ChakramDisc[n];
-            for (int i = 0; i < n; i++) temp[i] = discPool.Get();
-            for (int i = 0; i < n; i++) if (temp[i] != null) discPool.Release(temp[i]);
+            AbilityPool.ReserveTargets(targetBuffer, currentDiscCount, hitBuffer.Length);
+            int casts = AbilityPool.OverlappingCasts(ChakramDisc.MaxLifetime, currentCooldown, MinCooldown);
+            discPool?.EnsureCapacity(Mathf.Max(count, currentDiscCount * casts));
         }
 
         public override void ApplyModifier(ModifierType type, float value)
@@ -99,8 +85,14 @@ namespace ProjectB.Abilities
             switch (type)
             {
                 case ModifierType.Damage: currentDamage += value; break;
-                case ModifierType.Cooldown: currentCooldown = Mathf.Max(0.35f, currentCooldown - value); break;
-                case ModifierType.Count: currentDiscCount += Mathf.Max(1, Mathf.RoundToInt(value)); break;
+                case ModifierType.Cooldown:
+                    currentCooldown = Mathf.Max(MinCooldown, currentCooldown - value);
+                    PrewarmPools();
+                    break;
+                case ModifierType.Count:
+                    currentDiscCount += Mathf.Max(1, Mathf.RoundToInt(value));
+                    PrewarmPools();
+                    break;
                 case ModifierType.PierceCount: currentRicochets += Mathf.Max(1, Mathf.RoundToInt(value)); break;
                 case ModifierType.Speed: currentSpeed += value; break;
                 case ModifierType.Radius:
@@ -119,6 +111,7 @@ namespace ProjectB.Abilities
             {
                 currentDiscCount += 1;
                 currentRicochets += 1;
+                PrewarmPools();
             }
         }
 

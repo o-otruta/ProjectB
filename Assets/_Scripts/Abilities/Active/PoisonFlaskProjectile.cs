@@ -6,6 +6,7 @@ namespace ProjectB.Abilities
 {
     public class PoisonFlaskProjectile : MonoBehaviour
     {
+        internal const float MinFlightDuration = 0.05f;
         private Vector3 startPos;
         private Vector3 endPos;
         private float flightDuration;
@@ -29,7 +30,7 @@ namespace ProjectB.Abilities
         {
             this.startPos = startPos;
             this.endPos = new Vector3(targetPos.x, 0.05f, targetPos.z);
-            this.flightDuration = Mathf.Max(0.05f, flightDuration);
+            this.flightDuration = Mathf.Max(MinFlightDuration, flightDuration);
             this.elapsed = 0f;
             this.onLanded = onLanded;
             this.pool = pool;

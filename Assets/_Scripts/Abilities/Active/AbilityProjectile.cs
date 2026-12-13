@@ -32,13 +32,19 @@ namespace ProjectB.Abilities
         public Element CurrentElement => element;
         protected bool isReturned;
         protected float spawnTime;
-        protected const float MAX_LIFETIME = 8f;
+        internal const float MaxLifetime = 8f;
 
         protected Vector3 lastMoveDir = Vector3.forward;
         private AbilityVisualScale visualSize;
 
         // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
         private void Awake() => visualSize.Bind(transform);
+
+        internal void PrewarmElementTint()
+        {
+            visualSize.Bind(transform);
+            tint ??= new ElementTint(gameObject);
+        }
 
         public virtual void Initialize(
             float damage,
@@ -138,7 +144,7 @@ namespace ProjectB.Abilities
         {
             if (isReturned || dt <= 0f) return;
 
-            if (Time.time > spawnTime + MAX_LIFETIME)
+            if (Time.time > spawnTime + MaxLifetime)
             {
                 ReturnToPool();
                 return;

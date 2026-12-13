@@ -36,6 +36,7 @@ namespace ProjectB.Abilities
             else if (tier == 2)
             {
                 currentCount += 1;
+                PrewarmPools();
             }
         }
 
@@ -55,8 +56,6 @@ namespace ProjectB.Abilities
             if (p == null) p = obj.AddComponent<FireballProjectile>();
             return p;
         }
-
-        private readonly System.Collections.Generic.List<Transform> targetBuffer = new System.Collections.Generic.List<Transform>(8);
 
         /// <summary>
         /// The enemies the next volley flies at: the nearest ones at least

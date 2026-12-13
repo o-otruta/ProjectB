@@ -10,7 +10,7 @@ namespace ProjectB.Abilities
     {
         protected virtual float ReadoutRadius => currentRange;
         protected virtual bool ReadoutRadiusIsRange => true;
-        private float FireInterval => GetEffectiveCooldown(currentCooldown);
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentCount, ReadoutRadius, isRange: ReadoutRadiusIsRange);
 
@@ -24,8 +24,10 @@ namespace ProjectB.Abilities
         protected float currentRange;
 
         protected Collider[] hitBuffer = new Collider[128];
-        protected IObjectPool<AbilityProjectile> projectilePool;
+        private AbilityPool<AbilityProjectile> pool;
+        protected IObjectPool<AbilityProjectile> projectilePool => pool;
         protected Transform projectileContainer;
+        protected readonly List<Transform> targetBuffer = new(8);
 
         public override void Initialize(AbilityData data)
         {
@@ -36,49 +38,17 @@ namespace ProjectB.Abilities
             projectileContainer = new GameObject($"Projectiles_{Data.id}").transform;
             projectileContainer.SetParent(null);
 
-            InitializePool();
+            pool = new AbilityPool<AbilityProjectile>(CreateProjectilePrefab);
+            PrewarmPools();
         }
 
         protected abstract void LoadBaseStats();
 
-        private void InitializePool()
-        {
-            projectilePool = new ObjectPool<AbilityProjectile>(
-                createFunc: CreateProjectilePrefab,
-                actionOnGet: p => { if (p != null) p.gameObject.SetActive(true); },
-                actionOnRelease: p => { if (p != null) p.gameObject.SetActive(false); },
-                actionOnDestroy: p =>
-                {
-                    if (p != null)
-                    {
-                        if (Application.isPlaying) Destroy(p.gameObject);
-                        else DestroyImmediate(p.gameObject);
-                    }
-                },
-                collectionCheck: true,
-                defaultCapacity: DefaultPoolCapacity,
-                maxSize: MaxPoolCapacity
-            );
-
-            if (Application.isPlaying)
-            {
-                PrewarmPools(DefaultPoolCapacity);
-            }
-        }
-
         public override void PrewarmPools(int count = 0)
         {
-            if (projectilePool == null) return;
-            int targetCount = count > 0 ? count : DefaultPoolCapacity;
-            var temp = new AbilityProjectile[targetCount];
-            for (int i = 0; i < targetCount; i++)
-            {
-                temp[i] = projectilePool.Get();
-            }
-            for (int i = 0; i < targetCount; i++)
-            {
-                if (temp[i] != null) projectilePool.Release(temp[i]);
-            }
+            AbilityPool.ReserveTargets(targetBuffer, currentCount, hitBuffer.Length);
+            int casts = AbilityPool.OverlappingCasts(AbilityProjectile.MaxLifetime, currentCooldown, MinCooldown);
+            pool?.EnsureCapacity(Mathf.Max(count, currentCount * casts));
         }
 
         public override void SimulateFrameTick()
@@ -86,8 +56,7 @@ namespace ProjectB.Abilities
             Update();
         }
 
-        protected virtual int DefaultPoolCapacity => 10;
-        protected virtual int MaxPoolCapacity => 100;
+        private const float MinCooldown = 0.1f;
 
         protected abstract AbilityProjectile CreateProjectilePrefab();
 
@@ -96,11 +65,16 @@ namespace ProjectB.Abilities
             switch (type)
             {
                 case ModifierType.Damage: currentDamage += value; break;
-                case ModifierType.Cooldown: currentCooldown = Mathf.Max(0.1f, currentCooldown - value); break;
+                case ModifierType.Cooldown:
+                    currentCooldown = Mathf.Max(MinCooldown, currentCooldown - value);
+                    PrewarmPools();
+                    break;
                 case ModifierType.Speed: currentSpeed += value; break;
                 case ModifierType.Radius: currentRange += value; break;
-                case ModifierType.Count: 
-                    currentCount += (int)value; break;
+                case ModifierType.Count:
+                    currentCount += (int)value;
+                    PrewarmPools();
+                    break;
                 case ModifierType.PierceCount: 
                     currentPierceCount += (int)value; break;
                 default:
@@ -210,7 +184,7 @@ namespace ProjectB.Abilities
 
         protected virtual void OnDestroy()
         {
-            projectilePool?.Clear();
+            pool?.Clear();
             if (projectileContainer != null)
             {
                 if (Application.isPlaying) Destroy(projectileContainer.gameObject);

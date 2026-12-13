@@ -9,6 +9,7 @@ using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Player;
+using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -25,6 +26,48 @@ namespace ProjectB.Tests.EditMode
             for (int i = created.Count - 1; i >= 0; i--) Object.DestroyImmediate(created[i]);
             created.Clear();
             Physics.SyncTransforms();
+        }
+
+        [Test]
+        public void CountAndRicochetUpgrades_PrewarmTheNextOverlappingVolley()
+        {
+            var go = Track(new GameObject("Shooter test hero"));
+            var shooter = go.AddComponent<ShooterAbility>();
+            var data = AssetDatabase.LoadAssetAtPath<ShooterAbilityData>("Assets/_ScriptableObjects/Abilities/ShooterData.asset");
+            shooter.Initialize(data);
+            var container = (Transform)typeof(ProjectileAbilityBase<ShooterAbilityData>)
+                .GetField("projectileContainer", InstanceFields).GetValue(shooter);
+
+            var bus = new GameEventBus();
+            var registry = new EnemyRegistry();
+            for (int i = 1; i <= 12; i++) Spawn(registry, bus, null, i * 0.7f);
+            Physics.SyncTransforms();
+
+            var fire = (Action)typeof(ShooterAbility).GetMethod("Fire", InstanceFields).CreateDelegate(typeof(Action), shooter);
+            // Warm target lookup with multiple targets before measuring the newly created bolts.
+            shooter.ApplyModifier(ModifierType.Count, 1f);
+            fire();
+            var previousShot = container.GetComponentInChildren<ShooterProjectile>();
+            Assert.That(previousShot, Is.Not.Null);
+            int initialCapacity = container.childCount;
+
+            shooter.ApplyModifier(ModifierType.Count, 9f);
+            shooter.ApplyModifier(ModifierType.RicochetCount, 9f);
+            while (shooter.Level < 20) shooter.IncrementLevel();
+            int upgradedCapacity = container.childCount;
+            Assert.That(upgradedCapacity, Is.GreaterThan(initialCapacity));
+            Assert.That(shooter.Readout.Count, Is.EqualTo(12));
+            Assert.That(GcAllocs.CanCount(), Is.True);
+
+            GcAllocs.Begin();
+            fire();
+            fire();
+            int allocations = GcAllocs.End();
+
+            Assert.That(allocations, Is.Zero);
+            Assert.That(previousShot.gameObject.activeSelf, Is.True);
+            Assert.That(container.GetComponentsInChildren<ShooterProjectile>().Length, Is.EqualTo(26));
+            Assert.That(container.childCount, Is.EqualTo(upgradedCapacity));
         }
 
         [TestCase(0)]

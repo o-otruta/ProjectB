@@ -38,6 +38,7 @@ namespace ProjectB.Tests.PlayMode
         private const int EnemyCount = 300;
         private const int WarmupFrames = 180;
         private const int MeasureFrames = 120;
+        private const string PoolCreateMarker = "AbilityPool.CreateInstance";
         private const string AbilitiesDir = "Assets/_ScriptableObjects/Abilities/";
         private const string CardsDir = "Assets/_ScriptableObjects/Cards/";
         private const string ScreenshotDir = "Screenshots/Sprint21/21_20";
@@ -71,7 +72,8 @@ namespace ProjectB.Tests.PlayMode
 
         [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for 21.20e Lv 20 count audit")]
         public IEnumerator Stress_RainCloud_Lv20_300Enemies() =>
-            MeasureScenario("RainCloud_x19Count", new[] { new CardPickSpec("RainCloudData", "RainCloudMod_Count", 19) });
+            MeasureScenario("RainCloud_x19Count_MaxCDR",
+                new[] { new CardPickSpec("RainCloudData", "RainCloudMod_Count", 19) }, maxCooldownReduction: true);
 
         [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for 21.20e Lv 20 count audit")]
         public IEnumerator Stress_VoxelTornado_Lv20_300Enemies() =>
@@ -84,6 +86,16 @@ namespace ProjectB.Tests.PlayMode
         [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for 21.20e Lv 20 count audit")]
         public IEnumerator Stress_TarFlask_Lv20_300Enemies() =>
             MeasureScenario("TarFlask_x19Count", new[] { new CardPickSpec("TarFlaskData", "TarFlaskMod_Count", 19) });
+
+        [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for ability pools")]
+        public IEnumerator Stress_PoisonFlask_Lv20_300Enemies() =>
+            MeasureScenario("PoisonFlask_x19Count", new[] { new CardPickSpec("PoisonFlaskData", "PoisonFlaskMod_Count", 19) });
+
+        [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for ability pools")]
+        public IEnumerator Stress_LaserTurret_Lv20_300Enemies() =>
+            MeasureScenario("LaserTurret_10Duration_9Cooldown_MaxCDR",
+                new[] { new CardPickSpec("LaserTurretData", "LaserTurretMod_Duration", 10, "LaserTurretMod_Cooldown", 9) },
+                maxCooldownReduction: true);
 
         [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for 21.20e Lv 20 count audit")]
         public IEnumerator Stress_BuzzsawChakram_Lv20_300Enemies() =>
@@ -131,7 +143,8 @@ namespace ProjectB.Tests.PlayMode
             string label,
             CardPickSpec[] specs,
             string captureFileName = null,
-            string captureOrbitalsWithDragonsFile = null)
+            string captureOrbitalsWithDragonsFile = null,
+            bool maxCooldownReduction = false)
         {
             if (!RootServices.TryResolve<SaveManager>(out var save))
             {
@@ -198,7 +211,12 @@ namespace ProjectB.Tests.PlayMode
 
                 var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
                 Assert.That(heroAbilities, Is.Not.Null);
+                Time.timeScale = 0f;
                 StageAbilities(heroAbilities, specs);
+                if (maxCooldownReduction)
+                {
+                    scope.Container.Resolve<HeroRuntimeStats>().AddCooldownReductionPercent(HeroRuntimeStats.MAX_COOLDOWN_REDUCTION * 100f);
+                }
 
                 waves.JumpToTime(StagedSeconds);
                 waves.SetSpawnFrozen(true);
@@ -215,6 +233,10 @@ namespace ProjectB.Tests.PlayMode
                 int spawnIndex = 0;
                 TopUp(waves, mix, EnemyCount, ref spawnIndex);
                 Assert.That(waves.Registry.Count, Is.EqualTo(EnemyCount));
+
+                using var poolCreations = ProfilerRecorder.StartNew(ProfilerCategory.Scripts, PoolCreateMarker, 1);
+                Assert.That(poolCreations.Valid, Is.True, PoolCreateMarker);
+                Time.timeScale = 1f;
 
                 for (int frame = 0; frame < WarmupFrames; frame++)
                 {
@@ -253,6 +275,8 @@ namespace ProjectB.Tests.PlayMode
                         cloudsMax = Math.Max(cloudsMax, elemental.Clouds.ActiveCount);
                     }
                 }
+
+                Assert.That(poolCreations.LastValue, Is.Zero, $"{label}: ability pool grew after combat resumed");
 
                 if (!string.IsNullOrEmpty(captureFileName))
                 {

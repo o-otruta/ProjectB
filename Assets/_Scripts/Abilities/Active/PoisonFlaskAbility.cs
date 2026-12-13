@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Data;
@@ -18,7 +17,8 @@ namespace ProjectB.Abilities
     /// </summary>
     public class PoisonFlaskAbility : ActiveAbility
     {
-        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.35f);
+        private const float MinCooldown = 0.35f;
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentFlaskCount, EffectivePuddleRadius);
 
@@ -39,7 +39,7 @@ namespace ProjectB.Abilities
         private float currentThrowRange;
 
         private Transform zoneContainer;
-        private IObjectPool<PoisonFlaskProjectile> flaskPool;
+        private AbilityPool<PoisonFlaskProjectile> flaskPool;
         private System.Action<Vector3> cachedLandCallback;
 
         private readonly Collider[] hitBuffer = new Collider[128];
@@ -70,35 +70,17 @@ namespace ProjectB.Abilities
             zoneContainer.SetParent(null);
             cachedLandCallback = OnFlaskLanded;
 
-            InitializePools();
-        }
-
-        private void InitializePools()
-        {
-            flaskPool = new ObjectPool<PoisonFlaskProjectile>(
-                createFunc: CreateFlaskInstance,
-                actionOnGet: f => { if (f != null) f.gameObject.SetActive(true); },
-                actionOnRelease: f => { if (f != null) f.gameObject.SetActive(false); },
-                actionOnDestroy: f => { if (f != null) SafeDestroy(f.gameObject); },
-                collectionCheck: true,
-                defaultCapacity: 4,
-                maxSize: 48);
-
-            if (Application.isPlaying)
-            {
-                PrewarmPools(4);
-            }
+            flaskPool = new AbilityPool<PoisonFlaskProjectile>(CreateFlaskInstance);
+            PrewarmPools();
         }
 
         public override void PrewarmPools(int count = 0)
         {
-            int targetCount = count > 0 ? count : 4;
-            if (flaskPool != null)
-            {
-                var tempFlasks = new PoisonFlaskProjectile[targetCount];
-                for (int i = 0; i < targetCount; i++) tempFlasks[i] = flaskPool.Get();
-                for (int i = 0; i < targetCount; i++) if (tempFlasks[i] != null) flaskPool.Release(tempFlasks[i]);
-            }
+            if (flaskPool == null || FlaskData == null) return;
+            AbilityPool.ReserveTargets(targetBuffer, currentFlaskCount, landingBuffer.Length);
+            float flight = Mathf.Max(PoisonFlaskProjectile.MinFlightDuration, FlaskData.flightDuration);
+            int casts = AbilityPool.OverlappingCasts(flight, currentCooldown, MinCooldown);
+            flaskPool.EnsureCapacity(Mathf.Max(count, currentFlaskCount * casts));
         }
 
         private PoisonFlaskProjectile CreateFlaskInstance()
@@ -128,6 +110,7 @@ namespace ProjectB.Abilities
                     break;
                 case ModifierType.Count:
                     currentFlaskCount = CapFlasks(currentFlaskCount + Mathf.RoundToInt(value));
+                    PrewarmPools();
                     break;
                 case ModifierType.Area:
                 case ModifierType.Radius:
@@ -137,7 +120,8 @@ namespace ProjectB.Abilities
                     currentPuddleDuration += value;
                     break;
                 case ModifierType.Cooldown:
-                    currentCooldown = Mathf.Max(0.35f, currentCooldown - value);
+                    currentCooldown = Mathf.Max(MinCooldown, currentCooldown - value);
+                    PrewarmPools();
                     break;
             }
         }
@@ -152,6 +136,7 @@ namespace ProjectB.Abilities
             else if (tier == 2)
             {
                 currentFlaskCount = CapFlasks(currentFlaskCount + 1);
+                PrewarmPools();
             }
         }
 

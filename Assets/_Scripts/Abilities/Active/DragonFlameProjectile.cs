@@ -13,7 +13,7 @@ namespace ProjectB.Abilities
     public class DragonFlameProjectile : MonoBehaviour
     {
         private static readonly Collider[] hitBuffer = new Collider[12];
-        private const float MAX_LIFETIME = 1.6f;
+        internal const float MaxLifetime = 1.6f;
 
         private Vector3 moveDirection;
         private float speed;
@@ -69,7 +69,7 @@ namespace ProjectB.Abilities
             this.hitsDealt = 0;
             this.onFuryHit = onFuryHit;
             this.pool = pool;
-            this.expireTime = Time.time + MAX_LIFETIME;
+            this.expireTime = Time.time + MaxLifetime;
             this.isReturned = false;
             this.hitIds.Clear();
 

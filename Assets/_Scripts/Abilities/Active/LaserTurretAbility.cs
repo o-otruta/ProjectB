@@ -1,12 +1,12 @@
 using UnityEngine;
-using UnityEngine.Pool;
 using ProjectB.Combat;
 
 namespace ProjectB.Abilities
 {
     public class LaserTurretAbility : ActiveAbility
     {
-        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.5f);
+        private const float MinCooldown = 0.5f;
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
             new AbilityReadout(currentDps, FireInterval, radius: currentSearchRadius, isDamagePerSecond: true, isRange: true);
 
@@ -17,7 +17,7 @@ namespace ProjectB.Abilities
         private float currentSearchRadius;
         private float currentLifetime;
 
-        private IObjectPool<LaserTurret> turretPool;
+        private AbilityPool<LaserTurret> turretPool;
         private Transform turretContainer;
 
         public override void Initialize(AbilityData data)
@@ -32,55 +32,34 @@ namespace ProjectB.Abilities
             turretContainer = new GameObject($"Turrets_{Data.id}").transform;
             turretContainer.SetParent(null);
 
-            InitializePool();
+            turretPool = new AbilityPool<LaserTurret>(CreateTurret);
+            PrewarmPools();
         }
 
-        private void InitializePool()
+        private LaserTurret CreateTurret()
         {
-            turretPool = new ObjectPool<LaserTurret>(
-                createFunc: () => {
-                    GameObject obj;
-                    if (TurretData.turretPrefab != null)
-                    {
-                        obj = Instantiate(TurretData.turretPrefab, turretContainer);
-                    }
-                    else
-                    {
-                        obj = AbilityVisualScale.CreatePlaceholder("LaserTurret", turretContainer,
-                            PrimitiveType.Cylinder, Vector3.one * 0.5f);
-                    }
-                    var t = obj.GetComponent<LaserTurret>();
-                    if (t == null) t = obj.AddComponent<LaserTurret>();
-                    return t;
-                },
-                actionOnGet: t => { if (t != null) t.gameObject.SetActive(true); },
-                actionOnRelease: t => { if (t != null) t.gameObject.SetActive(false); },
-                actionOnDestroy: t =>
-                {
-                    if (t != null)
-                    {
-                        if (Application.isPlaying) Destroy(t.gameObject);
-                        else DestroyImmediate(t.gameObject);
-                    }
-                },
-                collectionCheck: true,
-                defaultCapacity: 3,
-                maxSize: 32
-            );
-
-            if (Application.isPlaying)
+            GameObject obj;
+            if (TurretData.turretPrefab != null)
             {
-                PrewarmPools(3);
+                obj = Instantiate(TurretData.turretPrefab, turretContainer);
             }
+            else
+            {
+                obj = AbilityVisualScale.CreatePlaceholder("LaserTurret", turretContainer,
+                    PrimitiveType.Cylinder, Vector3.one * 0.5f);
+            }
+            var turret = obj.GetComponent<LaserTurret>();
+            if (turret == null) turret = obj.AddComponent<LaserTurret>();
+            turret.PrepareVisual();
+            return turret;
         }
 
         public override void PrewarmPools(int count = 0)
         {
             if (turretPool == null) return;
-            int targetCount = count > 0 ? count : 3;
-            var temp = new LaserTurret[targetCount];
-            for (int i = 0; i < targetCount; i++) temp[i] = turretPool.Get();
-            for (int i = 0; i < targetCount; i++) if (temp[i] != null) turretPool.Release(temp[i]);
+            int capacity = Mathf.Max(count, AbilityPool.OverlappingCasts(currentLifetime, currentCooldown, MinCooldown));
+            turretPool.EnsureCapacity(capacity);
+            LaserTurret.ReserveActiveList(capacity);
         }
 
         public override void SimulateFrameTick()
@@ -93,9 +72,15 @@ namespace ProjectB.Abilities
             switch (type)
             {
                 case ModifierType.Damage: currentDps += value; break;
-                case ModifierType.Cooldown: currentCooldown = Mathf.Max(1f, currentCooldown - value); break;
+                case ModifierType.Cooldown:
+                    currentCooldown = Mathf.Max(1f, currentCooldown - value);
+                    PrewarmPools();
+                    break;
                 case ModifierType.Radius: currentSearchRadius += value; break;
-                case ModifierType.Duration: currentLifetime += value; break;
+                case ModifierType.Duration:
+                    currentLifetime += value;
+                    PrewarmPools();
+                    break;
             }
         }
 
@@ -108,9 +93,10 @@ namespace ProjectB.Abilities
             }
             else if (tier == 2)
             {
-                currentCooldown = Mathf.Max(0.5f, currentCooldown * 0.8f);
+                currentCooldown = Mathf.Max(MinCooldown, currentCooldown * 0.8f);
                 currentSearchRadius *= 1.15f;
             }
+            if (tier <= 2) PrewarmPools();
         }
 
         private static int cachedGroundMask = -1;

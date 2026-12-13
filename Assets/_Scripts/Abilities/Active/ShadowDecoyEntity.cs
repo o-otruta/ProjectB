@@ -21,11 +21,15 @@ namespace ProjectB.Abilities
         private Transform visual;
         private AbilityVisualScale visualSize;
 
-        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
-        private void Awake() => visualSize.Bind(transform);
-
         // Sprint 21.7d: a decoy standing in a puddle glows in its element (it will explode with it).
         private ElementTint tint;
+
+        internal void CacheParts()
+        {
+            visualSize.Bind(transform);
+            if (transform.childCount > 0) visual = transform.GetChild(0);
+            tint ??= new ElementTint(gameObject);
+        }
 
         public bool IsDead => detonated;
         public float Remaining => remaining;

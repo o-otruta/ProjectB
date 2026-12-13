@@ -18,12 +18,25 @@ namespace ProjectB.Abilities
         private ParticleSystem rain;
         private AbilityVisualScale visualSize;
 
-        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
-        private void Awake() => visualSize.Bind(transform);
+        internal void CacheParts()
+        {
+            if (partsCached) return;
+            partsCached = true;
+            visualSize.Bind(transform);
+            visual = transform.Find("Visuals");
+            if (visual == null && transform.childCount > 0) visual = transform.GetChild(0);
+            rain = GetComponentInChildren<ParticleSystem>(true);
+            if (rain != null)
+            {
+                baseRate = rain.emission.rateOverTimeMultiplier;
+                _ = rain.transform;
+            }
+        }
 
         private float height;
-        private float baseRate = -1f;
+        private float baseRate;
         private float phase;
+        private bool partsCached;
 
         public bool IsActive { get; private set; }
         /// <summary>Point on the ground under the cloud: the centre of the rain and of its puddle.</summary>
@@ -74,7 +87,6 @@ namespace ProjectB.Abilities
             ParticleSystem.ShapeModule shape = rain.shape;
             shape.radius = Mathf.Max(0.3f, radius * 0.9f);
             ParticleSystem.EmissionModule emission = rain.emission;
-            if (baseRate < 0f) baseRate = emission.rateOverTimeMultiplier;
             float areaRatio = radius * radius / (REFERENCE_RADIUS * REFERENCE_RADIUS);
             emission.rateOverTimeMultiplier = baseRate * Mathf.Clamp(areaRatio, 0.5f, 3f);
         }
@@ -91,19 +103,9 @@ namespace ProjectB.Abilities
         {
             IsActive = false;
             Remaining = 0f;
-            CacheParts();
             if (rain != null) rain.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             gameObject.SetActive(false);
         }
 
-        private void CacheParts()
-        {
-            if (visual == null)
-            {
-                visual = transform.Find("Visuals");
-                if (visual == null && transform.childCount > 0) visual = transform.GetChild(0);
-            }
-            if (rain == null) rain = GetComponentInChildren<ParticleSystem>(true);
-        }
     }
 }

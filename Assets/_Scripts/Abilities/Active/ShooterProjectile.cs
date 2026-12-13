@@ -15,12 +15,13 @@ namespace ProjectB.Abilities
         private bool hitIsCrit;
         private bool hasHit;
 
+        internal void ReserveHitHistory(int count) => hitEnemies.EnsureCapacity(Mathf.Max(0, count));
+
         internal void ConfigureRicochets(int count, float radius, EnemyRegistry enemies)
         {
             this.enemies = enemies;
             remainingRicochets = Mathf.Max(0, count);
             ricochetRadiusSquared = radius * radius;
-            if (remainingRicochets > 0) hitEnemies.EnsureCapacity(remainingRicochets);
             hitEnemies.Clear();
             hasHit = false;
         }

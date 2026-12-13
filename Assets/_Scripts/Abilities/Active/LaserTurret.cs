@@ -15,6 +15,11 @@ namespace ProjectB.Abilities
         private static readonly List<LaserTurret> activeTurrets = new List<LaserTurret>(16);
         public static IReadOnlyList<LaserTurret> ActiveTurrets => activeTurrets;
 
+        internal static void ReserveActiveList(int count)
+        {
+            if (activeTurrets.Capacity < count) activeTurrets.Capacity = count;
+        }
+
         [Header("References")]
         [SerializeField] private LineRenderer lineRenderer;
         [SerializeField] private Transform firePoint;
@@ -44,9 +49,7 @@ namespace ProjectB.Abilities
         private float nextDripTime;
         private bool isReturned;
         private AbilityVisualScale visualSize;
-
-        // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
-        private void Awake() => visualSize.Bind(transform);
+        private bool visualReady;
 
         private const float TARGET_SCAN_INTERVAL = 0.2f;
 
@@ -75,6 +78,7 @@ namespace ProjectB.Abilities
             nextTouchTime = 0f;
             dripType = SurfaceType.None;
             nextDripTime = 0f;
+            PrepareVisual();
             visualSize.Apply(transform, Mathf.Max(0.5f, visualScale));
 
             this.searchRadius = searchRadius;
@@ -100,27 +104,25 @@ namespace ProjectB.Abilities
                 activeTurrets.Add(this);
             }
 
-            if (lineRenderer == null)
-            {
-                lineRenderer = GetComponent<LineRenderer>();
-                if (lineRenderer == null)
-                {
-                    lineRenderer = gameObject.AddComponent<LineRenderer>();
-                    lineRenderer.startWidth = 0.1f;
-                    lineRenderer.endWidth = 0.1f;
-                    Color beam = (visualConfig ?? AbilityVisualConfig.Default).turretBeam;
-                    lineRenderer.startColor = beam;
-                    lineRenderer.endColor = beam;
-                }
-            }
             lineRenderer.enabled = false;
             ApplyElementLook(element, defaultElement, visualConfig);
-
-            if (meshAnimator == null)
-            {
-                meshAnimator = GetComponentInChildren<VoxelMeshAnimator>();
-            }
             meshAnimator?.Stop();
+        }
+
+        internal void PrepareVisual()
+        {
+            if (visualReady) return;
+            visualReady = true;
+            visualSize.Bind(transform);
+            if (lineRenderer == null && !TryGetComponent(out lineRenderer))
+            {
+                lineRenderer = gameObject.AddComponent<LineRenderer>();
+                lineRenderer.startWidth = 0.1f;
+                lineRenderer.endWidth = 0.1f;
+            }
+            lineRenderer.enabled = false;
+            if (meshAnimator == null) meshAnimator = GetComponentInChildren<VoxelMeshAnimator>();
+            tint = new ElementTint(gameObject);
         }
 
         private void OnDisable()
@@ -225,8 +227,6 @@ namespace ProjectB.Abilities
                 lineRenderer.startColor = beam;
                 lineRenderer.endColor = beam;
             }
-            if (own && tint == null) return;
-            tint ??= new ElementTint(gameObject);
             tint.Show(own ? Element.None : beamElement, config);
         }
 

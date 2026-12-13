@@ -4,9 +4,6 @@ namespace ProjectB.Abilities
 {
     public class BoomerangAbility : ProjectileAbilityBase<BoomerangAbilityData>
     {
-        protected override int DefaultPoolCapacity => 5;
-        protected override int MaxPoolCapacity => 64;
-
         protected override void LoadBaseStats()
         {
             currentDamage = ProjectileData.baseDamage;
@@ -28,6 +25,7 @@ namespace ProjectB.Abilities
             {
                 currentCount += 1;
                 currentPierceCount += 2;
+                PrewarmPools();
             }
         }
 
@@ -45,6 +43,7 @@ namespace ProjectB.Abilities
             }
             var p = obj.GetComponent<BoomerangProjectile>();
             if (p == null) p = obj.AddComponent<BoomerangProjectile>();
+            p.PrewarmElementTint();
             return p;
         }
 

@@ -10,6 +10,7 @@ namespace ProjectB.Abilities
 {
     public class TornadoProjectile : MonoBehaviour
     {
+        internal const float MinDuration = 0.4f;
         private static readonly Collider[] hitBuffer = new Collider[128];
         private static int cachedObstacleMask = -1;
 
@@ -95,7 +96,7 @@ namespace ProjectB.Abilities
             this.waveFrequency = waveFrequency;
             this.vortexRadius = Mathf.Max(0.6f, vortexRadius);
             this.pullForce = Mathf.Max(0f, pullForce);
-            this.duration = Mathf.Max(0.4f, duration);
+            this.duration = Mathf.Max(MinDuration, duration);
             this.tickInterval = Mathf.Max(0.1f, tickInterval);
             this.damage = damage;
             this.enemyLayer = enemyLayer;
@@ -129,6 +130,7 @@ namespace ProjectB.Abilities
         public void PrewarmVisual(Material tornadoMat, GameObject visualPrefab = null)
         {
             EnsureVisual(tornadoMat, visualPrefab);
+            tint ??= new ElementTint(gameObject);
         }
 
         private void EnsureVisual(Material tornadoMat, GameObject visualPrefab = null)

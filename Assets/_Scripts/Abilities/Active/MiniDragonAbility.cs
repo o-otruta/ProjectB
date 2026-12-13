@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Pool;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Elements;
@@ -14,7 +13,8 @@ namespace ProjectB.Abilities
     /// </summary>
     public class MiniDragonAbility : ActiveAbility
     {
-        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.3f);
+        private const float MinCooldown = 0.3f;
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDragonCount, currentSearchRadius, isRange: true);
 
@@ -29,7 +29,7 @@ namespace ProjectB.Abilities
         private int currentDragonCount;
 
         private Transform dragonContainer;
-        private IObjectPool<DragonFlameProjectile> flamePool;
+        private AbilityPool<DragonFlameProjectile> flamePool;
         private Action<Vector3, float> flameHitHandler;
         private float nextBurnPuddleTime;
 
@@ -52,36 +52,17 @@ namespace ProjectB.Abilities
             dragonContainer = new GameObject($"Dragons_{Data.id}").transform;
             dragonContainer.SetParent(null);
 
-            InitializePool();
+            flamePool = new AbilityPool<DragonFlameProjectile>(CreateFlameInstance);
+            PrewarmPools();
             SyncFollowers();
-        }
-
-        private void InitializePool()
-        {
-            flamePool = new ObjectPool<DragonFlameProjectile>(
-                createFunc: CreateFlameInstance,
-                actionOnGet: f => { if (f != null) f.gameObject.SetActive(true); },
-                actionOnRelease: f => { if (f != null) f.gameObject.SetActive(false); },
-                actionOnDestroy: f => { if (f != null) SafeDestroy(f.gameObject); },
-                collectionCheck: true,
-                defaultCapacity: 9,
-                maxSize: 160);
-
-            if (Application.isPlaying)
-            {
-                PrewarmPools(9);
-            }
         }
 
         public override void PrewarmPools(int count = 0)
         {
-            int targetCount = count > 0 ? count : 9;
-            if (flamePool != null)
-            {
-                var temp = new DragonFlameProjectile[targetCount];
-                for (int i = 0; i < targetCount; i++) temp[i] = flamePool.Get();
-                for (int i = 0; i < targetCount; i++) if (temp[i] != null) flamePool.Release(temp[i]);
-            }
+            if (flamePool == null) return;
+            int casts = AbilityPool.OverlappingCasts(DragonFlameProjectile.MaxLifetime, currentCooldown, MinCooldown);
+            int flamesPerCast = currentDragonCount * Mathf.Max(1, DragonData.coneProjectileCount);
+            flamePool.EnsureCapacity(Mathf.Max(count, flamesPerCast * casts));
         }
 
         public override void SimulateFrameTick()
@@ -120,12 +101,14 @@ namespace ProjectB.Abilities
                 case ModifierType.Count:
                     currentDragonCount = Mathf.Max(1, currentDragonCount + Mathf.RoundToInt(value));
                     SyncFollowers();
+                    PrewarmPools();
                     break;
                 case ModifierType.Damage:
                     currentDamage += value;
                     break;
                 case ModifierType.Cooldown:
-                    currentCooldown = Mathf.Max(0.3f, currentCooldown - value);
+                    currentCooldown = Mathf.Max(MinCooldown, currentCooldown - value);
+                    PrewarmPools();
                     break;
                 case ModifierType.Radius:
                     currentSearchRadius += value;
@@ -144,6 +127,7 @@ namespace ProjectB.Abilities
             {
                 currentDragonCount += 1;
                 SyncFollowers();
+                PrewarmPools();
                 UpdateFollowerScales();
             }
         }

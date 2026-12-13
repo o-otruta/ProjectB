@@ -1,12 +1,12 @@
 using UnityEngine;
-using UnityEngine.Pool;
 using ProjectB.Combat;
 
 namespace ProjectB.Abilities
 {
     public class VoxelTornadoAbility : ActiveAbility
     {
-        private float FireInterval => GetEffectiveCooldown(currentCooldown, 0.4f);
+        private const float MinCooldown = 0.4f;
+        private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
             new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentCount, currentRadius);
 
@@ -19,7 +19,7 @@ namespace ProjectB.Abilities
         private int currentCount;
 
         private Transform tornadoContainer;
-        private IObjectPool<TornadoProjectile> tornadoPool;
+        private AbilityPool<TornadoProjectile> tornadoPool;
         private TornadoProjectile lastSpawnedTornado;
         private readonly Collider[] hitBuffer = new Collider[128];
 
@@ -41,46 +41,25 @@ namespace ProjectB.Abilities
             tornadoContainer = new GameObject($"Tornadoes_{Data.id}").transform;
             tornadoContainer.SetParent(null);
 
-            tornadoPool = new ObjectPool<TornadoProjectile>(
-                createFunc: () =>
-                {
-                    var go = new GameObject("VoxelTornado");
-                    go.transform.SetParent(tornadoContainer, false);
-                    var proj = go.AddComponent<TornadoProjectile>();
-                    proj.PrewarmVisual(
-                        TornadoData != null ? TornadoData.tornadoMaterial : null,
-                        TornadoData != null ? TornadoData.tornadoVisualPrefab : null);
-                    return proj;
-                },
-                actionOnGet: t => { if (t != null) t.gameObject.SetActive(true); },
-                actionOnRelease: t => { if (t != null) t.gameObject.SetActive(false); },
-                actionOnDestroy: t =>
-                {
-                    if (t != null)
-                    {
-                        if (Application.isPlaying) Destroy(t.gameObject);
-                        else DestroyImmediate(t.gameObject);
-                    }
-                },
-                collectionCheck: true,
-                defaultCapacity: 4,
-                maxSize: 64);
+            tornadoPool = new AbilityPool<TornadoProjectile>(CreateTornado);
+            PrewarmPools();
+        }
 
-            if (Application.isPlaying)
-            {
-                PrewarmPools(4);
-            }
+        private TornadoProjectile CreateTornado()
+        {
+            var go = new GameObject("VoxelTornado");
+            go.transform.SetParent(tornadoContainer, false);
+            var projectile = go.AddComponent<TornadoProjectile>();
+            projectile.PrewarmVisual(TornadoData != null ? TornadoData.tornadoMaterial : null,
+                TornadoData != null ? TornadoData.tornadoVisualPrefab : null);
+            return projectile;
         }
 
         public override void PrewarmPools(int count = 0)
         {
-            int targetCount = count > 0 ? count : 4;
-            if (tornadoPool != null)
-            {
-                var temp = new TornadoProjectile[targetCount];
-                for (int i = 0; i < targetCount; i++) temp[i] = tornadoPool.Get();
-                for (int i = 0; i < targetCount; i++) if (temp[i] != null) tornadoPool.Release(temp[i]);
-            }
+            int casts = AbilityPool.OverlappingCasts(Mathf.Max(TornadoProjectile.MinDuration, currentDuration),
+                currentCooldown, MinCooldown);
+            tornadoPool?.EnsureCapacity(Mathf.Max(count, currentCount * casts));
         }
 
         public override void SimulateFrameTick()
@@ -94,19 +73,22 @@ namespace ProjectB.Abilities
             {
                 case ModifierType.Count:
                     currentCount = Mathf.Max(1, currentCount + Mathf.RoundToInt(value));
+                    PrewarmPools();
                     break;
                 case ModifierType.Damage:
                     currentDamage += value;
                     break;
                 case ModifierType.Duration:
                     currentDuration += value;
+                    PrewarmPools();
                     break;
                 case ModifierType.Radius:
                 case ModifierType.Area:
                     currentRadius += value;
                     break;
                 case ModifierType.Cooldown:
-                    currentCooldown = Mathf.Max(0.4f, currentCooldown - value);
+                    currentCooldown = Mathf.Max(MinCooldown, currentCooldown - value);
+                    PrewarmPools();
                     break;
             }
         }
@@ -122,6 +104,7 @@ namespace ProjectB.Abilities
             {
                 currentCount += 1;
             }
+            if (tier <= 2) PrewarmPools();
         }
 
         private void Update()

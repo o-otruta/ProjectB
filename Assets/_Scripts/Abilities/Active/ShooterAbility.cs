@@ -18,7 +18,16 @@ namespace ProjectB.Abilities
 
         protected override void ApplySpecificModifier(ModifierType type, float value)
         {
-            if (type == ModifierType.RicochetCount) ricochetCount += Mathf.RoundToInt(value);
+            if (type != ModifierType.RicochetCount) return;
+
+            ricochetCount += Mathf.RoundToInt(value);
+            if (projectileContainer == null) return;
+
+            // In-flight shots keep their remaining bounces and hit history.
+            foreach (ShooterProjectile shot in projectileContainer.GetComponentsInChildren<ShooterProjectile>(true))
+            {
+                shot.ReserveHitHistory(ricochetCount);
+            }
         }
 
         protected override void OnOverdriveTierReached(int tier)
@@ -31,6 +40,7 @@ namespace ProjectB.Abilities
             else if (tier == 2)
             {
                 currentCount += 1;
+                PrewarmPools();
             }
         }
 
@@ -55,10 +65,10 @@ namespace ProjectB.Abilities
                 }
                 p = obj.AddComponent<ShooterProjectile>();
             }
+            p.ReserveHitHistory(ricochetCount);
+            p.PrewarmElementTint();
             return p;
         }
-
-        private readonly System.Collections.Generic.List<Transform> targetBuffer = new System.Collections.Generic.List<Transform>(8);
 
         protected override void Fire()
         {
