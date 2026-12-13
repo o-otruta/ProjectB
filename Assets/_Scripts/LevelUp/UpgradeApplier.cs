@@ -14,6 +14,8 @@ namespace ProjectB.LevelUp
         private readonly GameEventBus eventBus;
         private readonly HeroCombat heroCombat;
 
+        internal bool CanApplyFullHeal => heroHealth != null && !heroHealth.IsDead && heroHealth.CurrentHp < heroHealth.MaxHp;
+
         public UpgradeApplier(
             HeroHealth heroHealth,
             HeroRuntimeStats runtimeStats,
@@ -59,8 +61,8 @@ namespace ProjectB.LevelUp
         {
             switch (card.statType)
             {
-                case StatType.MaxHP:
-                    heroHealth?.IncreaseMaxHealth(Mathf.RoundToInt(card.value));
+                case StatType.FullHeal:
+                    heroHealth?.RestoreFullHealth();
                     break;
 
                 case StatType.MoveSpeed:
@@ -69,10 +71,6 @@ namespace ProjectB.LevelUp
 
                 case StatType.MagnetRadius:
                     runtimeStats?.AddMagnetRadius(card.value);
-                    break;
-
-                case StatType.GlobalDamage:
-                    runtimeStats?.AddGlobalDamagePercent(card.value);
                     break;
 
                 case StatType.Armor:

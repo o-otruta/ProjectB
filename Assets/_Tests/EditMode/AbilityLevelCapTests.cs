@@ -168,7 +168,7 @@ namespace ProjectB.Tests.EditMode
             mod.modifierType = ModifierType.Damage;
             mod.value = 1f;
             var stat = Track(ScriptableObject.CreateInstance<StatUpgradeCardData>());
-            stat.statType = StatType.GlobalDamage;
+            stat.statType = StatType.MoveSpeed;
             stat.value = 5f;
 
             var applier = new UpgradeApplier(null, null, ha);

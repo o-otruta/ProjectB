@@ -74,10 +74,15 @@ namespace ProjectB.Abilities
         public void AttachElements(ProjectB.Elements.ElementalSystem system) => elemental = system;
 
         /// <summary>Imbue check of this frame (exposed for tests).</summary>
-        public void UpdateImbue()
+        public void UpdateImbue() => UpdateImbue(transform.position);
+
+        private void UpdateImbue(Vector3 from)
         {
             if (elemental == null || !elemental.HasEnvironment) return;
-            ProjectB.Elements.Element next = ProjectB.Elements.ElementImbue.Resolve(elemental, transform.position, element);
+            Vector3 to = transform.position;
+            ProjectB.Elements.Element next = from == to
+                ? ProjectB.Elements.ElementImbue.Resolve(elemental, to, element)
+                : ProjectB.Elements.ElementImbue.ResolveAlongPath(elemental, from, to, element);
             if (next == element) return;
             element = next;
             tint ??= new ProjectB.Elements.ElementTint(gameObject);
@@ -117,7 +122,6 @@ namespace ProjectB.Abilities
             if (isReturned || dt <= 0f) return;
 
             transform.Rotate(0f, SPIN_DEGREES_PER_SECOND * dt, 0f, Space.World);
-            UpdateImbue();
 
             if (Time.time >= expireTime)
             {
@@ -134,20 +138,23 @@ namespace ProjectB.Abilities
                 return;
             }
 
+            Vector3 from = transform.position;
             Vector3 targetPos = target.position;
-            targetPos.y = transform.position.y;
-            Vector3 toTarget = targetPos - transform.position;
+            targetPos.y = from.y;
+            Vector3 toTarget = targetPos - from;
             float step = speed * dt;
             float hitRadius = owner != null ? owner.HitRadius : 0.55f;
 
             if (toTarget.sqrMagnitude <= (step + hitRadius) * (step + hitRadius))
             {
                 transform.position = targetPos;
+                UpdateImbue(from);
                 ResolveHit();
                 return;
             }
 
-            transform.position += toTarget.normalized * step;
+            transform.position = from + toTarget.normalized * step;
+            UpdateImbue(from);
         }
 
         /// <summary>Applies the hit on the current target and bounces (exposed for tests).</summary>

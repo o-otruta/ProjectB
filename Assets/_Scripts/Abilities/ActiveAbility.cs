@@ -171,20 +171,18 @@ namespace ProjectB.Abilities
         protected float ScaleArea(float baseRadius) => baseRadius * AreaMultiplier;
 
         /// <summary>
-        /// Sprint 21.7d: a totem (Laser Turret, Shadow Decoy) steps onto a hero puddle near <paramref name="usual"/>, so it can take the
-        /// puddle's element; otherwise it stays where it would be. Sprint 21.18: the nearest puddle cell is its near edge, and edge cells dry
-        /// and change first, so the totem walks on into the same puddle by up to <see cref="ReactionConfig.totemPuddleInset"/>.
+        /// Finds a nearby puddle for a totem to take its element. The inset keeps the totem off the first cells to dry.
         /// </summary>
         public Vector3 TotemSpot(Vector3 usual)
         {
             SurfaceSystem surfaces = Surfaces;
             if (surfaces == null || surfaces.ActiveCount == 0) return usual;
-            if (surfaces.TryGetNewestAt(usual, out _, out ElementOwner under) && under == ElementOwner.Hero) return usual;
+            if (surfaces.TryGetNewestAt(usual, out _, out _)) return usual;
             ReactionConfig config = elemental.ReactionConfig;
-            if (!surfaces.TryFindNearest(usual, config.totemPuddleSearchRadius, ElementOwner.Hero, out var puddle)) return usual;
+            if (!surfaces.TryFindNearestAny(usual, config.totemPuddleSearchRadius, out Vector3 edge, out SurfaceType puddleType)) return usual;
 
-            Vector3 spot = puddle.Center;
-            Vector3 inward = puddle.Center - usual;
+            Vector3 spot = edge;
+            Vector3 inward = edge - usual;
             inward.y = 0f;
             if (inward.sqrMagnitude > 0.0001f)
             {
@@ -192,9 +190,8 @@ namespace ProjectB.Abilities
                 int steps = Mathf.FloorToInt(config.totemPuddleInset / SurfaceCellMap.CellSize);
                 for (int i = 1; i <= steps; i++)
                 {
-                    Vector3 next = puddle.Center + inward * (i * SurfaceCellMap.CellSize);
-                    if (!surfaces.TryGetNewestAt(next, out SurfaceType type, out ElementOwner owner)
-                        || type != puddle.Type || owner != ElementOwner.Hero) break;
+                    Vector3 next = edge + inward * (i * SurfaceCellMap.CellSize);
+                    if (!surfaces.HasSurfaceAt(next, puddleType)) break;
                     spot = next;
                 }
             }

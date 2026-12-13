@@ -10,6 +10,7 @@ namespace ProjectB.Abilities
         public int projectileCount = 1;
         public float projectileSpeed = 12f;
         public float searchRadius = 10f;
+        [Min(0f)] public float ricochetRadius = 6f;
 
         public override AbilityBase CreateAbility(Transform parent)
         {

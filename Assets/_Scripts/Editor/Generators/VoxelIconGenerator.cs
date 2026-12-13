@@ -323,7 +323,7 @@ namespace ProjectB.EditorScripts
                 ModifierType.Area => Gold,
                 ModifierType.Duration => Purple,
                 ModifierType.Speed => IceBlue,
-                ModifierType.PierceCount => FireOrange,
+                ModifierType.PierceCount or ModifierType.RicochetCount => FireOrange,
                 ModifierType.SlowAmount => IceBlue,
                 ModifierType.CritMultiplier => FireOrange,
                 _ => Gold
@@ -507,9 +507,8 @@ namespace ProjectB.EditorScripts
         {
             return statType switch
             {
-                StatType.MaxHP => "vitality_regen",
+                StatType.FullHeal => "vitality_regen",
                 StatType.MoveSpeed => "swift_boots",
-                StatType.GlobalDamage => "battle_fury",
                 StatType.Armor => "iron_skin",
                 StatType.MagnetRadius => "magnet",
                 _ => "fallback_star"

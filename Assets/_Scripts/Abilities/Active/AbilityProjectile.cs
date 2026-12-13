@@ -110,10 +110,15 @@ namespace ProjectB.Abilities
         }
 
         /// <summary>Imbue check of this frame: the projectile takes the element of the puddle under it.</summary>
-        public void UpdateImbue()
+        public void UpdateImbue() => UpdateImbue(transform.position);
+
+        protected void UpdateImbue(Vector3 from)
         {
             if (!canImbue || elemental == null || !elemental.HasEnvironment) return;
-            Element next = ElementImbue.Resolve(elemental, transform.position, element);
+            Vector3 to = transform.position;
+            Element next = from == to
+                ? ElementImbue.Resolve(elemental, to, element)
+                : ElementImbue.ResolveAlongPath(elemental, from, to, element);
             if (next == element) return;
             element = next;
             tint ??= new ElementTint(gameObject);
@@ -129,7 +134,7 @@ namespace ProjectB.Abilities
             StepSimulation(Time.deltaTime);
         }
 
-        public void StepSimulation(float dt)
+        public virtual void StepSimulation(float dt)
         {
             if (isReturned || dt <= 0f) return;
 
@@ -145,9 +150,8 @@ namespace ProjectB.Abilities
                 return;
             }
 
-            UpdateImbue();
-
-            Vector3 toTarget = target.position - transform.position;
+            Vector3 from = transform.position;
+            Vector3 toTarget = target.position - from;
             float distanceThisFrame = speed * dt;
 
             if (toTarget.sqrMagnitude > 0.0001f)
@@ -158,12 +162,14 @@ namespace ProjectB.Abilities
             if (toTarget.sqrMagnitude <= distanceThisFrame * distanceThisFrame)
             {
                 transform.position = target.position;
+                UpdateImbue(from);
                 HitTarget();
                 return;
             }
 
             transform.position += lastMoveDir * distanceThisFrame;
             transform.rotation = Quaternion.LookRotation(lastMoveDir);
+            UpdateImbue(from);
         }
 
         protected virtual void HitTarget()
@@ -171,15 +177,20 @@ namespace ProjectB.Abilities
             if (targetDamageable != null && !targetDamageable.IsDead)
             {
                 int finalDamage = RollHitDamage(damage, out bool isCrit);
-                int dealt = DealDamage(targetDamageable, finalDamage, isCrit, transform.position - lastMoveDir * 2f, isAoE: false);
-                if (targetDamageable is EnemyBase && !string.IsNullOrEmpty(sourceId) && dealt > 0)
-                {
-                    runStatistics?.RecordDamage(sourceId, dealt);
-                }
-                TouchAtImpact(transform.position);
+                DamageTarget(finalDamage, isCrit);
             }
 
             ReturnToPool();
+        }
+
+        protected void DamageTarget(int finalDamage, bool isCrit)
+        {
+            int dealt = DealDamage(targetDamageable, finalDamage, isCrit, transform.position - lastMoveDir * 2f, isAoE: false);
+            if (targetDamageable is EnemyBase && !string.IsNullOrEmpty(sourceId) && dealt > 0)
+            {
+                runStatistics?.RecordDamage(sourceId, dealt);
+            }
+            TouchAtImpact(transform.position);
         }
 
         protected int RollHitDamage(float rawDamage, out bool isCrit)

@@ -4,6 +4,8 @@ namespace ProjectB.Abilities
 {
     public class ShooterAbility : ProjectileAbilityBase<ShooterAbilityData>
     {
+        private int ricochetCount;
+
         protected override void LoadBaseStats()
         {
             currentDamage = ProjectileData.baseDamage;
@@ -11,6 +13,12 @@ namespace ProjectB.Abilities
             currentCount = ProjectileData.projectileCount;
             currentSpeed = ProjectileData.projectileSpeed;
             currentRange = ProjectileData.searchRadius;
+            ricochetCount = 0;
+        }
+
+        protected override void ApplySpecificModifier(ModifierType type, float value)
+        {
+            if (type == ModifierType.RicochetCount) ricochetCount += Mathf.RoundToInt(value);
         }
 
         protected override void OnOverdriveTierReached(int tier)
@@ -38,8 +46,15 @@ namespace ProjectB.Abilities
                 obj = AbilityVisualScale.CreatePlaceholder("ShooterProjectile", projectileContainer,
                     PrimitiveType.Sphere, Vector3.one * 0.3f);
             }
-            var p = obj.GetComponent<AbilityProjectile>();
-            if (p == null) p = obj.AddComponent<AbilityProjectile>();
+            var p = obj.GetComponent<ShooterProjectile>();
+            if (p == null)
+            {
+                if (obj.TryGetComponent<AbilityProjectile>(out var oldProjectile))
+                {
+                    oldProjectile.enabled = false;
+                }
+                p = obj.AddComponent<ShooterProjectile>();
+            }
             return p;
         }
 
@@ -52,7 +67,7 @@ namespace ProjectB.Abilities
 
             for (int i = 0; i < currentCount; i++)
             {
-                var p = projectilePool.Get();
+                var p = (ShooterProjectile)projectilePool.Get();
                 if (p == null) continue;
 
                 Transform chosenTarget = targetBuffer[i % foundCount];
@@ -63,6 +78,7 @@ namespace ProjectB.Abilities
                 p.Initialize(GetScaledDamage(currentDamage), currentSpeed, chosenTarget, ProjectileData.targetLayer, projectilePool, runtimeStats);
                 p.ConfigureCombatContext(runStatistics, cachedAbilityId, VisualScaleMultiplier * VisualConfig.shooterBoltSize, Element);
                 p.AttachElements(elemental);
+                p.ConfigureRicochets(ricochetCount, ProjectileData.ricochetRadius, heroAbilities?.EnemyRegistry);
             }
         }
     }

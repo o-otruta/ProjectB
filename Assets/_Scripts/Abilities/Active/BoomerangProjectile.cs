@@ -64,9 +64,9 @@ namespace ProjectB.Abilities
             SetVisualSize(visualScale);
         }
 
-        protected override void Update()
+        public override void StepSimulation(float dt)
         {
-            if (isReturned || Time.deltaTime <= 0f) return;
+            if (isReturned || dt <= 0f) return;
 
             if (Time.time >= spawnTime + MAX_LIFETIME)
             {
@@ -74,15 +74,16 @@ namespace ProjectB.Abilities
                 return;
             }
 
-            transform.Rotate(Vector3.up * 720f * Time.deltaTime);
-            // Sprint 21.7d: the element taken from a puddle stays on the way back too.
-            UpdateImbue();
+            transform.Rotate(Vector3.up * 720f * dt);
+            Vector3 from = transform.position;
 
             Vector3 destination = returning ? (returnTarget != null ? returnTarget.position : startPosition) : targetPosition;
-            Vector3 toDestination = destination - transform.position;
-            float distanceThisFrame = speed * Time.deltaTime;
+            float distanceThisFrame = speed * dt;
+            transform.position = Vector3.MoveTowards(from, destination, distanceThisFrame);
 
-            if (toDestination.sqrMagnitude <= distanceThisFrame * distanceThisFrame)
+            // Sample the segment before resolving hits, including the last step of each leg.
+            UpdateImbue(from);
+            if (transform.position == destination)
             {
                 if (returning)
                 {
@@ -96,11 +97,6 @@ namespace ProjectB.Abilities
                     damagedEnemies.Clear();
                 }
             }
-            else
-            {
-                transform.position += toDestination.normalized * distanceThisFrame;
-            }
-
             CheckCollisions();
         }
 

@@ -450,6 +450,8 @@ namespace ProjectB.LevelUp
                     if (heroCombat == null) return weapon.upgradeType != WeaponUpgradeType.Radius;
                     return heroCombat.SupportsWeaponUpgrade(weapon.upgradeType) &&
                         (weapon.maxStacks <= 0 || heroCombat.GetWeaponUpgradeStacks(weapon.upgradeType) < weapon.maxStacks);
+                case StatUpgradeCardData stat when stat.statType == StatType.FullHeal:
+                    return upgradeApplier != null && upgradeApplier.CanApplyFullHeal;
                 default:
                     return true;
             }

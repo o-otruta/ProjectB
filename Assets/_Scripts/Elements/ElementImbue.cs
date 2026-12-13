@@ -21,6 +21,20 @@ namespace ProjectB.Elements
             return found;
         }
 
+        /// <summary>Samples the flight path at half-cell intervals so a projectile can cross a puddle in one frame.</summary>
+        public static Element ResolveAlongPath(ElementalSystem system, Vector3 from, Vector3 to, Element carried)
+        {
+            if (system == null || !system.HasEnvironment) return carried;
+            Vector3 delta = to - from;
+            float distance = Mathf.Sqrt(delta.x * delta.x + delta.z * delta.z);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(distance * (2f * SurfaceCellMap.InvCellSize)));
+            for (int i = 0; i <= steps; i++)
+            {
+                carried = Resolve(system, from + delta * ((float)i / steps), carried);
+            }
+            return carried;
+        }
+
         /// <summary>Element of the newest surface at the point, else of the newest cloud; None when there is neither.</summary>
         public static Element ElementAt(ElementalSystem system, Vector3 position)
         {

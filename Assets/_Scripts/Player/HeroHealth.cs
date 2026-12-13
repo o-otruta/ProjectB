@@ -405,6 +405,13 @@ namespace ProjectB.Player
             OnHealthChanged?.Invoke(currentHp, currentMaxHp);
         }
 
+        public void RestoreFullHealth()
+        {
+            if (isDead || currentHp >= currentMaxHp) return;
+            currentHp = currentMaxHp;
+            OnHealthChanged?.Invoke(currentHp, currentMaxHp);
+        }
+
         public void IncreaseMaxHealth(int amount)
         {
             if (isDead || amount <= 0) return;

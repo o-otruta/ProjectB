@@ -134,8 +134,8 @@ namespace ProjectB.Elements
         [Min(0f)] public float orbitalImbueDuration = 3f;
         [Tooltip("A beam, an aura or a vortex touches surfaces at most this often")]
         [Min(0.05f)] public float continuousTouchInterval = 0.5f;
-        [Tooltip("Totems (Laser Turret, Shadow Decoy) step onto a hero puddle this close to their usual spot")]
-        [Min(0f)] public float totemPuddleSearchRadius = 5f;
+        [Tooltip("Totems (Laser Turret, Shadow Decoy) step onto either side's puddles this close to their usual spot")]
+        [Min(0f)] public float totemPuddleSearchRadius = 8f;
         [Tooltip("A totem walks this far past the near edge into the puddle it found: edge cells dry and change first")]
         [Min(0f)] public float totemPuddleInset = 1f;
         [Tooltip("Guardian Shield knockback bends towards a hero puddle this close to the enemy")]

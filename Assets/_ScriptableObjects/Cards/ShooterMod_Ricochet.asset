@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
+  m_Name: ShooterMod_Ricochet
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
+  cardName: 'Shooter: +1 Ricochet'
+  description: 'Adds 1 ricochet to the nearest enemy the shot hasn''t hit yet.'
+  nameKey: card.mod.shooter_mod_ricochet.name
+  descriptionKey: card.mod.shooter_mod_ricochet.desc
+  icon: {fileID: 21300000, guid: 0b7ab1c37eb64f09b2a3a25fcf86a07f, type: 3}
+  rarity: 1
+  isConsumable: 0
+  targetAbilityId: Shooter
+  modifierType: 10
+  value: 1
+  hasSecondaryModifier: 0
+  secondaryModifierType: 0
+  secondaryValue: 0
+  maxPicks: 0

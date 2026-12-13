@@ -14,16 +14,16 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.StatPassiveAbilityData
   id: VampiricFang
   abilityName: Vampiric Fang
-  description: Heal 2 HP for every 8 enemies slain.
+  description: Restores 1 HP every 5 kills.
   nameKey: ability.vampiric_fang.name
   descriptionKey: ability.vampiric_fang.desc
   icon: {fileID: 21300000, guid: 1ab243f342b66634a9318545787cf780, type: 3}
   type: 1
-  rarity: 2
+  rarity: 1
   unlockedByDefault: 0
   damageMultiplierBonus: 0
   cooldownReductionBonus: 0
   moveSpeedBonus: 0
   effectType: 10
-  baseValue: 2
-  killsPerTrigger: 8
+  baseValue: 1
+  killsPerTrigger: 5

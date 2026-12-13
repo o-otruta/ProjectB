@@ -14,9 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.ShadowDecoyAbilityData
   id: ShadowDecoy
   abilityName: Shadow Decoy
-  description: Deploys a hologram that taunts enemies and explodes after 3.5s. It
-    steps onto your puddle nearby; the blast takes the puddle's element and spreads
-    it.
+  description: Deploys a hologram that taunts enemies and explodes after 3.5 s. It moves onto the nearest puddle within 8 m and spreads its element on impact.
   nameKey: ability.shadow_decoy.name
   descriptionKey: ability.shadow_decoy.desc
   icon: {fileID: 21300000, guid: ba03807f116a76e4086c4a6eb9633c56, type: 3}

@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: IceAuraMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Ice Aura: +5 Damage'
-  description: Increases Ice Aura tick damage by 5.
+  cardName: 'Ice Aura: +3 Damage'
+  description: Adds 3 damage per tick.
   nameKey: card.mod.ice_aura_mod_damage.name
   descriptionKey: card.mod.ice_aura_mod_damage.desc
   icon: {fileID: 21300000, guid: 707331349f9ef2546a950ae93864f39d, type: 3}
@@ -21,7 +21,7 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: IceAura
   modifierType: 1
-  value: 5
+  value: 3
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0

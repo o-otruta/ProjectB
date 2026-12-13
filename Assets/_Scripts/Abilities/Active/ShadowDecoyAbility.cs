@@ -8,7 +8,7 @@ namespace ProjectB.Abilities
 {
     /// <summary>
     /// Shadow Decoy (Epic): deploys a holographic decoy that taunts nearby enemies and explodes after 3.5s.
-    /// Sprint 21.7d: the decoy is a totem. It steps onto a nearby puddle of the hero, so the taunt draws enemies into
+    /// Sprint 21.7d: the decoy is a totem. It steps onto a nearby puddle, so the taunt draws enemies into
     /// it, and explodes with the puddle's element: fire, water, poison and tar spread a puddle of the same kind, ice
     /// freezes at once, current stuns the wet. Physical when there is no puddle.
     /// </summary>

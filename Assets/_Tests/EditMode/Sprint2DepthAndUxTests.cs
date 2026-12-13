@@ -223,11 +223,11 @@ namespace ProjectB.Tests.EditMode
 
             var passiveData = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
             passiveData.id = "BattleFury";
-            passiveData.abilityName = "Battle Fury";
+            passiveData.abilityName = "Damage Up";
             passiveData.type = AbilityType.Passive;
 
             var passiveAbilityCard = Track(ScriptableObject.CreateInstance<AbilityCardData>());
-            passiveAbilityCard.cardName = "Battle Fury";
+            passiveAbilityCard.cardName = "Damage Up";
             passiveAbilityCard.abilityData = passiveData;
 
             var modCard = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
@@ -237,9 +237,9 @@ namespace ProjectB.Tests.EditMode
             modCard.value = 1f;
 
             var statCard = Track(ScriptableObject.CreateInstance<StatUpgradeCardData>());
-            statCard.cardName = "Max HP";
-            statCard.statType = StatType.MaxHP;
-            statCard.value = 20f;
+            statCard.cardName = "Magnet Range";
+            statCard.statType = StatType.MagnetRadius;
+            statCard.value = 1.5f;
 
             Assert.AreEqual("NEW ACTIVE", CardSelectionUI.FormatLevelBadge(abilityCard, heroAbilities, out _));
             Assert.AreEqual("NEW PASSIVE", CardSelectionUI.FormatLevelBadge(passiveAbilityCard, heroAbilities, out _));
@@ -522,7 +522,7 @@ namespace ProjectB.Tests.EditMode
 
             var passive1 = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
             passive1.id = "BattleFury";
-            passive1.abilityName = "Battle Fury";
+            passive1.abilityName = "Damage Up";
             passive1.type = AbilityType.Passive;
             passive1.effectType = PassiveEffectType.DamagePercent;
             passive1.baseValue = 15f;

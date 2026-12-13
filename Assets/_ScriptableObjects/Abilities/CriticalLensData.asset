@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.StatPassiveAbilityData
   id: CriticalLens
   abilityName: Sniper Lens
-  description: Grants +12% Critical Hit Chance for weapons and abilities.
+  description: Increases critical hit chance by 5%.
   nameKey: ability.critical_lens.name
   descriptionKey: ability.critical_lens.desc
   icon: {fileID: 21300000, guid: ec0817aa29e06924aa2911496bab8100, type: 3}
@@ -25,5 +25,5 @@ MonoBehaviour:
   cooldownReductionBonus: 0
   moveSpeedBonus: 0
   effectType: 7
-  baseValue: 12
+  baseValue: 5
   killsPerTrigger: 8

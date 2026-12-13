@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: CriticalLensCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Sniper Lens
-  description: Grants +12% Critical Hit Chance for weapons and abilities.
+  description: Increases critical hit chance by 5%.
   nameKey: card.ability.critical_lens_card.name
   descriptionKey: card.ability.critical_lens_card.desc
   icon: {fileID: 21300000, guid: ec0817aa29e06924aa2911496bab8100, type: 3}

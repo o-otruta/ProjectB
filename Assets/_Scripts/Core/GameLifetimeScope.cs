@@ -86,6 +86,7 @@ namespace ProjectB.Core
             builder.Register<HeroRuntimeStats>(Lifetime.Scoped);
             builder.Register<UpgradeApplier>(Lifetime.Scoped);
             builder.Register<EnemyRuntimeModifiers>(Lifetime.Scoped);
+            builder.Register(resolver => resolver.Resolve<EnemySpawner>().Registry, Lifetime.Scoped);
             builder.Register<EnemyProjectilePool>(Lifetime.Scoped);
             builder.Register<MoveInputService>(Lifetime.Scoped);
             // Lights of burning ground and live current, written by the surfaces, read by LocalLightService (21.7g).

@@ -143,8 +143,8 @@ namespace ProjectB.Tests.EditMode
                 bool hasUkrainian = font.HasCharacters("ҐґЄєІіЇї’'", out List<char> missingUkr);
                 Assert.IsTrue(hasUkrainian, $"{font.name} missing Ukrainian glyphs: {(missingUkr != null ? string.Concat(missingUkr) : "")}");
 
-                bool hasAllTableChars = font.HasCharacters(charSample, out List<char> missingChars);
-                Assert.IsTrue(hasAllTableChars, $"{font.name} missing glyphs used in localization tables: {(missingChars != null ? string.Concat(missingChars) : "")}");
+                bool hasAllTableChars = font.HasCharacters(charSample, out uint[] missingChars, searchFallbacks: true);
+                Assert.IsTrue(hasAllTableChars, $"{font.name} missing glyph code points used in localization tables: {(missingChars != null ? string.Join(", ", missingChars) : "")}");
             }
         }
 

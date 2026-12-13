@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: VampiricFangMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Fang: Bloodthirst'
-  description: +1 HP per 8 kills
+  cardName: 'Vampiric Fang: +1 HP'
+  description: Restores 1 more HP every 5 kills.
   nameKey: card.mod.vampiric_fang_mod.name
   descriptionKey: card.mod.vampiric_fang_mod.desc
   icon: {fileID: 21300000, guid: bf8dbf859e5661644914e518c15c748c, type: 3}

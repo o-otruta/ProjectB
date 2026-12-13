@@ -14,8 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.IceAuraAbilityData
   id: IceAura
   abilityName: Ice Aura
-  description: Chills and damages enemies around you and freezes water under you.
-    Freezes wet enemies. Does not put out burning enemies.
+  description: Chills nearby enemies and deals 5 damage every 0.5 s. Freezes water and wet enemies.
   nameKey: ability.ice_aura.name
   descriptionKey: ability.ice_aura.desc
   icon: {fileID: 21300000, guid: af3a716bd6ec2a4459869403a52bc276, type: 3}
@@ -23,7 +22,7 @@ MonoBehaviour:
   rarity: 1
   element: 3
   unlockedByDefault: 1
-  baseDamage: 10
+  baseDamage: 5
   baseCooldown: 1
   baseArea: 1
   targetLayer:

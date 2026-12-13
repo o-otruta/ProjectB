@@ -144,6 +144,44 @@ namespace ProjectB.Tests.EditMode
 
         // ---------------------------------------------------------------- imbue
 
+        [TestCase("Boomerang")]
+        [TestCase("Chakram")]
+        public void PhysicalPrefab_TakesPuddleElementOnTheFrameItHits(string projectile)
+        {
+            ElementalSystem system = NewSystem();
+            Vector3 origin = X(0f);
+            Vector3 impact = X(2f);
+            system.Surfaces.Create(SurfaceType.Fire, impact, 0.6f, 10f, ElementOwner.Hero);
+            Assert.AreEqual(Element.None, ElementImbue.ElementAt(system, origin));
+            Assert.AreEqual(Element.Fire, ElementImbue.ElementAt(system, impact));
+            EnemyBase enemy = SpawnEnemy(1000, impact, system);
+            Physics.SyncTransforms();
+
+            if (projectile == "Boomerang")
+            {
+                var data = LoadAsset<BoomerangAbilityData>(ABILITIES + "BoomerangData.asset");
+                var shot = Track(Object.Instantiate(data.boomerangPrefab)).GetComponent<BoomerangProjectile>();
+                shot.InitializeBoomerang(5f, 10f, 5f, 1, Vector3.right, null, 1 << 8, null);
+                shot.AttachElements(system);
+                shot.StepSimulation(0.2f);
+                Assert.AreEqual(impact, shot.transform.position);
+                Assert.AreEqual(Element.Fire, shot.CurrentElement);
+            }
+            else
+            {
+                var data = LoadAsset<BuzzsawChakramAbilityData>(ABILITIES + "BuzzsawChakramData.asset");
+                HeroAbilities hero = CreateHero(system);
+                Assert.IsTrue(hero.AddAbility(data));
+                var shot = Track(Object.Instantiate(data.discPrefab)).GetComponent<ChakramDisc>();
+                shot.Launch(hero.GetActiveAbility<BuzzsawChakramAbility>(), null, origin, enemy.transform, 5f, 10f, 0, 1f);
+                shot.AttachElements(system);
+                shot.StepSimulation(0.2f);
+                Assert.IsFalse(shot.IsActive, "The disc hit and returned to the pool in one frame");
+                Assert.AreEqual(Element.Fire, shot.Element);
+            }
+            Assert.IsTrue(enemy.HasStatus(StatusFlags.Burning), "The impact applies the element in the same frame");
+        }
+
         [Test]
         public void PhysicalProjectile_TakesThePuddleElement_AndKeepsAnElementItWouldReactWith()
         {
@@ -190,6 +228,54 @@ namespace ProjectB.Tests.EditMode
         }
 
         // ---------------------------------------------------------------- totems
+
+        [Test]
+        public void LaserTurret_UsesEnemyPuddleBetweenFiveAndEightMetres_AndOwnsTheBeamReaction()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "LaserTurretData.asset")));
+            var ability = hero.GetActiveAbility<LaserTurretAbility>();
+
+            system.Surfaces.Create(SurfaceType.ElectrifiedWater, X(9f), 0.5f, 10f, ElementOwner.Enemy);
+            Assert.AreEqual(X(0f), ability.TotemSpot(X(0f)), "A puddle beyond 8 m is ignored");
+            system.Surfaces.Create(SurfaceType.ElectrifiedWater, X(7f), 0.8f, 10f, ElementOwner.Enemy);
+            Vector3 spot = ability.TotemSpot(X(0f));
+            Assert.IsTrue(system.Surfaces.TryGetNewestAt(spot, out _, out ElementOwner owner));
+            Assert.AreEqual(ElementOwner.Enemy, owner);
+
+            LaserTurret turret = ability.SpawnTurretAt(spot);
+            Assert.AreEqual(Element.Lightning, turret.BeamElement);
+            Vector3 beamEnd = X(12f);
+            system.Surfaces.Create(SurfaceType.Water, beamEnd, 0.8f, 10f, ElementOwner.Enemy);
+            typeof(LaserTurret).GetMethod("TouchAtBeamEnd", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Invoke(turret, new object[] { beamEnd });
+            system.TickEnvironment(0.02f);
+            Assert.IsTrue(system.Surfaces.TryGetNewestAt(beamEnd, out SurfaceType type, out owner));
+            Assert.AreEqual(SurfaceType.ElectrifiedWater, type);
+            Assert.AreEqual(ElementOwner.Hero, owner);
+        }
+
+        [Test]
+        public void ShadowDecoy_DeploysOnEnemyPuddleBetweenFiveAndEightMetres()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            var data = Track(Object.Instantiate(LoadAsset<ShadowDecoyAbilityData>(ABILITIES + "ShadowDecoyData.asset")));
+            data.deployDistance = 0f;
+            Assert.IsTrue(hero.AddAbility(data));
+            var ability = hero.GetActiveAbility<ShadowDecoyAbility>();
+
+            system.Surfaces.Create(SurfaceType.Ice, X(7f), 0.8f, 10f, ElementOwner.Enemy);
+            Assert.AreEqual(1, ability.Deploy());
+            var decoy = Object.FindAnyObjectByType<ShadowDecoyEntity>();
+            Assert.IsNotNull(decoy);
+            Assert.IsTrue(system.Surfaces.TryGetNewestAt(decoy.transform.position, out _, out ElementOwner owner));
+            Assert.AreEqual(ElementOwner.Enemy, owner);
+            Assert.AreEqual(Element.Frost, decoy.ShownElement);
+            decoy.Detonate();
+            Assert.AreEqual(Element.Frost, ability.LastBlastElement);
+        }
 
         [Test]
         public void LaserTurret_StepsOntoANearPuddle_AndItsBeamTakesThePuddleElement()

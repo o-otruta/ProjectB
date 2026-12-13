@@ -25,7 +25,7 @@
 | UI | uGUI 2.5.0 + TextMeshPro, дизайн-система `UiTheme`, адаптивные компоненты (`LayoutModeService`, `AdaptiveCanvasScaler`, `ResponsiveRect`, `AdaptiveLayoutGroup`) |
 | Управление | Input System 1.19.0: `MoveInputService` складывает WASD, стрелки, геймпад, виртуальный джойстик и бег мышью (`PointerHoldMoveInput`); `InputModeService` следит за способом ввода |
 | Сцены | `Boot` → `MainMenu` → `Gameplay`. Первый забег нового игрока стартует из `Boot` сразу, без меню |
-| Локализация | EN + UK + RU, по 913 ключей: `LocalizationService` (`Resources/Localization/{en,uk,ru}.json`), `LocalizedText`; EN по умолчанию |
+| Локализация | По 913 ключей на EN, UK и RU (`Resources/Localization/{en,uk,ru}.json`, `LocalizationService`, `LocalizedText`). По умолчанию EN |
 | Звук | 24-голосный микшер без аллокаций (`AudioCatalog`): варианты без повтора, лимиты голосов, приглушение по плотности, бюджет одновременно стартующих голосов, усиление каждого трека музыки и кроссфейд |
 | Сохранения | `ISaveStorage` (PlayerPrefs в JSON), `CURRENT_SAVE_VERSION = 3`, чекпоинт забега `runInProgress`. До выхода игры старые сейвы не мигрируем |
 | Реклама | `IAdProvider`: в релизной Web-сборке `NullAdProvider` (кнопки рекламы скрыты), `MockAdProvider` — только в редакторе и dev-сборках. Провайдер SDK CrazyGames — план 14.5.5 |
@@ -140,9 +140,9 @@ LevelUp → 1 из 3 карточек → новая способность / м
 | Тип | Класс | Кол-во | Примеры |
 |---|---|---|---|
 | Новая способность | `AbilityCardData` | 28 | «Fireball», «Chain Lightning» |
-| Улучшение способности | `AbilityModifierCardData` | 69 | «Chain Lightning: +Bounces»; `maxPicks` ограничивает число взятий за забег (обязателен для `Count` / `Cooldown`), карточка показывает счётчик |
-| Бафф героя | `StatUpgradeCardData` | 3 | Global Damage, Max HP, Magnet Radius |
-| Улучшение оружия | `WeaponUpgradeCardData` | 4 | Multishot (+1 снаряд веером), Fire Rate (+15 %, макс. 10), Power (+25 % урона), Radius |
+| Улучшение способности | `AbilityModifierCardData` | 70 | «Chain Lightning: +Bounces», «Shooter: +1 Ricochet». `maxPicks` ограничивает число взятий за забег (обязателен для `Count` / `Cooldown`), карточка показывает счётчик |
+| Бафф героя | `StatUpgradeCardData` | 2 | Magnet Range, Full Heal (Rare, доводит здоровье до 100 %, выпадает раненому герою) |
+| Улучшение оружия | `WeaponUpgradeCardData` | 4 | Multishot (+1 снаряд веером), Fire Rate (+15 %, макс. 10), Overcharge (+20 % урона), Wide Sweep |
 
 Карточек реакций нет. На карточке способности — значок стихии и строка реакций; ярче то, что реагирует с уже взятыми способностями.
 
@@ -352,12 +352,16 @@ LevelUp → 1 из 3 карточек → новая способность / м
 
 Оружие героя — физика. Ульта Mage Meteor Shower — огонь, остальные ульты — физика или без стихии. Взрыв бочки касается луж огнём.
 
+- **Ice Aura** наносит 5 урона каждые 0,5 с, улучшение добавляет 3 урона за тик.
+- **Laser Turret и Shadow Decoy** встают на ближайшую лужу в 8 м от обычного места установки. Берут стихию лужи героя или врага, реакции создают от имени героя (решение автора 13.12.2026).
+- **Shooter** получает один рикошет за взятие одноимённой Rare-карточки. Следующая цель — ближайший ещё не задетый враг в 6 м. Снаряд сохраняет урон и взятую стихию.
+
 **Пассивные:**
 | Редкость | Способности |
 |---|---|
-| **Common** | Battle Fury (+12 % урона), Iron Skin (+20 брони), Titan Heart (+2 HP/с) |
-| **Rare** | Swift Boots (+1,0 скорости), Area Tome (+12 % площади), Chrono Tome (−10 % перезарядки), Golden Idol (+25 % монет) 🔒 |
-| **Epic** | Sniper Lens (`CriticalLens`, +12 % крита) 🔒, Vampiric Fang (+2 HP за каждые 8 убийств) 🔒 |
+| **Common** | Damage Up (`BattleFury`, +5 % урона, +5 % за улучшение), Iron Skin (+20 брони), Titan Heart (+2 HP/с) |
+| **Rare** | Swift Boots (+1 к скорости и ещё +1 за улучшение), Area Tome (+10 % к радиусу), Chrono Tome (−10 % перезарядки способностей, общий предел −50 %), Golden Idol (+25 % монет, +10 % за улучшение) 🔒, Vampiric Fang (1 HP за 5 убийств, +1 HP за улучшение) 🔒 |
+| **Epic** | Sniper Lens (`CriticalLens`, +5 % к шансу крита и ещё +5 % за улучшение) 🔒 |
 
 🔒 — открывается ачивкой (4.3).
 

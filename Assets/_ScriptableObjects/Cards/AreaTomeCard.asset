@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: AreaTomeCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
   cardName: Area Tome
-  description: +12% global radius / area.
+  description: Increases the radius of abilities, weapon splash and ultimates by 10%.
   nameKey: card.ability.area_tome_card.name
   descriptionKey: card.ability.area_tome_card.desc
   icon: {fileID: 21300000, guid: 47273f092f37e5f4ab6280624fdff3fa, type: 3}

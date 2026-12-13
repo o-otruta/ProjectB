@@ -581,15 +581,15 @@ namespace ProjectB.Tests.EditMode
             var tome = LoadAsset<StatPassiveAbilityData>("Assets/_ScriptableObjects/Abilities/AreaTomeData.asset");
             Assert.AreEqual(PassiveEffectType.AreaPercent, tome.effectType);
             Assert.IsTrue(ha.AddAbility(tome));
-            Assert.AreEqual(1.12f, stats.GlobalAreaMultiplier, 0.0001f);
-            Assert.AreEqual(radiusBefore * 1.12f, aura.EffectiveRadius, 0.001f);
+            Assert.AreEqual(1.10f, stats.GlobalAreaMultiplier, 0.0001f);
+            Assert.AreEqual(radiusBefore * 1.10f, aura.EffectiveRadius, 0.001f);
 
             ha.UpgradeAbility("AreaTome", ModifierType.Area, 6f);
-            Assert.AreEqual(1.18f, stats.GlobalAreaMultiplier, 0.0001f);
+            Assert.AreEqual(1.16f, stats.GlobalAreaMultiplier, 0.0001f);
         }
 
         [Test]
-        public void VampiricFang_HealsEveryEightKills()
+        public void VampiricFang_HealsEveryFiveKills()
         {
             var stats = new HeroRuntimeStats();
             var bus = new GameEventBus();
@@ -599,10 +599,10 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(ha.AddAbility(LoadAsset<AbilityData>("Assets/_ScriptableObjects/Abilities/VampiricFangData.asset")));
 
             int hp = health.CurrentHp;
-            for (int i = 0; i < 7; i++) bus.Publish(new EnemyDiedEvent(Vector3.zero, null, false));
+            for (int i = 0; i < 4; i++) bus.Publish(new EnemyDiedEvent(Vector3.zero, null, false));
             Assert.AreEqual(hp, health.CurrentHp);
             bus.Publish(new EnemyDiedEvent(Vector3.zero, null, false));
-            Assert.AreEqual(hp + 2, health.CurrentHp, "+2 HP on the 8th kill");
+            Assert.AreEqual(hp + 1, health.CurrentHp, "+1 HP on the 5th kill");
         }
 
         [Test]
@@ -738,7 +738,7 @@ namespace ProjectB.Tests.EditMode
                 { "SkyfallSpire", (CardRarity.Epic, false) },
                 { "GlacialShatter", (CardRarity.Rare, true) },
                 { "ShadowDecoy", (CardRarity.Epic, false) },
-                { "VampiricFang", (CardRarity.Epic, false) },
+                { "VampiricFang", (CardRarity.Rare, false) },
                 { "AreaTome", (CardRarity.Rare, true) },
             };
             foreach (var kv in expected)

@@ -117,6 +117,7 @@ namespace ProjectB.EditorScripts.UiKit
             var set = new SortedSet<uint>();
             foreach (char c in "→←↑↓≈") set.Add(c);
             set.Add(0x02BC); // ʼ — Ukrainian apostrophe, absent in Russo One
+            set.Add(0x2212); // Mathematical minus in cooldown descriptions
             return new List<uint>(set).ToArray();
         }
 

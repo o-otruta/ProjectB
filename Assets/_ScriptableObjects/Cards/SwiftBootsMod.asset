@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: SwiftBootsMod
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Swift Boots: +0.5 Speed'
-  description: Further increases movement speed by +0.5.
+  cardName: 'Swift Boots: +1 Speed'
+  description: Increases movement speed by 1.
   nameKey: card.mod.swift_boots_mod.name
   descriptionKey: card.mod.swift_boots_mod.desc
   icon: {fileID: 21300000, guid: 3cba34f00ecc5b94c9061b98f746aa8e, type: 3}
@@ -21,7 +21,7 @@ MonoBehaviour:
   isConsumable: 0
   targetAbilityId: SwiftBoots
   modifierType: 2
-  value: 0.5
+  value: 1
   hasSecondaryModifier: 0
   secondaryModifierType: 0
   secondaryValue: 0

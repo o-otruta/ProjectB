@@ -51,7 +51,7 @@ MonoBehaviour:
   projectileTouchRadius: 0.6
   orbitalImbueDuration: 3
   continuousTouchInterval: 0.5
-  totemPuddleSearchRadius: 5
+  totemPuddleSearchRadius: 8
   totemPuddleInset: 1
   knockIntoPuddleRadius: 4
   cloudParticleMaterial: {fileID: 2100000, guid: 3ddbc0748b518ed4496927300d9a6bb1, type: 2}

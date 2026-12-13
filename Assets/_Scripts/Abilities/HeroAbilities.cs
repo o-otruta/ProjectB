@@ -7,6 +7,7 @@ using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Elements;
+using ProjectB.Enemies;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
 using ProjectB.Player;
@@ -59,6 +60,7 @@ namespace ProjectB.Abilities
         private AbilityVisualConfig abilityVisualConfig;
         private RunLaunchContext launchContext;
         private ElementalSystem elemental;
+        internal EnemyRegistry EnemyRegistry { get; private set; }
 
         [Inject]
         public void Construct(
@@ -72,7 +74,8 @@ namespace ProjectB.Abilities
             GroundFxSystem groundFx = null,
             AbilityVisualConfig abilityVisualConfig = null,
             RunLaunchContext launchContext = null,
-            ElementalSystem elemental = null)
+            ElementalSystem elemental = null,
+            EnemyRegistry enemyRegistry = null)
         {
             if (this.abilitySlotService != null)
             {
@@ -90,6 +93,7 @@ namespace ProjectB.Abilities
             this.abilityVisualConfig = abilityVisualConfig;
             this.launchContext = launchContext;
             this.elemental = elemental;
+            EnemyRegistry = enemyRegistry;
 
             for (int i = 0; i < activeAbilities.Count; i++)
             {

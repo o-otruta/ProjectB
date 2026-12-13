@@ -501,13 +501,13 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(idol);
             Assert.AreEqual(PassiveEffectType.HealthRegenPerSecond, titan.effectType);
 
-            // Equip ChronoTome (+10% CDR), CriticalLens (+12% Crit, 1.1x mult), TitanHeart (+2 HP/s regen)
+            // Equip ChronoTome (+10% CDR), CriticalLens (+5% Crit, 1.1x mult), TitanHeart (+2 HP/s regen)
             Assert.IsTrue(heroAbilities.AddAbility(chrono));
             Assert.IsTrue(heroAbilities.AddAbility(crit));
             Assert.IsTrue(heroAbilities.AddAbility(titan));
 
             Assert.AreEqual(0.9f, stats.CooldownReductionMultiplier, 0.001f);
-            Assert.AreEqual(0.12f, stats.CritChance, 0.001f);
+            Assert.AreEqual(0.05f, stats.CritChance, 0.001f);
             Assert.AreEqual(1.1f, stats.CritMultiplier, 0.001f);
             Assert.AreEqual(100, health.MaxHp);
 
@@ -525,7 +525,7 @@ namespace ProjectB.Tests.EditMode
             heroAbilities.UpgradeAbility("CriticalLens", ModifierType.CritMultiplier, 0.25f);
             heroAbilities.UpgradeAbility("TitanHeart", ModifierType.Duration, 1.5f);
             Assert.AreEqual(0.82f, stats.CooldownReductionMultiplier, 0.001f);
-            Assert.AreEqual(0.20f, stats.CritChance, 0.001f);
+            Assert.AreEqual(0.13f, stats.CritChance, 0.001f);
             Assert.AreEqual(1.35f, stats.CritMultiplier, 0.001f);
             Assert.AreEqual(3.5f, titanAbility.CurrentRegenPerSecond, 0.001f);
 

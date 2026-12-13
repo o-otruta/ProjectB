@@ -33,3 +33,4 @@ MonoBehaviour:
   projectileCount: 1
   projectileSpeed: 12
   searchRadius: 10
+  ricochetRadius: 6

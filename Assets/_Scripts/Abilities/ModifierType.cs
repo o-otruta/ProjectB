@@ -11,6 +11,7 @@ namespace ProjectB.Abilities
         Duration,
         PierceCount,
         SlowAmount,
-        CritMultiplier = 9
+        CritMultiplier = 9,
+        RicochetCount
     }
 }

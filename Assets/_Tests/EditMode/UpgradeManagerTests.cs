@@ -6,6 +6,7 @@ using ProjectB.Data;
 using ProjectB.Elements;
 using ProjectB.LevelUp;
 using ProjectB.Meta;
+using ProjectB.Player;
 
 namespace ProjectB.Tests.EditMode
 {
@@ -204,12 +205,44 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void FullHeal_IsOfferedOnlyWhileInjured_AndRestoresAllHealthOnPick()
+        {
+            var catalog = Resources.Load<CardCatalog>(CardCatalog.DEFAULT_RESOURCE_PATH);
+            var card = catalog.cards.Find(c => c is StatUpgradeCardData stat && stat.statType == StatType.FullHeal);
+            Assert.IsNotNull(card);
+            Assert.AreEqual(CardRarity.Rare, card.rarity);
+            Assert.IsNotNull(card.icon);
+
+            var health = Track(new GameObject("Hero")).AddComponent<HeroHealth>();
+            health.IncreaseMaxHealth(100);
+            var applier = new UpgradeApplier(health, null, null);
+            var manager = Track(new GameObject("Upgrades")).AddComponent<UpgradeManager>();
+            manager.cardPool = new List<CardData> { card };
+            manager.Construct(null, upgradeApplier: applier);
+            manager.InitializeRunPool();
+
+            Assert.IsEmpty(manager.GetRandomCards(3));
+            health.TakeDamage(90);
+            CollectionAssert.AreEqual(new[] { card }, manager.GetRandomCards(3));
+            CollectionAssert.AreEqual(new[] { card }, manager.GetRerolledCards(null, 3));
+
+            int reportedHp = 0;
+            health.OnHealthChanged += (hp, max) => reportedHp = hp;
+            applier.ApplyCard(card, manager);
+            Assert.AreEqual(100, health.MaxHp);
+            Assert.AreEqual(100, health.CurrentHp);
+            Assert.AreEqual(100, reportedHp);
+            Assert.IsEmpty(manager.GetRandomCards(3));
+            Assert.IsEmpty(manager.GetRerolledCards(null, 3));
+        }
+
+        [Test]
         public void GetRandomCards_ExcludesOrphanModifierCardsWithoutBaseAbility()
         {
             var statCard = Track(ScriptableObject.CreateInstance<StatUpgradeCardData>());
-            statCard.cardName = "HP";
-            statCard.statType = StatType.MaxHP;
-            statCard.value = 20;
+            statCard.cardName = "Magnet Range";
+            statCard.statType = StatType.MagnetRadius;
+            statCard.value = 1.5f;
 
             var orphanMod = Track(ScriptableObject.CreateInstance<AbilityModifierCardData>());
             orphanMod.cardName = "Orphan Mod";

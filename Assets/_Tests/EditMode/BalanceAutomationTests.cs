@@ -101,9 +101,9 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void RandomCardPickStrategy_NeverPicksAdSlot_AndIsDeterministic()
         {
-            var c0 = CreateStatCard("Stat0", StatType.MaxHP, 10f);
+            var c0 = CreateStatCard("Stat0", StatType.MagnetRadius, 10f);
             var c1 = CreateStatCard("Stat1", StatType.Armor, 5f);
-            var c2Ad = CreateStatCard("Stat2_Ad", StatType.GlobalDamage, 50f);
+            var c2Ad = CreateStatCard("Stat2_Ad", StatType.MoveSpeed, 50f);
 
             var ctx = new CardPickContext
             {
@@ -133,7 +133,7 @@ namespace ProjectB.Tests.EditMode
 
             var newActiveCard = CreateAbilityCard("Card_Fireball", activeData);
             var newPassiveCard = CreateAbilityCard("Card_IronSkin", passiveData);
-            var adCard = CreateStatCard("Card_AdStat", StatType.GlobalDamage, 20f);
+            var adCard = CreateStatCard("Card_AdStat", StatType.MoveSpeed, 20f);
 
             var ctxOpenSlot = new CardPickContext
             {
@@ -152,7 +152,7 @@ namespace ProjectB.Tests.EditMode
             // Full active slots: prefer Damage/Count/Cooldown modifier of highest-damage active
             var modLowDmg = CreateModifierCard("Mod_Low", "OrbitalSword", ModifierType.Damage, 10f);
             var modTopDmg = CreateModifierCard("Mod_Top", "Fireball", ModifierType.Damage, 15f);
-            var statCard = CreateStatCard("Card_Hp", StatType.MaxHP, 20f);
+            var statCard = CreateStatCard("Card_Magnet", StatType.MagnetRadius, 20f);
 
             var ctxFullSlot = new CardPickContext
             {
@@ -215,7 +215,7 @@ namespace ProjectB.Tests.EditMode
             // Only non-preset offered while preset still missing & free reroll available -> reroll
             var ctxReroll = new CardPickContext
             {
-                OfferedCards = new CardData[] { cardOther, CreateStatCard("Card_Hp", StatType.MaxHP, 10f) },
+                OfferedCards = new CardData[] { cardOther, CreateStatCard("Card_Magnet", StatType.MagnetRadius, 10f) },
                 FreeSlotsCount = 2,
                 CanAddActive = true,
                 CanFreeReroll = true,
@@ -338,9 +338,9 @@ namespace ProjectB.Tests.EditMode
             ui.SetUnscaledTimeProviderForTest(() => 10f);
             Assert.AreEqual(3, ui.FreeSlotsCount);
 
-            var c0 = CreateStatCard("C0", StatType.MaxHP, 10f);
+            var c0 = CreateStatCard("C0", StatType.MagnetRadius, 10f);
             var c1 = CreateStatCard("C1", StatType.Armor, 5f);
-            var c2 = CreateStatCard("C2", StatType.GlobalDamage, 50f);
+            var c2 = CreateStatCard("C2", StatType.MoveSpeed, 50f);
 
             CardData picked = null;
             int rerollCount = 0;
@@ -384,7 +384,7 @@ namespace ProjectB.Tests.EditMode
             var lightning = Card("ChainLightning", Element.Lightning);
             var poison = Card("PoisonFlask", Element.Poison);
             var fire = Card("Fireball", Element.Fire);
-            var stat = CreateStatCard("Card_Hp", StatType.MaxHP, 20f);
+            var stat = CreateStatCard("Card_Magnet", StatType.MagnetRadius, 20f);
 
             CardPickContext Context(CardData[] offered, Element[] equipped, bool canAddActive = true) => new CardPickContext
             {

@@ -107,8 +107,7 @@ namespace ProjectB.Core.BalanceBot
                 case StatUpgradeCardData statCard:
                     float statBase = statCard.statType switch
                     {
-                        StatType.GlobalDamage => 540f,
-                        StatType.MaxHP => 260f,
+                        StatType.FullHeal => 260f,
                         StatType.MoveSpeed => 240f,
                         StatType.Armor => 230f,
                         StatType.MagnetRadius => 200f,
