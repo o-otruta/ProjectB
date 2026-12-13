@@ -18,8 +18,9 @@ MonoBehaviour:
   titleFallback: Defeat mini-bosses
   icon: {fileID: 21300000, guid: 9fc77ef0f0ff83648891af3859665b71, type: 3}
   startTarget: 1
-  growthPercent: 25
+  growthPercent: 5
   growthStep: 0
+  maxTarget: 0
   oneRun: 0
   starter: 0
   progressFormat: 0

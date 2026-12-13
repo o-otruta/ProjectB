@@ -18,7 +18,7 @@ MonoBehaviour:
   titleFallback: Reach a combo
   icon: {fileID: 21300000, guid: cf1f4b5bc8044ba41bc9dd2333a3cdf4, type: 3}
   startTarget: 30
-  growthPercent: 25
+  growthPercent: 5
   growthStep: 0
   maxTarget: 150
   oneRun: 1

@@ -1,3 +1,4 @@
+using System;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,7 +51,8 @@ namespace ProjectB.UI
 
     /// <summary>
     /// Plan 22.7d: one quest in the quests window — its icon, plain title (with "In one run" for one-run quests), a
-    /// progress bar with "120 / 300" and the coins it pays.
+    /// progress bar with "120 / 300" and the coins it pays. A done quest gets a gold frame and a "Claim" button under its
+    /// coins (author 13.12.2026); <see cref="QuestsPopupUI"/> listens to <see cref="ClaimClicked"/>.
     /// </summary>
     public sealed class QuestRowUI : MonoBehaviour
     {
@@ -60,15 +62,41 @@ namespace ProjectB.UI
         [SerializeField] private RectTransform progressFill;
         [SerializeField] private TMP_Text progressText;
         [SerializeField] private TMP_Text rewardText;
+        [SerializeField] private Button claimButton;
+        [SerializeField] private GameObject readyMark;
 
+        private bool wired;
+
+        public int Index { get; private set; } = -1;
+        public Button ClaimButton => claimButton;
         public string TitleShown => titleText != null ? titleText.text : string.Empty;
         public string ProgressShown => progressText != null ? progressText.text : string.Empty;
         public float FillShown => progressFill != null ? progressFill.anchorMax.x : 0f;
         public bool CaptionShown => captionText != null && captionText.gameObject.activeSelf;
         public string RewardShown => rewardText != null ? rewardText.text : string.Empty;
+        public bool ClaimShown => claimButton != null && claimButton.gameObject.activeSelf;
 
-        public void Bind(QuestDefinition quest, int shownProgress, int shownTarget, int coins)
+        /// <summary>Raised with <see cref="Index"/> when the player presses "Claim".</summary>
+        public event Action<int> ClaimClicked;
+
+        private void Awake() => Wire();
+
+        private void OnDestroy()
         {
+            if (wired && claimButton != null) claimButton.onClick.RemoveListener(HandleClaim);
+        }
+
+        private void Wire()
+        {
+            if (wired) return;
+            wired = true;
+            if (claimButton != null) claimButton.onClick.AddListener(HandleClaim);
+        }
+
+        public void Bind(int index, QuestDefinition quest, int shownProgress, int shownTarget, int coins, bool ready)
+        {
+            Wire();
+            Index = index;
             if (icon != null)
             {
                 icon.sprite = quest != null ? quest.icon : null;
@@ -85,6 +113,13 @@ namespace ProjectB.UI
                 progressFill.anchorMax = new Vector2(fill, max.y);
             }
             if (rewardText != null) rewardText.text = QuestText.Reward(coins, 0);
+            if (claimButton != null && claimButton.gameObject.activeSelf != ready) claimButton.gameObject.SetActive(ready);
+            if (readyMark != null && readyMark.activeSelf != ready) readyMark.SetActive(ready);
+        }
+
+        private void HandleClaim()
+        {
+            if (Index >= 0) ClaimClicked?.Invoke(Index);
         }
     }
 }

@@ -79,8 +79,6 @@ namespace ProjectB.Meta
         public SerializableDictionary<string, int> questCompletions = new SerializableDictionary<string, int>();
         // Quests completed in total (every third gives a wheel ticket)
         public int questsCompleted;
-        // questsCompleted when the quests window was last opened (the hub badge counts the rest)
-        public int questsSeen;
 
         // --- Настройки ---
         public const float DEFAULT_MUSIC_VOLUME = 0.85f;

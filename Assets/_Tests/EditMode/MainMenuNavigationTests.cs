@@ -192,9 +192,11 @@ namespace ProjectB.Tests.EditMode
             quests.DevCompleteFirst();
             quests.DevCompleteFirst();
             Assert.IsTrue(questsBadge.IsVisible, "Quests done -> quests badge");
-            Assert.AreEqual(2, questsBadge.Count, "The quests badge counts the quests done since the window was opened");
-            quests.MarkSeen();
-            Assert.IsFalse(questsBadge.IsVisible, "Opening the quests window hides the badge");
+            Assert.AreEqual(2, questsBadge.Count, "The quests badge counts the quests waiting for the claim");
+            quests.Claim(0);
+            Assert.AreEqual(1, questsBadge.Count);
+            quests.Claim(1);
+            Assert.IsFalse(questsBadge.IsVisible, "Claiming every done quest hides the badge");
         }
 
         [Test]

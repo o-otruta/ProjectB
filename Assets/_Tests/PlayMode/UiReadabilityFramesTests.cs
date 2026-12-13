@@ -300,14 +300,13 @@ namespace ProjectB.Tests.PlayMode
             wheel.Hide();
             yield return null;
 
-            // Endless quests (22.7d): two done (one more to the ticket), enemies and minutes on the way, and a one-run
-            // quest with its "In one run" caption.
+            // Endless quests (22.7d): two claimed, enemies on the way, minutes done and waiting for the claim, and a
+            // one-run quest with its "In one run" caption.
             save.Data.quests.Clear();
-            save.Data.quests.Add(new QuestSlotData { id = "kill_enemies", target = 380, progress = 214 });
-            save.Data.quests.Add(new QuestSlotData { id = "survive_minutes", target = 600, progress = 270 });
-            save.Data.quests.Add(new QuestSlotData { id = "hero_level", target = 12, progress = 9 });
+            save.Data.quests.Add(new QuestSlotData { id = "kill_enemies", target = 330, progress = 214 });
+            save.Data.quests.Add(new QuestSlotData { id = "survive_minutes", target = 660, progress = 660 });
+            save.Data.quests.Add(new QuestSlotData { id = "hero_level", target = 11, progress = 9 });
             save.Data.questsCompleted = 2;
-            save.Data.questsSeen = 2;
             menu.OnQuestsClicked();
             yield return WaitRealtime(0.6f);
             var questsPopup = menu.FindMenuPopup<QuestsPopupUI>();

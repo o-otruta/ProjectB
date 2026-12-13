@@ -479,7 +479,7 @@ namespace ProjectB.UI
             int affordableStars = talentTreeManager != null ? talentTreeManager.GetAffordableCount() : 0;
             int readyGifts = gifts != null ? gifts.ReadyCount : 0;
             int tickets = saveManager != null && saveManager.Data != null ? saveManager.Data.wheelTickets : 0;
-            int finishedQuests = quests != null ? quests.UnseenCompleted : 0;
+            int finishedQuests = quests != null ? quests.ReadyCount : 0;
 
             RefreshFtueGuide();
 

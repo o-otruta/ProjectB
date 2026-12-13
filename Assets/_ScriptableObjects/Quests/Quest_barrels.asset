@@ -18,8 +18,9 @@ MonoBehaviour:
   titleFallback: Blow up barrels
   icon: {fileID: 21300000, guid: e2c560fce419d9942be6eb4e10507a75, type: 3}
   startTarget: 5
-  growthPercent: 25
+  growthPercent: 5
   growthStep: 0
+  maxTarget: 0
   oneRun: 0
   starter: 1
   progressFormat: 0

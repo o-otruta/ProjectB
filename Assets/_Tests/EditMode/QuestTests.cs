@@ -16,8 +16,9 @@ namespace ProjectB.Tests.EditMode
 {
     /// <summary>
     /// Plan 22.7d: the endless quests. Three quests on the board, progress from run events that carries over between runs
-    /// (one-run quests start over), a completed quest pays at once — coins from the best run with a floor, a wheel ticket
-    /// every third quest — and is replaced by a quest of another kind whose target grows with that kind's completions.
+    /// (one-run quests start over), a done quest waits for the player's claim, and the claim pays it — coins from the best
+    /// run with a floor, a wheel ticket every third quest while the wheel is shown — and only then brings a quest of
+    /// another kind whose target grows by 5 % with that kind's completions.
     /// </summary>
     public class QuestTests
     {
@@ -118,7 +119,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Targets_GrowByAQuarter_ToRoundNumbers_AndOneRunQuestsStopAtTheirCap()
+        public void Targets_GrowByFivePercent_ToRoundNumbers_AndOneRunQuestsStopAtTheirCap()
         {
             int[] Sequence(string id, int count)
             {
@@ -127,25 +128,28 @@ namespace ProjectB.Tests.EditMode
                 return values;
             }
 
-            CollectionAssert.AreEqual(new[] { 300, 380, 470, 590, 730, 920, 1100, 1400 }, Sequence("kill_enemies", 8));
-            CollectionAssert.AreEqual(new[] { 5, 6, 8, 10, 12, 15, 19, 25 }, Sequence("kill_elites", 8));
-            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, Sequence("kill_mini_bosses", 4), "Small targets still grow by one");
-            CollectionAssert.AreEqual(new[] { 10, 13, 16, 20, 25 }, Sequence("survive_minutes", 5));
-            CollectionAssert.AreEqual(new[] { 10, 12, 14, 16 }, Sequence("hero_level", 4), "The hero level grows by two");
-            Assert.AreEqual(30, catalog.Find("hero_level").ShownTargetFor(40), "Hero level stops at 30");
-            CollectionAssert.AreEqual(new[] { 30, 40, 45, 60, 75, 90, 110, 140, 150, 150 }, Sequence("combo", 10));
+            CollectionAssert.AreEqual(new[] { 300, 315, 330, 345, 365, 385, 400, 420, 445, 465 }, Sequence("kill_enemies", 10));
+            CollectionAssert.AreEqual(new[] { 30, 32, 33, 35, 36, 38, 40, 42 }, Sequence("reactions", 8));
+            CollectionAssert.AreEqual(new[] { 5, 5, 6, 6, 6, 6, 7, 7, 7, 8 }, Sequence("kill_elites", 10),
+                "A small target may stay the same for a few completions");
+            CollectionAssert.AreEqual(new[] { 1, 1, 1, 1, 1, 1, 1, 1, 1, 2 }, Sequence("kill_mini_bosses", 10));
+            CollectionAssert.AreEqual(new[] { 10, 11, 11, 12, 12, 13, 13, 14 }, Sequence("survive_minutes", 8));
+            CollectionAssert.AreEqual(new[] { 10, 11, 11, 12, 12, 13 }, Sequence("hero_level", 6), "The hero level grows by 5 % too");
+            Assert.AreEqual(30, catalog.Find("hero_level").ShownTargetFor(60), "Hero level stops at 30");
+            Assert.AreEqual(150, catalog.Find("combo").ShownTargetFor(60), "Combo stops at x150");
             Assert.AreEqual(600, catalog.Find("survive_minutes").TargetFor(0), "Minutes count in seconds");
+            Assert.AreEqual(1200, QuestTargets.Round(1216), "Steps of 50 from 1 000");
 
             foreach (QuestDefinition quest in catalog.quests)
             {
                 int previous = 0;
-                for (int n = 0; n < 40; n++)
+                for (int n = 0; n < 60; n++)
                 {
                     int target = quest.ShownTargetFor(n);
-                    if (quest.maxTarget > 0 && target == quest.maxTarget) break;
-                    Assert.Greater(target, previous, $"{quest.id}: the target grows with every completion ({n})");
+                    Assert.GreaterOrEqual(target, previous, $"{quest.id}: the target never drops ({n})");
                     previous = target;
                 }
+                Assert.Greater(quest.ShownTargetFor(20), quest.ShownTargetFor(0), $"{quest.id}: the target does grow");
             }
         }
 
@@ -184,7 +188,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Progress_CarriesOver_AndACompletedQuestPaysAndSavesAtOnce()
+        public void Progress_CarriesOver_AndADoneQuestWaitsForTheClaim_ThenPaysAndSaves()
         {
             QuestService quests = Service();
             save.Data.bestRunCoins = 1000;
@@ -195,20 +199,40 @@ namespace ProjectB.Tests.EditMode
             quests.AddProgress(QuestKind.KillEnemies, 299);
             Assert.AreEqual(0, completions);
             Assert.AreEqual(299, quests.ShownProgress(0));
+            Assert.IsFalse(quests.IsReady(0));
+            Assert.IsFalse(quests.Claim(0), "Not done yet: nothing to claim");
 
             quests.AddProgress(QuestKind.KillEnemies, 5);
-            Assert.AreEqual(1, completions);
+            Assert.AreEqual(1, completions, "The toast hears of it at once");
             Assert.AreEqual("kill_enemies", last.quest.id);
             Assert.AreEqual(300, last.shownTarget);
             Assert.AreEqual(300, last.coins, "30 % of the best run");
-            Assert.AreEqual(0, last.tickets);
+            Assert.IsTrue(quests.IsReady(0));
+            Assert.AreEqual(1, quests.ReadyCount);
+            Assert.AreEqual(0, save.Data.coins, "Nothing is paid by itself");
+            Assert.AreEqual(0, save.Data.questsCompleted);
+            Assert.AreEqual("kill_enemies", quests.GetSlot(0).id, "The done quest stays until the claim");
+
+            quests.AddProgress(QuestKind.KillEnemies, 50);
+            Assert.AreEqual(300, quests.ShownProgress(0), "A done quest no longer moves");
+            Assert.AreEqual(1, completions, "And is not done twice");
+
+            var waiting = new SaveManager(storage);
+            disposables.Add(waiting);
+            Assert.AreEqual("kill_enemies", waiting.Data.quests[0].id, "The done quest is saved at once");
+            Assert.GreaterOrEqual(waiting.Data.quests[0].progress, waiting.Data.quests[0].target);
+
+            Assert.IsTrue(quests.Claim(0));
             Assert.AreEqual(300, save.Data.coins);
             Assert.AreEqual(1, save.Data.questsCompleted);
             Assert.AreEqual(1, save.Data.questCompletions["kill_enemies"]);
+            Assert.AreEqual(0, quests.ReadyCount);
+            Assert.AreNotEqual("kill_enemies", quests.GetSlot(0).id, "The claim brings the next quest");
+            Assert.IsFalse(quests.Claim(0), "Claimed once");
 
             var reloaded = new SaveManager(storage);
             disposables.Add(reloaded);
-            Assert.AreEqual(300, reloaded.Data.coins, "The reward is saved with the completion");
+            Assert.AreEqual(300, reloaded.Data.coins, "The reward is saved with the claim");
             Assert.AreEqual(1, reloaded.Data.questsCompleted);
             Assert.AreEqual(3, reloaded.Data.quests.Count, "The board is saved too");
             Assert.AreNotEqual("kill_enemies", reloaded.Data.quests[0].id);
@@ -234,6 +258,7 @@ namespace ProjectB.Tests.EditMode
                 save.Data.questCompletions.Clear();
                 QuestService quests = Service(seed);
                 quests.AddProgress(QuestKind.KillEnemies, 300);
+                Assert.IsTrue(quests.Claim(0), $"seed {seed}: claimed");
                 QuestDefinition next = quests.GetQuest(0);
                 Assert.AreNotEqual(QuestKind.KillEnemies, next.kind, $"seed {seed}: another kind");
                 Assert.AreNotEqual(QuestKind.SurviveMinutes, next.kind, $"seed {seed}: not one already on the board");
@@ -249,8 +274,8 @@ namespace ProjectB.Tests.EditMode
             save.Data.questCompletions["kill_enemies"] = 2;
             save.Data.questCompletions["barrels"] = 3;
             QuestService quests = Service();
-            Assert.AreEqual(470, quests.ShownTarget(0), "Kill enemies, done twice before");
-            Assert.AreEqual(10, quests.ShownTarget(2), "Barrels, done three times before");
+            Assert.AreEqual(330, quests.ShownTarget(0), "Kill enemies, done twice before: +5 % twice");
+            Assert.AreEqual(6, quests.ShownTarget(2), "Barrels, done three times before");
         }
 
         [Test]
@@ -258,12 +283,13 @@ namespace ProjectB.Tests.EditMode
         {
             config.luckyWheelEnabled = false;
             QuestService quests = Service();
-            var tickets = new List<int>();
-            quests.Completed += c => tickets.Add(c.tickets);
-            for (int i = 0; i < 3; i++) quests.DevCompleteFirst();
+            for (int i = 0; i < 3; i++)
+            {
+                quests.DevCompleteFirst();
+                Assert.IsTrue(quests.Claim(0));
+            }
             Assert.IsFalse(quests.GivesTickets);
-            CollectionAssert.AreEqual(new[] { 0, 0, 0 }, tickets, "The third quest gives no ticket");
-            Assert.AreEqual(0, save.Data.wheelTickets);
+            Assert.AreEqual(0, save.Data.wheelTickets, "The third quest gives no ticket");
             Assert.AreEqual(3 * 60, save.Data.coins, "The coins stay");
 
             QuestsPopupUI popup = BuildWindow(quests, out QuestRowUI[] _);
@@ -279,13 +305,16 @@ namespace ProjectB.Tests.EditMode
             QuestService quests = Service();
             var tickets = new List<int>();
             var toTicket = new List<int>();
-            quests.Completed += c => tickets.Add(c.tickets);
             for (int i = 0; i < 6; i++)
             {
                 toTicket.Add(quests.QuestsToTicket);
                 quests.DevCompleteFirst();
+                Assert.AreEqual(tickets.Count == 0 ? 0 : tickets[tickets.Count - 1], save.Data.wheelTickets,
+                    "Done is not paid: the ticket comes with the claim");
+                Assert.IsTrue(quests.Claim(0));
+                tickets.Add(save.Data.wheelTickets);
             }
-            CollectionAssert.AreEqual(new[] { 0, 0, 1, 0, 0, 1 }, tickets);
+            CollectionAssert.AreEqual(new[] { 0, 0, 1, 1, 1, 2 }, tickets);
             CollectionAssert.AreEqual(new[] { 3, 2, 1, 3, 2, 1 }, toTicket);
             Assert.AreEqual(2, save.Data.wheelTickets);
             Assert.AreEqual(6 * 60, save.Data.coins);
@@ -311,26 +340,32 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(120, quests.ShownProgress(2), "Across-run progress stays");
 
             quests.ReportRunValue(QuestKind.ReachCombo, 30);
-            Assert.AreEqual(1, quests.CompletedTotal, "Combo ×30 in one run completes it");
+            Assert.IsTrue(quests.IsReady(1), "Combo x30 in one run completes it");
+            quests.BeginRun();
+            Assert.IsTrue(quests.IsReady(1), "A new run does not take back a done one-run quest");
+            Assert.AreEqual(30, quests.ShownProgress(1));
+            Assert.IsTrue(quests.Claim(1));
+            Assert.AreEqual(1, quests.CompletedTotal);
             Assert.AreEqual("hero_level", quests.GetSlot(0).id);
             Assert.AreNotEqual("combo", quests.GetSlot(1).id);
         }
 
         [Test]
-        public void HubBadge_CountsCompletedQuests_UntilTheWindowIsOpened()
+        public void HubBadge_CountsTheQuestsWaitingForTheClaim()
         {
             QuestService quests = Service();
             int changed = 0;
             quests.Changed += () => changed++;
             quests.DevCompleteFirst();
             quests.DevCompleteFirst();
-            Assert.AreEqual(2, quests.UnseenCompleted);
+            Assert.AreEqual(2, quests.ReadyCount);
+            Assert.IsTrue(quests.IsReady(0) && quests.IsReady(1), "DEV completes the first quest not done yet");
             Assert.AreEqual(2, changed);
-            quests.MarkSeen();
-            Assert.AreEqual(0, quests.UnseenCompleted);
+            Assert.IsTrue(quests.Claim(0));
+            Assert.AreEqual(1, quests.ReadyCount);
             Assert.AreEqual(3, changed);
-            quests.MarkSeen();
-            Assert.AreEqual(3, changed, "Nothing new: no change");
+            Assert.IsTrue(quests.Claim(1));
+            Assert.AreEqual(0, quests.ReadyCount);
         }
 
         // --- Run tracker ---
@@ -511,6 +546,14 @@ namespace ProjectB.Tests.EditMode
                 SetField(rows[i], "progressText", Text(rowGo.transform, "Progress"));
                 SetField(rows[i], "rewardText", Text(rowGo.transform, "Reward"));
                 SetField(rows[i], "progressFill", (RectTransform)fill.transform);
+                var claimGo = new GameObject("ClaimButton", typeof(RectTransform), typeof(Image), typeof(Button));
+                claimGo.transform.SetParent(rowGo.transform, false);
+                claimGo.SetActive(false);
+                SetField(rows[i], "claimButton", claimGo.GetComponent<Button>());
+                var ready = new GameObject("Ready", typeof(RectTransform));
+                ready.transform.SetParent(rowGo.transform, false);
+                ready.SetActive(false);
+                SetField(rows[i], "readyMark", ready);
             }
             var popup = root.AddComponent<QuestsPopupUI>();
             SetField(popup, "popupPanel", panel);
@@ -528,7 +571,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Window_ShowsTheBoard_AndOpeningItClearsTheBadge()
+        public void Window_ShowsTheBoard_AndADoneQuestIsClaimedByItsButton()
         {
             QuestService quests = Service();
             save.Data.bestRunCoins = 1000;
@@ -537,12 +580,19 @@ namespace ProjectB.Tests.EditMode
             QuestsPopupUI popup = BuildWindow(quests, out QuestRowUI[] rows);
 
             popup.Show();
-            Assert.AreEqual(0, quests.UnseenCompleted, "Opening the window clears the badge");
-            StringAssert.Contains("1", popup.HeaderShown, "Completed: 1");
-            StringAssert.Contains("2", popup.HeaderShown, "Two more quests to the ticket");
+            Assert.IsTrue(rows[0].ClaimShown, "A done quest shows its Claim button");
+            Assert.IsFalse(rows[1].ClaimShown, "A quest on the way does not");
+            Assert.AreEqual(1, quests.ReadyCount, "Opening the window claims nothing");
             Assert.AreEqual("4 / 10 min", rows[1].ProgressShown, "Whole minutes");
             Assert.AreEqual(0.4f, rows[1].FillShown, 0.001f);
             StringAssert.Contains("+300", rows[0].RewardShown, "The row shows the coins");
+
+            rows[0].ClaimButton.onClick.Invoke();
+            Assert.AreEqual(300, save.Data.coins, "The button pays the quest");
+            Assert.IsFalse(rows[0].ClaimShown, "The next quest takes the row");
+            Assert.AreNotEqual("kill_enemies", quests.GetSlot(0).id);
+            StringAssert.Contains("1", popup.HeaderShown, "Completed: 1");
+            StringAssert.Contains("2", popup.HeaderShown, "Two more quests to the ticket");
 
             Board(0, "combo", "hero_level", "barrels");
             quests.ReportRunValue(QuestKind.ReachCombo, 12);

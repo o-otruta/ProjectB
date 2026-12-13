@@ -44,7 +44,7 @@ namespace ProjectB.EditorScripts.UiKit
         private const float WHEEL_RIM = 20f;
         /// <summary>Sector labels sit at this share of the wheel radius.</summary>
         private const float WHEEL_LABEL_RADIUS = 0.6f;
-        /// <summary>Quests window: three quest rows under the line "Completed: N · quests to the next ticket: M".</summary>
+        /// <summary>Quests window: three quest rows under the line "Completed: N" (with the wheel: "· quests to the next ticket: M").</summary>
         private static readonly Vector2 QuestsWindowPortrait = new Vector2(940f, 900f);
         private static readonly Vector2 QuestsWindowLandscape = new Vector2(1240f, 900f);
         private const float QUEST_ROW_HEIGHT = 196f;
@@ -504,7 +504,7 @@ namespace ProjectB.EditorScripts.UiKit
                 "ui.quests.title", "QUESTS", QuestsWindowPortrait, QuestsWindowLandscape);
             Transform window = shell.window;
 
-            TextMeshProUGUI header = Txt(window, "HeaderText", "Completed: 0 · quests to the next ticket: 3", UiTextStyle.Body,
+            TextMeshProUGUI header = Txt(window, "HeaderText", "Completed: 0", UiTextStyle.Body,
                 UiColor.TextSecondary);
             header.enableAutoSizing = true;
             header.fontSizeMin = Theme.minTextSize;
@@ -530,7 +530,9 @@ namespace ProjectB.EditorScripts.UiKit
 
         /// <summary>
         /// One quest: a row card with the quest's icon, its title and progress ("120 / 300") over a gold bar, "In one run"
-        /// under the title for one-run quests, and the coins it pays on the right. Not a button: quests pay by themselves.
+        /// under the title for one-run quests, and the coins it pays on the right. A done quest gets a gold frame and a
+        /// "Claim" button under its coins (author 13.12.2026); green (<see cref="ButtonStyle.Success"/>) as in the author's
+        /// example, since up to three rows can wait at once and the gold Primary is one per screen.
         /// </summary>
         private static QuestRowUI BuildQuestRow(Transform parent, int index, QuestSpec sample)
         {
@@ -581,10 +583,28 @@ namespace ProjectB.EditorScripts.UiKit
             NoWrap(progress);
             LE(progress.gameObject, prefH: 44f, prefW: 180f, minW: 150f);
 
-            TextMeshProUGUI reward = Txt(card.transform, "RewardText", "+60 <sprite name=\"coin\">", UiTextStyle.H2, UiColor.Gold,
-                TextAlignmentOptions.Right);
+            // The coins, and under them "Claim" once the quest is done; without the button the coins stay centred.
+            var rewardColumn = Go("RewardColumn", card.transform);
+            LE(rewardColumn, prefW: 240f, minW: 200f);
+            VL(rewardColumn, 6f, null, TextAnchor.MiddleCenter, controlW: true, controlH: true, expandW: true, expandH: false);
+            TextMeshProUGUI reward = Txt(rewardColumn.transform, "RewardText", "+60 <sprite name=\"coin\">", UiTextStyle.H2,
+                UiColor.Gold, TextAlignmentOptions.Center);
             NoWrap(reward);
-            LE(reward.gameObject, prefW: 190f, minW: 150f);
+            LE(reward.gameObject, prefH: 48f);
+            ThemedButton claim = Btn(rewardColumn.transform, "ClaimButton", "CLAIM", ButtonStyle.Success, sound: ButtonSound.None);
+            LE(claim.gameObject, prefH: Theme.buttonSmall.height);
+            claim.SetSize(UiButtonSize.Small);
+            Transform claimLabel = claim.transform.Find("Text");
+            if (claimLabel != null) claimLabel.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.common.claim");
+            claim.gameObject.SetActive(false);
+
+            // Done: a gold frame around the card, outside the row's layout.
+            var ready = Go("Ready", card.transform, typeof(LayoutElement));
+            ready.GetComponent<LayoutElement>().ignoreLayout = true;
+            Stretch(Rt(ready));
+            Image frame = Img(ready.transform, "Frame", UiSprite.Outline, UiColor.Gold);
+            Stretch(Rt(frame));
+            ready.SetActive(false);
 
             Set(rowUi, "icon", icon);
             Set(rowUi, "titleText", title);
@@ -592,6 +612,8 @@ namespace ProjectB.EditorScripts.UiKit
             Set(rowUi, "progressFill", fillRt);
             Set(rowUi, "progressText", progress);
             Set(rowUi, "rewardText", reward);
+            Set(rowUi, "claimButton", claim.GetComponent<Button>());
+            Set(rowUi, "readyMark", ready);
             EditorUtility.SetDirty(rowUi);
             return rowUi;
         }

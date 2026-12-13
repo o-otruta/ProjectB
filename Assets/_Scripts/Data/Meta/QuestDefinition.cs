@@ -47,7 +47,7 @@ namespace ProjectB.Data
         [Tooltip("The first target, in shown units (minutes for SurviveMinutes).")]
         [Min(1)] public int startTarget = 1;
         [Tooltip("Each completion of this kind raises the target by this percent, rounded to a round number.")]
-        [Min(0f)] public float growthPercent = 25f;
+        [Min(0f)] public float growthPercent = 5f;
         [Tooltip("When above 0, the target grows by this much per completion instead of the percent.")]
         [Min(0)] public int growthStep;
         [Tooltip("When above 0, the target stops growing here (shown units), so a one-run quest stays reachable.")]
@@ -105,12 +105,16 @@ namespace ProjectB.Data
         public QuestProgressFormat progressFormat;
     }
 
-    /// <summary>Target growth of the endless quests: +25 % per completion, rounded so the numbers read well.</summary>
+    /// <summary>
+    /// Target growth of the endless quests: +5 % per completion (author 13.12.2026: a quest should fit in a run), rounded
+    /// so the numbers read well.
+    /// </summary>
     public static class QuestTargets
     {
         /// <summary>
         /// Target after <paramref name="completions"/>: <paramref name="start"/> plus <paramref name="step"/> per completion
-        /// when a step is set, otherwise start × (1 + percent)^n rounded to a round number; never below the previous target + 1.
+        /// when a step is set, otherwise start × (1 + percent)^n, rounded (<see cref="Round"/>). Never below the previous
+        /// target; a small target may stay the same for a few completions (5 barrels: 5, 5, 6, 6, 6, 6, 7…).
         /// </summary>
         public static int ShownTarget(int start, float percent, int step, int completions)
         {
@@ -122,24 +126,20 @@ namespace ProjectB.Data
             for (int i = 1; i <= completions; i++)
             {
                 raw *= factor;
-                target = Math.Max(Round(raw), target + 1);
+                target = Math.Max(Round(raw), target);
             }
             return target;
         }
 
         /// <summary>
-        /// Round numbers: whole numbers below 20, steps of 5 below 100, then two significant digits
-        /// (37.5 → 40, 469 → 470, 1 144 → 1 100).
+        /// Round numbers fine enough for a +5 % step: whole numbers below 100, then steps of 5 below 1 000, 50 below
+        /// 10 000 and so on (31.5 → 32, 347 → 345, 1 216 → 1 200).
         /// </summary>
         public static int Round(double value)
         {
-            if (value < 20.0) return Math.Max(1, (int)Math.Round(value, MidpointRounding.AwayFromZero));
+            if (value < 100.0) return Math.Max(1, (int)Math.Round(value, MidpointRounding.AwayFromZero));
             double step = 5.0;
-            if (value >= 100.0)
-            {
-                step = 10.0;
-                while (value >= step * 100.0) step *= 10.0;
-            }
+            while (value >= step * 200.0) step *= 10.0;
             return (int)(Math.Round(value / step, MidpointRounding.AwayFromZero) * step);
         }
     }

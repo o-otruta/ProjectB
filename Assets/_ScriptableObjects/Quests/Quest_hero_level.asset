@@ -18,8 +18,8 @@ MonoBehaviour:
   titleFallback: Reach a hero level
   icon: {fileID: 21300000, guid: 432f76a12d5ff254ebae1c2e35c3a10f, type: 3}
   startTarget: 10
-  growthPercent: 25
-  growthStep: 2
+  growthPercent: 5
+  growthStep: 0
   maxTarget: 30
   oneRun: 1
   starter: 0

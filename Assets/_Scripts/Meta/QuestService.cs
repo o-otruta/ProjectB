@@ -7,7 +7,10 @@ using ProjectB.Data;
 
 namespace ProjectB.Meta
 {
-    /// <summary>One completed quest: what it was, the target reached and what it paid (already credited).</summary>
+    /// <summary>
+    /// One completed quest: what it was, the target reached and the coins it pays when the player claims it (the in-run
+    /// toast). Tickets are decided at the claim, so a completion carries none.
+    /// </summary>
     public readonly struct QuestCompletion
     {
         public readonly QuestDefinition quest;
@@ -26,13 +29,14 @@ namespace ProjectB.Meta
 
     /// <summary>
     /// Plan 22.7d: the endless quests. Three quests are on the board (<see cref="RetentionConfig.activeQuests"/>); progress
-    /// carries over between runs, except for one-run quests, which start over with every run. A completed quest pays at
-    /// once — coins from the best run with a floor, and a wheel ticket for every third quest while the wheel is shown
-    /// (<see cref="RetentionConfig.QuestsGiveTickets"/>) — and is replaced by a quest
-    /// of another kind, whose target is bigger the more often that kind was done. The run tracker
+    /// carries over between runs, except for one-run quests, which start over with every run. A quest that reaches its
+    /// target waits on the board, its progress frozen, until the player claims it in the quests window (author
+    /// 13.12.2026); the claim pays — coins from the best run with a floor, and a wheel ticket for every third quest while
+    /// the wheel is shown (<see cref="RetentionConfig.QuestsGiveTickets"/>) — and only then puts a quest of another kind
+    /// in its place, whose target is a little bigger the more often that kind was done. The run tracker
     /// (<c>QuestRunTracker</c>) feeds the progress; the attract fight has no tracker, so it never moves a quest.
     /// Progress calls allocate nothing: the board lives in <see cref="SaveData.quests"/> and reaches the disk with the
-    /// game's own saves (run end, checkpoint); a completion saves at once.
+    /// game's own saves (run end, checkpoint); a completion and a claim save at once.
     /// </summary>
     public sealed class QuestService : IInitializable
     {
@@ -42,10 +46,10 @@ namespace ProjectB.Meta
         private readonly System.Random random;
         private readonly List<QuestDefinition> candidates = new List<QuestDefinition>(16);
 
-        /// <summary>The board changed: a quest was completed and replaced, or the badge was seen.</summary>
+        /// <summary>The board changed: a quest was completed, or claimed and replaced.</summary>
         public event Action Changed;
 
-        /// <summary>A quest was completed; its reward is already credited.</summary>
+        /// <summary>A quest reached its target and waits for the claim; nothing is paid yet.</summary>
         public event Action<QuestCompletion> Completed;
 
         [Inject]
@@ -100,19 +104,55 @@ namespace ProjectB.Meta
             }
         }
 
-        /// <summary>Quests completed since the quests window was last opened (the hub badge).</summary>
-        public int UnseenCompleted => Data != null ? Mathf.Max(0, Data.questsCompleted - Data.questsSeen) : 0;
+        /// <summary>The quest at <paramref name="index"/> reached its target and waits for the claim.</summary>
+        public bool IsReady(int index)
+        {
+            List<QuestSlotData> board = Data?.quests;
+            return board != null && index >= 0 && index < board.Count && IsReady(board[index]);
+        }
+
+        /// <summary>Quests waiting for the claim (the hub badge).</summary>
+        public int ReadyCount
+        {
+            get
+            {
+                List<QuestSlotData> board = Data?.quests;
+                if (board == null) return 0;
+                int ready = 0;
+                for (int i = 0; i < board.Count; i++)
+                {
+                    if (IsReady(board[i])) ready++;
+                }
+                return ready;
+            }
+        }
 
         /// <summary>Coins one completed quest pays now.</summary>
         public int CoinsPerQuest => config.QuestCoins(Data != null ? Data.bestRunCoins : 0);
 
-        /// <summary>The window was opened: the badge starts counting from here.</summary>
-        public void MarkSeen()
+        /// <summary>
+        /// The player claims the quest at <paramref name="index"/>: pays it, counts it and puts a quest of another kind in
+        /// its place. False when the quest is not done yet.
+        /// </summary>
+        public bool Claim(int index)
         {
+            if (!IsReady(index)) return false;
             SaveData data = Data;
-            if (data == null || data.questsSeen == data.questsCompleted) return;
-            data.questsSeen = data.questsCompleted;
+            QuestSlotData slot = data.quests[index];
+            QuestDefinition quest = catalog.Find(slot.id);
+            int coins = config.QuestCoins(data.bestRunCoins);
+            data.questsCompleted++;
+            int tickets = config.QuestsGiveTickets && data.questsCompleted % Mathf.Max(1, config.questsPerTicket) == 0 ? 1 : 0;
+            if (quest != null)
+            {
+                data.questCompletions[quest.id] = CompletionsOf(quest) + 1;
+                Assign(slot, PickNext(quest));
+            }
+            saveManager.AddCoins(coins, saveImmediately: false);
+            saveManager.AddWheelTickets(tickets, saveImmediately: false);
+            saveManager.Save();
             Changed?.Invoke();
+            return true;
         }
 
         /// <summary>Adds to every quest of <paramref name="kind"/> that counts across runs.</summary>
@@ -124,10 +164,11 @@ namespace ProjectB.Meta
             for (int i = 0; i < board.Count; i++)
             {
                 QuestSlotData slot = board[i];
+                if (IsReady(slot)) continue;
                 QuestDefinition quest = catalog.Find(slot.id);
                 if (quest == null || quest.kind != kind || quest.oneRun) continue;
                 slot.progress = slot.progress > int.MaxValue - amount ? int.MaxValue : slot.progress + amount;
-                if (slot.progress >= slot.target) Complete(i, quest);
+                if (IsReady(slot)) Complete(slot, quest);
             }
         }
 
@@ -139,15 +180,15 @@ namespace ProjectB.Meta
             for (int i = 0; i < board.Count; i++)
             {
                 QuestSlotData slot = board[i];
-                if (value <= slot.progress) continue;
+                if (value <= slot.progress || IsReady(slot)) continue;
                 QuestDefinition quest = catalog.Find(slot.id);
                 if (quest == null || quest.kind != kind || !quest.oneRun) continue;
                 slot.progress = value;
-                if (slot.progress >= slot.target) Complete(i, quest);
+                if (IsReady(slot)) Complete(slot, quest);
             }
         }
 
-        /// <summary>A run starts: one-run quests start over.</summary>
+        /// <summary>A run starts: one-run quests start over, except the ones done and waiting for the claim.</summary>
         public void BeginRun()
         {
             EnsureBoard();
@@ -156,7 +197,7 @@ namespace ProjectB.Meta
             for (int i = 0; i < board.Count; i++)
             {
                 QuestDefinition quest = catalog.Find(board[i].id);
-                if (quest != null && quest.oneRun) board[i].progress = 0;
+                if (quest != null && quest.oneRun && !IsReady(board[i])) board[i].progress = 0;
             }
         }
 
@@ -175,32 +216,29 @@ namespace ProjectB.Meta
             return GetSlot(index).target / (quest != null ? quest.UnitsPerShown : 1);
         }
 
-        /// <summary>DEV menu: completes the first quest on the board.</summary>
+        /// <summary>DEV menu: completes the first quest on the board that is not done yet; the player still claims it.</summary>
         public void DevCompleteFirst()
         {
-            if (ActiveCount == 0) return;
-            QuestDefinition quest = GetQuest(0);
-            if (quest == null) return;
-            GetSlot(0).progress = GetSlot(0).target;
-            Complete(0, quest);
+            int count = ActiveCount;
+            for (int i = 0; i < count; i++)
+            {
+                QuestSlotData slot = GetSlot(i);
+                QuestDefinition quest = catalog.Find(slot.id);
+                if (quest == null || IsReady(slot)) continue;
+                slot.progress = slot.target;
+                Complete(slot, quest);
+                return;
+            }
         }
 
-        private void Complete(int index, QuestDefinition quest)
+        private static bool IsReady(QuestSlotData slot) => slot != null && slot.progress >= slot.target;
+
+        /// <summary>The quest reached its target: it waits for the claim. Saved at once, so a closed page keeps it.</summary>
+        private void Complete(QuestSlotData slot, QuestDefinition quest)
         {
-            SaveData data = Data;
-            QuestSlotData slot = data.quests[index];
             int shownTarget = slot.target / quest.UnitsPerShown;
-            int coins = config.QuestCoins(data.bestRunCoins);
-            data.questsCompleted++;
-            int tickets = config.QuestsGiveTickets && data.questsCompleted % Mathf.Max(1, config.questsPerTicket) == 0 ? 1 : 0;
-            data.questCompletions[quest.id] = CompletionsOf(quest) + 1;
-
-            Assign(slot, PickNext(quest));
-            saveManager.AddCoins(coins, saveImmediately: false);
-            saveManager.AddWheelTickets(tickets, saveImmediately: false);
             saveManager.Save();
-
-            Completed?.Invoke(new QuestCompletion(quest, shownTarget, coins, tickets));
+            Completed?.Invoke(new QuestCompletion(quest, shownTarget, CoinsPerQuest, 0));
             Changed?.Invoke();
         }
 

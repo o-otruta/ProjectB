@@ -18,8 +18,9 @@ MonoBehaviour:
   titleFallback: Kill elite enemies
   icon: {fileID: 21300000, guid: 019ec36c6711db44b8de3beeb218f1db, type: 3}
   startTarget: 5
-  growthPercent: 25
+  growthPercent: 5
   growthStep: 0
+  maxTarget: 0
   oneRun: 0
   starter: 0
   progressFormat: 0

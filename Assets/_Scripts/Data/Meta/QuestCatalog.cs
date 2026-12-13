@@ -43,8 +43,8 @@ namespace ProjectB.Data
         private void OnValidate() => byId = null;
 
         /// <summary>
-        /// The brief's quests (22.7d, table 3.5): start targets, +25 % per completion, the hero level +2. The two one-run
-        /// quests stop growing where a strong run still gets (bot, 22.3e: Mid reaches level 25 and combo ×95–134, Full
+        /// The brief's quests (22.7d, table 3.5): start targets, +5 % per completion (author 13.12.2026: the player should
+        /// finish quests every run). The two one-run quests stop growing where a strong run still gets (bot, 22.3e: Mid reaches level 25 and combo ×95–134, Full
         /// level 31–45 and combo ×117–166), so a quest on the board never becomes impossible.
         /// </summary>
         public static QuestSpec[] DefaultSpecs() => new[]
@@ -56,7 +56,7 @@ namespace ProjectB.Data
             Spec("survive_minutes", QuestKind.SurviveMinutes, "Survive in runs", "clock", 10, starter: true,
                 format: QuestProgressFormat.Minutes),
             Spec("collect_coins", QuestKind.CollectCoins, "Collect coins in runs", "coin", 300),
-            Spec("hero_level", QuestKind.ReachHeroLevel, "Reach a hero level", "star", 10, step: 2, max: 30, oneRun: true),
+            Spec("hero_level", QuestKind.ReachHeroLevel, "Reach a hero level", "star", 10, max: 30, oneRun: true),
             Spec("combo", QuestKind.ReachCombo, "Reach a combo", "flame", 30, max: 150, oneRun: true,
                 format: QuestProgressFormat.Combo),
             Spec("barrels", QuestKind.ExplodeBarrels, "Blow up barrels", "barrel", 5, starter: true),
@@ -71,7 +71,7 @@ namespace ProjectB.Data
             titleFallback = title,
             iconName = icon,
             startTarget = start,
-            growthPercent = 25f,
+            growthPercent = 5f,
             growthStep = step,
             maxTarget = max,
             oneRun = oneRun,
