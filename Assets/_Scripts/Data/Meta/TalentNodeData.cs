@@ -74,7 +74,11 @@ namespace ProjectB.Data
         /// % less element damage on the hero (Burning, Poisoned, current, Explosion — own and enemy puddles alike) and
         /// shorter Freeze / Stun slows (22.4g, star "Elemental Protection").
         /// </summary>
-        ElementProtectionPercent = 29
+        ElementProtectionPercent = 29,
+        /// <summary>Hours added to the offline income cap (22.7a, star "Offline Income").</summary>
+        OfflineIncomeHours = 30,
+        /// <summary>% added to the offline income rate (22.7a, star "Offline Income").</summary>
+        OfflineIncomePercent = 31
     }
 
     [Serializable]

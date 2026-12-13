@@ -58,6 +58,7 @@ namespace ProjectB.Tests.PlayMode
         private static bool codexOnly;
         private static bool achievementsOnly;
         private static bool hud229Only;
+        private static bool retentionOnly;
         private static StringBuilder drawCallLog;
         private const float MinReadablePx = 10f;
         private const string Abilities = "Assets/_ScriptableObjects/Abilities/";
@@ -94,6 +95,7 @@ namespace ProjectB.Tests.PlayMode
             codexOnly = screens == "codex";
             achievementsOnly = screens == "achievements";
             hud229Only = screens == "hud229";
+            retentionOnly = screens == "retention";
             drawCallLog = hud229Only ? new StringBuilder() : null;
             logDirectory = Path.Combine("Logs", "UiReadability", label);
             Directory.CreateDirectory(outputDirectory);
@@ -137,6 +139,10 @@ namespace ProjectB.Tests.PlayMode
                     else if (hud229Only)
                     {
                         yield return CaptureHud229(save, suffix);
+                    }
+                    else if (retentionOnly)
+                    {
+                        yield return CaptureRetention(save, suffix);
                     }
                     else
                     {
@@ -194,6 +200,8 @@ namespace ProjectB.Tests.PlayMode
                 data.bossShards = 37;
                 // 22.1f: a time record of 8:00, so the goal card shows it and a death at ~7:30 is "almost" a record.
                 data.bestRunSeconds = 480f;
+                // 22.7: the best run that retention rewards scale with.
+                data.bestRunCoins = 400;
             }
             save.ReplaceDataInMemory(data, saveToActiveStorage: true);
             save.SetTalentLevel("loot_start_level", 0, saveImmediately: false);
@@ -218,6 +226,41 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(menu, Is.Not.Null, "MainMenuUI");
             yield return WaitRealtime(2.0f);
             found(menu);
+        }
+
+        /// <summary>22.7: the hub and the retention windows only (<see cref="ScreensPref"/> = "retention").</summary>
+        private static IEnumerator CaptureRetention(SaveManager save, string suffix)
+        {
+            PrepareSave(save, BalanceBotMetaTier.Mid, menuFtuePending: false);
+            MainMenuUI menu = null;
+            yield return LoadMenu(m => menu = m);
+            yield return Capture($"menu_hub_{suffix}.png");
+            yield return CaptureRetentionWindows(suffix);
+
+            var tree = Object.FindAnyObjectByType<ConstellationTreeUI>(FindObjectsInactive.Include);
+            save.SetTalentLevel("loot_coins", Mathf.Max(1, save.GetTalentLevel("loot_coins")), saveImmediately: false);
+            save.SetTalentLevel("loot_offline", 2, saveImmediately: false);
+            menu.OnConstellationClicked();
+            yield return WaitRealtime(1.2f);
+            tree.FocusNode("loot_offline");
+            yield return WaitRealtime(1.0f);
+            yield return Capture($"constellation_offline_{suffix}.png");
+            tree.CloseDetail();
+            menu.OnPlayClicked();
+            yield return WaitRealtime(0.6f);
+        }
+
+        private static IEnumerator CaptureRetentionWindows(string suffix)
+        {
+            // Offline income: an absence of 1 h 25 min opens the window on the hub by itself.
+            Assert.That(RootServices.TryResolve<OfflineIncomeService>(out var income), Is.True, "OfflineIncomeService");
+            var offline = Object.FindAnyObjectByType<OfflineIncomePopupUI>(FindObjectsInactive.Include);
+            income.DevSimulateAbsence(1.42f);
+            yield return WaitRealtime(1.0f);
+            Assert.That(offline.IsOpen, Is.True, "Offline income window");
+            yield return Capture($"menu_offline_{suffix}.png");
+            offline.Hide();
+            yield return null;
         }
 
         private static IEnumerator CaptureMenuFtue(SaveManager save, string suffix)
@@ -258,6 +301,8 @@ namespace ProjectB.Tests.PlayMode
             yield return Capture($"menu_daily_{suffix}.png");
             daily.Hide();
             yield return null;
+
+            yield return CaptureRetentionWindows(suffix);
 
             var tree = Object.FindAnyObjectByType<ConstellationTreeUI>(FindObjectsInactive.Include);
             menu.OnConstellationClicked();

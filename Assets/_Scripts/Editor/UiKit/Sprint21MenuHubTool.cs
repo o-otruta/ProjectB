@@ -111,6 +111,8 @@ namespace ProjectB.EditorScripts.UiKit
             // Un-squish SettingsPopupUI + restore theme surface on DailyBonusPopup window.
             LayoutSettingsPopup(safe.Find("SettingsPopup"));
             RestorePopupWindowSurface(safe.Find("DailyBonusPopup/PopupPanel/Window"));
+            // 22.7: retention windows (built once, kept on later rebuilds).
+            RetentionPopupBuilder.EnsureAll(safe);
 
             // Enforce sibling layering order inside SafeAreaRoot:
             // OverlayDimBackdrop -> Overlays -> HubRoot -> Popups -> AchievementPopup (the onboarding dim is added at runtime, last)
@@ -1694,6 +1696,7 @@ namespace ProjectB.EditorScripts.UiKit
                 safe.Find("AchievementsPanel"),
                 hubRoot,
                 safe.Find("DailyBonusPopup"),
+                safe.Find(RetentionPopupBuilder.OFFLINE_INCOME_POPUP),
                 safe.Find("SettingsPopup"),
                 safe.Find("AchievementPopup")
             };

@@ -10,6 +10,7 @@ namespace ProjectB.Editor
     /// Sprint 21.6: builds the Constellation star map (Upgrades merged in) from the tables below.
     /// 21.7: the Synergies branch is gone — 35 stars in four branches, key stars cost 180 Shards in total.
     /// 22.4g: + Elemental Protection — 36 stars (21 round, 14 key).
+    /// 22.7a: + Offline Income — 37 stars (22 round, 14 key); the first star with two effects per level.
     /// Idempotent: re-running with unchanged tables leaves every asset untouched.
     /// Coordinates are mockup units (Origin at 0,0, Y down) and are converted to canvas units (Y up) × <see cref="LAYOUT_SCALE"/>.
     /// </summary>
@@ -44,6 +45,16 @@ namespace ProjectB.Editor
             public float coinMult = 1f;
             public int shards;
             public TalentEffectType effect;
+            /// <summary>Optional second effect per level (None = one effect), shown as {1} in the value line.</summary>
+            public TalentEffectType secondEffect;
+            public float secondPerLevel;
+
+            public StarSpec With(TalentEffectType effect2, float per2)
+            {
+                secondEffect = effect2;
+                secondPerLevel = per2;
+                return this;
+            }
         }
 
         private static StarSpec L(string id, TalentBranch br, float x, float y, string[] parents, string name, string icon,
@@ -94,6 +105,9 @@ namespace ProjectB.Editor
             L("loot_magnet", TalentBranch.Loot, 95, 20, P(ORIGIN_ID), "Magnet", "magnet", 8, 10, 80, 1.24f, TalentEffectType.MagnetPercent),
             L("loot_xp", TalentBranch.Loot, 180, -30, P("loot_magnet"), "Experience", "star", 10, 4, 120, 1.28f, TalentEffectType.XpGainPercent),
             L("loot_coins", TalentBranch.Loot, 190, 65, P("loot_magnet"), "Coins", "coin", 10, 5, 120, 1.28f, TalentEffectType.CoinGainPercent),
+            // 22.7a: below Coins, left of Starting Level — the only free spot next to its parent inside the map's bounds.
+            L("loot_offline", TalentBranch.Loot, 185, 160, P("loot_coins"), "Offline Income", "offline_income", 5, 1, 200, 1.35f, TalentEffectType.OfflineIncomeHours)
+                .With(TalentEffectType.OfflineIncomePercent, 20),
             L("loot_reroll", TalentBranch.Loot, 275, 5, P("loot_xp", "loot_coins"), "Reroll", "dice", 3, 1, 300, 2.0f, TalentEffectType.FreeRerolls),
             L("loot_start_level", TalentBranch.Loot, 270, 115, P("loot_xp", "loot_coins"), "Starting Level", "up", 3, 1, 900, 1.9f, TalentEffectType.StartLevel),
             L("loot_barrels", TalentBranch.Loot, 365, 50, P("loot_reroll", "loot_start_level"), "Barrels", "barrel", 2, 2, 500, 1.5f, TalentEffectType.BarrelRespawnBonus),
@@ -220,6 +234,7 @@ namespace ProjectB.Editor
             n.nameKey = $"talent.{s.id}.name";
             n.descriptionKey = $"talent.{s.id}.desc";
             n.effects.Add(new TalentEffect(s.effect, s.perLevel));
+            if (s.secondEffect != TalentEffectType.None) n.effects.Add(new TalentEffect(s.secondEffect, s.secondPerLevel));
             if (s.type == TalentNodeType.Leveled)
             {
                 n.coinBaseCost = s.coinBase;

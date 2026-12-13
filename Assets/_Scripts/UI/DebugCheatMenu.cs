@@ -38,6 +38,7 @@ namespace ProjectB.UI
         private CardCatalog cardCatalog;
         private ProjectB.Visuals.LightingPresetService lighting;
         private RunClock runClock;
+        private OfflineIncomeService offlineIncome;
 
         [Inject]
         public void Construct(
@@ -57,7 +58,8 @@ namespace ProjectB.UI
             RunEventService runEvents = null,
             CardCatalog cardCatalog = null,
             ProjectB.Visuals.LightingPresetService lighting = null,
-            RunClock runClock = null)
+            RunClock runClock = null,
+            OfflineIncomeService offlineIncome = null)
         {
             this.enemySpawner = enemySpawner;
             this.heroHealth = heroHealth;
@@ -76,6 +78,7 @@ namespace ProjectB.UI
             this.cardCatalog = cardCatalog;
             this.lighting = lighting;
             this.runClock = runClock;
+            this.offlineIncome = offlineIncome;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             context = null;
             granter = null;
@@ -116,6 +119,7 @@ namespace ProjectB.UI
             Events = runEvents,
             Lighting = lighting,
             Clock = runClock,
+            OfflineIncome = offlineIncome,
             Granter = Granter,
             Graphics = graphicsToggles,
             Host = this,

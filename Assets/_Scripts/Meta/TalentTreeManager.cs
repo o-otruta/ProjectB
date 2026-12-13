@@ -48,7 +48,15 @@ namespace ProjectB.Meta
     /// </summary>
     public class TalentTreeManager : IAbilitySlotBonusProvider, IDisposable
     {
-        private static readonly int EffectTypeCount = Enum.GetValues(typeof(TalentEffectType)).Length + 4;
+        /// <summary>Array size indexed by the effect's enum value: values are sparse (retired ones are never reused).</summary>
+        private static readonly int EffectTypeCount = MaxEffectValue() + 1;
+
+        private static int MaxEffectValue()
+        {
+            int max = 0;
+            foreach (TalentEffectType t in Enum.GetValues(typeof(TalentEffectType))) max = Math.Max(max, (int)t);
+            return max;
+        }
 
         private readonly SaveManager saveManager;
         private readonly AbilitySlotService slotService;
@@ -82,7 +90,7 @@ namespace ProjectB.Meta
             this.saveManager = saveManager;
             this.treeData = treeData;
             this.slotService = slotService;
-            int size = Mathf.Max(32, EffectTypeCount);
+            int size = EffectTypeCount;
             effectTotals = new float[size];
             effectHighest = new float[size];
 

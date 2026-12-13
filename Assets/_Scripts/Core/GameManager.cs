@@ -348,7 +348,8 @@ namespace ProjectB.Core
                     deltaTime,
                     setRunInProgress: markInProgress,
                     saveImmediately: true,
-                    runSeconds: RunSecondsForSave());
+                    runSeconds: RunSecondsForSave(),
+                    runCoins: coins);
 
                 UpdateRecordedProgress(coins);
                 return;
@@ -377,7 +378,8 @@ namespace ProjectB.Core
                         playTime = deltaTime,
                         bossShardsEarned = deltaShards,
                         victory = countVictory,
-                        runSeconds = RunSecondsForSave()
+                        runSeconds = RunSecondsForSave(),
+                        runCoins = coins
                     };
 
                     saveManager.RecordRunResult(result);
@@ -406,7 +408,8 @@ namespace ProjectB.Core
                     setRunInProgress: false,
                     saveImmediately: true,
                     runSeconds: RunSecondsForSave(),
-                    victory: countVictory);
+                    victory: countVictory,
+                    runCoins: coins);
 
                 UpdateRecordedProgress(coins);
             }

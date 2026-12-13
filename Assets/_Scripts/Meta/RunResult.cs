@@ -10,7 +10,9 @@ namespace ProjectB.Meta
         public bool victory;
         /// <summary>22.1f: the run's combat seconds, for the time record (<see cref="SaveData.bestRunSeconds"/>).</summary>
         public float runSeconds;
-        
+        /// <summary>22.7: all coins of the run (not a delta), for the best run (<see cref="SaveData.bestRunCoins"/>).</summary>
+        public int runCoins;
+
         // Можно добавить больше статистики позже
         public int abilitiesCollected;
         public int maxAbilityLevel;

@@ -17,14 +17,16 @@ namespace ProjectB.Core
 
         private readonly AudioManager audioManager;
         private readonly SaveManager saveManager;
+        private readonly AppPresenceService presence;
         private GameObject hostObject;
         private WebBrowserLifecycleHost hostComponent;
 
         [Inject]
-        public WebBrowserLifecycle(AudioManager audioManager = null, SaveManager saveManager = null)
+        public WebBrowserLifecycle(AudioManager audioManager = null, SaveManager saveManager = null, AppPresenceService presence = null)
         {
             this.audioManager = audioManager;
             this.saveManager = saveManager;
+            this.presence = presence;
         }
 
         public void Initialize()
@@ -47,6 +49,8 @@ namespace ProjectB.Core
 
         public void HandleVisibilityChanged(bool isHidden, GameManager explicitGameManager = null)
         {
+            // 22.7: offline income counts the time between leaving and coming back.
+            presence?.SetPresent(!isHidden);
             if (!isHidden) return;
 
             saveManager?.SaveIfDirty();

@@ -1190,11 +1190,16 @@ namespace ProjectB.UI
             return count > 0 ? Loc.Format("ui.constellation.need_parent", textBuilder.ToString()) : string.Empty;
         }
 
-        /// <summary>"+20% damage"-style value line of a star at the given level (key <c>talent.&lt;id&gt;.value</c>).</summary>
+        /// <summary>
+        /// "+20% damage"-style value line of a star at the given level (key <c>talent.&lt;id&gt;.value</c>). A star with a
+        /// second effect fills {1} with it ("+2 h, +40% income").
+        /// </summary>
         public static string FormatValue(TalentNodeData node, int level)
         {
             if (node == null || node.effects == null || node.effects.Count == 0) return string.Empty;
-            float value = node.effects[0].value * Mathf.Max(0, level);
+            int levels = Mathf.Max(0, level);
+            float value = node.effects[0].value * levels;
+            if (node.effects.Count > 1) return Loc.Format(node.ValueKey, FormatNumber(value), FormatNumber(node.effects[1].value * levels));
             return Loc.Format(node.ValueKey, FormatNumber(value));
         }
 

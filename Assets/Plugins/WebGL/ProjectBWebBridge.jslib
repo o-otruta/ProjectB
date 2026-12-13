@@ -29,6 +29,11 @@ mergeInto(LibraryManager.library, {
             notifyHidden(true);
         });
 
+        // Back in the iframe without a visibility change (a click on the portal page and back): the player is here again.
+        window.addEventListener("focus", function() {
+            if (!document.hidden) notifyHidden(false);
+        });
+
         window.addEventListener("pagehide", function() {
             notifyHidden(true);
         });

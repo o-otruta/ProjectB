@@ -35,6 +35,8 @@ namespace ProjectB.UI.DevMenu
         public LightingPresetService Lighting;
         /// <summary>The run clock (22.1a): DEV time jumps move it.</summary>
         public RunClock Clock;
+        /// <summary>Offline income (22.7a): DEV absences fill the pile the hub window shows.</summary>
+        public OfflineIncomeService OfflineIncome;
 
         public DevAbilityGranter Granter;
         public GraphicsDebugToggles Graphics;

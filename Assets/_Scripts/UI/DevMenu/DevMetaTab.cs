@@ -1,7 +1,9 @@
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+using ProjectB.Meta;
+
 namespace ProjectB.UI.DevMenu
 {
-    /// <summary>Meta for testing the Constellation: written to the save, seen from the next menu visit.</summary>
+    /// <summary>Meta for testing the Constellation and offline income: written to the save, seen from the next menu visit.</summary>
     public sealed class DevMetaTab : IDevMenuTab
     {
         private readonly DevMenuContext c;
@@ -21,6 +23,13 @@ namespace ProjectB.UI.DevMenu
             b.Text(() => c.Save == null || c.Save.Data == null ? "No save"
                 : $"Saved coins {c.Save.Data.coins}  |  shards {c.Save.Data.bossShards}", DevMenuStyle.Status);
             b.Note("Written to the save at once; the menu shows it on the next visit.");
+
+            b.Section("Offline income (22.7a)");
+            b.Button("Away 1 h", () => c.OfflineIncome?.DevSimulateAbsence(1f), DevMenuStyle.Gold);
+            b.Button("Away 12 h (cap)", () => c.OfflineIncome?.DevSimulateAbsence(12f), DevMenuStyle.Gold);
+            b.Text(() => c.OfflineIncome == null ? "No offline income service"
+                : $"Pending {c.OfflineIncome.PendingCoins}  |  {c.OfflineIncome.CoinsPerHour}/h up to {c.OfflineIncome.CapHours:0.#} h", DevMenuStyle.Status);
+            b.Note("The hub opens the window with the pending coins.");
         }
     }
 }

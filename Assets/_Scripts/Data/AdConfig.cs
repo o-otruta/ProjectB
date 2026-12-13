@@ -9,7 +9,9 @@ namespace ProjectB.Data
         DailyBonusDouble = 2,
         BetweenRunsInterstitial = 3,
         LevelUpThirdCard = 4, // Legacy: all 3 LevelUp cards are now free by default
-        LevelUpReroll = 5
+        LevelUpReroll = 5,
+        /// <summary>22.7a: x2 offline income (Full Launch only; no button without ads).</summary>
+        OfflineIncomeDouble = 6
     }
 
     [CreateAssetMenu(fileName = "AdConfig", menuName = "ProjectB/Data/Ad Config")]

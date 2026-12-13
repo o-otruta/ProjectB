@@ -45,6 +45,16 @@ namespace ProjectB.Meta
         public float totalPlayTime; // секунды
         // Sprint 15.1: чекпоинт активного забега, чтобы при холодном старте после выгрузки ОС не задвоить totalRuns
         public bool runInProgress;
+        // 22.7: the most coins one run earned (victory bonus included); every retention coin reward scales with it
+        public int bestRunCoins;
+
+        // --- Offline income (22.7a) ---
+        // Last moment the player was in the game, Unix seconds (UTC); 0 = never seen
+        public long lastSeenUtc;
+        // Income earned while away and not yet claimed (the hub window credits it)
+        public int offlinePendingCoins;
+        // Away time behind the pending income, for the window
+        public long offlinePendingSeconds;
 
         // --- Ежедневный бонус ---
         public int dailyBonusDay = 1;      // текущий день цикла (1-7)

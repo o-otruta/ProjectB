@@ -81,6 +81,17 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Poly(Y, V2(8.2f, 6.2f), V2(9.7f, 8.8f), V2(9.5f, 10.7f), V2(8, 11.4f), V2(6.5f, 10.7f), V2(6.3f, 9.0f), V2(7.2f, 8.2f));
                 p.Circle(8, 10, 1.1f, YL);
             });
+            // 22.7a "Offline Income": a crescent moon (time away) over a gold coin (income).
+            yield return Coloured("offline_income", p =>
+            {
+                p.Circle(6.4f, 6.4f, 5.2f, BL);
+                p.Circle(8.9f, 4.3f, 4.3f, X);
+                p.Circle(10.6f, 10.6f, 4.6f, YD);
+                p.Circle(10.6f, 10.6f, 3.7f, Y);
+                p.Rect(10, 8, 11, 13, YD);
+                p.Set(8, 8, YL); p.Set(9, 7, YL);
+                p.Set(12, 2, YL); p.Set(14, 5, W);
+            });
             yield return Coloured("heal", p =>
             {
                 p.Circle(5.4f, 6, 3.3f, R);

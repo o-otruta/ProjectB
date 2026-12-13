@@ -85,6 +85,8 @@ namespace ProjectB.UI
         private Action cachedFtueSkippedHandler;
         private MenuFtueStep ftueStep;
         private readonly Button[] tabOrderBuffer = new Button[10];
+        // 22.7: hub windows built on MenuPopupUI (offline income, gifts, wheel, quests) — found under the canvas.
+        private MenuPopupUI[] menuPopups = Array.Empty<MenuPopupUI>();
 
         public int SelectedTab => selectedTab;
         public MenuFtueStep FtueStep => ftueStep;
@@ -96,6 +98,8 @@ namespace ProjectB.UI
         public Button DailyBonusButton => dailyBonusButton;
         public Button SettingsButton => settingsButton;
         public bool IsHubVisible => hubRoot == null ? selectedTab == TAB_PLAY : hubRoot.activeSelf;
+        /// <summary>A modal window (settings, a retention window, an achievement reward) covers the hub.</summary>
+        public bool IsAnyPopupOpen => IsPopupOpen() || (achievementScreenUI != null && achievementScreenUI.IsRewardPopupOpen);
 
         [Inject]
         public void Construct(
@@ -174,6 +178,8 @@ namespace ProjectB.UI
             cachedSettingsClosedHandler ??= HandlePopupClosed;
             if (settingsPopupUI != null) settingsPopupUI.OnClosed += cachedSettingsClosedHandler;
             if (dailyBonusScreenUI != null) dailyBonusScreenUI.OnClosed += cachedSettingsClosedHandler;
+            menuPopups = GetComponentsInChildren<MenuPopupUI>(true);
+            for (int i = 0; i < menuPopups.Length; i++) menuPopups[i].OnClosed += cachedSettingsClosedHandler;
         }
 
         private void HandlePopupClosed()
@@ -223,6 +229,10 @@ namespace ProjectB.UI
 
             if (settingsPopupUI != null && cachedSettingsClosedHandler != null) settingsPopupUI.OnClosed -= cachedSettingsClosedHandler;
             if (dailyBonusScreenUI != null && cachedSettingsClosedHandler != null) dailyBonusScreenUI.OnClosed -= cachedSettingsClosedHandler;
+            for (int i = 0; i < menuPopups.Length; i++)
+            {
+                if (menuPopups[i] != null && cachedSettingsClosedHandler != null) menuPopups[i].OnClosed -= cachedSettingsClosedHandler;
+            }
             if (saveManager != null) saveManager.OnDataChanged -= UpdateCoinsDisplay;
             if (saveManager != null) saveManager.OnDataChanged -= RefreshPlayAvailability;
             if (mapSelection != null) mapSelection.SelectionChanged -= HandleMapChanged;
@@ -262,7 +272,17 @@ namespace ProjectB.UI
         private bool IsPopupOpen()
         {
             return (settingsPopupUI != null && settingsPopupUI.IsOpen) ||
-                   (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen);
+                   (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen) ||
+                   OpenMenuPopup() != null;
+        }
+
+        private MenuPopupUI OpenMenuPopup()
+        {
+            for (int i = 0; i < menuPopups.Length; i++)
+            {
+                if (menuPopups[i] != null && menuPopups[i].IsOpen) return menuPopups[i];
+            }
+            return null;
         }
 
         private void HandleHubShortcuts()
@@ -386,6 +406,13 @@ namespace ProjectB.UI
             if (dailyBonusScreenUI != null && dailyBonusScreenUI.IsOpen)
             {
                 dailyBonusScreenUI.Hide();
+                return;
+            }
+
+            MenuPopupUI openPopup = OpenMenuPopup();
+            if (openPopup != null)
+            {
+                openPopup.Hide();
                 return;
             }
 

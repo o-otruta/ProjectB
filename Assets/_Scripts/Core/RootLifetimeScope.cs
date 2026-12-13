@@ -25,6 +25,12 @@ namespace ProjectB.Core
             builder.Register<AbilitySlotService>(Lifetime.Singleton);
             builder.Register<AchievementManager>(Lifetime.Singleton);
             builder.Register<DailyBonusManager>(Lifetime.Singleton);
+            // 22.7: retention — real time, the player being in the game, offline income.
+            RetentionConfig retentionConfig = Resources.Load<RetentionConfig>(RetentionConfig.RESOURCE_PATH);
+            builder.RegisterInstance(retentionConfig != null ? retentionConfig : RetentionConfig.CreateRuntimeDefault());
+            builder.Register<SystemClock>(Lifetime.Singleton).As<IClock>();
+            builder.Register<AppPresenceService>(Lifetime.Singleton);
+            builder.RegisterEntryPoint<OfflineIncomeService>().AsSelf();
             builder.Register<SelectedHeroService>(Lifetime.Singleton);
             MapCatalog maps = Resources.Load<MapCatalog>(MapCatalog.ResourcePath);
             builder.RegisterInstance(maps != null ? maps : ScriptableObject.CreateInstance<MapCatalog>());

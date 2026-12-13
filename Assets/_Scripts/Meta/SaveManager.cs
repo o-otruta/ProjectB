@@ -57,6 +57,8 @@ namespace ProjectB.Meta
         public bool AutoPickCardsAvailable => !IsFirstRun;
         public bool AutoPickCardsEnabled => AutoPickCardsAvailable && Data.autoPickCards;
         public event Action OnDataChanged;
+        /// <summary>Raised right before the data is written, so a service can stamp its fields (22.7a: last seen time).</summary>
+        public event Action<SaveData> Saving;
 
         [Inject]
         public SaveManager() : this(null)
@@ -164,6 +166,7 @@ namespace ProjectB.Meta
             
             try
             {
+                Saving?.Invoke(Data);
                 string json = JsonUtility.ToJson(Data, false);
                 storage.SetString(SAVE_KEY, json);
                 storage.Save();
@@ -342,6 +345,10 @@ namespace ProjectB.Meta
             {
                 Data.bestRunSeconds = result.runSeconds;
             }
+            if (result.runCoins > Data.bestRunCoins)
+            {
+                Data.bestRunCoins = result.runCoins;
+            }
 
             Data.runInProgress = false;
             Save();
@@ -355,7 +362,8 @@ namespace ProjectB.Meta
             bool? setRunInProgress = null,
             bool saveImmediately = true,
             float runSeconds = 0f,
-            bool victory = false)
+            bool victory = false,
+            int runCoins = 0)
         {
             if (Data == null) return false;
 
@@ -389,6 +397,12 @@ namespace ProjectB.Meta
             if (runSeconds > Data.bestRunSeconds)
             {
                 Data.bestRunSeconds = runSeconds;
+                changed = true;
+            }
+
+            if (runCoins > Data.bestRunCoins)
+            {
+                Data.bestRunCoins = runCoins;
                 changed = true;
             }
 
