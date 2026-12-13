@@ -398,6 +398,7 @@ namespace ProjectB.Enemies
         public void WarmEnemyPools()
         {
             EnsurePoolsInitialized();
+            EnemyShotWarmup.WarmMapBoss(enemyProjectilePool, Scaling.Schedule.boss);
             foreach (KeyValuePair<EnemyData, IObjectPool<EnemyBase>> pair in enemyPools)
             {
                 EnemyShotWarmup.Warm(enemyProjectilePool, pair.Key);

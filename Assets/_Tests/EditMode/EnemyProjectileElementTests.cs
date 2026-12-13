@@ -107,6 +107,19 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- statuses on the hero
 
         [Test]
+        public void NecromancersVolleyWeapon_PoisonsTheHero()
+        {
+            var boss = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/NecromancerBossData.asset");
+            var r = NewRig();
+            var shot = r.Pool.Spawn(boss.volleyWeaponData, Muzzle, Vector3.forward, boss.volleyWeaponData.damage,
+                r.Hero.transform, r.Hero, "Necromancer_Volley");
+            Assert.AreEqual(Element.Poison, shot.Element);
+            Fly(shot);
+            Assert.IsTrue(r.Status.Flags.HasFlag(StatusFlags.Poisoned));
+            Assert.AreEqual(0, r.System.Surfaces.ActiveCount);
+        }
+
+        [Test]
         public void SixElements_PutTheirStatusOnTheHero_AndTheHitGoesThroughArmour()
         {
             var expected = new (Element element, StatusFlags status)[]

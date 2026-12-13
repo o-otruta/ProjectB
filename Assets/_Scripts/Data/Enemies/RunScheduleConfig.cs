@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace ProjectB.Data.Enemies
@@ -112,6 +113,18 @@ namespace ProjectB.Data.Enemies
         [Header("Roster")]
         [Tooltip("Enemies of this map with the moment they join the spawn mix. No intro share: a new enemy spawns by its weight.")]
         public RunEnemyEntry[] enemies = Array.Empty<RunEnemyEntry>();
+
+        [Tooltip("Optional map formations. Empty uses the common formations from DensityCurveConfig.")]
+        public SpawnPatternData[] formations = Array.Empty<SpawnPatternData>();
+
+        public static IReadOnlyList<SpawnPatternData> FormationsFor(RunScheduleConfig schedule, DensityCurveConfig density)
+        {
+            if (schedule != null && schedule.formations != null && schedule.formations.Length > 0)
+                return schedule.formations;
+            return density != null && density.patterns != null
+                ? density.patterns
+                : Array.Empty<SpawnPatternData>();
+        }
 
         [Header("Scaling By Minute")]
         [Tooltip("Enemy HP multiplier by run minute")]

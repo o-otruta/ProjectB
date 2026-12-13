@@ -11,6 +11,7 @@ using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Player;
 using ProjectB.Visuals;
+using UnityEditor;
 using Object = UnityEngine.Object;
 
 namespace ProjectB.Tests.EditMode
@@ -103,6 +104,145 @@ namespace ProjectB.Tests.EditMode
         }
 
         // ---------------------------------------------------------------- transformations
+
+        [Test]
+        public void ConeDiscs_FaceAlongTheAim_WidenAndVary_WithoutAllocating()
+        {
+            SurfaceShape shape = Track(ScriptableObject.CreateInstance<PoisonSpitterEnemyData>()).puddleShape;
+            var pieces = new Vector3[SurfaceShapes.MaxPieces];
+            var other = new Vector3[pieces.Length];
+            Vector2 origin = new Vector2(4f, -3f);
+            Vector2 aim = new Vector2(2f, 1f).normalized;
+            const float length = 5f;
+            uint seed = 823u;
+            uint alternate = 932u;
+
+            int count = SurfaceShapes.Build(in shape, origin, length, ref seed, pieces, aim);
+            SurfaceShapes.Build(in shape, origin, length, ref alternate, other, aim);
+            Assert.That(count, Is.InRange(shape.pieces.x, shape.pieces.y));
+            Assert.AreNotEqual(pieces[0], other[0], "Each spit gets its own geometry");
+            Assert.Greater(pieces[count - 1].z, pieces[0].z);
+            Vector2 side = new Vector2(-aim.y, aim.x);
+            float halfAngle = shape.coneAngle * 0.5f * Mathf.Deg2Rad;
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 disc = pieces[i];
+                Vector2 offset = new Vector2(disc.x, disc.y) - origin;
+                float clearance = Vector2.Dot(aim, offset) * Mathf.Sin(halfAngle) -
+                    Mathf.Abs(Vector2.Dot(side, offset)) * Mathf.Cos(halfAngle);
+                Assert.That(disc.z, Is.LessThanOrEqualTo(clearance + 0.00001f), "The disc fits within the sector");
+                Assert.That(offset.magnitude + disc.z, Is.LessThanOrEqualTo(length + 0.00001f));
+            }
+
+            Assert.IsTrue(GcAllocs.CanCount());
+            GcAllocs.Begin();
+            for (int i = 0; i < 100; i++) SurfaceShapes.Build(in shape, origin, length, ref seed, pieces, aim);
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations);
+        }
+
+        [Test]
+        public void ConeSpreads_LeavesEnemyPoisonTowardTheTarget_AndClearsPendingDrops()
+        {
+            var data = Track(ScriptableObject.CreateInstance<PoisonSpitterEnemyData>());
+            SurfaceSystem surfaces = NewSystem().Surfaces;
+            const string source = "BloatedCorpse_Spit";
+            var contacts = new EnvironmentContact[1];
+
+            surfaces.CreateGrowingCone(SurfaceType.Poison, Vector3.zero, Vector3.right, data.puddleLength,
+                in data.puddleShape, data.puddleGrowthSeconds, data.puddleDuration, ElementOwner.Enemy, source);
+            int initial = surfaces.CellsOf(SurfaceType.Poison);
+            Assert.Greater(initial, 0);
+            Assert.IsFalse(surfaces.HasSurfaceAt(X(4f), SurfaceType.Poison));
+            surfaces.Tick(0.15f);
+            Assert.Greater(surfaces.CellsOf(SurfaceType.Poison), initial);
+            Assert.IsFalse(surfaces.HasSurfaceAt(X(4f), SurfaceType.Poison));
+            surfaces.Tick(0.16f);
+            Assert.AreEqual(1, surfaces.Query(X(4f), contacts, 0));
+            Assert.AreEqual(SurfaceType.Poison, contacts[0].Surface);
+            Assert.AreEqual(ElementOwner.Enemy, contacts[0].Owner);
+            Assert.AreEqual(source, contacts[0].SourceId);
+            Assert.IsFalse(surfaces.HasSurfaceAt(X(-1f), SurfaceType.Poison));
+            surfaces.Tick(data.puddleDuration);
+            Assert.IsFalse(surfaces.HasAny(SurfaceType.Poison));
+
+            surfaces.CreateGrowingCone(SurfaceType.Poison, Vector3.zero, Vector3.right, data.puddleLength,
+                in data.puddleShape, data.puddleGrowthSeconds, data.puddleDuration, ElementOwner.Enemy, source);
+            surfaces.ClearOwner(ElementOwner.Enemy);
+            surfaces.Tick(data.puddleGrowthSeconds);
+            Assert.IsFalse(surfaces.HasAny(SurfaceType.Poison));
+        }
+
+        [TestCase("freeze")]
+        [TestCase("stun")]
+        [TestCase("death")]
+        public void InterruptingTheCorpseWindup_RemovesItsTelegraphAndPreventsTheSpit(string interruption)
+        {
+            var (hero, _, bus) = CreateHero();
+            hero.transform.position = X(4f);
+            ElementalSystem elements = NewSystem(bus: bus, hero: hero);
+            var data = AssetDatabase.LoadAssetAtPath<PoisonSpitterEnemyData>("Assets/_ScriptableObjects/Enemies/BloatedCorpseData.asset");
+            PoisonSpitterEnemy corpse = ReadyCorpse(data, hero, bus, elements);
+            var fx = new GroundFxSystem(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH));
+            disposables.Add(fx);
+            corpse.SetGroundFx(fx);
+
+            Assert.IsTrue(BeginSpit(corpse));
+            Assert.AreEqual(1, fx.ActiveCount);
+            StepSpit(corpse, data.windupSeconds * 0.5f);
+            Assert.IsFalse(elements.Surfaces.HasAny(SurfaceType.Poison));
+            if (interruption == "freeze") corpse.ApplyFreeze(2f);
+            else if (interruption == "stun") Assert.IsTrue(corpse.TrySlip(2f));
+            else corpse.TakeDamage(corpse.MaxHp * 10);
+
+            Assert.IsFalse(corpse.IsWindingUp);
+            Assert.AreEqual(0, fx.ActiveCount);
+            StepSpit(corpse, data.windupSeconds);
+            elements.Surfaces.Tick(data.puddleGrowthSeconds);
+            Assert.IsFalse(elements.Surfaces.HasAny(SurfaceType.Poison));
+        }
+
+        [Test]
+        public void CorpseSpitsWithoutImpactDamage_ThenUsesItsMeleeDuringCooldown()
+        {
+            var (hero, _, bus) = CreateHero();
+            hero.transform.position = X(4f);
+            ElementalSystem elements = NewSystem(bus: bus, hero: hero);
+            var data = AssetDatabase.LoadAssetAtPath<PoisonSpitterEnemyData>("Assets/_ScriptableObjects/Enemies/BloatedCorpseData.asset");
+            PoisonSpitterEnemy corpse = ReadyCorpse(data, hero, bus, elements);
+            int hp = hero.CurrentHp;
+
+            Assert.IsTrue(BeginSpit(corpse));
+            StepSpit(corpse, data.windupSeconds);
+            elements.Surfaces.Tick(data.puddleGrowthSeconds);
+            Assert.IsTrue(elements.Surfaces.HasAny(SurfaceType.Poison));
+            Assert.AreEqual(hp, hero.CurrentHp, "The spit itself deals no damage");
+            Assert.IsFalse(BeginSpit(corpse));
+
+            hero.transform.position = X(0.9f);
+            SetPrivateField(corpse, "lastDamageTime", -100f);
+            corpse.Tick(0.02f);
+            Assert.AreEqual(hp - data.contactDamage, hero.CurrentHp);
+            elements.Surfaces.Clear();
+            corpse.TakeDamage(corpse.MaxHp * 10);
+            Assert.AreEqual(0, elements.Surfaces.ActiveCount, "Death adds no puddle");
+        }
+
+        private PoisonSpitterEnemy ReadyCorpse(PoisonSpitterEnemyData data, HeroHealth hero, GameEventBus bus, ElementalSystem elements)
+        {
+            var corpse = Track(Object.Instantiate(data.modelPrefab)).GetComponent<PoisonSpitterEnemy>();
+            corpse.PlaceAt(Vector3.zero);
+            corpse.Initialize(data, hero.transform, null, bus);
+            corpse.SetElementalSystem(elements);
+            SetPrivateField(corpse, "nextSpitTime", Time.time);
+            return corpse;
+        }
+
+        private static bool BeginSpit(PoisonSpitterEnemy corpse) =>
+            (bool)typeof(PoisonSpitterEnemy).GetMethod("TryBeginSpit", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(corpse, null);
+
+        private static void StepSpit(PoisonSpitterEnemy corpse, float seconds) =>
+            typeof(PoisonSpitterEnemy).GetMethod("TickWindup", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(corpse, new object[] { seconds });
 
         [Test]
         public void FireOnWater_BoilsTheCellsItLandsOn_IntoSteam_AndTheFireIsNotPlacedThere()

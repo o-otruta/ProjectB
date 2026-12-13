@@ -126,6 +126,25 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void ArcherWeapon_LaunchesTheBoneArrowAlongItsHeading_WithoutAnArc()
+        {
+            var archer = AssetDatabase.LoadAssetAtPath<ShootingEnemyData>("Assets/_ScriptableObjects/Enemies/SkeletonArcherData.asset");
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/Visuals/BoneArrow_Visual.prefab");
+            var pool = new EnemyProjectilePool();
+            pools.Add(pool);
+            Vector3 heading = new Vector3(-2f, 0f, 3f).normalized;
+            Vector3 start = new Vector3(0f, 1f, 0f);
+            EnemyProjectile arrow = pool.Spawn(archer.weaponData, start, heading, archer.weaponData.damage, null, null);
+            Assert.AreSame(model.GetComponentInChildren<MeshFilter>().sharedMesh,
+                arrow.GetComponentInChildren<MeshFilter>().sharedMesh);
+            Assert.AreEqual(0f, arrow.ArcHeight);
+            for (int i = 0; i < 20; i++) arrow.Advance(Step);
+            Assert.Less(Vector3.Distance(arrow.transform.forward, heading), 1e-5f);
+            Assert.Less(Vector3.Distance(arrow.transform.position, start + heading * (20 * Step * arrow.Speed)), 1e-4f);
+            Assert.AreEqual(0f, arrow.ArcOffset);
+        }
+
+        [Test]
         public void Flight_AllocatesNothing()
         {
             Transform hero = Track(new GameObject("ProjectileTestHero")).transform;

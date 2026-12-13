@@ -27,15 +27,15 @@ MonoBehaviour:
     debutSeconds: 35
     endSeconds: 0
     spawnWeight: 0.6
-  - enemy: {fileID: 11400000, guid: 266e6c1fb3b54e678c6805c75d13993e, type: 2}
+  - enemy: {fileID: 11400000, guid: f7a3085d6aa34c44d97acef1e255fc2e, type: 2}
     debutSeconds: 70
     endSeconds: 0
     spawnWeight: 0.8
-  - enemy: {fileID: 11400000, guid: 903c620115419b64cb3da0f95853cfb0, type: 2}
+  - enemy: {fileID: 11400000, guid: c1287db4b61e2254e80d02126df56ece, type: 2}
     debutSeconds: 105
     endSeconds: 0
     spawnWeight: 1.6
-  - enemy: {fileID: 11400000, guid: 25a0c720dfb26e846a0f3ed9c26bf25e, type: 2}
+  - enemy: {fileID: 11400000, guid: 0b9983838d5d95547b7bbbc3c51f77f1, type: 2}
     debutSeconds: 140
     endSeconds: 0
     spawnWeight: 1
@@ -47,7 +47,7 @@ MonoBehaviour:
     debutSeconds: 300
     endSeconds: 0
     spawnWeight: 0.9
-  - enemy: {fileID: 11400000, guid: ce3993e4a6d7430479db4af2e92e918f, type: 2}
+  - enemy: {fileID: 11400000, guid: 7b9ee10a08c2e35459e0c20915ad98e8, type: 2}
     debutSeconds: 405
     endSeconds: 0
     spawnWeight: 1
@@ -55,14 +55,22 @@ MonoBehaviour:
     debutSeconds: 525
     endSeconds: 0
     spawnWeight: 0.8
-  - enemy: {fileID: 11400000, guid: 8db8930604c077c4ba9f6105d74b349b, type: 2}
+  - enemy: {fileID: 11400000, guid: cbc3ecfb8d923fa4b957b6a5c50e2459, type: 2}
     debutSeconds: 630
     endSeconds: 0
     spawnWeight: 0.9
-  - enemy: {fileID: 11400000, guid: 183b1fe6f5515cd42907ad65019589eb, type: 2}
+  - enemy: {fileID: 11400000, guid: 0b30e16478547ca4f90a83e1f94a6918, type: 2}
     debutSeconds: 705
     endSeconds: 0
     spawnWeight: 0.8
+  formations:
+  - {fileID: 11400000, guid: 407a25722a062b647b163337f689fdb6, type: 2}
+  - {fileID: 11400000, guid: 5d18b1b1201164f47b9b22c8f96d5c0f, type: 2}
+  - {fileID: 11400000, guid: 3df4909b345fcdc49bdf24dd4bee9ae8, type: 2}
+  - {fileID: 11400000, guid: fbc6a0534ef0766449ab4464b42d3620, type: 2}
+  - {fileID: 11400000, guid: c7f8fa387e9b97c46b7b4f4574d7866b, type: 2}
+  - {fileID: 11400000, guid: e5d2953027c58684cb09f882b0139bf7, type: 2}
+  - {fileID: 11400000, guid: 5041373f9c26e2e4ba14709eb6727477, type: 2}
   hpByMinute:
     serializedVersion: 2
     m_Curve:

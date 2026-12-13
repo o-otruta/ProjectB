@@ -92,6 +92,10 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(ru.TryGetValue(kvp.Key, out string ruVal), $"ru.json missing key: {kvp.Key}");
                 Assert.IsFalse(string.IsNullOrWhiteSpace(ruVal), $"ru.json has empty value for {kvp.Key}");
 
+                // A tool that writes the file in a non-Unicode code page turns every Cyrillic letter into '?'.
+                StringAssert.DoesNotContain("??", ukVal, $"uk.json lost its letters to '?' (wrong encoding) for {kvp.Key}");
+                StringAssert.DoesNotContain("??", ruVal, $"ru.json lost its letters to '?' (wrong encoding) for {kvp.Key}");
+
                 Assert.AreEqual(
                     ExtractSortedTokens(kvp.Value, placeholderRegex),
                     ExtractSortedTokens(ukVal, placeholderRegex),

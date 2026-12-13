@@ -7,10 +7,7 @@ using ProjectB.Elements;
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// Oil Slime (22.3a2): walks and bites like a Slime; when it dies it leaves a small enemy oil puddle (the tar
-    /// surface) under it. The oil slows the hero; the hero's fire turns it into the hero's Wildfire, an enemy blast into
-    /// an enemy one. Only a real death leaves oil: a sweep or despawn (<see cref="EnemyBase.Despawn"/>) skips
-    /// <see cref="OnBeforeDeathBroadcast"/>.
+    /// Walks and bites like a Slime. A real death leaves its configured enemy puddle; a despawn skips it.
     /// </summary>
     public class OilSlimeEnemy : EnemyBase
     {
@@ -43,7 +40,7 @@ namespace ProjectB.Enemies
         protected override void OnBeforeDeathBroadcast()
         {
             if (oilData == null || Elemental == null) return;
-            Elemental.Surfaces.Create(SurfaceType.Tar, transform.position, PuddleRadius, oilData.puddleDuration,
+            Elemental.Surfaces.Create(oilData.puddleType, transform.position, PuddleRadius, oilData.puddleDuration,
                 ElementOwner.Enemy, HeroDamageSourceId);
         }
     }

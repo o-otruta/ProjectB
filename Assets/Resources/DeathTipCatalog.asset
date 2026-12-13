@@ -68,6 +68,27 @@ MonoBehaviour:
   - id: GoblinShamanData
     nameKey: ui.gameover.source.goblin_shaman
     category: projectile
+  - id: ToxicSlimeData
+    nameKey: ui.gameover.source.toxic_slime
+    category: melee
+  - id: SwampZombieData
+    nameKey: ui.gameover.source.swamp_zombie
+    category: melee
+  - id: BloatedCorpseData
+    nameKey: ui.gameover.source.bloated_corpse
+    category: melee
+  - id: BloatedCorpse_Spit
+    nameKey: ui.gameover.source.bloated_corpse
+    category: ground
+  - id: SkeletonArcherData
+    nameKey: ui.gameover.source.skeleton_archer
+    category: projectile
+  - id: BogWitchData
+    nameKey: ui.gameover.source.bog_witch
+    category: projectile
+  - id: BoneGolemData
+    nameKey: ui.gameover.source.bone_golem
+    category: melee
   - id: EnemyProjectile
     nameKey: ui.gameover.source.projectile
     category: projectile

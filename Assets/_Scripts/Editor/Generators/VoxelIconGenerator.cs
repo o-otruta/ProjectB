@@ -1688,6 +1688,120 @@ namespace ProjectB.EditorScripts
                     "................",
                     "................"
                 },
+                ["enemy_toxic_slime"] = new[]
+                {
+                    "................",
+                    "................",
+                    "................",
+                    "......KK........",
+                    ".....KHEK.KK....",
+                    ".....KEFKKEEK...",
+                    "....KKHEEKEEKK..",
+                    "...KEEHEEEEFKK..",
+                    "...KEEEEEEEFEK..",
+                    "...KEEEKEEKFEK..",
+                    "...KEFEYEEYFEK..",
+                    "...KFFEEEEFFFK..",
+                    "....KFFFFFFFK...",
+                    ".....KKKKKKK....",
+                    "................",
+                    "................",
+                },
+                ["enemy_swamp_zombie"] = new[]
+                {
+                    "................",
+                    "................",
+                    "......F.F.......",
+                    ".....FKFKFF.....",
+                    "....KFFDDDFK....",
+                    "....KFDDSSDK....",
+                    "....KDSYDYDK....",
+                    "....KDSSDDDK....",
+                    "....KDDKKDDKK...",
+                    "...KDDDNDDDKDK..",
+                    "...KDFNDDDDKSK..",
+                    "...KNNNDDDDKSK..",
+                    "...KKNNNDDKKDK..",
+                    ".....KKKKK.KK...",
+                    "................",
+                    "................",
+                },
+                ["enemy_bloated_corpse"] = new[]
+                {
+                    "................",
+                    "................",
+                    "................",
+                    "......KKKK......",
+                    ".....KDDSDK.....",
+                    ".....KSYSYK.....",
+                    "....KKDDDDKK....",
+                    "...KEKSSSKEEK...",
+                    "...KFEKDKKFEK...",
+                    "...KDDRDRDDFK...",
+                    "...KDDSKSDDDK...",
+                    "...KEDDDDDD.DK..",
+                    "....KDDDDDDKK...",
+                    ".....KKKKKK.....",
+                    "................",
+                    "................",
+                },
+                ["enemy_skeleton_archer"] = new[]
+                {
+                    "................",
+                    "................",
+                    ".......KKK......",
+                    "......KDDDK.K...",
+                    ".....KDKKKDKBK..",
+                    "....KDWSWSDKBK..",
+                    "....KDSYSYDKBK..",
+                    "....KDSKKSDKBK..",
+                    "....KDDWWDKKBK..",
+                    "....KDKDDKK.KB..",
+                    "...KDDDDDDK.KB..",
+                    "...KDDDGGGGGHB..",
+                    "...KDDDDDDKKBK..",
+                    "....KKKKKK.KB...",
+                    "................",
+                    "................",
+                },
+                ["enemy_bog_witch"] = new[]
+                {
+                    "................",
+                    "................",
+                    "....K...KK......",
+                    "....KFKKFK..K...",
+                    "....KFFFKK.KYK..",
+                    "....KDDDDK.KEY..",
+                    "....KSDYDK.KJK..",
+                    "....KSSDDK.KBK..",
+                    "....KFFDDK.KBK..",
+                    "...KFFDDFFKKBK..",
+                    "...KFDDFFFDFBK..",
+                    "...KDDFFFFDFBK..",
+                    "...KDDFFDFDKBK..",
+                    "....KKKKKKK.K...",
+                    "................",
+                    "................",
+                },
+                ["enemy_bone_golem"] = new[]
+                {
+                    "................",
+                    "................",
+                    "................",
+                    "....KKK..KKK....",
+                    "...KDWSKKSWDK...",
+                    "...KKYSDDSYKK...",
+                    "...KSWSSSSWSK...",
+                    "...KDSKPPKSDK...",
+                    "...KWSKPPKSWK...",
+                    "...KDSKQQKSDK...",
+                    "...KSWSSSSWSK...",
+                    "...KDSKKKKSDK...",
+                    "...KKKK..KKKK...",
+                    "................",
+                    "................",
+                    "................",
+                },
                 ["enemy_slime"] = new[]
                 {
                     "................",
@@ -1940,6 +2054,15 @@ namespace ProjectB.EditorScripts
 
         private static string ResolveEnemyTemplateKey(string enemyName)
         {
+            switch (enemyName)
+            {
+                case "ToxicSlimeData": return "enemy_toxic_slime";
+                case "SwampZombieData": return "enemy_swamp_zombie";
+                case "BloatedCorpseData": return "enemy_bloated_corpse";
+                case "SkeletonArcherData": return "enemy_skeleton_archer";
+                case "BogWitchData": return "enemy_bog_witch";
+                case "BoneGolemData": return "enemy_bone_golem";
+            }
             if (string.IsNullOrEmpty(enemyName)) return "enemy_slime";
             if (enemyName.Contains("Splitter")) return "enemy_splitter_slime";
             if (enemyName.Contains("SplitSlimelet")) return "enemy_split_slimelet";

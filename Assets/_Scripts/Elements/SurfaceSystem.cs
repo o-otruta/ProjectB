@@ -125,6 +125,7 @@ namespace ProjectB.Elements
         private readonly SurfaceCellMap map;
         private readonly SurfaceSpills spills;
         private readonly SurfaceSpread spread;
+        private readonly SurfaceConeSpreads coneSpreads = new SurfaceConeSpreads();
         private readonly SurfaceDistanceField edges = new SurfaceDistanceField();
         private readonly int[] dirty = new int[MaxDirtyRects * 4];
         private int dirtyCount;
@@ -226,6 +227,23 @@ namespace ProjectB.Elements
             return Paint(type, count, duration, owner, sourceId, ref rng, default);
         }
 
+        /// <summary>Lays the cone out once, then releases its drops from the origin outwards over the growth time.</summary>
+        public void CreateGrowingCone(SurfaceType type, Vector3 origin, Vector3 direction, float length,
+            in SurfaceShape shape, float growthSeconds, float duration, ElementOwner owner, string sourceId = null)
+        {
+            if (disposed || type == SurfaceType.None || duration <= 0f || shape.kind != SurfaceShapeKind.Cone) return;
+            int count = SurfaceShapes.Build(in shape, ToXZ(origin), length, ref rng, discs, ToXZ(direction));
+            if (count > 1 && growthSeconds > 0f &&
+                coneSpreads.TryAdd(discs, count, now, growthSeconds, duration, type, owner, sourceId))
+                count = 1;
+
+            PaintConeDrops(type, discs, 0, count, duration, owner, sourceId);
+        }
+
+        internal void PaintConeDrops(SurfaceType type, Vector3[] drops, int first, int count, float duration,
+            ElementOwner owner, string sourceId) =>
+            Paint(type, count, duration, owner, sourceId, ref rng, default, drops, first);
+
         /// <summary>
         /// 22.4f: the bare middle of a ring shape (<see cref="SurfaceShape.innerRadius"/>). No cell of the spill lies in
         /// it; its edge wobbles like a puddle's edge, outwards only, and the cells along it are shallow, so the ring's
@@ -248,7 +266,7 @@ namespace ProjectB.Elements
         }
 
         private int Paint(SurfaceType type, int count, float duration, ElementOwner owner,
-            string sourceId, ref uint random, in Hole hole)
+            string sourceId, ref uint random, in Hole hole, Vector3[] pieces = null, int first = 0)
         {
             if (count <= 0) return 0;
             ushort spill = spills.Allocate(owner, sourceId);
@@ -257,9 +275,10 @@ namespace ProjectB.Elements
             var op = Operation.Start(owner);
             uint seed = SurfaceShapes.NextUInt(ref random);
             var bare = new Hole(hole.Center, hole.Radius, seed ^ 0x5BD1E995u);
+            pieces ??= discs;
             for (int i = 0; i < count; i++)
             {
-                Vector3 d = discs[i];
+                Vector3 d = pieces[first + i];
                 PaintDisc(type, new Vector2(d.x, d.y), d.z, seed + (uint)i * 7919u, spill, duration, ref op, in bare);
             }
 
@@ -1381,6 +1400,7 @@ namespace ProjectB.Elements
             if (disposed || deltaTime <= 0f) return;
             using var sample = TickMarker.Auto();
             now += deltaTime;
+            coneSpreads.Tick(now, this);
             if (spread.StepCount > 0 || spread.WaveCount > 0) ProcessSpread();
             if (map.OccupiedCells > 0) DryOut();
             FlushEdges();
@@ -1441,6 +1461,7 @@ namespace ProjectB.Elements
         /// <summary>Removes every surface and pending front.</summary>
         public void Clear()
         {
+            coneSpreads.Clear();
             spread.Clear();
             // Always the last chunk, so the swap-remove of the pool keeps the loop valid.
             while (map.ActiveChunks > 0)
@@ -1459,6 +1480,7 @@ namespace ProjectB.Elements
         /// <summary>Removes one side's surfaces (a wave jump or a revive clears the enemy hazards).</summary>
         public void ClearOwner(ElementOwner owner)
         {
+            coneSpreads.ClearOwner(owner);
             for (int i = 0; i < map.ActiveChunks; i++)
             {
                 SurfaceCellMap.Chunk chunk = map.GetActive(i);

@@ -24,13 +24,11 @@ namespace ProjectB.Enemies
                 }
             }
 
-            if (density != null && density.patterns != null)
+            IReadOnlyList<SpawnPatternData> formations = RunScheduleConfig.FormationsFor(schedule, density);
+            for (int i = 0; i < formations.Count; i++)
             {
-                for (int i = 0; i < density.patterns.Count; i++)
-                {
-                    SpawnPatternData pattern = density.patterns[i];
-                    if (pattern != null) Add(into, pattern.overrideEnemy);
-                }
+                SpawnPatternData pattern = formations[i];
+                if (pattern != null) Add(into, pattern.overrideEnemy);
             }
 
             if (waves != null)

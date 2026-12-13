@@ -15,7 +15,9 @@ namespace ProjectB.Elements
         /// <summary>A puddle with small drops flung past its edge (a flask breaking).</summary>
         Splash = 3,
         /// <summary>Drops along a line (a beam, a wave).</summary>
-        Trail = 4
+        Trail = 4,
+        /// <summary>An uneven fan of overlapping drops that get wider away from its origin.</summary>
+        Cone = 5
     }
 
     /// <summary>How a shape grows with its ability (<see cref="SurfaceShape.GrownFor"/>).</summary>
@@ -33,7 +35,7 @@ namespace ProjectB.Elements
     /// <summary>
     /// Sprint 21.18: data of a shape, set on the ability data asset. Pieces and their size are random within the
     /// ranges, so no two spills look alike; the radius given to <c>SurfaceSystem.Create</c> bounds the whole shape.
-    /// Every shape but a trail covers its centre, unless it has an <see cref="innerRadius"/> (22.4f): then it is a
+    /// Radial shapes cover their centre unless they have an <see cref="innerRadius"/> (22.4f): then the shape is a
     /// ring round a bare middle. As an ability grows (level modifiers, area bonuses) its shape
     /// should get more pieces rather than bigger ones: see <see cref="GrownFor"/>. A fire scatter grows from its
     /// centre instead (<see cref="SurfaceGrowthMode.Core"/>): the spot where it hit grows a little, small fires are
@@ -43,14 +45,16 @@ namespace ProjectB.Elements
     public struct SurfaceShape
     {
         public SurfaceShapeKind kind;
-        [Tooltip("Pieces at level 1: drops of a scatter, blobs of a splat, flung drops of a splash, drops along a trail")]
+        [Tooltip("Number of pieces at level 1: drops, blobs or flung drops depending on the shape.")]
         public Vector2Int pieces;
-        [Tooltip("Radius of one piece at level 1 as a share of the spill radius (a trail: of the drop radius). A splash: x = flung drops, y = the body")]
+        [Tooltip("Piece radius as a share of the spill radius. A trail uses the drop radius; a cone uses each drop's reach. For a splash, x is for the flung drops and y is for the body.")]
         public Vector2 pieceScale;
         [Tooltip("Splat: how far the blot stretches along a random direction (1 = round). Trail: sideways jitter as a share of the drop radius")]
         [Min(0f)] public float stretch;
-        [Tooltip("22.4f: metres round the centre left bare. The pieces lie in the ring outside this circle and no cell inside it is painted (Glacial Shatter: no ice under the hero). Metres, not grown with the ability. 0 = the shape covers its centre. A trail ignores it")]
+        [Tooltip("Metres left bare at the centre of a radial shape (Glacial Shatter: no ice under the hero). Trails and cones ignore it.")]
         [Min(0f)] public float innerRadius;
+        [Tooltip("Full angle of a cone in degrees.")]
+        [Range(10f, 170f)] public float coneAngle;
 
         [Header("Growth (level modifiers, area bonuses)")]
         [Tooltip("Spread: more pieces over a wider reach, the level 1 pieces drift apart. Core (scatter only): the spot where it hit grows, small pieces land round it")]

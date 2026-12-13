@@ -92,6 +92,50 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void SwampRosterAndPools_UseTheSwampEnemiesAndSkeletonCorridor()
+        {
+            var forest = LoadForest();
+            var swamp = Resources.Load<RunScheduleConfig>("RunSchedules/RunSchedule_Swamp");
+            var (_, density) = LoadWaveData();
+            var expectedRoster = new[]
+            {
+                "SkeletonData", "BatData", "ToxicSlimeData", "SwampZombieData", "BloatedCorpseData", "OrcChargerData",
+                "ShieldOrcData", "SkeletonArcherData", "VoidSummonerData", "BogWitchData", "BoneGolemData"
+            };
+            Assert.AreEqual(expectedRoster.Length, swamp.enemies.Length);
+            for (int i = 0; i < expectedRoster.Length; i++)
+            {
+                Assert.AreEqual(expectedRoster[i], swamp.enemies[i].enemy.name);
+                Assert.AreEqual(forest.enemies[i].debutSeconds, swamp.enemies[i].debutSeconds);
+                Assert.IsNotNull(swamp.enemies[i].enemy.modelPrefab);
+            }
+            Assert.AreEqual(EnemyTier.Regular, swamp.enemies[3].enemy.tier);
+            Assert.Less(swamp.enemies[3].enemy.speed, forest.enemies[2].enemy.speed);
+            Assert.Greater(swamp.enemies[3].enemy.hp, forest.enemies[2].enemy.hp);
+
+            IReadOnlyList<SpawnPatternData> forestPatterns = RunScheduleConfig.FormationsFor(forest, density);
+            IReadOnlyList<SpawnPatternData> swampPatterns = RunScheduleConfig.FormationsFor(swamp, density);
+            Assert.AreEqual(forestPatterns.Count, swampPatterns.Count);
+            for (int i = 0; i < forestPatterns.Count; i++)
+            {
+                var forestPattern = forestPatterns[i];
+                var swampPattern = swampPatterns[i];
+                if (forestPattern.patternId == "goblin_corridor")
+                {
+                    Assert.AreEqual("skeleton_corridor", swampPattern.patternId);
+                    Assert.AreSame(swamp.enemies[0].enemy, swampPattern.overrideEnemy);
+                    Assert.AreEqual(forestPattern.minMinute, swampPattern.minMinute);
+                }
+                else Assert.AreSame(forestPattern, swampPattern);
+            }
+
+            var poolRoster = new List<EnemyData>();
+            EnemyPoolRoster.Collect(swamp, density, null, poolRoster);
+            CollectionAssert.Contains(poolRoster, swamp.enemies[0].enemy);
+            CollectionAssert.DoesNotContain(poolRoster, forest.enemies[2].enemy, "The forest corridor does not warm its goblins on the swamp");
+        }
+
+        [Test]
         public void ForestRoster_SkeletonVoidSummonerAndFrostWisp_LeftTheMap_ButStayInTheProject()
         {
             RunScheduleConfig s = LoadForest();

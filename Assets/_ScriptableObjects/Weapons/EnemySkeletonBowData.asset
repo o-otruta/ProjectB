@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 23e1a521536a1334e89e11f0104300ad, type: 3}
+  m_Name: EnemySkeletonBowData
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Combat.EnemyWeaponData
+  attackMode: 0
+  damage: 8
+  attackCooldown: 3
+  range: 14
+  projectileSpeed: 9
+  leadFactor: 0.3
+  splashRadius: 0
+  pierceCount: 0
+  pierceRetargetRadius: 4.5
+  meleeRadius: 2.6
+  meleeForwardOffsetRatio: 0.5
+  meleeVfxPrefab: {fileID: 0}
+  lifestealChance: 0
+  lifestealAmount: 0
+  projectilePrefab: {fileID: 7426864208091666065, guid: eeed8ff5d1a406c48aee222be6908380, type: 3}
+  element: 0

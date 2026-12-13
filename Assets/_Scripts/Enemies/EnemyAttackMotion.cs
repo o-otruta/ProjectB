@@ -34,6 +34,7 @@ namespace ProjectB.Enemies
         // A bobbing animator already owns the model's local position: the offset goes through it instead.
         private VoxelMeshAnimator offsetAnimator;
         private VoxelMeshAnimator frameAnimator;
+        private bool secondaryAction;
 
         private Phase phase;
         private float elapsed;
@@ -89,6 +90,7 @@ namespace ProjectB.Enemies
         public void Lunge(Transform root, Vector3 targetPosition, float scale)
         {
             if (!CanPlay(scale)) return;
+            secondaryAction = false;
             AimAt(root, targetPosition);
             motionScale = scale;
             Begin(Phase.LungeOut, Config.lungeOut, Config.lungeDistance * scale, 0f);
@@ -96,9 +98,10 @@ namespace ProjectB.Enemies
         }
 
         /// <summary>A ranged attack starts its windup: the model leans back and stretches up over <paramref name="seconds"/>.</summary>
-        public void BeginWindup(Transform root, Vector3 targetPosition, float seconds, float scale)
+        public void BeginWindup(Transform root, Vector3 targetPosition, float seconds, float scale, bool secondary = false)
         {
             if (!CanPlay(scale)) return;
+            secondaryAction = secondary;
             AimAt(root, targetPosition);
             motionScale = scale;
             Begin(Phase.Windup, Mathf.Max(0.01f, seconds), -Config.windupLean * scale, Config.windupStretch);
@@ -215,7 +218,7 @@ namespace ProjectB.Enemies
 
         private void ShowFrame(int index)
         {
-            if (frameAnimator != null && Config.playActionFrames) frameAnimator.ShowActionFrame(index);
+            if (frameAnimator != null && Config.playActionFrames) frameAnimator.ShowActionFrame(index, secondaryAction);
         }
 
         private void EndFrames()

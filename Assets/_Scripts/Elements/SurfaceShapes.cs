@@ -15,9 +15,13 @@ namespace ProjectB.Elements
         /// radius (22.4f) lays them in the ring outside it; none when the ring has no room. A ring blob stays one disc:
         /// <see cref="SurfaceSystem"/> leaves its middle bare when it paints.
         /// </summary>
-        public static int Build(in SurfaceShape shape, Vector2 center, float radius, ref uint rng, Vector3[] discs)
+        public static int Build(in SurfaceShape shape, Vector2 center, float radius, ref uint rng, Vector3[] discs,
+            Vector2 direction = default)
         {
             if (discs == null || discs.Length == 0 || radius <= 0f) return 0;
+            if (shape.kind == SurfaceShapeKind.Cone && !shape.IsUnset)
+                return BuildCone(in shape, center, radius, direction, ref rng, discs);
+
             float inner = Mathf.Max(0f, shape.innerRadius);
             if (inner >= radius) return 0;
             if (shape.IsUnset || shape.kind == SurfaceShapeKind.Blob)
@@ -28,6 +32,33 @@ namespace ProjectB.Elements
 
             int count = BuildPieces(in shape, center, radius, ref rng, discs);
             if (inner > 0f) KeepOutOfMiddle(center, radius, inner, ref rng, discs, count);
+            return count;
+        }
+
+        private static int BuildCone(in SurfaceShape shape, Vector2 origin, float length, Vector2 direction,
+            ref uint rng, Vector3[] discs)
+        {
+            int count = Mathf.Clamp(Range(ref rng, shape.pieces.x, shape.pieces.y), 1,
+                Mathf.Min(discs.Length, MaxPieces));
+            Vector2 forward = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.up;
+            Vector2 side = new Vector2(-forward.y, forward.x);
+            float halfAngle = Mathf.Clamp(shape.coneAngle, 10f, 170f) * (0.5f * Mathf.Deg2Rad);
+            float sin = Mathf.Sin(halfAngle);
+            float cos = Mathf.Cos(halfAngle);
+
+            for (int i = 0; i < count; i++)
+            {
+                // Order the drops from the mouth outwards. The gaps and radii increase toward the broad end.
+                float t = count == 1 ? 0.5f : i / (count - 1f);
+                float reach = Mathf.Lerp(0.12f, 1f, Mathf.Lerp(t, t * t, 0.6f)) * length;
+                float radius = reach * Range(ref rng, shape.pieceScale.x, shape.pieceScale.y);
+                radius = Mathf.Clamp(radius, reach * 0.01f, reach * sin / (1f + sin));
+                float along = reach - radius;
+                float across = (along * sin - radius) / cos;
+                Vector2 offset = forward * along + side * (Mathf.Max(0f, across) * Range(ref rng, -0.8f, 0.8f));
+                Vector2 point = origin + Vector2.ClampMagnitude(offset, length - radius);
+                discs[i] = new Vector3(point.x, point.y, radius);
+            }
             return count;
         }
 

@@ -17,6 +17,8 @@ namespace ProjectB.Visuals
         [Tooltip("Attack frames (22.3f): wind-up, then strike. Shown on top of the loop by EnemyAttackMotion; the loop " +
                  "keeps its time meanwhile and comes back where it would have been")]
         [SerializeField] private Mesh[] actionFrames;
+        [Tooltip("Optional second set of action frames, such as the Bloated Corpse's spit.")]
+        [SerializeField] private Mesh[] secondaryActionFrames;
 
         [Header("Playback Settings")]
         [SerializeField] private bool playOnEnable = true;
@@ -268,11 +270,12 @@ namespace ProjectB.Visuals
         /// Shows attack frame <paramref name="index"/> (clamped) instead of the loop until <see cref="EndAction"/>. Works
         /// while paused too; without attack frames nothing changes.
         /// </summary>
-        public void ShowActionFrame(int index)
+        public void ShowActionFrame(int index, bool secondary = false)
         {
-            if (!HasActionFrames || targetMeshFilter == null) return;
-            index = Mathf.Clamp(index, 0, actionFrames.Length - 1);
-            Mesh mesh = actionFrames[index];
+            Mesh[] selectedFrames = secondary ? secondaryActionFrames : actionFrames;
+            if (selectedFrames == null || selectedFrames.Length == 0 || targetMeshFilter == null) return;
+            index = Mathf.Clamp(index, 0, selectedFrames.Length - 1);
+            Mesh mesh = selectedFrames[index];
             if (mesh == null) return;
             heldActionFrame = index;
             targetMeshFilter.sharedMesh = mesh;

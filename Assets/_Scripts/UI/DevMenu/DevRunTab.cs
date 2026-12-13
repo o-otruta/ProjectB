@@ -55,7 +55,7 @@ namespace ProjectB.UI.DevMenu
             Mutator(b, "Elite Surge", RunMutatorType.EliteSurge, DevMenuStyle.Magic);
             Mutator(b, "Glass Horde", RunMutatorType.GlassHorde, DevMenuStyle.Warn);
             b.Button("End mutator", () => c.Events?.EndCurrentMutator(false), DevMenuStyle.Neutral);
-            b.Note("The bat ring and the goblin corridor are formations of the horde now: Spawn tab.");
+            b.Note("The Spawn tab lists this map's formations.");
 
             b.Section("Run end and data");
             b.Button("Kill hero", () =>

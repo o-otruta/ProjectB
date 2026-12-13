@@ -93,14 +93,14 @@ namespace ProjectB.UI.DevMenu
             notice = c.TestMode ? null : "Spawning runs: turn on Test mode to stop it";
         }
 
-        /// <summary>One button per formation of the density config: "Formation: bat ring", "Formation: goblin corridor"...</summary>
+        /// <summary>One button per formation available on the current map.</summary>
         private void FormationButtons(DevMenuBuilder b)
         {
-            DensityCurveConfig density = c.Waves != null ? c.Waves.DensityConfig : null;
-            if (density == null || density.patterns == null) return;
-            for (int i = 0; i < density.patterns.Count; i++)
+            var formations = c.Waves != null ? c.Waves.Director.FormationPatterns : null;
+            if (formations == null) return;
+            for (int i = 0; i < formations.Count; i++)
             {
-                SpawnPatternData pattern = density.patterns[i];
+                SpawnPatternData pattern = formations[i];
                 if (pattern == null) continue;
                 string label = "Formation: " + (string.IsNullOrEmpty(pattern.patternId) ? pattern.name : pattern.patternId.Replace('_', ' '));
                 b.Button(label, () => Close(() => SpawnFormation(pattern)),
@@ -176,14 +176,11 @@ namespace ProjectB.UI.DevMenu
                     if (entry != null && entry.enemy != null) Add(entry.enemy, $"{Pretty(entry.enemy)} {Clock(entry.debutSeconds)}");
                 }
             }
-            DensityCurveConfig density = c.Waves.DensityConfig;
-            if (density != null && density.patterns != null)
+            var formations = c.Waves.Director.FormationPatterns;
+            for (int i = 0; i < formations.Count; i++)
             {
-                for (int i = 0; i < density.patterns.Count; i++)
-                {
-                    EnemyData own = density.patterns[i] != null ? density.patterns[i].overrideEnemy : null;
-                    Add(own, $"{Pretty(own)} (formation)");
-                }
+                EnemyData own = formations[i] != null ? formations[i].overrideEnemy : null;
+                Add(own, $"{Pretty(own)} (formation)");
             }
             // Enemies that left this map for maps 2-4 (Skeleton Runner, Void Summoner, Frost Wisp in 22.3b).
             if (config.otherMapEnemies != null)

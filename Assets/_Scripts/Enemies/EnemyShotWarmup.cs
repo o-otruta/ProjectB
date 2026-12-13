@@ -38,5 +38,12 @@ namespace ProjectB.Enemies
             }
             pool.Prewarm(weapon, ShotsPerShooter);
         }
+
+        /// <summary>Readies a map boss's elemental volley and its materials before the fight.</summary>
+        public static void WarmMapBoss(EnemyProjectilePool pool, BossData boss)
+        {
+            if (pool == null || boss == null || EnemyWeaponData.ElementOf(boss.volleyWeaponData) == Element.None) return;
+            pool.Prewarm(boss.volleyWeaponData, boss.volleyProjectileCount);
+        }
     }
 }

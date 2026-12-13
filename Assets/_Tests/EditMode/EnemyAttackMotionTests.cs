@@ -311,6 +311,10 @@ namespace ProjectB.Tests.EditMode
             AssertFrames("ShieldOrc", "ShieldOrc_Attack_00", "ShieldOrc_Attack_01");
             AssertFrames("GoblinShooter", "GoblinShooter_Throw_00", "GoblinShooter_Throw_01");
             AssertFrames("GoblinShaman", "GoblinShaman_Cast_00", "GoblinShaman_Cast_01");
+            AssertFrames("SwampZombie", "SwampZombie_Attack_00", "SwampZombie_Attack_01");
+            AssertFrames("BloatedCorpse", "BloatedCorpse_Attack_00", "BloatedCorpse_Attack_01");
+            AssertFrames("SkeletonArcher", "SkeletonArcher_Shoot_00", "SkeletonArcher_Shoot_01");
+            AssertFrames("BogWitch", "BogWitch_Cast_00", "BogWitch_Cast_01");
 
             AssertScale("OrcChargerData", 1.3f);
             AssertScale("ShieldOrcData", 1.3f);
@@ -318,6 +322,46 @@ namespace ProjectB.Tests.EditMode
             AssertScale("BatData", 0.8f);
             AssertScale("GoblinRaiderData", 0.8f);
             AssertScale("BombSlimeData", 0f);
+        }
+
+        [Test]
+        public void CorpseSpitFrames_ReleaseCancelAndReturnToMelee_WithoutAllocating()
+        {
+            EnemyBase corpse = SpawnPrefabBiter("Assets/_Prefabs/Enemies/BloatedCorpse.prefab", out _, out Transform visuals);
+            var animator = visuals.GetComponentInChildren<VoxelMeshAnimator>();
+            EnemyAttackMotion motion = corpse.AttackMotion;
+            Transform root = corpse.transform;
+            Vector3 target = Vector3.forward * 4f;
+            animator.Play();
+
+            motion.BeginWindup(root, target, 0.6f, 1f, secondary: true);
+            StringAssert.Contains("BloatedCorpse_Spit_00", AssetDatabase.GetAssetPath(animator.TargetMeshFilter.sharedMesh));
+            motion.Release();
+            StringAssert.Contains("BloatedCorpse_Spit_01", AssetDatabase.GetAssetPath(animator.TargetMeshFilter.sharedMesh));
+            motion.Cancel();
+            Assert.IsFalse(animator.IsShowingAction);
+            motion.Lunge(root, target, 1f);
+            Assert.AreSame(animator.ActionFrames[0], animator.TargetMeshFilter.sharedMesh);
+            motion.Tick(config.lungeOut + Step);
+            Assert.AreSame(animator.ActionFrames[1], animator.TargetMeshFilter.sharedMesh);
+            motion.Stop();
+            animator.Advance(Step);
+
+            Assert.IsTrue(GcAllocs.CanCount());
+            GcAllocs.Begin();
+            for (int i = 0; i < 100; i++)
+            {
+                motion.BeginWindup(root, target, 0.6f, 1f, secondary: true);
+                motion.Release();
+                motion.Cancel();
+                motion.Lunge(root, target, 1f);
+                motion.Tick(config.lungeOut + Step);
+                motion.Stop();
+                animator.Advance(Step);
+            }
+            int allocations = GcAllocs.End();
+            Assert.AreEqual(0, allocations);
+            Assert.IsFalse(animator.IsShowingAction);
         }
 
         // ---------------------------------------------------------------- cost

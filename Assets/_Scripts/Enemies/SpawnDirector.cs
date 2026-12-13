@@ -52,7 +52,7 @@ namespace ProjectB.Enemies
         private int totalFormationSpawns;
         private int lastFormationCount;
         private SpawnFormationType lastFormationType;
-        // Seconds before each pattern of densityConfig.patterns (same index) may be picked again.
+        // Seconds before each pattern of FormationPatterns (same index) may be picked again.
         private float[] patternCooldowns = Array.Empty<float>();
         private FormationStreamRunner streamRunner;
 
@@ -61,6 +61,8 @@ namespace ProjectB.Enemies
 
         /// <summary>Roster and multipliers at the run's moment (22.1c); the wave manager's when not injected.</summary>
         private EnemyScaling Scaling => scaling ??= enemySpawner.Scaling;
+
+        public IReadOnlyList<SpawnPatternData> FormationPatterns => RunScheduleConfig.FormationsFor(Scaling.Schedule, densityConfig);
 
         public float SpawnAccumulator => spawnAccumulator;
         public float CurrentTargetAlive { get; private set; }
@@ -455,7 +457,7 @@ namespace ProjectB.Enemies
 
         private void TickFormationScheduler(float dt, float seconds, float targetAlive)
         {
-            if (densityConfig == null || densityConfig.patterns == null || densityConfig.patterns.Count == 0)
+            if (densityConfig == null || FormationPatterns.Count == 0)
             {
                 return;
             }
@@ -696,7 +698,7 @@ namespace ProjectB.Enemies
             eligiblePatternsBuffer.Clear();
             float totalWeight = 0f;
             float minutes = seconds / 60f;
-            var list = densityConfig.patterns;
+            var list = FormationPatterns;
             for (int i = 0; i < list.Count; i++)
             {
                 SpawnPatternData p = list[i];
@@ -868,7 +870,7 @@ namespace ProjectB.Enemies
 
         private void EnsurePatternCooldowns()
         {
-            int count = densityConfig != null && densityConfig.patterns != null ? densityConfig.patterns.Count : 0;
+            int count = FormationPatterns.Count;
             if (patternCooldowns.Length != count)
             {
                 patternCooldowns = count > 0 ? new float[count] : Array.Empty<float>();
@@ -890,8 +892,8 @@ namespace ProjectB.Enemies
 
         private int IndexOfPattern(SpawnPatternData pattern)
         {
-            if (pattern == null || densityConfig == null || densityConfig.patterns == null) return -1;
-            var list = densityConfig.patterns;
+            if (pattern == null) return -1;
+            var list = FormationPatterns;
             for (int i = 0; i < list.Count; i++)
             {
                 if (ReferenceEquals(list[i], pattern)) return i;

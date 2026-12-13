@@ -67,7 +67,7 @@ MonoBehaviour:
   teleportMinDistance: 7.9
   teleportBlockedRetry: 1
   teleportMaxDistance: 12.9
-  volleyWeaponData: {fileID: 11400000, guid: 9ac71db78e0b769459b6c47c7d670711, type: 2}
+  volleyWeaponData: {fileID: 11400000, guid: 2005def9ca4c9c7469ea71d2a18e9138, type: 2}
   volleyProjectileCount: 5
   volleySpreadAngle: 55
   volleyCooldown: 3.2
