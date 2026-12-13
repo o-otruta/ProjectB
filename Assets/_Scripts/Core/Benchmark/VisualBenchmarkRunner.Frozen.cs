@@ -76,7 +76,7 @@ namespace ProjectB.Core.Benchmark
             yield return WaitGameSeconds(0.25f);
 
             FrozenBuffer.Clear();
-            foreach (var enemy in waveManager.ActiveEnemies)
+            foreach (var enemy in enemySpawner.Registry.Enemies)
             {
                 if (enemy != null && !enemy.IsDead) FrozenBuffer.Add(enemy);
             }

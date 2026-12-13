@@ -117,7 +117,7 @@ namespace ProjectB.Tests.EditMode
                     Assert.IsTrue(waves.HasEnemyPool(pattern.overrideEnemy), $"{pattern.name}: no pool for its enemy");
             }
 
-            Assert.AreEqual(0, waves.TotalEnemiesSpawned, "Nothing spawned yet");
+            Assert.AreEqual(0, waves.Registry.TotalSpawned, "Nothing spawned yet");
             // Boss minions have pools too (bosses keep theirs), so the container may hold a few more.
             Assert.GreaterOrEqual(EnemyContainer(waves).childCount, expected.Count,
                 "One ready instance of every enemy type, made before the fight");
@@ -182,7 +182,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         /// <summary>Spawns and removes one enemy of each type; returns how many spawned (no Assert inside: it allocates).</summary>
-        private static int SpawnAndDespawnEach(WaveManager waves, List<EnemyData> types)
+        private static int SpawnAndDespawnEach(EnemySpawner waves, List<EnemyData> types)
         {
             int spawned = 0;
             for (int i = 0; i < types.Count; i++)
@@ -195,7 +195,7 @@ namespace ProjectB.Tests.EditMode
             return spawned;
         }
 
-        private (WaveManager waves, RunScheduleConfig schedule, DensityCurveConfig density, GameEventBus bus) CreateForestWaves()
+        private (EnemySpawner waves, RunScheduleConfig schedule, DensityCurveConfig density, GameEventBus bus) CreateForestWaves()
         {
             var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>(EnemyRulesPath);
             Assert.IsNotNull(config, EnemyRulesPath);
@@ -209,19 +209,19 @@ namespace ProjectB.Tests.EditMode
             var hero = heroGo.AddComponent<HeroHealth>();
             hero.Construct(new HeroRuntimeStats(), bus, null);
 
-            var go = Track(new GameObject("EnemyPoolTestWaves", typeof(WaveManager)));
-            var waves = go.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waves, config);
+            var go = Track(new GameObject("EnemyPoolTestWaves", typeof(EnemySpawner)));
+            var waves = go.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waves, config);
             waves.Construct(hero, null, bus, null, densityCurveConfig: density);
             waves.SetRunSchedule(schedule);
             return (waves, schedule, density, bus);
         }
 
-        private static Transform EnemyContainer(WaveManager waves)
+        private static Transform EnemyContainer(EnemySpawner waves)
         {
-            var container = typeof(WaveManager).GetField("enemyContainer", BindingFlags.Instance | BindingFlags.NonPublic)
+            var container = typeof(EnemySpawner).GetField("enemyContainer", BindingFlags.Instance | BindingFlags.NonPublic)
                 .GetValue(waves) as Transform;
-            Assert.IsNotNull(container, "WaveManager.enemyContainer");
+            Assert.IsNotNull(container, "EnemySpawner.enemyContainer");
             return container;
         }
     }

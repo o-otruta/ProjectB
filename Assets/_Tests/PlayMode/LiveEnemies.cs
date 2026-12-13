@@ -9,7 +9,7 @@ namespace ProjectB.Tests.PlayMode
     /// </summary>
     public static class LiveEnemies
     {
-        public static EnemyData Find(WaveManager waves, EnemyRulesConfig rules, string assetName)
+        public static EnemyData Find(EnemySpawner waves, EnemyRulesConfig rules, string assetName)
         {
             RunScheduleConfig schedule = waves != null ? waves.Scaling.Schedule : null;
             if (schedule != null && schedule.enemies != null)

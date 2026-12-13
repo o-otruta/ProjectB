@@ -28,7 +28,7 @@ namespace ProjectB.Core
 
         private readonly GameEventBus events;
         private readonly GameManager game;
-        private readonly WaveManager waves;
+        private readonly EnemySpawner waves;
         private readonly HeroHealth hero;
         private readonly RunStatistics statistics;
         private readonly RunScheduleProvider schedules;
@@ -40,7 +40,7 @@ namespace ProjectB.Core
         private readonly List<EnemyBase> sweep = new List<EnemyBase>(SweepCapacity);
         private readonly Action<RunVictoryEvent> handleVictory;
 
-        public RunVictoryService(GameEventBus events, GameManager game, WaveManager waves, HeroHealth hero,
+        public RunVictoryService(GameEventBus events, GameManager game, EnemySpawner waves, HeroHealth hero,
             RunStatistics statistics, RunScheduleProvider schedules, RunVictoryConfig config, CoinManager coins,
             XpManager crystals, DeathDebrisSystem debris, CameraController cameraController)
         {
@@ -100,7 +100,7 @@ namespace ProjectB.Core
         {
             if (waves == null) return 0;
             sweep.Clear();
-            HashSet<EnemyBase>.Enumerator enumerator = waves.GetActiveEnemyEnumerator();
+            HashSet<EnemyBase>.Enumerator enumerator = waves.Registry.GetEnumerator();
             while (enumerator.MoveNext())
             {
                 EnemyBase enemy = enumerator.Current;

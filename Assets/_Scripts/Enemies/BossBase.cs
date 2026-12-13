@@ -69,7 +69,7 @@ namespace ProjectB.Enemies
         public bool IsTimedEnraged => timedEnrageLevel > 0;
         protected override bool HasEnrageRim => timedEnrageLevel > 0;
 
-        /// <summary>Хук от WaveManager: зона замедления героя (позиция, радиус, длительность, slowFactor).</summary>
+        /// <summary>Хук от EnemySpawner: зона замедления героя (позиция, радиус, длительность, slowFactor).</summary>
         public void SetHeroSlowZoneSpawner(System.Action<Vector3, float, float, float> spawner) => heroSlowZoneSpawner = spawner;
 
         protected void SpawnHeroSlowZone(Vector3 position, float radius, float duration, float slowFactor)

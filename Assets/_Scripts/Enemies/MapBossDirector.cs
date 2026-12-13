@@ -22,7 +22,7 @@ namespace ProjectB.Enemies
     /// </summary>
     public sealed class MapBossDirector : ITickable
     {
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly RunScheduleProvider provider;
         private readonly RunClock clock;
         private readonly GameEventBus eventBus;
@@ -38,13 +38,13 @@ namespace ProjectB.Enemies
 
         [Inject]
         public MapBossDirector(
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             RunScheduleProvider provider,
             RunClock clock,
             GameEventBus eventBus = null,
             GameManager gameManager = null)
         {
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.provider = provider ?? new RunScheduleProvider();
             this.clock = clock ?? new RunClock();
             this.eventBus = eventBus;
@@ -122,7 +122,7 @@ namespace ProjectB.Enemies
             if (HasSpawnedBoss || bossSeconds < 0f || now < bossSeconds || !CanSpawnNow()) return;
 
             RunScheduleConfig schedule = Schedule;
-            EnemyBase boss = waveManager.SpawnMapBoss(schedule.boss, schedule.bossHpMultiplier, schedule.bossDamageMultiplier);
+            EnemyBase boss = enemySpawner.SpawnMapBoss(schedule.boss, schedule.bossHpMultiplier, schedule.bossDamageMultiplier);
             if (boss == null) return;
 
             HasSpawnedBoss = true;
@@ -143,7 +143,7 @@ namespace ProjectB.Enemies
 
         private bool IsRunLost()
         {
-            if (waveManager != null && waveManager.IsHeroDead) return true;
+            if (enemySpawner != null && enemySpawner.IsHeroDead) return true;
             return gameManager != null && gameManager.IsGameOver;
         }
 
@@ -165,8 +165,8 @@ namespace ProjectB.Enemies
 
         private bool CanSpawnNow()
         {
-            if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget) return false;
-            if (waveManager.IsAttractMode || waveManager.IsSpawnFrozen) return false;
+            if (enemySpawner == null || enemySpawner.IsHeroDead || !enemySpawner.HasHeroTarget) return false;
+            if (enemySpawner.IsAttractMode || enemySpawner.IsSpawnFrozen) return false;
             return gameManager == null || gameManager.CurrentState == GameState.Playing;
         }
 

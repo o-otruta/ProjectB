@@ -19,7 +19,7 @@ namespace ProjectB.Core
     {
         private readonly GameEventBus eventBus;
         private readonly RunStatistics runStatistics;
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly HeroRuntimeStats runtimeStats;
         private readonly HeroEconomy heroEconomy;
         private readonly AchievementManager achievementManager;
@@ -35,7 +35,7 @@ namespace ProjectB.Core
         public MetaRunRewardsHandler(
             GameEventBus eventBus,
             RunStatistics runStatistics,
-            WaveManager waveManager = null,
+            EnemySpawner enemySpawner = null,
             HeroRuntimeStats runtimeStats = null,
             HeroEconomy heroEconomy = null,
             AchievementManager achievementManager = null,
@@ -44,11 +44,11 @@ namespace ProjectB.Core
         {
             this.eventBus = eventBus;
             this.runStatistics = runStatistics;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.runtimeStats = runtimeStats;
             this.heroEconomy = heroEconomy;
             this.achievementManager = achievementManager;
-            this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? waveManager?.RuntimeModifiers;
+            this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? enemySpawner?.RuntimeModifiers;
             this.runRulesConfig = runRulesConfig;
         }
 
@@ -89,9 +89,9 @@ namespace ProjectB.Core
             started = false;
         }
 
-        private int MiniBossShards => waveManager != null && waveManager.Config != null ? waveManager.Config.miniBossShardReward : 1;
-        private int BossShards => waveManager != null && waveManager.Config != null ? waveManager.Config.bossShardReward : 5;
-        private int ShrineShards => waveManager != null && waveManager.Config != null ? waveManager.Config.shrineShardReward : 2;
+        private int MiniBossShards => enemySpawner != null && enemySpawner.Config != null ? enemySpawner.Config.miniBossShardReward : 1;
+        private int BossShards => enemySpawner != null && enemySpawner.Config != null ? enemySpawner.Config.bossShardReward : 5;
+        private int ShrineShards => enemySpawner != null && enemySpawner.Config != null ? enemySpawner.Config.shrineShardReward : 2;
 
         private void OnEnemyDied(EnemyDiedEvent evt)
         {

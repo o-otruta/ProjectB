@@ -270,7 +270,7 @@ namespace ProjectB.EditorScripts
 
                 var c = gameScope.Container;
                 var gameManager = c.Resolve(typeof(GameManager)) as GameManager;
-                var waveManager = c.Resolve(typeof(WaveManager)) as WaveManager;
+                var enemySpawner = c.Resolve(typeof(EnemySpawner)) as EnemySpawner;
                 var heroHealth = c.Resolve(typeof(HeroHealth)) as HeroHealth;
                 var heroCombat = c.Resolve(typeof(HeroCombat)) as HeroCombat;
                 var heroAbilities = c.Resolve(typeof(HeroAbilities)) as HeroAbilities;
@@ -283,14 +283,14 @@ namespace ProjectB.EditorScripts
                 var eventBus = c.Resolve(typeof(GameEventBus)) as GameEventBus;
                 var cheatMenu = c.Resolve(typeof(DebugCheatMenu)) as DebugCheatMenu;
 
-                waveManager?.SetFtueRun(false);
+                enemySpawner?.SetFtueRun(false);
                 Time.timeScale = 1f;
                 Time.captureDeltaTime = 0f;
                 gameManager?.SetGameplaySpeed(1f);
 
                 if (muteSfx)
                 {
-                    waveManager?.SetSpawnFrozen(true);
+                    enemySpawner?.SetSpawnFrozen(true);
                     audioManager?.PlayMusic(MusicType.Gameplay);
                 }
                 else
@@ -310,7 +310,7 @@ namespace ProjectB.EditorScripts
                         heroAbilities,
                         heroUltimate,
                         runStatistics,
-                        waveManager,
+                        enemySpawner,
                         arena,
                         projectilePool,
                         cardSelectionUI,
@@ -331,7 +331,7 @@ namespace ProjectB.EditorScripts
                     }
 
                     // 2:48 of run time (the old wave 10): a mid-early crowd for the mix.
-                    waveManager?.JumpToTime(168f);
+                    enemySpawner?.JumpToTime(168f);
                     // Brief settle so enemies close in before 60s window starts
                     float settleEnd = Time.realtimeSinceStartup + 2.5f;
                     while (Time.realtimeSinceStartup < settleEnd)

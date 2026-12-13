@@ -134,7 +134,7 @@ namespace ProjectB.Core.Benchmark
                 if (weapon != null) weapon.enabled = weaponWasOn;
                 if (pass.IsLandscape && cameraController != null) cameraController.SetLandscapeFovOverride(pass.Fovs[0]);
                 cheatMenu.ClearAllMobs();
-                waveManager.Elemental?.Surfaces.Clear();
+                enemySpawner.Elemental?.Surfaces.Clear();
             }
         }
 
@@ -145,7 +145,7 @@ namespace ProjectB.Core.Benchmark
         private IEnumerator StageAttackRing(bool withRanged, bool landscape, bool spread = false)
         {
             cheatMenu.ClearAllMobs();
-            waveManager.Elemental?.Surfaces.Clear();
+            enemySpawner.Elemental?.Surfaces.Clear();
             Random.InitState(settings.Seed);
             Vector3 hero = heroHealth.transform.position;
             int count = settings.AttackBiters.Count;
@@ -154,7 +154,7 @@ namespace ProjectB.Core.Benchmark
             {
                 float angle = (90f + i * 360f / count) * Mathf.Deg2Rad;
                 Vector3 at = hero + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
-                EnemyBase enemy = waveManager.SpawnEventEnemy(settings.AttackBiters[i], at);
+                EnemyBase enemy = enemySpawner.SpawnEventEnemy(settings.AttackBiters[i], at);
                 if (spread && enemy != null) enemy.ApplySlow(AttackHoldSlow, 600f);
             }
 
@@ -162,12 +162,12 @@ namespace ProjectB.Core.Benchmark
             {
                 Vector3 axis = landscape ? Vector3.right : Vector3.forward;
                 if (settings.AttackShooter != null)
-                    waveManager.SpawnEventEnemy(settings.AttackShooter, hero + axis * AttackShooterDistance);
+                    enemySpawner.SpawnEventEnemy(settings.AttackShooter, hero + axis * AttackShooterDistance);
                 if (settings.AttackShaman != null)
                 {
                     Vector3 puddle = hero - axis * AttackShamanDistance;
-                    waveManager.Elemental?.Surfaces.Create(SurfaceType.Water, puddle, AttackPuddleRadius, 60f, ElementOwner.Enemy);
-                    waveManager.SpawnEventEnemy(settings.AttackShaman, puddle);
+                    enemySpawner.Elemental?.Surfaces.Create(SurfaceType.Water, puddle, AttackPuddleRadius, 60f, ElementOwner.Enemy);
+                    enemySpawner.SpawnEventEnemy(settings.AttackShaman, puddle);
                 }
             }
 

@@ -307,8 +307,8 @@ namespace ProjectB.Tests.EditMode
             var bus = new GameEventBus();
             var hh = Track(new GameObject("JumpHero")).AddComponent<HeroHealth>();
             hh.Construct(new HeroRuntimeStats(), bus, null);
-            var wm = Track(new GameObject("JumpWaveMgr", typeof(WaveManager))).GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(wm, wave);
+            var wm = Track(new GameObject("JumpWaveMgr", typeof(EnemySpawner))).GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(wm, wave);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
             var clock = new RunClock();
             var director = new SpawnDirector(wm, density, runClock: clock);
@@ -375,8 +375,8 @@ namespace ProjectB.Tests.EditMode
             var bus = new GameEventBus();
             var hh = Track(new GameObject("MixHero")).AddComponent<HeroHealth>();
             hh.Construct(new HeroRuntimeStats(), bus, null);
-            var wm = Track(new GameObject("MixWaveMgr", typeof(WaveManager))).GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(wm, cfg);
+            var wm = Track(new GameObject("MixWaveMgr", typeof(EnemySpawner))).GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(wm, cfg);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
             wm.SetRunSchedule(schedule);
             wm.EnsurePoolsInitialized();
@@ -386,16 +386,16 @@ namespace ProjectB.Tests.EditMode
             clock.JumpTo(clockSeconds);
             var director = new SpawnDirector(wm, density, runClock: clock);
             director.Initialize();
-            for (int i = 0; i < 60 && wm.EnemiesAlive < 200; i++) director.TickWithDeltaTime(0.1f);
+            for (int i = 0; i < 60 && wm.Registry.Count < 200; i++) director.TickWithDeltaTime(0.1f);
 
             int count = 0;
-            foreach (EnemyBase e in wm.ActiveEnemies)
+            foreach (EnemyBase e in wm.Registry.Enemies)
             {
                 if (e.EnemyData == counted) count++;
             }
-            alive = wm.EnemiesAlive;
+            alive = wm.Registry.Count;
 
-            var buffer = new List<EnemyBase>(wm.ActiveEnemies);
+            var buffer = new List<EnemyBase>(wm.Registry.Enemies);
             for (int i = 0; i < buffer.Count; i++) wm.DespawnTrackedEnemy(buffer[i]);
             return count;
         }

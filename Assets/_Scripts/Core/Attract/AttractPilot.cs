@@ -25,7 +25,7 @@ namespace ProjectB.Core.Attract
         private readonly HeroCombat heroCombat;
         private readonly HeroAbilities heroAbilities;
         private readonly HeroUltimate heroUltimate;
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly ArenaGenerator arenaGenerator;
         private readonly EnemyProjectilePool enemyProjectilePool;
 
@@ -41,7 +41,7 @@ namespace ProjectB.Core.Attract
             HeroCombat heroCombat,
             HeroAbilities heroAbilities,
             HeroUltimate heroUltimate,
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             ArenaGenerator arenaGenerator,
             EnemyProjectilePool enemyProjectilePool)
         {
@@ -51,7 +51,7 @@ namespace ProjectB.Core.Attract
             this.heroCombat = heroCombat;
             this.heroAbilities = heroAbilities;
             this.heroUltimate = heroUltimate;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.arenaGenerator = arenaGenerator;
             this.enemyProjectilePool = enemyProjectilePool;
         }
@@ -97,7 +97,7 @@ namespace ProjectB.Core.Attract
                     heroHealth,
                     heroCombat,
                     heroAbilities,
-                    waveManager,
+                    enemySpawner,
                     enemyProjectilePool);
 
                 if (heroUltimate != null && heroUltimate.IsReady && steering.EnemiesInUltRadius >= ULT_MIN_NEARBY_ENEMIES)

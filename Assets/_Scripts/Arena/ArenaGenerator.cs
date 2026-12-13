@@ -39,7 +39,7 @@ namespace ProjectB.Arena
         private RunStatistics _runStatistics;
         private HeroRuntimeStats _runtimeStats;
         private BarrelConfig _barrelConfig;
-        private WaveManager _waveManager;
+        private EnemySpawner _enemySpawner;
         private GameManager _gameManager;
 
         private readonly List<ExplosiveBarrel> _spawnedBarrels = new List<ExplosiveBarrel>();
@@ -115,9 +115,9 @@ namespace ProjectB.Arena
         {
             if (_resolver == null) return;
 
-            if (_waveManager == null)
+            if (_enemySpawner == null)
             {
-                _resolver.TryResolve(out _waveManager);
+                _resolver.TryResolve(out _enemySpawner);
             }
 
             if (_gameManager == null)
@@ -834,7 +834,7 @@ namespace ProjectB.Arena
             GameObject go = Instantiate(_config.ChallengeShrinePrefab, position, Quaternion.identity, parent);
             var shrine = go.GetComponent<ChallengeShrine>();
             if (shrine == null) shrine = go.AddComponent<ChallengeShrine>();
-            shrine.Initialize(_heroHealth, _heroEconomy, _heroExperience, _waveManager, _gameManager, _eventBus);
+            shrine.Initialize(_heroHealth, _heroEconomy, _heroExperience, _enemySpawner, _gameManager, _eventBus);
             shrine.SetRewardMultiplier(_runtimeStats != null ? _runtimeStats.SecretRewardMultiplier : 1f);
             if (_groundFx == null) _resolver?.TryResolve(out _groundFx);
             shrine.SetGroundFx(_groundFx);

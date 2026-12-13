@@ -13,14 +13,14 @@ namespace ProjectB.Enemies
     {
         private const int ShadowBatchSize = 1023;
         private static readonly ProfilerMarker TickMarker = new ProfilerMarker("EnemyTickSystem.Tick");
-        private readonly WaveManager waves;
+        private readonly EnemySpawner waves;
         private readonly ArenaGenerator arena;
         private readonly List<(EnemyBase Enemy, uint Generation)> snapshot = new(512);
         private readonly Matrix4x4[] shadowMatrices;
         private readonly Mesh shadowQuad;
         private readonly RenderParams shadowRenderParams;
 
-        public EnemyTickSystem(WaveManager waves, ArenaGenerator arena = null)
+        public EnemyTickSystem(EnemySpawner waves, ArenaGenerator arena = null)
         {
             this.waves = waves;
             this.arena = arena;
@@ -57,7 +57,7 @@ namespace ProjectB.Enemies
             float deltaTime = Time.deltaTime;
             using (TickMarker.Auto())
             {
-                var enemies = waves.GetActiveEnemyEnumerator();
+                var enemies = waves.Registry.GetEnumerator();
                 while (enemies.MoveNext())
                 {
                     var enemy = enemies.Current;
@@ -88,7 +88,7 @@ namespace ProjectB.Enemies
             if (shadowQuad == null || waves == null || !waves.isActiveAndEnabled) return;
             var config = arena.Config;
             int count = 0;
-            var enemies = waves.GetActiveEnemyEnumerator();
+            var enemies = waves.Registry.GetEnumerator();
             while (enemies.MoveNext())
             {
                 var enemy = enemies.Current;

@@ -30,7 +30,7 @@ namespace ProjectB.Tests.EditMode
             }
             tracked.Clear();
 
-            // EditMode does not run WaveManager.OnDestroy: the root containers of each rig's pooled enemies and zones
+            // EditMode does not run EnemySpawner.OnDestroy: the root containers of each rig's pooled enemies and zones
             // would stay in the scene and be found by the next suite's overlap queries.
             DestroyRoots("EnemyContainer");
             DestroyRoots("FrostZoneContainer");
@@ -204,7 +204,7 @@ namespace ProjectB.Tests.EditMode
         {
             public GameEventBus Bus;
             public HeroHealth Hero;
-            public WaveManager Waves;
+            public EnemySpawner Waves;
             public RunEventService Events;
             public RunTimeline Timeline;
             public MiniBossSpawner MiniBosses;
@@ -260,9 +260,9 @@ namespace ProjectB.Tests.EditMode
                 schedule.enemies = new[] { new RunEnemyEntry { enemy = mob, debutSeconds = 0f, spawnWeight = 1f } };
             }
 
-            var wavesGo = Track(new GameObject("TimelineWaves", typeof(WaveManager)));
-            rig.Waves = wavesGo.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(rig.Waves, cfg);
+            var wavesGo = Track(new GameObject("TimelineWaves", typeof(EnemySpawner)));
+            rig.Waves = wavesGo.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(rig.Waves, cfg);
             rig.Waves.Construct(rig.Hero, null, rig.Bus, null);
             rig.Waves.SetFtueRun(ftueRun);
             rig.Waves.SetRunSchedule(schedule);

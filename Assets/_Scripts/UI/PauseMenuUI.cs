@@ -58,7 +58,7 @@ namespace ProjectB.UI
         private GameManager gameManager;
         private AudioManager audioManager;
         private RunStatistics runStatistics;
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private MapBossDirector bossDirector;
         private ProjectB.Elements.ElementPower elementPower;
         private ProjectB.Elements.HeroElementStatus heroElementStatus;
@@ -90,7 +90,7 @@ namespace ProjectB.UI
             GameManager gameManager,
             AudioManager audioManager = null,
             RunStatistics runStatistics = null,
-            WaveManager waveManager = null,
+            EnemySpawner enemySpawner = null,
             HeroAbilities heroAbilities = null,
             GameInputService gameInput = null,
             InputModeService inputModeService = null,
@@ -119,7 +119,7 @@ namespace ProjectB.UI
             this.gameManager = gameManager;
             this.audioManager = audioManager;
             this.runStatistics = runStatistics;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.heroAbilities = heroAbilities;
             this.gameInput = gameInput;
             this.inputModeService = inputModeService;

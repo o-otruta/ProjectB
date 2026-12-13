@@ -169,7 +169,7 @@ namespace ProjectB.UI.DevMenu
             if (c.Waves == null || c.Health == null) return;
             Vector3 heroPos = c.Health.transform.position;
             targets.Clear();
-            foreach (EnemyBase enemy in c.Waves.ActiveEnemies)
+            foreach (EnemyBase enemy in c.Waves.Registry.Enemies)
             {
                 if (enemy != null && !enemy.IsDead) targets.Add(enemy);
             }

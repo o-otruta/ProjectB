@@ -168,9 +168,9 @@ namespace ProjectB.Tests.EditMode
             cfg.mutatorsEnabled = true;
             cfg.mutators = new List<RunMutatorData> { fogMutator };
 
-            var waveGo = Track(new GameObject("FogWarmupWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("FogWarmupWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
 
             var evtGo = Track(new GameObject("FogWarmupEventMgr", typeof(RunEventService)));
             var evtMgr = evtGo.AddComponent<RunEventService>();

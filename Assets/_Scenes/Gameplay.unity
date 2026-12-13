@@ -745,7 +745,7 @@ GameObject:
   - component: {fileID: 34485523}
   - component: {fileID: 34485522}
   m_Layer: 0
-  m_Name: WaveManager
+  m_Name: EnemySpawner
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -762,8 +762,8 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5a142f0169f7c41488b1275b9d5528e9, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ProjectB.Enemies.WaveManager
-  waveConfig: {fileID: 11400000, guid: 53fc3e9edb0905f468b0c71baab59c15, type: 2}
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Enemies.EnemySpawner
+  enemyRules: {fileID: 11400000, guid: 53fc3e9edb0905f468b0c71baab59c15, type: 2}
 --- !u!4 &34485523
 Transform:
   m_ObjectHideFlags: 0
@@ -39855,7 +39855,7 @@ GameObject:
   - component: {fileID: 1748518367}
   - component: {fileID: 1748518368}
   m_Layer: 0
-  m_Name: WaveEventManager
+  m_Name: RunEventService
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -39887,7 +39887,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5c6d82697bbd27e43875b04607f57607, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Enemies.WaveEventManager
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Enemies.RunEventService
   overrideConfig: {fileID: 0}
   arenaDirectionalLight: {fileID: 659264334}
 --- !u!1 &1751560095

@@ -158,7 +158,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Despawn_LikeTheVictorySweep_LeavesNoOil()
         {
-            // RunVictoryService and the attract reset remove enemies with WaveManager.DespawnAllActiveEnemies →
+            // RunVictoryService and the attract reset remove enemies with EnemySpawner.DespawnAllActiveEnemies →
             // EnemyBase.Despawn, which never calls OnBeforeDeathBroadcast: no death, no oil.
             ElementalSystem system = NewSystem(out GameEventBus bus);
             OilSlimeEnemy slime = Spawn(LoadData(), Vector3.zero, bus, system);

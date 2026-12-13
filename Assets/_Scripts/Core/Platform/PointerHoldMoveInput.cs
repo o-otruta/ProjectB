@@ -66,8 +66,8 @@ namespace ProjectB.Core
         }
 
         /// <summary>
-        /// Scene components are resolved on the first tick, not here: WaveManager reaches MoveInputService through
-        /// the scene (HeroMovement), MoveInputService resolves this source and GameManager resolves WaveManager, so
+        /// Scene components are resolved on the first tick, not here: EnemySpawner reaches MoveInputService through
+        /// the scene (HeroMovement), MoveInputService resolves this source and GameManager resolves EnemySpawner, so
         /// taking GameManager at construction would close a cycle while the container is built.
         /// </summary>
         [Inject]

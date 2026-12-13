@@ -21,7 +21,7 @@ namespace ProjectB.UI
     /// </summary>
     public partial class DebugCheatMenu : MonoBehaviour
     {
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private HeroHealth heroHealth;
         private HeroExperience heroExperience;
         private HeroEconomy heroEconomy;
@@ -41,7 +41,7 @@ namespace ProjectB.UI
 
         [Inject]
         public void Construct(
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             HeroHealth heroHealth,
             HeroExperience heroExperience,
             HeroEconomy heroEconomy,
@@ -59,7 +59,7 @@ namespace ProjectB.UI
             ProjectB.Visuals.LightingPresetService lighting = null,
             RunClock runClock = null)
         {
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.heroHealth = heroHealth;
             this.heroExperience = heroExperience;
             this.heroEconomy = heroEconomy;
@@ -101,7 +101,7 @@ namespace ProjectB.UI
 
         public DevMenuContext Context => context ??= new DevMenuContext
         {
-            Waves = waveManager,
+            Waves = enemySpawner,
             Health = heroHealth,
             Experience = heroExperience,
             Economy = heroEconomy,

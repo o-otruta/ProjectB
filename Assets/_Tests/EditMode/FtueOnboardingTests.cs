@@ -182,7 +182,7 @@ namespace ProjectB.Tests.EditMode
         // The first run's lighter windows by run time (0.75 / 0.85 HP, 0.85 / 0.90 damage): RunScheduleTests.
 
         [Test]
-        public void WaveManager_AndRunEventService_FtueRun_UsesLighterCounts_DisablesElitesAndEvents()
+        public void EnemySpawner_AndRunEventService_FtueRun_UsesLighterCounts_DisablesElitesAndEvents()
         {
             EnemyRulesConfig assetConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             EnemyRulesConfig testConfig = Track(UnityEngine.Object.Instantiate(assetConfig));
@@ -210,9 +210,9 @@ namespace ProjectB.Tests.EditMode
             density.heavyHpMultiplier = 1f;
             density.patterns = new List<SpawnPatternData>();
 
-            var waveGo = Track(new GameObject("FtueWaveManager", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivate(waveMgr, "waveConfig", testConfig);
+            var waveGo = Track(new GameObject("FtueSpawner", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivate(waveMgr, "enemyRules", testConfig);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, sm, null, null, density);
             RunScheduleConfig schedule = Track(TestRunSchedules.ForEnemies(density, 1f, dummyEnemy));
             schedule.ftueWindows[0].targetAlive = 4;
@@ -234,20 +234,20 @@ namespace ProjectB.Tests.EditMode
                 director.TickWithDeltaTime(0.1f);
             }
             Assert.IsTrue(gate.IsHolding);
-            Assert.AreEqual(0, waveMgr.EnemiesAlive, "No enemy may spawn before the first move of the first run");
+            Assert.AreEqual(0, waveMgr.Registry.Count, "No enemy may spawn before the first move of the first run");
             Assert.AreEqual(0f, director.Clock.Seconds, 1e-4f, "The run clock stands before the first move");
 
             moveInput.SetOverride(new Vector2(0f, 1f));
             gate.Tick();
             Assert.IsFalse(gate.IsHolding, "The first move starts the run");
 
-            for (int step = 0; step < 60 && waveMgr.EnemiesAlive < 4; step++)
+            for (int step = 0; step < 60 && waveMgr.Registry.Count < 4; step++)
             {
                 director.TickWithDeltaTime(0.1f);
             }
 
-            Assert.AreEqual(4, waveMgr.EnemiesAlive, "FTUE wave 1 should reach FTUE target 4 enemies");
-            foreach (EnemyBase e in waveMgr.ActiveEnemies)
+            Assert.AreEqual(4, waveMgr.Registry.Count, "FTUE wave 1 should reach FTUE target 4 enemies");
+            foreach (EnemyBase e in waveMgr.Registry.Enemies)
             {
                 Assert.IsFalse(e.IsElite, "FTUE window 1 must not spawn elites even at a 100 % elite chance");
                 // 0.75 of 100 HP; the HP curve is smooth by run time (22.1c), so a few seconds in it is up to ~1 % higher.

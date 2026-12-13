@@ -82,7 +82,7 @@ namespace ProjectB.Tests.EditMode
         {
             public GameEventBus Bus;
             public HeroHealth Hero;
-            public WaveManager Waves;
+            public EnemySpawner Waves;
             public RunScheduleConfig Schedule;
             public RunScheduleProvider Provider;
             public RunClock Clock;
@@ -106,7 +106,7 @@ namespace ProjectB.Tests.EditMode
             public int CountAlive()
             {
                 int count = 0;
-                foreach (EnemyBase e in Waves.ActiveEnemies)
+                foreach (EnemyBase e in Waves.Registry.Enemies)
                 {
                     if (e != null && !e.IsDead && e.gameObject.activeInHierarchy) count++;
                 }
@@ -148,9 +148,9 @@ namespace ProjectB.Tests.EditMode
             rig.Schedule.victoryCoinMultiplier = 1.5f;
             rig.Schedule.miniBossSeconds = miniBossSeconds ?? new float[0];
 
-            var wavesGo = Track(new GameObject("VictoryWaves", typeof(WaveManager)));
-            rig.Waves = wavesGo.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", NonPublic).SetValue(rig.Waves, cfg);
+            var wavesGo = Track(new GameObject("VictoryWaves", typeof(EnemySpawner)));
+            rig.Waves = wavesGo.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", NonPublic).SetValue(rig.Waves, cfg);
             rig.Waves.Construct(rig.Hero, null, rig.Bus, null);
             rig.Waves.SetRunSchedule(rig.Schedule);
             rig.Waves.EnsurePoolsInitialized();

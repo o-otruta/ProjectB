@@ -8,7 +8,7 @@ namespace ProjectB.Enemies
 {
     /// <summary>
     /// W32 Splitter Slime: divides into 2-3 smaller slimelets upon real death (never on Despawn),
-    /// respecting the global active enemy cap via WaveManager's split spawn callback.
+    /// respecting the global active enemy cap via EnemySpawner's split spawn callback.
     /// </summary>
     public class SplitterEnemy : EnemyBase
     {

@@ -123,7 +123,7 @@ namespace ProjectB.UI
         private SaveManager saveManager;
         private InputModeService inputModeService;
         private HeroHealth heroHealth;
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private HeroExperience heroExperience;
         private MapBossDirector bossDirector;
         private TalentTreeManager talentTree;
@@ -204,7 +204,7 @@ namespace ProjectB.UI
             SaveManager saveManager = null,
             InputModeService inputModeService = null,
             HeroHealth heroHealth = null,
-            WaveManager waveManager = null,
+            EnemySpawner enemySpawner = null,
             TalentTreeManager talentTree = null,
             DeathTipCatalog deathTipCatalog = null,
             ReactionDiscovery reactionDiscovery = null,
@@ -226,7 +226,7 @@ namespace ProjectB.UI
             this.comboTracker = comboTracker;
             this.inputModeService = inputModeService;
             this.heroHealth = heroHealth;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.heroExperience = heroExperience;
             this.bossDirector = bossDirector;
             this.talentTree = talentTree;
@@ -445,7 +445,7 @@ namespace ProjectB.UI
                 else
                 {
                     debrief.SetDeath(deathTipCatalog, heroHealth?.LastDamageSourceId, isFirstRunGameOver,
-                        waveManager, playSeconds, bossDirector != null ? bossDirector.BossSeconds : -1f,
+                        enemySpawner, playSeconds, bossDirector != null ? bossDirector.BossSeconds : -1f,
                         bestRunSecondsBeforeRun, nearBossSeconds, nearRecordSeconds);
                 }
                 RefreshUpgradeGoal();

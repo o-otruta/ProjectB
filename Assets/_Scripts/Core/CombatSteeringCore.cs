@@ -152,7 +152,7 @@ namespace ProjectB.Core
             HeroHealth heroHealth,
             HeroCombat heroCombat,
             HeroAbilities heroAbilities,
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             EnemyProjectilePool enemyProjectilePool,
             EnemyBase ignoreRepulsionEnemy = null,
             ExtraSteerHook extraHook = null)
@@ -268,8 +268,8 @@ namespace ProjectB.Core
             AddProjectileAvoidance(heroPos, in p, enemyProjectilePool, ref repulsion);
 
             // 4. Frost Wisp slow zones avoidance (O(N), zero PhysX)
-            AddFrostZoneAvoidance(heroPos, in p, waveManager, ref repulsion);
-            AddSurfaceHazardAvoidance(heroPos, in p, waveManager != null ? waveManager.Elemental : null, ref repulsion);
+            AddFrostZoneAvoidance(heroPos, in p, enemySpawner, ref repulsion);
+            AddSurfaceHazardAvoidance(heroPos, in p, enemySpawner != null ? enemySpawner.Elemental : null, ref repulsion);
 
             // 5. Combat engagement & circular kiting
             bool isMeleePrimary = IsMeleePrimaryHero(heroCombat);
@@ -395,10 +395,10 @@ namespace ProjectB.Core
             }
         }
 
-        private static void AddFrostZoneAvoidance(Vector3 heroPos, in CombatSteeringParams p, WaveManager waveManager, ref Vector3 repulsion)
+        private static void AddFrostZoneAvoidance(Vector3 heroPos, in CombatSteeringParams p, EnemySpawner enemySpawner, ref Vector3 repulsion)
         {
-            if (waveManager == null) return;
-            var zones = waveManager.ActiveFrostZones;
+            if (enemySpawner == null) return;
+            var zones = enemySpawner.ActiveFrostZones;
             if (zones == null || zones.Count == 0) return;
 
             int count = zones.Count;

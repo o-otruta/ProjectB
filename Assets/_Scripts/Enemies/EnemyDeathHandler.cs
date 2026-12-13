@@ -21,7 +21,7 @@ namespace ProjectB.Enemies
         private readonly RunStatistics _runStatistics;
         private readonly AchievementManager _achievementManager;
         private readonly GameEventBus _eventBus;
-        private readonly WaveManager _waveManager;
+        private readonly EnemySpawner _enemySpawner;
         private readonly VacuumMagnetSpawner _vacuumMagnetSpawner;
         private readonly RunComboTracker _comboTracker;
         private readonly RunEventService _runEvents;
@@ -38,7 +38,7 @@ namespace ProjectB.Enemies
             RunStatistics runStatistics,
             AchievementManager achievementManager,
             GameEventBus eventBus,
-            WaveManager waveManager = null,
+            EnemySpawner enemySpawner = null,
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             RunComboTracker comboTracker = null,
             RunEventService runEvents = null,
@@ -58,7 +58,7 @@ namespace ProjectB.Enemies
             _runStatistics = runStatistics;
             _achievementManager = achievementManager;
             _eventBus = eventBus;
-            _waveManager = waveManager;
+            _enemySpawner = enemySpawner;
             _vacuumMagnetSpawner = vacuumMagnetSpawner;
             _comboTracker = comboTracker;
             _runEvents = runEvents;
@@ -85,7 +85,7 @@ namespace ProjectB.Enemies
                 float xpMult = _runEvents != null ? _runEvents.ActiveXpMultiplier : 1f;
                 float coinMult = _runEvents != null ? _runEvents.ActiveCoinMultiplier : 1f;
                 // Drops grow with run time (22.1c): the run schedule's curves at the moment of death.
-                EnemyScaling scaling = _scaling ??= _waveManager != null ? _waveManager.Scaling : null;
+                EnemyScaling scaling = _scaling ??= _enemySpawner != null ? _enemySpawner.Scaling : null;
                 float waveCoinMult = scaling != null ? scaling.CoinMultiplier : 1f;
                 bool applyTierDropScaling = _densityConfig != null
                     && !evt.WasBoss
@@ -126,15 +126,15 @@ namespace ProjectB.Enemies
 
                 if (evt.WasBoss)
                 {
-                    int xpBursts = _waveManager?.Config != null ? _waveManager.Config.bossXpBurstCount : 12;
-                    int coinBursts = _waveManager?.Config != null ? _waveManager.Config.bossCoinBurstCount : 15;
+                    int xpBursts = _enemySpawner?.Config != null ? _enemySpawner.Config.bossXpBurstCount : 12;
+                    int coinBursts = _enemySpawner?.Config != null ? _enemySpawner.Config.bossCoinBurstCount : 15;
                     SpawnBurstDrops(evt.Position, xpAmount, xpBursts, exactCoinAmount, coinBursts,
                         GetBossLootOuterRadius(evt.BodyRadius), GetBossLootInnerRadius(evt.BodyRadius));
                 }
                 else if (evt.WasMiniBoss)
                 {
-                    int xpBursts = _waveManager?.Config != null ? _waveManager.Config.miniBossXpBurstCount : 5;
-                    int coinBursts = _waveManager?.Config != null ? _waveManager.Config.miniBossCoinBurstCount : 5;
+                    int xpBursts = _enemySpawner?.Config != null ? _enemySpawner.Config.miniBossXpBurstCount : 5;
+                    int coinBursts = _enemySpawner?.Config != null ? _enemySpawner.Config.miniBossCoinBurstCount : 5;
                     SpawnBurstDrops(evt.Position, xpAmount, xpBursts, exactCoinAmount, coinBursts, 1.4f);
                 }
                 else

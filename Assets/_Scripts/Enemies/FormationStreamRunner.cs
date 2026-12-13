@@ -20,7 +20,7 @@ namespace ProjectB.Enemies
         private static readonly ProfilerMarker TickMarker = new ProfilerMarker("FormationStreamRunner.Tick");
 
         private readonly SpawnDirector director;
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly GameManager gameManager;
 
         private SpawnPatternData pattern;
@@ -40,10 +40,10 @@ namespace ProjectB.Enemies
         public int StreamsStarted { get; private set; }
 
         [Inject]
-        public FormationStreamRunner(SpawnDirector director, WaveManager waveManager, GameManager gameManager)
+        public FormationStreamRunner(SpawnDirector director, EnemySpawner enemySpawner, GameManager gameManager)
         {
             this.director = director;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.gameManager = gameManager;
         }
 
@@ -64,11 +64,11 @@ namespace ProjectB.Enemies
         /// </summary>
         public int Begin(SpawnPatternData streamPattern, EnemyData streamEnemy)
         {
-            if (streamPattern == null || streamEnemy == null || director == null || waveManager == null) return -1;
+            if (streamPattern == null || streamEnemy == null || director == null || enemySpawner == null) return -1;
 
             pattern = streamPattern;
             enemy = streamEnemy;
-            float angle = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
+            float angle = enemySpawner.SpawnRng.Range(0f, Mathf.PI * 2f);
             direction = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
             remainingSeconds = Mathf.Max(0.1f, streamPattern.streamDuration);
             batchTimer = BatchInterval;
@@ -102,7 +102,7 @@ namespace ProjectB.Enemies
 
             // A freeze stops the stream when it starts (SpawnDirector.OnFreezeChanged); a stream started by hand in
             // test mode keeps going.
-            if (waveManager == null || waveManager.IsHeroDead || director.IsBossPhase)
+            if (enemySpawner == null || enemySpawner.IsHeroDead || director.IsBossPhase)
             {
                 Stop();
                 return;
@@ -128,7 +128,7 @@ namespace ProjectB.Enemies
 
         private int SpawnBatch()
         {
-            if (!waveManager.CanSpawnMoreEnemies) return 0;
+            if (!enemySpawner.CanSpawnMoreEnemies) return 0;
 
             int spawned = director.SpawnFormation(
                 SpawnFormationType.Corridor,

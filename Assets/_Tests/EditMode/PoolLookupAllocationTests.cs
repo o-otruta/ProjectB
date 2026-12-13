@@ -25,7 +25,7 @@ namespace ProjectB.Tests.EditMode
         private const string EnemyWeaponPath = "Assets/_ScriptableObjects/Weapons/EnemyShooterWeaponData.asset";
 
         [Test]
-        public void WaveManager_EnsurePoolsInitialized_WithExistingPools_DoesNotAllocate()
+        public void EnemySpawner_EnsurePoolsInitialized_WithExistingPools_DoesNotAllocate()
         {
             var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>(EnemyRulesPath);
             Assert.IsNotNull(config, EnemyRulesPath);
@@ -33,12 +33,12 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(schedule);
             Assert.Greater(schedule.enemies.Length, 5, "The real roster: every spawn checks the run's pools");
 
-            var go = new GameObject("PoolLookupWaveManager", typeof(WaveManager));
-            var manager = go.GetComponent<WaveManager>();
-            FieldInfo configField = typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic);
-            FieldInfo containerField = typeof(WaveManager).GetField("enemyContainer", BindingFlags.Instance | BindingFlags.NonPublic);
-            Assert.IsNotNull(configField, "WaveManager.waveConfig");
-            Assert.IsNotNull(containerField, "WaveManager.enemyContainer");
+            var go = new GameObject("PoolLookupSpawner", typeof(EnemySpawner));
+            var manager = go.GetComponent<EnemySpawner>();
+            FieldInfo configField = typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic);
+            FieldInfo containerField = typeof(EnemySpawner).GetField("enemyContainer", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.IsNotNull(configField, "EnemySpawner.enemyRules");
+            Assert.IsNotNull(containerField, "EnemySpawner.enemyContainer");
             configField.SetValue(manager, config);
             try
             {

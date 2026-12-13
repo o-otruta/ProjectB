@@ -35,7 +35,7 @@ namespace ProjectB.Core
         public event System.Action<bool> OnPauseStateChanged;
 
         private HeroHealth heroHealth;
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private SaveManager saveManager;
         private RunStatistics runStatistics;
         private AchievementManager achievementManager;
@@ -68,7 +68,7 @@ namespace ProjectB.Core
 
         public void Construct(
             HeroHealth heroHealth, 
-            WaveManager waveManager, 
+            EnemySpawner enemySpawner, 
             SaveManager saveManager, 
             RunStatistics runStatistics, 
             AchievementManager achievementManager, 
@@ -83,7 +83,7 @@ namespace ProjectB.Core
             // Without a game scope (tests) the clock comes with the statistics, or stands alone.
             this.runClock = runClock ?? runStatistics?.Clock ?? new RunClock();
             this.heroHealth = heroHealth;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.saveManager = saveManager;
             this.runStatistics = runStatistics;
             this.achievementManager = achievementManager;
@@ -100,7 +100,7 @@ namespace ProjectB.Core
         {
             if (resolver == null) return;
             resolver.TryResolve(out HeroHealth resolvedHero);
-            resolver.TryResolve(out WaveManager resolvedWave);
+            resolver.TryResolve(out EnemySpawner resolvedWave);
             resolver.TryResolve(out SaveManager resolvedSave);
             resolver.TryResolve(out RunStatistics resolvedStats);
             resolver.TryResolve(out AchievementManager resolvedAch);
@@ -547,7 +547,7 @@ namespace ProjectB.Core
                 ApplyGameStateTime();
                 audioManager?.SetMusicDucked(false);
                 heroHealth?.Revive(adManager != null ? adManager.ReviveInvulnerabilitySeconds : 3f);
-                waveManager?.ResumeAfterRevive();
+                enemySpawner?.ResumeAfterRevive();
                 UiFocusHelper.ClearSelection();
                 OnHeroRevived?.Invoke();
             }

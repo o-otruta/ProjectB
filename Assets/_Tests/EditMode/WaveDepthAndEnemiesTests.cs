@@ -153,31 +153,31 @@ namespace ProjectB.Tests.EditMode
             int splitEvents = 0;
             bus.Subscribe<EnemySplitEvent>(_ => splitEvents++);
 
-            var waveGo = Track(new GameObject("SplitterWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("SplitterWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
             waveMgr.Construct(heroHealth, null, bus, null);
             waveMgr.EnsurePoolsInitialized();
 
             var splitter = waveMgr.SpawnEventEnemy(splitterData, Vector3.right * 4f) as SplitterEnemy;
             Assert.IsNotNull(splitter);
-            Assert.AreEqual(1, waveMgr.EnemiesAlive);
+            Assert.AreEqual(1, waveMgr.Registry.Count);
 
             splitter.TakeDamage(9999);
             Assert.AreEqual(1, splitEvents);
-            Assert.That(waveMgr.EnemiesAlive, Is.InRange(2, 3), "Dying splitter must spawn 2-3 slimelets");
+            Assert.That(waveMgr.Registry.Count, Is.InRange(2, 3), "Dying splitter must spawn 2-3 slimelets");
 
             // Fill up to global cap (10) and kill a splitter: EnemiesAlive must never exceed maxActiveEnemies (10)
-            while (waveMgr.EnemiesAlive < 9)
+            while (waveMgr.Registry.Count < 9)
             {
                 waveMgr.SpawnEventEnemy(childData, Vector3.left * 3f);
             }
             var cappedSplitter = waveMgr.SpawnEventEnemy(splitterData, Vector3.forward * 4f);
             Assert.IsNotNull(cappedSplitter);
-            Assert.AreEqual(10, waveMgr.EnemiesAlive);
+            Assert.AreEqual(10, waveMgr.Registry.Count);
 
             cappedSplitter.TakeDamage(9999);
-            Assert.LessOrEqual(waveMgr.EnemiesAlive, 10, "Splitter children must never breach maxActiveEnemies");
+            Assert.LessOrEqual(waveMgr.Registry.Count, 10, "Splitter children must never breach maxActiveEnemies");
         }
 
         [Test]
@@ -194,9 +194,9 @@ namespace ProjectB.Tests.EditMode
             int zoneEvents = 0;
             bus.Subscribe<FrostWispZoneSpawnedEvent>(_ => zoneEvents++);
 
-            var waveGo = Track(new GameObject("WispWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("WispWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
             using var elemental = new ElementalSystem(heroHealth: heroHealth);
             // Since 22.4c the hero's element statuses slow him: enemy ice makes him Chilled.
             var status = new HeroElementStatus(elemental, heroHealth, heroMovement, null, null, null);
@@ -242,9 +242,9 @@ namespace ProjectB.Tests.EditMode
             int shellBreaks = 0;
             bus.Subscribe<SiegeShellBrokenEvent>(_ => shellBreaks++);
 
-            var waveGo = Track(new GameObject("SiegeWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("SiegeWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
             waveMgr.Construct(heroHealth, null, bus, null);
             waveMgr.EnsurePoolsInitialized();
 
@@ -513,9 +513,9 @@ namespace ProjectB.Tests.EditMode
             xpMgr.Construct(heroHealth, heroExp);
             xpMgr.EnsureInitialized();
 
-            var waveGo = Track(new GameObject("FogWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("FogWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
             waveMgr.Construct(heroHealth, null, bus, null);
 
             var lightGo = Track(new GameObject("FogDirLight"));
@@ -608,9 +608,9 @@ namespace ProjectB.Tests.EditMode
 
             var (_, heroHealth, _, bus) = CreateHero();
             var runStats = new RunStatistics();
-            var waveGo = Track(new GameObject("EliteSurgeWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("EliteSurgeWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
             waveMgr.Construct(heroHealth, null, bus, null);
             waveMgr.EnsurePoolsInitialized();
 
@@ -632,7 +632,7 @@ namespace ProjectB.Tests.EditMode
                 // Spawn a mini-boss while Elite Surge is active
                 waveMgr.SpawnMiniBoss();
                 EnemyBase miniBossA = null;
-                foreach (var e in waveMgr.ActiveEnemies)
+                foreach (var e in waveMgr.Registry.Enemies)
                 {
                     if (e != null && e.IsMiniBoss) { miniBossA = e; break; }
                 }
@@ -650,7 +650,7 @@ namespace ProjectB.Tests.EditMode
                 // Pooled reuse outside Elite Surge must reset ShardRewardMultiplier to 1
                 waveMgr.SpawnMiniBoss();
                 EnemyBase miniBossB = null;
-                foreach (var e in waveMgr.ActiveEnemies)
+                foreach (var e in waveMgr.Registry.Enemies)
                 {
                     if (e != null && e.IsMiniBoss) { miniBossB = e; break; }
                 }
@@ -690,9 +690,9 @@ namespace ProjectB.Tests.EditMode
             density.patterns = new List<SpawnPatternData>();
 
             var (_, heroHealth, _, bus) = CreateHero();
-            var waveGo = Track(new GameObject("GlassWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("GlassWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, null, null, null, density);
             waveMgr.SetRunSchedule(TestRunSchedules.ForEnemies(density, enemyData));
             waveMgr.EnsurePoolsInitialized();
@@ -713,8 +713,8 @@ namespace ProjectB.Tests.EditMode
                 director.TickWithDeltaTime(0.1f);
             }
 
-            Assert.AreEqual(16, waveMgr.EnemiesAlive, "Glass Horde doubles 10 -> 20, clamped cleanly to MaxActiveEnemies=16");
-            foreach (var e in waveMgr.ActiveEnemies)
+            Assert.AreEqual(16, waveMgr.Registry.Count, "Glass Horde doubles 10 -> 20, clamped cleanly to MaxActiveEnemies=16");
+            foreach (var e in waveMgr.Registry.Enemies)
             {
                 Assert.AreEqual(50, e.MaxHp, "Glass Horde must halve enemy HP (100 * 0.5 = 50)");
             }
@@ -724,7 +724,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(RunMutatorType.None, evtMgr.ActiveMutatorType);
 
             // Despawn the Glass Horde enemies, then tick -> target returns to 10
-            var w31Enemies = new List<EnemyBase>(waveMgr.ActiveEnemies);
+            var w31Enemies = new List<EnemyBase>(waveMgr.Registry.Enemies);
             for (int i = 0; i < w31Enemies.Count; i++)
             {
                 waveMgr.DespawnTrackedEnemy(w31Enemies[i]);
@@ -734,8 +734,8 @@ namespace ProjectB.Tests.EditMode
                 director.TickWithDeltaTime(0.1f);
             }
 
-            Assert.AreEqual(10, waveMgr.EnemiesAlive);
-            foreach (var e in waveMgr.ActiveEnemies)
+            Assert.AreEqual(10, waveMgr.Registry.Count);
+            foreach (var e in waveMgr.Registry.Enemies)
             {
                 Assert.AreEqual(100, e.MaxHp);
             }
@@ -749,9 +749,9 @@ namespace ProjectB.Tests.EditMode
             cfg.mutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.GlassHorde) };
 
             var (_, heroHealth, _, _) = CreateHero();
-            var waveGo = Track(new GameObject("BannerWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", cfg);
+            var waveGo = Track(new GameObject("BannerWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
             waveMgr.Construct(heroHealth, null, bus, null);
 
             var evtGo = Track(new GameObject("BannerEventMgr", typeof(RunEventService)));

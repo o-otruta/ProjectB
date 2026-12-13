@@ -71,7 +71,7 @@ namespace ProjectB.Tests.EditMode
             field.SetValue(target, value);
         }
 
-        private (GameManager gm, HeroHealth heroHealth, WaveManager waveMgr, RunStatistics runStats, SaveManager saveManager, PauseMenuUI pauseUi) CreateRunRig()
+        private (GameManager gm, HeroHealth heroHealth, EnemySpawner waveMgr, RunStatistics runStats, SaveManager saveManager, PauseMenuUI pauseUi) CreateRunRig()
         {
             var saveManager = new SaveManager();
             var runStats = new RunStatistics();
@@ -85,7 +85,7 @@ namespace ProjectB.Tests.EditMode
             SetPrivateField(heroHealth, "currentHp", 100);
 
             var waveGo = Track(new GameObject("LifecycleWaveMgr"));
-            var waveMgr = waveGo.AddComponent<WaveManager>();
+            var waveMgr = waveGo.AddComponent<EnemySpawner>();
 
             var gmGo = Track(new GameObject("LifecycleGameManager"));
             var gm = gmGo.AddComponent<GameManager>();

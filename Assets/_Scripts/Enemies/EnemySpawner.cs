@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using ProjectB.Visuals;
 using UnityEngine.Pool;
+using UnityEngine.Serialization;
 using VContainer;
 using ProjectB.Data;
 using ProjectB.Data.Enemies;
@@ -16,9 +17,16 @@ using ProjectB.LevelUp;
 
 namespace ProjectB.Enemies
 {
-    public class WaveManager : MonoBehaviour
+    /// <summary>
+    /// Puts enemies on the map (22.1h3b, the former WaveManager): pools, spawn points, every kind of spawn (horde,
+    /// events, summons, splits, mini-bosses, the map boss, shrine elites), the leash that brings stragglers back, the
+    /// boss rubble and frost zones. Who is alive lives in <see cref="Registry"/>; when and what to spawn is decided by
+    /// <see cref="SpawnDirector"/>, <see cref="EnemyScaling"/> and the run's directors.
+    /// </summary>
+    public class EnemySpawner : MonoBehaviour
     {
-        [SerializeField] private EnemyRulesConfig waveConfig;
+        [FormerlySerializedAs("waveConfig")]
+        [SerializeField] private EnemyRulesConfig enemyRules;
 
         private HeroHealth heroHealth;
         private Transform heroTarget;
@@ -42,20 +50,18 @@ namespace ProjectB.Enemies
         private Transform enemyContainer;
         private Dictionary<EnemyData, IObjectPool<EnemyBase>> enemyPools;
         private Dictionary<BossData, IObjectPool<EnemyBase>> bossPools;
-        // The run's enemy types (22.3a1): collected once per schedule, density and wave config; pools built before the first spawn.
+        // The run's enemy types (22.3a1): collected once per schedule, density and enemy rules; pools built before the first spawn.
         private readonly List<EnemyData> runEnemyTypes = new List<EnemyData>(24);
         private RunScheduleConfig runEnemyTypesSchedule;
         private DensityCurveConfig runEnemyTypesDensity;
-        private EnemyRulesConfig runEnemyTypesWaves;
+        private EnemyRulesConfig runEnemyTypesRules;
         private bool runEnemyTypesCollected;
-        private readonly HashSet<EnemyBase> activeEnemies = new HashSet<EnemyBase>(300);
+        private readonly EnemyRegistry registry = new EnemyRegistry();
         private bool hasScopedEnemyTick;
         private EnemyTickSystem fallbackEnemyTick;
         private bool hasScopedSpawnDirector;
         private SpawnDirector spawnDirector;
         private readonly SpawnRandom spawnRandom = new SpawnRandom();
-        private int activeSummonedCount;
-        private int totalEnemiesSpawned;
         private readonly List<EnemyBase> enemyIterationBuffer = new List<EnemyBase>(256);
         private readonly EnemySeparationSystem separationSystem = new EnemySeparationSystem();
         private System.Action<EnemyBase> cachedEnemyDiedHandler;
@@ -88,15 +94,15 @@ namespace ProjectB.Enemies
 
         public bool IsFtueRun => isFtueRun;
         public void SetFtueRun(bool value) { isFtueRun = value; }
-        public int EnemiesAlive => activeEnemies.Count;
-        public int MaxActiveEnemies => waveConfig != null && waveConfig.maxActiveEnemies > 0 ? waveConfig.maxActiveEnemies : 300;
-        public int AvailableEnemySlots => Mathf.Max(0, MaxActiveEnemies - activeEnemies.Count);
-        public bool CanSpawnMoreEnemies => activeEnemies.Count < MaxActiveEnemies;
-        public IReadOnlyCollection<EnemyBase> ActiveEnemies => activeEnemies;
+        /// <summary>The run's living enemies; this spawner adds and removes them, everyone else reads.</summary>
+        public EnemyRegistry Registry => registry;
+        public int MaxActiveEnemies => enemyRules != null && enemyRules.maxActiveEnemies > 0 ? enemyRules.maxActiveEnemies : 300;
+        public int AvailableEnemySlots => Mathf.Max(0, MaxActiveEnemies - registry.Count);
+        public bool CanSpawnMoreEnemies => registry.Count < MaxActiveEnemies;
         public IReadOnlyList<FrostSlowZone> ActiveFrostZones => activeFrostZones;
         /// <summary>Sprint 21.7c: the run's element system (surfaces, clouds, reactions); null in bare tests.</summary>
         public ProjectB.Elements.ElementalSystem Elemental => elemental;
-        public EnemyRulesConfig Config => waveConfig;
+        public EnemyRulesConfig Config => enemyRules;
         public DensityCurveConfig DensityConfig => densityConfig;
         public SpawnDirector Director => spawnDirector ??= new SpawnDirector(this, densityConfig);
         /// <summary>Seconds of combat in this run (the run clock the director follows).</summary>
@@ -106,8 +112,6 @@ namespace ProjectB.Enemies
         public bool IsHeroDead => heroHealth != null && heroHealth.IsDead;
         public bool HasHeroTarget => heroTarget != null;
         public Vector3 HeroPosition => heroTarget != null ? heroTarget.position : Vector3.zero;
-        public int TotalEnemiesSpawned => totalEnemiesSpawned;
-        public int ActiveSummonedCount => activeSummonedCount;
         public EnemyRuntimeModifiers RuntimeModifiers => ResolveEnemyModifiers();
 
         /// <summary>
@@ -230,9 +234,9 @@ namespace ProjectB.Enemies
 
         private void Start()
         {
-            if (waveConfig == null || heroTarget == null)
+            if (enemyRules == null || heroTarget == null)
             {
-                Debug.LogError("WaveManager missing EnemyRulesConfig or heroTarget!");
+                Debug.LogError("EnemySpawner missing EnemyRulesConfig or heroTarget!");
                 return;
             }
 
@@ -249,7 +253,7 @@ namespace ProjectB.Enemies
             // Read after the density config: the fallback scaling builds the spawn director on first use.
             if (Scaling.Roster.Count == 0)
             {
-                Debug.LogError("WaveManager: the run schedule has no enemies!");
+                Debug.LogError("EnemySpawner: the run schedule has no enemies!");
                 return;
             }
 
@@ -266,8 +270,6 @@ namespace ProjectB.Enemies
             leashCoroutine = StartCoroutine(LeashCheckCoroutine());
         }
 
-        internal HashSet<EnemyBase>.Enumerator GetActiveEnemyEnumerator() => activeEnemies.GetEnumerator();
-
         internal void UseScopedEnemyTick() => hasScopedEnemyTick = true;
         internal void UseScopedSpawnDirector() => hasScopedSpawnDirector = true;
         internal void SetSpawnDirector(SpawnDirector director)
@@ -280,19 +282,19 @@ namespace ProjectB.Enemies
         private void Update()
         {
             // Standalone managers (including tests) can run without a game lifetime scope.
-            if (!hasScopedSpawnDirector && Application.isPlaying && waveConfig != null && heroTarget != null && !IsHeroDead)
+            if (!hasScopedSpawnDirector && Application.isPlaying && enemyRules != null && heroTarget != null && !IsHeroDead)
             {
                 Director.TickWithDeltaTime(Time.deltaTime);
             }
 
-            if (hasScopedEnemyTick || activeEnemies.Count == 0) return;
+            if (hasScopedEnemyTick || registry.Count == 0) return;
             fallbackEnemyTick ??= new EnemyTickSystem(this);
             fallbackEnemyTick.Tick();
         }
 
         internal void TickSeparation(float deltaTime)
         {
-            if (deltaTime <= 0f || activeEnemies.Count < 2) return;
+            if (deltaTime <= 0f || registry.Count < 2) return;
 
             separationFrameCounter++;
             if ((separationFrameCounter & 1) != 0) return;
@@ -302,13 +304,13 @@ namespace ProjectB.Enemies
 
         public int RunSeparationStep()
         {
-            if (activeEnemies.Count < 2) return 0;
+            if (registry.Count < 2) return 0;
 
             float maxCoord = 0f;
             if (arenaGenerator != null)
             {
                 float halfArena = arenaGenerator.ArenaSize * 0.5f;
-                float padding = waveConfig != null ? waveConfig.arenaPadding : 3f;
+                float padding = enemyRules != null ? enemyRules.arenaPadding : 3f;
                 maxCoord = Mathf.Max(5f, halfArena - padding);
             }
 
@@ -321,7 +323,7 @@ namespace ProjectB.Enemies
                 separationSystem.ClearHeroBody();
             }
 
-            return separationSystem.Step(activeEnemies, obstacleMask, maxCoord, obstacleGrid: arenaGenerator != null ? arenaGenerator.ObstacleGrid : null);
+            return separationSystem.Step(registry.Set, obstacleMask, maxCoord, obstacleGrid: arenaGenerator != null ? arenaGenerator.ObstacleGrid : null);
         }
 
         public void EnsurePoolsInitialized()
@@ -357,11 +359,11 @@ namespace ProjectB.Enemies
             }
 
             EnsureBossPoolWithMinions(Scaling.Schedule.boss);
-            if (waveConfig?.bosses != null)
+            if (enemyRules?.bosses != null)
             {
-                for (int i = 0; i < waveConfig.bosses.Count; i++)
+                for (int i = 0; i < enemyRules.bosses.Count; i++)
                 {
-                    EnsureBossPoolWithMinions(waveConfig.bosses[i]);
+                    EnsureBossPoolWithMinions(enemyRules.bosses[i]);
                 }
             }
         }
@@ -369,19 +371,19 @@ namespace ProjectB.Enemies
         /// <summary>
         /// The run's enemy types come from the map's schedule (22.3a1): its roster, the formations' own enemies, the
         /// event enemies and what they make in the fight (<see cref="EnemyPoolRoster"/>). Collected once per schedule,
-        /// density and wave config, so the check on every spawn stays a few reference compares.
+        /// density and enemy rules, so the check on every spawn stays a few reference compares.
         /// </summary>
         private void CollectRunEnemyTypes()
         {
             RunScheduleConfig schedule = Scaling.Schedule;
             if (runEnemyTypesCollected && ReferenceEquals(schedule, runEnemyTypesSchedule) &&
-                ReferenceEquals(densityConfig, runEnemyTypesDensity) && ReferenceEquals(waveConfig, runEnemyTypesWaves)) return;
+                ReferenceEquals(densityConfig, runEnemyTypesDensity) && ReferenceEquals(enemyRules, runEnemyTypesRules)) return;
 
             runEnemyTypesCollected = true;
             runEnemyTypesSchedule = schedule;
             runEnemyTypesDensity = densityConfig;
-            runEnemyTypesWaves = waveConfig;
-            EnemyPoolRoster.Collect(schedule, densityConfig, waveConfig, runEnemyTypes);
+            runEnemyTypesRules = enemyRules;
+            EnemyPoolRoster.Collect(schedule, densityConfig, enemyRules, runEnemyTypes);
         }
 
         /// <summary>True when <paramref name="enemyData"/> already has its pool (tests, diagnostics).</summary>
@@ -539,19 +541,12 @@ namespace ProjectB.Enemies
             }
         }
 
-        private void CopyActiveEnemiesToBuffer()
-        {
-            enemyIterationBuffer.Clear();
-            foreach (var enemy in activeEnemies)
-            {
-                enemyIterationBuffer.Add(enemy);
-            }
-        }
+        private void CopyActiveEnemiesToBuffer() => registry.CopyTo(enemyIterationBuffer);
 
         private void OnRunEnded(RunEndedEvent evt)
         {
             StopAllCoroutines();
-            activeSummonedCount = 0;
+            registry.ForgetSummoned();
             leashCoroutine = null;
 
             CopyActiveEnemiesToBuffer();
@@ -587,7 +582,7 @@ namespace ProjectB.Enemies
             if (bossData == null) return null;
             if (!CanSpawnMoreEnemies && !TryFreeOneSlotForBoss()) return null;
             EnsureSpawnRandomSeeded();
-            DevLog.Log($"[WaveManager] Map boss: {bossData.bossDisplayName}.");
+            DevLog.Log($"[EnemySpawner] Map boss: {bossData.bossDisplayName}.");
             return SpawnBossAt(bossData, GetValidSpawnPosition(), hasOwnMultipliers: true, hpMultiplier, damageMultiplier);
         }
 
@@ -596,7 +591,7 @@ namespace ProjectB.Enemies
             EnemyBase farthest = null;
             float maxDistSq = -1f;
             Vector3 heroPos = HeroPosition;
-            foreach (var e in activeEnemies)
+            foreach (EnemyBase e in registry)
             {
                 if (e == null || e.IsBoss || e.IsMiniBoss) continue;
                 Vector3 d = e.transform.position - heroPos;
@@ -615,8 +610,8 @@ namespace ProjectB.Enemies
 
         private IEnumerator LeashCheckCoroutine()
         {
-            float interval = waveConfig != null && waveConfig.leashCheckInterval > 0.1f 
-                ? waveConfig.leashCheckInterval 
+            float interval = enemyRules != null && enemyRules.leashCheckInterval > 0.1f 
+                ? enemyRules.leashCheckInterval 
                 : 2f;
             var wait = new WaitForSeconds(interval);
 
@@ -625,9 +620,9 @@ namespace ProjectB.Enemies
                 yield return wait;
 
                 if (heroTarget == null || (heroHealth != null && heroHealth.IsDead)) continue;
-                if (activeEnemies.Count == 0) continue;
+                if (registry.Count == 0) continue;
 
-                float configLeash = waveConfig != null ? waveConfig.leashDistance : 35f;
+                float configLeash = enemyRules != null ? enemyRules.leashDistance : 35f;
                 float minSafeLeash = cameraController != null
                     ? cameraController.CachedLeashSpawnRadiusMax + (cameraConfig != null ? cameraConfig.leashMargin : cameraController.Config.leashMargin)
                     : 0f;
@@ -636,14 +631,14 @@ namespace ProjectB.Enemies
                 Vector3 heroPos = heroTarget.position;
 
                 // Анти-кайт: враги за экраном ПОЗАДИ бегущего героя переносятся вперёд по ходу движения.
-                bool relocateTrailing = waveConfig != null && waveConfig.relocateTrailingEnemies
+                bool relocateTrailing = enemyRules != null && enemyRules.relocateTrailingEnemies
                                         && TryGetHeroMoveDirection(out _);
                 Vector3 heroDir = Vector3.zero;
                 if (relocateTrailing) TryGetHeroMoveDirection(out heroDir);
                 float trailingDist = (cameraController != null ? cameraController.CachedLeashSpawnRadiusMax : GetMaxOffscreenSpawnRadius()) +
-                    (waveConfig != null ? waveConfig.trailingRelocateMargin : 3f);
+                    (enemyRules != null ? enemyRules.trailingRelocateMargin : 3f);
                 float trailingDistSq = trailingDist * trailingDist;
-                float behindDot = waveConfig != null ? waveConfig.trailingBehindDot : -0.2f;
+                float behindDot = enemyRules != null ? enemyRules.trailingBehindDot : -0.2f;
 
                 CopyActiveEnemiesToBuffer();
 
@@ -657,7 +652,7 @@ namespace ProjectB.Enemies
                     float distSq = diff.sqrMagnitude;
                     if (distSq > leashDistSq)
                     {
-                        enemy.Teleport(GetWaveSpawnPosition());
+                        enemy.Teleport(GetOffscreenSpawnPosition());
                     }
                     else if (relocateTrailing && distSq > trailingDistSq && !enemy.IsBoss && !enemy.IsMiniBoss
                              && Vector3.Dot(heroDir, diff / Mathf.Sqrt(distSq)) < behindDot)
@@ -672,7 +667,7 @@ namespace ProjectB.Enemies
         private Vector3 ClampToArena(Vector3 pos)
         {
             float halfArena = arenaGenerator != null ? arenaGenerator.ArenaSize / 2f : 250f;
-            float padding = waveConfig != null ? waveConfig.arenaPadding : 3f;
+            float padding = enemyRules != null ? enemyRules.arenaPadding : 3f;
             float maxCoord = Mathf.Max(5f, halfArena - padding);
 
             pos.y = 0f;
@@ -742,7 +737,7 @@ namespace ProjectB.Enemies
             {
                 return cameraController.GetOffscreenSpawnDistance(dirXZ, extraMargin);
             }
-            float baseMin = waveConfig != null ? waveConfig.spawnRadiusMin : 10f;
+            float baseMin = enemyRules != null ? enemyRules.spawnRadiusMin : 10f;
             return baseMin + Mathf.Max(0f, extraMargin);
         }
 
@@ -752,7 +747,7 @@ namespace ProjectB.Enemies
             {
                 return cameraController.CachedSpawnRadiusMax;
             }
-            return waveConfig != null ? waveConfig.spawnRadiusMax : 15f;
+            return enemyRules != null ? enemyRules.spawnRadiusMax : 15f;
         }
 
         public Vector3 GetValidOffscreenPositionAlongDirection(
@@ -771,7 +766,7 @@ namespace ProjectB.Enemies
                 ? bandWidthOverride
                 : (cameraController != null
                     ? cameraController.Config.spawnBandWidth
-                    : Mathf.Max(1f, (waveConfig != null ? waveConfig.spawnRadiusMax - waveConfig.spawnRadiusMin : 5f)));
+                    : Mathf.Max(1f, (enemyRules != null ? enemyRules.spawnRadiusMax - enemyRules.spawnRadiusMin : 5f)));
             float maxRad = minRad + Mathf.Max(0f, bandWidth);
 
             for (int attempt = 0; attempt < 10; attempt++)
@@ -800,17 +795,17 @@ namespace ProjectB.Enemies
             if (heroBody == null) return false;
             Vector3 v = heroBody.linearVelocity;
             v.y = 0f;
-            float minSpeed = waveConfig != null ? waveConfig.forwardSpawnMinHeroSpeed : 1.5f;
+            float minSpeed = enemyRules != null ? enemyRules.forwardSpawnMinHeroSpeed : 1.5f;
             float sq = v.sqrMagnitude;
             if (sq < minSpeed * minSpeed || sq < 1e-4f) return false;
             dir = v / Mathf.Sqrt(sq);
             return true;
         }
 
-        /// <summary>Точка спавна для врагов волны: с шансом forwardSpawnChance — в конусе по ходу движения героя.</summary>
-        public Vector3 GetWaveSpawnPosition(float extraMargin = 0f)
+        /// <summary>A spawn point past the edge of the frame; with forwardSpawnChance it lies in a cone ahead of the hero.</summary>
+        public Vector3 GetOffscreenSpawnPosition(float extraMargin = 0f)
         {
-            float chance = waveConfig != null ? waveConfig.forwardSpawnChance : 0f;
+            float chance = enemyRules != null ? enemyRules.forwardSpawnChance : 0f;
             if (chance > 0f && spawnRandom.Value < chance && TryGetHeroMoveDirection(out Vector3 heroDir))
             {
                 return GetForwardSpawnPosition(heroDir, extraMargin);
@@ -822,7 +817,7 @@ namespace ProjectB.Enemies
         public Vector3 GetForwardSpawnPosition(Vector3 heroDir, float extraMargin = 0f)
         {
             Vector3 center = heroTarget != null ? heroTarget.position : Vector3.zero;
-            float halfAngle = (waveConfig != null ? waveConfig.forwardSpawnConeHalfAngle : 60f) * Mathf.Deg2Rad;
+            float halfAngle = (enemyRules != null ? enemyRules.forwardSpawnConeHalfAngle : 60f) * Mathf.Deg2Rad;
             float baseAngle = Mathf.Atan2(heroDir.z, heroDir.x);
             float angle = baseAngle + spawnRandom.Range(-halfAngle, halfAngle);
             Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
@@ -855,13 +850,13 @@ namespace ProjectB.Enemies
                 return ClampToArena(center + fallbackDir * safeMinRad);
             }
 
-            float legacyMin = (waveConfig != null ? waveConfig.spawnRadiusMin : 10f) + Mathf.Max(0f, extraMargin);
-            float legacyMax = (waveConfig != null ? waveConfig.spawnRadiusMax : 15f) + Mathf.Max(0f, extraMargin);
+            float legacyMin = (enemyRules != null ? enemyRules.spawnRadiusMin : 10f) + Mathf.Max(0f, extraMargin);
+            float legacyMax = (enemyRules != null ? enemyRules.spawnRadiusMax : 15f) + Mathf.Max(0f, extraMargin);
             return GetValidPositionNear(center, legacyMin, legacyMax);
         }
 
         // Enemy HP and damage by run time (22.1c): the run schedule's curves, FTUE windows and the mutator.
-        private void GetWaveDifficultyMultipliers(out float hpMult, out float dmgMult, bool applyMutatorHp = true)
+        private void GetDifficultyMultipliers(out float hpMult, out float dmgMult, bool applyMutatorHp = true)
         {
             Scaling.GetDifficulty(isFtueRun, out hpMult, out dmgMult, applyMutatorHp);
         }
@@ -887,7 +882,7 @@ namespace ProjectB.Enemies
         {
             if (selectedType == null || !CanSpawnMoreEnemies) return null;
             EnsurePoolsInitialized();
-            GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
+            GetDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             if (!ignoreTierHpMultiplier && densityConfig != null && !selectedType.bypassTierScaling)
             {
                 hpMultiplier *= densityConfig.GetHpMultiplier(selectedType.tier);
@@ -904,12 +899,12 @@ namespace ProjectB.Enemies
                 enemy.SetFormationSpeedMultiplier(formationSpeedMultiplier);
             }
 
-            if (allowElite && waveConfig != null)
+            if (allowElite && enemyRules != null)
             {
                 float chance = Scaling.GetEliteChance(isFtueRun);
                 if (chance > 0f && spawnRandom.Value < chance)
                 {
-                    enemy.MakeElite(PickEliteArchetype(spawnRandom.Value), waveConfig);
+                    enemy.MakeElite(PickEliteArchetype(spawnRandom.Value), enemyRules);
                 }
             }
 
@@ -925,12 +920,12 @@ namespace ProjectB.Enemies
         {
             if (selectedType == null) return null;
             EnsurePoolsInitialized();
-            GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
+            GetDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             hpMultiplier *= Mathf.Max(0.05f, hpScaleOverride);
             EnemyBase enemy = SpawnEnemyInstance(selectedType, spawnPos, hpMultiplier, damageMultiplier);
             if (makeElite && enemy != null)
             {
-                enemy.MakeElite(eliteArchetype, waveConfig);
+                enemy.MakeElite(eliteArchetype, enemyRules);
             }
             return enemy;
         }
@@ -942,10 +937,7 @@ namespace ProjectB.Enemies
             {
                 enemy.OnDied -= cachedEnemyDiedHandler;
             }
-            if (activeEnemies.Remove(enemy) && enemy.IsSummoned)
-            {
-                activeSummonedCount = Mathf.Max(0, activeSummonedCount - 1);
-            }
+            registry.Remove(enemy);
             enemy.Despawn();
             PurgeInactiveEnemies();
         }
@@ -965,8 +957,7 @@ namespace ProjectB.Enemies
 
             enemy.Initialize(selectedType, heroTarget, pool, eventBus, hpMultiplier, damageMultiplier);
             enemy.OnDied += cachedEnemyDiedHandler;
-            activeEnemies.Add(enemy);
-            totalEnemiesSpawned++;
+            registry.Add(enemy);
             return enemy;
         }
 
@@ -983,7 +974,7 @@ namespace ProjectB.Enemies
             else if (enemy is FleeingLootEnemy fleeingEnemy)
             {
                 float halfArena = arenaGenerator != null ? arenaGenerator.ArenaSize * 0.5f : 250f;
-                float padding = waveConfig != null ? waveConfig.arenaPadding : 3f;
+                float padding = enemyRules != null ? enemyRules.arenaPadding : 3f;
                 float maxCoord = Mathf.Max(8f, halfArena - padding);
                 fleeingEnemy.ConfigureLootCallbacks(cachedSpawnCoinCallback, cachedSpawnVacuumCallback, maxCoord);
             }
@@ -1003,7 +994,7 @@ namespace ProjectB.Enemies
             if (heroHealth != null && heroHealth.IsDead) return;
 
             EnsurePoolsInitialized();
-            GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
+            GetDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             hpMultiplier *= Mathf.Max(0.1f, hpScale);
             damageMultiplier *= Mathf.Max(0.1f, dmgScale);
 
@@ -1113,37 +1104,37 @@ namespace ProjectB.Enemies
         /// <summary>Spawns one mini-boss now (its moment comes from <see cref="MiniBossSpawner"/> since 22.1d1).</summary>
         public EnemyBase SpawnMiniBoss()
         {
-            if (waveConfig == null || !CanSpawnMoreEnemies) return null;
+            if (enemyRules == null || !CanSpawnMoreEnemies) return null;
             EnsureSpawnRandomSeeded();
 
             EnemyData selectedType = Scaling.Roster.SelectMiniBossEnemy(Scaling.Seconds, spawnRandom.Value);
             if (selectedType == null) return null;
 
-            GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
+            GetDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             EnemyBase enemy = SpawnEnemyInstance(selectedType, GetValidSpawnPosition(), hpMultiplier, damageMultiplier);
             if (enemy == null) return null;
 
             enemy.MakeMiniBoss(
-                waveConfig.miniBossHpMultiplier,
-                waveConfig.miniBossDamageMultiplier,
-                waveConfig.miniBossScale);
+                enemyRules.miniBossHpMultiplier,
+                enemyRules.miniBossDamageMultiplier,
+                enemyRules.miniBossScale);
             enemy.SetShardRewardMultiplier(ResolveEnemyModifiers().MutatorMiniBossShardMultiplier);
             return enemy;
         }
 
         public EnemyBase SpawnChallengeElite(Vector3 position, EliteArchetype? overrideArchetype = null)
         {
-            if (waveConfig == null) return null;
+            if (enemyRules == null) return null;
 
             EnemyData selectedType = Scaling.Roster.SelectMiniBossEnemy(Scaling.Seconds, spawnRandom.Value);
             if (selectedType == null) return null;
 
-            GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
+            GetDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             EnemyBase enemy = SpawnEnemyInstance(selectedType, position, hpMultiplier, damageMultiplier);
             if (enemy != null)
             {
                 EliteArchetype archetype = overrideArchetype ?? PickEliteArchetype(spawnRandom.Value);
-                enemy.MakeElite(archetype, waveConfig);
+                enemy.MakeElite(archetype, enemyRules);
             }
             return enemy;
         }
@@ -1169,7 +1160,7 @@ namespace ProjectB.Enemies
             }
             else
             {
-                GetWaveDifficultyMultipliers(out hpMultiplier, out damageMultiplier, applyMutatorHp: false);
+                GetDifficultyMultipliers(out hpMultiplier, out damageMultiplier, applyMutatorHp: false);
             }
             enemy.SetRuntimeModifiers(ResolveEnemyModifiers());
 
@@ -1194,8 +1185,7 @@ namespace ProjectB.Enemies
 
             if (cachedEnemyDiedHandler == null) cachedEnemyDiedHandler = HandleEnemyDied;
             enemy.OnDied += cachedEnemyDiedHandler;
-            activeEnemies.Add(enemy);
-            totalEnemiesSpawned++;
+            registry.Add(enemy);
             return enemy;
         }
 
@@ -1208,7 +1198,7 @@ namespace ProjectB.Enemies
                 ? runRulesConfig.maxActiveEnemiesForSummon
                 : RunRulesConfig.DEFAULT_MAX_ACTIVE_ENEMIES_FOR_SUMMON;
             int summonCap = Mathf.Min(configuredSummonCap, MaxActiveEnemies);
-            if (activeSummonedCount >= summonCap) return;
+            if (registry.SummonedCount >= summonCap) return;
 
             EnemyData dataToSpawn = minionData != null
                 ? minionData
@@ -1239,14 +1229,12 @@ namespace ProjectB.Enemies
             ConfigureSpecializedEnemy(minion);
             minion.SetRuntimeModifiers(ResolveEnemyModifiers());
 
-            GetWaveDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
+            GetDifficultyMultipliers(out float hpMultiplier, out float damageMultiplier);
             minion.Initialize(dataToSpawn, heroTarget, pool, eventBus, hpMultiplier, damageMultiplier);
             minion.MarkSummoned();
 
             minion.OnDied += cachedEnemyDiedHandler;
-            activeEnemies.Add(minion);
-            activeSummonedCount++;
-            totalEnemiesSpawned++;
+            registry.Add(minion);
         }
 
         private void HandleEnemyDied(EnemyBase enemy)
@@ -1255,34 +1243,14 @@ namespace ProjectB.Enemies
             {
                 enemy.OnDied -= cachedEnemyDiedHandler;
             }
-            if (activeEnemies.Remove(enemy) && enemy.IsSummoned)
-            {
-                activeSummonedCount = Mathf.Max(0, activeSummonedCount - 1);
-            }
+            registry.Remove(enemy);
             PurgeInactiveEnemies();
         }
 
         private void PurgeInactiveEnemies()
         {
             if (heroHealth != null && heroHealth.IsDead) return;
-
-            enemyIterationBuffer.Clear();
-            foreach (var enemy in activeEnemies)
-            {
-                if (enemy == null || !enemy.gameObject.activeInHierarchy || enemy.IsDead)
-                {
-                    enemyIterationBuffer.Add(enemy);
-                }
-            }
-            for (int i = 0; i < enemyIterationBuffer.Count; i++)
-            {
-                EnemyBase dead = enemyIterationBuffer[i];
-                if (activeEnemies.Remove(dead) && dead != null && dead.IsSummoned)
-                {
-                    activeSummonedCount = Mathf.Max(0, activeSummonedCount - 1);
-                }
-            }
-            enemyIterationBuffer.Clear();
+            registry.RemoveInactive();
         }
 
         /// <summary>
@@ -1292,7 +1260,6 @@ namespace ProjectB.Enemies
         public void JumpToTime(float seconds)
         {
             if (!Application.isPlaying) return;
-            activeSummonedCount = 0;
 
             CopyActiveEnemiesToBuffer();
             for (int i = 0; i < enemyIterationBuffer.Count; i++)
@@ -1304,7 +1271,7 @@ namespace ProjectB.Enemies
                     e.Despawn();
                 }
             }
-            activeEnemies.Clear();
+            registry.Clear();
             enemyIterationBuffer.Clear();
             ClearActiveFrostZones();
 
@@ -1343,10 +1310,9 @@ namespace ProjectB.Enemies
                 e.Despawn();
                 removed++;
             }
-            activeEnemies.Clear();
+            registry.Clear();
             enemyIterationBuffer.Clear();
             ClearActiveFrostZones();
-            PurgeInactiveEnemies();
             return removed;
         }
 
@@ -1371,51 +1337,6 @@ namespace ProjectB.Enemies
             return SpawnEventEnemy(data, pos, makeElite, PickEliteArchetype(Random.value), hpScale);
         }
 
-        /// <summary>
-        /// Zero-GC surround sample (Sprint 19.0): how many of the 4 screen sectors around <paramref name="center"/>
-        /// hold at least <paramref name="minPerSector"/> living enemies within <paramref name="radius"/>.
-        /// </summary>
-        public int CountOccupiedSurroundSectors(Vector3 center, float radius, int minPerSector, out int enemiesInRadius)
-        {
-            int c0 = 0, c1 = 0, c2 = 0, c3 = 0;
-            float radiusSqr = radius * radius;
-            enemiesInRadius = 0;
-            foreach (var enemy in activeEnemies)
-            {
-                if (enemy == null || enemy.IsDead) continue;
-                Vector3 p = enemy.transform.position;
-                float dx = p.x - center.x;
-                float dz = p.z - center.z;
-                if (dx * dx + dz * dz > radiusSqr) continue;
-                enemiesInRadius++;
-                switch (HordeSurroundMath.GetSector(dx, dz))
-                {
-                    case 0: c0++; break;
-                    case 1: c1++; break;
-                    case 2: c2++; break;
-                    default: c3++; break;
-                }
-            }
-            return HordeSurroundMath.CountOccupied(c0, c1, c2, c3, minPerSector);
-        }
-
-        /// <summary>
-        /// Zero-GC control sample (Sprint 21.7f telemetry): living enemies that can be frozen or stunned — bosses and
-        /// mini-bosses Stagger instead — and how many of them are Frozen or Stunned now.
-        /// </summary>
-        public int CountActionLockedEnemies(out int controllable)
-        {
-            int locked = 0;
-            controllable = 0;
-            foreach (var enemy in activeEnemies)
-            {
-                if (enemy == null || enemy.IsDead || enemy.ElementClass == ProjectB.Elements.EnemyClass.Boss) continue;
-                controllable++;
-                if (enemy.IsActionLocked) locked++;
-            }
-            return locked;
-        }
-
         public void KillAllActiveEnemies()
         {
             if (!Application.isPlaying) return;
@@ -1436,19 +1357,7 @@ namespace ProjectB.Enemies
         {
             if (heroHealth != null && heroHealth.IsDead) return;
 
-            enemyIterationBuffer.Clear();
-            foreach (var enemy in activeEnemies)
-            {
-                if (enemy == null || enemy.IsDead || !enemy.gameObject.activeInHierarchy)
-                {
-                    enemyIterationBuffer.Add(enemy);
-                }
-            }
-            for (int i = 0; i < enemyIterationBuffer.Count; i++)
-            {
-                activeEnemies.Remove(enemyIterationBuffer[i]);
-            }
-            enemyIterationBuffer.Clear();
+            registry.RemoveInactive();
 
             Vector3 heroPos = heroTarget != null ? heroTarget.position : Vector3.zero;
             float safeRadius = runRulesConfig != null ? runRulesConfig.reviveSafeRadius : RunRulesConfig.DEFAULT_REVIVE_SAFE_RADIUS;

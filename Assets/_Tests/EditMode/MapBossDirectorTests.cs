@@ -31,7 +31,7 @@ namespace ProjectB.Tests.EditMode
             }
             tracked.Clear();
 
-            // EditMode does not run WaveManager.OnDestroy: drop the pooled enemies' and zones' root containers.
+            // EditMode does not run EnemySpawner.OnDestroy: drop the pooled enemies' and zones' root containers.
             DestroyRoots("EnemyContainer");
             DestroyRoots("FrostZoneContainer");
             Physics.SyncTransforms();
@@ -54,7 +54,7 @@ namespace ProjectB.Tests.EditMode
         private sealed class Rig
         {
             public GameEventBus Bus;
-            public WaveManager Waves;
+            public EnemySpawner Waves;
             public RunScheduleConfig Schedule;
             public RunClock Clock;
             public MapBossDirector Boss;
@@ -72,7 +72,7 @@ namespace ProjectB.Tests.EditMode
             public int CountBosses()
             {
                 int count = 0;
-                foreach (EnemyBase e in Waves.ActiveEnemies)
+                foreach (EnemyBase e in Waves.Registry.Enemies)
                 {
                     if (e != null && e.IsBoss) count++;
                 }
@@ -113,9 +113,9 @@ namespace ProjectB.Tests.EditMode
             rig.Schedule.bossDamageMultiplier = 2f;
             rig.Schedule.miniBossSeconds = miniBossSeconds ?? new float[0];
 
-            var wavesGo = Track(new GameObject("MapBossWaves", typeof(WaveManager)));
-            rig.Waves = wavesGo.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(rig.Waves, cfg);
+            var wavesGo = Track(new GameObject("MapBossWaves", typeof(EnemySpawner)));
+            rig.Waves = wavesGo.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(rig.Waves, cfg);
             rig.Waves.Construct(hero, null, rig.Bus, null);
             rig.Waves.SetRunSchedule(rig.Schedule);
             rig.Waves.EnsurePoolsInitialized();

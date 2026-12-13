@@ -69,7 +69,7 @@ namespace ProjectB.Tests.PlayMode
                 Object.FindAnyObjectByType<HeroCombat>().enabled = false;
                 foreach (var ability in hero.GetComponentsInChildren<ActiveAbility>(true)) ability.enabled = false;
 
-                var waves = Object.FindAnyObjectByType<WaveManager>();
+                var waves = Object.FindAnyObjectByType<EnemySpawner>();
                 waves.SetSpawnFrozen(true);
                 waves.DespawnAllActiveEnemies();
                 var mix = new List<EnemyData>();
@@ -90,7 +90,7 @@ namespace ProjectB.Tests.PlayMode
                 for (int round = 0; round < Rounds; round++)
                 {
                     targets.Clear();
-                    targets.AddRange(waves.ActiveEnemies);
+                    targets.AddRange(waves.Registry.Enemies);
                     Assert.That(targets.Count, Is.EqualTo(EnemyCount), "Enemies must survive the probe hits");
                     Vector3 from = hero.transform.position;
                     bool measured = round >= WarmupRounds;

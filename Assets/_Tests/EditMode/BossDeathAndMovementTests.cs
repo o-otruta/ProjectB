@@ -317,9 +317,9 @@ namespace ProjectB.Tests.EditMode
 
         private Func<Vector3, float, float, float, Vector3?> LandingProvider()
         {
-            var waves = Track(new GameObject("Waves")).AddComponent<WaveManager>();
+            var waves = Track(new GameObject("Waves")).AddComponent<EnemySpawner>();
             waves.EnsurePoolsInitialized();
-            return (Func<Vector3, float, float, float, Vector3?>)Method<WaveManager>("FindBossLandingNear",
+            return (Func<Vector3, float, float, float, Vector3?>)Method<EnemySpawner>("FindBossLandingNear",
                 typeof(Vector3), typeof(float), typeof(float), typeof(float))
                 .CreateDelegate(typeof(Func<Vector3, float, float, float, Vector3?>), waves);
         }

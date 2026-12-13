@@ -76,7 +76,7 @@ namespace ProjectB.Tests.PlayMode
                 Object.FindAnyObjectByType<HeroCombat>().enabled = false;
                 foreach (var ability in hero.GetComponentsInChildren<ActiveAbility>(true)) ability.enabled = false;
 
-                var waves = Object.FindAnyObjectByType<WaveManager>();
+                var waves = Object.FindAnyObjectByType<EnemySpawner>();
                 waves.SetSpawnFrozen(true);
                 waves.DespawnAllActiveEnemies();
                 var mix = new List<EnemyData>();
@@ -118,7 +118,7 @@ namespace ProjectB.Tests.PlayMode
             }
         }
 
-        private static void SpawnRow(WaveManager waves, Vector3 heroPosition, List<EnemyData> mix, int count, List<EnemyBase> output)
+        private static void SpawnRow(EnemySpawner waves, Vector3 heroPosition, List<EnemyData> mix, int count, List<EnemyBase> output)
         {
             float spacing = count > 5 ? 1.25f : 1.6f;
             for (int i = 0; i < count; i++)

@@ -72,8 +72,8 @@ namespace ProjectB.Tests.EditMode
             xpMgr.EnsureInitialized();
 
             var waveGo = Track(new GameObject("CoinScaleWaveMgr"));
-            var waveMgr = waveGo.AddComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(waveMgr, config);
+            var waveMgr = waveGo.AddComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(waveMgr, config);
 
             var deathHandler = new EnemyDeathHandler(xpMgr, coinMgr, runStats, null, bus, waveMgr);
             deathHandler.Start();
@@ -372,14 +372,14 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveManager_SpawnSummonedMinion_MarksMinion_AndFlagResetsOnPoolReuse()
+        public void EnemySpawner_SpawnSummonedMinion_MarksMinion_AndFlagResetsOnPoolReuse()
         {
             var bus = new GameEventBus();
             var heroGo = Track(new GameObject("SummonFlagHero"));
             var heroHealth = heroGo.AddComponent<HeroHealth>();
             heroHealth.Construct(new HeroRuntimeStats(), bus, null);
 
-            var waveMgr = Track(new GameObject("SummonFlagWaveMgr", typeof(WaveManager))).GetComponent<WaveManager>();
+            var waveMgr = Track(new GameObject("SummonFlagWaveMgr", typeof(EnemySpawner))).GetComponent<EnemySpawner>();
             waveMgr.Construct(heroHealth, null, bus, null, null);
             waveMgr.EnsurePoolsInitialized();
 
@@ -395,13 +395,13 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                MethodInfo summonMethod = typeof(WaveManager).GetMethod("SpawnSummonedMinion", BindingFlags.Instance | BindingFlags.NonPublic);
+                MethodInfo summonMethod = typeof(EnemySpawner).GetMethod("SpawnSummonedMinion", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.IsNotNull(summonMethod);
                 summonMethod.Invoke(waveMgr, new object[] { minionData, Vector3.forward * 5f });
-                Assert.AreEqual(1, waveMgr.EnemiesAlive);
+                Assert.AreEqual(1, waveMgr.Registry.Count);
 
                 EnemyBase minion = null;
-                foreach (EnemyBase e in waveMgr.ActiveEnemies) { minion = e; break; }
+                foreach (EnemyBase e in waveMgr.Registry.Enemies) { minion = e; break; }
                 Assert.IsNotNull(minion);
                 Assert.IsTrue(minion.IsSummoned);
 

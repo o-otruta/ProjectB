@@ -84,7 +84,7 @@ namespace ProjectB.UI
             SaveManager saveManager,
             LocalizationService localization = null,
             GameManager gameManager = null,
-            WaveManager waveManager = null,
+            EnemySpawner enemySpawner = null,
             VirtualJoystick virtualJoystick = null,
             HeroMovement heroMovement = null,
             HeroUltimate heroUltimate = null,

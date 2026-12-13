@@ -339,7 +339,7 @@ namespace ProjectB.Tests.EditMode
 
                 var upgradeMgr = gameScope.Container.Resolve<UpgradeManager>();
                 var heroHealth = gameScope.Container.Resolve<HeroHealth>();
-                var waveMgr = gameScope.Container.Resolve<WaveManager>();
+                var waveMgr = gameScope.Container.Resolve<EnemySpawner>();
                 var secretSpawner = gameScope.Container.Resolve<SecretItemSpawner>();
                 var xpMgr = gameScope.Container.Resolve<XpManager>();
                 var coinMgr = gameScope.Container.Resolve<CoinManager>();

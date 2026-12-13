@@ -418,7 +418,7 @@ namespace ProjectB.Tests.EditMode
                 heroAbilities.ActiveAbilities[i].PrewarmPools(12);
             }
 
-            // Set up VfxFeedbackManager + HUD + XpManager + CoinManager + WaveManager on Wave 40
+            // Set up VfxFeedbackManager + HUD + XpManager + CoinManager + EnemySpawner on Wave 40
             var camGo = Track(new GameObject("StressCam", typeof(Camera), typeof(CameraController)));
             camGo.transform.position = new Vector3(0f, 20f, -10f);
             camGo.transform.rotation = Quaternion.LookRotation(-new Vector3(0f, 20f, -10f));
@@ -439,7 +439,7 @@ namespace ProjectB.Tests.EditMode
             coinMgr.Construct(heroHealth, heroEcon);
             coinMgr.PrewarmPool(120);
 
-            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            var enemyRules = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             // The eleven archetypes of the enemy list before 22.3b, in its order: the stress mix stays as it was measured.
             string[] archetypeNames =
             {
@@ -456,9 +456,9 @@ namespace ProjectB.Tests.EditMode
             var enemyWeapon = AssetDatabase.LoadAssetAtPath<WeaponData>("Assets/_ScriptableObjects/Weapons/EnemyShooterWeaponData.asset");
             enemyProjPool.Prewarm(enemyWeapon, 64);
 
-            var waveGo = Track(new GameObject("Wave40Manager", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waveMgr, waveConfig);
+            var waveGo = Track(new GameObject("Wave40Manager", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waveMgr, enemyRules);
             waveMgr.Construct(heroHealth, achMgr, bus, enemyProjPool, null);
             waveMgr.PrewarmPools(28);
 
@@ -493,7 +493,7 @@ namespace ProjectB.Tests.EditMode
                 }
 
                 Physics.SyncTransforms();
-                Assert.AreEqual(totalEnemies, waveMgr.EnemiesAlive);
+                Assert.AreEqual(totalEnemies, waveMgr.Registry.Count);
 
                 // Warmup pass: execute all 6 active abilities + enemy ticks + VFX damage number recycling once
                 StepWave40CombatTick(activeEnemyList, heroAbilities, vfx);

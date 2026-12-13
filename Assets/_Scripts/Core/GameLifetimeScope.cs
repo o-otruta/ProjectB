@@ -156,7 +156,7 @@ namespace ProjectB.Core
 
             // Register Managers & Environment
             builder.RegisterComponentInHierarchy<GameManager>();
-            builder.RegisterComponentInHierarchy<WaveManager>();
+            builder.RegisterComponentInHierarchy<EnemySpawner>();
             builder.RegisterComponentInHierarchy<RunEventService>();
             builder.RegisterComponentInHierarchy<XpManager>();
             builder.RegisterComponentInHierarchy<CoinManager>();

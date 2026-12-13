@@ -14,7 +14,7 @@ namespace ProjectB.Enemies
     /// </summary>
     public sealed class MiniBossSpawner : IInitializable, ITickable, IDisposable
     {
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly GameEventBus eventBus;
         private readonly EnemyScaling injectedScaling;
         private readonly MapBossDirector bossDirector;
@@ -23,11 +23,11 @@ namespace ProjectB.Enemies
         private EnemyBase lastMiniBoss;
 
         [Inject]
-        public MiniBossSpawner(WaveManager waveManager, GameEventBus eventBus, EnemyScaling scaling = null,
+        public MiniBossSpawner(EnemySpawner enemySpawner, GameEventBus eventBus, EnemyScaling scaling = null,
             MapBossDirector bossDirector = null)
         {
             this.bossDirector = bossDirector;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.eventBus = eventBus;
             injectedScaling = scaling;
             cachedOnBeat = OnBeat;
@@ -70,7 +70,7 @@ namespace ProjectB.Enemies
         private void TrySpawnPending()
         {
             if (!CanSpawnNow()) return;
-            EnemyBase miniBoss = waveManager.SpawnMiniBoss();
+            EnemyBase miniBoss = enemySpawner.SpawnMiniBoss();
             if (miniBoss == null) return;
             lastMiniBoss = miniBoss;
             PendingCount--;
@@ -79,13 +79,13 @@ namespace ProjectB.Enemies
 
         private bool CanSpawnNow()
         {
-            if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget) return false;
-            if (waveManager.IsAttractMode || waveManager.IsSpawnFrozen) return false;
+            if (enemySpawner == null || enemySpawner.IsHeroDead || !enemySpawner.HasHeroTarget) return false;
+            if (enemySpawner.IsAttractMode || enemySpawner.IsSpawnFrozen) return false;
             // No mini-boss starts in the boss fight or after the victory.
             if (bossDirector != null && bossDirector.HoldsRunMoments) return false;
-            if (!waveManager.CanSpawnMoreEnemies) return false;
-            EnemyScaling scaling = injectedScaling ?? waveManager.Scaling;
-            return !scaling.IsFtueWindow(waveManager.IsFtueRun);
+            if (!enemySpawner.CanSpawnMoreEnemies) return false;
+            EnemyScaling scaling = injectedScaling ?? enemySpawner.Scaling;
+            return !scaling.IsFtueWindow(enemySpawner.IsFtueRun);
         }
     }
 }

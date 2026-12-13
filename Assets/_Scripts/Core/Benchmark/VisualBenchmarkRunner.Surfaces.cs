@@ -52,7 +52,7 @@ namespace ProjectB.Core.Benchmark
 
         private IEnumerator RunSurfacesScene(VisualBenchmarkPass pass)
         {
-            SurfaceSystem surfaces = waveManager.Elemental?.Surfaces;
+            SurfaceSystem surfaces = enemySpawner.Elemental?.Surfaces;
             if (surfaces == null)
             {
                 Abort("Surfaces scene: the run has no SurfaceSystem.");

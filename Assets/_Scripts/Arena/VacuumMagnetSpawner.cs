@@ -21,7 +21,7 @@ namespace ProjectB.Arena
         private XpManager xpManager;
         private CoinManager coinManager;
         private GameEventBus eventBus;
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
 
         private readonly List<VacuumMagnetPickup> activePickups = new List<VacuumMagnetPickup>(8);
         private IObjectPool<VacuumMagnetPickup> pickupPool;
@@ -38,13 +38,13 @@ namespace ProjectB.Arena
             XpManager xpManager,
             CoinManager coinManager,
             GameEventBus eventBus = null,
-            WaveManager waveManager = null)
+            EnemySpawner enemySpawner = null)
         {
             this.heroHealth = heroHealth;
             this.xpManager = xpManager;
             this.coinManager = coinManager;
             this.eventBus = eventBus;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
         }
 
         private void EnsurePool()
@@ -127,11 +127,11 @@ namespace ProjectB.Arena
         {
             if (!wasBoss && !wasMiniBoss) return false;
 
-            float bossChance = waveManager != null && waveManager.Config != null
-                ? waveManager.Config.bossVacuumDropChance
+            float bossChance = enemySpawner != null && enemySpawner.Config != null
+                ? enemySpawner.Config.bossVacuumDropChance
                 : 1.0f;
-            float miniBossChance = waveManager != null && waveManager.Config != null
-                ? waveManager.Config.miniBossVacuumDropChance
+            float miniBossChance = enemySpawner != null && enemySpawner.Config != null
+                ? enemySpawner.Config.miniBossVacuumDropChance
                 : 0.25f;
 
             float chance = wasBoss ? bossChance : miniBossChance;

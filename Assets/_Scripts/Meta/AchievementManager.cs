@@ -9,7 +9,7 @@ namespace ProjectB.Meta
     /// <summary>
     /// Persistent achievement store: progress, completion and rewards in <see cref="SaveData"/>.
     /// Run-time signals come from <c>AchievementRunTracker</c> (gameplay scope), <c>EnemyDeathHandler</c>,
-    /// <c>HeroAbilities</c>, <c>WaveManager</c>; meta signals from <see cref="MetaAchievementSync"/>.
+    /// <c>HeroAbilities</c>, <c>EnemySpawner</c>; meta signals from <see cref="MetaAchievementSync"/>.
     /// </summary>
     public class AchievementManager
     {

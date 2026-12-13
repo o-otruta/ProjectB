@@ -585,7 +585,7 @@ namespace ProjectB.Tests.PlayMode
             var stats = scope.Container.Resolve<RunStatistics>();
             var clock = scope.Container.Resolve<RunClock>();
             var director = scope.Container.Resolve<MapBossDirector>();
-            var waves = scope.Container.Resolve<WaveManager>();
+            var waves = scope.Container.Resolve<EnemySpawner>();
             var hero = Object.FindAnyObjectByType<HeroHealth>();
             hero.SetGodMode(true);
             Object.FindAnyObjectByType<HeroExperience>().enabled = false;
@@ -620,7 +620,7 @@ namespace ProjectB.Tests.PlayMode
             deadline = Time.realtimeSinceStartup + 2f;
             while (!game.IsVictory && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(game.IsVictory, Is.True, "killing the map's boss wins the run");
-            Assert.That(waves.EnemiesAlive, Is.Zero, "the arena empties at the victory");
+            Assert.That(waves.Registry.Count, Is.Zero, "the arena empties at the victory");
             Assert.That(stats.VictoryBonusCoins, Is.GreaterThan(0), "the victory reward");
             yield return WaitRealtime(0.9f);
             yield return Capture($"run_victory_beat_{suffix}.png");

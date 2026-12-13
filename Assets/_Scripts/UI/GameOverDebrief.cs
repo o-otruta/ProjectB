@@ -70,7 +70,7 @@ namespace ProjectB.UI
         /// Cause of death, its tip and the "almost" line (22.1f: by run time — the living boss's health, the time to the
         /// boss, the time to the record; see <see cref="GameOverUI.GetNearMissText"/>). No "almost" line on the first run.
         /// </summary>
-        public void SetDeath(DeathTipCatalog catalog, string sourceId, bool firstRun, WaveManager waves,
+        public void SetDeath(DeathTipCatalog catalog, string sourceId, bool firstRun, EnemySpawner waves,
             float runSeconds, float bossSeconds, float recordSeconds, float nearBossSeconds, float nearRecordSeconds)
         {
             var (nameKey, tipKey) = catalog.Resolve(sourceId);
@@ -81,7 +81,7 @@ namespace ProjectB.UI
             float remaining = 0f;
             if (!firstRun && waves != null)
             {
-                foreach (EnemyBase enemy in waves.ActiveEnemies)
+                foreach (EnemyBase enemy in waves.Registry.Enemies)
                 {
                     if (enemy == null || enemy.IsDead || !enemy.IsBoss || enemy.MaxHp <= 0 ||
                         !(enemy.EnemyData is BossData data)) continue;

@@ -148,7 +148,7 @@ namespace ProjectB.Tests.EditMode
             HeroEconomy heroEconomy,
             HeroExperience heroExperience,
             GameEventBus bus,
-            WaveManager waveManager)
+            EnemySpawner enemySpawner)
         {
             var coinGo = Track(new GameObject("TestCoinManager"));
             var coinManager = coinGo.AddComponent<CoinManager>();
@@ -171,7 +171,7 @@ namespace ProjectB.Tests.EditMode
             var vacSo = new SerializedObject(vacuumSpawner);
             vacSo.FindProperty("vacuumMagnetPrefab").objectReferenceValue = LoadPrefab("Assets/_Prefabs/Pickups/VacuumMagnetPickup.prefab")?.GetComponent<VacuumMagnetPickup>();
             vacSo.ApplyModifiedPropertiesWithoutUndo();
-            vacuumSpawner.Construct(heroHealth, xpManager, coinManager, bus, waveManager);
+            vacuumSpawner.Construct(heroHealth, xpManager, coinManager, bus, enemySpawner);
 
             return (coinManager, xpManager, vacuumSpawner);
         }
@@ -235,18 +235,18 @@ namespace ProjectB.Tests.EditMode
             }
 
             // 4. EnemyRulesConfig & ArenaConfig
-            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
-            Assert.IsNotNull(waveConfig);
+            var enemyRules = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            Assert.IsNotNull(enemyRules);
             // The Shield Orc debuts by the forest schedule (RunScheduleTests); the Void Summoner waits for maps 2-4 (22.3b).
-            Assert.IsTrue(waveConfig.otherMapEnemies.Exists(e => e is SummonerEnemyData));
+            Assert.IsTrue(enemyRules.otherMapEnemies.Exists(e => e is SummonerEnemyData));
 
-            Assert.AreEqual(4, waveConfig.bosses.Count);
-            Assert.AreEqual("demon_lord", waveConfig.bosses[3].bossId);
-            Assert.Greater(waveConfig.bosses[3].hp, waveConfig.bosses[2].hp, "Wave 100 Demon Lord HP should exceed Wave 75 Frost Lich HP");
-            Assert.IsNotNull(waveConfig.bosses[3].demonFireballWeaponData);
-            Assert.IsNotNull(waveConfig.bosses[3].demonFireballWeaponData.projectilePrefab);
-            Assert.IsTrue(waveConfig.eventsEnabled);
-            Assert.IsNotNull(waveConfig.goldGoblinData);
+            Assert.AreEqual(4, enemyRules.bosses.Count);
+            Assert.AreEqual("demon_lord", enemyRules.bosses[3].bossId);
+            Assert.Greater(enemyRules.bosses[3].hp, enemyRules.bosses[2].hp, "Wave 100 Demon Lord HP should exceed Wave 75 Frost Lich HP");
+            Assert.IsNotNull(enemyRules.bosses[3].demonFireballWeaponData);
+            Assert.IsNotNull(enemyRules.bosses[3].demonFireballWeaponData.projectilePrefab);
+            Assert.IsTrue(enemyRules.eventsEnabled);
+            Assert.IsNotNull(enemyRules.goldGoblinData);
 
             var arenaConfig = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
             Assert.IsNotNull(arenaConfig);
@@ -343,11 +343,11 @@ namespace ProjectB.Tests.EditMode
             var achManager = new AchievementManager(saveManager);
             var projPool = new EnemyProjectilePool();
 
-            var wmGo = Track(new GameObject("TestWaveManager"));
-            var wm = wmGo.AddComponent<WaveManager>();
+            var wmGo = Track(new GameObject("TestSpawner"));
+            var wm = wmGo.AddComponent<EnemySpawner>();
             new SerializedObject(wm).ApplyModifiedPropertiesWithoutUndo();
             var wmSo = new SerializedObject(wm);
-            wmSo.FindProperty("waveConfig").objectReferenceValue = cfg;
+            wmSo.FindProperty("enemyRules").objectReferenceValue = cfg;
             wmSo.ApplyModifiedPropertiesWithoutUndo();
 
             var (coinManager, xpManager, vacuumSpawner) = CreatePickupManagers(heroHealth, heroEconomy, heroExp, bus, wm);
@@ -457,7 +457,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(em.StartEvent(RunEventType.EliteAmbush));
                 Assert.AreEqual(3, em.AmbushRemainingElites);
                 int ambushTypesMask = 0;
-                var elitesCopy = new List<EnemyBase>(wm.ActiveEnemies);
+                var elitesCopy = new List<EnemyBase>(wm.Registry.Enemies);
                 foreach (EnemyBase e in elitesCopy)
                 {
                     if (e != null && e.IsElite)

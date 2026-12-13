@@ -24,7 +24,7 @@ namespace ProjectB.Enemies
         [SerializeField] private EnemyRulesConfig overrideConfig;
         [SerializeField] private Light arenaDirectionalLight;
 
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private HeroHealth heroHealth;
         private HeroEconomy heroEconomy;
         private CoinManager coinManager;
@@ -99,14 +99,14 @@ namespace ProjectB.Enemies
             }
         }
 
-        private EnemyRulesConfig ActiveConfig => overrideConfig != null ? overrideConfig : (waveManager != null ? waveManager.Config : null);
+        private EnemyRulesConfig ActiveConfig => overrideConfig != null ? overrideConfig : (enemySpawner != null ? enemySpawner.Config : null);
 
         /// <summary>The enemy rules this service runs on (its override or the wave manager's).</summary>
         public EnemyRulesConfig Config => ActiveConfig;
 
         [Inject]
         public void Construct(
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             HeroHealth heroHealth,
             HeroEconomy heroEconomy = null,
             CoinManager coinManager = null,
@@ -116,7 +116,7 @@ namespace ProjectB.Enemies
             EnemyRuntimeModifiers enemyRuntimeModifiers = null,
             RunLaunchContext launchContext = null)
         {
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.heroHealth = heroHealth;
             this.heroEconomy = heroEconomy;
             this.coinManager = coinManager;
@@ -124,8 +124,8 @@ namespace ProjectB.Enemies
             this.eventBus = eventBus;
             this.gameManager = gameManager;
             this.launchContext = launchContext;
-            this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? waveManager?.RuntimeModifiers;
-            this.waveManager?.SetVacuumMagnetSpawner(vacuumMagnetSpawner);
+            this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? enemySpawner?.RuntimeModifiers;
+            this.enemySpawner?.SetVacuumMagnetSpawner(vacuumMagnetSpawner);
 
             if (isActiveAndEnabled)
             {
@@ -142,9 +142,9 @@ namespace ProjectB.Enemies
 
         private EnemyRuntimeModifiers ResolveEnemyModifiers()
         {
-            if (enemyRuntimeModifiers == null && waveManager != null)
+            if (enemyRuntimeModifiers == null && enemySpawner != null)
             {
-                enemyRuntimeModifiers = waveManager.RuntimeModifiers;
+                enemyRuntimeModifiers = enemySpawner.RuntimeModifiers;
             }
             return enemyRuntimeModifiers;
         }
@@ -334,7 +334,7 @@ namespace ProjectB.Enemies
             {
                 RunEventType.GoldGoblin => cfg.goldGoblinData != null,
                 RunEventType.BloodMoon => true,
-                RunEventType.EliteAmbush => waveManager != null && waveManager.Scaling.Roster.Count > 0,
+                RunEventType.EliteAmbush => enemySpawner != null && enemySpawner.Scaling.Roster.Count > 0,
                 _ => false
             };
         }
@@ -369,13 +369,13 @@ namespace ProjectB.Enemies
 
         private bool StartGoldGoblin(EnemyRulesConfig cfg)
         {
-            if (cfg.goldGoblinData == null || waveManager == null) return false;
+            if (cfg.goldGoblinData == null || enemySpawner == null) return false;
 
             Vector3 center = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            Vector3 spawnPos = waveManager.HasCameraSpawnBounds
-                ? waveManager.GetValidSpawnPosition()
-                : waveManager.GetValidPositionNear(center, 11f, 15f);
-            EnemyBase spawned = waveManager.SpawnEventEnemy(cfg.goldGoblinData, spawnPos);
+            Vector3 spawnPos = enemySpawner.HasCameraSpawnBounds
+                ? enemySpawner.GetValidSpawnPosition()
+                : enemySpawner.GetValidPositionNear(center, 11f, 15f);
+            EnemyBase spawned = enemySpawner.SpawnEventEnemy(cfg.goldGoblinData, spawnPos);
             activeGoldGoblin = spawned as FleeingLootEnemy;
             if (activeGoldGoblin == null) return false;
 
@@ -406,13 +406,13 @@ namespace ProjectB.Enemies
 
         private bool StartEliteAmbush(EnemyRulesConfig cfg)
         {
-            if (waveManager == null) return false;
+            if (enemySpawner == null) return false;
 
             CleanupTrackedEntities();
             Vector3 center = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             center.y = 0f;
             float radius = Mathf.Max(5f, cfg.eliteAmbushRadius);
-            float baseAngle = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
+            float baseAngle = enemySpawner.SpawnRng.Range(0f, Mathf.PI * 2f);
 
             if (cachedAmbushEliteDiedHandler == null) cachedAmbushEliteDiedHandler = HandleAmbushEliteDied;
 
@@ -420,12 +420,12 @@ namespace ProjectB.Enemies
             {
                 float angle = baseAngle + (Mathf.PI * 2f / 3f) * i;
                 Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                float offscreenRadius = waveManager.HasCameraSpawnBounds
-                    ? waveManager.GetOffscreenSpawnDistance(dir, extraMargin: 1.5f)
+                float offscreenRadius = enemySpawner.HasCameraSpawnBounds
+                    ? enemySpawner.GetOffscreenSpawnDistance(dir, extraMargin: 1.5f)
                     : 0f;
                 float effectiveRadius = Mathf.Max(radius, offscreenRadius);
                 Vector3 desired = center + dir * effectiveRadius;
-                Vector3 safePos = waveManager.GetValidPositionNear(desired, 0f, 1.5f);
+                Vector3 safePos = enemySpawner.GetValidPositionNear(desired, 0f, 1.5f);
                 EliteArchetype archetype = i switch
                 {
                     0 => EliteArchetype.Berserker,
@@ -433,7 +433,7 @@ namespace ProjectB.Enemies
                     _ => EliteArchetype.HasteAura
                 };
 
-                EnemyBase elite = waveManager.SpawnChallengeElite(safePos, archetype);
+                EnemyBase elite = enemySpawner.SpawnChallengeElite(safePos, archetype);
                 if (elite != null && !elite.IsDead)
                 {
                     elite.OnDied -= cachedAmbushEliteDiedHandler;
@@ -474,7 +474,7 @@ namespace ProjectB.Enemies
                         activeGoldGoblin.OnDied -= cachedGoblinDiedHandler;
                     }
                     activeGoldGoblin.EscapeAndDespawn();
-                    waveManager?.DespawnTrackedEnemy(activeGoldGoblin);
+                    enemySpawner?.DespawnTrackedEnemy(activeGoldGoblin);
                 }
                 activeGoldGoblin = null;
                 EndCurrentEvent(completed: false, Vector3.zero);

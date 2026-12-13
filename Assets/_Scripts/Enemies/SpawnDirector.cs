@@ -21,14 +21,14 @@ namespace ProjectB.Enemies
     {
         private static readonly ProfilerMarker TickMarker = new ProfilerMarker("SpawnDirector.Tick");
 
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly DensityCurveConfig densityConfig;
         private readonly GameManager gameManager;
         private readonly RunLaunchContext launchContext;
         private readonly AttractModeConfig attractConfig;
         private readonly RunStartGate startGate;
         private readonly RunClock runClock;
-        // A standalone director (bare WaveManager without a game scope, tests) has no GameManager to run the clock.
+        // A standalone director (bare EnemySpawner without a game scope, tests) has no GameManager to run the clock.
         private readonly bool ownsRunClock;
 
         private EnemyScaling scaling;
@@ -60,7 +60,7 @@ namespace ProjectB.Enemies
         public RunClock Clock => runClock;
 
         /// <summary>Roster and multipliers at the run's moment (22.1c); the wave manager's when not injected.</summary>
-        private EnemyScaling Scaling => scaling ??= waveManager.Scaling;
+        private EnemyScaling Scaling => scaling ??= enemySpawner.Scaling;
 
         public float SpawnAccumulator => spawnAccumulator;
         public float CurrentTargetAlive { get; private set; }
@@ -80,7 +80,7 @@ namespace ProjectB.Enemies
 
         [Inject]
         public SpawnDirector(
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             DensityCurveConfig densityConfig = null,
             RunStatistics runStatistics = null,
             GameManager gameManager = null,
@@ -100,7 +100,7 @@ namespace ProjectB.Enemies
                 this.runClock = new RunClock();
                 ownsRunClock = true;
             }
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.densityConfig = densityConfig;
             this.gameManager = gameManager;
             this.launchContext = launchContext;
@@ -118,10 +118,10 @@ namespace ProjectB.Enemies
             if (isInitialized) return;
             isInitialized = true;
 
-            if (waveManager != null)
+            if (enemySpawner != null)
             {
-                waveManager.UseScopedSpawnDirector();
-                waveManager.SetSpawnDirector(this);
+                enemySpawner.UseScopedSpawnDirector();
+                enemySpawner.SetSpawnDirector(this);
             }
         }
 
@@ -140,7 +140,7 @@ namespace ProjectB.Enemies
         {
             using (TickMarker.Auto())
             {
-                if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget)
+                if (enemySpawner == null || enemySpawner.IsHeroDead || !enemySpawner.HasHeroTarget)
                 {
                     return;
                 }
@@ -159,14 +159,14 @@ namespace ProjectB.Enemies
         /// </summary>
         public void TickWithDeltaTime(float dt)
         {
-            if (dt <= 0f || waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget)
+            if (dt <= 0f || enemySpawner == null || enemySpawner.IsHeroDead || !enemySpawner.HasHeroTarget)
             {
                 return;
             }
 
             UpdateStampedeEnemies();
 
-            if (waveManager.IsSpawnFrozen)
+            if (enemySpawner.IsSpawnFrozen)
             {
                 return;
             }
@@ -189,7 +189,7 @@ namespace ProjectB.Enemies
             {
                 return;
             }
-            waveManager.EnsureSpawnRandomSeeded();
+            enemySpawner.EnsureSpawnRandomSeeded();
 
             bool bossPhase = IsBossPhase;
             if (bossPhase != trackedBossPhase)
@@ -206,7 +206,7 @@ namespace ProjectB.Enemies
             float minRate = densityConfig != null ? densityConfig.minSpawnRate : 0.5f;
             float maxRate = densityConfig != null ? densityConfig.maxSpawnRate : 55f;
 
-            float rate = DensityCurveConfig.ComputeSpawnRate(targetAlive, waveManager.EnemiesAlive, k, minRate, maxRate);
+            float rate = DensityCurveConfig.ComputeSpawnRate(targetAlive, enemySpawner.Registry.Count, k, minRate, maxRate);
             if (rate > 0f)
             {
                 float maxAcc = Mathf.Max(16f, maxRate * 0.5f);
@@ -214,7 +214,7 @@ namespace ProjectB.Enemies
             }
 
             float seconds = Scaling.Seconds;
-            bool isFtueWindow = !isAttract && Scaling.IsFtueWindow(waveManager.IsFtueRun);
+            bool isFtueWindow = !isAttract && Scaling.IsFtueWindow(enemySpawner.IsFtueRun);
             if (!isAttract && !isFtueWindow && !bossPhase)
             {
                 TickFormationScheduler(dt, seconds, targetAlive);
@@ -225,7 +225,7 @@ namespace ProjectB.Enemies
 
         public float EvaluateTargetAliveForState(float playTimeMinutes)
         {
-            int maxActive = waveManager != null ? waveManager.MaxActiveEnemies : 300;
+            int maxActive = enemySpawner != null ? enemySpawner.MaxActiveEnemies : 300;
             if (launchContext != null && launchContext.IsAttract)
             {
                 float plateau = attractConfig != null ? attractConfig.targetAlivePlateau : 60f;
@@ -233,13 +233,13 @@ namespace ProjectB.Enemies
             }
 
             float share = bossDirector != null ? bossDirector.HordeTargetShare : 1f;
-            float mutatorMult = waveManager != null && waveManager.RuntimeModifiers != null
-                ? waveManager.RuntimeModifiers.MutatorEnemyCountMultiplier
+            float mutatorMult = enemySpawner != null && enemySpawner.RuntimeModifiers != null
+                ? enemySpawner.RuntimeModifiers.MutatorEnemyCountMultiplier
                 : 1f;
 
             // The first run's FTUE windows keep their own small crowd (22.1c: by run time, not by wave).
-            if (waveManager != null
-                && Scaling.TryGetFtueWindowAt(playTimeMinutes * 60f, waveManager.IsFtueRun, out RunFtueWindow ftue))
+            if (enemySpawner != null
+                && Scaling.TryGetFtueWindowAt(playTimeMinutes * 60f, enemySpawner.IsFtueRun, out RunFtueWindow ftue))
             {
                 float ftueTarget = Mathf.Max(1, ftue.targetAlive) * Mathf.Max(0.1f, mutatorMult);
                 return Mathf.Clamp(ftueTarget, 0f, Mathf.Max(1, maxActive));
@@ -291,7 +291,7 @@ namespace ProjectB.Enemies
         /// </summary>
         public int SpawnPattern(SpawnPatternData pattern)
         {
-            if (pattern == null || waveManager == null || !waveManager.CanSpawnMoreEnemies)
+            if (pattern == null || enemySpawner == null || !enemySpawner.CanSpawnMoreEnemies)
             {
                 return 0;
             }
@@ -364,36 +364,36 @@ namespace ProjectB.Enemies
             float closingSpeedMultiplier = 1f,
             float stampedeDuration = 9f)
         {
-            if (enemyData == null || waveManager == null || requestedCount <= 0)
+            if (enemyData == null || enemySpawner == null || requestedCount <= 0)
             {
                 return 0;
             }
 
-            int slots = waveManager.AvailableEnemySlots;
+            int slots = enemySpawner.AvailableEnemySlots;
             int count = Mathf.Min(requestedCount, slots);
             if (count <= 0)
             {
                 return 0;
             }
 
-            waveManager.EnsurePoolsInitialized();
-            Vector3 heroPos = waveManager.HeroPosition;
+            enemySpawner.EnsurePoolsInitialized();
+            Vector3 heroPos = enemySpawner.HeroPosition;
             Vector3 fwdDir;
             if (directionOverride.HasValue && directionOverride.Value.sqrMagnitude > 1e-4f)
             {
                 fwdDir = new Vector3(directionOverride.Value.x, 0f, directionOverride.Value.z).normalized;
             }
-            else if (waveManager.TryGetHeroMoveDirection(out Vector3 moveDir))
+            else if (enemySpawner.TryGetHeroMoveDirection(out Vector3 moveDir))
             {
                 fwdDir = moveDir;
             }
             else
             {
-                float randA = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
+                float randA = enemySpawner.SpawnRng.Range(0f, Mathf.PI * 2f);
                 fwdDir = new Vector3(Mathf.Cos(randA), 0f, Mathf.Sin(randA));
             }
 
-            float baseAngle = waveManager.SpawnRng.Range(0f, Mathf.PI * 2f);
+            float baseAngle = enemySpawner.SpawnRng.Range(0f, Mathf.PI * 2f);
             int generated = SpawnFormationMath.ComputePositions(
                 formationType,
                 heroPos,
@@ -416,12 +416,12 @@ namespace ProjectB.Enemies
 
             for (int i = 0; i < generated; i++)
             {
-                if (!waveManager.CanSpawnMoreEnemies) break;
+                if (!enemySpawner.CanSpawnMoreEnemies) break;
 
                 Vector3 pos = EnsureUnblockedOffscreenPosition(heroPos, formationPointsBuffer[i], extraMargin);
                 float flankDeg = formationType == SpawnFormationType.Stampede ? 0f : PickRandomFlankAngle(flankMin, flankMax);
 
-                EnemyBase enemy = waveManager.SpawnDirectedEnemy(
+                EnemyBase enemy = enemySpawner.SpawnDirectedEnemy(
                     enemyData,
                     pos,
                     allowElite: allowElite && !spawnedElite,
@@ -474,10 +474,10 @@ namespace ProjectB.Enemies
 
             float minInterval = Mathf.Max(5f, densityConfig.formationIntervalMin);
             float maxInterval = Mathf.Max(minInterval, densityConfig.formationIntervalMax);
-            nextFormationTimer = waveManager.SpawnRng.Range(minInterval, maxInterval);
+            nextFormationTimer = enemySpawner.SpawnRng.Range(minInterval, maxInterval);
 
-            float overshootCap = Mathf.Min(waveManager.MaxActiveEnemies, targetAlive + densityConfig.formationMaxOvershoot);
-            if (waveManager.EnemiesAlive >= overshootCap || !waveManager.CanSpawnMoreEnemies)
+            float overshootCap = Mathf.Min(enemySpawner.MaxActiveEnemies, targetAlive + densityConfig.formationMaxOvershoot);
+            if (enemySpawner.Registry.Count >= overshootCap || !enemySpawner.CanSpawnMoreEnemies)
             {
                 return;
             }
@@ -491,14 +491,14 @@ namespace ProjectB.Enemies
 
         private void DrainPackSpawner(float seconds, bool isFtueWindow, float targetAlive)
         {
-            int targetCap = Mathf.Min(waveManager.MaxActiveEnemies, Mathf.CeilToInt(targetAlive));
-            if (waveManager.EnemiesAlive >= targetCap || !waveManager.CanSpawnMoreEnemies || spawnAccumulator < 1f)
+            int targetCap = Mathf.Min(enemySpawner.MaxActiveEnemies, Mathf.CeilToInt(targetAlive));
+            if (enemySpawner.Registry.Count >= targetCap || !enemySpawner.CanSpawnMoreEnemies || spawnAccumulator < 1f)
             {
                 return;
             }
 
             int safetyIterations = 0;
-            while (spawnAccumulator >= 1f && waveManager.CanSpawnMoreEnemies && waveManager.EnemiesAlive < targetCap && safetyIterations++ < 16)
+            while (spawnAccumulator >= 1f && enemySpawner.CanSpawnMoreEnemies && enemySpawner.Registry.Count < targetCap && safetyIterations++ < 16)
             {
                 if (pendingPackEntry == null || !IsEntryValidForCurrentState(pendingPackEntry, seconds))
                 {
@@ -509,8 +509,8 @@ namespace ProjectB.Enemies
                     }
                 }
 
-                int deficit = Mathf.Max(1, targetCap - waveManager.EnemiesAlive);
-                int slots = waveManager.AvailableEnemySlots;
+                int deficit = Mathf.Max(1, targetCap - enemySpawner.Registry.Count);
+                int slots = enemySpawner.AvailableEnemySlots;
                 int needed = Mathf.Min(pendingPackSize, Mathf.Min(slots, deficit));
                 if (needed <= 0 || spawnAccumulator < needed)
                 {
@@ -543,29 +543,29 @@ namespace ProjectB.Enemies
 
             int spawned = 0;
             bool spawnedElite = false;
-            Vector3 heroPos = waveManager.HeroPosition;
+            Vector3 heroPos = enemySpawner.HeroPosition;
             for (int i = 0; i < count; i++)
             {
-                if (!waveManager.CanSpawnMoreEnemies) break;
+                if (!enemySpawner.CanSpawnMoreEnemies) break;
 
                 Vector3 desired = i == 0
                     ? anchor
-                    : waveManager.GetValidPositionNear(anchor, spreadMin, spreadMax);
+                    : enemySpawner.GetValidPositionNear(anchor, spreadMin, spreadMax);
 
                 // Ensure follower points of an offscreen pack don't step inside frustum when hero is stationary.
-                if (i > 0 && waveManager.HasCameraSpawnBounds && waveManager.IsPositionInsideFrustum(desired, 0.5f))
+                if (i > 0 && enemySpawner.HasCameraSpawnBounds && enemySpawner.IsPositionInsideFrustum(desired, 0.5f))
                 {
                     Vector3 pushDir = new Vector3(anchor.x - heroPos.x, 0f, anchor.z - heroPos.z);
                     if (pushDir.sqrMagnitude > 1e-4f)
                     {
                         pushDir.Normalize();
-                        float minR = waveManager.GetOffscreenSpawnDistance(pushDir, 0.8f);
+                        float minR = enemySpawner.GetOffscreenSpawnDistance(pushDir, 0.8f);
                         desired = heroPos + pushDir * (minR + spreadMin);
                     }
                 }
 
                 float flankDeg = PickRandomFlankAngle(flankMin, flankMax);
-                EnemyBase enemy = waveManager.SpawnDirectedEnemy(
+                EnemyBase enemy = enemySpawner.SpawnDirectedEnemy(
                     entry.enemy,
                     desired,
                     allowElite: !spawnedElite,
@@ -583,30 +583,30 @@ namespace ProjectB.Enemies
 
         private Vector3 GetDirectionalPackAnchor(float extraMargin)
         {
-            Vector3 heroPos = waveManager.HeroPosition;
-            if (waveManager.TryGetHeroMoveDirection(out Vector3 moveDir))
+            Vector3 heroPos = enemySpawner.HeroPosition;
+            if (enemySpawner.TryGetHeroMoveDirection(out Vector3 moveDir))
             {
                 float fwdChance = densityConfig != null ? densityConfig.forwardPackChance : 0.35f;
                 float flankChance = densityConfig != null ? densityConfig.flankPackChance : 0.35f;
-                float roll = waveManager.SpawnRng.Value;
+                float roll = enemySpawner.SpawnRng.Value;
 
                 if (roll < fwdChance)
                 {
                     float baseA = Mathf.Atan2(moveDir.z, moveDir.x);
-                    float coneHalf = (waveManager.Config != null ? waveManager.Config.forwardSpawnConeHalfAngle : 55f) * Mathf.Deg2Rad;
-                    float a = baseA + waveManager.SpawnRng.Range(-coneHalf, coneHalf);
-                    return waveManager.GetValidOffscreenPositionAlongDirection(heroPos, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), extraMargin);
+                    float coneHalf = (enemySpawner.Config != null ? enemySpawner.Config.forwardSpawnConeHalfAngle : 55f) * Mathf.Deg2Rad;
+                    float a = baseA + enemySpawner.SpawnRng.Range(-coneHalf, coneHalf);
+                    return enemySpawner.GetValidOffscreenPositionAlongDirection(heroPos, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), extraMargin);
                 }
                 if (roll < fwdChance + flankChance)
                 {
                     float baseA = Mathf.Atan2(moveDir.z, moveDir.x);
-                    float side = waveManager.SpawnRng.Value < 0.5f ? -1f : 1f;
-                    float a = baseA + side * waveManager.SpawnRng.Range(60f, 120f) * Mathf.Deg2Rad;
-                    return waveManager.GetValidOffscreenPositionAlongDirection(heroPos, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), extraMargin);
+                    float side = enemySpawner.SpawnRng.Value < 0.5f ? -1f : 1f;
+                    float a = baseA + side * enemySpawner.SpawnRng.Range(60f, 120f) * Mathf.Deg2Rad;
+                    return enemySpawner.GetValidOffscreenPositionAlongDirection(heroPos, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), extraMargin);
                 }
             }
 
-            return waveManager.GetValidSpawnPosition(extraMargin);
+            return enemySpawner.GetValidSpawnPosition(extraMargin);
         }
 
         private RunEnemyEntry SelectPackEntry(float seconds, bool isFtueWindow, out int packSize)
@@ -652,7 +652,7 @@ namespace ProjectB.Enemies
             if (densityConfig != null)
             {
                 densityConfig.GetPackSizeRange(entry.enemy.tier, out int min, out int max);
-                return waveManager.SpawnRng.Range(min, max + 1);
+                return enemySpawner.SpawnRng.Range(min, max + 1);
             }
 
             return 1;
@@ -712,7 +712,7 @@ namespace ProjectB.Enemies
                 return null;
             }
 
-            float target = waveManager.SpawnRng.Value * totalWeight;
+            float target = enemySpawner.SpawnRng.Value * totalWeight;
             float acc = 0f;
             for (int i = 0; i < eligiblePatternsBuffer.Count; i++)
             {
@@ -742,7 +742,7 @@ namespace ProjectB.Enemies
                 return entries[0];
             }
 
-            float target = waveManager.SpawnRng.Value * totalWeight;
+            float target = enemySpawner.SpawnRng.Value * totalWeight;
             float acc = 0f;
             RunEnemyEntry last = null;
             for (int i = 0; i < entries.Count; i++)
@@ -773,7 +773,7 @@ namespace ProjectB.Enemies
 
         private Vector3 EnsureUnblockedOffscreenPosition(Vector3 heroPos, Vector3 desiredPos, float extraMargin)
         {
-            if (!waveManager.IsPositionBlocked(desiredPos))
+            if (!enemySpawner.IsPositionBlocked(desiredPos))
             {
                 return desiredPos;
             }
@@ -787,17 +787,17 @@ namespace ProjectB.Enemies
                 for (int step = 1; step <= 3; step++)
                 {
                     Vector3 pushed = desiredPos + dir * (1.25f * step);
-                    if (!waveManager.IsPositionBlocked(pushed))
+                    if (!enemySpawner.IsPositionBlocked(pushed))
                     {
                         return pushed;
                     }
                 }
             }
 
-            Vector3 fallback = waveManager.GetValidPositionNear(desiredPos, 0f, 1.5f);
-            if (waveManager.HasCameraSpawnBounds && waveManager.IsPositionInsideFrustum(fallback, 0.25f) && dir.sqrMagnitude > 1e-4f)
+            Vector3 fallback = enemySpawner.GetValidPositionNear(desiredPos, 0f, 1.5f);
+            if (enemySpawner.HasCameraSpawnBounds && enemySpawner.IsPositionInsideFrustum(fallback, 0.25f) && dir.sqrMagnitude > 1e-4f)
             {
-                float minDist = waveManager.GetOffscreenSpawnDistance(dir, extraMargin);
+                float minDist = enemySpawner.GetOffscreenSpawnDistance(dir, extraMargin);
                 return heroPos + dir * minDist;
             }
 
@@ -808,9 +808,9 @@ namespace ProjectB.Enemies
         {
             if (stampedeTracked.Count == 0) return;
 
-            float maxOffscreen = waveManager.GetMaxOffscreenSpawnRadius() + 2f;
+            float maxOffscreen = enemySpawner.GetMaxOffscreenSpawnRadius() + 2f;
             float maxOffscreenSq = maxOffscreen * maxOffscreen;
-            Vector3 heroPos = waveManager.HeroPosition;
+            Vector3 heroPos = enemySpawner.HeroPosition;
 
             for (int i = stampedeTracked.Count - 1; i >= 0; i--)
             {
@@ -824,14 +824,14 @@ namespace ProjectB.Enemies
                 if (!enemy.StampedeExpired) continue;
 
                 Vector3 pos = enemy.transform.position;
-                bool offscreen = waveManager.HasCameraSpawnBounds
-                    ? !waveManager.IsPositionInsideFrustum(pos, 1.5f)
+                bool offscreen = enemySpawner.HasCameraSpawnBounds
+                    ? !enemySpawner.IsPositionInsideFrustum(pos, 1.5f)
                     : (pos - heroPos).sqrMagnitude > maxOffscreenSq;
 
                 if (offscreen)
                 {
                     RemoveStampedeAt(i);
-                    waveManager.DespawnTrackedEnemy(enemy);
+                    enemySpawner.DespawnTrackedEnemy(enemy);
                 }
             }
         }
@@ -851,13 +851,13 @@ namespace ProjectB.Enemies
             if (maxDeg <= 0.01f) return 0f;
             float safeMin = Mathf.Max(0f, minDeg);
             float safeMax = Mathf.Max(safeMin, maxDeg);
-            float mag = waveManager.SpawnRng.Range(safeMin, safeMax);
-            return waveManager.SpawnRng.Value < 0.5f ? mag : -mag;
+            float mag = enemySpawner.SpawnRng.Range(safeMin, safeMax);
+            return enemySpawner.SpawnRng.Value < 0.5f ? mag : -mag;
         }
 
         private float ResolveOffscreenDistance(Vector3 dirXZ, float extraMargin)
         {
-            return waveManager.GetOffscreenSpawnDistance(dirXZ, extraMargin);
+            return enemySpawner.GetOffscreenSpawnDistance(dirXZ, extraMargin);
         }
 
         private void ClearPendingPack()

@@ -34,7 +34,7 @@ namespace ProjectB.Core.BalanceBot
         private HeroAbilities heroAbilities;
         private HeroUltimate heroUltimate;
         private RunStatistics runStatistics;
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private ArenaGenerator arenaGenerator;
         private EnemyProjectilePool enemyProjectilePool;
         private CardSelectionUI cardSelectionUI;
@@ -67,7 +67,7 @@ namespace ProjectB.Core.BalanceBot
             HeroAbilities heroAbilities,
             HeroUltimate heroUltimate,
             RunStatistics runStatistics,
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             ArenaGenerator arenaGenerator,
             EnemyProjectilePool enemyProjectilePool,
             CardSelectionUI cardSelectionUI,
@@ -86,7 +86,7 @@ namespace ProjectB.Core.BalanceBot
             this.heroAbilities = heroAbilities;
             this.heroUltimate = heroUltimate;
             this.runStatistics = runStatistics;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.arenaGenerator = arenaGenerator;
             this.enemyProjectilePool = enemyProjectilePool;
             this.cardSelectionUI = cardSelectionUI;
@@ -209,7 +209,7 @@ namespace ProjectB.Core.BalanceBot
                 heroHealth,
                 heroCombat,
                 heroAbilities,
-                waveManager,
+                enemySpawner,
                 enemyProjectilePool,
                 ignoredBoss,
                 cachedExtraSteerHook);
@@ -431,7 +431,7 @@ namespace ProjectB.Core.BalanceBot
 
         private void HandleBossSpawned(BossSpawnedEvent evt)
         {
-            if (waveManager == null || waveManager.ActiveEnemies == null) return;
+            if (enemySpawner == null || enemySpawner.Registry.Enemies == null) return;
             var all = FindObjectsByType<BossBase>(FindObjectsSortMode.None);
             for (int i = 0; i < all.Length; i++)
             {

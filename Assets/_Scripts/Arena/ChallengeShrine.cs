@@ -74,7 +74,7 @@ namespace ProjectB.Arena
         private HeroHealth heroHealth;
         private HeroEconomy heroEconomy;
         private HeroExperience heroExperience;
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private GameManager gameManager;
         private GameEventBus eventBus;
         private Func<Vector3, EliteArchetype, EnemyBase> customEliteSpawner;
@@ -99,7 +99,7 @@ namespace ProjectB.Arena
             HeroHealth heroHealth,
             HeroEconomy heroEconomy,
             HeroExperience heroExperience,
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             GameManager gameManager = null,
             GameEventBus eventBus = null,
             Func<Vector3, EliteArchetype, EnemyBase> customEliteSpawner = null)
@@ -107,7 +107,7 @@ namespace ProjectB.Arena
             this.heroHealth = heroHealth;
             this.heroEconomy = heroEconomy;
             this.heroExperience = heroExperience;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.gameManager = gameManager;
             this.eventBus = eventBus;
             this.customEliteSpawner = customEliteSpawner;
@@ -201,10 +201,10 @@ namespace ProjectB.Arena
                 {
                     elite = customEliteSpawner.Invoke(desiredPos, archetype);
                 }
-                else if (waveManager != null)
+                else if (enemySpawner != null)
                 {
-                    Vector3 safePos = waveManager.GetValidPositionNear(desiredPos, 0f, 1.5f);
-                    elite = waveManager.SpawnChallengeElite(safePos, archetype);
+                    Vector3 safePos = enemySpawner.GetValidPositionNear(desiredPos, 0f, 1.5f);
+                    elite = enemySpawner.SpawnChallengeElite(safePos, archetype);
                 }
 
                 if (elite != null && !elite.IsDead)

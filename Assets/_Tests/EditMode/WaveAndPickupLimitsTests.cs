@@ -47,9 +47,9 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Configs_WaveConfigHas300MaxActiveEnemies_AndPickupConfigLoadsFromResources()
         {
-            EnemyRulesConfig waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
-            Assert.IsNotNull(waveConfig);
-            Assert.AreEqual(300, waveConfig.maxActiveEnemies);
+            EnemyRulesConfig enemyRules = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            Assert.IsNotNull(enemyRules);
+            Assert.AreEqual(300, enemyRules.maxActiveEnemies);
 
             PickupConfig pickupConfig = Resources.Load<PickupConfig>(PickupConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(pickupConfig, "Resources/PickupConfig.asset must exist");
@@ -58,7 +58,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveManager_TwentyWavesWithoutKills_NeverExceedsMaxActiveEnemies_AndDrainsDebtOnKills()
+        public void EnemySpawner_TwentyWavesWithoutKills_NeverExceedsMaxActiveEnemies_AndDrainsDebtOnKills()
         {
             EnemyRulesConfig assetConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(assetConfig);
@@ -77,9 +77,9 @@ namespace ProjectB.Tests.EditMode
             var heroHealth = heroGo.AddComponent<HeroHealth>();
             heroHealth.Construct(new HeroRuntimeStats(), bus, null);
 
-            var waveGo = Track(new GameObject("LimitTestWaveManager", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", testConfig);
+            var waveGo = Track(new GameObject("LimitTestSpawner", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", testConfig);
             waveMgr.Construct(heroHealth, null, bus, null, null);
             waveMgr.EnsurePoolsInitialized();
 
@@ -101,24 +101,24 @@ namespace ProjectB.Tests.EditMode
             for (int step = 0; step < 300; step++)
             {
                 director.TickWithDeltaTime(0.1f);
-                Assert.LessOrEqual(waveMgr.EnemiesAlive, testConfig.maxActiveEnemies,
+                Assert.LessOrEqual(waveMgr.Registry.Count, testConfig.maxActiveEnemies,
                     $"Active enemies exceeded cap at step {step}");
-                if (waveMgr.EnemiesAlive >= 300) break;
+                if (waveMgr.Registry.Count >= 300) break;
             }
 
             // Without kills, SpawnDirector saturates cleanly at the 300 global cap
-            Assert.AreEqual(300, waveMgr.EnemiesAlive);
+            Assert.AreEqual(300, waveMgr.Registry.Count);
 
             // Event, elite, and summon paths must also refuse spawning past the global cap
             Assert.IsNull(waveMgr.SpawnEventEnemy(dummyEnemy, Vector3.right * 5f));
             Assert.IsNull(waveMgr.SpawnChallengeElite(Vector3.left * 5f));
-            MethodInfo summonMethod = typeof(WaveManager).GetMethod("SpawnSummonedMinion", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo summonMethod = typeof(EnemySpawner).GetMethod("SpawnSummonedMinion", BindingFlags.Instance | BindingFlags.NonPublic);
             summonMethod.Invoke(waveMgr, new object[] { dummyEnemy, Vector3.forward * 5f });
-            Assert.AreEqual(300, waveMgr.EnemiesAlive);
+            Assert.AreEqual(300, waveMgr.Registry.Count);
 
             // Despawning 10 enemies frees slots; stepping SpawnDirector refills freed slots back to 300
             var toDespawn = new List<EnemyBase>(10);
-            foreach (EnemyBase active in waveMgr.ActiveEnemies)
+            foreach (EnemyBase active in waveMgr.Registry.Enemies)
             {
                 toDespawn.Add(active);
                 if (toDespawn.Count == 10) break;
@@ -127,18 +127,18 @@ namespace ProjectB.Tests.EditMode
             {
                 waveMgr.DespawnTrackedEnemy(toDespawn[i]);
             }
-            Assert.AreEqual(290, waveMgr.EnemiesAlive);
+            Assert.AreEqual(290, waveMgr.Registry.Count);
 
-            for (int step = 0; step < 30 && waveMgr.EnemiesAlive < 300; step++)
+            for (int step = 0; step < 30 && waveMgr.Registry.Count < 300; step++)
             {
                 director.TickWithDeltaTime(0.1f);
             }
 
-            Assert.AreEqual(300, waveMgr.EnemiesAlive, "SpawnDirector should refill freed slots up to maxActiveEnemies");
+            Assert.AreEqual(300, waveMgr.Registry.Count, "SpawnDirector should refill freed slots up to maxActiveEnemies");
         }
 
         [Test]
-        public void WaveManager_GetValidPositionNear_FallbackPlacesPointOnMinRadRing()
+        public void EnemySpawner_GetValidPositionNear_FallbackPlacesPointOnMinRadRing()
         {
             int obsLayer = LayerMask.NameToLayer("Obstacles");
             Assert.GreaterOrEqual(obsLayer, 0, "Obstacles layer must exist");
@@ -149,8 +149,8 @@ namespace ProjectB.Tests.EditMode
             blocker.transform.localScale = new Vector3(80f, 10f, 80f);
             Physics.SyncTransforms();
 
-            var waveGo = Track(new GameObject("FallbackWaveManager", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
+            var waveGo = Track(new GameObject("FallbackSpawner", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
             waveMgr.EnsurePoolsInitialized();
 
             const float minRad = 12f;

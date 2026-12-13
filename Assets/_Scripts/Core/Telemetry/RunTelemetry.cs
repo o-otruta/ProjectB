@@ -74,7 +74,7 @@ namespace ProjectB.Core.Telemetry
         private readonly HeroHealth heroHealth;
         private readonly HeroExperience heroExperience;
         private readonly HeroAbilities heroAbilities;
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly RunEventService runEvents;
         private readonly ArenaGenerator arenaGenerator;
         private readonly SelectedHeroService selectedHeroService;
@@ -185,7 +185,7 @@ namespace ProjectB.Core.Telemetry
             HeroHealth heroHealth = null,
             HeroExperience heroExperience = null,
             HeroAbilities heroAbilities = null,
-            WaveManager waveManager = null,
+            EnemySpawner enemySpawner = null,
             RunEventService runEvents = null,
             ArenaGenerator arenaGenerator = null,
             SelectedHeroService selectedHeroService = null,
@@ -202,7 +202,7 @@ namespace ProjectB.Core.Telemetry
             this.heroHealth = heroHealth;
             this.heroExperience = heroExperience;
             this.heroAbilities = heroAbilities;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.runEvents = runEvents;
             this.arenaGenerator = arenaGenerator;
             this.selectedHeroService = selectedHeroService;
@@ -277,7 +277,7 @@ namespace ProjectB.Core.Telemetry
                 EndSegmentAndBegin(now, boss: false, bossId: null);
             }
 
-            if (waveManager == null) return;
+            if (enemySpawner == null) return;
 
             int second = Mathf.FloorToInt(now);
             if (!densitySampler.IsDue(second)) return;
@@ -296,11 +296,11 @@ namespace ProjectB.Core.Telemetry
 
         private void SampleDensity(int second)
         {
-            int alive = waveManager.EnemiesAlive;
+            int alive = enemySpawner.Registry.Count;
             bool surrounded = false;
             if (heroHealth != null && alive > 0)
             {
-                int occupied = waveManager.CountOccupiedSurroundSectors(
+                int occupied = enemySpawner.Registry.CountOccupiedSurroundSectors(
                     heroHealth.transform.position, SURROUND_RADIUS, SURROUND_MIN_PER_SECTOR, out _);
                 surrounded = occupied >= SURROUND_SECTORS_REQUIRED;
             }
@@ -310,7 +310,7 @@ namespace ProjectB.Core.Telemetry
 
         private void SampleReactions()
         {
-            int locked = waveManager.CountActionLockedEnemies(out int controllable);
+            int locked = enemySpawner.Registry.CountActionLocked(out int controllable);
             // 21.18: puddles are cells of any shape, so the sample is the covered ground in square metres.
             int surfaces = elementalSystem != null ? Mathf.RoundToInt(elementalSystem.Surfaces.ActiveArea) : 0;
             int clouds = elementalSystem != null ? elementalSystem.Clouds.ActiveCount : 0;
@@ -606,7 +606,7 @@ namespace ProjectB.Core.Telemetry
             nextMinuteBoundarySeconds = (segmentMinute + 1) * 60f;
 
             segmentStartKills = runStatistics != null ? runStatistics.EnemiesKilled : 0;
-            segmentStartSpawns = waveManager != null ? waveManager.TotalEnemiesSpawned : 0;
+            segmentStartSpawns = enemySpawner != null ? enemySpawner.Registry.TotalSpawned : 0;
             segmentStartCoins = runStatistics != null ? runStatistics.CoinsEarned : 0;
             segmentStartShards = runStatistics != null ? runStatistics.BossShardsEarned : 0;
             segmentStartXp = totalXp;
@@ -670,10 +670,10 @@ namespace ProjectB.Core.Telemetry
             float runTime = RunSeconds;
             float segmentDuration = Mathf.Max(0.01f, runTime - segmentStartSeconds);
             int kills = runStatistics != null ? Mathf.Max(0, runStatistics.EnemiesKilled - segmentStartKills) : 0;
-            int spawns = waveManager != null ? Mathf.Max(0, waveManager.TotalEnemiesSpawned - segmentStartSpawns) : 0;
+            int spawns = enemySpawner != null ? Mathf.Max(0, enemySpawner.Registry.TotalSpawned - segmentStartSpawns) : 0;
             int coins = runStatistics != null ? Mathf.Max(0, runStatistics.CoinsEarned - segmentStartCoins) : 0;
             int shards = runStatistics != null ? Mathf.Max(0, runStatistics.BossShardsEarned - segmentStartShards) : 0;
-            int enemiesAlive = waveManager != null ? waveManager.EnemiesAlive : 0;
+            int enemiesAlive = enemySpawner != null ? enemySpawner.Registry.Count : 0;
             int hpEnd = heroHealth != null ? heroHealth.CurrentHp : 0;
             int maxHp = heroHealth != null ? heroHealth.MaxHp : 0;
             int heroLevel = heroExperience != null ? heroExperience.CurrentLevel : 1;

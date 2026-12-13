@@ -105,7 +105,7 @@ namespace ProjectB.Tests.PlayMode
             Assert.AreEqual(1, Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude).Length, "Exactly 1 active EventSystem");
 
             var gm = Object.FindAnyObjectByType<GameManager>();
-            var wm = Object.FindAnyObjectByType<WaveManager>();
+            var wm = Object.FindAnyObjectByType<EnemySpawner>();
             Assert.IsNotNull(gm);
             Assert.IsTrue(gm.IsAttractMode);
             Assert.IsNotNull(wm);
@@ -120,7 +120,7 @@ namespace ProjectB.Tests.PlayMode
             Time.timeScale = 1f;
             yield return null;
 
-            Assert.Greater(wm.EnemiesAlive, 15, "Attract wave should keep enemies alive");
+            Assert.Greater(wm.Registry.Count, 15, "Attract wave should keep enemies alive");
             string afterJson = JsonUtility.ToJson(saveManager.Data);
             Assert.AreEqual(snapshotJson, afterJson, "SaveData JSON must remain byte-for-byte identical during Attract fight");
             Assert.IsFalse(saveManager.Data.runInProgress);

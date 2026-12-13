@@ -122,10 +122,10 @@ namespace ProjectB.Tests.PlayMode
             int oldTargetRate = Application.targetFrameRate;
             int oldCaptureRate = Time.captureFramerate;
             float oldTimeScale = Time.timeScale;
-            WaveManager waves = null;
+            EnemySpawner waves = null;
             EnemyRulesConfig originalConfig = null;
             EnemyRulesConfig runtimeConfig = null;
-            var configField = typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic);
+            var configField = typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic);
 
             try
             {
@@ -149,7 +149,7 @@ namespace ProjectB.Tests.PlayMode
                 for (int frame = 0; frame < 180 && game.CurrentState != GameState.Playing; frame++) yield return null;
                 Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
 
-                waves = UnityEngine.Object.FindAnyObjectByType<WaveManager>();
+                waves = UnityEngine.Object.FindAnyObjectByType<EnemySpawner>();
                 var statistics = UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<RunStatistics>();
                 float hpScale = population ? 1000f : 1f;
                 originalConfig = waves.Config;
@@ -186,7 +186,7 @@ namespace ProjectB.Tests.PlayMode
                     ? UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<ElementalSystem>()
                     : null;
                 TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
-                Assert.That(waves.EnemiesAlive, Is.EqualTo(enemyCount));
+                Assert.That(waves.Registry.Count, Is.EqualTo(enemyCount));
                 GameEventBus bus = reactionsBuild
                     ? UnityEngine.Object.FindAnyObjectByType<GameLifetimeScope>().Container.Resolve<GameEventBus>()
                     : null;
@@ -243,14 +243,14 @@ namespace ProjectB.Tests.PlayMode
                 for (int frame = 0; frame < frameCount; frame++)
                 {
                     firstSeen.Frame = frame;
-                    aliveBeforeTopUp += waves.EnemiesAlive;
+                    aliveBeforeTopUp += waves.Registry.Count;
                     TopUp(waves, mix, enemyCount, ref spawnIndex, hpScale);
                     if (elements && frame % ElementWaveFrames == 0)
                     {
                         surfaceAllocations += ApplySurfaceWave(elemental, hero.transform.position, elementStep);
                         elementHitAllocations += ApplyElementWave(waves, elementStep++);
                     }
-                    minimumAfterTopUp = Math.Min(minimumAfterTopUp, waves.EnemiesAlive);
+                    minimumAfterTopUp = Math.Min(minimumAfterTopUp, waves.Registry.Count);
                     double started = Time.realtimeSinceStartupAsDouble;
                     yield return null;
 
@@ -383,10 +383,10 @@ namespace ProjectB.Tests.PlayMode
         // Sprint 21.7b: each enemy gets the next element of the cycle from alternating sources, so Burning,
         // Poisoned, Wet, Freeze, Stun, Thermal Shock and Wildfire all tick inside the measured enemy loop.
         // Returns the allocations of the hits themselves (statuses, reactions, events and their listeners).
-        private static int ApplyElementWave(WaveManager waves, int step)
+        private static int ApplyElementWave(EnemySpawner waves, int step)
         {
             ElementTargets.Clear();
-            ElementTargets.AddRange(waves.ActiveEnemies);
+            ElementTargets.AddRange(waves.Registry.Enemies);
             GcAllocs.Begin();
             for (int i = 0; i < ElementTargets.Count; i++)
             {
@@ -490,9 +490,9 @@ namespace ProjectB.Tests.PlayMode
             }
         }
 
-        private static void TopUp(WaveManager waves, EnemyData[] mix, int target, ref int spawnIndex, float hpScale)
+        private static void TopUp(EnemySpawner waves, EnemyData[] mix, int target, ref int spawnIndex, float hpScale)
         {
-            int missing = target - waves.EnemiesAlive;
+            int missing = target - waves.Registry.Count;
             for (int i = 0; i < missing; i++, spawnIndex++)
             {
                 waves.DebugSpawnEnemyNearHero(mix[spawnIndex % mix.Length], 7f + spawnIndex % 9, hpScale: hpScale);

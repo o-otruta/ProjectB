@@ -142,12 +142,12 @@ namespace ProjectB.UI.DevMenu
             var inv = CultureInfo.InvariantCulture;
             var sb = new StringBuilder(320);
             MenuBackgroundState background = MenuBackgroundState.Current;
-            var waveManager = FindAnyObjectByType<WaveManager>();
+            var enemySpawner = FindAnyObjectByType<EnemySpawner>();
             GraphicsQualityService q = GraphicsQualityService.Current;
             sb.Append("{\"scene\":\"").Append(SceneManager.GetActiveScene().name).Append('"');
             sb.Append(",\"background\":\"").Append(background.EffectiveMode).Append('"');
             sb.Append(",\"calm\":").Append(background.IsLiveCalm ? "true" : "false");
-            sb.Append(",\"alive\":").Append(waveManager != null ? waveManager.EnemiesAlive : 0);
+            sb.Append(",\"alive\":").Append(enemySpawner != null ? enemySpawner.Registry.Count : 0);
             sb.Append(",\"plateau\":").Append(attractConfig != null ? attractConfig.targetAlivePlateau : 0);
             sb.Append(",\"menuProfile\":").Append(q != null && q.MenuProfileActive ? "true" : "false");
             var host = FindAnyObjectByType<MenuAttractHost>();

@@ -65,9 +65,9 @@ namespace ProjectB.UI
         private void TickProbe()
         {
             probeCore.Tick();
-            if (probeTopUpTarget <= 0 || waveManager == null || Time.time < probeNextTopUp) return;
+            if (probeTopUpTarget <= 0 || enemySpawner == null || Time.time < probeNextTopUp) return;
             probeNextTopUp = Time.time + 0.5f;
-            int missing = probeTopUpTarget - waveManager.EnemiesAlive;
+            int missing = probeTopUpTarget - enemySpawner.Registry.Count;
             if (missing > 0) SpawnProbeRing(Mathf.Min(missing, 40), probeTopUpMin, probeTopUpMax);
         }
 
@@ -89,11 +89,11 @@ namespace ProjectB.UI
                     string[] ids = a.Length > 2 ? a[2].Split(',') : Array.Empty<string>();
                     int level = DeviceProbeCore.Int(a, 3, 5);
                     StageProbeBuild(ids, level);
-                    waveManager?.JumpToTime(minute * 60f);
+                    enemySpawner?.JumpToTime(minute * 60f);
                     return ProbeStatus();
                 }
-                case "time": waveManager?.JumpToTime(DeviceProbeCore.Float(a, 1, 0f) * 60f); return "ok";
-                case "spawns": waveManager?.SetSpawnFrozen(a.Length > 1 && a[1] == "frozen"); return "ok";
+                case "time": enemySpawner?.JumpToTime(DeviceProbeCore.Float(a, 1, 0f) * 60f); return "ok";
+                case "spawns": enemySpawner?.SetSpawnFrozen(a.Length > 1 && a[1] == "frozen"); return "ok";
                 case "ring": return "spawned " + SpawnProbeRing(DeviceProbeCore.Int(a, 1, 60), DeviceProbeCore.Float(a, 2, 8f), DeviceProbeCore.Float(a, 3, 14f));
                 case "topup":
                     probeTopUpTarget = DeviceProbeCore.Int(a, 1, 0);
@@ -175,7 +175,7 @@ namespace ProjectB.UI
                 c.Resolve(typeof(HeroAbilities)) as HeroAbilities,
                 c.Resolve(typeof(ProjectB.Player.HeroUltimate)) as ProjectB.Player.HeroUltimate,
                 c.Resolve(typeof(ProjectB.Core.RunStatistics)) as ProjectB.Core.RunStatistics,
-                c.Resolve(typeof(ProjectB.Enemies.WaveManager)) as ProjectB.Enemies.WaveManager,
+                c.Resolve(typeof(ProjectB.Enemies.EnemySpawner)) as ProjectB.Enemies.EnemySpawner,
                 c.Resolve(typeof(ProjectB.Arena.ArenaGenerator)) as ProjectB.Arena.ArenaGenerator,
                 c.Resolve(typeof(ProjectB.Combat.EnemyProjectilePool)) as ProjectB.Combat.EnemyProjectilePool,
                 c.Resolve(typeof(CardSelectionUI)) as CardSelectionUI,
@@ -203,17 +203,17 @@ namespace ProjectB.UI
         /// <summary>The run's enemies available at its moment (the map's schedule), spawned around the hero at rMin..rMax.</summary>
         private int SpawnProbeRing(int count, float rMin, float rMax)
         {
-            if (waveManager == null) return 0;
-            EnemyRoster roster = waveManager.Scaling.Roster;
+            if (enemySpawner == null) return 0;
+            EnemyRoster roster = enemySpawner.Scaling.Roster;
             if (roster == null || roster.Count == 0) return 0;
-            float seconds = waveManager.Scaling.Seconds;
+            float seconds = enemySpawner.Scaling.Seconds;
             int spawned = 0;
             for (int i = 0, tries = 0; i < count && tries < count * 4; tries++)
             {
                 RunEnemyEntry entry = roster[probeMixCursor++ % roster.Count];
                 if (entry == null || entry.enemy == null || !entry.IsAvailableAt(seconds) || entry.enemy is BossData) continue;
                 i++;
-                if (waveManager.DebugSpawnEnemyNearHero(entry.enemy, UnityEngine.Random.Range(rMin, rMax)) != null) spawned++;
+                if (enemySpawner.DebugSpawnEnemyNearHero(entry.enemy, UnityEngine.Random.Range(rMin, rMax)) != null) spawned++;
             }
             return spawned;
         }
@@ -247,9 +247,9 @@ namespace ProjectB.UI
         {
             var sb = new StringBuilder(256);
             var inv = CultureInfo.InvariantCulture;
-            sb.Append("{\"time\":").Append((waveManager != null ? waveManager.RunSeconds : 0f).ToString("0.#", inv));
-            sb.Append(",\"spawnsFrozen\":").Append(waveManager != null && waveManager.IsSpawnFrozen ? "true" : "false");
-            sb.Append(",\"alive\":").Append(waveManager != null ? waveManager.EnemiesAlive : 0);
+            sb.Append("{\"time\":").Append((enemySpawner != null ? enemySpawner.RunSeconds : 0f).ToString("0.#", inv));
+            sb.Append(",\"spawnsFrozen\":").Append(enemySpawner != null && enemySpawner.IsSpawnFrozen ? "true" : "false");
+            sb.Append(",\"alive\":").Append(enemySpawner != null ? enemySpawner.Registry.Count : 0);
             sb.Append(",\"timeScale\":").Append(Time.timeScale.ToString("0.###", inv));
             sb.Append(",\"fps\":").Append(Context.Fps.ToString("0.#", inv));
             sb.Append(",\"screen\":\"").Append(Screen.width).Append('x').Append(Screen.height).Append('"');

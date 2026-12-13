@@ -232,12 +232,12 @@ namespace ProjectB.Tests.EditMode
             Assert.Greater(pairDist, 0.35f, "Stacked enemies must separate cleanly");
             Assert.Less(blockedEnemy.transform.position.x, 10.45f, "Separation push must respect obstacle walls");
 
-            // Also verify WaveManager.RunSeparationStep() zero-GC integration
-            var waveConfig = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
+            // Also verify EnemySpawner.RunSeparationStep() zero-GC integration
+            var enemyRules = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
 
-            var waveGo = Track(new GameObject("SepWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            SetPrivateField(waveMgr, "waveConfig", waveConfig);
+            var waveGo = Track(new GameObject("SepWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", enemyRules);
             waveMgr.Construct(null, null, bus, null, null);
             waveMgr.PrewarmPools(120);
 
@@ -253,7 +253,7 @@ namespace ProjectB.Tests.EditMode
             int waveAllocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
 
             Assert.Greater(waveMoved, 0);
-            Assert.AreEqual(0, waveAllocations, $"WaveManager.RunSeparationStep must not allocate (allocated {waveAllocations} times)");
+            Assert.AreEqual(0, waveAllocations, $"EnemySpawner.RunSeparationStep must not allocate (allocated {waveAllocations} times)");
         }
 
         [Test]
@@ -267,7 +267,7 @@ namespace ProjectB.Tests.EditMode
             var gm = gmGo.AddComponent<GameManager>();
 
             var waveGo = Track(new GameObject("AbandonTestWaveMgr"));
-            var waveMgr = waveGo.AddComponent<WaveManager>();
+            var waveMgr = waveGo.AddComponent<EnemySpawner>();
 
             gm.Construct(null, waveMgr, saveManager, runStats, null, bus, null, null);
 

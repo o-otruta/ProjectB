@@ -239,9 +239,9 @@ namespace ProjectB.Tests.EditMode
             Assert.AreSame(barrelPrefab, arenaConfig.ExplosiveBarrelPrefab);
             Assert.AreSame(shrinePrefab, arenaConfig.ChallengeShrinePrefab);
 
-            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
-            Assert.AreEqual(0.25f, waveConfig.miniBossVacuumDropChance, 0.001f);
-            Assert.AreEqual(1.0f, waveConfig.bossVacuumDropChance, 0.001f);
+            var enemyRules = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            Assert.AreEqual(0.25f, enemyRules.miniBossVacuumDropChance, 0.001f);
+            Assert.AreEqual(1.0f, enemyRules.bossVacuumDropChance, 0.001f);
 
             // 9. Verify Gameplay.unity VacuumMagnetSpawner
             Scene alreadyLoaded = SceneManager.GetSceneByPath("Assets/_Scenes/Gameplay.unity");
@@ -765,7 +765,7 @@ namespace ProjectB.Tests.EditMode
 
                 Assert.IsNotNull(gameScope.Container);
 
-                var waveManager = gameScope.Container.Resolve<WaveManager>();
+                var enemySpawner = gameScope.Container.Resolve<EnemySpawner>();
                 var arenaGenerator = gameScope.Container.Resolve<ArenaGenerator>();
                 var gameManager = gameScope.Container.Resolve<GameManager>();
                 var vacuumMagnetSpawner = gameScope.Container.Resolve<VacuumMagnetSpawner>();
@@ -775,7 +775,7 @@ namespace ProjectB.Tests.EditMode
                 var heroUltimate = gameScope.Container.Resolve<HeroUltimate>();
                 var debugCheatMenu = gameScope.Container.Resolve<DebugCheatMenu>();
 
-                Assert.IsNotNull(waveManager);
+                Assert.IsNotNull(enemySpawner);
                 Assert.IsNotNull(arenaGenerator);
                 Assert.IsNotNull(gameManager);
                 Assert.IsNotNull(vacuumMagnetSpawner);
@@ -785,29 +785,29 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(heroUltimate);
                 Assert.IsNotNull(debugCheatMenu);
 
-                Transform heroTargetField = typeof(WaveManager)
+                Transform heroTargetField = typeof(EnemySpawner)
                     .GetField("heroTarget", BindingFlags.Instance | BindingFlags.NonPublic)
-                    ?.GetValue(waveManager) as Transform;
-                ArenaGenerator injectedArenaField = typeof(WaveManager)
+                    ?.GetValue(enemySpawner) as Transform;
+                ArenaGenerator injectedArenaField = typeof(EnemySpawner)
                     .GetField("arenaGenerator", BindingFlags.Instance | BindingFlags.NonPublic)
-                    ?.GetValue(waveManager) as ArenaGenerator;
+                    ?.GetValue(enemySpawner) as ArenaGenerator;
 
-                Assert.IsNotNull(heroTargetField, "WaveManager must receive heroTarget via DI");
-                Assert.AreSame(arenaGenerator, injectedArenaField, "WaveManager must receive ArenaGenerator via DI");
+                Assert.IsNotNull(heroTargetField, "EnemySpawner must receive heroTarget via DI");
+                Assert.AreSame(arenaGenerator, injectedArenaField, "EnemySpawner must receive ArenaGenerator via DI");
 
                 MethodInfo resolveDeferred = typeof(ArenaGenerator)
                     .GetMethod("ResolveDeferredDependencies", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.IsNotNull(resolveDeferred);
                 resolveDeferred.Invoke(arenaGenerator, null);
 
-                WaveManager deferredWave = typeof(ArenaGenerator)
-                    .GetField("_waveManager", BindingFlags.Instance | BindingFlags.NonPublic)
-                    ?.GetValue(arenaGenerator) as WaveManager;
+                EnemySpawner deferredSpawner = typeof(ArenaGenerator)
+                    .GetField("_enemySpawner", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.GetValue(arenaGenerator) as EnemySpawner;
                 GameManager deferredGame = typeof(ArenaGenerator)
                     .GetField("_gameManager", BindingFlags.Instance | BindingFlags.NonPublic)
                     ?.GetValue(arenaGenerator) as GameManager;
 
-                Assert.AreSame(waveManager, deferredWave);
+                Assert.AreSame(enemySpawner, deferredSpawner);
                 Assert.AreSame(gameManager, deferredGame);
             }
             finally

@@ -1271,7 +1271,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveManager_OffscreenSpawns_ApplyToWavesFormationRingCorridorAndSummons()
+        public void EnemySpawner_OffscreenSpawns_ApplyToWavesFormationRingCorridorAndSummons()
         {
             var camCfg = Track(ScriptableObject.CreateInstance<CameraConfig>());
             var camGo = Track(new GameObject("SpawnCam", typeof(Camera), typeof(CameraController)));
@@ -1300,9 +1300,9 @@ namespace ProjectB.Tests.EditMode
             var heroHp = heroGo.AddComponent<HeroHealth>();
             heroHp.Construct(new HeroRuntimeStats(), bus, null);
 
-            var waveGo = Track(new GameObject("OffscreenWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(waveMgr, waveCfg);
+            var waveGo = Track(new GameObject("OffscreenWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic)?.SetValue(waveMgr, waveCfg);
             waveMgr.Construct(heroHp, null, bus, null, null, null, null, new EnemyRuntimeModifiers(), null, null, ctrl, camCfg);
             waveMgr.EnsurePoolsInitialized();
 
@@ -1317,12 +1317,12 @@ namespace ProjectB.Tests.EditMode
 
             // 2. Boss / VoidSummoner summoned minions spawn near caster when spawnSummonsOffscreen = false (default)
             Assert.IsFalse(camCfg.spawnSummonsOffscreen);
-            MethodInfo summonMethod = typeof(WaveManager).GetMethod("SpawnSummonedMinion", BindingFlags.Instance | BindingFlags.NonPublic);
+            MethodInfo summonMethod = typeof(EnemySpawner).GetMethod("SpawnSummonedMinion", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.IsNotNull(summonMethod);
             Vector3 nearPos = new Vector3(3f, 0f, 2f);
             summonMethod.Invoke(waveMgr, new object[] { mob, nearPos });
-            Assert.AreEqual(1, waveMgr.EnemiesAlive);
-            foreach (EnemyBase e in waveMgr.ActiveEnemies)
+            Assert.AreEqual(1, waveMgr.Registry.Count);
+            foreach (EnemyBase e in waveMgr.Registry.Enemies)
             {
                 Assert.Less(Vector3.Distance(e.transform.position, nearPos), 0.01f, $"Summoned minion must appear at nearPosition when spawnSummonsOffscreen=false (got {e.transform.position})");
                 waveMgr.DespawnTrackedEnemy(e);
@@ -1332,8 +1332,8 @@ namespace ProjectB.Tests.EditMode
             // Optional toggle spawnSummonsOffscreen = true still pushes summons off-screen
             camCfg.spawnSummonsOffscreen = true;
             summonMethod.Invoke(waveMgr, new object[] { mob, nearPos });
-            Assert.AreEqual(1, waveMgr.EnemiesAlive);
-            foreach (EnemyBase e in waveMgr.ActiveEnemies)
+            Assert.AreEqual(1, waveMgr.Registry.Count);
+            foreach (EnemyBase e in waveMgr.Registry.Enemies)
             {
                 Vector3 vp = cam.WorldToViewportPoint(e.transform.position);
                 bool inside = vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f;
@@ -1372,10 +1372,10 @@ namespace ProjectB.Tests.EditMode
             runner.Stop();
         }
 
-        private static void AssertAllOffscreen(WaveManager waveMgr, Camera cam, string label)
+        private static void AssertAllOffscreen(EnemySpawner waveMgr, Camera cam, string label)
         {
-            Assert.Greater(waveMgr.EnemiesAlive, 0, label);
-            foreach (EnemyBase e in waveMgr.ActiveEnemies)
+            Assert.Greater(waveMgr.Registry.Count, 0, label);
+            foreach (EnemyBase e in waveMgr.Registry.Enemies)
             {
                 Vector3 vp = cam.WorldToViewportPoint(e.transform.position);
                 bool inside = vp.z > 0f && vp.x >= 0f && vp.x <= 1f && vp.y >= 0f && vp.y <= 1f;

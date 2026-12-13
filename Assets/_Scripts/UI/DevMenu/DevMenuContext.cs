@@ -19,7 +19,7 @@ namespace ProjectB.UI.DevMenu
     /// </summary>
     public sealed class DevMenuContext
     {
-        public WaveManager Waves;
+        public EnemySpawner Waves;
         public HeroHealth Health;
         public HeroExperience Experience;
         public HeroEconomy Economy;
@@ -85,7 +85,7 @@ namespace ProjectB.UI.DevMenu
         public string RunStatus()
         {
             int seconds = Waves != null ? Mathf.FloorToInt(Waves.RunSeconds) : 0;
-            int mobs = Waves != null ? Waves.EnemiesAlive : 0;
+            int mobs = Waves != null ? Waves.Registry.Count : 0;
             int level = Experience != null ? Experience.CurrentLevel : 1;
             int hp = Health != null ? Health.CurrentHp : 0;
             int maxHp = Health != null ? Health.MaxHp : 0;

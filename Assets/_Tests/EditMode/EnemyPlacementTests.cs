@@ -51,12 +51,12 @@ namespace ProjectB.Tests.EditMode
             return obj;
         }
 
-        private (WaveManager waves, EnemyData enemyData, Transform hero) CreateWaves()
+        private (EnemySpawner waves, EnemyData enemyData, Transform hero) CreateWaves()
         {
             var config = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
             config.maxActiveEnemies = 300;
 
-            // No model prefab: WaveManager builds a capsule with a kinematic Rigidbody, like the real enemy prefabs.
+            // No model prefab: EnemySpawner builds a capsule with a kinematic Rigidbody, like the real enemy prefabs.
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemyData.name = "PlacementTestEnemy";
             enemyData.hp = 100;
@@ -68,16 +68,16 @@ namespace ProjectB.Tests.EditMode
             var heroHealth = heroGo.AddComponent<HeroHealth>();
             heroHealth.Construct(new HeroRuntimeStats(), bus, null);
 
-            var wavesGo = Track(new GameObject("PlacementTestWaveManager", typeof(WaveManager)));
-            var waves = wavesGo.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic)
+            var wavesGo = Track(new GameObject("PlacementTestSpawner", typeof(EnemySpawner)));
+            var waves = wavesGo.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(waves, config);
             waves.Construct(heroHealth, null, bus, null, null);
             waves.EnsurePoolsInitialized();
             return (waves, enemyData, heroGo.transform);
         }
 
-        private EnemyBase Spawn(WaveManager waves, EnemyData data, Vector3 position)
+        private EnemyBase Spawn(EnemySpawner waves, EnemyData data, Vector3 position)
         {
             EnemyBase enemy = waves.SpawnEventEnemy(data, position);
             Assert.IsNotNull(enemy);

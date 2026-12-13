@@ -65,7 +65,7 @@ namespace ProjectB.Core.Benchmark
 
         // Scene services of the current run
         private GameManager gameManager;
-        private WaveManager waveManager;
+        private EnemySpawner enemySpawner;
         private RunEventService runEvents;
         private ArenaGenerator arena;
         private HeroHealth heroHealth;
@@ -452,7 +452,7 @@ namespace ProjectB.Core.Benchmark
                 if (SceneManager.GetActiveScene().name == "Gameplay")
                 {
                     gameManager = FindAnyObjectByType<GameManager>();
-                    waveManager = FindAnyObjectByType<WaveManager>();
+                    enemySpawner = FindAnyObjectByType<EnemySpawner>();
                     runEvents = FindAnyObjectByType<RunEventService>();
                     arena = FindAnyObjectByType<ArenaGenerator>();
                     heroHealth = FindAnyObjectByType<HeroHealth>();
@@ -482,7 +482,7 @@ namespace ProjectB.Core.Benchmark
 
         private bool HasCoreServices()
         {
-            return gameManager != null && waveManager != null && heroHealth != null && heroAbilities != null && cheatMenu != null;
+            return gameManager != null && enemySpawner != null && heroHealth != null && heroAbilities != null && cheatMenu != null;
         }
 
         private bool StageGroundFxBuild()
@@ -511,10 +511,10 @@ namespace ProjectB.Core.Benchmark
                 string id = abilityIds[i];
                 if (!heroAbilities.HasAbility(id)) GrantLevels(id, 1);
             }
-            waveManager.JumpToTime(settings.StagedSeconds);
-            waveManager.SetSpawnFrozen(true);
+            enemySpawner.JumpToTime(settings.StagedSeconds);
+            enemySpawner.SetSpawnFrozen(true);
             cheatMenu.ClearAllMobs();
-            DevLog.Log($"[VisualBenchmark] Staged: actives {heroAbilities.ActiveAbilities.Count}/{heroAbilities.UnlockedActiveSlots}, run {waveManager.RunSeconds:F0}s");
+            DevLog.Log($"[VisualBenchmark] Staged: actives {heroAbilities.ActiveAbilities.Count}/{heroAbilities.UnlockedActiveSlots}, run {enemySpawner.RunSeconds:F0}s");
         }
 
         private void GrantLevels(string id, int times)
@@ -608,10 +608,10 @@ namespace ProjectB.Core.Benchmark
                 if (runEvents.IsEventActive) runEvents.EndCurrentEvent(false, heroHealth.transform.position);
             }
 
-            if (topUpTarget > 0 && waveManager != null && Time.time >= nextTopUpTime)
+            if (topUpTarget > 0 && enemySpawner != null && Time.time >= nextTopUpTime)
             {
                 nextTopUpTime = Time.time + topUpInterval;
-                int missing = topUpTarget - waveManager.EnemiesAlive;
+                int missing = topUpTarget - enemySpawner.Registry.Count;
                 if (missing > 0) SpawnRing(topUpEnemy, Mathf.Min(missing, topUpBurst), topUpMin, topUpMax);
             }
         }
@@ -645,7 +645,7 @@ namespace ProjectB.Core.Benchmark
                     d = settings.HordeMix[mixCursor++ % settings.HordeMix.Count];
                 }
                 if (d == null) break;
-                if (waveManager.DebugSpawnEnemyNearHero(d, UnityEngine.Random.Range(rMin, rMax)) != null) spawned++;
+                if (enemySpawner.DebugSpawnEnemyNearHero(d, UnityEngine.Random.Range(rMin, rMax)) != null) spawned++;
             }
             return spawned;
         }
@@ -677,7 +677,7 @@ namespace ProjectB.Core.Benchmark
         // ───────────────────────── Scenes ─────────────────────────
 
         /// <summary>Element power of the scene's build level, whatever level the bot's hero has reached (22.4a).</summary>
-        private void PinElementHeroLevel(int level) => waveManager.Elemental?.Power.PinHeroLevel(level);
+        private void PinElementHeroLevel(int level) => enemySpawner.Elemental?.Power.PinHeroLevel(level);
 
         private IEnumerator RunScene(VisualBenchmarkPass pass, VisualBenchmarkScene scene)
         {
@@ -748,15 +748,15 @@ namespace ProjectB.Core.Benchmark
                         dangerCueFired = true;
                         Vector3 center = heroHealth.transform.position;
                         if (settings.Boss != null &&
-                            waveManager.DebugSpawnEnemyNearHero(settings.Boss, 5f) is DemonLordBoss demon)
+                            enemySpawner.DebugSpawnEnemyNearHero(settings.Boss, 5f) is DemonLordBoss demon)
                             demon.BeginMeteorBarrageTelegraph();
                         heroAbilities.GetActiveAbility<SkyfallSpireAbility>()?.StartStrike(center + new Vector3(-4f, 0f, 2f));
                     };
                     break;
 
                 case VisualBenchmarkScene.Natural:
-                    waveManager.SetSpawnFrozen(false);
-                    waveManager.JumpToTime(settings.StagedSeconds);
+                    enemySpawner.SetSpawnFrozen(false);
+                    enemySpawner.JumpToTime(settings.StagedSeconds);
                     settle = settings.NaturalSettleSeconds;
                     break;
 
@@ -770,7 +770,7 @@ namespace ProjectB.Core.Benchmark
                 case VisualBenchmarkScene.Boss:
                     Refreeze();
                     yield return WaitGameSeconds(0.5f);
-                    if (settings.Boss != null && waveManager.DebugSpawnEnemyNearHero(settings.Boss, 5f) == null)
+                    if (settings.Boss != null && enemySpawner.DebugSpawnEnemyNearHero(settings.Boss, 5f) == null)
                     {
                         Debug.LogWarning("[VisualBenchmark] Boss did not spawn.");
                     }
@@ -852,7 +852,7 @@ namespace ProjectB.Core.Benchmark
             ApplyBenchmarkRadius(ice, ice.EffectiveRadius, iceRadius);
             ApplyBenchmarkRadius(seismic, seismic.EffectiveRadius, seismicRadius);
             ApplyBenchmarkRadius(skyfall, skyfall.EffectiveStrikeRadius, skyfallRadius);
-            waveManager.Elemental?.Surfaces.Clear();
+            enemySpawner.Elemental?.Surfaces.Clear();
         }
 
         private static void ApplyBenchmarkRadius(ActiveAbility ability, float current, float baseline)
@@ -865,10 +865,10 @@ namespace ProjectB.Core.Benchmark
 
         private void Refreeze()
         {
-            if (Mathf.Abs(waveManager.RunSeconds - settings.StagedSeconds) > StagedDriftSeconds || !waveManager.IsSpawnFrozen)
+            if (Mathf.Abs(enemySpawner.RunSeconds - settings.StagedSeconds) > StagedDriftSeconds || !enemySpawner.IsSpawnFrozen)
             {
-                waveManager.JumpToTime(settings.StagedSeconds);
-                waveManager.SetSpawnFrozen(true);
+                enemySpawner.JumpToTime(settings.StagedSeconds);
+                enemySpawner.SetSpawnFrozen(true);
                 cheatMenu.ClearAllMobs();
             }
         }
@@ -928,7 +928,7 @@ namespace ProjectB.Core.Benchmark
             int i = frameCount++;
             frameMs[i] = (float)(dt * 1000.0);
             mainThreadMs[i] = mainThreadRecorder.Valid ? mainThreadRecorder.LastValue * 1e-6f : -1f;
-            aliveSamples[i] = waveManager != null ? waveManager.EnemiesAlive : 0;
+            aliveSamples[i] = enemySpawner != null ? enemySpawner.Registry.Count : 0;
             damageNumberSamples[i] = vfx != null ? vfx.ActiveDamageNumberCount : 0;
             drawCallSamples[i] = SumRecorders(drawCallRecorders);
             instancedDrawSamples[i] = SumRecorders(instancedDrawRecorders);
@@ -1075,7 +1075,7 @@ namespace ProjectB.Core.Benchmark
         private IEnumerator SurfaceEdgeShots(VisualBenchmarkPass pass, VisualBenchmarkScene scene)
         {
             if (settings.SurfaceEdgeWidths == null || settings.SurfaceEdgeWidths.Count == 0 || pass.GroundFxOnly) yield break;
-            ProjectB.Elements.SurfaceVisuals surfaces = waveManager.Elemental?.SurfaceVisuals;
+            ProjectB.Elements.SurfaceVisuals surfaces = enemySpawner.Elemental?.SurfaceVisuals;
             if (surfaces == null) yield break;
             if (surfaces.AliveCount == 0)
             {
@@ -1155,7 +1155,7 @@ namespace ProjectB.Core.Benchmark
                 Fov = cam != null ? cam.fieldOfView : 0f,
                 ScreenWidth = Screen.width,
                 ScreenHeight = Screen.height,
-                Alive = waveManager.EnemiesAlive,
+                Alive = enemySpawner.Registry.Count,
                 DamageNumbers = vfx != null ? vfx.ActiveDamageNumberCount : 0
             };
             shot.HasHero = VisualBenchmarkReport.TryGetScreenRect(cam, heroHealth.transform, out shot.HeroRect);
@@ -1180,8 +1180,8 @@ namespace ProjectB.Core.Benchmark
 
         private EnemyBase FindBoss()
         {
-            if (waveManager == null) return null;
-            foreach (var enemy in waveManager.ActiveEnemies)
+            if (enemySpawner == null) return null;
+            foreach (var enemy in enemySpawner.Registry.Enemies)
             {
                 if (enemy != null && !enemy.IsDead && enemy.IsBoss) return enemy;
             }

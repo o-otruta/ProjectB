@@ -124,7 +124,7 @@ namespace ProjectB.Tests.PlayMode
             var hero = Object.FindAnyObjectByType<HeroHealth>();
             hero.SetGodMode(true);
             Object.FindAnyObjectByType<HeroExperience>().enabled = false;
-            var waves = Object.FindAnyObjectByType<WaveManager>();
+            var waves = Object.FindAnyObjectByType<EnemySpawner>();
             waves.SetSpawnFrozen(true);
             waves.DespawnAllActiveEnemies();
 

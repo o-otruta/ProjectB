@@ -195,11 +195,11 @@ namespace ProjectB.Tests.PlayMode
             enemyData.coinDropChance = 1f;
             enemyData.modelPrefab = enemyTemplate;
 
-            var waveConfig = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
+            var enemyRules = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
 
-            var waveGo = Track(new GameObject("PlayModeWaveMgr", typeof(WaveManager)));
-            var waveMgr = waveGo.GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waveMgr, waveConfig);
+            var waveGo = Track(new GameObject("PlayModeWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waveMgr, enemyRules);
             waveMgr.Construct(heroHealth, null, bus, null, null);
             waveMgr.PrewarmPools(110);
 
@@ -211,7 +211,7 @@ namespace ProjectB.Tests.PlayMode
                 waveMgr.SpawnEventEnemy(enemyData, pos, makeElite: (i % 7) == 0);
             }
 
-            Assert.AreEqual(105, waveMgr.EnemiesAlive);
+            Assert.AreEqual(105, waveMgr.Registry.Count);
 
             // Let 10 live PlayMode frames run and measure elapsed frame timing
             yield return null;

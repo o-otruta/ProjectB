@@ -36,7 +36,7 @@ namespace ProjectB.Core
         }
 
         /// <summary>
-        /// GameManager is resolved on the first tick: it depends on WaveManager, which reaches scoped services through
+        /// GameManager is resolved on the first tick: it depends on EnemySpawner, which reaches scoped services through
         /// the scene, so taking it at construction could close a cycle while the container is built.
         /// </summary>
         [Inject]

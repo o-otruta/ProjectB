@@ -77,7 +77,7 @@ namespace ProjectB.Core.Benchmark
                 SpawnRing(settings.RingEnemy, 3, 3.5f, 4.5f);
                 if (level == 30 && ability is FireballAbility)
                 {
-                    foreach (var enemy in waveManager.ActiveEnemies)
+                    foreach (var enemy in enemySpawner.Registry.Enemies)
                         if (enemy != null) enemy.ApplySlow(0.5f, 3f);
                 }
 

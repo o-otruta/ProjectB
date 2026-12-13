@@ -70,7 +70,7 @@
 - Стихийные черты врагов, Bless / Curse поверхностей, статусы героя (продолжение 21.7). Бочки со стихиями (нефть) и защита от стихий ушли в Спринт 22.
 - Карты сверх четырёх Спринта 22 — после того как CrazyGames примет игру.
 - Новая трата Осколков: после 180 Осколков на ключевые звёзды тратить их некуда.
-- Рефакторинг больших классов (`WaveManager` 1 714 строк — делится в 22.1, `VfxFeedbackManager` 1 507, `EnemyBase` 1 449, `GameOverUI` 1 178): `WaveManager` → `EnemySpawner` + `WaveDirector` + `EnemyRegistry`, `VfxFeedbackManager` → `DamageNumberService` + `HitStopService` + `VfxSpawner`. Перед подачей не трогать. Правило на сейчас: новую логику не дописывать в эти классы, а выносить в отдельный сервис.
+- Рефакторинг больших классов (`EnemyBase` 1 600 строк, `VfxFeedbackManager` 1 560, `EnemySpawner` 1 399, `GameOverUI` 1 281): `VfxFeedbackManager` → `DamageNumberService` + `HitStopService` + `VfxSpawner`. `WaveManager` разделён в 22.1h3b: живые враги ушли в `EnemyRegistry`, остальное — `EnemySpawner`; работу задуманного `WaveDirector` уже делают `SpawnDirector`, `RunTimeline`, `MapBossDirector` и `RunEventScheduler`. Перед подачей не трогать. Правило на сейчас: новую логику не дописывать в эти классы, а выносить в отдельный сервис.
 - Отдельная сборка `ProjectB.UI` для быстрой перекомпиляции.
 - Цвета эффектов в `VfxFeedbackManager` (около 50 литералов `new Color`) перевести на палитру конфигов.
 
@@ -93,6 +93,13 @@
 ---
 
 ## Журнал решений
+
+### 13.12.2026: 22.1h3b — `WaveManager` → `EnemySpawner` и `EnemyRegistry`, технические решения (Claude)
+
+- `WaveManager` → `EnemySpawner`: скрипт переименован вместе с `.meta`, GUID прежний. Спавнер ставит врагов на карту: пулы, точки спавна, все виды спавна (орда, события, призыв, деление, мини-боссы, босс карты, элиты Алтаря), поводок отставших, зоны обломков и холода. Что и когда спавнить, решают `SpawnDirector`, `EnemyScaling` и директоры забега, поэтому отдельный `WaveDirector` из старого плана рефакторинга не понадобился.
+- Живые враги — `EnemyRegistry`: сколько врагов на карте, сколько из них призвано (для потолка призыва), сколько создано, выборки окружения и контроля без аллокаций (`CountOccupiedSurroundSectors`, `CountActionLocked`). Реестр — объект внутри спавнера (`EnemySpawner.Registry`), а не отдельная регистрация в DI: добавляет и убирает врагов только спавнер, и шаг «враг из пула → в реестр» остаётся в одном месте. Остальные — тик врагов, `SpawnDirector`, победа, телеметрия, бот, DEV-меню, пробник — читают `spawner.Registry`; `foreach` по реестру идёт без аллокаций.
+- Поле сцены `waveConfig` → `enemyRules` с `[FormerlySerializedAs]`, ключ в `Gameplay.unity` переименован руками. Объекты сцены `WaveManager` → `EnemySpawner` и `WaveEventManager` → `RunEventService`: по имени их никто не ищет. `GetWaveSpawnPosition` → `GetOffscreenSpawnPosition`, `GetWaveDifficultyMultipliers` → `GetDifficultyMultipliers`, в тестах `WaveManager_*` → `EnemySpawner_*`. Отчёты спринтов 19–21 в `Docs/Balance`, `Docs/Perf` и `Docs/VFX` называют `WaveManager` — это история, их не правили.
+- Попутно: чистка мёртвых врагов при воскрешении убирала призванных из списка, но не из счётчика, и до конца забега потолок призыва (80) мог считать уже мёртвых. Теперь любая чистка идёт через `EnemyRegistry.Remove`.
 
 ### 13.12.2026: 22.1h3a — `WaveConfig` → `EnemyRulesConfig`, старый список врагов удалён, технические решения (Claude)
 

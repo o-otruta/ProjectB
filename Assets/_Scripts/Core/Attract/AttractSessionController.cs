@@ -32,7 +32,7 @@ namespace ProjectB.Core.Attract
         private readonly HeroCombat heroCombat;
         private readonly HeroUltimate heroUltimate;
         private readonly HeroAbilities heroAbilities;
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly XpManager xpManager;
         private readonly CoinManager coinManager;
         private readonly CameraController cameraController;
@@ -70,7 +70,7 @@ namespace ProjectB.Core.Attract
             HeroCombat heroCombat,
             HeroUltimate heroUltimate,
             HeroAbilities heroAbilities,
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             XpManager xpManager,
             CoinManager coinManager,
             CameraController cameraController,
@@ -90,7 +90,7 @@ namespace ProjectB.Core.Attract
             this.heroCombat = heroCombat;
             this.heroUltimate = heroUltimate;
             this.heroAbilities = heroAbilities;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.xpManager = xpManager;
             this.coinManager = coinManager;
             this.cameraController = cameraController;
@@ -180,7 +180,7 @@ namespace ProjectB.Core.Attract
 
             try
             {
-                waveManager?.DespawnAllActiveEnemies();
+                enemySpawner?.DespawnAllActiveEnemies();
                 xpManager?.ClearAllActive();
                 coinManager?.ClearAllActive();
 

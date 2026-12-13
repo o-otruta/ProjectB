@@ -66,7 +66,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void GoblinAndBatData_ConfiguredAndGoblinWiredIntoGameplayWaveManager()
+        public void GoblinAndBatData_ConfiguredAndGoblinWiredIntoTheForestSchedule()
         {
             var goblin = AssetDatabase.LoadAssetAtPath<ShootingEnemyData>("Assets/_ScriptableObjects/Enemies/GoblinData.asset");
             Assert.IsNotNull(goblin, "GoblinData.asset must exist");
@@ -91,15 +91,15 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                WaveManager waveMgr = null;
+                EnemySpawner waveMgr = null;
                 foreach (var root in scene.GetRootGameObjects())
                 {
-                    waveMgr = root.GetComponentInChildren<WaveManager>(true);
+                    waveMgr = root.GetComponentInChildren<EnemySpawner>(true);
                     if (waveMgr != null) break;
                 }
 
-                Assert.IsNotNull(waveMgr, "WaveManager missing in Gameplay.unity");
-                Assert.IsNotNull(waveMgr.Config, "WaveManager.Config missing in Gameplay.unity");
+                Assert.IsNotNull(waveMgr, "EnemySpawner missing in Gameplay.unity");
+                Assert.IsNotNull(waveMgr.Config, "EnemySpawner.Config missing in Gameplay.unity");
                 // The run's enemies come from the map's schedule (22.1c); the goblin's moment is checked by RunScheduleTests.
                 RunScheduleConfig forest = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
                 Assert.IsNotNull(forest);

@@ -57,13 +57,13 @@ namespace ProjectB.Tests.EditMode
             for (int i = 0; i < 12; i++) rig.Runner.TickWithDeltaTime(0.25f);
             Assert.IsFalse(rig.Runner.IsActive, "The stream ends after its seconds");
             Assert.AreEqual(14, rig.Runner.SpawnedInStream, "7 batches of 2");
-            Assert.AreEqual(14, rig.Waves.EnemiesAlive);
+            Assert.AreEqual(14, rig.Waves.Registry.Count);
 
             for (int i = 0; i < 8; i++) rig.Runner.TickWithDeltaTime(0.25f);
-            Assert.AreEqual(14, rig.Waves.EnemiesAlive, "Nothing comes after the stream");
+            Assert.AreEqual(14, rig.Waves.Registry.Count, "Nothing comes after the stream");
 
             Vector3 side = rig.Runner.Direction;
-            foreach (EnemyBase e in rig.Waves.ActiveEnemies)
+            foreach (EnemyBase e in rig.Waves.Registry.Enemies)
             {
                 Assert.AreEqual(50, e.MaxHp, "hpScale 0.5 on the enemy's own 100 HP (tier multipliers skipped)");
                 Assert.IsFalse(e.IsElite, "No elites in a corridor");
@@ -143,7 +143,7 @@ namespace ProjectB.Tests.EditMode
             SpawnPatternData corridor = CreateCorridor(rig.Mob, duration: 2f, interval: 0.3f, batch: 2, hpScale: 1f);
             rig.Density.patterns.Add(corridor);
             Assert.AreEqual(0, rig.Director.SpawnPattern(corridor));
-            Assert.AreEqual(0, rig.Waves.EnemiesAlive);
+            Assert.AreEqual(0, rig.Waves.Registry.Count);
         }
 
         [Test]
@@ -157,7 +157,7 @@ namespace ProjectB.Tests.EditMode
             // Warm-up: one whole stream, then the pooled enemies go back.
             rig.Director.SpawnPattern(corridor);
             for (int i = 0; i < 100; i++) rig.Runner.TickWithDeltaTime(1f / 60f);
-            var buffer = new List<EnemyBase>(rig.Waves.ActiveEnemies);
+            var buffer = new List<EnemyBase>(rig.Waves.Registry.Enemies);
             for (int i = 0; i < buffer.Count; i++) rig.Waves.DespawnTrackedEnemy(buffer[i]);
 
             rig.Director.SpawnPattern(corridor);
@@ -172,7 +172,7 @@ namespace ProjectB.Tests.EditMode
 
         private sealed class Rig
         {
-            public WaveManager Waves;
+            public EnemySpawner Waves;
             public HeroHealth Hero;
             public SpawnDirector Director;
             public FormationStreamRunner Runner;
@@ -206,8 +206,8 @@ namespace ProjectB.Tests.EditMode
             var bus = new GameEventBus();
             var hero = Track(new GameObject("StreamHero")).AddComponent<HeroHealth>();
             hero.Construct(new HeroRuntimeStats(), bus, null);
-            var waves = Track(new GameObject("StreamWaves", typeof(WaveManager))).GetComponent<WaveManager>();
-            typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waves, cfg);
+            var waves = Track(new GameObject("StreamWaves", typeof(EnemySpawner))).GetComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("enemyRules", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waves, cfg);
             waves.Construct(hero, null, bus, null, null, null, null, null, null, null, null, null, density);
             RunScheduleConfig schedule = Track(TestRunSchedules.ForEnemies(density, mob));
             var clock = new RunClock();
@@ -262,7 +262,7 @@ namespace ProjectB.Tests.EditMode
         private static int CountMobs(Rig rig)
         {
             int count = 0;
-            foreach (EnemyBase e in rig.Waves.ActiveEnemies)
+            foreach (EnemyBase e in rig.Waves.Registry.Enemies)
             {
                 if (e.EnemyData == rig.Mob) count++;
             }

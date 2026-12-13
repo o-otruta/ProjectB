@@ -383,7 +383,7 @@ namespace ProjectB.Core.BalanceBot
             var heroUltimate = container.Resolve(typeof(HeroUltimate)) as HeroUltimate;
             var runStatistics = container.Resolve(typeof(RunStatistics)) as RunStatistics;
             var runClock = container.Resolve(typeof(RunClock)) as RunClock;
-            var waveManager = container.Resolve(typeof(WaveManager)) as WaveManager;
+            var enemySpawner = container.Resolve(typeof(EnemySpawner)) as EnemySpawner;
             var arenaGenerator = container.Resolve(typeof(ArenaGenerator)) as ArenaGenerator;
             var enemyProjectilePool = container.Resolve(typeof(EnemyProjectilePool)) as EnemyProjectilePool;
             var cardSelectionUI = container.Resolve(typeof(CardSelectionUI)) as CardSelectionUI;
@@ -392,12 +392,12 @@ namespace ProjectB.Core.BalanceBot
             var runTelemetry = container.Resolve(typeof(RunTelemetry)) as RunTelemetry;
             runTelemetry?.MarkBatchJobRun();
 
-            // Ensure FTUE is disabled even if WaveManager checked before profile replacement
-            waveManager?.SetFtueRun(false);
+            // Ensure FTUE is disabled even if EnemySpawner checked before profile replacement
+            enemySpawner?.SetFtueRun(false);
             // 22.4h comparison runs: own puddles harmless for the whole run, as the DEV menu switch does by hand.
-            if (config.ownSurfacesHarmless && waveManager != null && waveManager.Elemental != null)
+            if (config.ownSurfacesHarmless && enemySpawner != null && enemySpawner.Elemental != null)
             {
-                waveManager.Elemental.OwnSurfacesHurtHero = false;
+                enemySpawner.Elemental.OwnSurfacesHurtHero = false;
             }
 
             if (useFixedStep)
@@ -424,7 +424,7 @@ namespace ProjectB.Core.BalanceBot
                 heroAbilities,
                 heroUltimate,
                 runStatistics,
-                waveManager,
+                enemySpawner,
                 arenaGenerator,
                 enemyProjectilePool,
                 cardSelectionUI,

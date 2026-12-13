@@ -144,7 +144,7 @@ namespace ProjectB.Tests.EditMode
         public void Jump_MovesTheClockAndTheDirectorDensity()
         {
             DensityCurveConfig density = CreateRisingDensity();
-            var (wm, _) = CreateWaveManager(density);
+            var (wm, _) = CreateSpawner(density);
             var clock = new RunClock();
             var director = new SpawnDirector(wm, density, runClock: clock);
             director.Initialize();
@@ -173,13 +173,13 @@ namespace ProjectB.Tests.EditMode
         public void StandaloneDirector_WithoutAGameScope_RunsItsOwnClock()
         {
             DensityCurveConfig density = CreateRisingDensity();
-            var (wm, _) = CreateWaveManager(density);
+            var (wm, _) = CreateSpawner(density);
             var director = new SpawnDirector(wm, density);
             director.Initialize();
 
             for (int i = 0; i < 60; i++) director.TickWithDeltaTime(1f);
             Assert.AreEqual(density.EvaluateTargetAlive(1f), director.CurrentTargetAlive, 0.5f,
-                "A bare WaveManager's director keeps the density growing over its own ticks");
+                "A bare EnemySpawner's director keeps the density growing over its own ticks");
         }
 
         [Test]
@@ -221,7 +221,7 @@ namespace ProjectB.Tests.EditMode
             return density;
         }
 
-        private (WaveManager wm, GameEventBus bus) CreateWaveManager(DensityCurveConfig density)
+        private (EnemySpawner wm, GameEventBus bus) CreateSpawner(DensityCurveConfig density)
         {
             var enemy = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemy.name = "RunClockSlime";
@@ -241,8 +241,8 @@ namespace ProjectB.Tests.EditMode
             var hh = Track(new GameObject("RunClockHero")).AddComponent<HeroHealth>();
             hh.Construct(new HeroRuntimeStats(), bus, null);
 
-            var wm = Track(new GameObject("RunClockWaveMgr", typeof(WaveManager))).GetComponent<WaveManager>();
-            FieldInfo cfgField = typeof(WaveManager).GetField("waveConfig", PrivateInstance);
+            var wm = Track(new GameObject("RunClockWaveMgr", typeof(EnemySpawner))).GetComponent<EnemySpawner>();
+            FieldInfo cfgField = typeof(EnemySpawner).GetField("enemyRules", PrivateInstance);
             Assert.IsNotNull(cfgField);
             cfgField.SetValue(wm, cfg);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);

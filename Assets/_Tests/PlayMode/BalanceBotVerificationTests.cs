@@ -76,7 +76,7 @@ namespace ProjectB.Tests.PlayMode
                 var heroAbilities = c.Resolve(typeof(HeroAbilities)) as HeroAbilities;
                 var heroUltimate = c.Resolve(typeof(HeroUltimate)) as HeroUltimate;
                 var runStats = c.Resolve(typeof(RunStatistics)) as RunStatistics;
-                var waveManager = c.Resolve(typeof(WaveManager)) as WaveManager;
+                var enemySpawner = c.Resolve(typeof(EnemySpawner)) as EnemySpawner;
                 var arenaGen = c.Resolve(typeof(ArenaGenerator)) as ArenaGenerator;
                 var enemyProjPool = c.Resolve(typeof(EnemyProjectilePool)) as EnemyProjectilePool;
                 var cardSelectionUI = c.Resolve(typeof(CardSelectionUI)) as CardSelectionUI;
@@ -84,7 +84,7 @@ namespace ProjectB.Tests.PlayMode
                 var eventBus = c.Resolve(typeof(GameEventBus)) as GameEventBus;
                 var heroExp = c.Resolve(typeof(HeroExperience)) as HeroExperience;
 
-                waveManager?.SetFtueRun(false);
+                enemySpawner?.SetFtueRun(false);
 
                 // Verify manual session logs to persistentDataPath/BalanceLogs/<timestamp>/
                 Assert.IsTrue(manualSessionDir.Contains("BalanceLogs"), $"Expected BalanceLogs path, got {manualSessionDir}");
@@ -94,7 +94,7 @@ namespace ProjectB.Tests.PlayMode
                 var brain = brainGo.AddComponent<BalanceBotBrain>();
                 var cfg = BalanceBotConfig.CreateRuntimeDefault();
                 brain.Initialize(cfg, new GreedyDamageCardPickStrategy(), moveInput, gameManager, heroHealth,
-                    heroCombat, heroAbilities, heroUltimate, runStats, waveManager, arenaGen, enemyProjPool,
+                    heroCombat, heroAbilities, heroUltimate, runStats, enemySpawner, arenaGen, enemyProjPool,
                     cardSelectionUI, eventBus, 2026);
 
                 // Warm up 10 frames + 1 explicit decision/event cycle so pools and JIT are warm

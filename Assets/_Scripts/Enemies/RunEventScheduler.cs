@@ -19,7 +19,7 @@ namespace ProjectB.Enemies
     public sealed class RunEventScheduler : IInitializable, ITickable, IDisposable
     {
         private readonly RunEventService events;
-        private readonly WaveManager waveManager;
+        private readonly EnemySpawner enemySpawner;
         private readonly RunTimeline timeline;
         private readonly GameEventBus eventBus;
         private readonly EnemyScaling injectedScaling;
@@ -32,7 +32,7 @@ namespace ProjectB.Enemies
         [Inject]
         public RunEventScheduler(
             RunEventService events,
-            WaveManager waveManager,
+            EnemySpawner enemySpawner,
             RunTimeline timeline,
             GameEventBus eventBus,
             EnemyScaling scaling = null,
@@ -40,7 +40,7 @@ namespace ProjectB.Enemies
         {
             this.bossDirector = bossDirector;
             this.events = events;
-            this.waveManager = waveManager;
+            this.enemySpawner = enemySpawner;
             this.timeline = timeline;
             this.eventBus = eventBus;
             injectedScaling = scaling;
@@ -123,12 +123,12 @@ namespace ProjectB.Enemies
 
         private bool IsStreamFree()
         {
-            if (events == null || waveManager == null || timeline == null) return false;
-            if (waveManager.IsHeroDead || waveManager.IsAttractMode || waveManager.IsSpawnFrozen) return false;
+            if (events == null || enemySpawner == null || timeline == null) return false;
+            if (enemySpawner.IsHeroDead || enemySpawner.IsAttractMode || enemySpawner.IsSpawnFrozen) return false;
             if (events.IsEventActive || events.IsMutatorActive) return false;
             if (IsBossPhase) return false;
-            EnemyScaling scaling = injectedScaling ?? waveManager.Scaling;
-            return !scaling.IsFtueWindow(waveManager.IsFtueRun);
+            EnemyScaling scaling = injectedScaling ?? enemySpawner.Scaling;
+            return !scaling.IsFtueWindow(enemySpawner.IsFtueRun);
         }
 
         // In the boss fight and after the victory (22.1e).

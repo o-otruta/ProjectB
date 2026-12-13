@@ -30,7 +30,7 @@ namespace ProjectB.Tests.EditMode
             }
             tracked.Clear();
 
-            // EditMode does not run WaveManager.OnDestroy: drop the pooled enemies' and zones' root containers.
+            // EditMode does not run EnemySpawner.OnDestroy: drop the pooled enemies' and zones' root containers.
             DestroyRoots("EnemyContainer");
             DestroyRoots("FrostZoneContainer");
             Physics.SyncTransforms();
@@ -79,16 +79,16 @@ namespace ProjectB.Tests.EditMode
             return cfg;
         }
 
-        private (WaveManager wm, HeroHealth hh, GameEventBus bus) CreateWaveManager(EnemyRulesConfig cfg, DensityCurveConfig density, params RunEnemyEntry[] enemies)
+        private (EnemySpawner wm, HeroHealth hh, GameEventBus bus) CreateSpawner(EnemyRulesConfig cfg, DensityCurveConfig density, params RunEnemyEntry[] enemies)
         {
             var bus = new GameEventBus();
             var heroGo = Track(new GameObject("DirectorTestHero"));
             var hh = heroGo.AddComponent<HeroHealth>();
             hh.Construct(new HeroRuntimeStats(), bus, null);
 
-            var wmGo = Track(new GameObject("DirectorTestWaveMgr", typeof(WaveManager)));
-            var wm = wmGo.GetComponent<WaveManager>();
-            SetPrivate(wm, "waveConfig", cfg);
+            var wmGo = Track(new GameObject("DirectorTestWaveMgr", typeof(EnemySpawner)));
+            var wm = wmGo.GetComponent<EnemySpawner>();
+            SetPrivate(wm, "enemyRules", cfg);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
             wm.SetRunSchedule(TestRunSchedules.ForEntries(density, 0f, enemies));
             wm.EnsurePoolsInitialized();
@@ -116,17 +116,17 @@ namespace ProjectB.Tests.EditMode
             density.fodderPackMax = 1;
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(enemy));
+            var (wm, _, _) = CreateSpawner(cfg, density, TestRunSchedules.Enemy(enemy));
             var director = new SpawnDirector(wm, density);
             director.Initialize();
 
             // deficit = 10, rate = 2.0/s -> after 0.2s acc = 0.4 (< 1, 0 spawned); after 0.5s total -> 1 spawned cleanly
             director.TickWithDeltaTime(0.2f);
-            Assert.AreEqual(0, wm.EnemiesAlive);
+            Assert.AreEqual(0, wm.Registry.Count);
             Assert.Greater(director.SpawnAccumulator, 0.35f);
 
             director.TickWithDeltaTime(0.35f);
-            Assert.GreaterOrEqual(wm.EnemiesAlive, 1);
+            Assert.GreaterOrEqual(wm.Registry.Count, 1);
         }
 
         [Test]
@@ -142,16 +142,16 @@ namespace ProjectB.Tests.EditMode
             density.fodderPackMax = 12;
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(fodder));
+            var (wm, _, _) = CreateSpawner(cfg, density, TestRunSchedules.Enemy(fodder));
             var director = new SpawnDirector(wm, density);
             director.Initialize();
 
             for (int i = 0; i < 600; i++)
             {
                 director.TickWithDeltaTime(0.05f);
-                Assert.LessOrEqual(wm.EnemiesAlive, 300);
+                Assert.LessOrEqual(wm.Registry.Count, 300);
             }
-            Assert.AreEqual(300, wm.EnemiesAlive);
+            Assert.AreEqual(300, wm.Registry.Count);
             Assert.AreEqual(0, wm.AvailableEnemySlots);
 
             // Every formation must cleanly return 0 when at global cap 300
@@ -159,17 +159,17 @@ namespace ProjectB.Tests.EditMode
             {
                 int spawned = director.SpawnFormation(fType, fodder, 24);
                 Assert.AreEqual(0, spawned, $"Formation {fType} bypassed MaxActiveEnemies=300 cap");
-                Assert.AreEqual(300, wm.EnemiesAlive);
+                Assert.AreEqual(300, wm.Registry.Count);
             }
 
             // Free 5 slots -> formation of 20 spawns strictly 5 (AvailableEnemySlots)
-            var buffer = new List<EnemyBase>(wm.ActiveEnemies);
+            var buffer = new List<EnemyBase>(wm.Registry.Enemies);
             for (int i = 0; i < 5; i++) wm.DespawnTrackedEnemy(buffer[i]);
             Assert.AreEqual(5, wm.AvailableEnemySlots);
 
             int partial = director.SpawnFormation(SpawnFormationType.Ring, fodder, 20);
             Assert.AreEqual(5, partial);
-            Assert.AreEqual(300, wm.EnemiesAlive);
+            Assert.AreEqual(300, wm.Registry.Count);
         }
 
         [Test]
@@ -285,7 +285,7 @@ namespace ProjectB.Tests.EditMode
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 100f), new Keyframe(10f, 200f));
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, bus) = CreateWaveManager(cfg, density, mix);
+            var (wm, _, bus) = CreateSpawner(cfg, density, mix);
             RunScheduleConfig schedule = Track(TestRunSchedules.ForEntries(density, 0f, mix));
             schedule.ftueWindows = new[] { new RunFtueWindow { endSeconds = 16.5f, hpMultiplier = 1f, damageMultiplier = 1f, targetAlive = 6 } };
             schedule.boss = boss;
@@ -316,7 +316,7 @@ namespace ProjectB.Tests.EditMode
             }
             int nonBossFodder = 0;
             int nonBossHeavy = 0;
-            foreach (EnemyBase e in wm.ActiveEnemies)
+            foreach (EnemyBase e in wm.Registry.Enemies)
             {
                 if (e.IsBoss || e.EnemyData is BossData) continue;
                 if (e.EnemyData.tier == EnemyTier.Fodder) nonBossFodder++;
@@ -326,12 +326,12 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, nonBossHeavy, "The boss phase must restrict support spawns to Fodder even when Heavy has higher weight");
 
             // 3. Wave freeze halts director spawning
-            int beforeFreeze = wm.EnemiesAlive;
-            PropertyInfo frozenProp = typeof(WaveManager).GetProperty("IsSpawnFrozen");
+            int beforeFreeze = wm.Registry.Count;
+            PropertyInfo frozenProp = typeof(EnemySpawner).GetProperty("IsSpawnFrozen");
             Assert.IsNotNull(frozenProp);
             frozenProp.SetValue(wm, true);
             for (int i = 0; i < 20; i++) director.TickWithDeltaTime(0.1f);
-            Assert.AreEqual(beforeFreeze, wm.EnemiesAlive, "Frozen wave must stop SpawnDirector from spawning");
+            Assert.AreEqual(beforeFreeze, wm.Registry.Count, "Frozen wave must stop SpawnDirector from spawning");
         }
 
         [Test]
@@ -401,7 +401,7 @@ namespace ProjectB.Tests.EditMode
 
         // --- 22.3b: formations with their own enemy and a pause ---
 
-        private (WaveManager wm, SpawnDirector director, RunClock clock, DensityCurveConfig density) CreatePatternRig(
+        private (EnemySpawner wm, SpawnDirector director, RunClock clock, DensityCurveConfig density) CreatePatternRig(
             EnemyData horde, EnemyData own, float ownDebutSeconds, SpawnPatternData pattern)
         {
             var cfg = CreateRules(maxActive: 300);
@@ -416,7 +416,7 @@ namespace ProjectB.Tests.EditMode
             density.formationMaxOvershoot = 250f;
             density.patterns = new List<SpawnPatternData> { pattern };
 
-            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(horde));
+            var (wm, _, _) = CreateSpawner(cfg, density, TestRunSchedules.Enemy(horde));
             RunScheduleConfig schedule = Track(TestRunSchedules.ForEnemies(density, horde));
             schedule.enemies = new[]
             {
@@ -454,10 +454,10 @@ namespace ProjectB.Tests.EditMode
             }
         }
 
-        private static int Count(WaveManager wm, EnemyData data)
+        private static int Count(EnemySpawner wm, EnemyData data)
         {
             int count = 0;
-            foreach (EnemyBase e in wm.ActiveEnemies)
+            foreach (EnemyBase e in wm.Registry.Enemies)
             {
                 if (e.EnemyData == data) count++;
             }
@@ -523,7 +523,7 @@ namespace ProjectB.Tests.EditMode
             density.fodderHpMultiplier = 0.5f;
 
             Assert.AreEqual(8, director.SpawnPattern(ring));
-            foreach (EnemyBase e in wm.ActiveEnemies)
+            foreach (EnemyBase e in wm.Registry.Enemies)
             {
                 if (e.EnemyData != bat) continue;
                 Assert.AreEqual(40, e.MaxHp, "The ring skips the tier multiplier");
@@ -545,7 +545,7 @@ namespace ProjectB.Tests.EditMode
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 60f), new Keyframe(10f, 60f));
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(a), TestRunSchedules.Enemy(b), TestRunSchedules.Enemy(c));
+            var (wm, _, _) = CreateSpawner(cfg, density, TestRunSchedules.Enemy(a), TestRunSchedules.Enemy(b), TestRunSchedules.Enemy(c));
             wm.SpawnRng.Reseed(seed);
             var director = new SpawnDirector(wm, density);
             director.Initialize();
@@ -559,15 +559,15 @@ namespace ProjectB.Tests.EditMode
                 director.TickWithDeltaTime(0.1f);
             }
 
-            var result = new List<string>(wm.EnemiesAlive);
-            foreach (EnemyBase e in wm.ActiveEnemies)
+            var result = new List<string>(wm.Registry.Count);
+            foreach (EnemyBase e in wm.Registry.Enemies)
             {
                 Vector3 p = e.transform.position;
                 result.Add($"{e.EnemyData.name}@{p.x:F2},{p.z:F2}");
             }
             result.Sort(StringComparer.Ordinal);
 
-            var buffer = new List<EnemyBase>(wm.ActiveEnemies);
+            var buffer = new List<EnemyBase>(wm.Registry.Enemies);
             for (int i = 0; i < buffer.Count; i++) wm.DespawnTrackedEnemy(buffer[i]);
             return result;
         }
@@ -597,7 +597,7 @@ namespace ProjectB.Tests.EditMode
             density.fodderPackMax = 6;
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(mob));
+            var (wm, _, _) = CreateSpawner(cfg, density, TestRunSchedules.Enemy(mob));
             wm.PrewarmPools(40);
             var director = new SpawnDirector(wm, density);
             director.Initialize();
@@ -607,10 +607,10 @@ namespace ProjectB.Tests.EditMode
             {
                 director.TickWithDeltaTime(1f / 60f);
             }
-            Assert.GreaterOrEqual(wm.EnemiesAlive, 24);
+            Assert.GreaterOrEqual(wm.Registry.Count, 24);
 
             // Warmup once more at exact steady population (including periodic pooled respawns)
-            var toDespawn = new List<EnemyBase>(wm.ActiveEnemies);
+            var toDespawn = new List<EnemyBase>(wm.Registry.Enemies);
             for (int i = 0; i < 6; i++) wm.DespawnTrackedEnemy(toDespawn[i]);
             director.TickWithDeltaTime(1f / 60f);
 

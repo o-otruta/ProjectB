@@ -40,9 +40,9 @@ namespace ProjectB.Tests.EditMode
         {
             // The roster by run time (debuts, ends, mini-boss picks without exploders): RunScheduleTests (22.1c).
             // Elite archetype distribution covers all 3 archetypes
-            Assert.AreEqual(EliteArchetype.Berserker, WaveManager.PickEliteArchetype(0.05f));
-            Assert.AreEqual(EliteArchetype.Juggernaut, WaveManager.PickEliteArchetype(0.5f));
-            Assert.AreEqual(EliteArchetype.HasteAura, WaveManager.PickEliteArchetype(0.95f));
+            Assert.AreEqual(EliteArchetype.Berserker, EnemySpawner.PickEliteArchetype(0.05f));
+            Assert.AreEqual(EliteArchetype.Juggernaut, EnemySpawner.PickEliteArchetype(0.5f));
+            Assert.AreEqual(EliteArchetype.HasteAura, EnemySpawner.PickEliteArchetype(0.95f));
         }
 
         [Test]
@@ -134,7 +134,7 @@ namespace ProjectB.Tests.EditMode
             var lichData = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/FrostLichBossData.asset");
             var slimeData = AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_ScriptableObjects/Enemies/SlimeData.asset");
             var necroData = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/NecromancerBossData.asset");
-            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            var enemyRules = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
 
             Assert.IsNotNull(skeletonData);
             Assert.IsNotNull(bombData);
@@ -143,10 +143,10 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(8, slimeData.contactDamage);
             Assert.AreSame(skeletonData, necroData.minionData);
             Assert.AreEqual("frost_lich", lichData.bossId);
-            Assert.GreaterOrEqual(waveConfig.bosses.Count, 3);
-            Assert.AreSame(lichData, waveConfig.bosses[2]);
+            Assert.GreaterOrEqual(enemyRules.bosses.Count, 3);
+            Assert.AreSame(lichData, enemyRules.bosses[2]);
 
-            // 6. Verify Gameplay scene WaveManager references EnemyRulesConfig.asset
+            // 6. Verify Gameplay scene EnemySpawner references EnemyRulesConfig.asset
             Scene alreadyLoaded = SceneManager.GetSceneByPath("Assets/_Scenes/Gameplay.unity");
             bool openedHere = !alreadyLoaded.isLoaded;
             Scene scene = openedHere
@@ -154,14 +154,14 @@ namespace ProjectB.Tests.EditMode
                 : alreadyLoaded;
             try
             {
-                WaveManager waveMgr = null;
+                EnemySpawner waveMgr = null;
                 foreach (var root in scene.GetRootGameObjects())
                 {
-                    waveMgr = root.GetComponentInChildren<WaveManager>(true);
+                    waveMgr = root.GetComponentInChildren<EnemySpawner>(true);
                     if (waveMgr != null) break;
                 }
                 Assert.IsNotNull(waveMgr);
-                Assert.AreSame(waveConfig, waveMgr.Config);
+                Assert.AreSame(enemyRules, waveMgr.Config);
             }
             finally
             {
