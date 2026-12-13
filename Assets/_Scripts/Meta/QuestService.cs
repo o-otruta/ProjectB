@@ -27,7 +27,8 @@ namespace ProjectB.Meta
     /// <summary>
     /// Plan 22.7d: the endless quests. Three quests are on the board (<see cref="RetentionConfig.activeQuests"/>); progress
     /// carries over between runs, except for one-run quests, which start over with every run. A completed quest pays at
-    /// once — coins from the best run with a floor, and a wheel ticket for every third quest — and is replaced by a quest
+    /// once — coins from the best run with a floor, and a wheel ticket for every third quest while the wheel is shown
+    /// (<see cref="RetentionConfig.QuestsGiveTickets"/>) — and is replaced by a quest
     /// of another kind, whose target is bigger the more often that kind was done. The run tracker
     /// (<c>QuestRunTracker</c>) feeds the progress; the attract fight has no tracker, so it never moves a quest.
     /// Progress calls allocate nothing: the board lives in <see cref="SaveData.quests"/> and reaches the disk with the
@@ -85,6 +86,9 @@ namespace ProjectB.Meta
         public QuestDefinition GetQuest(int index) => catalog.Find(Data.quests[index].id);
 
         public int CompletedTotal => Data != null ? Data.questsCompleted : 0;
+
+        /// <summary>Whether quests give wheel tickets: not while the wheel is hidden.</summary>
+        public bool GivesTickets => config.QuestsGiveTickets;
 
         /// <summary>Quests still to complete until the next ticket (1 = the next quest gives one).</summary>
         public int QuestsToTicket
@@ -188,7 +192,7 @@ namespace ProjectB.Meta
             int shownTarget = slot.target / quest.UnitsPerShown;
             int coins = config.QuestCoins(data.bestRunCoins);
             data.questsCompleted++;
-            int tickets = data.questsCompleted % Mathf.Max(1, config.questsPerTicket) == 0 ? 1 : 0;
+            int tickets = config.QuestsGiveTickets && data.questsCompleted % Mathf.Max(1, config.questsPerTicket) == 0 ? 1 : 0;
             data.questCompletions[quest.id] = CompletionsOf(quest) + 1;
 
             Assign(slot, PickNext(quest));

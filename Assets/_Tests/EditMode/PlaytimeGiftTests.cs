@@ -13,8 +13,9 @@ namespace ProjectB.Tests.EditMode
 {
     /// <summary>
     /// Plan 22.7b: gifts for time in the game today replace the daily bonus. Time counts only while the player is here,
-    /// the gifts open at their minutes, a claimed gift is paid once, and the day starts over at local midnight — gifts
-    /// opened and not claimed are paid then, a clock set back keeps the day.
+    /// the gifts open at their minutes, the player claims every gift and it is paid once, and the day starts over at local
+    /// midnight — gifts opened and not claimed are lost then, a clock set back keeps the day. While the lucky wheel is
+    /// hidden, no gift gives a ticket.
     /// </summary>
     public class PlaytimeGiftTests
     {
@@ -85,8 +86,23 @@ namespace ProjectB.Tests.EditMode
                 tickets += gift.tickets;
                 shards += gift.shards;
             }
-            Assert.AreEqual(4, tickets, "Wheel tickets a day from gifts");
+            Assert.AreEqual(4, tickets, "Wheel tickets a day from gifts — kept for when the wheel comes back");
             Assert.AreEqual(6, shards, "Boss Shards a day from gifts");
+        }
+
+        [Test]
+        public void ShippedConfig_HidesTheWheel_AndNoGiftIsEmptyWithoutItsTicket()
+        {
+            var shipped = Resources.Load<RetentionConfig>(RetentionConfig.RESOURCE_PATH);
+            Assert.IsNotNull(shipped);
+            Assert.IsFalse(shipped.luckyWheelEnabled, "The lucky wheel is hidden until the third submission (author 13.12.2026)");
+            for (int i = 0; i < shipped.playtimeGifts.Length; i++)
+            {
+                PlaytimeGiftReward gift = shipped.playtimeGifts[i];
+                Assert.AreEqual(0, shipped.GiftTickets(gift), $"gift {i}: no ticket while the wheel is hidden");
+                Assert.IsTrue(gift.HasCoins || gift.shards > 0, $"gift {i} gives something besides its ticket");
+            }
+            Assert.IsFalse(shipped.QuestsGiveTickets, "Quests give no ticket while the wheel is hidden");
         }
 
         [Test]
@@ -94,10 +110,12 @@ namespace ProjectB.Tests.EditMode
         {
             PlaytimeGiftService service = Service();
             Assert.AreEqual(30, service.CoinsFor(0), "No best run: the 2-minute gift gives its floor");
-            Assert.AreEqual(0, service.CoinsFor(1), "The 5-minute gift is a ticket only");
+            Assert.AreEqual(40, service.CoinsFor(1), "The 5-minute gift: coins and a ticket");
+            Assert.AreEqual(0, service.CoinsFor(3), "The 15-minute gift is a shard only");
 
             save.Data.bestRunCoins = 400;
             Assert.AreEqual(60, service.CoinsFor(0), "15 % of 400");
+            Assert.AreEqual(80, service.CoinsFor(1), "20 % of 400");
             Assert.AreEqual(100, service.CoinsFor(2), "25 % of 400");
             Assert.AreEqual(300, service.CoinsFor(7), "75 % of 400");
         }
@@ -195,9 +213,10 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(service.Claim(1));
             Assert.AreEqual(1, save.Data.wheelTickets);
+            Assert.AreEqual(140, save.Data.coins, "+80 for 5 minutes");
 
             Assert.AreEqual(2, service.ClaimAllReady(), "10 and 15 minutes");
-            Assert.AreEqual(160, save.Data.coins, "+100 for 10 minutes");
+            Assert.AreEqual(240, save.Data.coins, "+100 for 10 minutes");
             Assert.AreEqual(1, save.Data.bossShards, "+1 for 15 minutes");
             Assert.AreEqual(0, service.ReadyCount);
             Assert.AreEqual(0, service.ClaimAllReady());
@@ -218,10 +237,23 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, save.Data.giftDays);
         }
 
+        [Test]
+        public void WheelHidden_GiftsGiveNoTickets_AndKeepTheirOtherRewards()
+        {
+            config.luckyWheelEnabled = false;
+            PlaytimeGiftService service = Service();
+            service.AddPlaytime(Minutes(60f));
+            Assert.AreEqual(0, service.TicketsFor(1), "The 5-minute gift shows no ticket");
+            Assert.AreEqual(8, service.ClaimAllReady());
+            Assert.AreEqual(0, save.Data.wheelTickets, "No gift gives a ticket while the wheel is hidden");
+            Assert.AreEqual(30 + 40 + 50 + 70 + 100 + 150, save.Data.coins, "The coins stay");
+            Assert.AreEqual(6, save.Data.bossShards, "The shards stay");
+        }
+
         // ---------------------------------------------------------------- Days
 
         [Test]
-        public void LocalMidnight_PaysTheOpenedGifts_AndStartsOver()
+        public void LocalMidnight_StartsOver_AndTheUnclaimedGiftsAreLost()
         {
             PlaytimeGiftService service = Service();
             Assert.AreEqual("2026-12-13", save.Data.giftDay);
@@ -235,9 +267,9 @@ namespace ProjectB.Tests.EditMode
             clock.LocalNow = new DateTime(2026, 12, 14, 0, 1, 0, DateTimeKind.Local);
             Assert.IsTrue(service.CheckDay());
             Assert.AreEqual(1, changed);
-            Assert.AreEqual(30, save.Data.coins, "The unclaimed 2-minute gift is paid, not burned");
-            Assert.AreEqual(1, save.Data.wheelTickets, "And the 5-minute ticket");
-            Assert.AreEqual(1, save.Data.giftDays, "Yesterday counts as a gift day");
+            Assert.AreEqual(0, save.Data.coins, "Nothing is paid by itself: the player claims every gift");
+            Assert.AreEqual(0, save.Data.wheelTickets);
+            Assert.AreEqual(0, save.Data.giftDays, "A day without a claimed gift does not count");
             Assert.AreEqual(0f, service.SecondsToday);
             Assert.AreEqual(0, save.Data.giftsClaimedMask);
             Assert.AreEqual("2026-12-14", save.Data.giftDay);
@@ -289,7 +321,8 @@ namespace ProjectB.Tests.EditMode
             service.DevAddMinutes(2f);
             Assert.AreEqual(1, service.ReadyCount);
             Assert.IsTrue(service.DevStartNextDay());
-            Assert.AreEqual(30, save.Data.coins, "The opened gift is paid");
+            Assert.AreEqual(0, save.Data.coins, "The unclaimed gift is lost");
+            Assert.AreEqual(0, service.ReadyCount);
             Assert.AreEqual(0f, service.SecondsToday);
             Assert.AreEqual("2026-12-13", save.Data.giftDay, "The real date stays the day");
         }
@@ -348,8 +381,15 @@ namespace ProjectB.Tests.EditMode
             SetField(popup, "claimButton", claim);
             popup.Construct(service);
 
+            var todayGo = new GameObject("Today", typeof(RectTransform), typeof(TMPro.TextMeshProUGUI));
+            todayGo.transform.SetParent(panel.transform, false);
+            var today = todayGo.GetComponent<TMPro.TextMeshProUGUI>();
+            SetField(popup, "todayText", today);
+
             service.AddPlaytime(Minutes(12f));
             popup.Show();
+            StringAssert.Contains("12:00", today.text, "The time in the game today");
+            StringAssert.DoesNotContain("3:00", today.text, "No countdown to the next gift");
             Assert.IsTrue(popup.IsOpen);
             Assert.IsTrue(tiles[0].IsReadyShown && tiles[1].IsReadyShown && tiles[2].IsReadyShown, "2, 5 and 10 minutes open");
             Assert.IsFalse(tiles[3].IsReadyShown, "15 minutes still ahead");
@@ -362,7 +402,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(tiles[0].IsReadyShown);
 
             claim.onClick.Invoke();
-            Assert.AreEqual(80, save.Data.coins, "+50 for 10 minutes");
+            Assert.AreEqual(120, save.Data.coins, "+40 for 5 minutes and +50 for 10 minutes");
             Assert.AreEqual(1, save.Data.wheelTickets, "+1 ticket for 5 minutes");
             Assert.IsFalse(claim.interactable, "Nothing left to claim");
             Assert.IsTrue(tiles[1].IsClaimedShown && tiles[2].IsClaimedShown);

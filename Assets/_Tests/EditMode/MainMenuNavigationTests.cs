@@ -110,6 +110,30 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void MainMenuUI_HidesTheWheelIcon_WhileTheWheelIsHidden()
+        {
+            var save = new SaveManager(new InMemorySaveStorage());
+            disposables.Add(save);
+            var gifts = new PlaytimeGiftService(save, null, null);
+            gifts.Initialize();
+            disposables.Add(gifts);
+            var retention = Track(RetentionConfig.CreateRuntimeDefault());
+
+            var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(MainMenuUI)));
+            var wheelGo = new GameObject("WheelButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            wheelGo.transform.SetParent(rootGo.transform, false);
+            var menu = rootGo.GetComponent<MainMenuUI>();
+            SetPrivate(menu, "wheelButton", wheelGo.GetComponent<Button>());
+
+            menu.Construct(save, gifts, retention: retention);
+            Assert.IsTrue(wheelGo.activeSelf, "The wheel shown -> its icon stays");
+
+            retention.luckyWheelEnabled = false;
+            menu.Construct(save, gifts, retention: retention);
+            Assert.IsFalse(wheelGo.activeSelf, "The wheel hidden -> no icon on the hub");
+        }
+
+        [Test]
         public void MainMenuUI_DrivesConstellationsNumericBadge_AndRetentionCountBadges()
         {
             var save = new SaveManager(new InMemorySaveStorage());

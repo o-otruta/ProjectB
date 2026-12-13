@@ -102,20 +102,25 @@ namespace ProjectB.Data
         [Tooltip("Gifts for time in the game today, in order of minutes. Everything counts — menu, run, pause — while the tab is visible and focused; the day resets at local midnight.")]
         public PlaytimeGiftReward[] playtimeGifts = DefaultPlaytimeGifts();
 
-        /// <summary>The starting gifts of the brief: 2 / 5 / 10 / 15 / 20 / 30 / 45 / 60 minutes.</summary>
+        /// <summary>
+        /// The starting gifts of the brief: 2 / 5 / 10 / 15 / 20 / 30 / 45 / 60 minutes. Every gift gives something
+        /// besides its ticket, so none is empty while the wheel is hidden (<see cref="luckyWheelEnabled"/>).
+        /// </summary>
         public static PlaytimeGiftReward[] DefaultPlaytimeGifts() => new[]
         {
             new PlaytimeGiftReward(2f, coinPercentOfBest: 15f, minCoins: 30),
-            new PlaytimeGiftReward(5f, tickets: 1),
+            new PlaytimeGiftReward(5f, coinPercentOfBest: 20f, minCoins: 40, tickets: 1),
             new PlaytimeGiftReward(10f, coinPercentOfBest: 25f, minCoins: 50),
             new PlaytimeGiftReward(15f, shards: 1),
-            new PlaytimeGiftReward(20f, tickets: 1),
+            new PlaytimeGiftReward(20f, coinPercentOfBest: 35f, minCoins: 70, tickets: 1),
             new PlaytimeGiftReward(30f, coinPercentOfBest: 50f, minCoins: 100),
             new PlaytimeGiftReward(45f, shards: 2, tickets: 1),
             new PlaytimeGiftReward(60f, coinPercentOfBest: 75f, minCoins: 150, shards: 3, tickets: 1),
         };
 
         [Header("Lucky wheel (22.7c)")]
+        [Tooltip("Off: the hub hides the wheel icon and no gift or quest gives tickets (the gifts keep their other rewards). Hidden until the third submission is accepted, author 13.12.2026.")]
+        public bool luckyWheelEnabled = true;
         [Tooltip("Sectors clockwise from the top. The outcome is picked by chance before the wheel turns; the wheel then stops inside that sector, away from its edges.")]
         public WheelSector[] wheelSectors = DefaultWheelSectors();
         [Tooltip("Length of a spin in seconds; a press skips to the result.")]
@@ -151,6 +156,12 @@ namespace ProjectB.Data
         [Min(0)] public int questMinCoins = 60;
         [Tooltip("Every N-th completed quest also gives a lucky wheel ticket.")]
         [Min(1)] public int questsPerTicket = 3;
+
+        /// <summary>Tickets gift <paramref name="gift"/> gives: none while the wheel is hidden.</summary>
+        public int GiftTickets(in PlaytimeGiftReward gift) => luckyWheelEnabled ? gift.tickets : 0;
+
+        /// <summary>Whether every <see cref="questsPerTicket"/>-th quest gives a ticket: not while the wheel is hidden.</summary>
+        public bool QuestsGiveTickets => luckyWheelEnabled;
 
         /// <summary>Coins of one completed quest for a player whose best run earned <paramref name="bestRunCoins"/>.</summary>
         public int QuestCoins(int bestRunCoins)

@@ -254,6 +254,26 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void WheelHidden_QuestsGiveNoTickets_AndTheWindowShowsOnlyTheCount()
+        {
+            config.luckyWheelEnabled = false;
+            QuestService quests = Service();
+            var tickets = new List<int>();
+            quests.Completed += c => tickets.Add(c.tickets);
+            for (int i = 0; i < 3; i++) quests.DevCompleteFirst();
+            Assert.IsFalse(quests.GivesTickets);
+            CollectionAssert.AreEqual(new[] { 0, 0, 0 }, tickets, "The third quest gives no ticket");
+            Assert.AreEqual(0, save.Data.wheelTickets);
+            Assert.AreEqual(3 * 60, save.Data.coins, "The coins stay");
+
+            QuestsPopupUI popup = BuildWindow(quests, out QuestRowUI[] _);
+            popup.Show();
+            StringAssert.Contains("3", popup.HeaderShown, "Completed: 3");
+            StringAssert.DoesNotContain("ticket", popup.HeaderShown.ToLowerInvariant(), "No ticket countdown");
+            popup.Hide();
+        }
+
+        [Test]
         public void EveryThirdQuest_AlsoGivesATicket()
         {
             QuestService quests = Service();

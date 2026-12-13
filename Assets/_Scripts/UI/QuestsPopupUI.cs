@@ -82,9 +82,10 @@ namespace ProjectB.UI
             }
             if (headerText != null)
             {
-                headerText.text = Loc.Format("ui.quests.header",
-                    quests.CompletedTotal.ToString(CultureInfo.InvariantCulture),
-                    quests.QuestsToTicket.ToString(CultureInfo.InvariantCulture));
+                string completed = quests.CompletedTotal.ToString(CultureInfo.InvariantCulture);
+                headerText.text = quests.GivesTickets
+                    ? Loc.Format("ui.quests.header", completed, quests.QuestsToTicket.ToString(CultureInfo.InvariantCulture))
+                    : Loc.Format("ui.quests.completed", completed);
             }
         }
     }

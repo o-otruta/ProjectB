@@ -10,9 +10,9 @@ namespace ProjectB.Meta
     /// <summary>
     /// Plan 22.7b: gifts for time in the game today (<see cref="RetentionConfig.playtimeGifts"/>: 2 / 5 / 10 … 60 minutes).
     /// Every second counts — menu, run, pause, LevelUp — while the player is here (<see cref="AppPresenceService"/>: the tab
-    /// is visible and focused). The day ends at the player's local midnight: gifts reached but not claimed are credited
-    /// then, so a gift never burns; a clock set back keeps the day. The seconds live in memory and reach the save on every
-    /// save, when a gift opens and when the player leaves — not every frame.
+    /// is visible and focused). The player claims every gift; the day ends at the player's local midnight, and gifts
+    /// reached but not claimed are lost then (author 13.12.2026); a clock set back keeps the day. The seconds live in
+    /// memory and reach the save on every save, when a gift opens and when the player leaves — not every frame.
     /// </summary>
     public sealed class PlaytimeGiftService : IInitializable, ITickable, IDisposable
     {
@@ -74,6 +74,9 @@ namespace ProjectB.Meta
 
         /// <summary>Coins of gift <paramref name="index"/> for the current best run.</summary>
         public int CoinsFor(int index) => GetGift(index).Coins(Data != null ? Data.bestRunCoins : 0);
+
+        /// <summary>Wheel tickets of gift <paramref name="index"/>: none while the wheel is hidden.</summary>
+        public int TicketsFor(int index) => config.GiftTickets(GetGift(index));
 
         /// <summary>Gifts opened and not claimed yet (the hub badge).</summary>
         public int ReadyCount
@@ -157,8 +160,9 @@ namespace ProjectB.Meta
         }
 
         /// <summary>
-        /// Starts a new day when the local date moved forward: credits the gifts opened and not claimed, then resets the
-        /// time and the gifts. Returns true when the day changed. A date earlier than the stored one keeps the day.
+        /// Starts a new day when the local date moved forward: resets the time and the gifts — gifts opened and not
+        /// claimed are lost, the player claims every gift. Returns true when the day changed. A date earlier than the
+        /// stored one keeps the day.
         /// </summary>
         public bool CheckDay()
         {
@@ -173,10 +177,6 @@ namespace ProjectB.Meta
             }
             if (today <= day) return false;
 
-            for (int i = 0; i < GiftCount; i++)
-            {
-                if (IsReady(i)) Credit(data, i);
-            }
             secondsToday = 0f;
             data.giftSecondsToday = 0f;
             data.giftsClaimedMask = 0;
@@ -236,7 +236,7 @@ namespace ProjectB.Meta
             PlaytimeGiftReward gift = GetGift(index);
             saveManager.AddCoins(gift.Coins(data.bestRunCoins), saveImmediately: false);
             saveManager.AddBossShards(gift.shards, saveImmediately: false);
-            saveManager.AddWheelTickets(gift.tickets, saveImmediately: false);
+            saveManager.AddWheelTickets(config.GiftTickets(gift), saveImmediately: false);
         }
 
         private void SetDay(SaveData data, DateTime today)

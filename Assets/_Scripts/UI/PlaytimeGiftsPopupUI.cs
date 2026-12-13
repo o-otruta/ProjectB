@@ -11,8 +11,8 @@ using ProjectB.Meta;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Plan 22.7b: "Playtime gifts" — eight tiles (2 … 60 minutes in the game today), the time played today and when the
-    /// next gift opens. An opened tile is claimed by pressing it; "Claim" (the window's one Primary button) takes every
+    /// Plan 22.7b: "Playtime gifts" — eight tiles (2 … 60 minutes in the game today, each with its progress bar) and the
+    /// time played today. An opened tile is claimed by pressing it; "Claim" (the window's one Primary button) takes every
     /// opened gift at once. Opens from the gift icon of the hub.
     /// </summary>
     public sealed class PlaytimeGiftsPopupUI : MenuPopupUI
@@ -29,7 +29,7 @@ namespace ProjectB.UI
         private InputModeService inputModeService;
         private float nextRefresh;
         private int shownTodaySeconds = -1;
-        private int shownNextSeconds = int.MinValue;
+        private bool shownAllOpened;
         private bool contentWired;
 
         protected override InputModeService FocusInputMode => inputModeService;
@@ -142,7 +142,7 @@ namespace ProjectB.UI
                 if (!exists) continue;
                 PlaytimeGiftReward gift = gifts.GetGift(i);
                 string minutes = Loc.Format("ui.time.minutes", FormatNumber(gift.minutes));
-                tile.Bind(i, minutes, BuildRewardLine(gift, gifts.CoinsFor(i)));
+                tile.Bind(i, minutes, BuildRewardLine(gifts.CoinsFor(i), gift.shards, gifts.TicketsFor(i)));
             }
             shownTodaySeconds = -1;
         }
@@ -168,22 +168,19 @@ namespace ProjectB.UI
         {
             if (todayText == null) return;
             int today = Mathf.FloorToInt(seconds);
-            float toNext = gifts.SecondsToNextGift;
-            int next = toNext < 0f ? -1 : Mathf.CeilToInt(toNext);
-            if (today == shownTodaySeconds && next == shownNextSeconds) return;
+            bool allOpened = gifts.SecondsToNextGift < 0f;
+            if (today == shownTodaySeconds && allOpened == shownAllOpened) return;
             shownTodaySeconds = today;
-            shownNextSeconds = next;
-            todayText.text = next < 0
-                ? Loc.Format("ui.gifts.today_done", FormatClock(today))
-                : Loc.Format("ui.gifts.today_next", FormatClock(today), FormatClock(next));
+            shownAllOpened = allOpened;
+            todayText.text = Loc.Format(allOpened ? "ui.gifts.today_done" : "ui.gifts.today", FormatClock(today));
         }
 
-        private string BuildRewardLine(PlaytimeGiftReward gift, int coins)
+        private string BuildRewardLine(int coins, int shards, int tickets)
         {
             rewardBuilder.Clear();
             if (coins > 0) Append("coin", coins);
-            if (gift.shards > 0) Append("shard", gift.shards);
-            if (gift.tickets > 0) Append("ticket", gift.tickets);
+            if (shards > 0) Append("shard", shards);
+            if (tickets > 0) Append("ticket", tickets);
             return rewardBuilder.ToString();
         }
 

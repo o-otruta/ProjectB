@@ -121,7 +121,8 @@ namespace ProjectB.UI
             InputModeService inputModeService = null,
             TalentTreeManager talentTreeManager = null,
             MapSelectionService mapSelection = null,
-            QuestService quests = null)
+            QuestService quests = null,
+            RetentionConfig retention = null)
         {
             UnsubscribeInputMode();
             if (this.talentTreeManager != null)
@@ -181,6 +182,10 @@ namespace ProjectB.UI
                 this.localization.LanguageChanged -= RefreshFtueGuide;
                 this.localization.LanguageChanged += RefreshFtueGuide;
             }
+
+            // The lucky wheel is hidden until the third submission is accepted (author 13.12.2026); the row reflows.
+            if (wheelButton != null && retention != null && wheelButton.gameObject.activeSelf != retention.luckyWheelEnabled)
+                wheelButton.gameObject.SetActive(retention.luckyWheelEnabled);
 
             SubscribeInputMode();
             UpdateBadges();

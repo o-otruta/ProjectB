@@ -23,8 +23,8 @@ MonoBehaviour:
     shards: 0
     tickets: 0
   - minutes: 5
-    coinPercentOfBest: 0
-    minCoins: 0
+    coinPercentOfBest: 20
+    minCoins: 40
     shards: 0
     tickets: 1
   - minutes: 10
@@ -38,8 +38,8 @@ MonoBehaviour:
     shards: 1
     tickets: 0
   - minutes: 20
-    coinPercentOfBest: 0
-    minCoins: 0
+    coinPercentOfBest: 35
+    minCoins: 70
     shards: 0
     tickets: 1
   - minutes: 30
@@ -57,6 +57,7 @@ MonoBehaviour:
     minCoins: 150
     shards: 3
     tickets: 1
+  luckyWheelEnabled: 0
   wheelSectors:
   - chancePercent: 25
     coinPercentOfBest: 25
