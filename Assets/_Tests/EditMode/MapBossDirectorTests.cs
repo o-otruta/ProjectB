@@ -98,11 +98,10 @@ namespace ProjectB.Tests.EditMode
             mob.speed = 2f;
             mob.contactDamage = 1;
 
-            WaveConfig asset = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            WaveConfig cfg = Track(Object.Instantiate(asset));
+            EnemyRulesConfig asset = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            EnemyRulesConfig cfg = Track(Object.Instantiate(asset));
             cfg.maxActiveEnemies = 300;
             cfg.bosses = new List<BossData>();
-            cfg.enemySchedule = new List<EnemyWaveEntry> { new EnemyWaveEntry { enemy = mob, minWave = 1, spawnWeight = 1f } };
 
             RunScheduleConfig forest = RunScheduleProvider.LoadDefault();
             rig.Schedule = Track(ScriptableObject.CreateInstance<RunScheduleConfig>());

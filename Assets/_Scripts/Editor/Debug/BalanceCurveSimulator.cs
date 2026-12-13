@@ -141,7 +141,7 @@ namespace ProjectB.EditorScripts
             "XP & LevelUp"
         };
 
-        private WaveConfig waveConfig;
+        private EnemyRulesConfig enemyRules;
         private ReportTab activeTab = ReportTab.FullReport;
         private Vector2 scrollPosition;
         private string cachedReport = string.Empty;
@@ -158,15 +158,15 @@ namespace ProjectB.EditorScripts
         [MenuItem("ProjectB/Debug/Log Balance Curve Report")]
         public static void LogReportToConsole()
         {
-            var config = LoadDefaultWaveConfig();
+            var config = LoadDefaultEnemyRules();
             Debug.Log(BuildFullReport(config));
         }
 
         private void OnEnable()
         {
-            if (waveConfig == null)
+            if (enemyRules == null)
             {
-                waveConfig = LoadDefaultWaveConfig();
+                enemyRules = LoadDefaultEnemyRules();
             }
             RefreshReport();
         }
@@ -175,7 +175,7 @@ namespace ProjectB.EditorScripts
         {
             EditorGUILayout.Space(6f);
             EditorGUI.BeginChangeCheck();
-            waveConfig = (WaveConfig)EditorGUILayout.ObjectField("Wave Config", waveConfig, typeof(WaveConfig), false);
+            enemyRules = (EnemyRulesConfig)EditorGUILayout.ObjectField("Enemy Rules", enemyRules, typeof(EnemyRulesConfig), false);
             activeTab = (ReportTab)GUILayout.Toolbar((int)activeTab, TabLabels);
             if (EditorGUI.EndChangeCheck())
             {
@@ -214,11 +214,11 @@ namespace ProjectB.EditorScripts
         {
             cachedReport = activeTab switch
             {
-                ReportTab.WavesAndHp => BuildSimulationReport(waveConfig),
-                ReportTab.EconomyAndMeta => BuildEconomyReport(waveConfig),
-                ReportTab.DpsAndWalls => BuildDpsReport(waveConfig),
-                ReportTab.XpAndLevelUp => BuildXpReport(waveConfig),
-                _ => BuildFullReport(waveConfig)
+                ReportTab.WavesAndHp => BuildSimulationReport(enemyRules),
+                ReportTab.EconomyAndMeta => BuildEconomyReport(enemyRules),
+                ReportTab.DpsAndWalls => BuildDpsReport(enemyRules),
+                ReportTab.XpAndLevelUp => BuildXpReport(enemyRules),
+                _ => BuildFullReport(enemyRules)
             };
         }
 
@@ -227,13 +227,13 @@ namespace ProjectB.EditorScripts
             string dir = Path.Combine(Application.dataPath, "..", "Docs", "Balance");
             Directory.CreateDirectory(dir);
             string path = Path.Combine(dir, "SimulatorSnapshot.txt");
-            File.WriteAllText(path, BuildFullReport(waveConfig), Encoding.UTF8);
+            File.WriteAllText(path, BuildFullReport(enemyRules), Encoding.UTF8);
             Debug.Log($"[BalanceCurveSimulator] Exported snapshot to {Path.GetFullPath(path)}");
         }
 
-        public static WaveConfig LoadDefaultWaveConfig()
+        public static EnemyRulesConfig LoadDefaultEnemyRules()
         {
-            return AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            return AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
         }
 
         public static DensityCurveConfig LoadDefaultDensityConfig()
@@ -261,11 +261,11 @@ namespace ProjectB.EditorScripts
             }
         }
 
-        public static string BuildFullReport(WaveConfig config)
+        public static string BuildFullReport(EnemyRulesConfig config)
         {
             if (config == null)
             {
-                return "WaveConfig is not assigned.";
+                return "EnemyRulesConfig is not assigned.";
             }
 
             var sb = new StringBuilder(6144);
@@ -279,11 +279,11 @@ namespace ProjectB.EditorScripts
             return sb.ToString();
         }
 
-        public static string BuildSimulationReport(WaveConfig config, float[] minutes = null)
+        public static string BuildSimulationReport(EnemyRulesConfig config, float[] minutes = null)
         {
             if (config == null)
             {
-                return "WaveConfig is not assigned.";
+                return "EnemyRulesConfig is not assigned.";
             }
 
             float[] sampleMinutes = (minutes != null && minutes.Length > 0) ? minutes : DefaultSampleMinutes;
@@ -392,12 +392,12 @@ namespace ProjectB.EditorScripts
         /// key stars cost Boss Shards.
         /// </summary>
         public static EconomySimulationSummary SimulateEconomy(
-            WaveConfig config,
+            EnemyRulesConfig config,
             TalentNodeData[] talents = null,
             DailyBonusRewardData dailyBonus = null,
             ComboConfig comboConfig = null)
         {
-            if (config == null) config = LoadDefaultWaveConfig();
+            if (config == null) config = LoadDefaultEnemyRules();
             if (talents == null || talents.Length == 0)
             {
                 var tree = Resources.Load<TalentTreeData>("TalentTree");
@@ -512,9 +512,9 @@ namespace ProjectB.EditorScripts
             };
         }
 
-        public static DpsSimulationSummary SimulateBuildDps(WaveConfig config)
+        public static DpsSimulationSummary SimulateBuildDps(EnemyRulesConfig config)
         {
-            if (config == null) config = LoadDefaultWaveConfig();
+            if (config == null) config = LoadDefaultEnemyRules();
             GetDefaultXpCurveParameters(out int baseXp, out float xpExp);
 
             var rows = SimulateWavesDetailed(config, 100, 1f, 1f, false, 0f, baseXp, xpExp);
@@ -586,12 +586,12 @@ namespace ProjectB.EditorScripts
         }
 
         public static XpSimulationSummary SimulateXpCurve(
-            WaveConfig config,
+            EnemyRulesConfig config,
             float xpMultiplier = 1f,
             int baseXp = 0,
             float xpExponent = 0f)
         {
-            if (config == null) config = LoadDefaultWaveConfig();
+            if (config == null) config = LoadDefaultEnemyRules();
             if (baseXp <= 0 || xpExponent <= 0f)
             {
                 GetDefaultXpCurveParameters(out int defaultBase, out float defaultExp);
@@ -667,9 +667,9 @@ namespace ProjectB.EditorScripts
             };
         }
 
-        public static string BuildEconomyReport(WaveConfig config)
+        public static string BuildEconomyReport(EnemyRulesConfig config)
         {
-            if (config == null) return "WaveConfig is not assigned.";
+            if (config == null) return "EnemyRulesConfig is not assigned.";
 
             var tree = Resources.Load<TalentTreeData>("TalentTree");
             TalentNodeData[] talents = tree != null && tree.nodes != null ? tree.nodes.ToArray() : Array.Empty<TalentNodeData>();
@@ -707,9 +707,9 @@ namespace ProjectB.EditorScripts
             return sb.ToString();
         }
 
-        public static string BuildDpsReport(WaveConfig config)
+        public static string BuildDpsReport(EnemyRulesConfig config)
         {
-            if (config == null) return "WaveConfig is not assigned.";
+            if (config == null) return "EnemyRulesConfig is not assigned.";
 
             DpsSimulationSummary summary = SimulateBuildDps(config);
             var sb = new StringBuilder(1024);
@@ -730,9 +730,9 @@ namespace ProjectB.EditorScripts
             return sb.ToString();
         }
 
-        public static string BuildXpReport(WaveConfig config)
+        public static string BuildXpReport(EnemyRulesConfig config)
         {
-            if (config == null) return "WaveConfig is not assigned.";
+            if (config == null) return "EnemyRulesConfig is not assigned.";
 
             GetDefaultXpCurveParameters(out int baseXp, out float xpExp);
             var sb = new StringBuilder(1024);
@@ -889,7 +889,7 @@ namespace ProjectB.EditorScripts
         /// spent in it, a boss wave and the wave's shards only once the wave has ended.
         /// </summary>
         private static RunAggregate SimulateRunToMinutes(
-            WaveConfig config,
+            EnemyRulesConfig config,
             float minutes,
             float xpMult,
             float coinBonusMult,
@@ -929,7 +929,7 @@ namespace ProjectB.EditorScripts
 
         /// <summary>Simulated waves that cover at least <paramref name="seconds"/> of run time.</summary>
         private static List<WaveSimRow> SimulateRowsCovering(
-            WaveConfig config,
+            EnemyRulesConfig config,
             float seconds,
             float xpMult,
             float coinBonusMult,
@@ -994,7 +994,7 @@ namespace ProjectB.EditorScripts
         }
 
         private static List<WaveSimRow> SimulateWavesDetailed(
-            WaveConfig config,
+            EnemyRulesConfig config,
             int maxWave,
             float xpMult,
             float coinBonusMult,
@@ -1090,7 +1090,7 @@ namespace ProjectB.EditorScripts
                         cumShards += miniBosses * config.miniBossShardReward;
                     }
 
-                    if (includeEvents && config.waveEventsEnabled && eventSlots > 0)
+                    if (includeEvents && config.eventsEnabled && eventSlots > 0)
                     {
                         // Three events since 22.3b (the bat ring and the goblin corridor are formations, in the kills).
                         float goblinCoins = config.goldGoblinData != null
@@ -1176,7 +1176,7 @@ namespace ProjectB.EditorScripts
         }
 
         /// <summary>Mean SpawnDirector target over the wave; play time drives the curve, the global cap clamps it.</summary>
-        private static float AverageTargetAlive(WaveConfig config, DensityCurveConfig density, float startSeconds, float durationSeconds)
+        private static float AverageTargetAlive(EnemyRulesConfig config, DensityCurveConfig density, float startSeconds, float durationSeconds)
         {
             float cap = Mathf.Max(1, config.maxActiveEnemies);
             float sum = 0f;

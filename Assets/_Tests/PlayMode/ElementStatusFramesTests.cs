@@ -77,13 +77,13 @@ namespace ProjectB.Tests.PlayMode
                 foreach (var ability in hero.GetComponentsInChildren<ActiveAbility>(true)) ability.enabled = false;
 
                 var waves = Object.FindAnyObjectByType<WaveManager>();
-                waves.SetWavesFrozen(true);
+                waves.SetSpawnFrozen(true);
                 waves.DespawnAllActiveEnemies();
                 var mix = new List<EnemyData>();
                 foreach (string name in new[] { "SkeletonData", "SlimeData", "OrcChargerData", "GoblinData", "ShieldOrcData" })
                 {
-                    var entry = waves.Config.enemySchedule.Find(e => e.enemy != null && e.enemy.name == name);
-                    if (entry != null && entry.enemy != null) mix.Add(entry.enemy);
+                    EnemyData enemy = LiveEnemies.Find(waves, waves.Config, name);
+                    if (enemy != null) mix.Add(enemy);
                 }
                 Assert.That(mix.Count, Is.GreaterThanOrEqualTo(3));
                 Directory.CreateDirectory(OutputDirectory);

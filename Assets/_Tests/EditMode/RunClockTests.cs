@@ -231,15 +231,11 @@ namespace ProjectB.Tests.EditMode
             enemy.contactDamage = 5;
             enemy.xpDrop = 2;
 
-            WaveConfig asset = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            EnemyRulesConfig asset = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(asset);
-            WaveConfig cfg = Track(UnityEngine.Object.Instantiate(asset));
+            EnemyRulesConfig cfg = Track(UnityEngine.Object.Instantiate(asset));
             cfg.maxActiveEnemies = 300;
             cfg.bosses = new List<BossData>();
-            cfg.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry { enemy = enemy, minWave = 1, maxWave = 0, spawnWeight = 1f }
-            };
 
             var bus = new GameEventBus();
             var hh = Track(new GameObject("RunClockHero")).AddComponent<HeroHealth>();
@@ -250,7 +246,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(cfgField);
             cfgField.SetValue(wm, cfg);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
-            wm.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
+            wm.SetRunSchedule(TestRunSchedules.ForEnemies(density, enemy));
             wm.EnsurePoolsInitialized();
             return (wm, bus);
         }

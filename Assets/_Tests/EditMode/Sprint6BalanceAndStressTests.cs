@@ -218,16 +218,16 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WaveConfig_EnemyList_AndForestRoster_AndConstellationCostsGrow()
+        public void EnemyRules_OtherMapEnemies_AndForestRoster_AndConstellationCostsGrow()
         {
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(config, "WaveConfig.asset must exist");
-            Assert.AreEqual(11, config.enemySchedule.Count);
+            var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            Assert.IsNotNull(config, "EnemyRulesConfig.asset must exist");
+            Assert.AreEqual(3, config.otherMapEnemies.Count, "Skeleton Runner, Void Summoner and Frost Wisp wait for maps 2-4");
 
             // The roster by run time (debuts, weights, mini-boss picks): RunScheduleTests (22.1c).
             RunScheduleConfig forest = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(forest);
-            // The old list keeps the other maps' enemies for the DEV menu; the forest has its own eleven (22.3b).
+            // The rules keep the other maps' enemies for the DEV menu; the forest has its own eleven (22.3b).
             Assert.AreEqual(11, forest.enemies.Length, "eleven enemies on the first map");
 
             // Round Constellation stars (coin upgrades, Sprint 21.6) have increasing exponential costs.
@@ -439,7 +439,19 @@ namespace ProjectB.Tests.EditMode
             coinMgr.Construct(heroHealth, heroEcon);
             coinMgr.PrewarmPool(120);
 
-            var waveConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            // The eleven archetypes of the enemy list before 22.3b, in its order: the stress mix stays as it was measured.
+            string[] archetypeNames =
+            {
+                "SlimeData", "BatData", "SkeletonData", "BombSlimeData", "OrcChargerData", "ShieldOrcData",
+                "GoblinData", "VoidSummonerData", "SplitterSlimeData", "FrostWispData", "SiegeGolemiteData"
+            };
+            var archetypes = new EnemyData[archetypeNames.Length];
+            for (int i = 0; i < archetypes.Length; i++)
+            {
+                archetypes[i] = AssetDatabase.LoadAssetAtPath<EnemyData>($"Assets/_ScriptableObjects/Enemies/{archetypeNames[i]}.asset");
+                Assert.IsNotNull(archetypes[i], archetypeNames[i]);
+            }
             using var enemyProjPool = new EnemyProjectilePool();
             var enemyWeapon = AssetDatabase.LoadAssetAtPath<WeaponData>("Assets/_ScriptableObjects/Weapons/EnemyShooterWeaponData.asset");
             enemyProjPool.Prewarm(enemyWeapon, 64);
@@ -460,7 +472,7 @@ namespace ProjectB.Tests.EditMode
                 var activeEnemyList = new List<EnemyBase>(totalEnemies);
                 for (int i = 0; i < totalEnemies; i++)
                 {
-                    EnemyData archetypeData = waveConfig.enemySchedule[i % waveConfig.enemySchedule.Count].enemy;
+                    EnemyData archetypeData = archetypes[i % archetypes.Length];
                     float angle = (Mathf.PI * 2f * i) / totalEnemies;
                     float radius = 2.0f + (i % 12) * 0.75f;
                     Vector3 pos = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);

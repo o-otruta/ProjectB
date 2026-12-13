@@ -66,7 +66,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void WaveConfig_AntiKiteDefaults_AreEnabled()
         {
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(config);
             Assert.That(config.forwardSpawnChance, Is.InRange(0.2f, 0.8f));
             Assert.IsTrue(config.relocateTrailingEnemies);

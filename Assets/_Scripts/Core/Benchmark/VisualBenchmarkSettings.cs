@@ -11,9 +11,9 @@ namespace ProjectB.Core.Benchmark
     /// <summary>Staged scenes of the Visual Benchmark (Sprint 19.0, AUDIT 8.6).</summary>
     public enum VisualBenchmarkScene
     {
-        /// <summary>W34 with natural spawning: what the player really sees (frame 01 of the audit).</summary>
-        NaturalW34 = 0,
-        /// <summary>Frozen W34, a big mixed ring converging on the hero, starting Lv 1 build.</summary>
+        /// <summary>The staged moment (10:00) with natural spawning: what the player really sees (frame 01 of the audit).</summary>
+        Natural = 0,
+        /// <summary>Frozen spawn at the staged moment, a big mixed ring converging on the hero, starting Lv 1 build.</summary>
         Horde = 1,
         /// <summary>Boss spawned next to the hero with a skeleton ring, weak build (boss survives and is readable).</summary>
         Boss = 2,
@@ -64,7 +64,7 @@ namespace ProjectB.Core.Benchmark
         public float StagedSeconds => Mathf.Max(0f, StagedMinute) * 60f;
         public List<VisualBenchmarkScene> Scenes = new List<VisualBenchmarkScene>
         {
-            VisualBenchmarkScene.NaturalW34,
+            VisualBenchmarkScene.Natural,
             VisualBenchmarkScene.Horde,
             VisualBenchmarkScene.Boss,
             VisualBenchmarkScene.Reactions,
@@ -244,8 +244,8 @@ namespace ProjectB.Core.Benchmark
         {
             switch (scene)
             {
-                case VisualBenchmarkScene.NaturalW34: return "01_natural_w34";
-                case VisualBenchmarkScene.Horde: return "02_horde_w34";
+                case VisualBenchmarkScene.Natural: return "01_natural";
+                case VisualBenchmarkScene.Horde: return "02_horde";
                 case VisualBenchmarkScene.Boss: return "03_boss";
                 case VisualBenchmarkScene.Reactions: return "04_reactions_lv20";
                 case VisualBenchmarkScene.Barrels: return "05_barrels";

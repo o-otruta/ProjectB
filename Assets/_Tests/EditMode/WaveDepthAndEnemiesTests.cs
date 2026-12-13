@@ -107,20 +107,10 @@ namespace ProjectB.Tests.EditMode
             return (heroGo, health, movement, bus);
         }
 
-        private WaveConfig CreateMinimalWaveConfig(EnemyData enemy)
+        private EnemyRulesConfig CreateRules()
         {
-            var cfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
+            var cfg = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
             cfg.maxActiveEnemies = 300;
-            cfg.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry
-                {
-                    enemy = enemy,
-                    minWave = 1,
-                    maxWave = 0,
-                    spawnWeight = 1f
-                }
-            };
             return cfg;
         }
 
@@ -156,7 +146,7 @@ namespace ProjectB.Tests.EditMode
             splitterData.modelPrefab = splitterPrefab;
             childData.modelPrefab = childPrefab;
 
-            var cfg = CreateMinimalWaveConfig(splitterData);
+            var cfg = CreateRules();
             cfg.maxActiveEnemies = 10;
 
             var (_, heroHealth, _, bus) = CreateHero();
@@ -196,7 +186,7 @@ namespace ProjectB.Tests.EditMode
             var wispData = AssetDatabase.LoadAssetAtPath<FrostWispEnemyData>("Assets/_ScriptableObjects/Enemies/FrostWispData.asset");
             Assert.IsNotNull(wispData);
 
-            var cfg = CreateMinimalWaveConfig(wispData);
+            var cfg = CreateRules();
             var (heroGo, heroHealth, heroMovement, bus) = CreateHero();
             heroGo.transform.position = Vector3.zero;
             float baseSpeed = heroMovement.EffectiveMoveSpeed;
@@ -247,7 +237,7 @@ namespace ProjectB.Tests.EditMode
             var siegeData = AssetDatabase.LoadAssetAtPath<SiegeGolemiteEnemyData>("Assets/_ScriptableObjects/Enemies/SiegeGolemiteData.asset");
             Assert.IsNotNull(siegeData);
 
-            var cfg = CreateMinimalWaveConfig(siegeData);
+            var cfg = CreateRules();
             var (_, heroHealth, _, bus) = CreateHero();
             int shellBreaks = 0;
             bus.Subscribe<SiegeShellBrokenEvent>(_ => shellBreaks++);
@@ -347,13 +337,10 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsTrue(glow.enableInstancing);
             }
 
-            var cfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var cfg = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(cfg);
-            Assert.AreEqual(11, cfg.enemySchedule.Count);
-            // 22.1c: in the run they debut by the run schedule (Splitter 9:30, Frost Wisp 10:30, Golemite 12:00), RunScheduleTests.
-            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is SplitterEnemyData && e.minWave == 32));
-            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is FrostWispEnemyData && e.minWave == 46));
-            Assert.IsTrue(cfg.enemySchedule.Exists(e => e.enemy is SiegeGolemiteEnemyData && e.minWave == 61));
+            // Splitter Slime and Siege Golemite debut by the forest schedule (RunScheduleTests); Frost Wisp left for maps 2-4 (22.3b).
+            Assert.IsTrue(cfg.otherMapEnemies.Exists(e => e is FrostWispEnemyData), "Frost Wisp stays in the DEV menu as another map's enemy");
 
             foreach (string guid in AssetDatabase.FindAssets("t:EnemyData", new[] { "Assets/_ScriptableObjects/Enemies" }))
             {
@@ -428,13 +415,13 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0.5f, glass.enemyHpMultiplier, 0.001f);
             Assert.AreEqual(2f, glass.enemyCountMultiplier, 0.001f);
 
-            var cfg = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var cfg = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(cfg);
-            Assert.IsTrue(cfg.waveMutatorsEnabled);
+            Assert.IsTrue(cfg.mutatorsEnabled);
             Assert.AreEqual(18f, fog.durationSeconds, 0.001f);
             Assert.AreEqual(18f, elite.durationSeconds, 0.001f);
             Assert.AreEqual(18f, glass.durationSeconds, 0.001f);
-            Assert.AreEqual(3, cfg.waveMutators.Count);
+            Assert.AreEqual(3, cfg.mutators.Count);
             Assert.AreSame(fog, cfg.FindMutatorByType(RunMutatorType.Fog));
             Assert.AreSame(elite, cfg.FindMutatorByType(RunMutatorType.EliteSurge));
             Assert.AreSame(glass, cfg.FindMutatorByType(RunMutatorType.GlassHorde));
@@ -508,10 +495,10 @@ namespace ProjectB.Tests.EditMode
             enemyData.xpDrop = 10;
             enemyData.coinDrop = 0;
 
-            var cfg = CreateMinimalWaveConfig(enemyData);
-            cfg.waveEventsEnabled = false;
-            cfg.waveMutatorsEnabled = true;
-            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.Fog) };
+            var cfg = CreateRules();
+            cfg.eventsEnabled = false;
+            cfg.mutatorsEnabled = true;
+            cfg.mutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.Fog) };
 
             var (heroGo, heroHealth, _, bus) = CreateHero();
             var heroExp = heroGo.AddComponent<HeroExperience>();
@@ -613,11 +600,11 @@ namespace ProjectB.Tests.EditMode
             enemyData.speed = 3f;
             enemyData.contactDamage = 5;
 
-            var cfg = CreateMinimalWaveConfig(enemyData);
-            cfg.waveEventsEnabled = false;
-            cfg.waveMutatorsEnabled = true;
+            var cfg = CreateRules();
+            cfg.eventsEnabled = false;
+            cfg.mutatorsEnabled = true;
             cfg.miniBossShardReward = 1;
-            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.EliteSurge) };
+            cfg.mutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.EliteSurge) };
 
             var (_, heroHealth, _, bus) = CreateHero();
             var runStats = new RunStatistics();
@@ -686,11 +673,11 @@ namespace ProjectB.Tests.EditMode
             enemyData.speed = 2f;
             enemyData.contactDamage = 5;
 
-            var cfg = CreateMinimalWaveConfig(enemyData);
+            var cfg = CreateRules();
             cfg.maxActiveEnemies = 16; // test global cap enforcement under x2 count (10 * 2 = 20 -> capped to 16)
-            cfg.waveEventsEnabled = false;
-            cfg.waveMutatorsEnabled = true;
-            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.GlassHorde) };
+            cfg.eventsEnabled = false;
+            cfg.mutatorsEnabled = true;
+            cfg.mutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.GlassHorde) };
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
@@ -707,7 +694,7 @@ namespace ProjectB.Tests.EditMode
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivateField(waveMgr, "waveConfig", cfg);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, null, null, null, density);
-            waveMgr.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
+            waveMgr.SetRunSchedule(TestRunSchedules.ForEnemies(density, enemyData));
             waveMgr.EnsurePoolsInitialized();
 
             var evtGo = Track(new GameObject("GlassEventMgr", typeof(RunEventService)));
@@ -758,8 +745,8 @@ namespace ProjectB.Tests.EditMode
         public void RunEventBannerUI_DisplaysAndHidesMutators_WithZeroGcRefresh()
         {
             var bus = new GameEventBus();
-            var cfg = CreateMinimalWaveConfig(Track(ScriptableObject.CreateInstance<EnemyData>()));
-            cfg.waveMutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.GlassHorde) };
+            var cfg = CreateRules();
+            cfg.mutators = new List<RunMutatorData> { CreateTestMutator(RunMutatorType.GlassHorde) };
 
             var (_, heroHealth, _, _) = CreateHero();
             var waveGo = Track(new GameObject("BannerWaveMgr", typeof(WaveManager)));

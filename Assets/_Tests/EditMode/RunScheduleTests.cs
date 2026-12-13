@@ -15,7 +15,7 @@ namespace ProjectB.Tests.EditMode
     /// <summary>The run schedule by run time (plan 22.1c): roster, scaling, FTUE windows and formations.</summary>
     public class RunScheduleTests
     {
-        private const string WaveConfigPath = "Assets/_ScriptableObjects/WaveConfig.asset";
+        private const string EnemyRulesPath = "Assets/_ScriptableObjects/EnemyRulesConfig.asset";
         private readonly List<Object> tracked = new List<Object>();
 
         [TearDown]
@@ -42,9 +42,9 @@ namespace ProjectB.Tests.EditMode
             return schedule;
         }
 
-        private static (WaveConfig wave, DensityCurveConfig density) LoadWaveData()
+        private static (EnemyRulesConfig wave, DensityCurveConfig density) LoadWaveData()
         {
-            var wave = AssetDatabase.LoadAssetAtPath<WaveConfig>(WaveConfigPath);
+            var wave = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>(EnemyRulesPath);
             var density = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(wave);
             Assert.IsNotNull(density);
@@ -360,11 +360,10 @@ namespace ProjectB.Tests.EditMode
 
         private int SpawnMix(RunScheduleConfig schedule, EnemyData counted, float clockSeconds, out int alive)
         {
-            WaveConfig asset = AssetDatabase.LoadAssetAtPath<WaveConfig>(WaveConfigPath);
-            WaveConfig cfg = Track(Object.Instantiate(asset));
+            EnemyRulesConfig asset = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>(EnemyRulesPath);
+            EnemyRulesConfig cfg = Track(Object.Instantiate(asset));
             cfg.maxActiveEnemies = 300;
             cfg.bosses = new List<BossData>();
-            cfg.enemySchedule = new List<EnemyWaveEntry> { new EnemyWaveEntry { enemy = schedule.enemies[0].enemy, minWave = 1, spawnWeight = 1f } };
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 200f), new Keyframe(10f, 200f));

@@ -40,8 +40,8 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void RunSchedule_CoinMultiplier_IsOneAtTheStart_GrowsAndFlattensAfterTheBoss()
         {
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(config, "WaveConfig.asset must exist");
+            var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            Assert.IsNotNull(config, "EnemyRulesConfig.asset must exist");
             var schedule = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(schedule);
 
@@ -155,7 +155,7 @@ namespace ProjectB.Tests.EditMode
             Assert.Greater(totalCoins, 50000);
             Assert.Less(totalCoins, 200000);
 
-            WaveConfig config = BalanceCurveSimulator.LoadDefaultWaveConfig();
+            EnemyRulesConfig config = BalanceCurveSimulator.LoadDefaultEnemyRules();
             Assert.IsNotNull(config);
 
             EconomySimulationSummary summary = BalanceCurveSimulator.SimulateEconomy(config, metaUpgrades);
@@ -182,7 +182,7 @@ namespace ProjectB.Tests.EditMode
             Assert.That(heroExp.BaseXP, Is.InRange(5, 15));
             Assert.That(heroExp.XpExponent, Is.InRange(1.05f, 1.30f));
 
-            WaveConfig config = BalanceCurveSimulator.LoadDefaultWaveConfig();
+            EnemyRulesConfig config = BalanceCurveSimulator.LoadDefaultEnemyRules();
             Assert.IsNotNull(config);
 
             XpSimulationSummary baseSummary = BalanceCurveSimulator.SimulateXpCurve(config, 1.0f, heroExp.BaseXP, heroExp.XpExponent);
@@ -214,7 +214,7 @@ namespace ProjectB.Tests.EditMode
             Assert.Less(necro.hp, lich.hp);
             Assert.Less(lich.hp, demon.hp);
 
-            WaveConfig config = BalanceCurveSimulator.LoadDefaultWaveConfig();
+            EnemyRulesConfig config = BalanceCurveSimulator.LoadDefaultEnemyRules();
             DpsSimulationSummary dps = BalanceCurveSimulator.SimulateBuildDps(config);
 
             Assert.IsNotNull(dps.Archetypes);
@@ -235,7 +235,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void BalanceCurveSimulator_GeneratesAllExtendedReports()
         {
-            WaveConfig config = BalanceCurveSimulator.LoadDefaultWaveConfig();
+            EnemyRulesConfig config = BalanceCurveSimulator.LoadDefaultEnemyRules();
             Assert.IsNotNull(config);
 
             string waveReport = BalanceCurveSimulator.BuildSimulationReport(config);
@@ -254,7 +254,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void BalanceCurveSimulator_SamplesRunMinutes_OnTheRunClock()
         {
-            WaveConfig config = BalanceCurveSimulator.LoadDefaultWaveConfig();
+            EnemyRulesConfig config = BalanceCurveSimulator.LoadDefaultEnemyRules();
             Assert.IsNotNull(config);
 
             // 22.1b: reports sample run minutes {1, 3, 5, 8, 10, 12, 15}; 22.1h: the run has no wave numbers.

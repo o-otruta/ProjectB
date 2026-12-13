@@ -195,11 +195,7 @@ namespace ProjectB.Tests.PlayMode
             enemyData.coinDropChance = 1f;
             enemyData.modelPrefab = enemyTemplate;
 
-            var waveConfig = Track(ScriptableObject.CreateInstance<WaveConfig>());
-            waveConfig.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry { enemy = enemyData, minWave = 1, maxWave = 0, spawnWeight = 1f }
-            };
+            var waveConfig = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
 
             var waveGo = Track(new GameObject("PlayModeWaveMgr", typeof(WaveManager)));
             var waveMgr = waveGo.GetComponent<WaveManager>();

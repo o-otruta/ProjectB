@@ -512,7 +512,7 @@ namespace ProjectB.Core.Benchmark
                 if (!heroAbilities.HasAbility(id)) GrantLevels(id, 1);
             }
             waveManager.JumpToTime(settings.StagedSeconds);
-            waveManager.SetWavesFrozen(true);
+            waveManager.SetSpawnFrozen(true);
             cheatMenu.ClearAllMobs();
             DevLog.Log($"[VisualBenchmark] Staged: actives {heroAbilities.ActiveAbilities.Count}/{heroAbilities.UnlockedActiveSlots}, run {waveManager.RunSeconds:F0}s");
         }
@@ -754,8 +754,8 @@ namespace ProjectB.Core.Benchmark
                     };
                     break;
 
-                case VisualBenchmarkScene.NaturalW34:
-                    waveManager.SetWavesFrozen(false);
+                case VisualBenchmarkScene.Natural:
+                    waveManager.SetSpawnFrozen(false);
                     waveManager.JumpToTime(settings.StagedSeconds);
                     settle = settings.NaturalSettleSeconds;
                     break;
@@ -865,10 +865,10 @@ namespace ProjectB.Core.Benchmark
 
         private void Refreeze()
         {
-            if (Mathf.Abs(waveManager.RunSeconds - settings.StagedSeconds) > StagedDriftSeconds || !waveManager.IsWaveFrozen)
+            if (Mathf.Abs(waveManager.RunSeconds - settings.StagedSeconds) > StagedDriftSeconds || !waveManager.IsSpawnFrozen)
             {
                 waveManager.JumpToTime(settings.StagedSeconds);
-                waveManager.SetWavesFrozen(true);
+                waveManager.SetSpawnFrozen(true);
                 cheatMenu.ClearAllMobs();
             }
         }

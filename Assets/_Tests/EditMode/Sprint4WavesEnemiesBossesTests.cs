@@ -127,14 +127,14 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(lichPrefab.GetComponent<FrostLichBoss>());
             Assert.IsNotNull(lichPrefab.transform.Find("Visuals").GetComponent<BossRig>(), "Frost Lich Visuals must carry a BossRig");
 
-            // 5. Verify ScriptableObjects and WaveConfig wiring
+            // 5. Verify ScriptableObjects and EnemyRulesConfig wiring
             var skeletonData = AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_ScriptableObjects/Enemies/SkeletonData.asset");
             var bombData = AssetDatabase.LoadAssetAtPath<ExploderEnemyData>("Assets/_ScriptableObjects/Enemies/BombSlimeData.asset");
             var orcData = AssetDatabase.LoadAssetAtPath<ChargerEnemyData>("Assets/_ScriptableObjects/Enemies/OrcChargerData.asset");
             var lichData = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/FrostLichBossData.asset");
             var slimeData = AssetDatabase.LoadAssetAtPath<EnemyData>("Assets/_ScriptableObjects/Enemies/SlimeData.asset");
             var necroData = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/NecromancerBossData.asset");
-            var waveConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
 
             Assert.IsNotNull(skeletonData);
             Assert.IsNotNull(bombData);
@@ -143,11 +143,10 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(8, slimeData.contactDamage);
             Assert.AreSame(skeletonData, necroData.minionData);
             Assert.AreEqual("frost_lich", lichData.bossId);
-            Assert.GreaterOrEqual(waveConfig.enemySchedule.Count, 6);
             Assert.GreaterOrEqual(waveConfig.bosses.Count, 3);
             Assert.AreSame(lichData, waveConfig.bosses[2]);
 
-            // 6. Verify Gameplay scene WaveManager references WaveConfig.asset
+            // 6. Verify Gameplay scene WaveManager references EnemyRulesConfig.asset
             Scene alreadyLoaded = SceneManager.GetSceneByPath("Assets/_Scenes/Gameplay.unity");
             bool openedHere = !alreadyLoaded.isLoaded;
             Scene scene = openedHere
@@ -323,7 +322,7 @@ namespace ProjectB.Tests.EditMode
         public void EnemyBase_ThreeEliteArchetypes_ApplyDistinctStatsPullResistanceHasteAuraAndResetOnReuse()
         {
             var bus = new GameEventBus();
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             var enemyData = Track(ScriptableObject.CreateInstance<EnemyData>());
             enemyData.hp = 100;
             enemyData.speed = 3.0f;

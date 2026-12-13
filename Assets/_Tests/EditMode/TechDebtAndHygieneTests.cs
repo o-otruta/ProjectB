@@ -257,12 +257,12 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/_ScriptableObjects/Weapons/KnightWeaponData.asset"));
             Assert.IsNotNull(AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/_ScriptableObjects/Weapons/EnemyShooterWeaponData.asset"));
 
-            // Only ArenaConfig.asset and WaveConfig.asset may live directly in Assets/_ScriptableObjects/
+            // Only ArenaConfig.asset and EnemyRulesConfig.asset may live directly in Assets/_ScriptableObjects/
             foreach (string rootAsset in Directory.GetFiles("Assets/_ScriptableObjects", "*.asset", SearchOption.TopDirectoryOnly))
             {
                 string fileName = Path.GetFileName(rootAsset);
                 Assert.IsTrue(
-                    fileName == "ArenaConfig.asset" || fileName == "WaveConfig.asset",
+                    fileName == "ArenaConfig.asset" || fileName == "EnemyRulesConfig.asset",
                     $"Unexpected root ScriptableObject asset: {rootAsset}");
             }
         }

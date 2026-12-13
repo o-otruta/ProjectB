@@ -124,7 +124,7 @@ namespace ProjectB.Enemies
         private bool IsStreamFree()
         {
             if (events == null || waveManager == null || timeline == null) return false;
-            if (waveManager.IsHeroDead || waveManager.IsAttractMode || waveManager.IsWaveFrozen) return false;
+            if (waveManager.IsHeroDead || waveManager.IsAttractMode || waveManager.IsSpawnFrozen) return false;
             if (events.IsEventActive || events.IsMutatorActive) return false;
             if (IsBossPhase) return false;
             EnemyScaling scaling = injectedScaling ?? waveManager.Scaling;
@@ -137,7 +137,7 @@ namespace ProjectB.Enemies
         /// <summary>An event of the pool open at <paramref name="now"/>, not the last one when another fits.</summary>
         private RunEventType PickEvent(RunScheduleConfig schedule, float now)
         {
-            WaveConfig cfg = events.Config;
+            EnemyRulesConfig cfg = events.Config;
             if (cfg == null || schedule.eventPool == null) return RunEventType.None;
 
             int count = CollectEvents(schedule, cfg, now, events.LastTriggeredEventType);
@@ -145,14 +145,14 @@ namespace ProjectB.Enemies
             return count > 0 ? eventBuffer[timeline.Random.Range(0, count)] : RunEventType.None;
         }
 
-        private int CollectEvents(RunScheduleConfig schedule, WaveConfig cfg, float now, RunEventType skip)
+        private int CollectEvents(RunScheduleConfig schedule, EnemyRulesConfig cfg, float now, RunEventType skip)
         {
             int count = 0;
             for (int i = 0; i < schedule.eventPool.Length && count < eventBuffer.Length; i++)
             {
                 RunEventPoolEntry entry = schedule.eventPool[i];
                 if (entry.type == RunEventType.None || entry.type == skip || now < entry.fromSeconds) continue;
-                if (!cfg.waveEventsEnabled || !events.CanStartEvent(entry.type)) continue;
+                if (!cfg.eventsEnabled || !events.CanStartEvent(entry.type)) continue;
                 eventBuffer[count++] = entry.type;
             }
             return count;
@@ -161,8 +161,8 @@ namespace ProjectB.Enemies
         /// <summary>A mutator open at <paramref name="now"/> by weight, not the last one when another fits.</summary>
         private RunMutatorData PickMutator(float now)
         {
-            WaveConfig cfg = events.Config;
-            if (cfg == null || !cfg.waveMutatorsEnabled || cfg.waveMutators == null) return null;
+            EnemyRulesConfig cfg = events.Config;
+            if (cfg == null || !cfg.mutatorsEnabled || cfg.mutators == null) return null;
 
             CollectMutators(cfg, now, events.LastTriggeredMutatorType);
             if (mutatorBuffer.Count == 0) CollectMutators(cfg, now, RunMutatorType.None);
@@ -184,12 +184,12 @@ namespace ProjectB.Enemies
             return mutatorBuffer[mutatorBuffer.Count - 1];
         }
 
-        private void CollectMutators(WaveConfig cfg, float now, RunMutatorType skip)
+        private void CollectMutators(EnemyRulesConfig cfg, float now, RunMutatorType skip)
         {
             mutatorBuffer.Clear();
-            for (int i = 0; i < cfg.waveMutators.Count; i++)
+            for (int i = 0; i < cfg.mutators.Count; i++)
             {
-                RunMutatorData candidate = cfg.waveMutators[i];
+                RunMutatorData candidate = cfg.mutators[i];
                 if (candidate == null || !candidate.IsEligibleAt(now) || candidate.mutatorType == skip) continue;
                 mutatorBuffer.Add(candidate);
             }

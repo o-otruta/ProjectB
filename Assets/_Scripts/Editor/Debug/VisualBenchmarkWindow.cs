@@ -208,7 +208,7 @@ namespace ProjectB.EditorScripts
             };
 
             settings.Scenes.Clear();
-            if (o.sceneNatural) settings.Scenes.Add(VisualBenchmarkScene.NaturalW34);
+            if (o.sceneNatural) settings.Scenes.Add(VisualBenchmarkScene.Natural);
             if (o.sceneHorde) settings.Scenes.Add(VisualBenchmarkScene.Horde);
             if (o.sceneBoss) settings.Scenes.Add(VisualBenchmarkScene.Boss);
             if (o.sceneReactions) settings.Scenes.Add(VisualBenchmarkScene.Reactions);
@@ -302,8 +302,8 @@ namespace ProjectB.EditorScripts
 
             EditorGUILayout.Space(6f);
             EditorGUILayout.LabelField("Scenes", EditorStyles.boldLabel);
-            options.sceneNatural = EditorGUILayout.ToggleLeft("Natural W34 (real spawning, no staging)", options.sceneNatural);
-            options.sceneHorde = EditorGUILayout.ToggleLeft("Horde W34 (staged ring)", options.sceneHorde);
+            options.sceneNatural = EditorGUILayout.ToggleLeft("Natural (real spawning at the staged moment)", options.sceneNatural);
+            options.sceneHorde = EditorGUILayout.ToggleLeft("Horde (staged ring)", options.sceneHorde);
             options.sceneBoss = EditorGUILayout.ToggleLeft("Boss", options.sceneBoss);
             options.sceneReactions = EditorGUILayout.ToggleLeft("Reactions Lv 20 + Ultimate", options.sceneReactions);
             options.sceneBarrels = EditorGUILayout.ToggleLeft("Barrels", options.sceneBarrels);

@@ -184,26 +184,15 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void WaveManager_AndRunEventService_FtueRun_UsesLighterCounts_DisablesElitesAndEvents()
         {
-            WaveConfig assetConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            WaveConfig testConfig = Track(UnityEngine.Object.Instantiate(assetConfig));
-            testConfig.waveEventsEnabled = true;
+            EnemyRulesConfig assetConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            EnemyRulesConfig testConfig = Track(UnityEngine.Object.Instantiate(assetConfig));
+            testConfig.eventsEnabled = true;
 
             EnemyData dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
             dummyEnemy.name = "FtueDummySlime";
             dummyEnemy.hp = 100;
             dummyEnemy.speed = 2f;
             dummyEnemy.contactDamage = 10;
-
-            testConfig.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry
-                {
-                    enemy = dummyEnemy,
-                    minWave = 1,
-                    maxWave = 0,
-                    spawnWeight = 1f
-                }
-            };
 
             // Events in the FTUE windows: RunTimelineTests (the event stream waits there since 22.1d1).
 
@@ -225,7 +214,7 @@ namespace ProjectB.Tests.EditMode
             var waveMgr = waveGo.GetComponent<WaveManager>();
             SetPrivate(waveMgr, "waveConfig", testConfig);
             waveMgr.Construct(heroHealth, null, bus, null, null, null, null, null, null, sm, null, null, density);
-            RunScheduleConfig schedule = Track(TestRunSchedules.FromWaveConfig(testConfig, density, eliteChance: 1f));
+            RunScheduleConfig schedule = Track(TestRunSchedules.ForEnemies(density, 1f, dummyEnemy));
             schedule.ftueWindows[0].targetAlive = 4;
             schedule.ftueWindows[1].targetAlive = 8;
             waveMgr.SetRunSchedule(schedule);

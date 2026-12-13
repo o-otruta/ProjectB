@@ -18,7 +18,7 @@ namespace ProjectB.Tests.EditMode
     /// </summary>
     public class EnemyPoolTests
     {
-        private const string WaveConfigPath = "Assets/_ScriptableObjects/WaveConfig.asset";
+        private const string EnemyRulesPath = "Assets/_ScriptableObjects/EnemyRulesConfig.asset";
         private readonly List<Object> created = new List<Object>();
 
         [TearDown]
@@ -79,7 +79,7 @@ namespace ProjectB.Tests.EditMode
             var cluster = Track(ScriptableObject.CreateInstance<SpawnPatternData>());
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.patterns = new List<SpawnPatternData> { ring, cluster, null };
-            var waves = Track(ScriptableObject.CreateInstance<WaveConfig>());
+            var waves = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
             waves.goldGoblinData = (FleeingLootEnemyData)goldGoblin;
 
             var types = new List<EnemyData> { boss };
@@ -197,8 +197,8 @@ namespace ProjectB.Tests.EditMode
 
         private (WaveManager waves, RunScheduleConfig schedule, DensityCurveConfig density, GameEventBus bus) CreateForestWaves()
         {
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>(WaveConfigPath);
-            Assert.IsNotNull(config, WaveConfigPath);
+            var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>(EnemyRulesPath);
+            Assert.IsNotNull(config, EnemyRulesPath);
             var schedule = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(schedule, RunScheduleConfig.DEFAULT_RESOURCE_PATH);
             var density = Resources.Load<DensityCurveConfig>(DensityCurveConfig.DEFAULT_RESOURCE_PATH);

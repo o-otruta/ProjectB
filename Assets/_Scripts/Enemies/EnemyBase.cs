@@ -587,7 +587,7 @@ namespace ProjectB.Enemies
                 auraSpeedBonus: 0f);
         }
 
-        public virtual void MakeElite(EliteArchetype archetype, WaveConfig config)
+        public virtual void MakeElite(EliteArchetype archetype, EnemyRulesConfig config)
         {
             if (archetype == EliteArchetype.None) archetype = EliteArchetype.Berserker;
 

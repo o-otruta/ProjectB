@@ -47,7 +47,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Configs_WaveConfigHas300MaxActiveEnemies_AndPickupConfigLoadsFromResources()
         {
-            WaveConfig waveConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            EnemyRulesConfig waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(waveConfig);
             Assert.AreEqual(300, waveConfig.maxActiveEnemies);
 
@@ -60,10 +60,10 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void WaveManager_TwentyWavesWithoutKills_NeverExceedsMaxActiveEnemies_AndDrainsDebtOnKills()
         {
-            WaveConfig assetConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            EnemyRulesConfig assetConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(assetConfig);
 
-            WaveConfig testConfig = Track(Object.Instantiate(assetConfig));
+            EnemyRulesConfig testConfig = Track(Object.Instantiate(assetConfig));
             testConfig.maxActiveEnemies = 300;
 
             EnemyData dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
@@ -71,17 +71,6 @@ namespace ProjectB.Tests.EditMode
             dummyEnemy.hp = 100;
             dummyEnemy.speed = 2f;
             dummyEnemy.contactDamage = 5;
-
-            testConfig.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry
-                {
-                    enemy = dummyEnemy,
-                    minWave = 1,
-                    maxWave = 0,
-                    spawnWeight = 1f
-                }
-            };
 
             var bus = new GameEventBus();
             var heroGo = Track(new GameObject("LimitTestHero"));

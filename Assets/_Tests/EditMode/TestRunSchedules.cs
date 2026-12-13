@@ -5,8 +5,8 @@ using ProjectB.Data.Enemies;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Run schedules for tests that build their own WaveConfig (22.1c): the WaveConfig's enemy list as a roster (debuts at
-    /// the old wave starts), flat horde multipliers, the forest's XP and coin-chance curves and its first-run windows.
+    /// Run schedules for test rigs (22.1c, 22.1h3): the rig's enemies, all from 0:00 unless an entry says otherwise, flat horde
+    /// multipliers, the forest's XP and coin-chance curves and its first-run windows.
     /// Test-only: it never touches the shipped assets.
     /// </summary>
     public static class TestRunSchedules
@@ -14,28 +14,28 @@ namespace ProjectB.Tests.EditMode
         /// <summary>Length of each first-run window, as in the forest schedule.</summary>
         public const float FtueWindowSeconds = 16f;
 
+        /// <summary>An enemy available from 0:00 with the given weight.</summary>
+        public static RunEnemyEntry Enemy(EnemyData enemy, float weight = 1f) =>
+            new RunEnemyEntry { enemy = enemy, debutSeconds = 0f, spawnWeight = weight };
+
+        /// <summary>A schedule of these enemies with equal weights and no elites.</summary>
+        public static RunScheduleConfig ForEnemies(DensityCurveConfig density, params EnemyData[] enemies) =>
+            ForEnemies(density, 0f, enemies);
+
         /// <param name="eliteChance">Flat elite chance of the schedule (0: no elites, as most rigs want).</param>
-        public static RunScheduleConfig FromWaveConfig(WaveConfig cfg, DensityCurveConfig density = null, float eliteChance = 0f)
+        public static RunScheduleConfig ForEnemies(DensityCurveConfig density, float eliteChance, params EnemyData[] enemies)
+        {
+            var entries = new RunEnemyEntry[enemies != null ? enemies.Length : 0];
+            for (int i = 0; i < entries.Length; i++) entries[i] = Enemy(enemies[i]);
+            return ForEntries(density, eliteChance, entries);
+        }
+
+        /// <param name="eliteChance">Flat elite chance of the schedule (0: no elites, as most rigs want).</param>
+        public static RunScheduleConfig ForEntries(DensityCurveConfig density, float eliteChance, params RunEnemyEntry[] entries)
         {
             DensityCurveConfig clock = density != null ? density : ScriptableObject.CreateInstance<DensityCurveConfig>();
             var schedule = ScriptableObject.CreateInstance<RunScheduleConfig>();
-
-            var entries = new List<RunEnemyEntry>();
-            if (cfg.enemySchedule != null)
-            {
-                foreach (EnemyWaveEntry e in cfg.enemySchedule)
-                {
-                    if (e == null || e.enemy == null) continue;
-                    entries.Add(new RunEnemyEntry
-                    {
-                        enemy = e.enemy,
-                        debutSeconds = e.minWave <= 1 ? 0f : WaveStartSeconds(clock, e.minWave),
-                        endSeconds = e.maxWave > 0 ? WaveStartSeconds(clock, e.maxWave + 1) : 0f,
-                        spawnWeight = e.spawnWeight
-                    });
-                }
-            }
-            schedule.enemies = entries.ToArray();
+            schedule.enemies = entries ?? new RunEnemyEntry[0];
 
             // Flat horde multipliers: the rigs check spawn flow, not the forest's growth (RunScheduleTests does).
             schedule.hpByMinute = Flat(1f);
@@ -61,12 +61,6 @@ namespace ProjectB.Tests.EditMode
             schedule.ftueWindows = windows.ToArray();
             return schedule;
         }
-
-        /// <summary>Seconds of one wave of a rig's wave-addressed enemy list (the run has no waves since 22.1h).</summary>
-        public const float RigWaveSeconds = 18f;
-
-        private static float WaveStartSeconds(DensityCurveConfig clock, int wave) =>
-            Mathf.Max(0f, clock.initialStartDelay) + (wave - 1) * RigWaveSeconds;
 
         private static AnimationCurve Flat(float value)
         {

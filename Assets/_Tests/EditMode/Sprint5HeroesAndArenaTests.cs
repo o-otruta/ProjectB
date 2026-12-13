@@ -180,7 +180,7 @@ namespace ProjectB.Tests.EditMode
             }
             Assert.IsNotNull(shrinePrefab.GetComponent<ArenaLightSource>(), "The shrine glow is a LocalLightService light pool");
 
-            // 8. Verify HeroData, WeaponData, HeroCatalog, Achievements, ArenaConfig, WaveConfig
+            // 8. Verify HeroData, WeaponData, HeroCatalog, Achievements, ArenaConfig, EnemyRulesConfig
             var ranger = AssetDatabase.LoadAssetAtPath<HeroData>("Assets/_ScriptableObjects/Heroes/RangerData.asset");
             var necro = AssetDatabase.LoadAssetAtPath<HeroData>("Assets/_ScriptableObjects/Heroes/NecromancerHeroData.asset");
             var bow = AssetDatabase.LoadAssetAtPath<WeaponData>("Assets/_ScriptableObjects/Weapons/RapidBowWeaponData.asset");
@@ -239,7 +239,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreSame(barrelPrefab, arenaConfig.ExplosiveBarrelPrefab);
             Assert.AreSame(shrinePrefab, arenaConfig.ChallengeShrinePrefab);
 
-            var waveConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.AreEqual(0.25f, waveConfig.miniBossVacuumDropChance, 0.001f);
             Assert.AreEqual(1.0f, waveConfig.bossVacuumDropChance, 0.001f);
 

@@ -100,17 +100,19 @@ namespace ProjectB.Tests.EditMode
 
                 Assert.IsNotNull(waveMgr, "WaveManager missing in Gameplay.unity");
                 Assert.IsNotNull(waveMgr.Config, "WaveManager.Config missing in Gameplay.unity");
+                // The run's enemies come from the map's schedule (22.1c); the goblin's moment is checked by RunScheduleTests.
+                RunScheduleConfig forest = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
+                Assert.IsNotNull(forest);
                 bool hasGoblin = false;
-                foreach (var entry in waveMgr.Config.enemySchedule)
+                foreach (RunEnemyEntry entry in forest.enemies)
                 {
                     if (entry != null && entry.enemy == goblin)
                     {
                         hasGoblin = true;
-                        Assert.AreEqual(18, entry.minWave, "GoblinData should enter on Wave 18");
                         break;
                     }
                 }
-                Assert.IsTrue(hasGoblin, "WaveConfig.enemySchedule must contain GoblinData.asset");
+                Assert.IsTrue(hasGoblin, "The forest schedule must list GoblinData.asset");
             }
             finally
             {

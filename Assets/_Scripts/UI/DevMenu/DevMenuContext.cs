@@ -51,13 +51,13 @@ namespace ProjectB.UI.DevMenu
         /// <summary>DEV gameplay speed (1, 2 or 3); the menu returns it to 1 when it goes away.</summary>
         public float GameplaySpeed = 1f;
 
-        public bool TestMode => Waves != null && Waves.IsWaveFrozen;
+        public bool TestMode => Waves != null && Waves.IsSpawnFrozen;
 
         /// <summary>Test mode freezes the wave flow and clears the map, so enemies can be spawned by hand.</summary>
         public void SetTestMode(bool enabled)
         {
             if (Waves == null) return;
-            Waves.SetWavesFrozen(enabled);
+            Waves.SetSpawnFrozen(enabled);
             if (enabled) ClearAllMobs();
         }
 

@@ -162,13 +162,11 @@ namespace ProjectB.Tests.EditMode
             RenderSettings.fogEndDistance = 600f;
 
             var bus = new GameEventBus();
-            var dummyEnemy = Track(ScriptableObject.CreateInstance<EnemyData>());
-            var cfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
+            var cfg = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
             var fogMutator = AssetDatabase.LoadAssetAtPath<RunMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_Fog.asset");
             Assert.IsNotNull(fogMutator);
-            cfg.waveMutatorsEnabled = true;
-            cfg.waveMutators = new List<RunMutatorData> { fogMutator };
-            cfg.enemySchedule = new List<EnemyWaveEntry> { new EnemyWaveEntry { enemy = dummyEnemy, minWave = 1 } };
+            cfg.mutatorsEnabled = true;
+            cfg.mutators = new List<RunMutatorData> { fogMutator };
 
             var waveGo = Track(new GameObject("FogWarmupWaveMgr", typeof(WaveManager)));
             var waveMgr = waveGo.GetComponent<WaveManager>();

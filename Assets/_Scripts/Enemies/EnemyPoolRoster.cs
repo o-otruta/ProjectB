@@ -11,7 +11,7 @@ namespace ProjectB.Enemies
     public static class EnemyPoolRoster
     {
         /// <summary>Fills <paramref name="into"/> (cleared first) with every enemy type of the run, each once.</summary>
-        public static void Collect(RunScheduleConfig schedule, DensityCurveConfig density, WaveConfig waves, List<EnemyData> into)
+        public static void Collect(RunScheduleConfig schedule, DensityCurveConfig density, EnemyRulesConfig waves, List<EnemyData> into)
         {
             into.Clear();
 

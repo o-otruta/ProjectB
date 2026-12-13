@@ -290,7 +290,7 @@ namespace ProjectB.EditorScripts
 
                 if (muteSfx)
                 {
-                    waveManager?.SetWavesFrozen(true);
+                    waveManager?.SetSpawnFrozen(true);
                     audioManager?.PlayMusic(MusicType.Gameplay);
                 }
                 else

@@ -1290,14 +1290,10 @@ namespace ProjectB.Tests.EditMode
             mob.speed = 3f;
             mob.contactDamage = 5;
 
-            var waveCfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
+            var waveCfg = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
             waveCfg.spawnRadiusMin = 10f;
             waveCfg.spawnRadiusMax = 15f;
-            waveCfg.waveEventsEnabled = false;
-            waveCfg.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry { enemy = mob, minWave = 1, maxWave = 0, spawnWeight = 1f }
-            };
+            waveCfg.eventsEnabled = false;
 
             var bus = new GameEventBus();
             var heroGo = Track(new GameObject("SpawnHero"));

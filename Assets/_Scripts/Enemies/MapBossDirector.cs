@@ -166,7 +166,7 @@ namespace ProjectB.Enemies
         private bool CanSpawnNow()
         {
             if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget) return false;
-            if (waveManager.IsAttractMode || waveManager.IsWaveFrozen) return false;
+            if (waveManager.IsAttractMode || waveManager.IsSpawnFrozen) return false;
             return gameManager == null || gameManager.CurrentState == GameState.Playing;
         }
 

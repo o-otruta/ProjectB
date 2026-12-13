@@ -69,27 +69,17 @@ namespace ProjectB.Tests.EditMode
             return data;
         }
 
-        private WaveConfig CreateMinimalWaveConfig(EnemyData enemy, int maxActive = 300)
+        private EnemyRulesConfig CreateRules(int maxActive = 300)
         {
-            WaveConfig asset = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            EnemyRulesConfig asset = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(asset);
-            WaveConfig cfg = Track(UnityEngine.Object.Instantiate(asset));
+            EnemyRulesConfig cfg = Track(UnityEngine.Object.Instantiate(asset));
             cfg.maxActiveEnemies = maxActive;
             cfg.bosses = new List<BossData>();
-            cfg.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry
-                {
-                    enemy = enemy,
-                    minWave = 1,
-                    maxWave = 0,
-                    spawnWeight = 1f
-                }
-            };
             return cfg;
         }
 
-        private (WaveManager wm, HeroHealth hh, GameEventBus bus) CreateWaveManager(WaveConfig cfg, DensityCurveConfig density = null)
+        private (WaveManager wm, HeroHealth hh, GameEventBus bus) CreateWaveManager(EnemyRulesConfig cfg, DensityCurveConfig density, params RunEnemyEntry[] enemies)
         {
             var bus = new GameEventBus();
             var heroGo = Track(new GameObject("DirectorTestHero"));
@@ -100,7 +90,7 @@ namespace ProjectB.Tests.EditMode
             var wm = wmGo.GetComponent<WaveManager>();
             SetPrivate(wm, "waveConfig", cfg);
             wm.Construct(hh, null, bus, null, null, null, null, null, null, null, null, null, density);
-            wm.SetRunSchedule(TestRunSchedules.FromWaveConfig(cfg, density));
+            wm.SetRunSchedule(TestRunSchedules.ForEntries(density, 0f, enemies));
             wm.EnsurePoolsInitialized();
             // The horde starts with the run clock (22.1d2), without the start delay in these tests.
             if (density != null) density.initialStartDelay = 0f;
@@ -116,7 +106,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0.5f, DensityCurveConfig.ComputeSpawnRate(20f, 19, 0.2f, 0.5f, 40f), 1e-5f);
 
             var enemy = CreateTestEnemy("AccumSlime");
-            var cfg = CreateMinimalWaveConfig(enemy, maxActive: 300);
+            var cfg = CreateRules(maxActive: 300);
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 10f), new Keyframe(10f, 10f));
             density.spawnRateGainK = 0.2f;
@@ -126,7 +116,7 @@ namespace ProjectB.Tests.EditMode
             density.fodderPackMax = 1;
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density);
+            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(enemy));
             var director = new SpawnDirector(wm, density);
             director.Initialize();
 
@@ -143,7 +133,7 @@ namespace ProjectB.Tests.EditMode
         public void SpawnDirector_FormationsAndPacks_NeverExceedMaxActiveEnemiesOrAvailableSlots()
         {
             var fodder = CreateTestEnemy("CapFodder", EnemyTier.Fodder);
-            var cfg = CreateMinimalWaveConfig(fodder, maxActive: 300);
+            var cfg = CreateRules(maxActive: 300);
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 300f), new Keyframe(10f, 300f));
             density.spawnRateGainK = 2.0f;
@@ -152,7 +142,7 @@ namespace ProjectB.Tests.EditMode
             density.fodderPackMax = 12;
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density);
+            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(fodder));
             var director = new SpawnDirector(wm, density);
             director.Initialize();
 
@@ -288,21 +278,15 @@ namespace ProjectB.Tests.EditMode
             BossData boss = RunScheduleProvider.LoadDefault().boss;
             Assert.IsNotNull(boss);
 
-            var cfg = CreateMinimalWaveConfig(fodder, maxActive: 300);
-            cfg.enemySchedule.Add(new EnemyWaveEntry
-            {
-                enemy = heavy,
-                minWave = 1,
-                maxWave = 0,
-                spawnWeight = 10f
-            });
+            var cfg = CreateRules(maxActive: 300);
+            RunEnemyEntry[] mix = { TestRunSchedules.Enemy(fodder), TestRunSchedules.Enemy(heavy, 10f) };
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 100f), new Keyframe(10f, 200f));
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, bus) = CreateWaveManager(cfg, density);
-            RunScheduleConfig schedule = Track(TestRunSchedules.FromWaveConfig(cfg, density));
+            var (wm, _, bus) = CreateWaveManager(cfg, density, mix);
+            RunScheduleConfig schedule = Track(TestRunSchedules.ForEntries(density, 0f, mix));
             schedule.ftueWindows = new[] { new RunFtueWindow { endSeconds = 16.5f, hpMultiplier = 1f, damageMultiplier = 1f, targetAlive = 6 } };
             schedule.boss = boss;
             schedule.bossTimeSeconds = 600f;
@@ -343,7 +327,7 @@ namespace ProjectB.Tests.EditMode
 
             // 3. Wave freeze halts director spawning
             int beforeFreeze = wm.EnemiesAlive;
-            PropertyInfo frozenProp = typeof(WaveManager).GetProperty("IsWaveFrozen");
+            PropertyInfo frozenProp = typeof(WaveManager).GetProperty("IsSpawnFrozen");
             Assert.IsNotNull(frozenProp);
             frozenProp.SetValue(wm, true);
             for (int i = 0; i < 20; i++) director.TickWithDeltaTime(0.1f);
@@ -420,7 +404,7 @@ namespace ProjectB.Tests.EditMode
         private (WaveManager wm, SpawnDirector director, RunClock clock, DensityCurveConfig density) CreatePatternRig(
             EnemyData horde, EnemyData own, float ownDebutSeconds, SpawnPatternData pattern)
         {
-            var cfg = CreateMinimalWaveConfig(horde, maxActive: 300);
+            var cfg = CreateRules(maxActive: 300);
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             // A tiny horde so formations are never held back by the crowd.
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 2f), new Keyframe(20f, 2f));
@@ -432,8 +416,8 @@ namespace ProjectB.Tests.EditMode
             density.formationMaxOvershoot = 250f;
             density.patterns = new List<SpawnPatternData> { pattern };
 
-            var (wm, _, _) = CreateWaveManager(cfg, density);
-            RunScheduleConfig schedule = Track(TestRunSchedules.FromWaveConfig(cfg, density));
+            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(horde));
+            RunScheduleConfig schedule = Track(TestRunSchedules.ForEnemies(density, horde));
             schedule.enemies = new[]
             {
                 new RunEnemyEntry { enemy = horde, debutSeconds = 0f, spawnWeight = 1f },
@@ -555,15 +539,13 @@ namespace ProjectB.Tests.EditMode
             var a = CreateTestEnemy("SeedSlimeA");
             var b = CreateTestEnemy("SeedSlimeB");
             var c = CreateTestEnemy("SeedSlimeC", EnemyTier.Regular);
-            var cfg = CreateMinimalWaveConfig(a, maxActive: 300);
-            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = b, minWave = 1, spawnWeight = 1f });
-            cfg.enemySchedule.Add(new EnemyWaveEntry { enemy = c, minWave = 1, spawnWeight = 1f });
+            var cfg = CreateRules(maxActive: 300);
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 60f), new Keyframe(10f, 60f));
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density);
+            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(a), TestRunSchedules.Enemy(b), TestRunSchedules.Enemy(c));
             wm.SpawnRng.Reseed(seed);
             var director = new SpawnDirector(wm, density);
             director.Initialize();
@@ -608,14 +590,14 @@ namespace ProjectB.Tests.EditMode
         public void SpawnDirector_Tick_ZeroGcAllocations_InSteadyCombat()
         {
             var mob = CreateTestEnemy("ZeroGcMob", EnemyTier.Fodder);
-            var cfg = CreateMinimalWaveConfig(mob, maxActive: 300);
+            var cfg = CreateRules(maxActive: 300);
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             density.targetAliveByMinute = new AnimationCurve(new Keyframe(0f, 30f), new Keyframe(10f, 30f));
             density.fodderPackMin = 6;
             density.fodderPackMax = 6;
             density.patterns = new List<SpawnPatternData>();
 
-            var (wm, _, _) = CreateWaveManager(cfg, density);
+            var (wm, _, _) = CreateWaveManager(cfg, density, TestRunSchedules.Enemy(mob));
             wm.PrewarmPools(40);
             var director = new SpawnDirector(wm, density);
             director.Initialize();

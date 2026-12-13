@@ -192,11 +192,10 @@ namespace ProjectB.Tests.EditMode
             mob.speed = 3f;
             mob.contactDamage = 5;
 
-            WaveConfig asset = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            WaveConfig cfg = Track(Object.Instantiate(asset));
+            EnemyRulesConfig asset = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            EnemyRulesConfig cfg = Track(Object.Instantiate(asset));
             cfg.maxActiveEnemies = 300;
             cfg.bosses = new List<BossData>();
-            cfg.enemySchedule = new List<EnemyWaveEntry> { new EnemyWaveEntry { enemy = mob, minWave = 1, spawnWeight = 1f } };
 
             var density = Track(ScriptableObject.CreateInstance<DensityCurveConfig>());
             // No horde: only the stream spawns.
@@ -210,7 +209,7 @@ namespace ProjectB.Tests.EditMode
             var waves = Track(new GameObject("StreamWaves", typeof(WaveManager))).GetComponent<WaveManager>();
             typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(waves, cfg);
             waves.Construct(hero, null, bus, null, null, null, null, null, null, null, null, null, density);
-            RunScheduleConfig schedule = Track(TestRunSchedules.FromWaveConfig(cfg, density));
+            RunScheduleConfig schedule = Track(TestRunSchedules.ForEnemies(density, mob));
             var clock = new RunClock();
             MapBossDirector bossDirector = null;
             if (withBoss)

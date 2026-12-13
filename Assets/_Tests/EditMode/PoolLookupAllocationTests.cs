@@ -21,14 +21,14 @@ namespace ProjectB.Tests.EditMode
     /// </summary>
     public class PoolLookupAllocationTests
     {
-        private const string WaveConfigPath = "Assets/_ScriptableObjects/WaveConfig.asset";
+        private const string EnemyRulesPath = "Assets/_ScriptableObjects/EnemyRulesConfig.asset";
         private const string EnemyWeaponPath = "Assets/_ScriptableObjects/Weapons/EnemyShooterWeaponData.asset";
 
         [Test]
         public void WaveManager_EnsurePoolsInitialized_WithExistingPools_DoesNotAllocate()
         {
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>(WaveConfigPath);
-            Assert.IsNotNull(config, WaveConfigPath);
+            var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>(EnemyRulesPath);
+            Assert.IsNotNull(config, EnemyRulesPath);
             var schedule = Resources.Load<RunScheduleConfig>(RunScheduleConfig.DEFAULT_RESOURCE_PATH);
             Assert.IsNotNull(schedule);
             Assert.Greater(schedule.enemies.Length, 5, "The real roster: every spawn checks the run's pools");

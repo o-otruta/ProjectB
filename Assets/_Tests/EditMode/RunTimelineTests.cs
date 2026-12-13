@@ -241,12 +241,11 @@ namespace ProjectB.Tests.EditMode
             mob.hp = 50;
             mob.speed = 2f;
             mob.contactDamage = 1;
-            var cfg = Track(ScriptableObject.CreateInstance<WaveConfig>());
+            var cfg = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
             cfg.maxActiveEnemies = 300;
             cfg.spawnRadiusMax = 15f;
             cfg.goldGoblinData = AssetDatabase.LoadAssetAtPath<FleeingLootEnemyData>("Assets/_ScriptableObjects/Enemies/GoldGoblinData.asset");
             Assert.IsNotNull(cfg.goldGoblinData);
-            cfg.enemySchedule = new List<EnemyWaveEntry> { new EnemyWaveEntry { enemy = mob, minWave = 1, spawnWeight = 1f } };
             var fog = Track(ScriptableObject.CreateInstance<RunMutatorData>());
             fog.mutatorType = RunMutatorType.Fog;
             fog.durationSeconds = 18f;
@@ -255,7 +254,7 @@ namespace ProjectB.Tests.EditMode
             glass.mutatorType = RunMutatorType.GlassHorde;
             glass.durationSeconds = 18f;
             glass.minSeconds = 0f;
-            cfg.waveMutators = new List<RunMutatorData> { fog, glass };
+            cfg.mutators = new List<RunMutatorData> { fog, glass };
             if (schedule.enemies == null || schedule.enemies.Length == 0)
             {
                 schedule.enemies = new[] { new RunEnemyEntry { enemy = mob, debutSeconds = 0f, spawnWeight = 1f } };

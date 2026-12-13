@@ -152,15 +152,15 @@ namespace ProjectB.EditorScripts
 
         private static string BuildSimulatorComparisonMarkdown()
         {
-            WaveConfig waveConfig = BalanceCurveSimulator.LoadDefaultWaveConfig();
-            if (waveConfig == null)
+            EnemyRulesConfig enemyRules = BalanceCurveSimulator.LoadDefaultEnemyRules();
+            if (enemyRules == null)
             {
-                return "_WaveConfig asset not found; BalanceCurveSimulator comparison skipped._";
+                return "_EnemyRulesConfig asset not found; BalanceCurveSimulator comparison skipped._";
             }
 
-            DpsSimulationSummary dps = BalanceCurveSimulator.SimulateBuildDps(waveConfig);
-            EconomySimulationSummary econ = BalanceCurveSimulator.SimulateEconomy(waveConfig);
-            XpSimulationSummary xp = BalanceCurveSimulator.SimulateXpCurve(waveConfig, 1.0f);
+            DpsSimulationSummary dps = BalanceCurveSimulator.SimulateBuildDps(enemyRules);
+            EconomySimulationSummary econ = BalanceCurveSimulator.SimulateEconomy(enemyRules);
+            XpSimulationSummary xp = BalanceCurveSimulator.SimulateXpCurve(enemyRules, 1.0f);
 
             var sb = new StringBuilder(1024);
             sb.AppendLine("### Analytical Wall Minutes (`BalanceCurveSimulator`, by run time)");

@@ -80,7 +80,7 @@ namespace ProjectB.Enemies
         private bool CanSpawnNow()
         {
             if (waveManager == null || waveManager.IsHeroDead || !waveManager.HasHeroTarget) return false;
-            if (waveManager.IsAttractMode || waveManager.IsWaveFrozen) return false;
+            if (waveManager.IsAttractMode || waveManager.IsSpawnFrozen) return false;
             // No mini-boss starts in the boss fight or after the victory.
             if (bossDirector != null && bossDirector.HoldsRunMoments) return false;
             if (!waveManager.CanSpawnMoreEnemies) return false;

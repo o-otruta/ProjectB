@@ -233,11 +233,7 @@ namespace ProjectB.Tests.EditMode
             Assert.Less(blockedEnemy.transform.position.x, 10.45f, "Separation push must respect obstacle walls");
 
             // Also verify WaveManager.RunSeparationStep() zero-GC integration
-            var waveConfig = Track(ScriptableObject.CreateInstance<WaveConfig>());
-            waveConfig.enemySchedule = new List<EnemyWaveEntry>
-            {
-                new EnemyWaveEntry { enemy = enemyData, minWave = 1, maxWave = 0, spawnWeight = 1f }
-            };
+            var waveConfig = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
 
             var waveGo = Track(new GameObject("SepWaveMgr", typeof(WaveManager)));
             var waveMgr = waveGo.GetComponent<WaveManager>();
@@ -258,33 +254,6 @@ namespace ProjectB.Tests.EditMode
 
             Assert.Greater(waveMoved, 0);
             Assert.AreEqual(0, waveAllocations, $"WaveManager.RunSeparationStep must not allocate (allocated {waveAllocations} times)");
-        }
-
-        [Test]
-        public void EnemyDebuts_AvoidMiniBossWaves()
-        {
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            Assert.IsNotNull(config);
-
-            var skeletonEntry = config.enemySchedule.Find(e => e != null && e.enemy != null && e.enemy.name == "SkeletonData");
-            var bombEntry = config.enemySchedule.Find(e => e != null && e.enemy != null && e.enemy.name == "BombSlimeData");
-            var goblinEntry = config.enemySchedule.Find(e => e != null && e.enemy != null && e.enemy.name == "GoblinData");
-            var batEntry = config.enemySchedule.Find(e => e != null && e.enemy != null && e.enemy.name == "BatData");
-            var orcEntry = config.enemySchedule.Find(e => e != null && e.enemy != null && e.enemy.name == "OrcChargerData");
-
-            Assert.IsNotNull(skeletonEntry);
-            Assert.IsNotNull(bombEntry);
-            Assert.IsNotNull(goblinEntry);
-            Assert.IsNotNull(batEntry);
-            Assert.IsNotNull(orcEntry);
-
-            Assert.AreEqual(6, skeletonEntry.minWave);
-            Assert.AreEqual(9, bombEntry.minWave);
-
-            Assert.AreEqual(3, batEntry.minWave);
-            Assert.AreEqual(12, orcEntry.minWave);
-            Assert.AreEqual(18, goblinEntry.minWave);
-            // 22.1c: no intro share any more; a new enemy joins by its weight (RunScheduleTests).
         }
 
         [Test]
@@ -711,7 +680,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void WaveConfig_SplitCurves_BalanceSimulator_AndSprint7RepoHygiene_PassValidation()
         {
-            var config = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var config = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(config);
 
             // Split HP and damage curves by run time (22.1d2): HP grows faster than damage, both flat after the boss.

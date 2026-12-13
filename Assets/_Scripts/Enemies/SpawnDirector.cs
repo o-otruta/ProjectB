@@ -166,7 +166,7 @@ namespace ProjectB.Enemies
 
             UpdateStampedeEnemies();
 
-            if (waveManager.IsWaveFrozen)
+            if (waveManager.IsSpawnFrozen)
             {
                 return;
             }

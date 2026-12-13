@@ -123,8 +123,8 @@ namespace ProjectB.Tests.PlayMode
             int oldCaptureRate = Time.captureFramerate;
             float oldTimeScale = Time.timeScale;
             WaveManager waves = null;
-            WaveConfig originalConfig = null;
-            WaveConfig runtimeConfig = null;
+            EnemyRulesConfig originalConfig = null;
+            EnemyRulesConfig runtimeConfig = null;
             var configField = typeof(WaveManager).GetField("waveConfig", BindingFlags.Instance | BindingFlags.NonPublic);
 
             try
@@ -168,13 +168,13 @@ namespace ProjectB.Tests.PlayMode
                     UnityEngine.Object.FindAnyObjectByType<DebugCheatMenu>(), reactionBuildIds ?? AbilityIds);
 
                 waves.JumpToTime(StagedSeconds);
-                waves.SetWavesFrozen(true);
+                waves.SetSpawnFrozen(true);
                 waves.DespawnAllActiveEnemies();
                 var mix = new EnemyData[4];
                 string[] names = { "SkeletonData", "SlimeData", "OrcChargerData", "ShieldOrcData" };
                 for (int type = 0; type < names.Length; type++)
                 {
-                    mix[type] = originalConfig.enemySchedule.Find(entry => entry.enemy != null && entry.enemy.name == names[type]).enemy;
+                    mix[type] = LiveEnemies.Find(waves, originalConfig, names[type]);
                     Assert.That(mix[type], Is.Not.Null, names[type]);
                 }
 

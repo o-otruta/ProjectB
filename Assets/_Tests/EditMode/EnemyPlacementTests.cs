@@ -53,7 +53,7 @@ namespace ProjectB.Tests.EditMode
 
         private (WaveManager waves, EnemyData enemyData, Transform hero) CreateWaves()
         {
-            var config = Track(ScriptableObject.CreateInstance<WaveConfig>());
+            var config = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
             config.maxActiveEnemies = 300;
 
             // No model prefab: WaveManager builds a capsule with a kinematic Rigidbody, like the real enemy prefabs.

@@ -152,7 +152,7 @@ namespace ProjectB.UI.DevMenu
         {
             types.Clear();
             labels.Clear();
-            WaveConfig config = c.Waves != null ? c.Waves.Config : null;
+            EnemyRulesConfig config = c.Waves != null ? c.Waves.Config : null;
             if (config == null) return;
 
             // The map's boss first (22.1d2), then the other maps' bosses, which only come by hand for now.
@@ -185,13 +185,13 @@ namespace ProjectB.UI.DevMenu
                     Add(own, $"{Pretty(own)} (formation)");
                 }
             }
-            // The old wave list: enemies that left this map (Skeleton Runner, Void Summoner, Frost Wisp in 22.3b).
-            if (config.enemySchedule != null)
+            // Enemies that left this map for maps 2-4 (Skeleton Runner, Void Summoner, Frost Wisp in 22.3b).
+            if (config.otherMapEnemies != null)
             {
-                for (int i = 0; i < config.enemySchedule.Count; i++)
+                for (int i = 0; i < config.otherMapEnemies.Count; i++)
                 {
-                    EnemyWaveEntry entry = config.enemySchedule[i];
-                    if (entry != null && entry.enemy != null) Add(entry.enemy, $"{Pretty(entry.enemy)} (other maps)");
+                    EnemyData other = config.otherMapEnemies[i];
+                    if (other != null) Add(other, $"{Pretty(other)} (other maps)");
                 }
             }
 

@@ -21,7 +21,7 @@ namespace ProjectB.Enemies
     /// </summary>
     public class RunEventService : MonoBehaviour
     {
-        [SerializeField] private WaveConfig overrideConfig;
+        [SerializeField] private EnemyRulesConfig overrideConfig;
         [SerializeField] private Light arenaDirectionalLight;
 
         private WaveManager waveManager;
@@ -85,7 +85,7 @@ namespace ProjectB.Enemies
         {
             get
             {
-                WaveConfig cfg = ActiveConfig;
+                EnemyRulesConfig cfg = ActiveConfig;
                 return cfg != null ? Mathf.Max(1f, cfg.bloodMoonXpMultiplier) : 2f;
             }
         }
@@ -94,15 +94,15 @@ namespace ProjectB.Enemies
         {
             get
             {
-                WaveConfig cfg = ActiveConfig;
+                EnemyRulesConfig cfg = ActiveConfig;
                 return cfg != null ? Mathf.Max(1f, cfg.bloodMoonCoinMultiplier) : 2f;
             }
         }
 
-        private WaveConfig ActiveConfig => overrideConfig != null ? overrideConfig : (waveManager != null ? waveManager.Config : null);
+        private EnemyRulesConfig ActiveConfig => overrideConfig != null ? overrideConfig : (waveManager != null ? waveManager.Config : null);
 
-        /// <summary>The wave config this manager runs on (its override or the wave manager's).</summary>
-        public WaveConfig Config => ActiveConfig;
+        /// <summary>The enemy rules this service runs on (its override or the wave manager's).</summary>
+        public EnemyRulesConfig Config => ActiveConfig;
 
         [Inject]
         public void Construct(
@@ -257,7 +257,7 @@ namespace ProjectB.Enemies
         public bool StartMutator(RunMutatorType type)
         {
             if (type == RunMutatorType.None) return false;
-            WaveConfig cfg = ActiveConfig;
+            EnemyRulesConfig cfg = ActiveConfig;
             RunMutatorData mutator = cfg != null ? cfg.FindMutatorByType(type) : null;
             return StartMutator(mutator);
         }
@@ -327,14 +327,14 @@ namespace ProjectB.Enemies
         /// <summary>True when <paramref name="type"/> can start with the current config (its enemy data exists).</summary>
         public bool CanStartEvent(RunEventType type) => IsEventAvailable(ActiveConfig, type);
 
-        private bool IsEventAvailable(WaveConfig cfg, RunEventType type)
+        private bool IsEventAvailable(EnemyRulesConfig cfg, RunEventType type)
         {
             if (cfg == null) return false;
             return type switch
             {
                 RunEventType.GoldGoblin => cfg.goldGoblinData != null,
                 RunEventType.BloodMoon => true,
-                RunEventType.EliteAmbush => cfg.enemySchedule != null && cfg.enemySchedule.Count > 0,
+                RunEventType.EliteAmbush => waveManager != null && waveManager.Scaling.Roster.Count > 0,
                 _ => false
             };
         }
@@ -342,7 +342,7 @@ namespace ProjectB.Enemies
         public bool StartEvent(RunEventType type)
         {
             if (type == RunEventType.None) return false;
-            WaveConfig cfg = ActiveConfig;
+            EnemyRulesConfig cfg = ActiveConfig;
             if (cfg == null) return false;
 
             if (activeEventType != RunEventType.None)
@@ -367,7 +367,7 @@ namespace ProjectB.Enemies
             }
         }
 
-        private bool StartGoldGoblin(WaveConfig cfg)
+        private bool StartGoldGoblin(EnemyRulesConfig cfg)
         {
             if (cfg.goldGoblinData == null || waveManager == null) return false;
 
@@ -391,7 +391,7 @@ namespace ProjectB.Enemies
             return true;
         }
 
-        private bool StartBloodMoon(WaveConfig cfg)
+        private bool StartBloodMoon(EnemyRulesConfig cfg)
         {
             atmosphere.CaptureLightBase(arenaDirectionalLight);
             EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
@@ -404,7 +404,7 @@ namespace ProjectB.Enemies
             return true;
         }
 
-        private bool StartEliteAmbush(WaveConfig cfg)
+        private bool StartEliteAmbush(EnemyRulesConfig cfg)
         {
             if (waveManager == null) return false;
 
@@ -548,7 +548,7 @@ namespace ProjectB.Enemies
 
         private void GrantEliteAmbushReward(Vector3 rewardPos)
         {
-            WaveConfig cfg = ActiveConfig;
+            EnemyRulesConfig cfg = ActiveConfig;
             int totalCoins = cfg != null ? Mathf.Max(0, cfg.eliteAmbushCoinReward) : 50;
             int burstCount = cfg != null ? Mathf.Max(1, cfg.eliteAmbushCoinBurstCount) : 10;
 

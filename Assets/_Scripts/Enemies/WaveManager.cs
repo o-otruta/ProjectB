@@ -18,7 +18,7 @@ namespace ProjectB.Enemies
 {
     public class WaveManager : MonoBehaviour
     {
-        [SerializeField] private WaveConfig waveConfig;
+        [SerializeField] private EnemyRulesConfig waveConfig;
 
         private HeroHealth heroHealth;
         private Transform heroTarget;
@@ -46,7 +46,7 @@ namespace ProjectB.Enemies
         private readonly List<EnemyData> runEnemyTypes = new List<EnemyData>(24);
         private RunScheduleConfig runEnemyTypesSchedule;
         private DensityCurveConfig runEnemyTypesDensity;
-        private WaveConfig runEnemyTypesWaves;
+        private EnemyRulesConfig runEnemyTypesWaves;
         private bool runEnemyTypesCollected;
         private readonly HashSet<EnemyBase> activeEnemies = new HashSet<EnemyBase>(300);
         private bool hasScopedEnemyTick;
@@ -96,7 +96,7 @@ namespace ProjectB.Enemies
         public IReadOnlyList<FrostSlowZone> ActiveFrostZones => activeFrostZones;
         /// <summary>Sprint 21.7c: the run's element system (surfaces, clouds, reactions); null in bare tests.</summary>
         public ProjectB.Elements.ElementalSystem Elemental => elemental;
-        public WaveConfig Config => waveConfig;
+        public EnemyRulesConfig Config => waveConfig;
         public DensityCurveConfig DensityConfig => densityConfig;
         public SpawnDirector Director => spawnDirector ??= new SpawnDirector(this, densityConfig);
         /// <summary>Seconds of combat in this run (the run clock the director follows).</summary>
@@ -230,9 +230,9 @@ namespace ProjectB.Enemies
 
         private void Start()
         {
-            if (waveConfig == null || waveConfig.enemySchedule == null || waveConfig.enemySchedule.Count == 0 || heroTarget == null)
+            if (waveConfig == null || heroTarget == null)
             {
-                Debug.LogError("WaveManager missing WaveConfig, enemySchedule, or heroTarget!");
+                Debug.LogError("WaveManager missing EnemyRulesConfig or heroTarget!");
                 return;
             }
 
@@ -246,6 +246,12 @@ namespace ProjectB.Enemies
             }
 
             ResolveDensityConfig();
+            // Read after the density config: the fallback scaling builds the spawn director on first use.
+            if (Scaling.Roster.Count == 0)
+            {
+                Debug.LogError("WaveManager: the run schedule has no enemies!");
+                return;
+            }
 
             EnsurePoolsInitialized();
             WarmEnemyPools();
@@ -1308,18 +1314,18 @@ namespace ProjectB.Enemies
 
         // ---- Debug / test mode (used by DebugCheatMenu) ----
 
-        /// <summary>True while spawning is suspended for testing (<see cref="SetWavesFrozen"/>); the run clock keeps its
+        /// <summary>True while spawning is suspended for testing (<see cref="SetSpawnFrozen"/>); the run clock keeps its
         /// own course.</summary>
-        public bool IsWaveFrozen { get; private set; }
+        public bool IsSpawnFrozen { get; private set; }
 
         /// <summary>
         /// Freezes or unfreezes the spawn flow. While frozen no horde, mini-boss, map boss or event spawns; enemies
         /// already on the map (and their summons) keep acting. The run clock keeps its own course.
         /// </summary>
-        public void SetWavesFrozen(bool frozen)
+        public void SetSpawnFrozen(bool frozen)
         {
-            if (!Application.isPlaying || IsWaveFrozen == frozen) return;
-            IsWaveFrozen = frozen;
+            if (!Application.isPlaying || IsSpawnFrozen == frozen) return;
+            IsSpawnFrozen = frozen;
             spawnDirector?.OnFreezeChanged(frozen);
         }
 

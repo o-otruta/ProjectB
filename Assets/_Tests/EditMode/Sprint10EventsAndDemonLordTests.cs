@@ -234,19 +234,18 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(ShadowCastingMode.Off, mr.shadowCastingMode, $"{name} should not cast shadows");
             }
 
-            // 4. WaveConfig & ArenaConfig
-            var waveConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            // 4. EnemyRulesConfig & ArenaConfig
+            var waveConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.IsNotNull(waveConfig);
-            Assert.AreEqual(11, waveConfig.enemySchedule.Count);
-            Assert.IsTrue(waveConfig.enemySchedule.Exists(e => e.enemy is ShieldedEnemyData && e.minWave == 14));
-            Assert.IsTrue(waveConfig.enemySchedule.Exists(e => e.enemy is SummonerEnemyData && e.minWave == 22));
+            // The Shield Orc debuts by the forest schedule (RunScheduleTests); the Void Summoner waits for maps 2-4 (22.3b).
+            Assert.IsTrue(waveConfig.otherMapEnemies.Exists(e => e is SummonerEnemyData));
 
             Assert.AreEqual(4, waveConfig.bosses.Count);
             Assert.AreEqual("demon_lord", waveConfig.bosses[3].bossId);
             Assert.Greater(waveConfig.bosses[3].hp, waveConfig.bosses[2].hp, "Wave 100 Demon Lord HP should exceed Wave 75 Frost Lich HP");
             Assert.IsNotNull(waveConfig.bosses[3].demonFireballWeaponData);
             Assert.IsNotNull(waveConfig.bosses[3].demonFireballWeaponData.projectilePrefab);
-            Assert.IsTrue(waveConfig.waveEventsEnabled);
+            Assert.IsTrue(waveConfig.eventsEnabled);
             Assert.IsNotNull(waveConfig.goldGoblinData);
 
             var arenaConfig = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
@@ -334,8 +333,8 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void RunEventService_RunsAllThreeEvents()
         {
-            WaveConfig realConfig = AssetDatabase.LoadAssetAtPath<WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
-            WaveConfig cfg = Track(Object.Instantiate(realConfig));
+            EnemyRulesConfig realConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
+            EnemyRulesConfig cfg = Track(Object.Instantiate(realConfig));
 
             // When events start comes from the run schedule's event stream since 22.1d1 (RunTimelineTests).
 

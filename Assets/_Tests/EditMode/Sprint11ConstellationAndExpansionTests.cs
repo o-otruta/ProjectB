@@ -223,7 +223,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(save.SpendBossShards(10));
             Assert.AreEqual(3, save.BossShards);
 
-            var cfg = LoadAsset<ProjectB.Data.Enemies.WaveConfig>("Assets/_ScriptableObjects/WaveConfig.asset");
+            var cfg = LoadAsset<ProjectB.Data.Enemies.EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             Assert.AreEqual(1, cfg.miniBossShardReward);
             Assert.AreEqual(5, cfg.bossShardReward);
             Assert.AreEqual(2, cfg.shrineShardReward);

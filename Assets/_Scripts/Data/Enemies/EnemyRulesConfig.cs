@@ -1,29 +1,15 @@
-using System;
 using System.Collections.Generic;
 using UnityEngine;
 
 namespace ProjectB.Data.Enemies
 {
-    [Serializable]
-    public class EnemyWaveEntry
-    {
-        public EnemyData enemy;
-
-        [Min(1)]
-        [Tooltip("Legacy debut wave: the DEV spawn list's label only (the debut is RunScheduleConfig.enemies)")]
-        public int minWave = 1;
-
-        [Min(0)]
-        [Tooltip("Legacy last wave (0 = no upper limit); test schedules only")]
-        public int maxWave = 0;
-
-        [Min(0.01f)]
-        [Tooltip("Legacy weight; test schedules only (the spawn weight is RunScheduleConfig.enemies)")]
-        public float spawnWeight = 1f;
-    }
-
-    [CreateAssetMenu(fileName = "WaveConfig", menuName = "ProjectB/Data/Enemies/WaveConfig")]
-    public class WaveConfig : ScriptableObject
+    /// <summary>
+    /// Rules for enemies beyond the map's schedule (22.1h3, was EnemyRulesConfig): elite archetypes, mini-boss and boss
+    /// rewards, Boss Shards, Vacuum Magnet drops, the leash and anti-kite, the cap of living enemies, run events and
+    /// mutators. When and how often an enemy spawns is the run schedule (<see cref="RunScheduleConfig"/>).
+    /// </summary>
+    [CreateAssetMenu(fileName = "EnemyRulesConfig", menuName = "ProjectB/Data/Enemies/EnemyRulesConfig")]
+    public class EnemyRulesConfig : ScriptableObject
     {
         [Tooltip("Мин. радиус спавна вокруг героя")]
         public float spawnRadiusMin = 15f;
@@ -31,10 +17,10 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Макс. радиус спавна вокруг героя")]
         public float spawnRadiusMax = 20f;
 
-        [Header("Enemy List (events, DEV menu)")]
-        [Tooltip("The old enemy list: the DEV spawn list and Elite Ambush's check. Pools come from the run schedule. " +
-                 "When and how often an enemy spawns is the run schedule's roster (RunScheduleConfig.enemies, 22.1c).")]
-        public List<EnemyWaveEntry> enemySchedule = new List<EnemyWaveEntry>();
+        [Header("Other maps' enemies (DEV menu)")]
+        [Tooltip("Enemies of maps 2-4 (22.5) that no playable map spawns yet: the DEV spawn list offers them. " +
+                 "The run's enemies are its map's schedule (RunScheduleConfig.enemies).")]
+        public List<EnemyData> otherMapEnemies = new List<EnemyData>();
 
         [Header("Elite Enemies (chance by run time: RunScheduleConfig.eliteChanceByMinute)")]
         [Tooltip("Множитель здоровья для элитных врагов (Berserker)")]
@@ -115,7 +101,7 @@ namespace ProjectB.Data.Enemies
         [Min(0)] [Tooltip("Boss Shards granted for clearing a Challenge Shrine")]
         public int shrineShardReward = 2;
 
-        [Header("Safety & Wave Flow")]
+        [Header("Leash")]
         [Tooltip("Максимальное расстояние от героя до врага. Дальше этого враг считается отставшим/застрявшим и телепортируется к герою")]
         public float leashDistance = 35f;
 
@@ -123,7 +109,7 @@ namespace ProjectB.Data.Enemies
         public float leashCheckInterval = 2f;
 
         [Header("Anti-Kite: Forward Spawns & Trailing Relocation")]
-        [Tooltip("Доля спавнов волны (и переносов отставших), которые ставятся в конус ПО ХОДУ движения героя. " +
+        [Tooltip("Доля спавнов орды (и переносов отставших), которые ставятся в конус ПО ХОДУ движения героя. " +
                  "Бег по кругу упирается в свежую толпу. 0 = равномерно по кольцу")]
         [Range(0f, 1f)] public float forwardSpawnChance = 0.45f;
 
@@ -147,12 +133,12 @@ namespace ProjectB.Data.Enemies
         public float arenaPadding = 3f;
 
         [Min(1)]
-        [Tooltip("Глобальный лимит одновременно живых врагов на арене (волны, события, призывы).")]
+        [Tooltip("Глобальный лимит одновременно живых врагов на арене (орда, события, призывы).")]
         public int maxActiveEnemies = 300;
 
-        [Header("Wave Events (Sprint 10; slots: RunScheduleConfig.eventSlots)")]
+        [Header("Run Events (Sprint 10; slots: RunScheduleConfig.eventSlots)")]
         [Tooltip("Включить события из пула карты (Gold Goblin, Blood Moon, Elite Ambush)")]
-        public bool waveEventsEnabled = true;
+        public bool eventsEnabled = true;
 
         [Tooltip("Данные убегающего лут-гоблина для события Gold Goblin")]
         public FleeingLootEnemyData goldGoblinData;
@@ -168,19 +154,19 @@ namespace ProjectB.Data.Enemies
         public int eliteAmbushCoinReward = 50;
         public int eliteAmbushCoinBurstCount = 10;
 
-        [Header("Wave Mutators (Sprint 16.3)")]
-        [Tooltip("Let mutator slots of the run schedule start Wave Mutators (Fog, Elite Surge, Glass Horde)")]
-        public bool waveMutatorsEnabled = true;
+        [Header("Run Mutators (Sprint 16.3)")]
+        [Tooltip("Let mutator slots of the run schedule start mutators (Fog, Elite Surge, Glass Horde)")]
+        public bool mutatorsEnabled = true;
 
-        [Tooltip("Configured Wave Mutator SO assets")]
-        public List<RunMutatorData> waveMutators = new List<RunMutatorData>();
+        [Tooltip("The mutators a mutator slot picks from")]
+        public List<RunMutatorData> mutators = new List<RunMutatorData>();
 
         public RunMutatorData FindMutatorByType(RunMutatorType type)
         {
-            if (type == RunMutatorType.None || waveMutators == null) return null;
-            for (int i = 0; i < waveMutators.Count; i++)
+            if (type == RunMutatorType.None || mutators == null) return null;
+            for (int i = 0; i < mutators.Count; i++)
             {
-                RunMutatorData m = waveMutators[i];
+                RunMutatorData m = mutators[i];
                 if (m != null && m.mutatorType == type)
                 {
                     return m;

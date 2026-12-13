@@ -93,7 +93,7 @@ namespace ProjectB.UI
                     return ProbeStatus();
                 }
                 case "time": waveManager?.JumpToTime(DeviceProbeCore.Float(a, 1, 0f) * 60f); return "ok";
-                case "spawns": waveManager?.SetWavesFrozen(a.Length > 1 && a[1] == "frozen"); return "ok";
+                case "spawns": waveManager?.SetSpawnFrozen(a.Length > 1 && a[1] == "frozen"); return "ok";
                 case "ring": return "spawned " + SpawnProbeRing(DeviceProbeCore.Int(a, 1, 60), DeviceProbeCore.Float(a, 2, 8f), DeviceProbeCore.Float(a, 3, 14f));
                 case "topup":
                     probeTopUpTarget = DeviceProbeCore.Int(a, 1, 0);
@@ -248,7 +248,7 @@ namespace ProjectB.UI
             var sb = new StringBuilder(256);
             var inv = CultureInfo.InvariantCulture;
             sb.Append("{\"time\":").Append((waveManager != null ? waveManager.RunSeconds : 0f).ToString("0.#", inv));
-            sb.Append(",\"spawnsFrozen\":").Append(waveManager != null && waveManager.IsWaveFrozen ? "true" : "false");
+            sb.Append(",\"spawnsFrozen\":").Append(waveManager != null && waveManager.IsSpawnFrozen ? "true" : "false");
             sb.Append(",\"alive\":").Append(waveManager != null ? waveManager.EnemiesAlive : 0);
             sb.Append(",\"timeScale\":").Append(Time.timeScale.ToString("0.###", inv));
             sb.Append(",\"fps\":").Append(Context.Fps.ToString("0.#", inv));

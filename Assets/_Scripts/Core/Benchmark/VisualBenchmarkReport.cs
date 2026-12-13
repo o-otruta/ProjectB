@@ -296,8 +296,8 @@ namespace ProjectB.Core.Benchmark
         {
             switch (scene)
             {
-                case VisualBenchmarkScene.NaturalW34: return "Natural W34";
-                case VisualBenchmarkScene.Horde: return "Horde W34";
+                case VisualBenchmarkScene.Natural: return "Natural";
+                case VisualBenchmarkScene.Horde: return "Horde";
                 case VisualBenchmarkScene.Boss: return "Boss";
                 case VisualBenchmarkScene.Reactions: return "Reactions Lv 20";
                 case VisualBenchmarkScene.Barrels: return "Barrels";
