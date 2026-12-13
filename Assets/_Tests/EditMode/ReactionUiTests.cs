@@ -661,6 +661,62 @@ namespace ProjectB.Tests.EditMode
             }
         }
 
+        [Test]
+        public void LabelBursts_OnAnAnchoredCanvas_AllocateNothing_WhenEveryLabelWasOff()
+        {
+            ReactionId[] words = { ReactionId.Steam, ReactionId.Explosion, ReactionId.Freeze, ReactionId.Stun };
+            float life = ReactionConfig.Default.labelLifetime;
+
+            // Spawns one label per word far apart, then lets them all expire: the canvas is left without a label.
+            int Burst(ReactionLabelService service)
+            {
+                int spawned = 0;
+                for (int i = 0; i < words.Length; i++)
+                {
+                    if (service.TrySpawn(words[i], false, new Vector3(i * 25f, 0f, 0f), null, null)) spawned++;
+                }
+                service.Tick(life + 0.1f, null);
+                return spawned;
+            }
+
+            int MeasuredBurst(RectTransform area, bool anchored, out Canvas canvas)
+            {
+                canvas = area.GetComponentInParent<Canvas>();
+                if (anchored)
+                {
+                    GraphicRegistryAnchor anchor = GraphicRegistryAnchor.AddTo(canvas.transform);
+                    Assert.AreSame(anchor, GraphicRegistryAnchor.AddTo(canvas.transform), "One anchor per canvas");
+                    Assert.IsFalse(anchor.raycastTarget, "The anchor catches no rays");
+                }
+                var service = new ReactionLabelService(area, ReactionConfig.Default);
+                try
+                {
+                    Assert.AreEqual(words.Length, Burst(service), "Every word gets a label");
+                    Burst(service); // warm the call sites, as the other zero-GC tests do
+                    GcAllocs.Begin();
+                    int spawned = Burst(service);
+                    int allocations = GcAllocs.End(); // read before Assert: boxing its arguments would be counted
+                    Assert.AreEqual(words.Length, spawned);
+                    return allocations;
+                }
+                finally
+                {
+                    service.Dispose();
+                }
+            }
+
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
+            // uGUI drops a canvas from its GraphicRegistry when its last graphic switches off, and the next one
+            // allocates a new set: the case the anchor exists for.
+            int bare = MeasuredBurst(Area(1920f, 1080f), anchored: false, out _);
+            Assert.Greater(bare, 0, "Without the anchor a burst on an emptied canvas allocates");
+
+            int anchoredAllocations = MeasuredBurst(Area(1920f, 1080f), anchored: true, out Canvas anchoredCanvas);
+            Assert.AreEqual(0, anchoredAllocations, "A burst on the anchored canvas allocates nothing");
+            Assert.AreEqual(1, GraphicRegistry.GetGraphicsForCanvas(anchoredCanvas).Count,
+                "With every label off the anchor keeps the canvas registered");
+        }
+
         // ------------------------------------------------------------ codex
 
         [Test]

@@ -432,6 +432,8 @@ namespace ProjectB.Visuals
             scaler.matchWidthOrHeight = 0f;
             // Sprint 14.1: same Portrait/Landscape reference + short-side match as the scene canvases.
             canvasGo.AddComponent<ProjectB.UI.AdaptiveCanvasScaler>();
+            // Popups and reaction labels all switch off between bursts: keep the canvas registered so a burst allocates nothing.
+            ProjectB.UI.GraphicRegistryAnchor.AddTo(canvasGo.transform);
 
             textPopupPool = new ObjectPool<DamageNumberItem>(
                 createFunc: () =>
