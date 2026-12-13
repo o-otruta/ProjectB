@@ -90,7 +90,7 @@ namespace ProjectB.Data
 
         [Header("Offline income (22.7a)")]
         [Tooltip("Coins per hour away, as a percent of the best run's coins. The Constellation star adds its percent on top.")]
-        [Min(0f)] public float offlineRatePercentPerHour = 60f;
+        [Min(0f)] public float offlineRatePercentPerHour = 10f;
         [Tooltip("The hourly rate never drops below this while the player has a best run.")]
         [Min(0)] public int offlineMinCoinsPerHour = 50;
         [Tooltip("Hours the income piles up for without the star; the star adds its hours on top.")]
@@ -148,10 +148,10 @@ namespace ProjectB.Data
         public const int DefaultActiveQuests = 3;
 
         [Header("Endless quests (22.7d)")]
-        [Tooltip("Quests on the board at once; a completed one is replaced by a quest of another kind at once.")]
+        [Tooltip("Quests on the board at once; a claimed one is replaced by a quest of another kind at once.")]
         [Min(1)] public int activeQuests = DefaultActiveQuests;
-        [Tooltip("Coins for a completed quest, as a percent of the best run's coins.")]
-        [Min(0f)] public float questCoinPercentOfBest = 30f;
+        [Tooltip("Coins for a completed quest, as a percent of the best run's coins. The \"Coins for Quests\" star adds a share of this percent per level.")]
+        [Min(0f)] public float questCoinPercentOfBest = 10f;
         [Tooltip("The quest coins never drop below this (also the amount before the first run).")]
         [Min(0)] public int questMinCoins = 60;
         [Tooltip("Every N-th completed quest also gives a lucky wheel ticket.")]
@@ -163,10 +163,14 @@ namespace ProjectB.Data
         /// <summary>Whether every <see cref="questsPerTicket"/>-th quest gives a ticket: not while the wheel is hidden.</summary>
         public bool QuestsGiveTickets => luckyWheelEnabled;
 
-        /// <summary>Coins of one completed quest for a player whose best run earned <paramref name="bestRunCoins"/>.</summary>
-        public int QuestCoins(int bestRunCoins)
+        /// <summary>
+        /// Coins of one completed quest for a player whose best run earned <paramref name="bestRunCoins"/>.
+        /// <paramref name="bonusPercent"/> (the star) raises the base percent: +50 turns 10 % into 15 %. The floor stays.
+        /// </summary>
+        public int QuestCoins(int bestRunCoins, float bonusPercent = 0f)
         {
-            int share = Mathf.RoundToInt(Mathf.Max(0, bestRunCoins) * questCoinPercentOfBest / 100f);
+            float percent = questCoinPercentOfBest * (1f + Mathf.Max(0f, bonusPercent) / 100f);
+            int share = Mathf.RoundToInt(Mathf.Max(0, bestRunCoins) * percent / 100f);
             return Mathf.Max(questMinCoins, share);
         }
 

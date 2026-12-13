@@ -240,11 +240,16 @@ namespace ProjectB.Tests.PlayMode
             var tree = Object.FindAnyObjectByType<ConstellationTreeUI>(FindObjectsInactive.Include);
             save.SetTalentLevel("loot_coins", Mathf.Max(1, save.GetTalentLevel("loot_coins")), saveImmediately: false);
             save.SetTalentLevel("loot_offline", 2, saveImmediately: false);
+            save.SetTalentLevel("loot_quests", 1, saveImmediately: false);
             menu.OnConstellationClicked();
             yield return WaitRealtime(1.2f);
             tree.FocusNode("loot_offline");
             yield return WaitRealtime(1.0f);
             yield return Capture($"constellation_offline_{suffix}.png");
+            tree.CloseDetail();
+            tree.FocusNode("loot_quests");
+            yield return WaitRealtime(1.0f);
+            yield return Capture($"constellation_quests_{suffix}.png");
             tree.CloseDetail();
             menu.OnPlayClicked();
             yield return WaitRealtime(0.6f);

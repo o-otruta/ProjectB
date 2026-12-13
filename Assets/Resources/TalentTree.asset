@@ -34,6 +34,7 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 2ef9c8a11e24ec54690cb72cd32946ee, type: 2}
   - {fileID: 11400000, guid: 9562280466ba10d478451d13fac632da, type: 2}
   - {fileID: 11400000, guid: c872084f2cf62bd4eaa7b9570d6228e7, type: 2}
+  - {fileID: 11400000, guid: 426f72456b29d6645a5da5b4e70172bc, type: 2}
   - {fileID: 11400000, guid: b30558575e8a6ad45951b60fa52fe446, type: 2}
   - {fileID: 11400000, guid: 822c656d0d85ee2489c06be25bf2ad25, type: 2}
   - {fileID: 11400000, guid: 51af260733647c149900916bf3592b30, type: 2}

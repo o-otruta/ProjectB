@@ -191,7 +191,7 @@ namespace ProjectB.Tests.EditMode
         public void Progress_CarriesOver_AndADoneQuestWaitsForTheClaim_ThenPaysAndSaves()
         {
             QuestService quests = Service();
-            save.Data.bestRunCoins = 1000;
+            save.Data.bestRunCoins = 3000;
             int completions = 0;
             QuestCompletion last = default;
             quests.Completed += c => { completions++; last = c; };
@@ -206,7 +206,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1, completions, "The toast hears of it at once");
             Assert.AreEqual("kill_enemies", last.quest.id);
             Assert.AreEqual(300, last.shownTarget);
-            Assert.AreEqual(300, last.coins, "30 % of the best run");
+            Assert.AreEqual(300, last.coins, "10 % of the best run");
             Assert.IsTrue(quests.IsReady(0));
             Assert.AreEqual(1, quests.ReadyCount);
             Assert.AreEqual(0, save.Data.coins, "Nothing is paid by itself");
@@ -244,9 +244,63 @@ namespace ProjectB.Tests.EditMode
             QuestService quests = Service();
             Assert.AreEqual(60, quests.CoinsPerQuest, "No best run: the floor");
             save.Data.bestRunCoins = 100;
-            Assert.AreEqual(60, quests.CoinsPerQuest, "30 % of 100 is below the floor");
+            Assert.AreEqual(60, quests.CoinsPerQuest, "10 % of 100 is below the floor");
             save.Data.bestRunCoins = 5000;
-            Assert.AreEqual(1500, quests.CoinsPerQuest);
+            Assert.AreEqual(500, quests.CoinsPerQuest, "10 % of 5 000");
+        }
+
+        // ---------------------------------------------------------------- Star "Coins for Quests"
+
+        private const string TREE_PATH = "Assets/Resources/TalentTree.asset";
+
+        private QuestService ServiceWithStar(int starLevel)
+        {
+            var tree = UnityEditor.AssetDatabase.LoadAssetAtPath<TalentTreeData>(TREE_PATH);
+            Assert.IsNotNull(tree, TREE_PATH);
+            save.SetTalentLevel("loot_quests", starLevel, saveImmediately: false);
+            var talents = new TalentTreeManager(save, tree, null);
+            disposables.Add(talents);
+            var service = new QuestService(save, config, catalog, new System.Random(11), talents);
+            service.Initialize();
+            return service;
+        }
+
+        [Test]
+        public void Star_AddsHalfOfTheBaseShare_PerLevel_AndTheClaimPaysIt()
+        {
+            save.Data.bestRunCoins = 3000;
+            Assert.AreEqual(300, ServiceWithStar(0).CoinsPerQuest, "10 % of 3 000 without the star");
+            Assert.AreEqual(450, ServiceWithStar(1).CoinsPerQuest, "15 %: +50 % of the base 10 %");
+            Assert.AreEqual(750, ServiceWithStar(3).CoinsPerQuest, "25 %");
+
+            QuestService quests = ServiceWithStar(5);
+            Assert.AreEqual(250f, quests.StarBonusPercent, 1e-4f, "5 × 50 %");
+            Assert.AreEqual(1050, quests.CoinsPerQuest, "35 % at level 5");
+            Board(0, "kill_enemies", "survive_minutes", "barrels");
+            quests.AddProgress(QuestKind.KillEnemies, 300);
+            Assert.IsTrue(quests.Claim(0));
+            Assert.AreEqual(1050, save.Data.coins, "The claim pays the raised share");
+
+            save.Data.bestRunCoins = 100;
+            Assert.AreEqual(60, quests.CoinsPerQuest, "The floor stays: 35 % of 100 is below it");
+        }
+
+        [Test]
+        public void ShippedStar_IsARoundLootStarUnderOfflineIncome_FiveLevelsOfFiftyPercent()
+        {
+            var tree = UnityEditor.AssetDatabase.LoadAssetAtPath<TalentTreeData>(TREE_PATH);
+            TalentNodeData star = tree.GetById("loot_quests");
+            Assert.IsNotNull(star, "loot_quests is in the tree");
+            Assert.IsTrue(star.IsLeveled, "Round star bought with coins");
+            Assert.AreEqual(TalentBranch.Loot, star.branch);
+            CollectionAssert.AreEqual(new[] { "loot_offline" }, star.prerequisiteIds);
+            Assert.AreEqual(5, star.MaxLevel);
+            Assert.AreEqual(50f, star.GetEffectValue(TalentEffectType.QuestCoinsPercent), 1e-5f, "+50 % of the base share a level");
+            Assert.AreEqual(32, (int)TalentEffectType.QuestCoinsPercent, "Enum values are never reused");
+            int[] prices = new int[star.MaxLevel];
+            for (int l = 0; l < prices.Length; l++) prices[l] = star.GetCostForLevel(l);
+            CollectionAssert.AreEqual(new[] { 200, 270, 365, 490, 665 }, prices, "Priced like Offline Income");
+            Assert.AreEqual("quest_income", star.icon.name);
         }
 
         [Test]
@@ -574,7 +628,7 @@ namespace ProjectB.Tests.EditMode
         public void Window_ShowsTheBoard_AndADoneQuestIsClaimedByItsButton()
         {
             QuestService quests = Service();
-            save.Data.bestRunCoins = 1000;
+            save.Data.bestRunCoins = 3000;
             quests.DevCompleteFirst();
             quests.AddProgress(QuestKind.SurviveMinutes, 4 * 60 + 30);
             QuestsPopupUI popup = BuildWindow(quests, out QuestRowUI[] rows);

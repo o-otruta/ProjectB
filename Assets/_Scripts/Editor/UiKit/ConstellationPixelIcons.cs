@@ -92,6 +92,20 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Set(8, 8, YL); p.Set(9, 7, YL);
                 p.Set(12, 2, YL); p.Set(14, 5, W);
             });
+            // 22.7 "Coins for Quests": the hub's quest scroll with a tick over a gold coin (income), like Offline Income.
+            yield return Coloured("quest_income", p =>
+            {
+                p.Rect(2, 3, 10, 10, YL);
+                p.Rect(2, 3, 3, 10, Y);
+                p.Rect(1, 1, 11, 2, T);
+                p.Rect(1, 11, 11, 12, T);
+                p.Line(4.2f, 6.4f, 5.6f, 8.0f, 1.4f, N);
+                p.Line(5.6f, 8.0f, 8.8f, 4.2f, 1.4f, N);
+                p.Circle(11.2f, 11.2f, 4.4f, YD);
+                p.Circle(11.2f, 11.2f, 3.5f, Y);
+                p.Rect(11, 9, 11, 13, YD);
+                p.Set(9, 9, YL); p.Set(10, 8, YL);
+            });
             yield return Coloured("heal", p =>
             {
                 p.Circle(5.4f, 6, 3.3f, R);

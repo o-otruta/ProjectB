@@ -343,7 +343,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsEmpty(n.Validate(), n.Validate());
             }
             Assert.IsNotNull(origin);
-            Assert.AreEqual(37, tree.nodes.Count, "Start + 36 stars (21.7: the 12 synergy stars are gone; 22.4g: + Elemental Protection; 22.7a: + Offline Income)");
+            Assert.AreEqual(38, tree.nodes.Count, "Start + 37 stars (21.7: the 12 synergy stars are gone; 22.4g: + Elemental Protection; 22.7a: + Offline Income; 22.7: + Coins for Quests)");
 
             var children = new Dictionary<string, List<string>>();
             foreach (TalentNodeData n in tree.nodes)
@@ -506,7 +506,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(50f, mgr.GetTotalEffect(TalentEffectType.ElementProtectionPercent), 1e-4f, "−50 % at most");
         }
 
-        /// <summary>Totals of the shipped map for the documents (CONTEXT 4.2). 22.4g: 20 → 21 round stars; 22.7a: → 22.</summary>
+        /// <summary>Totals of the shipped map for the documents (CONTEXT 4.2). 22.4g: 20 → 21 round stars; 22.7a: → 22; 22.7: → 23.</summary>
         [Test]
         public void ShippedTree_RoundAndKeyStarTotals()
         {
@@ -526,10 +526,10 @@ namespace ProjectB.Tests.EditMode
                     shards += n.shardCost;
                 }
             }
-            Assert.AreEqual(22, round, "Round stars");
+            Assert.AreEqual(23, round, "Round stars");
             Assert.AreEqual(14, key, "Key stars");
-            Assert.AreEqual(123, levels, "Levels of every round star");
-            Assert.AreEqual(53985, coins, "Coins for every round star level");
+            Assert.AreEqual(128, levels, "Levels of every round star");
+            Assert.AreEqual(55975, coins, "Coins for every round star level");
             Assert.AreEqual(180, shards, "Shards for every key star");
         }
 

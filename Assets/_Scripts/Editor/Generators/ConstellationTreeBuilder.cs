@@ -11,6 +11,7 @@ namespace ProjectB.Editor
     /// 21.7: the Synergies branch is gone — 35 stars in four branches, key stars cost 180 Shards in total.
     /// 22.4g: + Elemental Protection — 36 stars (21 round, 14 key).
     /// 22.7a: + Offline Income — 37 stars (22 round, 14 key); the first star with two effects per level.
+    /// 22.7: + Coins for Quests — 38 stars (23 round, 14 key).
     /// Idempotent: re-running with unchanged tables leaves every asset untouched.
     /// Coordinates are mockup units (Origin at 0,0, Y down) and are converted to canvas units (Y up) × <see cref="LAYOUT_SCALE"/>.
     /// </summary>
@@ -108,6 +109,9 @@ namespace ProjectB.Editor
             // 22.7a: below Coins, left of Starting Level — the only free spot next to its parent inside the map's bounds.
             L("loot_offline", TalentBranch.Loot, 185, 160, P("loot_coins"), "Offline Income", "offline_income", 5, 1, 200, 1.35f, TalentEffectType.OfflineIncomeHours)
                 .With(TalentEffectType.OfflineIncomePercent, 20),
+            // 22.7: below Offline Income, so the two retention stars make one line under Coins; +50 % of the base quest
+            // share a level (10 % of the best run → 35 % at level 5). Priced like Offline Income.
+            L("loot_quests", TalentBranch.Loot, 185, 255, P("loot_offline"), "Coins for Quests", "quest_income", 5, 50, 200, 1.35f, TalentEffectType.QuestCoinsPercent),
             L("loot_reroll", TalentBranch.Loot, 275, 5, P("loot_xp", "loot_coins"), "Reroll", "dice", 3, 1, 300, 2.0f, TalentEffectType.FreeRerolls),
             L("loot_start_level", TalentBranch.Loot, 270, 115, P("loot_xp", "loot_coins"), "Starting Level", "up", 3, 1, 900, 1.9f, TalentEffectType.StartLevel),
             L("loot_barrels", TalentBranch.Loot, 365, 50, P("loot_reroll", "loot_start_level"), "Barrels", "barrel", 2, 2, 500, 1.5f, TalentEffectType.BarrelRespawnBonus),

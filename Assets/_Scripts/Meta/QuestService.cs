@@ -31,8 +31,9 @@ namespace ProjectB.Meta
     /// Plan 22.7d: the endless quests. Three quests are on the board (<see cref="RetentionConfig.activeQuests"/>); progress
     /// carries over between runs, except for one-run quests, which start over with every run. A quest that reaches its
     /// target waits on the board, its progress frozen, until the player claims it in the quests window (author
-    /// 13.12.2026); the claim pays — coins from the best run with a floor, and a wheel ticket for every third quest while
-    /// the wheel is shown (<see cref="RetentionConfig.QuestsGiveTickets"/>) — and only then puts a quest of another kind
+    /// 13.12.2026); the claim pays — coins from the best run with a floor, raised by the "Coins for Quests" star, and a
+    /// wheel ticket for every third quest while the wheel is shown (<see cref="RetentionConfig.QuestsGiveTickets"/>) — and
+    /// only then puts a quest of another kind
     /// in its place, whose target is a little bigger the more often that kind was done. The run tracker
     /// (<c>QuestRunTracker</c>) feeds the progress; the attract fight has no tracker, so it never moves a quest.
     /// Progress calls allocate nothing: the board lives in <see cref="SaveData.quests"/> and reaches the disk with the
@@ -43,6 +44,7 @@ namespace ProjectB.Meta
         private readonly SaveManager saveManager;
         private readonly RetentionConfig config;
         private readonly QuestCatalog catalog;
+        private readonly TalentTreeManager talents;
         private readonly System.Random random;
         private readonly List<QuestDefinition> candidates = new List<QuestDefinition>(16);
 
@@ -53,16 +55,19 @@ namespace ProjectB.Meta
         public event Action<QuestCompletion> Completed;
 
         [Inject]
-        public QuestService(SaveManager saveManager, RetentionConfig config, QuestCatalog catalog)
-            : this(saveManager, config, catalog, new System.Random()) { }
+        public QuestService(SaveManager saveManager, RetentionConfig config, QuestCatalog catalog,
+            TalentTreeManager talents = null)
+            : this(saveManager, config, catalog, new System.Random(), talents) { }
 
         /// <summary>Tests pass a seeded generator.</summary>
-        public QuestService(SaveManager saveManager, RetentionConfig config, QuestCatalog catalog, System.Random random)
+        public QuestService(SaveManager saveManager, RetentionConfig config, QuestCatalog catalog, System.Random random,
+            TalentTreeManager talents = null)
         {
             this.saveManager = saveManager;
             this.config = config != null ? config : RetentionConfig.CreateRuntimeDefault();
             this.catalog = catalog != null ? catalog : QuestCatalog.CreateRuntimeDefault();
             this.random = random ?? new System.Random();
+            this.talents = talents;
         }
 
         private SaveData Data => saveManager?.Data;
@@ -127,8 +132,11 @@ namespace ProjectB.Meta
             }
         }
 
-        /// <summary>Coins one completed quest pays now.</summary>
-        public int CoinsPerQuest => config.QuestCoins(Data != null ? Data.bestRunCoins : 0);
+        /// <summary>Coins one completed quest pays now: the share of the best run, raised by the star.</summary>
+        public int CoinsPerQuest => config.QuestCoins(Data != null ? Data.bestRunCoins : 0, StarBonusPercent);
+
+        /// <summary>% the "Coins for Quests" star adds to the base share (+50 a level).</summary>
+        public float StarBonusPercent => talents != null ? talents.GetTotalEffect(TalentEffectType.QuestCoinsPercent) : 0f;
 
         /// <summary>
         /// The player claims the quest at <paramref name="index"/>: pays it, counts it and puts a quest of another kind in
@@ -140,7 +148,7 @@ namespace ProjectB.Meta
             SaveData data = Data;
             QuestSlotData slot = data.quests[index];
             QuestDefinition quest = catalog.Find(slot.id);
-            int coins = config.QuestCoins(data.bestRunCoins);
+            int coins = CoinsPerQuest;
             data.questsCompleted++;
             int tickets = config.QuestsGiveTickets && data.questsCompleted % Mathf.Max(1, config.questsPerTicket) == 0 ? 1 : 0;
             if (quest != null)

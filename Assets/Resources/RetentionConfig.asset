@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 595abf9ae41d07d4d85b5beea14f734d, type: 3}
   m_Name: RetentionConfig
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.RetentionConfig
-  offlineRatePercentPerHour: 60
+  offlineRatePercentPerHour: 10
   offlineMinCoinsPerHour: 50
   offlineBaseCapHours: 2
   offlineMinAwayMinutes: 5
@@ -102,6 +102,6 @@ MonoBehaviour:
   wheelSpinSeconds: 3
   wheelSpinTurns: 5
   activeQuests: 3
-  questCoinPercentOfBest: 30
+  questCoinPercentOfBest: 10
   questMinCoins: 60
   questsPerTicket: 3

@@ -78,7 +78,7 @@ namespace ProjectB.Tests.EditMode
         {
             var shipped = Resources.Load<RetentionConfig>(RetentionConfig.RESOURCE_PATH);
             Assert.IsNotNull(shipped, "Resources/RetentionConfig.asset");
-            Assert.AreEqual(60f, shipped.offlineRatePercentPerHour, 1e-4f, "60 % of the best run per hour");
+            Assert.AreEqual(10f, shipped.offlineRatePercentPerHour, 1e-4f, "10 % of the best run per hour (author 13.12.2026)");
             Assert.AreEqual(50, shipped.offlineMinCoinsPerHour);
             Assert.AreEqual(2f, shipped.offlineBaseCapHours, 1e-4f, "2 h without the star");
             Assert.AreEqual(5f, shipped.offlineMinAwayMinutes, 1e-4f);
@@ -90,18 +90,18 @@ namespace ProjectB.Tests.EditMode
             OfflineIncomeService service = Service();
             Assert.AreEqual(0, service.CoinsPerHour, "No best run yet — nothing to base the rate on");
 
-            save.Data.bestRunCoins = 400;
-            Assert.AreEqual(240, service.CoinsPerHour, "60 % of 400");
+            save.Data.bestRunCoins = 2400;
+            Assert.AreEqual(240, service.CoinsPerHour, "10 % of 2 400");
             Assert.AreEqual(480, service.CapCoins, "2 h × 240");
 
             save.Data.bestRunCoins = 10;
-            Assert.AreEqual(50, service.CoinsPerHour, "6 a hour is below the floor of 50");
+            Assert.AreEqual(50, service.CoinsPerHour, "1 a hour is below the floor of 50");
         }
 
         [Test]
         public void Absence_AddsIncomeForTheTimeAway()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             OfflineIncomeService service = Service();
             LastSeen(1.5);
 
@@ -115,7 +115,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Absence_StopsAtTheCap_AndAnotherAbsenceAddsNothing()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             OfflineIncomeService service = Service();
             LastSeen(10);
             Assert.AreEqual(480, service.CountAbsence(), "10 h away pays 2 h");
@@ -130,7 +130,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void TwoShortAbsences_AddUpToTheCapTogether()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             OfflineIncomeService service = Service();
             LastSeen(1.5);
             service.CountAbsence();
@@ -145,7 +145,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ShortAbsence_FirstLaunch_ClockSetBack_AndNoBestRun_EarnNothing()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             OfflineIncomeService service = Service();
 
             LastSeen(4.0 / 60.0);
@@ -171,7 +171,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Claim_CreditsThePile_AndEmptiesIt()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             save.Data.coins = 100;
             OfflineIncomeService service = Service();
             int changes = 0;
@@ -191,7 +191,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void ClaimDouble_CreditsTwiceThePile()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             OfflineIncomeService service = Service();
             LastSeen(1);
             service.CountAbsence();
@@ -204,7 +204,7 @@ namespace ProjectB.Tests.EditMode
         {
             var storage = new InMemorySaveStorage();
             save.SetStorage(storage, reload: true);
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             OfflineIncomeService service = Service();
             LastSeen(1);
             service.CountAbsence();
@@ -220,7 +220,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void WhilePresent_EverySaveStampsNow_WhileAway_SavesKeepTheLeavingTime()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             var presence = new AppPresenceService(followApplicationFocus: false);
             disposables.Add(presence);
             OfflineIncomeService service = Service(presence);
@@ -248,7 +248,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Initialize_CountsTheAbsenceSinceTheLastSession_AndDisposeUnsubscribes()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             LastSeen(1);
             var presence = new AppPresenceService(followApplicationFocus: false);
             disposables.Add(presence);
@@ -270,7 +270,7 @@ namespace ProjectB.Tests.EditMode
         {
             var tree = AssetDatabase.LoadAssetAtPath<TalentTreeData>(TREE_PATH);
             Assert.IsNotNull(tree, TREE_PATH);
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             save.SetTalentLevel("loot_coins", 1, saveImmediately: false);
             save.SetTalentLevel("loot_offline", 2, saveImmediately: false);
             var talents = new TalentTreeManager(save, tree, null);
@@ -341,7 +341,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Window_OpensOnlyWithIncome_AndClosingItAnyWayCreditsThePile()
         {
-            save.Data.bestRunCoins = 400;
+            save.Data.bestRunCoins = 2400;
             save.Data.coins = 10;
             OfflineIncomeService service = Service();
 

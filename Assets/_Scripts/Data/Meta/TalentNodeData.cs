@@ -78,7 +78,9 @@ namespace ProjectB.Data
         /// <summary>Hours added to the offline income cap (22.7a, star "Offline Income").</summary>
         OfflineIncomeHours = 30,
         /// <summary>% added to the offline income rate (22.7a, star "Offline Income").</summary>
-        OfflineIncomePercent = 31
+        OfflineIncomePercent = 31,
+        /// <summary>% added to the coins a claimed quest pays, counted from the base share of the best run (star "Coins for Quests").</summary>
+        QuestCoinsPercent = 32
     }
 
     [Serializable]
