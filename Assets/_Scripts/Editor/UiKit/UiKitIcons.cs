@@ -157,6 +157,37 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Poly(O, V2(8, 1), V2(12.8f, 7), V2(12.8f, 11), V2(10.6f, 14.4f), V2(5.4f, 14.4f), V2(3.2f, 11), V2(3.2f, 7.2f), V2(6, 4.4f), V2(7, 7));
                 p.Circle(8, 11, 2.6f, Y);
             });
+            // Endless quests (22.7d): a reaction burst, an elite's crown and an explosive barrel.
+            yield return Def("spark", false, p =>
+            {
+                p.Poly(O, V2(8, 0.6f), V2(9.8f, 6.2f), V2(15.4f, 8), V2(9.8f, 9.8f), V2(8, 15.4f), V2(6.2f, 9.8f), V2(0.6f, 8), V2(6.2f, 6.2f));
+                p.Poly(Y, V2(8, 3.4f), V2(9.2f, 6.8f), V2(12.6f, 8), V2(9.2f, 9.2f), V2(8, 12.6f), V2(6.8f, 9.2f), V2(3.4f, 8), V2(6.8f, 6.8f));
+                p.Circle(8, 8, 1.6f, YL);
+                p.Set(2, 2, C); p.Set(3, 3, C); p.Set(13, 2, C); p.Set(12, 3, C);
+                p.Set(2, 13, C); p.Set(3, 12, C); p.Set(13, 13, C); p.Set(12, 12, C);
+            });
+            yield return Def("crown", false, p =>
+            {
+                p.Poly(Y, V2(1.4f, 4.6f), V2(5, 8.4f), V2(8, 2.4f), V2(11, 8.4f), V2(14.6f, 4.6f), V2(13.4f, 12.4f), V2(2.6f, 12.4f));
+                p.Rect(3, 11, 12, 13, YD);
+                p.Circle(1.6f, 4, 1.3f, YL);
+                p.Circle(8, 2, 1.3f, YL);
+                p.Circle(14.4f, 4, 1.3f, YL);
+                p.Circle(8, 8.6f, 1.6f, R);
+                p.Set(7, 8, RL);
+                p.Set(4, 10, YL); p.Set(5, 10, YL);
+            });
+            yield return Def("barrel", false, p =>
+            {
+                p.Poly(T, V2(4, 3), V2(12, 3), V2(13.4f, 6), V2(13.4f, 11), V2(12, 14.6f), V2(4, 14.6f), V2(2.6f, 11), V2(2.6f, 6));
+                p.Rect(4, 4, 5, 13, Boot);
+                p.Rect(3, 5, 12, 6, SD);
+                p.Rect(3, 11, 12, 12, SD);
+                p.Rect(4, 3, 11, 3, TD);
+                p.Line(8, 2.8f, 9.6f, 0.8f, 1f, K);
+                p.Set(10, 0, Y); p.Set(10, 1, O); p.Set(11, 0, O);
+                p.Rect(6, 8, 9, 9, R);
+            });
             yield return Def("ad", false, p =>
             {
                 p.Rect(2, 3, 13, 12, B);
@@ -411,6 +442,24 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Circle(12, 11, 1.8f, YL);
                 p.Poly(W, V2(9.5f, 0.5f), V2(14.5f, 0.5f), V2(12f, 4f));
                 p.Rect(6, 21, 17, 22, VD);
+            });
+            // Endless quests (22.7d): pixel fallback of the Blender-rendered icon_tab_quests.png — a scroll with ticks.
+            yield return Tab("tab_quests", p =>
+            {
+                p.Rect(5, 3, 18, 20, YL);
+                p.Rect(5, 3, 6, 20, Y);
+                p.Circle(5, 3, 2.2f, YD);
+                p.Circle(18, 20, 2.2f, YD);
+                p.Rect(4, 1, 19, 2, T);
+                p.Rect(4, 21, 19, 22, T);
+                p.Line(8, 7, 9.4f, 8.6f, 1.2f, N);
+                p.Line(9.4f, 8.6f, 12, 5.6f, 1.2f, N);
+                p.Rect(13, 7, 16, 7, TD);
+                p.Line(8, 12, 9.4f, 13.6f, 1.2f, N);
+                p.Line(9.4f, 13.6f, 12, 10.6f, 1.2f, N);
+                p.Rect(13, 12, 16, 12, TD);
+                p.Rect(8, 17, 9, 18, TD);
+                p.Rect(11, 17, 16, 17, TD);
             });
             yield return Tab("tab_bonus", p =>
             {

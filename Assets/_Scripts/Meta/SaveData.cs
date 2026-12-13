@@ -72,6 +72,16 @@ namespace ProjectB.Meta
         // Spins made, for the stats and later achievements
         public int wheelSpins;
 
+        // --- Endless quests (22.7d) ---
+        // The quests on the board (QuestService keeps RetentionConfig.activeQuests of them)
+        public List<QuestSlotData> quests = new List<QuestSlotData>();
+        // Completions per quest id: each one raises that quest's next target
+        public SerializableDictionary<string, int> questCompletions = new SerializableDictionary<string, int>();
+        // Quests completed in total (every third gives a wheel ticket)
+        public int questsCompleted;
+        // questsCompleted when the quests window was last opened (the hub badge counts the rest)
+        public int questsSeen;
+
         // --- Настройки ---
         public const float DEFAULT_MUSIC_VOLUME = 0.85f;
         public const float DEFAULT_SFX_VOLUME = 0.85f;
@@ -107,5 +117,14 @@ namespace ProjectB.Meta
         // --- Версионирование ---
         public const int CURRENT_SAVE_VERSION = 3;
         public int saveVersion = CURRENT_SAVE_VERSION;
+    }
+
+    /// <summary>One quest on the board (22.7d): which quest, its target and the progress toward it, in progress units.</summary>
+    [System.Serializable]
+    public class QuestSlotData
+    {
+        public string id;
+        public int target;
+        public int progress;
     }
 }

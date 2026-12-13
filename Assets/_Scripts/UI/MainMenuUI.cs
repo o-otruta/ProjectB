@@ -41,6 +41,7 @@ namespace ProjectB.UI
         [FormerlySerializedAs("dailyBonusButton")]
         [SerializeField] private Button giftsButton;
         [SerializeField] private Button wheelButton;
+        [SerializeField] private Button questsButton;
         [SerializeField] private Button settingsButton;
 
         [Header("Currency & Badges")]
@@ -53,6 +54,7 @@ namespace ProjectB.UI
         [FormerlySerializedAs("dailyBonusBadge")]
         [SerializeField] private BadgeUI giftsBadge;
         [SerializeField] private BadgeUI wheelBadge;
+        [SerializeField] private BadgeUI questsBadge;
 
         [Header("Overlay Screens & Popups")]
         [SerializeField] private ConstellationTreeUI constellationTreeUI;
@@ -71,6 +73,7 @@ namespace ProjectB.UI
 
         private SaveManager saveManager;
         private PlaytimeGiftService gifts;
+        private QuestService quests;
         private AchievementManager achievementManager;
         private AudioManager audioManager;
         private LocalizationService localization;
@@ -101,6 +104,7 @@ namespace ProjectB.UI
         public Button AchievementsButton => achievementsButton;
         public Button GiftsButton => giftsButton;
         public Button WheelButton => wheelButton;
+        public Button QuestsButton => questsButton;
         public Button SettingsButton => settingsButton;
         public bool IsHubVisible => hubRoot == null ? selectedTab == TAB_PLAY : hubRoot.activeSelf;
         /// <summary>A modal window (settings, a retention window, an achievement reward) covers the hub.</summary>
@@ -116,7 +120,8 @@ namespace ProjectB.UI
             GameInputService gameInput = null,
             InputModeService inputModeService = null,
             TalentTreeManager talentTreeManager = null,
-            MapSelectionService mapSelection = null)
+            MapSelectionService mapSelection = null,
+            QuestService quests = null)
         {
             UnsubscribeInputMode();
             if (this.talentTreeManager != null)
@@ -127,6 +132,8 @@ namespace ProjectB.UI
             this.saveManager = saveManager;
             if (this.gifts != null) this.gifts.Changed -= UpdateBadges;
             this.gifts = gifts;
+            if (this.quests != null) this.quests.Changed -= UpdateBadges;
+            this.quests = quests;
             this.achievementManager = achievementManager;
             this.audioManager = audioManager;
             this.localization = localization;
@@ -150,6 +157,12 @@ namespace ProjectB.UI
             {
                 this.gifts.Changed -= UpdateBadges;
                 this.gifts.Changed += UpdateBadges;
+            }
+
+            if (this.quests != null)
+            {
+                this.quests.Changed -= UpdateBadges;
+                this.quests.Changed += UpdateBadges;
             }
 
             if (this.achievementManager != null)
@@ -242,6 +255,7 @@ namespace ProjectB.UI
             if (mapSelection != null) mapSelection.SelectionChanged -= HandleMapChanged;
             if (heroSelectionUI != null) heroSelectionUI.AvailabilityChanged -= RefreshPlayAvailability;
             if (gifts != null) gifts.Changed -= UpdateBadges;
+            if (quests != null) quests.Changed -= UpdateBadges;
             if (achievementManager != null) achievementManager.OnAchievementUnlocked -= HandleAchievementUnlocked;
             if (talentTreeManager != null) talentTreeManager.OnTreeChanged -= UpdateBadges;
             if (localization != null) localization.LanguageChanged -= RefreshFtueGuide;
@@ -255,6 +269,7 @@ namespace ProjectB.UI
             if (achievementsButton != null) achievementsButton.onClick.AddListener(OnAchievementsClicked);
             if (giftsButton != null) giftsButton.onClick.AddListener(OnGiftsClicked);
             if (wheelButton != null) wheelButton.onClick.AddListener(OnWheelClicked);
+            if (questsButton != null) questsButton.onClick.AddListener(OnQuestsClicked);
             if (settingsButton != null) settingsButton.onClick.AddListener(OnSettingsClicked);
             if (constellationBackButton != null) constellationBackButton.onClick.AddListener(OnPlayClicked);
             if (abilitiesBackButton != null) abilitiesBackButton.onClick.AddListener(OnPlayClicked);
@@ -269,6 +284,7 @@ namespace ProjectB.UI
             if (achievementsButton != null) achievementsButton.onClick.RemoveListener(OnAchievementsClicked);
             if (giftsButton != null) giftsButton.onClick.RemoveListener(OnGiftsClicked);
             if (wheelButton != null) wheelButton.onClick.RemoveListener(OnWheelClicked);
+            if (questsButton != null) questsButton.onClick.RemoveListener(OnQuestsClicked);
             if (settingsButton != null) settingsButton.onClick.RemoveListener(OnSettingsClicked);
             if (constellationBackButton != null) constellationBackButton.onClick.RemoveListener(OnPlayClicked);
             if (abilitiesBackButton != null) abilitiesBackButton.onClick.RemoveListener(OnPlayClicked);
@@ -351,6 +367,7 @@ namespace ProjectB.UI
             Add(constellationButton);
             Add(wheelButton);
             Add(giftsButton);
+            Add(questsButton);
             Add(abilitiesButton);
             Add(achievementsButton);
             Add(settingsButton);
@@ -457,6 +474,7 @@ namespace ProjectB.UI
             int affordableStars = talentTreeManager != null ? talentTreeManager.GetAffordableCount() : 0;
             int readyGifts = gifts != null ? gifts.ReadyCount : 0;
             int tickets = saveManager != null && saveManager.Data != null ? saveManager.Data.wheelTickets : 0;
+            int finishedQuests = quests != null ? quests.UnseenCompleted : 0;
 
             RefreshFtueGuide();
 
@@ -465,6 +483,7 @@ namespace ProjectB.UI
             if (achievementsBadge != null) achievementsBadge.SetActive(newAchievements > 0);
             if (giftsBadge != null) giftsBadge.SetCount(readyGifts);
             if (wheelBadge != null) wheelBadge.SetCount(tickets);
+            if (questsBadge != null) questsBadge.SetCount(finishedQuests);
         }
 
         /// <summary>Re-evaluates onboarding step and moves highlight + bubble onto a visible target.</summary>
@@ -666,6 +685,15 @@ namespace ProjectB.UI
             MenuPopupUI wheelPopup = FindMenuPopup<LuckyWheelPopupUI>();
             if (wheelPopup != null) wheelPopup.Show();
             else Debug.LogWarning("[MainMenuUI] LuckyWheelPopupUI is missing under the menu canvas!");
+            RefreshFtueGuide();
+        }
+
+        public void OnQuestsClicked()
+        {
+            audioManager?.PlaySfx(SfxType.UiClick, randomizePitch: false);
+            MenuPopupUI questsPopup = FindMenuPopup<QuestsPopupUI>();
+            if (questsPopup != null) questsPopup.Show();
+            else Debug.LogWarning("[MainMenuUI] QuestsPopupUI is missing under the menu canvas!");
             RefreshFtueGuide();
         }
 

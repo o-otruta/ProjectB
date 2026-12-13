@@ -335,6 +335,7 @@ namespace ProjectB.UI
         public Sprite tabAchievements;
         public Sprite tabBonus;
         public Sprite tabWheel;
+        public Sprite tabQuests;
         public Sprite iconPointer;
 
         [Header("TMP inline sprites (<sprite name=coin>)")]

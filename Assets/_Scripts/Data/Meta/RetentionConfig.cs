@@ -78,7 +78,7 @@ namespace ProjectB.Data
     }
 
     /// <summary>
-    /// Plan 22.7: retention without ads — offline income, playtime gifts and the lucky wheel now, quests next.
+    /// Plan 22.7: retention without ads — offline income, playtime gifts, the lucky wheel and endless quests.
     /// Every coin reward here scales with the player's best run (<c>SaveData.bestRunCoins</c>) and has a floor, so a new
     /// player with a small best run still gets a useful reward. Starting numbers; tuned by Basic Launch metrics.
     /// Loaded from <c>Resources/RetentionConfig</c> and injected through <c>RootLifetimeScope</c>.
@@ -138,6 +138,26 @@ namespace ProjectB.Data
             new WheelSector(5f, coinPercentOfBest: 200f, minCoins: 400),
             new WheelSector(3f, shards: 5),
         };
+
+        /// <summary>Quests on the board by default; the quests window is built with this many rows.</summary>
+        public const int DefaultActiveQuests = 3;
+
+        [Header("Endless quests (22.7d)")]
+        [Tooltip("Quests on the board at once; a completed one is replaced by a quest of another kind at once.")]
+        [Min(1)] public int activeQuests = DefaultActiveQuests;
+        [Tooltip("Coins for a completed quest, as a percent of the best run's coins.")]
+        [Min(0f)] public float questCoinPercentOfBest = 30f;
+        [Tooltip("The quest coins never drop below this (also the amount before the first run).")]
+        [Min(0)] public int questMinCoins = 60;
+        [Tooltip("Every N-th completed quest also gives a lucky wheel ticket.")]
+        [Min(1)] public int questsPerTicket = 3;
+
+        /// <summary>Coins of one completed quest for a player whose best run earned <paramref name="bestRunCoins"/>.</summary>
+        public int QuestCoins(int bestRunCoins)
+        {
+            int share = Mathf.RoundToInt(Mathf.Max(0, bestRunCoins) * questCoinPercentOfBest / 100f);
+            return Mathf.Max(questMinCoins, share);
+        }
 
         /// <summary>Defaults for tests and scenes without the asset.</summary>
         public static RetentionConfig CreateRuntimeDefault()

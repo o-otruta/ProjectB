@@ -299,6 +299,22 @@ namespace ProjectB.Tests.PlayMode
             yield return Capture($"menu_wheel_empty_{suffix}.png");
             wheel.Hide();
             yield return null;
+
+            // Endless quests (22.7d): two done (one more to the ticket), enemies and minutes on the way, and a one-run
+            // quest with its "In one run" caption.
+            save.Data.quests.Clear();
+            save.Data.quests.Add(new QuestSlotData { id = "kill_enemies", target = 380, progress = 214 });
+            save.Data.quests.Add(new QuestSlotData { id = "survive_minutes", target = 600, progress = 270 });
+            save.Data.quests.Add(new QuestSlotData { id = "hero_level", target = 12, progress = 9 });
+            save.Data.questsCompleted = 2;
+            save.Data.questsSeen = 2;
+            menu.OnQuestsClicked();
+            yield return WaitRealtime(0.6f);
+            var questsPopup = menu.FindMenuPopup<QuestsPopupUI>();
+            Assert.That(questsPopup != null && questsPopup.IsOpen, Is.True, "Quests window");
+            yield return Capture($"menu_quests_{suffix}.png");
+            questsPopup.Hide();
+            yield return null;
         }
 
         private static IEnumerator CaptureMenuFtue(SaveManager save, string suffix)

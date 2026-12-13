@@ -32,6 +32,9 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<OfflineIncomeService>().AsSelf();
             builder.RegisterEntryPoint<PlaytimeGiftService>().AsSelf();
             builder.Register<LuckyWheelService>(Lifetime.Singleton);
+            QuestCatalog questCatalog = Resources.Load<QuestCatalog>(QuestCatalog.RESOURCE_PATH);
+            builder.RegisterInstance(questCatalog != null ? questCatalog : QuestCatalog.CreateRuntimeDefault());
+            builder.RegisterEntryPoint<QuestService>().AsSelf();
             builder.Register<SelectedHeroService>(Lifetime.Singleton);
             MapCatalog maps = Resources.Load<MapCatalog>(MapCatalog.ResourcePath);
             builder.RegisterInstance(maps != null ? maps : ScriptableObject.CreateInstance<MapCatalog>());

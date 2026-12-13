@@ -877,6 +877,63 @@ def build_wheel_voxels() -> dict:
     return v
 
 
+# ---------------------------------------------------------------------------
+# 8. Tab_Quests — Endless quests (22.7d): a parchment list on two wooden rollers,
+#    two rows ticked in green, the third waiting
+# ---------------------------------------------------------------------------
+def build_quests_voxels() -> dict:
+    v: dict = {}
+    PAPER, PAPER_HI, PAPER_DK = "#F4E3B5", "#FFF4D6", "#CDB27A"
+    INK = "#7A5A3A"
+    CHECK, CHECK_HI, CHECK_DK = "#3FCF7A", "#8CF0B0", "#1E8A4C"
+    WOOD, WOOD_HI, WOOD_DK = "#9A5A2E", "#C07A42", "#5E3418"
+    GOLD, GOLD_HI = "#FFC019", "#FFE66E"
+
+    # Paper sheet in the X-Z plane facing the camera (-Y): x in [-7..7], z in [-8..8], 2 voxels thick.
+    for z in range(-8, 9):
+        for x in range(-7, 8):
+            col = PAPER_HI if (x <= -5 or z >= 6) else (PAPER_DK if (x >= 6 or z <= -7) else PAPER)
+            set_vox(v, x, 0, z, MAT_MATTE, col)
+            set_vox(v, x, 1, z, MAT_MATTE, PAPER_DK)
+
+    # Three rows: a box on the left, an ink line on the right; the top two are ticked.
+    for row, z0 in enumerate((4, -1, -6)):
+        for x in range(-5, -1):
+            for z in range(z0 - 1, z0 + 3):
+                if x in (-5, -2) or z in (z0 - 1, z0 + 2):
+                    set_vox(v, x, -1, z, MAT_MATTE, INK)
+        for x in range(0, 6):
+            set_vox(v, x, -1, z0 + 1, MAT_MATTE, INK)
+            if x < 4:
+                set_vox(v, x, -1, z0 - 1, MAT_MATTE, INK)
+        if row < 2:
+            # A chunky green tick that overflows its box, standing proud of the paper.
+            for i, (x, z) in enumerate(((-6, z0 + 1), (-5, z0), (-4, z0 - 1), (-3, z0), (-2, z0 + 1), (-1, z0 + 2), (0, z0 + 3))):
+                for dz in (0, 1):
+                    for y in (-2, -3):
+                        col = CHECK_HI if (y == -3 and dz == 1) else (CHECK_DK if y == -2 and dz == 0 else CHECK)
+                        set_vox(v, x, y, z + dz, MAT_MATTE, col)
+
+    # Wooden rollers above and below the sheet, with gold end caps.
+    for zc in (10, -10):
+        for x in range(-8, 9):
+            for y in range(-1, 3):
+                for z in range(zc - 1, zc + 2):
+                    if math.hypot(y - 0.5, z - zc) > 1.8:
+                        continue
+                    if abs(x) == 8:
+                        col = GOLD_HI if (y <= 0 and z >= zc) else GOLD
+                        set_vox(v, x, y, z, MAT_METAL, col)
+                    else:
+                        col = WOOD_HI if (y <= 0 and z >= zc) else (WOOD_DK if (y >= 2 or z < zc) else WOOD)
+                        set_vox(v, x, y, z, MAT_MATTE, col)
+        # The paper wraps into the roller.
+        for x in range(-7, 8):
+            set_vox(v, x, -1, zc - 1 if zc > 0 else zc + 1, MAT_MATTE, PAPER_DK)
+
+    return v
+
+
 def setup_studio(scene: bpy.types.Scene) -> tuple[bpy.types.Collection, bpy.types.Object]:
     studio_col = bpy.data.collections.new("Studio")
     scene.collection.children.link(studio_col)
@@ -1129,6 +1186,7 @@ def main(only_names: set[str] | None = None):
         ("Tab_Bonus", "icon_tab_bonus.png", build_bonus_voxels, 4.4, -24.0, 25.0, 0.81),
         ("Tab_Constellations", "icon_tab_constellations.png", build_constellations_voxels, 6.6, -20.0, 18.0, 0.84),
         ("Tab_Wheel", "icon_tab_wheel.png", build_wheel_voxels, 8.8, -18.0, 12.0, 0.84),
+        ("Tab_Quests", "icon_tab_quests.png", build_quests_voxels, 11.0, -20.0, 14.0, 0.84),
     ]
 
     collections: list[bpy.types.Collection] = []

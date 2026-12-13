@@ -100,3 +100,7 @@ MonoBehaviour:
     tickets: 0
   wheelSpinSeconds: 3
   wheelSpinTurns: 5
+  activeQuests: 3
+  questCoinPercentOfBest: 30
+  questMinCoins: 60
+  questsPerTicket: 3

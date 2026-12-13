@@ -1,0 +1,575 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using NUnit.Framework;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+using ProjectB.Core;
+using ProjectB.Core.Events;
+using ProjectB.Data;
+using ProjectB.Meta;
+using ProjectB.UI;
+using Object = UnityEngine.Object;
+
+namespace ProjectB.Tests.EditMode
+{
+    /// <summary>
+    /// Plan 22.7d: the endless quests. Three quests on the board, progress from run events that carries over between runs
+    /// (one-run quests start over), a completed quest pays at once — coins from the best run with a floor, a wheel ticket
+    /// every third quest — and is replaced by a quest of another kind whose target grows with that kind's completions.
+    /// </summary>
+    public class QuestTests
+    {
+        private readonly List<IDisposable> disposables = new List<IDisposable>();
+        private readonly List<Object> created = new List<Object>();
+        private InMemorySaveStorage storage;
+        private SaveManager save;
+        private RetentionConfig config;
+        private QuestCatalog catalog;
+
+        [SetUp]
+        public void SetUp()
+        {
+            storage = new InMemorySaveStorage();
+            save = new SaveManager(storage);
+            disposables.Add(save);
+            config = RetentionConfig.CreateRuntimeDefault();
+            created.Add(config);
+            catalog = QuestCatalog.CreateRuntimeDefault();
+            created.Add(catalog);
+            created.AddRange(catalog.quests);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            for (int i = disposables.Count - 1; i >= 0; i--) disposables[i]?.Dispose();
+            disposables.Clear();
+            foreach (Object o in created)
+            {
+                if (o != null) Object.DestroyImmediate(o);
+            }
+            created.Clear();
+        }
+
+        private QuestService Service(int seed = 11)
+        {
+            var service = new QuestService(save, config, catalog, new System.Random(seed));
+            service.Initialize();
+            return service;
+        }
+
+        /// <summary>Puts these quests on the board with their start targets (or <paramref name="target"/>).</summary>
+        private void Board(int target, params string[] ids)
+        {
+            save.Data.quests.Clear();
+            foreach (string id in ids)
+            {
+                QuestDefinition quest = catalog.Find(id);
+                save.Data.quests.Add(new QuestSlotData { id = id, target = target > 0 ? target : quest.TargetFor(0) });
+            }
+        }
+
+        private int ProgressOf(QuestService service, string id)
+        {
+            for (int i = 0; i < service.ActiveCount; i++)
+            {
+                if (service.GetSlot(i).id == id) return service.GetSlot(i).progress;
+            }
+            Assert.Fail($"Quest {id} is not on the board");
+            return -1;
+        }
+
+        // --- Data ---
+
+        [Test]
+        public void CatalogAsset_MatchesTheSpecs_WithIconsAndStringsInEveryLanguage()
+        {
+            var asset = Resources.Load<QuestCatalog>(QuestCatalog.RESOURCE_PATH);
+            Assert.IsNotNull(asset, "Resources/QuestCatalog.asset exists (ProjectB/Meta/Rebuild Quests)");
+            QuestSpec[] specs = QuestCatalog.DefaultSpecs();
+            Assert.AreEqual(specs.Length, asset.Count, "One quest per spec");
+            Assert.AreEqual(9, specs.Length, "The brief's nine kinds");
+
+            var kinds = new HashSet<QuestKind>();
+            int starters = 0;
+            string[] languages = { "en", "uk", "ru" };
+            var tables = new string[languages.Length];
+            for (int l = 0; l < languages.Length; l++) tables[l] = Resources.Load<TextAsset>("Localization/" + languages[l]).text;
+            for (int i = 0; i < specs.Length; i++)
+            {
+                QuestDefinition quest = asset.Get(i);
+                Assert.AreEqual(specs[i].id, quest.id);
+                Assert.AreEqual(specs[i].kind, quest.kind);
+                Assert.AreEqual(specs[i].startTarget, quest.startTarget);
+                Assert.AreEqual(specs[i].maxTarget, quest.maxTarget);
+                Assert.AreEqual(specs[i].oneRun, quest.oneRun);
+                Assert.AreEqual(specs[i].starter, quest.starter);
+                Assert.IsNotNull(quest.icon, $"{quest.id} has its icon");
+                Assert.IsTrue(kinds.Add(quest.kind), $"{quest.id}: one quest per kind");
+                if (quest.starter) starters++;
+                for (int l = 0; l < languages.Length; l++)
+                {
+                    StringAssert.Contains("\"" + quest.titleKey + "\"", tables[l], $"{quest.titleKey} in {languages[l]}");
+                }
+            }
+            Assert.AreEqual(3, starters, "A new player starts with three quests");
+        }
+
+        [Test]
+        public void Targets_GrowByAQuarter_ToRoundNumbers_AndOneRunQuestsStopAtTheirCap()
+        {
+            int[] Sequence(string id, int count)
+            {
+                var values = new int[count];
+                for (int n = 0; n < count; n++) values[n] = catalog.Find(id).ShownTargetFor(n);
+                return values;
+            }
+
+            CollectionAssert.AreEqual(new[] { 300, 380, 470, 590, 730, 920, 1100, 1400 }, Sequence("kill_enemies", 8));
+            CollectionAssert.AreEqual(new[] { 5, 6, 8, 10, 12, 15, 19, 25 }, Sequence("kill_elites", 8));
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4 }, Sequence("kill_mini_bosses", 4), "Small targets still grow by one");
+            CollectionAssert.AreEqual(new[] { 10, 13, 16, 20, 25 }, Sequence("survive_minutes", 5));
+            CollectionAssert.AreEqual(new[] { 10, 12, 14, 16 }, Sequence("hero_level", 4), "The hero level grows by two");
+            Assert.AreEqual(30, catalog.Find("hero_level").ShownTargetFor(40), "Hero level stops at 30");
+            CollectionAssert.AreEqual(new[] { 30, 40, 45, 60, 75, 90, 110, 140, 150, 150 }, Sequence("combo", 10));
+            Assert.AreEqual(600, catalog.Find("survive_minutes").TargetFor(0), "Minutes count in seconds");
+
+            foreach (QuestDefinition quest in catalog.quests)
+            {
+                int previous = 0;
+                for (int n = 0; n < 40; n++)
+                {
+                    int target = quest.ShownTargetFor(n);
+                    if (quest.maxTarget > 0 && target == quest.maxTarget) break;
+                    Assert.Greater(target, previous, $"{quest.id}: the target grows with every completion ({n})");
+                    previous = target;
+                }
+            }
+        }
+
+        // --- Board ---
+
+        [Test]
+        public void NewPlayer_GetsTheThreeStarterQuests()
+        {
+            QuestService quests = Service();
+            Assert.AreEqual(3, quests.ActiveCount);
+            Assert.AreEqual("kill_enemies", quests.GetSlot(0).id);
+            Assert.AreEqual("survive_minutes", quests.GetSlot(1).id);
+            Assert.AreEqual("barrels", quests.GetSlot(2).id);
+            Assert.AreEqual(300, quests.ShownTarget(0));
+            Assert.AreEqual(10, quests.ShownTarget(1));
+            Assert.AreEqual(600, quests.GetSlot(1).target, "Ten minutes in seconds");
+            Assert.AreEqual(0, quests.CompletedTotal);
+            Assert.AreEqual(3, quests.QuestsToTicket);
+        }
+
+        [Test]
+        public void UnknownQuests_AreDropped_AndTheBoardIsRefilled()
+        {
+            save.Data.quests.Add(new QuestSlotData { id = "removed_quest", target = 10, progress = 3 });
+            save.Data.quests.Add(new QuestSlotData { id = "barrels", target = 5, progress = 4 });
+            QuestService quests = Service();
+            Assert.AreEqual(3, quests.ActiveCount);
+            Assert.AreEqual("barrels", quests.GetSlot(0).id, "A known quest keeps its place and progress");
+            Assert.AreEqual(4, quests.GetSlot(0).progress);
+            var kinds = new HashSet<QuestKind>();
+            for (int i = 0; i < quests.ActiveCount; i++)
+            {
+                Assert.IsNotNull(quests.GetQuest(i));
+                Assert.IsTrue(kinds.Add(quests.GetQuest(i).kind), "Three different kinds");
+            }
+        }
+
+        [Test]
+        public void Progress_CarriesOver_AndACompletedQuestPaysAndSavesAtOnce()
+        {
+            QuestService quests = Service();
+            save.Data.bestRunCoins = 1000;
+            int completions = 0;
+            QuestCompletion last = default;
+            quests.Completed += c => { completions++; last = c; };
+
+            quests.AddProgress(QuestKind.KillEnemies, 299);
+            Assert.AreEqual(0, completions);
+            Assert.AreEqual(299, quests.ShownProgress(0));
+
+            quests.AddProgress(QuestKind.KillEnemies, 5);
+            Assert.AreEqual(1, completions);
+            Assert.AreEqual("kill_enemies", last.quest.id);
+            Assert.AreEqual(300, last.shownTarget);
+            Assert.AreEqual(300, last.coins, "30 % of the best run");
+            Assert.AreEqual(0, last.tickets);
+            Assert.AreEqual(300, save.Data.coins);
+            Assert.AreEqual(1, save.Data.questsCompleted);
+            Assert.AreEqual(1, save.Data.questCompletions["kill_enemies"]);
+
+            var reloaded = new SaveManager(storage);
+            disposables.Add(reloaded);
+            Assert.AreEqual(300, reloaded.Data.coins, "The reward is saved with the completion");
+            Assert.AreEqual(1, reloaded.Data.questsCompleted);
+            Assert.AreEqual(3, reloaded.Data.quests.Count, "The board is saved too");
+            Assert.AreNotEqual("kill_enemies", reloaded.Data.quests[0].id);
+        }
+
+        [Test]
+        public void Coins_HaveAFloor_BeforeTheFirstGoodRun()
+        {
+            QuestService quests = Service();
+            Assert.AreEqual(60, quests.CoinsPerQuest, "No best run: the floor");
+            save.Data.bestRunCoins = 100;
+            Assert.AreEqual(60, quests.CoinsPerQuest, "30 % of 100 is below the floor");
+            save.Data.bestRunCoins = 5000;
+            Assert.AreEqual(1500, quests.CoinsPerQuest);
+        }
+
+        [Test]
+        public void CompletedQuest_IsReplacedByAnotherKind_NotOnTheBoard_AtItsStartTarget()
+        {
+            for (int seed = 0; seed < 30; seed++)
+            {
+                save.Data.quests.Clear();
+                save.Data.questCompletions.Clear();
+                QuestService quests = Service(seed);
+                quests.AddProgress(QuestKind.KillEnemies, 300);
+                QuestDefinition next = quests.GetQuest(0);
+                Assert.AreNotEqual(QuestKind.KillEnemies, next.kind, $"seed {seed}: another kind");
+                Assert.AreNotEqual(QuestKind.SurviveMinutes, next.kind, $"seed {seed}: not one already on the board");
+                Assert.AreNotEqual(QuestKind.ExplodeBarrels, next.kind, $"seed {seed}: not one already on the board");
+                Assert.AreEqual(next.TargetFor(0), quests.GetSlot(0).target, $"seed {seed}: first time of its kind");
+                Assert.AreEqual(0, quests.GetSlot(0).progress, $"seed {seed}: starts from zero");
+            }
+        }
+
+        [Test]
+        public void TargetOfAKind_GrowsWithItsCompletions()
+        {
+            save.Data.questCompletions["kill_enemies"] = 2;
+            save.Data.questCompletions["barrels"] = 3;
+            QuestService quests = Service();
+            Assert.AreEqual(470, quests.ShownTarget(0), "Kill enemies, done twice before");
+            Assert.AreEqual(10, quests.ShownTarget(2), "Barrels, done three times before");
+        }
+
+        [Test]
+        public void EveryThirdQuest_AlsoGivesATicket()
+        {
+            QuestService quests = Service();
+            var tickets = new List<int>();
+            var toTicket = new List<int>();
+            quests.Completed += c => tickets.Add(c.tickets);
+            for (int i = 0; i < 6; i++)
+            {
+                toTicket.Add(quests.QuestsToTicket);
+                quests.DevCompleteFirst();
+            }
+            CollectionAssert.AreEqual(new[] { 0, 0, 1, 0, 0, 1 }, tickets);
+            CollectionAssert.AreEqual(new[] { 3, 2, 1, 3, 2, 1 }, toTicket);
+            Assert.AreEqual(2, save.Data.wheelTickets);
+            Assert.AreEqual(6 * 60, save.Data.coins);
+            Assert.AreEqual(6, quests.CompletedTotal);
+        }
+
+        [Test]
+        public void OneRunQuests_KeepTheHighestValue_AndStartOverWithEveryRun()
+        {
+            QuestService quests = Service();
+            Board(0, "hero_level", "combo", "kill_enemies");
+            quests.ReportRunValue(QuestKind.ReachHeroLevel, 6);
+            quests.ReportRunValue(QuestKind.ReachHeroLevel, 4);
+            Assert.AreEqual(6, quests.ShownProgress(0), "Keeps the highest level of the run");
+            quests.AddProgress(QuestKind.ReachHeroLevel, 3);
+            Assert.AreEqual(6, quests.ShownProgress(0), "One-run quests do not add up");
+            quests.ReportRunValue(QuestKind.KillEnemies, 500);
+            Assert.AreEqual(0, quests.ShownProgress(2), "Across-run quests ignore one-run values");
+
+            quests.AddProgress(QuestKind.KillEnemies, 120);
+            quests.BeginRun();
+            Assert.AreEqual(0, quests.ShownProgress(0), "A new run starts the one-run quest over");
+            Assert.AreEqual(120, quests.ShownProgress(2), "Across-run progress stays");
+
+            quests.ReportRunValue(QuestKind.ReachCombo, 30);
+            Assert.AreEqual(1, quests.CompletedTotal, "Combo ×30 in one run completes it");
+            Assert.AreEqual("hero_level", quests.GetSlot(0).id);
+            Assert.AreNotEqual("combo", quests.GetSlot(1).id);
+        }
+
+        [Test]
+        public void HubBadge_CountsCompletedQuests_UntilTheWindowIsOpened()
+        {
+            QuestService quests = Service();
+            int changed = 0;
+            quests.Changed += () => changed++;
+            quests.DevCompleteFirst();
+            quests.DevCompleteFirst();
+            Assert.AreEqual(2, quests.UnseenCompleted);
+            Assert.AreEqual(2, changed);
+            quests.MarkSeen();
+            Assert.AreEqual(0, quests.UnseenCompleted);
+            Assert.AreEqual(3, changed);
+            quests.MarkSeen();
+            Assert.AreEqual(3, changed, "Nothing new: no change");
+        }
+
+        // --- Run tracker ---
+
+        private sealed class TrackerRig : IDisposable
+        {
+            public GameEventBus bus;
+            public RunClock clock;
+            public RunStatistics stats;
+            public QuestRunTracker tracker;
+
+            public void Dispose()
+            {
+                tracker?.Dispose();
+                bus?.Dispose();
+            }
+        }
+
+        private TrackerRig Tracker(QuestService quests, RunRulesConfig rules = null)
+        {
+            var rig = new TrackerRig { bus = new GameEventBus(), clock = new RunClock() };
+            rig.stats = new RunStatistics(rig.clock);
+            rig.tracker = new QuestRunTracker(rig.bus, quests, rig.clock, rig.stats, null, rules);
+            rig.tracker.Start();
+            disposables.Add(rig);
+            return rig;
+        }
+
+        /// <summary>All nine kinds on the board, with targets far away.</summary>
+        private QuestService FullBoard()
+        {
+            config.activeQuests = 9;
+            QuestService quests = Service();
+            Board(100000, "kill_enemies", "reactions", "kill_elites", "kill_mini_bosses", "survive_minutes", "collect_coins",
+                "hero_level", "combo", "barrels");
+            return quests;
+        }
+
+        [Test]
+        public void RunTracker_MovesQuestsFromRunEvents()
+        {
+            QuestService quests = FullBoard();
+            TrackerRig rig = Tracker(quests);
+
+            rig.bus.Publish(new EnemyDiedEvent { });
+            rig.bus.Publish(new EnemyDiedEvent { WasElite = true });
+            rig.bus.Publish(new EnemyDiedEvent { WasMiniBoss = true });
+            rig.bus.Publish(new EnemyDiedEvent { WasSummoned = true });
+            rig.bus.Publish(new ReactionTriggeredEvent { });
+            rig.bus.Publish(new BarrelExplodedEvent(Vector3.zero, 3f, 2));
+            rig.bus.Publish(new CoinCollectedEvent(7));
+            rig.bus.Publish(new HeroLeveledUpEvent(4));
+
+            Assert.AreEqual(4, ProgressOf(quests, "kill_enemies"), "Summoned kills count, as for achievements");
+            Assert.AreEqual(1, ProgressOf(quests, "kill_elites"));
+            Assert.AreEqual(1, ProgressOf(quests, "kill_mini_bosses"));
+            Assert.AreEqual(1, ProgressOf(quests, "reactions"));
+            Assert.AreEqual(1, ProgressOf(quests, "barrels"));
+            Assert.AreEqual(7, ProgressOf(quests, "collect_coins"));
+            Assert.AreEqual(4, ProgressOf(quests, "hero_level"));
+        }
+
+        [Test]
+        public void RunTracker_SummonedKills_FollowTheRunRule()
+        {
+            var rules = ScriptableObject.CreateInstance<RunRulesConfig>();
+            created.Add(rules);
+            rules.summonedCountsAsKill = false;
+            QuestService quests = FullBoard();
+            TrackerRig rig = Tracker(quests, rules);
+            rig.bus.Publish(new EnemyDiedEvent { WasSummoned = true });
+            rig.bus.Publish(new EnemyDiedEvent { });
+            Assert.AreEqual(1, ProgressOf(quests, "kill_enemies"));
+        }
+
+        [Test]
+        public void RunTracker_CountsRunTime_ButNotClockJumps_AndReportsTheBestCombo()
+        {
+            QuestService quests = FullBoard();
+            TrackerRig rig = Tracker(quests);
+            for (int i = 0; i < 90; i++)
+            {
+                rig.clock.Tick(1f, GameState.Playing);
+                rig.tracker.Tick();
+            }
+            Assert.AreEqual(90, ProgressOf(quests, "survive_minutes"), "Minutes count in seconds of run time");
+
+            rig.clock.Tick(5f, GameState.Paused);
+            rig.tracker.Tick();
+            Assert.AreEqual(90, ProgressOf(quests, "survive_minutes"), "Paused time is not run time");
+
+            rig.clock.JumpTo(600f);
+            rig.tracker.Tick();
+            rig.clock.Tick(1f, GameState.Playing);
+            rig.tracker.Tick();
+            Assert.AreEqual(91, ProgressOf(quests, "survive_minutes"), "A DEV jump is not play");
+
+            rig.stats.UpdateBestCombo(25);
+            rig.clock.Tick(1f, GameState.Playing);
+            rig.tracker.Tick();
+            Assert.AreEqual(25, ProgressOf(quests, "combo"));
+        }
+
+        [Test]
+        public void RunTracker_StartsOneRunQuestsOver()
+        {
+            QuestService quests = FullBoard();
+            quests.ReportRunValue(QuestKind.ReachHeroLevel, 9);
+            quests.AddProgress(QuestKind.KillEnemies, 40);
+            Tracker(quests);
+            Assert.AreEqual(0, ProgressOf(quests, "hero_level"));
+            Assert.AreEqual(40, ProgressOf(quests, "kill_enemies"));
+        }
+
+        [Test]
+        public void RunTracker_AllocatesNothing_PerEventOrTick()
+        {
+            QuestService quests = FullBoard();
+            TrackerRig rig = Tracker(quests);
+            // Warm up every path once outside the measured window (first publish of each type, a mini-boss, minute 1).
+            RunTrackerLoop(rig, 0, 130);
+
+            Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see a known allocation");
+            // Counted per call, so a failure names the call: kill, reaction, barrel, coin, level, combo, clock, tick.
+            var parts = new int[8];
+            for (int i = 130; i < 330; i++)
+            {
+                GcAllocs.Begin(); rig.bus.Publish(new EnemyDiedEvent { WasElite = (i & 7) == 0, WasMiniBoss = i % 50 == 0 }); parts[0] += GcAllocs.End();
+                GcAllocs.Begin(); rig.bus.Publish(new ReactionTriggeredEvent { }); parts[1] += GcAllocs.End();
+                GcAllocs.Begin(); rig.bus.Publish(new BarrelExplodedEvent(Vector3.zero, 3f, 2)); parts[2] += GcAllocs.End();
+                GcAllocs.Begin(); rig.bus.Publish(new CoinCollectedEvent(3)); parts[3] += GcAllocs.End();
+                GcAllocs.Begin(); rig.bus.Publish(new HeroLeveledUpEvent(3 + i)); parts[4] += GcAllocs.End();
+                GcAllocs.Begin(); rig.stats.UpdateBestCombo(i); parts[5] += GcAllocs.End();
+                GcAllocs.Begin(); rig.clock.Tick(0.5f, GameState.Playing); parts[6] += GcAllocs.End();
+                GcAllocs.Begin(); rig.tracker.Tick(); parts[7] += GcAllocs.End();
+            }
+            Assert.AreEqual(0, parts[0] + parts[1] + parts[2] + parts[3] + parts[4] + parts[5] + parts[6] + parts[7],
+                "Quest progress allocates nothing: " + string.Join(",", parts));
+            Assert.Greater(ProgressOf(quests, "kill_enemies"), 300);
+        }
+
+        private static void RunTrackerLoop(TrackerRig rig, int from, int count)
+        {
+            for (int i = from; i < from + count; i++)
+            {
+                rig.bus.Publish(new EnemyDiedEvent { WasElite = (i & 7) == 0, WasMiniBoss = i % 50 == 0 });
+                rig.bus.Publish(new ReactionTriggeredEvent { });
+                rig.bus.Publish(new BarrelExplodedEvent(Vector3.zero, 3f, 2));
+                rig.bus.Publish(new CoinCollectedEvent(3));
+                rig.bus.Publish(new HeroLeveledUpEvent(3 + i));
+                rig.stats.UpdateBestCombo(i);
+                rig.clock.Tick(0.5f, GameState.Playing);
+                rig.tracker.Tick();
+            }
+        }
+
+        // --- Window and toast ---
+
+        private QuestsPopupUI BuildWindow(QuestService quests, out QuestRowUI[] rows)
+        {
+            var root = new GameObject("QuestsPopup", typeof(RectTransform));
+            created.Add(root);
+            var panel = new GameObject("PopupPanel", typeof(RectTransform));
+            panel.transform.SetParent(root.transform, false);
+            rows = new QuestRowUI[3];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var rowGo = new GameObject("Quest_" + i, typeof(RectTransform));
+                rowGo.transform.SetParent(panel.transform, false);
+                rows[i] = rowGo.AddComponent<QuestRowUI>();
+                var icon = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                icon.transform.SetParent(rowGo.transform, false);
+                var fill = new GameObject("Fill", typeof(RectTransform));
+                fill.transform.SetParent(rowGo.transform, false);
+                SetField(rows[i], "icon", icon.GetComponent<Image>());
+                SetField(rows[i], "titleText", Text(rowGo.transform, "Title"));
+                SetField(rows[i], "captionText", Text(rowGo.transform, "Caption"));
+                SetField(rows[i], "progressText", Text(rowGo.transform, "Progress"));
+                SetField(rows[i], "rewardText", Text(rowGo.transform, "Reward"));
+                SetField(rows[i], "progressFill", (RectTransform)fill.transform);
+            }
+            var popup = root.AddComponent<QuestsPopupUI>();
+            SetField(popup, "popupPanel", panel);
+            SetField(popup, "rows", rows);
+            SetField(popup, "headerText", Text(panel.transform, "Header"));
+            popup.Construct(quests);
+            return popup;
+        }
+
+        private static TMP_Text Text(Transform parent, string name)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
+            go.transform.SetParent(parent, false);
+            return go.GetComponent<TextMeshProUGUI>();
+        }
+
+        [Test]
+        public void Window_ShowsTheBoard_AndOpeningItClearsTheBadge()
+        {
+            QuestService quests = Service();
+            save.Data.bestRunCoins = 1000;
+            quests.DevCompleteFirst();
+            quests.AddProgress(QuestKind.SurviveMinutes, 4 * 60 + 30);
+            QuestsPopupUI popup = BuildWindow(quests, out QuestRowUI[] rows);
+
+            popup.Show();
+            Assert.AreEqual(0, quests.UnseenCompleted, "Opening the window clears the badge");
+            StringAssert.Contains("1", popup.HeaderShown, "Completed: 1");
+            StringAssert.Contains("2", popup.HeaderShown, "Two more quests to the ticket");
+            Assert.AreEqual("4 / 10 min", rows[1].ProgressShown, "Whole minutes");
+            Assert.AreEqual(0.4f, rows[1].FillShown, 0.001f);
+            StringAssert.Contains("+300", rows[0].RewardShown, "The row shows the coins");
+
+            Board(0, "combo", "hero_level", "barrels");
+            quests.ReportRunValue(QuestKind.ReachCombo, 12);
+            popup.Hide();
+            popup.Show();
+            Assert.AreEqual("x12 / x30", rows[0].ProgressShown);
+            Assert.IsTrue(rows[0].CaptionShown, "One-run quests say so");
+            Assert.IsFalse(rows[2].CaptionShown);
+        }
+
+        [Test]
+        public void Toast_ShowsEachCompletedQuest_InTurn()
+        {
+            var canvas = new GameObject("Hud", typeof(RectTransform), typeof(Canvas));
+            created.Add(canvas);
+            QuestToastUI toast = QuestToastUI.Create(canvas.transform);
+            QuestService quests = Service();
+            var presenter = new QuestToastPresenter(quests, null, null);
+            presenter.UseToast(toast);
+            presenter.Start();
+            disposables.Add(presenter);
+
+            quests.DevCompleteFirst();
+            quests.DevCompleteFirst();
+            Assert.IsTrue(toast.IsShowing);
+            StringAssert.Contains("300", toast.NameText, "Title · target");
+            StringAssert.Contains("+60", toast.RewardText);
+            Assert.AreEqual(1, toast.PendingCount, "The second quest waits");
+
+            toast.Advance(QuestToastUI.DURATION + 0.01f);
+            Assert.IsTrue(toast.IsShowing);
+            Assert.AreEqual(0, toast.PendingCount);
+            toast.Advance(QuestToastUI.DURATION + 0.01f);
+            Assert.IsFalse(toast.IsShowing);
+            Assert.IsFalse(toast.gameObject.activeSelf);
+        }
+
+        private static void SetField(object target, string name, object value)
+        {
+            for (Type t = target.GetType(); t != null; t = t.BaseType)
+            {
+                FieldInfo f = t.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+                if (f == null) continue;
+                f.SetValue(target, value);
+                return;
+            }
+            Assert.Fail($"Field {name} not found on {target.GetType().Name}");
+        }
+    }
+}

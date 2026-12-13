@@ -14,7 +14,7 @@ namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
     /// Plan 22.7: builds the retention windows of the hub (<c>MainMenu.unity</c>) under <c>SafeAreaRoot</c> — offline
-    /// income, playtime gifts and the lucky wheel; quests next — and their icon row on the hub
+    /// income, playtime gifts, the lucky wheel and the endless quests — and their icon row on the hub
     /// (<see cref="Sprint21MenuHubTool.EnsureRetentionRow"/>). Only these are touched, never the rest of the hub: a
     /// window that already exists is left as it is, so a second run changes nothing. <c>rebuild</c> replaces them (while
     /// their layout is being tuned). <see cref="Sprint21MenuHubTool.RebuildScene"/> calls <see cref="EnsureAll"/> too.
@@ -25,6 +25,7 @@ namespace ProjectB.EditorScripts.UiKit
         public const string OFFLINE_INCOME_POPUP = "OfflineIncomePopup";
         public const string GIFTS_POPUP = "PlaytimeGiftsPopup";
         public const string WHEEL_POPUP = "LuckyWheelPopup";
+        public const string QUESTS_POPUP = "QuestsPopup";
         private const string LEGACY_DAILY_POPUP = "DailyBonusPopup";
         private const string LEGACY_DAILY_BUTTON = "HubRoot/IconRow/DailyBonusButton";
 
@@ -43,6 +44,10 @@ namespace ProjectB.EditorScripts.UiKit
         private const float WHEEL_RIM = 20f;
         /// <summary>Sector labels sit at this share of the wheel radius.</summary>
         private const float WHEEL_LABEL_RADIUS = 0.6f;
+        /// <summary>Quests window: three quest rows under the line "Completed: N · quests to the next ticket: M".</summary>
+        private static readonly Vector2 QuestsWindowPortrait = new Vector2(940f, 900f);
+        private static readonly Vector2 QuestsWindowLandscape = new Vector2(1240f, 900f);
+        private const float QUEST_ROW_HEIGHT = 196f;
 
         [MenuItem("ProjectB/UI/Ensure Retention Windows (22.7)")]
         public static void EnsureInMainMenu() => Run(rebuild: false);
@@ -85,10 +90,12 @@ namespace ProjectB.EditorScripts.UiKit
             if (Sprint21MenuHubTool.EnsureRetentionRow(safe.Find("HubRoot"))) built++;
             if (EnsureGiftsPopup(safe, rebuild)) built++;
             if (EnsureWheelPopup(safe, rebuild)) built++;
+            if (EnsureQuestsPopup(safe, rebuild)) built++;
             if (EnsureOfflineIncomePopup(safe, rebuild)) built++;
             PlaceAfter(safe, "HubRoot", GIFTS_POPUP);
             PlaceAfter(safe, GIFTS_POPUP, WHEEL_POPUP);
-            PlaceAfter(safe, WHEEL_POPUP, OFFLINE_INCOME_POPUP);
+            PlaceAfter(safe, WHEEL_POPUP, QUESTS_POPUP);
+            PlaceAfter(safe, QUESTS_POPUP, OFFLINE_INCOME_POPUP);
             return built;
         }
 
@@ -358,7 +365,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             var hintSlot = Go("HintSlot", info.transform);
             LE(hintSlot, prefH: 84f);
-            TextMeshProUGUI hint = Txt(hintSlot.transform, "HintText", "Get tickets from playtime gifts", UiTextStyle.Body,
+            TextMeshProUGUI hint = Txt(hintSlot.transform, "HintText", "Get tickets from playtime gifts and quests", UiTextStyle.Body,
                 UiColor.TextSecondary);
             Stretch(Rt(hint));
             hint.enableAutoSizing = true;
@@ -483,6 +490,110 @@ namespace ProjectB.EditorScripts.UiKit
             press.navigation = nav;
 
             return new WheelParts { wheel = wheel, slices = slices, dividers = dividers, labels = labels, press = press };
+        }
+
+        // --- Endless quests (22.7d) ---
+
+        private static bool EnsureQuestsPopup(Transform safe, bool rebuild)
+        {
+            Transform existing = safe.Find(QUESTS_POPUP);
+            if (existing != null && !rebuild) return false;
+            if (existing != null) Object.DestroyImmediate(existing.gameObject);
+
+            Shell shell = BuildShell(safe, QUESTS_POPUP, typeof(QuestsPopupUI),
+                "ui.quests.title", "QUESTS", QuestsWindowPortrait, QuestsWindowLandscape);
+            Transform window = shell.window;
+
+            TextMeshProUGUI header = Txt(window, "HeaderText", "Completed: 0 · quests to the next ticket: 3", UiTextStyle.Body,
+                UiColor.TextSecondary);
+            header.enableAutoSizing = true;
+            header.fontSizeMin = Theme.minTextSize;
+            header.fontSizeMax = Theme.GetFontSize(UiTextStyle.Body);
+            LE(header.gameObject, prefH: 72f);
+
+            var list = Go("Rows", window);
+            LE(list, flexH: 1f);
+            VL(list, 20f, Pad(0, 0, 8, 0), TextAnchor.UpperCenter, controlW: true, controlH: true, expandW: true, expandH: false);
+
+            QuestSpec[] samples = QuestCatalog.DefaultSpecs();
+            var rows = new Object[RetentionConfig.DefaultActiveQuests];
+            for (int i = 0; i < rows.Length; i++) rows[i] = BuildQuestRow(list.transform, i, samples[i % samples.Length]);
+
+            var ui = shell.root.GetComponent<QuestsPopupUI>();
+            WireShell(ui, shell);
+            SetArray(ui, "rows", rows);
+            Set(ui, "headerText", header);
+            EditorUtility.SetDirty(ui);
+            shell.panel.SetActive(false);
+            return true;
+        }
+
+        /// <summary>
+        /// One quest: a row card with the quest's icon, its title and progress ("120 / 300") over a gold bar, "In one run"
+        /// under the title for one-run quests, and the coins it pays on the right. Not a button: quests pay by themselves.
+        /// </summary>
+        private static QuestRowUI BuildQuestRow(Transform parent, int index, QuestSpec sample)
+        {
+            Image card = Img(parent, $"Quest_{index + 1}", UiSprite.Card, UiColor.SurfaceRaised, 1f);
+            LE(card.gameObject, prefH: QUEST_ROW_HEIGHT);
+            var rowUi = card.gameObject.AddComponent<QuestRowUI>();
+            HL(card.gameObject, 24f, Pad(28, 32, 20, 24), TextAnchor.MiddleLeft, controlW: true, controlH: true, expandW: false, expandH: false);
+
+            Image iconFrame = Img(card.transform, "IconFrame", UiSprite.Squircle, UiColor.SurfaceSunken, 1f);
+            LE(iconFrame.gameObject, prefW: 112f, prefH: 112f, minW: 112f);
+            Image icon = Icon(iconFrame.transform, "Icon", UiKitGenerator.LoadIcon(sample.iconName), 80f);
+            Place(Rt(icon), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80f, 80f));
+
+            var middle = Go("Middle", card.transform);
+            LE(middle, flexW: 1f);
+            VL(middle, 6f, null, TextAnchor.MiddleLeft, controlW: true, controlH: true, expandW: true, expandH: false);
+
+            TextMeshProUGUI title = Txt(middle.transform, "TitleText", sample.titleFallback, UiTextStyle.H2, UiColor.TextPrimary,
+                TextAlignmentOptions.Left);
+            title.textWrappingMode = TextWrappingModes.NoWrap;
+            title.overflowMode = TextOverflowModes.Ellipsis;
+            title.enableAutoSizing = true;
+            title.fontSizeMin = Theme.minTextSize;
+            title.fontSizeMax = Theme.GetFontSize(UiTextStyle.H2);
+            LE(title.gameObject, prefH: 52f);
+
+            TextMeshProUGUI caption = Txt(middle.transform, "CaptionText", "In one run", UiTextStyle.Caption, UiColor.TextSecondary,
+                TextAlignmentOptions.Left);
+            NoWrap(caption);
+            LE(caption.gameObject, prefH: 36f);
+            caption.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.quests.one_run");
+            caption.gameObject.SetActive(sample.oneRun);
+
+            // The bar with the numbers beside it: the title keeps the whole width.
+            var barLine = Go("ProgressLine", middle.transform);
+            LE(barLine, prefH: 44f);
+            HL(barLine, 16f, null, TextAnchor.MiddleLeft, controlW: true, controlH: true, expandW: false, expandH: false);
+            Image bar = Img(barLine.transform, "Progress", UiSprite.BarFrame, UiColor.SurfaceSunken);
+            LE(bar.gameObject, prefH: 28f, flexW: 1f);
+            Image fill = Img(bar.transform, "Fill", UiSprite.BarFill, UiColor.Gold);
+            RectTransform fillRt = Rt(fill);
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = new Vector2(0.4f, 1f);
+            fillRt.offsetMin = new Vector2(4f, 4f);
+            fillRt.offsetMax = new Vector2(-4f, -4f);
+            TextMeshProUGUI progress = Txt(barLine.transform, "ProgressText", "0 / " + sample.startTarget, UiTextStyle.Body,
+                UiColor.TextSecondary, TextAlignmentOptions.Right);
+            NoWrap(progress);
+            LE(progress.gameObject, prefH: 44f, prefW: 180f, minW: 150f);
+
+            TextMeshProUGUI reward = Txt(card.transform, "RewardText", "+60 <sprite name=\"coin\">", UiTextStyle.H2, UiColor.Gold,
+                TextAlignmentOptions.Right);
+            NoWrap(reward);
+            LE(reward.gameObject, prefW: 190f, minW: 150f);
+
+            Set(rowUi, "icon", icon);
+            Set(rowUi, "titleText", title);
+            Set(rowUi, "captionText", caption);
+            Set(rowUi, "progressFill", fillRt);
+            Set(rowUi, "progressText", progress);
+            Set(rowUi, "rewardText", reward);
+            EditorUtility.SetDirty(rowUi);
+            return rowUi;
         }
 
         // --- Shared window shell ---

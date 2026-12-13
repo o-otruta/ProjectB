@@ -39,6 +39,8 @@ namespace ProjectB.UI.DevMenu
         public OfflineIncomeService OfflineIncome;
         /// <summary>Playtime gifts (22.7b): DEV minutes and a new day.</summary>
         public PlaytimeGiftService Gifts;
+        /// <summary>Endless quests (22.7d): DEV completes the first quest on the board.</summary>
+        public QuestService Quests;
 
         public DevAbilityGranter Granter;
         public GraphicsDebugToggles Graphics;

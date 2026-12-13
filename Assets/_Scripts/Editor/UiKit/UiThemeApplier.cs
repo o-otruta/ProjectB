@@ -153,6 +153,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.tabAchievements = UiKitGenerator.LoadIcon("tab_achievements");
             theme.tabBonus = UiKitGenerator.LoadIcon("tab_bonus");
             theme.tabWheel = UiKitGenerator.LoadIcon("tab_wheel");
+            theme.tabQuests = UiKitGenerator.LoadIcon("tab_quests");
             theme.iconPointer = UiKitGenerator.LoadIcon("pointer");
 
             theme.displayFont = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiFontBuilder.DISPLAY_ASSET);

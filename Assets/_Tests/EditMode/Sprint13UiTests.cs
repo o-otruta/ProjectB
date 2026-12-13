@@ -328,6 +328,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(theme.tabAchievements, hub.Find("IconRow/AchievementsButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabWheel, hub.Find("RetentionRow/WheelButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabBonus, hub.Find("RetentionRow/GiftsButton/Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(theme.tabQuests, hub.Find("RetentionRow/QuestsButton/Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.iconGear, hub.Find("IconRow/SettingsButton/Icon").GetComponent<Image>().sprite);
             });
         }

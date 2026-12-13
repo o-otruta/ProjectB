@@ -27,6 +27,8 @@ namespace ProjectB.EditorScripts.UiKit
         public const string GIFTS_BUTTON = "GiftsButton";
         /// <summary>The hub icon that opens the lucky wheel (22.7c).</summary>
         public const string WHEEL_BUTTON = "WheelButton";
+        /// <summary>The hub icon that opens the endless quests (22.7d).</summary>
+        public const string QUESTS_BUTTON = "QuestsButton";
         /// <summary>Row of the retention icons (22.7c): above the nav icons in landscape, left of them in portrait.</summary>
         public const string RETENTION_ROW = "RetentionRow";
         public const string ABILITY_ITEM_PREFAB = "Assets/_Prefabs/UI/AbilityCollectionItem.prefab";
@@ -966,6 +968,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             changed |= EnsureRetentionIcon(row, WHEEL_BUTTON, 0, Theme.tabWheel, "ui.menu.wheel", "Lucky Wheel");
             changed |= EnsureRetentionIcon(row, GIFTS_BUTTON, 1, Theme.tabBonus, "ui.menu.gifts", "Playtime Gifts");
+            changed |= EnsureRetentionIcon(row, QUESTS_BUTTON, 2, Theme.tabQuests, "ui.menu.quests", "Quests");
 
             MainMenuUI menu = hub.GetComponentInParent<MainMenuUI>(true);
             if (menu != null)
@@ -973,6 +976,7 @@ namespace ProjectB.EditorScripts.UiKit
                 var so = new SerializedObject(menu);
                 WireIcon(so, row, WHEEL_BUTTON, "wheelButton", "wheelBadge");
                 WireIcon(so, row, GIFTS_BUTTON, "giftsButton", "giftsBadge");
+                WireIcon(so, row, QUESTS_BUTTON, "questsButton", "questsBadge");
                 so.ApplyModifiedPropertiesWithoutUndo();
             }
             return changed;
@@ -1803,6 +1807,7 @@ namespace ProjectB.EditorScripts.UiKit
                 hubRoot,
                 safe.Find(RetentionPopupBuilder.GIFTS_POPUP),
                 safe.Find(RetentionPopupBuilder.WHEEL_POPUP),
+                safe.Find(RetentionPopupBuilder.QUESTS_POPUP),
                 safe.Find(RetentionPopupBuilder.OFFLINE_INCOME_POPUP),
                 safe.Find("SettingsPopup"),
                 safe.Find("AchievementPopup")

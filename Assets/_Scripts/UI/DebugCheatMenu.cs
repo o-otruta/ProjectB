@@ -40,6 +40,7 @@ namespace ProjectB.UI
         private RunClock runClock;
         private OfflineIncomeService offlineIncome;
         private PlaytimeGiftService gifts;
+        private QuestService quests;
 
         [Inject]
         public void Construct(
@@ -61,7 +62,8 @@ namespace ProjectB.UI
             ProjectB.Visuals.LightingPresetService lighting = null,
             RunClock runClock = null,
             OfflineIncomeService offlineIncome = null,
-            PlaytimeGiftService gifts = null)
+            PlaytimeGiftService gifts = null,
+            QuestService quests = null)
         {
             this.enemySpawner = enemySpawner;
             this.heroHealth = heroHealth;
@@ -82,6 +84,7 @@ namespace ProjectB.UI
             this.runClock = runClock;
             this.offlineIncome = offlineIncome;
             this.gifts = gifts;
+            this.quests = quests;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             context = null;
             granter = null;
@@ -124,6 +127,7 @@ namespace ProjectB.UI
             Clock = runClock,
             OfflineIncome = offlineIncome,
             Gifts = gifts,
+            Quests = quests,
             Granter = Granter,
             Graphics = graphicsToggles,
             Host = this,

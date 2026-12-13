@@ -149,6 +149,9 @@ namespace ProjectB.Core
                 builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
                 builder.RegisterEntryPoint<ReactionDiscovery>().AsSelf();
                 builder.RegisterEntryPoint<ReactionToastPresenter>().AsSelf();
+                // 22.7d: run events move the endless quests; a finished quest shows a toast in the HUD.
+                builder.RegisterEntryPoint<QuestRunTracker>().AsSelf();
+                builder.RegisterEntryPoint<QuestToastPresenter>().AsSelf();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 builder.RegisterEntryPoint<RunTelemetry>().AsSelf();
 #endif

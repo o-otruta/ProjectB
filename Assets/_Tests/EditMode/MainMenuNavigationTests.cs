@@ -120,22 +120,32 @@ namespace ProjectB.Tests.EditMode
             var tree = BuildTestTree();
             var talentMgr = new TalentTreeManager(save, tree, null);
             disposables.Add(talentMgr);
+            var questConfig = RetentionConfig.CreateRuntimeDefault();
+            var questCatalog = QuestCatalog.CreateRuntimeDefault();
+            Track(questConfig);
+            Track(questCatalog);
+            foreach (QuestDefinition quest in questCatalog.quests) Track(quest);
+            var quests = new QuestService(save, questConfig, questCatalog, new System.Random(3));
+            quests.Initialize();
 
             var rootGo = Track(new GameObject("Canvas", typeof(RectTransform), typeof(MainMenuUI)));
             BadgeUI constBadge = CreateTestBadge(rootGo.transform, "ConstellationBadge");
             BadgeUI giftsBadge = CreateTestBadge(rootGo.transform, "GiftsBadge");
             BadgeUI wheelBadge = CreateTestBadge(rootGo.transform, "WheelBadge");
+            BadgeUI questsBadge = CreateTestBadge(rootGo.transform, "QuestsBadge");
 
             var menu = rootGo.GetComponent<MainMenuUI>();
             SetPrivate(menu, "constellationShardBadge", constBadge);
             SetPrivate(menu, "giftsBadge", giftsBadge);
             SetPrivate(menu, "wheelBadge", wheelBadge);
+            SetPrivate(menu, "questsBadge", questsBadge);
 
-            menu.Construct(save, gifts, talentTreeManager: talentMgr);
+            menu.Construct(save, gifts, talentTreeManager: talentMgr, quests: quests);
 
             Assert.IsFalse(constBadge.IsVisible, "Nothing affordable -> no Constellation badge");
             Assert.IsFalse(giftsBadge.IsVisible, "No gift open yet -> no gifts badge");
             Assert.IsFalse(wheelBadge.IsVisible, "No tickets -> no wheel badge");
+            Assert.IsFalse(questsBadge.IsVisible, "No quest done -> no quests badge");
 
             save.AddCoins(150, saveImmediately: false);
             Assert.IsTrue(constBadge.IsVisible);
@@ -154,6 +164,13 @@ namespace ProjectB.Tests.EditMode
             save.AddWheelTickets(2, saveImmediately: false);
             Assert.IsTrue(wheelBadge.IsVisible, "Tickets -> wheel badge");
             Assert.AreEqual(2, wheelBadge.Count, "The wheel badge counts the tickets");
+
+            quests.DevCompleteFirst();
+            quests.DevCompleteFirst();
+            Assert.IsTrue(questsBadge.IsVisible, "Quests done -> quests badge");
+            Assert.AreEqual(2, questsBadge.Count, "The quests badge counts the quests done since the window was opened");
+            quests.MarkSeen();
+            Assert.IsFalse(questsBadge.IsVisible, "Opening the quests window hides the badge");
         }
 
         [Test]
@@ -196,7 +213,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(theme.tabConstellations, constBtn.Find("Icon").GetComponent<Image>().sprite);
                 Assert.AreEqual("ui.menu.constellation", constBtn.Find("Label").GetComponent<LocalizedText>().Key);
 
-                // 22.7c: nav icons in one row, retention icons (wheel, gifts) in their own row.
+                // 22.7c: nav icons in one row, retention icons (wheel, gifts, quests 22.7d) in their own row.
                 Transform iconRow = hub.Find("IconRow");
                 Assert.IsNotNull(iconRow, "HubRoot/IconRow");
                 Assert.AreEqual(3, iconRow.childCount, "Abilities, Achievements, Settings");
@@ -210,6 +227,14 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(giftsBtnT, "RetentionRow/GiftsButton must exist");
                 Assert.AreEqual(0, wheelBtnT.GetSiblingIndex(), "Wheel first");
                 Assert.AreEqual(1, giftsBtnT.GetSiblingIndex(), "Gifts second");
+                Transform questsBtnT = retentionRow.Find("QuestsButton");
+                Assert.IsNotNull(questsBtnT, "RetentionRow/QuestsButton must exist");
+                Assert.AreEqual(2, questsBtnT.GetSiblingIndex(), "Quests third");
+                Assert.AreEqual(3, retentionRow.childCount, "Wheel, Gifts, Quests");
+                Assert.IsNotNull(theme.tabQuests, "UiTheme.tabQuests must be assigned");
+                Assert.AreSame(theme.tabQuests, questsBtnT.Find("Icon").GetComponent<Image>().sprite);
+                Assert.AreSame(questsBtnT.GetComponent<Button>(), GetPrivate(menu, "questsButton"));
+                Assert.AreSame(questsBtnT.Find("Badge").GetComponent<BadgeUI>(), GetPrivate(menu, "questsBadge"));
                 Assert.AreSame(theme.tabWheel, wheelBtnT.Find("Icon").GetComponent<Image>().sprite);
                 Assert.AreSame(theme.tabBonus, giftsBtnT.Find("Icon").GetComponent<Image>().sprite);
                 Assert.IsNotNull(wheelBtnT.Find("Badge")?.GetComponent<BadgeUI>());
@@ -246,6 +271,25 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(offlinePopup);
                 Assert.Less(giftsPopup.GetSiblingIndex(), wheelPopup.GetSiblingIndex());
                 Assert.Less(wheelPopup.GetSiblingIndex(), offlinePopup.GetSiblingIndex(), "Offline income opens by itself over the others");
+                // 22.7d: the quests window, between the wheel and the offline income window.
+                Transform questsPopup = safe.Find("QuestsPopup");
+                Assert.IsNotNull(questsPopup);
+                Assert.Less(wheelPopup.GetSiblingIndex(), questsPopup.GetSiblingIndex());
+                Assert.Less(questsPopup.GetSiblingIndex(), offlinePopup.GetSiblingIndex());
+                var questsUi = questsPopup.GetComponent<QuestsPopupUI>();
+                Assert.IsNotNull(questsUi);
+                Assert.AreSame(questsUi, menu.FindMenuPopup<QuestsPopupUI>());
+                Assert.IsFalse(((GameObject)GetPrivate(questsUi, "popupPanel")).activeSelf, "The quests window starts closed");
+                foreach (string field in new[] { "closeButton", "backgroundButton", "headerText" })
+                    Assert.IsNotNull(GetPrivate(questsUi, field), field);
+                var questRows = (QuestRowUI[])GetPrivate(questsUi, "rows");
+                Assert.AreEqual(RetentionConfig.DefaultActiveQuests, questRows.Length, "One row per quest on the board");
+                foreach (QuestRowUI row in questRows)
+                {
+                    Assert.IsNotNull(row);
+                    foreach (string field in new[] { "icon", "titleText", "captionText", "progressFill", "progressText", "rewardText" })
+                        Assert.IsNotNull(GetPrivate(row, field), $"{row.name}.{field}");
+                }
                 Assert.Less(offlinePopup.GetSiblingIndex(), achPopup.GetSiblingIndex());
                 var wheelUi = wheelPopup.GetComponent<LuckyWheelPopupUI>();
                 Assert.IsNotNull(wheelUi);

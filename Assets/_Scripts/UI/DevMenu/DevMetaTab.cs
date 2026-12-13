@@ -3,7 +3,7 @@ using ProjectB.Meta;
 
 namespace ProjectB.UI.DevMenu
 {
-    /// <summary>Meta for testing the Constellation, offline income and playtime gifts: written to the save, seen from the next menu visit.</summary>
+    /// <summary>Meta for testing the Constellation, offline income, playtime gifts and quests: written to the save, seen from the next menu visit.</summary>
     public sealed class DevMetaTab : IDevMenuTab
     {
         private readonly DevMenuContext c;
@@ -38,6 +38,19 @@ namespace ProjectB.UI.DevMenu
             b.Text(() => c.Gifts == null || c.Save?.Data == null ? "No gift service"
                 : $"Today {c.Gifts.SecondsToday / 60f:0.0} min  |  ready {c.Gifts.ReadyCount}  |  tickets {c.Save.Data.wheelTickets}", DevMenuStyle.Status);
             b.Note("Next day credits the opened gifts and starts the count over.");
+
+            b.Section("Quests (22.7d)");
+            b.Button("Complete quest", () => c.Quests?.DevCompleteFirst(), DevMenuStyle.Gold);
+            b.Text(() => c.Quests == null ? "No quest service"
+                : $"Done {c.Quests.CompletedTotal}  |  to ticket {c.Quests.QuestsToTicket}  |  first {QuestLine(0)}", DevMenuStyle.Status);
+            b.Note("Completes the first quest on the board: pays it, shows the toast in a run and puts a new quest in its place.");
+        }
+
+        private string QuestLine(int index)
+        {
+            if (c.Quests == null || index >= c.Quests.ActiveCount) return "-";
+            var quest = c.Quests.GetQuest(index);
+            return $"{(quest != null ? quest.id : "?")} {c.Quests.ShownProgress(index)}/{c.Quests.ShownTarget(index)}";
         }
     }
 }

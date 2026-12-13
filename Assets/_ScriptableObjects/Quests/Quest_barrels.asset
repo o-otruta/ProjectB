@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fac8b6e6e1df99f43bcb1fcb1320b69a, type: 3}
+  m_Name: Quest_barrels
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.QuestDefinition
+  id: barrels
+  kind: 8
+  titleKey: ui.quest.barrels
+  titleFallback: Blow up barrels
+  icon: {fileID: 21300000, guid: e2c560fce419d9942be6eb4e10507a75, type: 3}
+  startTarget: 5
+  growthPercent: 25
+  growthStep: 0
+  oneRun: 0
+  starter: 1
+  progressFormat: 0
