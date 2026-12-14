@@ -203,6 +203,7 @@ namespace ProjectB.Enemies
         internal uint SpawnGeneration { get; private set; }
         internal bool CastsRealShadow => IsBoss || isElite || isMiniBoss || (enemyData != null && enemyData.castRealShadow);
         protected ObstacleGrid MovementObstacleGrid => arenaGenerator != null ? arenaGenerator.ObstacleGrid : null;
+        protected CanalLayout MovementCanals => arenaGenerator != null ? arenaGenerator.Canals : null;
 
         protected GroundFxSystem groundFx;
         public void SetGroundFx(GroundFxSystem system) => groundFx = system;
@@ -883,7 +884,6 @@ namespace ProjectB.Enemies
         protected float nextCheckTime;
 
         protected static int ObstacleMask => ArenaLayers.Solid;
-        protected static int PlacementObstacleMask => ArenaLayers.Placement;
 
         public void SimulateFrameTick()
         {

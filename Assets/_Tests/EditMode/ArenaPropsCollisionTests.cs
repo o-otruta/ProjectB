@@ -25,7 +25,6 @@ namespace ProjectB.Tests.EditMode
     {
         private const int Seed = 4242;
         private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic;
-        private const BindingFlags PrivateStatic = BindingFlags.Static | BindingFlags.NonPublic;
         private readonly List<Object> created = new List<Object>();
 
         private sealed class FakeHero : MonoBehaviour, IDamageable
@@ -268,12 +267,109 @@ namespace ProjectB.Tests.EditMode
             var spawner = spawnerGo.AddComponent<EnemySpawner>();
             Assert.IsTrue(spawner.IsPositionBlocked(new Vector3(12f, 0f, 12f)),
                 "EnemySpawner.IsPositionBlocked must reject positions inside Props colliders");
-            MethodInfo bossBlocked = typeof(EnemySpawner).GetMethod("IsBossLandingBlocked", PrivateStatic);
-            Assert.IsNotNull(bossBlocked);
-            Assert.IsTrue((bool)bossBlocked.Invoke(null, new object[] { new Vector3(12f, 0f, 12f), 1.0f, ArenaLayers.Placement }),
-                "Boss landing / teleport must avoid Props colliders");
             Assert.IsFalse(spawner.IsPositionBlocked(new Vector3(25f, 0f, 25f)),
                 "Clear ground must not be blocked");
+        }
+
+        [Test]
+        public void BossLandingAndTeleport_IgnoreDecorativeProps_RejectSolidWallsAndCanals()
+        {
+            ArenaGenerator gen = GenerateArena("Assets/Resources/Maps/ArenaConfig_Swamp.asset",
+                propsBlockMovement: false, minObstacles: 0, maxObstacles: 0);
+            CanalLayout canals = gen.Canals;
+            Assert.IsFalse(canals.IsEmpty, "Expected Swamp canals in generated arena");
+
+            // Find a canal liquid square with dry ground on -X bank away from nearby canals.
+            Vector3 canalLiquidPos = default;
+            Vector3 nearCanalPos = default;
+            Vector3 dryLandPos = default;
+            bool found = false;
+            foreach (RectInt leg in canals.Legs)
+            {
+                if (leg.width > leg.height) continue;
+                for (int z = leg.yMin + 3; z < leg.yMax - 3 && !found; z++)
+                {
+                    float xWater = leg.xMin + 0.5f;
+                    float xEdge = leg.xMin - 0.6f; // inside 1 m canal margin
+                    float xDry = leg.xMin - 6.0f;  // well clear of canals
+                    float pz = z + 0.5f;
+                    if (!canals.IsLiquid(xWater, pz)) continue;
+                    if (canals.IsLiquid(xEdge, pz)) continue;
+                    if (canals.NearCanal(xDry, pz, 2.5f)) continue;
+                    if (Physics.CheckSphere(new Vector3(xDry, 0.5f, pz), 2.0f, ArenaLayers.Solid, QueryTriggerInteraction.Ignore)) continue;
+
+                    canalLiquidPos = new Vector3(xWater, 0f, pz);
+                    nearCanalPos = new Vector3(xEdge, 0f, pz);
+                    dryLandPos = new Vector3(xDry, 0f, pz);
+                    found = true;
+                }
+                if (found) break;
+            }
+            Assert.IsTrue(found, "Expected a straight Swamp canal bank with dry ground beside it");
+
+            // Place a decorative prop on dryLandPos and a solid wall further away on dry ground.
+            var propGo = Track(new GameObject("PropOverLanding"));
+            propGo.layer = ArenaLayers.PropsLayer;
+            propGo.transform.position = dryLandPos;
+            propGo.AddComponent<BoxCollider>().size = new Vector3(2.2f, 2.5f, 2.2f);
+
+            Vector3 wallPos = dryLandPos + new Vector3(-4f, 0f, 0f);
+            var wallGo = Track(new GameObject("SolidWall"));
+            wallGo.layer = ArenaLayers.SolidLayer;
+            wallGo.transform.position = wallPos;
+            wallGo.AddComponent<BoxCollider>().size = new Vector3(2.5f, 4f, 2.5f);
+            Physics.SyncTransforms();
+
+            var spawnerGo = Track(new GameObject("BossLandingSpawner"));
+            var spawner = spawnerGo.AddComponent<EnemySpawner>();
+            typeof(EnemySpawner).GetField("arenaGenerator", PrivateInstance).SetValue(spawner, gen);
+            spawner.EnsurePoolsInitialized();
+
+            // 1. Decorative prop: GetValidPositionNear / IsPositionBlocked avoid Props, boss landing allows it.
+            Assert.IsTrue(spawner.IsPositionBlocked(dryLandPos), "Normal spawn/placement must still avoid Props");
+            Vector3? propLanding = spawner.GetBossLandingNear(dryLandPos, 0f, 0f, 1.0f);
+            Assert.IsTrue(propLanding.HasValue, "Boss landing must ignore decorative Props");
+            Assert.IsFalse(EnemySpawner.IsBossLandingBlocked(dryLandPos, 1.0f, ArenaLayers.Solid, canals),
+                "Boss fallback check must ignore decorative Props");
+
+            // 2. Solid wall: blocked.
+            Assert.IsNull(spawner.GetBossLandingNear(wallPos, 0f, 0f, 1.0f),
+                "Boss landing must reject ArenaLayers.Solid walls");
+            Assert.IsTrue(EnemySpawner.IsBossLandingBlocked(wallPos, 1.0f, ArenaLayers.Solid, canals),
+                "Boss fallback check must reject ArenaLayers.Solid walls");
+
+            // 3. Inside canal or within 1 m of canal: blocked.
+            Assert.IsNull(spawner.GetBossLandingNear(canalLiquidPos, 0f, 0f, 1.0f),
+                "Boss landing must reject canal liquid");
+            Assert.IsNull(spawner.GetBossLandingNear(nearCanalPos, 0f, 0f, 1.0f),
+                "Boss landing must reject points within 1 m of a canal");
+            Assert.IsTrue(EnemySpawner.IsBossLandingBlocked(canalLiquidPos, 1.0f, ArenaLayers.Solid, canals));
+            Assert.IsTrue(EnemySpawner.IsBossLandingBlocked(nearCanalPos, 1.0f, ArenaLayers.Solid, canals));
+
+            // 4. NecromancerBoss teleport near a canal never lands inside or within 1 m of canal.
+            BossData necroSource = AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/NecromancerBossData.asset");
+            Assert.IsNotNull(necroSource);
+            BossData necroData = Track(Object.Instantiate(necroSource));
+            GameObject necroGo = Track(Object.Instantiate(necroData.modelPrefab, dryLandPos, Quaternion.identity));
+            var necro = necroGo.GetComponent<NecromancerBoss>();
+            var heroStub = Track(new GameObject("HeroBesideCanal"));
+            heroStub.transform.position = canalLiquidPos;
+            necro.InitializeBoss(necroData, heroStub.transform, null, new GameEventBus(), null, null, spawner.GetBossLandingNear);
+
+            MethodInfo performTeleport = typeof(NecromancerBoss).GetMethod("PerformTeleport", PrivateInstance);
+            Assert.IsNotNull(performTeleport);
+            int succeeded = 0;
+            for (int i = 0; i < 20; i++)
+            {
+                if ((bool)performTeleport.Invoke(necro, null))
+                {
+                    succeeded++;
+                    Vector3 dest = necro.transform.position;
+                    Assert.IsFalse(canals.NearCanal(dest.x, dest.z, EnemySpawner.BOSS_LANDING_CANAL_MARGIN),
+                        $"Necromancer teleport landed in/near canal at {dest}");
+                }
+            }
+            Assert.Greater(succeeded, 0, "Expected Necromancer teleport to find valid bank points beside canal");
         }
 
         [Test]

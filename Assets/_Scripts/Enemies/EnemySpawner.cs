@@ -333,7 +333,7 @@ namespace ProjectB.Enemies
         {
             if (cachedEnemyDiedHandler == null) cachedEnemyDiedHandler = HandleEnemyDied;
             if (cachedSummonMinionCallback == null) cachedSummonMinionCallback = SpawnSummonedMinion;
-            if (cachedSafePositionProvider == null) cachedSafePositionProvider = FindBossLandingNear;
+            if (cachedSafePositionProvider == null) cachedSafePositionProvider = GetBossLandingNear;
             if (cachedSpawnCoinCallback == null) cachedSpawnCoinCallback = SpawnLootCoin;
             if (cachedSpawnVacuumCallback == null) cachedSpawnVacuumCallback = SpawnLootVacuum;
             if (cachedSplitChildCallback == null) cachedSplitChildCallback = SpawnSplitChild;
@@ -710,11 +710,19 @@ namespace ProjectB.Enemies
             return ClampToArena(center + ringOffset);
         }
 
-        internal Vector3? FindBossLandingNear(Vector3 center, float minRadius, float maxRadius, float bodyRadius)
+        public const float BOSS_LANDING_CANAL_MARGIN = 1f;
+
+        /// <summary>
+        /// Picks a boss landing or teleport point near <paramref name="center"/> (22.12 / 22.5a6): decorative props on
+        /// <c>Props</c> do not block bosses, while <c>ArenaLayers.Solid</c> (arena walls, bridge rails) and poison
+        /// canals within <see cref="BOSS_LANDING_CANAL_MARGIN"/> m do.
+        /// </summary>
+        public Vector3? GetBossLandingNear(Vector3 center, float minRadius, float maxRadius, float bodyRadius)
         {
             center.y = 0f;
             float minDistanceSq = minRadius * minRadius;
-            int placementMask = ArenaLayers.Placement;
+            int solidMask = ArenaLayers.Solid;
+            CanalLayout canals = arenaGenerator != null ? arenaGenerator.Canals : null;
             for (int attempt = 0; attempt < 10; attempt++)
             {
                 float angle = Random.Range(0f, Mathf.PI * 2f);
@@ -722,13 +730,19 @@ namespace ProjectB.Enemies
                 var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
                 Vector3 candidate = ClampToArena(center + offset);
                 if ((candidate - center).sqrMagnitude + 0.0001f >= minDistanceSq &&
-                    !IsBossLandingBlocked(candidate, bodyRadius, placementMask)) return candidate;
+                    !IsBossLandingBlocked(candidate, bodyRadius, solidMask, canals)) return candidate;
             }
             return null;
         }
 
-        internal static bool IsBossLandingBlocked(Vector3 position, float bodyRadius, int mask) =>
-            mask != 0 && Physics.CheckSphere(position + Vector3.up * 0.5f, bodyRadius, mask, QueryTriggerInteraction.Ignore);
+        public static bool IsBossLandingBlocked(Vector3 position, float bodyRadius, int mask, CanalLayout canals = null)
+        {
+            if (canals != null && !canals.IsEmpty && canals.NearCanal(position.x, position.z, BOSS_LANDING_CANAL_MARGIN))
+            {
+                return true;
+            }
+            return mask != 0 && Physics.CheckSphere(position + Vector3.up * 0.5f, bodyRadius, mask, QueryTriggerInteraction.Ignore);
+        }
 
         public float GetOffscreenSpawnDistance(Vector3 dirXZ, float extraMargin = 0f)
         {

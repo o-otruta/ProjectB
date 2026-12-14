@@ -319,9 +319,7 @@ namespace ProjectB.Tests.EditMode
         {
             var waves = Track(new GameObject("Waves")).AddComponent<EnemySpawner>();
             waves.EnsurePoolsInitialized();
-            return (Func<Vector3, float, float, float, Vector3?>)Method<EnemySpawner>("FindBossLandingNear",
-                typeof(Vector3), typeof(float), typeof(float), typeof(float))
-                .CreateDelegate(typeof(Func<Vector3, float, float, float, Vector3?>), waves);
+            return waves.GetBossLandingNear;
         }
 
         private BossBase SpawnBoss(string type, Func<Vector3, float, float, float, Vector3?> landing = null,
