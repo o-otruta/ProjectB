@@ -29,9 +29,9 @@ PALETTE = [
     "#3d4529", "#57603a", "#757b4c",                         # 15-17 reed stems
     "#3b2b24", "#5b4333",                                    # 18-19 cattail heads
     "#8e887a", "#b6b09e", "#d9d3c0",                         # 20-22 bone
-    "#23381d", "#2c4e1b", "#335a19",                         # 23-25 mushroom caps, subdued green
-    "#b5ada5",                                               # 26    mushroom stem
-    "#3d6620",                                               # 27    mushroom spots (glow)
+    "#29431c", "#547837", "#375c1e",                         # 23-25 mushroom caps: rim, flank, faintly luminous crown
+    "#d1d5b2",                                               # 26    mushroom stem
+    "#a0bb61",                                               # 27    luminous pale yellow-green spots
     "#c9bfa7", "#e7dfc9",                                    # 28-29 candle wax
     "#e8812f", "#ffb04a", "#ffe08a", "#fff6dc",              # 30-33 ember, flame, flame light, core (glow)
     "#22242a", "#383b43", "#545862",                         # 34-36 iron
@@ -149,27 +149,30 @@ def hang_strands(part, seed, chance=0.18, min_len=2, max_len=6, min_z=10, cols=W
     part.vox.update(adds)
 
 
-def mushroom(part, x, y, z, cap_r, stem_h, seed):
-    """Swamp mushroom with a faintly glowing cap; the rim and underside stay dark."""
-    part.box(x, x, y, y, z, z + stem_h - 1, STEM)
-    part.ellipsoid((x + 0.5, y + 0.5, z + stem_h + 0.2), (cap_r, cap_r, max(1.1, cap_r * 0.6)), CAP)
+def mushroom(part, x, y, z, cap_r, stem_h, seed, spot_count=5):
+    """A pale stalk, stepped dome and separated luminous freckles."""
+    cx, cy = x + 0.5, y + 0.5
+    rim = z + stem_h - 0.45
+    rise = max(1.2, cap_r * 0.83)
+    part.capsule((cx, cy, z + 0.5), (cx, cy, rim), 0.84, 0.67, STEM)
+    cap = Part("Cap", (cx, cy, rim))
+    cap.ellipsoid((cx, cy, rim), (cap_r, cap_r, rise), CAP)
+    for px, py, pz in list(cap.vox):
+        height = pz + 0.5 - rim
+        if height < -0.75:
+            del cap.vox[px, py, pz]
+        elif height < 0.35:
+            cap.vox[px, py, pz] = (CAP_DK, False)
+        elif height >= rise * 0.5:
+            cap.vox[px, py, pz] = (CAP_LT, True)
 
-    def fn(p, v):
-        col, glow = v
-        if col not in (CAP, CAP_DK, CAP_LT):
-            return None
-        px, py, pz = p
-        if abs(px - x) > cap_r + 1 or abs(py - y) > cap_r + 1 or pz < z + stem_h - 1:
-            return None
-        if pz < z + stem_h:
-            return (CAP_DK, False)
-        if _is_top(part, p):
-            if vnoise(px * 4.3, py * 4.3, pz, 1.0, seed) > 0.72:
-                return (SPOT, True)
-            return (CAP_LT, True)
-        return (CAP, False)
-
-    part.paint(fn)
+    # Each of the two interleaved sets keeps the bright spots separate edge to edge.
+    tops = [at for at in cap.vox if _is_top(cap, at) and at[2] + 0.5 > rim]
+    spots = [[at for at in tops if (at[0] + at[1]) % 2 == parity] for parity in (seed % 2, (seed + 1) % 2)]
+    choices = spots[0] if len(spots[0]) >= spot_count else max(spots, key=len)
+    for at in sorted(choices, key=lambda at: vnoise(*at, 1.0, seed))[:spot_count]:
+        cap.vox[at] = (SPOT, True)
+    part.vox.update(cap.vox)
 
 
 def moss_drape(part, seed, depth=2, chance=0.4):
@@ -287,7 +290,7 @@ def build_snag():
 
 
 def build_stump():
-    """Hollow rotten stump (~1.5 x 0.9 m) with moss on the rim and lilac mushrooms at its foot."""
+    """Hollow rotten stump (~1.5 x 0.9 m) with moss on the rim and small green mushrooms at its foot."""
     m = VoxelModel("SwampStump", PALETTE)
     p = m.add(Part("Main", (0, 0, 0)))
     p.capsule((0, 0, 0), (0, 0, 6), 5.0, 4.4, WOOD)
@@ -303,9 +306,9 @@ def build_stump():
         for y in range(-3, 4):
             if x * x + y * y <= 9 and (x, y, 3) not in p.vox:
                 p.vox[(x, y, 3)] = (PEAT_DK, False)
-    mushroom(p, 5, -4, 0, 1.6, 2, seed=1)
-    mushroom(p, 3, -6, 0, 1.1, 1, seed=2)
-    mushroom(p, -6, -2, 1, 1.3, 2, seed=3)
+    mushroom(p, 5, -4, 0, 1.6, 2, seed=1, spot_count=3)
+    mushroom(p, 3, -6, 0, 1.1, 1, seed=2, spot_count=1)
+    mushroom(p, -6, -2, 1, 1.3, 2, seed=3, spot_count=2)
     return m
 
 
@@ -529,15 +532,13 @@ def build_lantern():
 
 # --- small props (instanced, many) ---------------------------------------------------------------------------------
 def build_mushrooms():
-    """Cluster of glowing lime swamp mushrooms with pale spots (~0.8 x 0.6 m), after the mockup: three on tall stems,
-    apart so each cap reads on its own, and a small one."""
+    """Three domed swamp mushrooms with pale stalks and spaced luminous spots."""
     m = VoxelModel("SwampMushrooms", PALETTE)
     p = m.add(Part("Main", (0, 0, 0)))
     p.ellipsoid((0.0, 0.0, 0.0), (4.0, 3.0, 0.9), MOSS)
-    mushroom(p, -2, 0, 0, 2.3, 4, seed=81)
-    mushroom(p, 3, -1, 0, 1.7, 3, seed=82)
-    mushroom(p, 1, 3, 0, 1.3, 2, seed=83)
-    mushroom(p, -4, -3, 0, 0.9, 1, seed=84)
+    mushroom(p, -3, 0, 0, 3.05, 5, seed=81, spot_count=7)
+    mushroom(p, 3, -2, 0, 2.65, 4, seed=82, spot_count=6)
+    mushroom(p, 2, 3, 0, 2.2, 3, seed=83, spot_count=5)
     return m
 
 

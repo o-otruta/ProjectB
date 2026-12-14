@@ -39,6 +39,7 @@ namespace ProjectB.Arena
         {
             public MeshPart[] Parts;
             public Vector3 RootScale;
+            public GameObject Source;
         }
 
         private class ChunkBatch
@@ -152,7 +153,8 @@ namespace ProjectB.Arena
             float mossCushionChance = 0.16f,
             bool grassOnSoil = false,
             ProjectB.Data.CanalLayout canals = null,
-            Vector2? lawnOffset = null)
+            Vector2? lawnOffset = null,
+            System.Action<GameObject, Matrix4x4> onPropPlaced = null)
         {
             Clear();
 
@@ -313,6 +315,8 @@ namespace ProjectB.Arena
                 Quaternion rot = Quaternion.Euler(0f, yRot, 0f);
                 Vector3 scale = pData.RootScale * randomScale;
                 Matrix4x4 instanceMatrix = Matrix4x4.TRS(pos, rot, scale);
+                if (onPropPlaced != null && pData.Parts[0].Kind == KindProp)
+                    onPropPlaced(pData.Source, instanceMatrix);
 
                 int partOffset = prefabPartOffsets[allPrefabIdx];
                 for (int partIdx = 0; partIdx < pData.Parts.Length; partIdx++)
@@ -708,6 +712,7 @@ namespace ProjectB.Arena
 
             return new PrefabRenderData
             {
+                Source = prefab,
                 Parts = parts.ToArray(),
                 RootScale = prefab.transform.localScale
             };

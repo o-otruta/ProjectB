@@ -13,26 +13,71 @@ namespace ProjectB.Arena
         private readonly int resolution;
         private readonly float halfSize;
         private readonly float metresPerPixel;
+        private readonly GroundRootMap roots;
         private byte[] pixels;
         private Texture2D texture;
 
-        public GroundDetailMap(GroundDetailConfig config, float arenaSize)
+        public GroundDetailMap(GroundDetailConfig config, float arenaSize, int seed)
         {
             this.config = config;
             halfSize = arenaSize * 0.5f;
             int maxSize = Mathf.Min(2048, SystemInfo.maxTextureSize);
             resolution = Mathf.Clamp(Mathf.CeilToInt(arenaSize * config.PixelsPerMetre), 1, maxSize);
             metresPerPixel = arenaSize / resolution;
+            if (config.RootChance > 0f && config.RootPrefabs != null && config.RootPrefabs.Length > 0)
+                roots = new GroundRootMap(config, arenaSize, seed);
         }
 
         public void Add(GameObject prefab, Transform placement)
         {
+            roots?.Add(prefab, placement.position);
+            AddDecoration(prefab, placement.localToWorldMatrix);
             if (config.Stamps == null) return;
 
             foreach (GroundDetailConfig.Stamp stamp in config.Stamps)
             {
                 if (stamp?.Prefabs == null || System.Array.IndexOf(stamp.Prefabs, prefab) < 0) continue;
                 Paint(stamp, placement);
+            }
+        }
+
+        public void AddDecoration(GameObject prefab, Matrix4x4 placement)
+        {
+            if (config.MushroomHalos == null) return;
+
+            foreach (GroundDetailConfig.MushroomHalo halo in config.MushroomHalos)
+            {
+                if (halo == null || halo.Prefab != prefab || halo.Radius <= 0f || halo.Strength <= 0f) continue;
+
+                Vector3 centre = placement.MultiplyPoint3x4(new Vector3(halo.LocalCenter.x, 0f, halo.LocalCenter.y));
+                Vector3 scale = placement.lossyScale;
+                float radius = halo.Radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+                if (radius > 0f) PaintHalo(centre, radius, halo.Strength);
+            }
+        }
+
+        private void PaintHalo(Vector3 centre, float radius, float strength)
+        {
+            pixels ??= new byte[resolution * resolution];
+            int minX = Mathf.Max(0, ToPixel(centre.x - radius));
+            int maxX = Mathf.Min(resolution - 1, ToPixel(centre.x + radius));
+            int minZ = Mathf.Max(0, ToPixel(centre.z - radius));
+            int maxZ = Mathf.Min(resolution - 1, ToPixel(centre.z + radius));
+            float inverseRadiusSquared = 1f / (radius * radius);
+            for (int z = minZ; z <= maxZ; z++)
+            {
+                for (int x = minX; x <= maxX; x++)
+                {
+                    float dx = ToWorld(x) - centre.x;
+                    float dz = ToWorld(z) - centre.z;
+                    float falloff = Mathf.Clamp01(1f - (dx * dx + dz * dz) * inverseRadiusSquared);
+                    int energy = Mathf.RoundToInt(falloff * falloff * strength * 247f);
+                    if (energy == 0) continue;
+                    int index = z * resolution + x;
+                    // The first few indices are reserved for opaque bone and stone stamps.
+                    byte existing = pixels[index];
+                    if (existing == 0 || existing > 8) pixels[index] = (byte)Mathf.Max(existing, 8 + energy);
+                }
             }
         }
 
@@ -65,13 +110,14 @@ namespace ProjectB.Arena
                     string row = stamp.Rows[(int)(v * stamp.Rows.Length)];
                     if (string.IsNullOrEmpty(row)) continue;
                     int shade = row[(int)(u * row.Length)] - '0';
-                    if (shade >= 1 && shade <= 6) pixels[z * resolution + x] = (byte)shade;
+                    if (shade >= 1 && shade <= 4) pixels[z * resolution + x] = (byte)shade;
                 }
             }
         }
 
         public void Bind()
         {
+            roots?.Bind();
             if (pixels == null) return;
 
             texture = new Texture2D(resolution, resolution, TextureFormat.R8, false, true)
@@ -92,6 +138,7 @@ namespace ProjectB.Arena
 
         public void Release()
         {
+            roots?.Release();
             if (texture == null) return;
             if (Shader.GetGlobalTexture(MapId) == texture)
             {

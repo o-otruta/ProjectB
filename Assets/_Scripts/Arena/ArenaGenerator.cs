@@ -221,7 +221,7 @@ namespace ProjectB.Arena
 
             ClearArena();
             if (_config.GroundDetails != null)
-                _groundDetails = new GroundDetailMap(_config.GroundDetails, _config.ArenaSize);
+                _groundDetails = new GroundDetailMap(_config.GroundDetails, _config.ArenaSize, CurrentSeed);
             // Own RNG from the seed: maps without canals keep their layout.
             Canals = CanalLayout.Generate(_config.Canals, _config.ArenaSize, CurrentSeed);
             _lawnOffset = null;
@@ -789,7 +789,8 @@ namespace ProjectB.Arena
                 mossCushionChance: mossCushionChance,
                 grassOnSoil: grassOnSoil,
                 canals: Canals,
-                lawnOffset: _lawnOffset);
+                lawnOffset: _lawnOffset,
+                onPropPlaced: _groundDetails != null ? _groundDetails.AddDecoration : null);
         }
 
         private void GenerateBorderScenery()

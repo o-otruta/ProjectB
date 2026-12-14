@@ -24,7 +24,7 @@
    1.4
   ],
   "top_area_m2": 1.19,
-  "voxels": 674
+  "voxels": 669
  },
  "SwampCrypt": {
   "size_m": [
@@ -91,12 +91,12 @@
  },
  "SwampMushrooms": {
   "size_m": [
-   0.9,
-   0.8,
-   0.7
+   1.2,
+   1.0,
+   0.8
   ],
-  "top_area_m2": 0.42,
-  "voxels": 110
+  "top_area_m2": 0.68,
+  "voxels": 184
  },
  "SwampCross": {
   "size_m": [
