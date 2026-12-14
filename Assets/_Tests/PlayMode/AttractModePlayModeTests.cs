@@ -97,7 +97,7 @@ namespace ProjectB.Tests.PlayMode
             Assert.IsTrue(RootServices.TryResolve<RunLaunchContext>(out var launchCtx));
             Assert.IsTrue(launchCtx.IsAttract);
 
-            string snapshotJson = JsonUtility.ToJson(saveManager.Data);
+            string snapshotJson = SaveWithoutPlaytimeClock(saveManager.Data);
             Assert.IsFalse(saveManager.Data.runInProgress, "Attract must never mark runInProgress");
             Assert.AreEqual(MusicType.Menu, audioManager.CurrentMusic, "Menu music must stay playing in Attract mode");
             Assert.AreEqual(0f, audioManager.GameplaySfxMultiplier, 0.001f, "Attract mode must mute Gameplay SFX");
@@ -122,12 +122,21 @@ namespace ProjectB.Tests.PlayMode
             yield return null;
 
             Assert.Greater(wm.Registry.Count, 15, "Attract wave should keep enemies alive");
-            string afterJson = JsonUtility.ToJson(saveManager.Data);
-            Assert.AreEqual(snapshotJson, afterJson, "SaveData JSON must remain byte-for-byte identical during Attract fight");
+            string afterJson = SaveWithoutPlaytimeClock(saveManager.Data);
+            Assert.AreEqual(snapshotJson, afterJson, "SaveData apart from the playtime clock must remain byte-for-byte identical during Attract fight");
             Assert.IsFalse(saveManager.Data.runInProgress);
             Assert.AreEqual(MusicType.Menu, audioManager.CurrentMusic);
             Assert.AreEqual(1, Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Exclude).Length);
             Assert.AreEqual(1, Object.FindObjectsByType<EventSystem>(FindObjectsInactive.Exclude).Length);
+        }
+
+        private static string SaveWithoutPlaytimeClock(SaveData data)
+        {
+            // The gift clock counts time in the menu, including during an Attract fight.
+            var snapshot = JsonUtility.FromJson<SaveData>(JsonUtility.ToJson(data));
+            snapshot.giftDay = string.Empty;
+            snapshot.giftSecondsToday = 0f;
+            return JsonUtility.ToJson(snapshot);
         }
 
         [UnityTest]
