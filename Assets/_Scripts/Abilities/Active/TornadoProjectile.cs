@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Pool;
+using ProjectB.Arena;
 using ProjectB.Combat;
 using ProjectB.Core;
 using ProjectB.Elements;
@@ -12,7 +13,6 @@ namespace ProjectB.Abilities
     {
         internal const float MinDuration = 0.4f;
         private static readonly Collider[] hitBuffer = new Collider[128];
-        private static int cachedObstacleMask = -1;
 
         private Vector3 originPos;
         private Vector3 forwardDir;
@@ -48,17 +48,7 @@ namespace ProjectB.Abilities
         private bool isReturned;
         private Transform visualSpiral;
 
-        private static int ObstacleMask
-        {
-            get
-            {
-                if (cachedObstacleMask == -1)
-                {
-                    cachedObstacleMask = LayerMask.GetMask("Obstacles");
-                }
-                return cachedObstacleMask;
-            }
-        }
+        private static int ObstacleMask => ArenaLayers.Solid;
 
         public void Initialize(
             Vector3 startPos,

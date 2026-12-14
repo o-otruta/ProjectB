@@ -64,7 +64,6 @@ namespace ProjectB.Arena
         private float fuseRemaining;
         private Vector3 kickVelocity;
         private int resolvedEnemyMask;
-        private int obstacleMask = -1;
 
         public bool IsDead => isDetonated;
         public bool IsLit => isLit;
@@ -482,8 +481,7 @@ namespace ProjectB.Arena
 
         private int ResolveObstacleMask()
         {
-            if (obstacleMask < 0) obstacleMask = LayerMask.GetMask("Obstacles");
-            return obstacleMask;
+            return ArenaLayers.Solid;
         }
 
         private int ResolveEnemyLayerMask()

@@ -1,4 +1,5 @@
 using UnityEngine;
+using ProjectB.Arena;
 using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Enemies;
@@ -14,8 +15,6 @@ namespace ProjectB.Abilities
         private BlackHoleAbilityData HoleData => Data as BlackHoleAbilityData;
 
         private const float SCAN_INTERVAL = 0.1f;
-
-        private static int cachedObstacleMask = -1;
 
         private float currentDamage;
         private float currentRadius;
@@ -35,17 +34,7 @@ namespace ProjectB.Abilities
             Update();
         }
 
-        private static int ObstacleMask
-        {
-            get
-            {
-                if (cachedObstacleMask == -1)
-                {
-                    cachedObstacleMask = LayerMask.GetMask("Obstacles");
-                }
-                return cachedObstacleMask;
-            }
-        }
+        private static int ObstacleMask => ArenaLayers.Solid;
 
         public override void Initialize(AbilityData data)
         {

@@ -137,7 +137,7 @@ namespace ProjectB.Enemies
                 Vector3 landing = transform.position + offset;
                 Vector3? safeLanding = getSafePositionNearTarget != null
                     ? getSafePositionNearTarget(landing, 0f, 1.5f, BodyRadius)
-                    : EnemySpawner.IsBossLandingBlocked(landing, BodyRadius, ObstacleMask) ? null : landing;
+                    : EnemySpawner.IsBossLandingBlocked(landing, BodyRadius, PlacementObstacleMask) ? null : landing;
                 if (!safeLanding.HasValue)
                 {
                     FinishLeap();

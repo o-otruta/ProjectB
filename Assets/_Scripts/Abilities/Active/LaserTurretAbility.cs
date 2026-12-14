@@ -107,7 +107,7 @@ namespace ProjectB.Abilities
             {
                 if (cachedGroundMask == -1)
                 {
-                    cachedGroundMask = LayerMask.GetMask("Default", "Obstacles");
+                    cachedGroundMask = LayerMask.GetMask("Default") | ProjectB.Arena.ArenaLayers.Solid;
                     if (cachedGroundMask == 0) cachedGroundMask = ~LayerMask.GetMask("Hero");
                 }
                 return cachedGroundMask;

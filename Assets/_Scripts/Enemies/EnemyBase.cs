@@ -879,21 +879,11 @@ namespace ProjectB.Enemies
             }
         }
 
-        private static int cachedObstacleMask = -1;
         protected Vector3 currentMoveDir;
         protected float nextCheckTime;
 
-        protected static int ObstacleMask
-        {
-            get
-            {
-                if (cachedObstacleMask == -1)
-                {
-                    cachedObstacleMask = LayerMask.GetMask("Obstacles");
-                }
-                return cachedObstacleMask;
-            }
-        }
+        protected static int ObstacleMask => ArenaLayers.Solid;
+        protected static int PlacementObstacleMask => ArenaLayers.Placement;
 
         public void SimulateFrameTick()
         {

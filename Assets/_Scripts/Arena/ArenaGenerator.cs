@@ -233,10 +233,10 @@ namespace ProjectB.Arena
             GenerateBoundaries();
             GenerateObstacles();
             GenerateArenaLights();
-            CanalBridgePlacer.Place(Canals, _config.Canals.BridgePrefab, transform, LayerMask.NameToLayer("Obstacles"),
+            CanalBridgePlacer.Place(Canals, _config.Canals.BridgePrefab, transform, ArenaLayers.SolidLayer,
                 _canalBridges);
             ObstacleGrid = ObstacleGrid.Bake(_config.ArenaSize, _config.EnemyObstacleCellSize,
-                _config.EnemyObstacleClearance, ObstacleGridSources(), LayerMask.GetMask("Obstacles"));
+                _config.EnemyObstacleClearance, ObstacleGridSources(), ArenaLayers.Solid);
             // Enemies never walk into a canal; the hero can, and dies (HeroCanalFall).
             ObstacleGrid.BlockCanals(Canals);
             GenerateDecorations();
@@ -245,9 +245,13 @@ namespace ProjectB.Arena
             GenerateBorderScenery();
         }
 
-        // Obstacles and lights, plus the bridge rails: enemies keep to the middle of a bridge deck.
+        // Bridge rails (and props only when PropsBlockMovement is enabled): enemies keep to the middle of a bridge deck.
         private IReadOnlyList<GameObject> ObstacleGridSources()
         {
+            if (_config != null && !_config.PropsBlockMovement && ArenaLayers.PropsLayer >= 0)
+            {
+                return _canalBridges;
+            }
             if (_canalBridges.Count == 0) return _spawnedObstacles;
             var sources = new List<GameObject>(_spawnedObstacles.Count + _canalBridges.Count);
             sources.AddRange(_spawnedObstacles);
@@ -412,7 +416,7 @@ namespace ProjectB.Arena
             wall.transform.position = position;
             wall.transform.localScale = scale;
 
-            int obstacleLayer = LayerMask.NameToLayer("Obstacles");
+            int obstacleLayer = ArenaLayers.SolidLayer;
             if (obstacleLayer != -1) wall.layer = obstacleLayer;
 
             if (!_visibleWalls)
@@ -478,8 +482,8 @@ namespace ProjectB.Arena
             int maxAttempts = count * 15;
             int attempts = 0;
             int spawned = 0;
-            int obstacleLayer = LayerMask.NameToLayer("Obstacles");
-            int obstacleMask = LayerMask.GetMask("Obstacles");
+            int propLayer = ArenaLayers.ResolvePropLayer(_config.PropsBlockMovement);
+            int placementMask = ArenaLayers.Placement;
 
             float[] prefabClearanceRadii = new float[_config.ObstaclePrefabs.Length];
             for (int i = 0; i < _config.ObstaclePrefabs.Length; i++)
@@ -548,20 +552,20 @@ namespace ProjectB.Arena
                 }
                 if (overlapsPlaced) continue;
 
-                // Also verify against existing physics colliders on the Obstacles layer
-                if (obstacleMask != 0 && Physics.CheckSphere(position + Vector3.up * 0.75f, clearanceRadius, obstacleMask, QueryTriggerInteraction.Ignore))
+                // Also verify against existing physics colliders on solid and prop layers
+                if (placementMask != 0 && Physics.CheckSphere(position + Vector3.up * 0.75f, clearanceRadius, placementMask, QueryTriggerInteraction.Ignore))
                 {
                     continue;
                 }
 
                 GameObject obstacle = Instantiate(prefab, position, Quaternion.Euler(0, Range(0f, 360f), 0), obstaclesContainer.transform);
 
-                if (obstacleLayer != -1)
+                if (propLayer != -1)
                 {
-                    obstacle.layer = obstacleLayer;
+                    obstacle.layer = propLayer;
                     foreach (Transform child in obstacle.GetComponentsInChildren<Transform>(true))
                     {
-                        child.gameObject.layer = obstacleLayer;
+                        child.gameObject.layer = propLayer;
                     }
                 }
 
@@ -602,7 +606,7 @@ namespace ProjectB.Arena
             float minDist = _config.SafeZoneRadius;
             float spacingSq = _config.LightMinSpacing * _config.LightMinSpacing;
             float padding = Mathf.Max(0f, _config.ObstacleClearancePadding);
-            int obstacleLayer = LayerMask.NameToLayer("Obstacles");
+            int propLayer = ArenaLayers.ResolvePropLayer(_config.PropsBlockMovement);
 
             float totalWeight = 0f;
             for (int i = 0; i < prefabs.Length; i++) totalWeight += LightWeight(i);
@@ -640,9 +644,9 @@ namespace ProjectB.Arena
                 if (blocked) continue;
 
                 GameObject go = Instantiate(prefab, position, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), container.transform);
-                if (obstacleLayer != -1)
+                if (propLayer != -1)
                 {
-                    foreach (Transform child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = obstacleLayer;
+                    foreach (Transform child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = propLayer;
                 }
                 if (go.TryGetComponent(out ArenaLightSource light)) _arenaLights.Add(light);
                 _spawnedObstacles.Add(go);
@@ -803,7 +807,7 @@ namespace ProjectB.Arena
         {
             float halfArena = _config.ArenaSize * 0.5f;
             float maxBound = Mathf.Max(8f, halfArena - 4f);
-            int obstacleMask = LayerMask.GetMask("Obstacles");
+            int obstacleMask = ArenaLayers.Placement;
 
             var interactablesGo = new GameObject("Interactables");
             interactablesGo.transform.SetParent(transform, false);
@@ -1000,7 +1004,7 @@ namespace ProjectB.Arena
             float maxBound = Mathf.Max(8f, ArenaSize * 0.5f - 4f);
             float minR = Mathf.Min(Mathf.Max(5f, _config.DynamicRespawnMinRadius), Mathf.Max(5f, maxBound - 2f));
             float maxR = Mathf.Clamp(Mathf.Max(minR + 2f, _config.DynamicRespawnMaxRadius), minR + 1f, maxBound);
-            int obstacleMask = LayerMask.GetMask("Obstacles");
+            int obstacleMask = ArenaLayers.Placement;
 
             int barrelsSpawned = 0;
             if (_config.ExplosiveBarrelPrefab != null && _config.DynamicRespawnMaxBarrels > 0)

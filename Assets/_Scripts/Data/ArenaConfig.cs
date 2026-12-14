@@ -16,6 +16,11 @@ namespace ProjectB.Data
         public Material FloorMaterial;
 
         [Header("Obstacles")]
+        [Tooltip("When false (default, 22.12a), spawned arena props and lights use the Props layer and do not block " +
+                 "the hero, enemies or shots; only arena walls and bridge rails stay solid on Obstacles. " +
+                 "Set true to restore solid props.")]
+        public bool PropsBlockMovement = false;
+
         [Tooltip("List of prefabs to spawn as obstacles")]
         public GameObject[] ObstaclePrefabs;
 

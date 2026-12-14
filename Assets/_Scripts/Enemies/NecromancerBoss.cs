@@ -100,7 +100,7 @@ namespace ProjectB.Enemies
                 float dist = Random.Range(bossData.teleportMinDistance, bossData.teleportMaxDistance);
                 dest = target.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
                 dest.y = 0f;
-                if (EnemySpawner.IsBossLandingBlocked(dest, BodyRadius, ObstacleMask)) return false;
+                if (EnemySpawner.IsBossLandingBlocked(dest, BodyRadius, PlacementObstacleMask)) return false;
             }
 
             Teleport(dest);

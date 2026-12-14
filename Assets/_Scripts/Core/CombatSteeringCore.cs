@@ -146,7 +146,7 @@ namespace ProjectB.Core
             int pickupsMask = LayerMask.GetMask("Pickups");
             pickupLayerMask = pickupsMask != 0 ? pickupsMask : ~0;
 
-            obstacleLayerMask = LayerMask.GetMask("Obstacles");
+            obstacleLayerMask = ProjectB.Arena.ArenaLayers.Solid;
         }
 
         public Vector2 Step(

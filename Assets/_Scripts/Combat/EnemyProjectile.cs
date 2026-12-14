@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Pool;
+using ProjectB.Arena;
 using ProjectB.Elements;
 using ProjectB.Enemies;
 using ProjectB.Player;
@@ -22,8 +23,6 @@ namespace ProjectB.Combat
         private const float HERO_HIT_RADIUS = 0.75f;
         private const float HERO_HIT_RADIUS_SQ = HERO_HIT_RADIUS * HERO_HIT_RADIUS;
         private const float MIN_ARC_DISTANCE = 1f;
-
-        private static int obstacleLayerMask = -1;
 
         [Header("Arc (thrown shots)")]
         [Tooltip("Child model lifted along the arc; the body and the hit test do not move with it. Empty = no arc")]
@@ -59,15 +58,6 @@ namespace ProjectB.Combat
         public float ArcDistance => arcDistance;
         public float ArcHeight => arcModel != null ? arcHeight : 0f;
 
-        private static void EnsureLayerMasks()
-        {
-            if (obstacleLayerMask == -1)
-            {
-                int obstaclesLayer = LayerMask.NameToLayer("Obstacles");
-                obstacleLayerMask = obstaclesLayer != -1 ? (1 << obstaclesLayer) : 0;
-            }
-        }
-
         public void Initialize(
             int damage,
             float speed,
@@ -99,7 +89,6 @@ namespace ProjectB.Combat
             ElementalSystem elementalSystem,
             bool fromBoss = false)
         {
-            EnsureLayerMasks();
             this.damage = damage;
             this.speed = speed;
             this.pool = projectilePool;
@@ -174,9 +163,10 @@ namespace ProjectB.Combat
                 }
             }
 
-            // 2. Проверка столкновения только со стенами/препятствиями
-            if (obstacleLayerMask != 0 &&
-                Physics.SphereCast(currentPos, PROJECTILE_RADIUS, direction, out RaycastHit hitInfo, step, obstacleLayerMask, QueryTriggerInteraction.Ignore))
+            // 2. Проверка столкновения только со стенами и перилами
+            int solidMask = ArenaLayers.Solid;
+            if (solidMask != 0 &&
+                Physics.SphereCast(currentPos, PROJECTILE_RADIUS, direction, out RaycastHit hitInfo, step, solidMask, QueryTriggerInteraction.Ignore))
             {
                 transform.position = currentPos + direction * hitInfo.distance;
                 Land(transform.position);

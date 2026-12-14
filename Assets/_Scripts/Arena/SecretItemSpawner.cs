@@ -32,7 +32,6 @@ namespace ProjectB.Arena
         private RunLaunchContext launchContext;
 
         private bool hasSpawnedThisRun;
-        private int obstacleMask;
         private InteractableItem activeItem;
         private int debugSpawnCycleIndex;
 
@@ -87,7 +86,6 @@ namespace ProjectB.Arena
 
         private void Start()
         {
-            obstacleMask = LayerMask.GetMask("Obstacles");
             TrySpawnSecretForRun();
         }
 
@@ -187,7 +185,8 @@ namespace ProjectB.Arena
 
                 // Not in or beside a poison canal (22.5a4): the hero would die reaching for it.
                 if (arenaGenerator != null && arenaGenerator.Canals.NearCanal(candidate.x, candidate.z, 2f)) continue;
-                if (obstacleMask == 0 || !Physics.CheckSphere(candidate + Vector3.up * 0.75f, 1.2f, obstacleMask))
+                int placementMask = ArenaLayers.Placement;
+                if (placementMask == 0 || !Physics.CheckSphere(candidate + Vector3.up * 0.75f, 1.2f, placementMask, QueryTriggerInteraction.Ignore))
                 {
                     return candidate;
                 }

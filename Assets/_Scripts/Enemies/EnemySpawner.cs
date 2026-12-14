@@ -87,8 +87,6 @@ namespace ProjectB.Enemies
         private ObjectPool<FrostSlowZone> rubbleZonePool;
         private System.Action<Vector3, float, float, float> cachedHeroSlowZoneCallback;
 
-        private int obstacleMask;
-        private bool obstacleMaskInitialized;
         private int separationFrameCounter;
 
         private bool isFtueRun;
@@ -326,7 +324,7 @@ namespace ProjectB.Enemies
                 separationSystem.ClearHeroBody();
             }
 
-            return separationSystem.Step(registry.Set, obstacleMask, maxCoord, obstacleGrid: arenaGenerator != null ? arenaGenerator.ObstacleGrid : null);
+            return separationSystem.Step(registry.Set, ArenaLayers.Solid, maxCoord, obstacleGrid: arenaGenerator != null ? arenaGenerator.ObstacleGrid : null);
         }
 
         public void EnsurePoolsInitialized()
@@ -340,13 +338,6 @@ namespace ProjectB.Enemies
             if (cachedFrostZoneCallback == null) cachedFrostZoneCallback = SpawnFrostSlowZone;
             if (cachedFrostZoneReleasedCallback == null) cachedFrostZoneReleasedCallback = HandleFrostZoneReleased;
             if (cachedHeroSlowZoneCallback == null) cachedHeroSlowZoneCallback = SpawnBossRubbleZone;
-
-            if (!obstacleMaskInitialized)
-            {
-                int obstacleLayer = LayerMask.NameToLayer("Obstacles");
-                obstacleMask = obstacleLayer >= 0 ? 1 << obstacleLayer : 0;
-                obstacleMaskInitialized = true;
-            }
 
             if (enemyContainer == null)
             {
@@ -683,11 +674,12 @@ namespace ProjectB.Enemies
         public bool IsPositionBlocked(Vector3 candidate)
         {
             ObstacleGrid grid = arenaGenerator != null ? arenaGenerator.ObstacleGrid : null;
-            if (grid != null)
+            if (grid != null && grid.IsBlocked(candidate))
             {
-                return grid.IsBlocked(candidate);
+                return true;
             }
-            return obstacleMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.5f, 0.6f, obstacleMask);
+            int placementMask = ArenaLayers.Placement;
+            return placementMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.5f, 0.6f, placementMask, QueryTriggerInteraction.Ignore);
         }
 
         public bool IsPositionInsideFrustum(Vector3 worldPos, float margin = 0f)
@@ -720,6 +712,7 @@ namespace ProjectB.Enemies
         {
             center.y = 0f;
             float minDistanceSq = minRadius * minRadius;
+            int placementMask = ArenaLayers.Placement;
             for (int attempt = 0; attempt < 10; attempt++)
             {
                 float angle = Random.Range(0f, Mathf.PI * 2f);
@@ -727,7 +720,7 @@ namespace ProjectB.Enemies
                 var offset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * distance;
                 Vector3 candidate = ClampToArena(center + offset);
                 if ((candidate - center).sqrMagnitude + 0.0001f >= minDistanceSq &&
-                    !IsBossLandingBlocked(candidate, bodyRadius, obstacleMask)) return candidate;
+                    !IsBossLandingBlocked(candidate, bodyRadius, placementMask)) return candidate;
             }
             return null;
         }
