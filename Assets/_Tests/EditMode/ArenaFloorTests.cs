@@ -7,9 +7,9 @@ using UnityEngine;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// The floor of each map (22.5a4): the swamp brings its own material through ArenaConfig.FloorMaterial - the
-    /// forest's cobblestone with soil lawns - the forest keeps the scene's floor, and the swamp's cell map bakes on the
-    /// GPU within the WebGL texture limit.
+    /// The floor of each map (22.5a4, 22.3g1): the swamp brings its own material through ArenaConfig.FloorMaterial - the
+    /// forest's cobblestone with soil lawns - the forest keeps the scene's floor, whose lawns are a grass mosaic, and the
+    /// swamp's cell map bakes on the GPU within the WebGL texture limit.
     /// </summary>
     public sealed class ArenaFloorTests
     {
@@ -21,7 +21,7 @@ namespace ProjectB.Tests.EditMode
             AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/" + name + ".asset");
 
         [Test]
-        public void Swamp_HasSoilLawns_AndTheForestKeepsTheMossyStones()
+        public void Swamp_HasSoilLawns_AndTheForestHasGrassMosaicLawns()
         {
             MapData swamp = LoadMap("Map_PoisonSwamp");
             Assert.IsNotNull(swamp, "Map_PoisonSwamp");
@@ -36,6 +36,7 @@ namespace ProjectB.Tests.EditMode
             // ArenaGround's lowest stone top (a path stone) is 0.028 + 0.026 m below the floor plane: the soil goes
             // deeper, so every stone at a lawn edge stands out of the ground (the author's mockup, 14.12.2026).
             Assert.Greater(soilDepth, 0.054f, "stones must stand out of the soil");
+            Assert.AreEqual(0f, soil.GetFloat("_SoilMosaic"), "swamp lawns are soil, not the forest's grass mosaic");
 
             MapData forest = LoadMap("Map_NightForest");
             Assert.IsNotNull(forest, "Map_NightForest");
@@ -43,7 +44,12 @@ namespace ProjectB.Tests.EditMode
                 ? forest.arena.FloorMaterial
                 : AssetDatabase.LoadAssetAtPath<Material>(SceneFloorPath);
             Assert.IsNotNull(forestFloor, "forest floor material");
-            Assert.IsFalse(forestFloor.IsKeywordEnabled(SoilKeyword), "the forest keeps its overgrown stones");
+            // The Gemini mockup (22.3g1): the forest lawns are a mosaic of grass voxels whose stepped edge crosses the
+            // stones. The grass lies on the floor plane, so a lawn sits about level with the stone tops.
+            Assert.IsTrue(forestFloor.IsKeywordEnabled(SoilKeyword), "forest lawns have no stones");
+            Assert.AreEqual(1f, forestFloor.GetFloat("_GroundSoil"), "the toggle matches the keyword");
+            Assert.AreEqual(1f, forestFloor.GetFloat("_SoilMosaic"), "forest lawns are a grass mosaic");
+            Assert.Less(forestFloor.GetFloat("_SoilDepth"), 0.03f, "the grass lies about level with the stone tops");
         }
 
         [Test]

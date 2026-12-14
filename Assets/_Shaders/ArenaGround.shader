@@ -9,6 +9,9 @@
 // Sprint 22.5a4: the _GROUND_SOIL material keyword (map 2) turns the lawns into flat soil instead of overgrown stones:
 // stones thin out at the lawn edge, the lawn ground sits a step below the stone tops in coherent blotches quantized to
 // the same 1/8 tile grid, with patches of mud. Stones, paths, grooves and moss caps stay the forest's.
+// Sprint 22.3g1: with _SoilMosaic on (map 1, after the Gemini mockup) a soil lawn is a mosaic of grass voxels on the
+// 1/8 tile grid instead, and its edge crosses the stones in steps of one voxel: a grass voxel lies on the floor plane
+// over the stone and groove below it.
 Shader "ProjectB/ArenaGround"
 {
     Properties
@@ -58,6 +61,22 @@ Shader "ProjectB/ArenaGround"
         _SoilRoot ("Painted roots", Color) = (0.26, 0.23, 0.20, 1)
         _SoilRootLight ("Painted roots, lit edge (added)", Color) = (0.10, 0.07, 0.05, 1)
         _MushroomHalo ("Painted mushroom glow", Color) = (0.22, 0.43, 0.16, 1)
+        [Header(Grass mosaic lawns (map 1, with soil lawns on))]
+        [ToggleUI] _SoilMosaic ("Lawns are a grass mosaic whose stepped edge crosses the stones", Float) = 0
+        _MosaicStart ("Lawn amount where the grass covers the stones", Range(0, 1)) = 0.5
+        _MosaicEdgeJitter ("Raggedness of the grass edge, per voxel", Range(0, 0.6)) = 0.2
+        _MosaicEdgeWarp ("Bend of the grass edge (m)", Range(0, 1.5)) = 0.6
+        _MosaicEdgeScale ("Size of the bends of the grass edge (m)", Float) = 1.5
+        _MosaicMoss ("Moss on the stones near the grass: x, y lawn amount read z and w tiles away", Vector) = (0.55, 0.4, 1.5, 2.6)
+        _MosaicLight ("Grass voxel: rare light", Color) = (0.38, 0.42, 0.25, 1)
+        _MosaicMidLight ("Grass voxel: mid-light", Color) = (0.31, 0.34, 0.19, 1)
+        _MosaicMid ("Grass voxel: mid", Color) = (0.27, 0.30, 0.18, 1)
+        _MosaicDark ("Grass voxel: dark green", Color) = (0.22, 0.29, 0.15, 1)
+        _MosaicDarkCool ("Grass voxel: dark cool", Color) = (0.25, 0.28, 0.18, 1)
+        _MosaicShares ("Voxel shares: x light, y mid-light, z mid (the rest dark)", Vector) = (0.05, 0.26, 0.31, 0)
+        _MosaicCoolShare ("Cool share of the dark voxels", Range(0, 1)) = 0.45
+        _MosaicCluster ("How much neighbouring voxels share a tone", Range(0, 1)) = 0.5
+        _MosaicClusterScale ("Tone cluster size (m)", Float) = 0.35
         [Header(Poison canals (map 2))]
         [Toggle(_GROUND_CANALS)] _GroundCanals ("Sunken canals from the arena's canal layout (bridges are models)", Float) = 0
         _CanalDepth ("Liquid level below the floor (m)", Range(0.05, 0.45)) = 0.45
@@ -125,6 +144,21 @@ Shader "ProjectB/ArenaGround"
             half4 _SoilRoot;
             half4 _SoilRootLight;
             half4 _MushroomHalo;
+            float _SoilMosaic;
+            half _MosaicStart;
+            half _MosaicEdgeJitter;
+            float _MosaicEdgeWarp;
+            float _MosaicEdgeScale;
+            half4 _MosaicMoss;
+            half4 _MosaicLight;
+            half4 _MosaicMidLight;
+            half4 _MosaicMid;
+            half4 _MosaicDark;
+            half4 _MosaicDarkCool;
+            half4 _MosaicShares;
+            half _MosaicCoolShare;
+            half _MosaicCluster;
+            float _MosaicClusterScale;
             float _GroundCanals;
             float _CanalDepth;
             half _CanalWallShade;
@@ -329,7 +363,21 @@ Shader "ProjectB/ArenaGround"
             grassCoverage = groundMask.g;
 
             // Paths cut cleanly across lawns so trodden routes stay earth-toned cobblestone.
-            half lawnCov = grassCoverage * (1.0h - saturate(path * 1.5h));
+            half lawnCov = grassCoverage;
+            if (_SoilMosaic > 0.5)
+            {
+                // Grass mosaic: the stones around the grass are mossy for a couple of tiles, more so the closer they
+                // are, as on the mockup (the lawn itself is grass and needs no moss).
+                float2 c = (cellOrigin + 0.5) * tile;
+                float d1 = _MosaicMoss.z * tile;
+                float d2 = _MosaicMoss.w * tile * 0.7071;
+                half near1 = max(max(SampleCellMask(c + float2(d1, 0.0)).g, SampleCellMask(c - float2(d1, 0.0)).g),
+                    max(SampleCellMask(c + float2(0.0, d1)).g, SampleCellMask(c - float2(0.0, d1)).g));
+                half near2 = max(max(SampleCellMask(c + float2(d2, d2)).g, SampleCellMask(c - float2(d2, d2)).g),
+                    max(SampleCellMask(c + float2(d2, -d2)).g, SampleCellMask(c + float2(-d2, d2)).g));
+                lawnCov = max(lawnCov, max(near1 * _MosaicMoss.x, near2 * _MosaicMoss.y));
+            }
+            lawnCov *= 1.0h - saturate(path * 1.5h);
             half lawnT = saturate((lawnCov - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
             if (lawnT > 0.0h)
             {
@@ -367,6 +415,7 @@ Shader "ProjectB/ArenaGround"
             bool isCushion;
             bool isSoil;
             bool nearSoil;  // _GROUND_SOIL: a stone cell touching soil, its groove is filled with soil to soil level
+            bool soilEdge;  // _GROUND_SOIL with _SoilMosaic: some voxels of this stone cell are grass
             bool isCanal;   // _GROUND_CANALS: liquid tile (also under bridge models)
             bool nearCanal; // _GROUND_CANALS: curb stone touching the liquid
         };
@@ -392,11 +441,14 @@ Shader "ProjectB/ArenaGround"
             #if defined(_GROUND_SOIL)
             data.isCushion = false;
             data.isSoil = b.a > 0.75;
-            data.nearSoil = b.a > 0.25 && !data.isSoil;
+            bool partSoil = b.a > 0.25 && !data.isSoil;
+            data.nearSoil = partSoil && _SoilMosaic < 0.5;
+            data.soilEdge = partSoil && _SoilMosaic >= 0.5;
             #else
             data.isCushion = b.a > 0.5;
             data.isSoil = false;
             data.nearSoil = false;
+            data.soilEdge = false;
             #endif
             #if defined(_GROUND_CANALS)
             half canal = LOAD_TEXTURE2D(_GroundCells2, texel).b;
@@ -408,6 +460,29 @@ Shader "ProjectB/ArenaGround"
             #endif
             return data;
         }
+
+        #if defined(_GROUND_SOIL)
+        // Grass mosaic (_SoilMosaic): the lawn amount at any point, worked out as EvaluateCellMoss does per tile, so the
+        // grass edge can follow the lawn inside a tile.
+        half MosaicLawnAt(float2 xz)
+        {
+            half lawnCov = SampleCellMask(xz).g * (1.0h - saturate(TilePath(xz) * 1.5h));
+            return saturate((lawnCov - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
+        }
+
+        // A voxel (world index id on the 1/8 tile grid) is grass when the lawn, read up to _MosaicEdgeWarp metres away
+        // along a slow warp and raised or lowered by up to half _MosaicEdgeJitter per voxel, passes _MosaicStart. The
+        // warp bends the edge by a distance whatever the slope of the lawn (on a steep one a change of the threshold
+        // barely moves it); the steps of the edge are the voxels themselves.
+        bool IsGrassVoxel(float2 id, float voxel)
+        {
+            float2 pc = (id + 0.5) * voxel;
+            float2 w = pc / max(0.1, _MosaicEdgeScale);
+            float2 warp = float2(ValueNoise(w + 63.1), ValueNoise(w + float2(17.9, 41.3))) * 2.0 - 1.0;
+            return (float)MosaicLawnAt(pc + warp * _MosaicEdgeWarp) + (Hash12(id + 301.7) - 0.5) * _MosaicEdgeJitter
+                > _MosaicStart;
+        }
+        #endif
 
         // Row y of the 8x8 cap mask as an integer byte (bit x = sub-voxel x). Rows -1 and 8 match no channel and read 0.
         uint MossMaskRow(float4 lo, float4 hi, float y)
@@ -509,7 +584,9 @@ Shader "ProjectB/ArenaGround"
             float dEdge = min(min(sv.x, 1.0 - sv.x), min(sv.y, 1.0 - sv.y)) * 2.0;
             float dLobe = min(length(sv - a1), length(sv - a2) * 1.15);
             float n = ValueNoise(cell * 3.1 + sub * 0.48 + 7.2) * 0.18;
-            float field = lerp(dLobe * 0.88, dEdge * 1.12, 0.42) + n;
+            // Grass mosaic (22.3g1): moss creeps from one or two sides, as on the mockup, rather than first ringing the
+            // whole stone.
+            float field = lerp(dLobe * 0.88, dEdge * 1.12, _SoilMosaic > 0.5 ? 0.22 : 0.42) + n;
             float reach = lerp(0.14, 0.88, (float)m);
             return field < reach;
         }
@@ -741,6 +818,19 @@ Shader "ProjectB/ArenaGround"
             float maxSlope = tan(radians(_TopTilt)) * surface.relief;
             half detailLod = saturate(1.6h - (half)(wMax * 8.0) * 1.6h);
             surface.capLod = saturate(1.35h - (half)(wMax * 14.0));
+
+            #if defined(_GROUND_SOIL)
+            // Grass mosaic: the grass lies on the floor plane, so a grass voxel hides the stone and groove below it and
+            // needs no relief trace.
+            if (_SoilMosaic > 0.5 && (cellData.isSoil || (cellData.soilEdge && IsGrassVoxel(floor(grid * 8.0), tile * 0.125))))
+            {
+                surface.occCell = cellData.occCell;
+                surface.grassCoverage = cellData.grassCoverage;
+                surface.mossAmount = cellData.mossAmount;
+                surface.soil = 1.0h;
+                return;
+            }
+            #endif
 
             float2 topSlope;
             float topHeight;
@@ -1063,6 +1153,34 @@ Shader "ProjectB/ArenaGround"
             return col * GroundOcclusion(surface.positionWS.xz);
         }
 
+        // Grass mosaic lawn (_SoilMosaic, 22.3g1): one flat tone per 1/8 tile voxel out of five, sorted dark to light
+        // so that neighbours, which share a slow noise, form small clusters of close tones. The shares hold whatever
+        // the clustering. A voxel smaller than two pixels fades to the mean of the tones.
+        half3 MosaicAlbedo(GroundSurface surface)
+        {
+            float voxel = max(0.05, _TileSize) * 0.125;
+            float2 id = floor(surface.positionWS.xz / voxel);
+            float2 pc = (id + 0.5) * voxel;
+            float c = _MosaicCluster;
+            float n = saturate(0.5 + (ValueNoise(pc / max(0.05, _MosaicClusterScale) + 37.3) - 0.5) * 1.5);
+            float t = lerp(Hash12(id + 17.9), n, c);
+            // The CDF of (1 - c) u + c n, both taken as uniform: q is uniform again.
+            float a = max(1.0 - c, c);
+            float b = max(1e-3, min(1.0 - c, c));
+            float q = t < b ? t * t / (2.0 * a * b)
+                : (t <= a ? (t - 0.5 * b) / a : 1.0 - (1.0 - t) * (1.0 - t) / (2.0 * a * b));
+
+            half3 shares = _MosaicShares.xyz;
+            half dark = saturate(1.0h - shares.x - shares.y - shares.z);
+            half3 darkCol = lerp(_MosaicDark.rgb, _MosaicDarkCool.rgb, Hash12(id + 5.7) < _MosaicCoolShare ? 1.0h : 0.0h);
+            half3 col = q < dark ? darkCol
+                : (q < dark + shares.z ? _MosaicMid.rgb : (q < 1.0 - shares.x ? _MosaicMidLight.rgb : _MosaicLight.rgb));
+            half3 mean = dark * lerp(_MosaicDark.rgb, _MosaicDarkCool.rgb, _MosaicCoolShare)
+                + shares.z * _MosaicMid.rgb + shares.y * _MosaicMidLight.rgb + shares.x * _MosaicLight.rgb;
+            half detail = saturate(2.0h - (half)(max(surface.pixelWidth.x, surface.pixelWidth.y) * 16.0));
+            return lerp(mean, col, detail) * GroundOcclusion(surface.positionWS.xz);
+        }
+
         half RootInk(float2 worldXZ)
         {
             // Each one-metre cell points to a 24-texel interior with a one-texel gutter on either side.
@@ -1317,7 +1435,11 @@ Shader "ProjectB/ArenaGround"
             if (!done)
             {
                 #if defined(_GROUND_SOIL)
-                [branch] if (surface.soil > 0.5h) albedo = SoilAlbedo(surface);
+                [branch] if (surface.soil > 0.5h)
+                {
+                    [branch] if (_SoilMosaic > 0.5) albedo = MosaicAlbedo(surface);
+                    else albedo = SoilAlbedo(surface);
+                }
                 else albedo = StoneAlbedo(surface);
                 albedo = PaintGroundDetails(surface, albedo);
                 #else
@@ -1565,6 +1687,43 @@ Shader "ProjectB/ArenaGround"
                     || IsSoilCell(GridCell(o + float2(0.25, 1.5)), tile) || IsSoilCell(GridCell(o + float2(0.75, 1.5)), tile)
                     || IsSoilCell(GridCell(o + float2(0.25, -0.5)), tile) || IsSoilCell(GridCell(o + float2(0.75, -0.5)), tile);
             }
+
+            // Grass mosaic (_SoilMosaic): 1 = every voxel of the tile is grass (no stone), 0.5 = some are (the lawn edge
+            // crosses the stone), 0 = none. Canals and their curbs stay stone.
+            float MosaicCellFlag(float2 cell, float tile)
+            {
+                #if defined(_GROUND_CANALS)
+                if (CanalTileKind(cell, tile) > 0.25h || TouchesWater(cell, tile)) return 0.0;
+                #endif
+                float voxel = tile * 0.125;
+                float2 o = CellOrigin(cell);
+                // Far from a lawn the 64 voxels need no look: the grass coverage (paths only lower the lawn) on a 4 x 4
+                // grid over the tile grown by the widest warp, raised by the widest jitter and a margin for a peak
+                // between the samples, stays below the start.
+                float reach = _MosaicEdgeWarp * 1.42 + 0.1;
+                half nearCov = 0.0h;
+                [unroll] for (int j = 0; j < 4; j++)
+                {
+                    [unroll] for (int i = 0; i < 4; i++)
+                    {
+                        float2 f = float2(i, j) / 3.0;
+                        nearCov = max(nearCov, SampleCellMask((o + f) * tile + (f * 2.0 - 1.0) * reach).g);
+                    }
+                }
+                float near = saturate((nearCov - _LawnEdgeStart) / max(0.001h, _LawnEdgeEnd - _LawnEdgeStart));
+                if (near + 0.5 * _MosaicEdgeJitter + 0.25 < _MosaicStart) return 0.0;
+
+                float2 first = o * 8.0;
+                float grass = 0.0;
+                [loop] for (int y = 0; y < 8; y++)
+                {
+                    [loop] for (int x = 0; x < 8; x++)
+                    {
+                        if (IsGrassVoxel(first + float2(x, y), voxel)) grass += 1.0;
+                    }
+                }
+                return grass > 63.5 ? 1.0 : (grass > 0.5 ? 0.5 : 0.0);
+            }
             #endif
 
             CellTargets BakeCellsFragment(float4 positionCS : SV_POSITION)
@@ -1585,10 +1744,12 @@ Shader "ProjectB/ArenaGround"
                 float large = ValueNoise(cellCenter / max(1.0, _LargeScale) + 73.1) * 0.7
                             + ValueNoise(cellCenter / max(1.0, _LargeScale * 0.37) + 11.9) * 0.3;
 
-                // Soil lawns (_GROUND_SOIL): 1 = soil, 0.5 = a stone touching soil (its groove fills with soil).
+                // Soil lawns (_GROUND_SOIL): 1 = soil, 0.5 = a stone touching soil (its groove fills with soil); with the
+                // grass mosaic 0.5 = a stone partly under grass.
                 float cellFlag = isCushion ? 1.0 : 0.0;
                 #if defined(_GROUND_SOIL)
-                cellFlag = IsSoilCell(cell, tile) ? 1.0 : (TouchesSoil(cell, tile) ? 0.5 : 0.0);
+                [branch] if (_SoilMosaic > 0.5) cellFlag = MosaicCellFlag(cell, tile);
+                else cellFlag = IsSoilCell(cell, tile) ? 1.0 : (TouchesSoil(cell, tile) ? 0.5 : 0.0);
                 #endif
 
                 CellTargets o;
