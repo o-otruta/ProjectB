@@ -1,9 +1,7 @@
 """Sprint 22.5a4: grass library of the Poison Swamp (map 2), exported next to the forest one.
 
 Same voxel size, tuft layout and bend weight (UV.v) as grass.py, so the swamp tufts sway with the same VoxelLit wind.
-Palette: deep green sedge with pale green tips and lime-green moss hummocks, after the author's mockup (CONTEXT
-decision 27: lime is allowed in the swamp's surroundings, poison stands out by brightness and glow), straw bog grass,
-cream cotton-grass heads and lilac heather. No red (danger only).
+Palette: cool teal grass with close shades across the swamp tufts. Cotton-grass and heather retain small accents.
 
     blender -b --python ArtSources/Blender/vegetation/swamp_grass.py
 """
@@ -18,11 +16,11 @@ HERE = Path(__file__).resolve().parent
 UNITY = HERE.parents[2] / "Assets/_VoxelModels/SwampGrass"
 PALETTE_PNG = "grass_swamp.png"
 PALETTE = (
-    "#1d2e1c", "#2b4826", "#3f6a2c", "#5f8f36",  # 0-3   sedge: root -> deep green body -> pale green tip
-    "#3b3426", "#5a4f37", "#7f714d", "#a7976c",  # 4-7   dry bog grass: peat root -> straw tip
-    "#bdb8aa", "#e6e1d3",                        # 8-9   cotton-grass heads
-    "#2a4219", "#3d6320", "#558a29",             # 10-12 hummock moss, lime green
-    "#3a3330", "#7d6894", "#a08bb8",             # 13-15 heather: twigs, lilac flowers
+    "#263f3b", "#2b4744", "#2f4b47", "#36534d",  # 0-3   sedge, root to tip
+    "#263f3b", "#2d4742", "#334b43", "#3a5147",  # 4-7   bog grass
+    "#70847c", "#879980",                        # 8-9   cotton-grass heads
+    "#263f3b", "#2b4744", "#2f4b47",             # 10-12 hummock moss
+    "#263f3b", "#40544f", "#4b6058",             # 13-15 heather
 )
 MAX_VERTICES = 700
 

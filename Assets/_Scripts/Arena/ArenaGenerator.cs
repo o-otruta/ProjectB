@@ -27,6 +27,7 @@ namespace ProjectB.Arena
         private ArenaDecorationRenderer _decorationRenderer;
         private ArenaBorderRenderer _borderRenderer;
         private Material _fallbackFloorMaterial;
+        private GroundDetailMap _groundDetails;
         private GraphicsQualityService _graphicsQuality;
         private GroundCellMap _groundCells;
         private Material _fallbackWallMaterial;
@@ -219,6 +220,8 @@ namespace ProjectB.Arena
             _rng = new System.Random(CurrentSeed);
 
             ClearArena();
+            if (_config.GroundDetails != null)
+                _groundDetails = new GroundDetailMap(_config.GroundDetails, _config.ArenaSize);
             // Own RNG from the seed: maps without canals keep their layout.
             Canals = CanalLayout.Generate(_config.Canals, _config.ArenaSize, CurrentSeed);
             _lawnOffset = null;
@@ -267,6 +270,7 @@ namespace ProjectB.Arena
                 _config.GroundOcclusionInner, _config.GroundOcclusionOuter,
                 _config.ResolveGrassPattern(), _decorationRenderer != null ? _decorationRenderer.GrassPatchOffset : null);
             GroundOcclusionMap.Bind(_groundOcclusion, _config.ArenaSize);
+            _groundDetails?.Bind();
             _canalTexture = GroundCanalMap.Bind(Canals);
             // Per-tile floor data reads the occlusion / grass mask and the canals, so it bakes right after them.
             _groundCells = GroundCellMap.Bake(FloorSource, FloorSize());
@@ -286,6 +290,8 @@ namespace ProjectB.Arena
 
         public void ClearArena()
         {
+            _groundDetails?.Release();
+            _groundDetails = null;
             ObstacleGrid = null;
             _spawnedBarrels.Clear();
             _spawnedObstacles.Clear();
@@ -326,6 +332,7 @@ namespace ProjectB.Arena
         private void OnDestroy()
         {
             UnsubscribeFromEvents();
+            _groundDetails?.Release();
             ReleaseGroundOcclusion();
             if (_fallbackFloorMaterial != null)
             {
@@ -570,6 +577,7 @@ namespace ProjectB.Arena
                 }
 
                 _spawnedObstacles.Add(obstacle);
+                _groundDetails?.Add(prefab, obstacle.transform);
                 _obstacleFootprints.Add(position);
                 _obstacleFootprintRadii.Add(Mathf.Max(0.45f, clearanceRadius - padding));
                 placedPositions.Add(position);

@@ -67,10 +67,8 @@ Material:
     - _PatchScale: 18
     - _PathScale: 46
     - _PathWidth: 0.03
-    - _SoilContrast: 0.16
     - _SoilDepth: 0.075
     - _SoilEdge: 0.5
-    - _SoilToneScale: 1.6
     - _SoilWallShade: 0.45
     - _TileJitter: 0.4
     - _TileSize: 1
@@ -79,5 +77,9 @@ Material:
     - _CanalDeep: {r: 0.05, g: 0.14, b: 0.04, a: 1}
     - _CanalGlow: {r: 0.3, g: 0.8, b: 0.07, a: 1}
     - _ReliefFade: {r: 38, g: 70, b: 0, a: 0}
+    - _SoilGrassSpeck: {r: 0.213, g: 0.285, b: 0.28, a: 1}
+    - _SoilPebbleLight: {r: 0.28, g: 0.279, b: 0.32, a: 1}
+    - _SoilPebbleDark: {r: 0.18, g: 0.185, b: 0.197, a: 1}
+    - _SoilBone: {r: 0.53, g: 0.51, b: 0.43, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

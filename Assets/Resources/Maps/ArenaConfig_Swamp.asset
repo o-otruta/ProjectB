@@ -15,6 +15,7 @@ MonoBehaviour:
   ArenaSize: 500
   Seed: 0
   FloorMaterial: {fileID: 2100000, guid: e2673a8bcb4481547bf97214ecabcdd5, type: 2}
+  GroundDetails: {fileID: 11400000, guid: ac494ff942d6f764da01d57f4113e0ce, type: 2}
   ObstaclePrefabs:
   - {fileID: 6689357994203152866, guid: a9f0562ebab9d3d42b26c2e728f58f5d, type: 3}
   - {fileID: 9042319160900188837, guid: a403124b06d0f044fb68b14fc30032cf, type: 3}
@@ -86,8 +87,8 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: f5bf2a6c6a991254c9d4b6a2dcec594b, type: 3}
   - {fileID: 919132149155446097, guid: db4a238825fae1d4a83563f6945e2386, type: 3}
   - {fileID: 919132149155446097, guid: 7b09cf4fe7d02d444b0e0c0764b1ad2c, type: 3}
-  MinDecorations: 36000
-  MaxDecorations: 36000
+  MinDecorations: 27000
+  MaxDecorations: 27000
   GrassVariantWeights:
   - 6
   - 1.2
@@ -116,18 +117,12 @@ MonoBehaviour:
   EdgeGrassMaxScale: 1.08
   PropDecorationPrefabs:
   - {fileID: 616198040326424626, guid: d4b6df6adbc430048868c03662d341a8, type: 3}
-  - {fileID: 7387674955454940925, guid: 1e50a53121c78cf47bcdee7ff52563e0, type: 3}
   - {fileID: 811785907669240307, guid: 5660e698055b1da48b39d5edd32b3e86, type: 3}
-  - {fileID: 4665495250309661324, guid: 61ded1fc48fb77248a804d8fd88d99b0, type: 3}
-  - {fileID: 8400437393093380107, guid: 5330545d94044764daf0809006b2bb3e, type: 3}
   PropDecorationWeights:
-  - 0.35
-  - 0.2
-  - 0.15
-  - 0.15
-  - 0.15
-  MinPropDecorations: 2800
-  MaxPropDecorations: 3200
+  - 0.7
+  - 0.3
+  MinPropDecorations: 1400
+  MaxPropDecorations: 1600
   PropLawnBias: 0.82
   DynamicRespawnMinBarrels: 2
   DynamicRespawnMaxBarrels: 3

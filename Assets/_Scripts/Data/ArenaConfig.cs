@@ -15,6 +15,9 @@ namespace ProjectB.Data
         [Tooltip("ProjectB/ArenaGround material of this map's floor (tile size, relief, lawns). Empty = the scene's floor.")]
         public Material FloorMaterial;
 
+        [Tooltip("Optional flat ground details painted at the bases of generated obstacles.")]
+        public GroundDetailConfig GroundDetails;
+
         [Header("Obstacles")]
         [Tooltip("When false (default, 22.12a), spawned arena props and lights use the Props layer and do not block " +
                  "the hero, enemies or shots; only arena walls and bridge rails stay solid on Obstacles. " +

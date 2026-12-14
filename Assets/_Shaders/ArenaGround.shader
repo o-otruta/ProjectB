@@ -46,10 +46,14 @@ Shader "ProjectB/ArenaGround"
         _SoilDepth ("Soil level below the stone tops (m)", Range(0, 0.1)) = 0.035
         _SoilEdge ("Stones scattered into the lawn edge", Range(0, 1)) = 0.5
         _SoilWallShade ("Groove shade on the side of a stone standing out of the soil", Range(0, 1)) = 0.45
-        _SoilToneScale ("Soil blotch scale (m)", Float) = 1.6
-        _SoilContrast ("Soil blotch contrast", Range(0, 0.4)) = 0.1
         _MudScale ("Mud patch scale (m)", Float) = 7
         _MudAmount ("Mud share of the soil", Range(0, 1)) = 0.3
+        _SoilGrassSpeck ("Lawn grass speck colour", Color) = (0.17, 0.27, 0.24, 1)
+        _SoilPebbleLight ("Light soil flecks", Color) = (0.27, 0.30, 0.30, 1)
+        _SoilPebbleDark ("Dark soil flecks", Color) = (0.15, 0.17, 0.16, 1)
+        _SoilBone ("Painted bone", Color) = (0.63, 0.62, 0.49, 1)
+        _SoilRubble ("Painted masonry", Color) = (0.34, 0.38, 0.39, 1)
+        _SoilRoot ("Painted roots", Color) = (0.26, 0.23, 0.20, 1)
         [Header(Poison canals (map 2))]
         [Toggle(_GROUND_CANALS)] _GroundCanals ("Sunken canals from the arena's canal layout (bridges are models)", Float) = 0
         _CanalDepth ("Liquid level below the floor (m)", Range(0.05, 0.45)) = 0.45
@@ -106,10 +110,14 @@ Shader "ProjectB/ArenaGround"
             float _SoilDepth;
             half _SoilEdge;
             half _SoilWallShade;
-            float _SoilToneScale;
-            half _SoilContrast;
             float _MudScale;
             half _MudAmount;
+            half4 _SoilGrassSpeck;
+            half4 _SoilPebbleLight;
+            half4 _SoilPebbleDark;
+            half4 _SoilBone;
+            half4 _SoilRubble;
+            half4 _SoilRoot;
             float _GroundCanals;
             float _CanalDepth;
             half _CanalWallShade;
@@ -135,6 +143,9 @@ Shader "ProjectB/ArenaGround"
         float4 _GroundOcclusionRect; // xy = world min XZ, zw = 1 / size; z == 0 → no map
         TEXTURE2D(_GroundOcclusion);
         SAMPLER(sampler_GroundOcclusion);
+        TEXTURE2D(_GroundDetails);
+        SAMPLER(sampler_GroundDetails);
+        float4 _GroundDetailRect;
 
         // Per-tile bake (GroundCellMap): texel (cell.x, row) - xy; z = texels per side.
         float4 _GroundCellRect;
@@ -967,30 +978,63 @@ Shader "ProjectB/ArenaGround"
         }
 
         #if defined(_GROUND_SOIL)
-        // Soil lawn (map 2): flat ground in three close tones of the preset's lawn colour, blotches coherent over ~1-2 m
-        // and quantized to the 1/8 tile grid of the moss caps (pixel steps, no per-pixel noise), mud patches in the
-        // patch colour, more mud at prop bases. The fine steps fade to the blotch average where a pixel covers them.
+        // Three-bit permutation used by the pairwise swaps when scattering the grass marks.
+        uint ScrambleGrassAxis(uint axis, uint key)
+        {
+            return (0xa84e73u >> ((axis ^ (key & 7u)) * 3u)) & 7u;
+        }
+
+        // Grass and bare soil each have one base colour. The small marks fade at a distance and also go through
+        // the world-space surface bake.
         half3 SoilAlbedo(GroundSurface surface)
         {
-            float tile = max(0.05, _TileSize);
-            float voxel = tile * 0.125;
-            float2 pc = (floor(surface.positionWS.xz / voxel) + 0.5) * voxel;
-            float scale = max(0.2, _SoilToneScale);
-            float n = ValueNoise(pc / scale + 7.3) * 0.65 + ValueNoise(pc / (scale * 0.37) + 2.1) * 0.35;
+            float voxel = max(0.05, _TileSize) * 0.125;
+            float2 id = floor(surface.positionWS.xz / voxel);
+            float2 pc = (id + 0.5) * voxel;
             half detail = saturate(1.6h - (half)(max(surface.pixelWidth.x, surface.pixelWidth.y) * 8.0) * 1.6h);
-            half band = n < 0.42 ? -1.0h : (n < 0.58 ? 0.0h : 1.0h);
-            half toneShift = band * _SoilContrast * detail;
-
             half nearProp = saturate((1.0h - surface.occCell) * 3.0h);
-            float mudField = ValueNoise(pc / max(0.5, _MudScale) + 19.1) * 0.75
-                           + ValueNoise(pc / max(0.2, _MudScale * 0.3) + 4.4) * 0.25 + nearProp * 0.3;
-            bool mud = mudField > 1.0 - _MudAmount * 0.55;
-
-            half3 col = mud ? _GroundPatch.rgb : _GroundLawn.rgb;
-            col *= 1.0h + toneShift;
-            half large = LOAD_TEXTURE2D(_GroundCells2, CellTexel(surface.cell)).g;
-            col *= 1.0h + (large - 0.5h) * 2.0h * _LargeAmount;
+            float mud = ValueNoise(pc / max(0.5, _MudScale) + 19.1) * 0.75
+                + ValueNoise(pc / max(0.2, _MudScale * 0.3) + 4.4) * 0.25 + nearProp * 0.3;
+            bool grass = mud <= 1.0 - _MudAmount * 0.55;
+            half3 col;
+            if (grass)
+            {
+                // Permute the 64 positions in each group. The group seed chooses 5 to 30 distinct marks.
+                float2 group = floor(id * 0.125);
+                uint2 local = (uint2)(id - group * 8.0);
+                uint seed = (uint)(Hash12(group + 7.3) * 65535.0);
+                local.x ^= ScrambleGrassAxis(local.y, seed);
+                local.y ^= ScrambleGrassAxis(local.x, seed >> 3u);
+                local.x ^= ScrambleGrassAxis(local.y, seed >> 11u);
+                uint rank = local.x + local.y * 8u;
+                bool hasSpeck = (seed >> 14u) != 0u && rank < 5u + ((seed >> 6u) % 26u);
+                col = lerp(_GroundLawn.rgb, _SoilGrassSpeck.rgb,
+                    hasSpeck ? detail : 0.0h);
+            }
+            else
+            {
+                float grain = Hash12(id + 143.7);
+                half3 pebble = grain < 0.08 ? _SoilPebbleDark.rgb : _SoilPebbleLight.rgb;
+                col = lerp(_GroundPatch.rgb, pebble, grain < 0.16 ? detail : 0.0h);
+            }
             return col * GroundOcclusion(surface.positionWS.xz);
+        }
+
+        half3 PaintGroundDetails(GroundSurface surface, half3 albedo)
+        {
+            float2 uv = (surface.positionWS.xz - _GroundDetailRect.xy) * _GroundDetailRect.zw;
+            if (_GroundDetailRect.z > 0.0 && surface.canalWall == 0.0h && all(uv >= 0.0) && all(uv < 1.0))
+            {
+                half ink = round(SAMPLE_TEXTURE2D_LOD(_GroundDetails, sampler_GroundDetails, uv, 0).r * 255.0h);
+                if (ink > 0.0h)
+                {
+                    half3 colour = ink <= 2.0h ? _SoilBone.rgb : (ink <= 4.0h ? _SoilRubble.rgb : _SoilRoot.rgb);
+                    half shade = frac(ink * 0.5h) > 0.0h ? 0.6h : 1.0h;
+                    half fade = saturate(1.5h - (half)(max(surface.pixelWidth.x, surface.pixelWidth.y) * 6.0));
+                    albedo = lerp(albedo, colour * shade * GroundOcclusion(surface.positionWS.xz), fade);
+                }
+            }
+            return albedo;
         }
         #endif
 
@@ -1110,6 +1154,7 @@ Shader "ProjectB/ArenaGround"
                 #if defined(_GROUND_SOIL)
                 [branch] if (surface.soil > 0.5h) albedo = SoilAlbedo(surface);
                 else albedo = StoneAlbedo(surface);
+                albedo = PaintGroundDetails(surface, albedo);
                 #else
                 albedo = StoneAlbedo(surface);
                 #endif

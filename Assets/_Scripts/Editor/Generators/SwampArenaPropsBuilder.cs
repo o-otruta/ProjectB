@@ -105,9 +105,8 @@ namespace ProjectB.Editor
         private static readonly float[] LightWeights = { 0.3f, 0.2f, 0.5f };
 
         // Small props: many per arena, instanced, no colliders.
-        private static readonly string[] SmallProps =
-            { "SwampMushrooms", "SwampBones", "SwampCross", "SwampRubble", "SwampRoots" };
-        private static readonly float[] SmallPropWeights = { 0.35f, 0.2f, 0.15f, 0.15f, 0.15f };
+        private static readonly string[] SmallProps = { "SwampMushrooms", "SwampCross" };
+        private static readonly float[] SmallPropWeights = { 0.7f, 0.3f };
 
         // Plank bridge over the poison canals (CanalSettings.BridgePrefab): walked along z, 3 m wide, its canal span 3 m.
         // Seamless rounded horizontal capsule rails keep the hero on the deck without catching on corners up to 60 deg.

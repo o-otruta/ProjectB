@@ -45,8 +45,8 @@ layout = {
     "SwampMossTree": (5.0, 7.5), "SwampBridge": (11.0, 7.5),
     "SwampDeadTree": (-12.0, 3.0), "SwampSnag": (-8.0, 3.0), "SwampStump": (-5.0, 3.0), "SwampCrypt": (-1.8, 3.0),
     "SwampGrave": (1.4, 3.0), "SwampReeds": (4.0, 3.0), "SwampFence": (7.4, 3.0),
-    "SwampCandles": (-9.0, -1.0), "SwampLantern": (-6.5, -1.0), "SwampBrazier": (-4.2, -1.0), "SwampBones": (0.5, -1.0),
-    "SwampMushrooms": (2.5, -1.0), "SwampCross": (4.5, -1.0), "SwampRubble": (6.5, -1.0), "SwampRoots": (9.0, -1.0),
+    "SwampCandles": (-9.0, -1.0), "SwampLantern": (-6.5, -1.0), "SwampBrazier": (-4.2, -1.0),
+    "SwampMushrooms": (2.5, -1.0), "SwampCross": (4.5, -1.0),
 }
 for name in models:
     x, y = layout.get(name, (0.0, 0.0))
