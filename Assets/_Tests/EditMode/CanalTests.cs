@@ -188,7 +188,10 @@ namespace ProjectB.Tests.EditMode
             var field = new CanalFlowField(null, null);
             HeroRig r = NewHero();
             CanalSettings settings = SwampArena().Canals;
+            // Warm every call once: a first call may set up statics, which is not a per-frame allocation.
             field.Tick(layout, hero, 0f);
+            field.TryGetDetour(enemy, Vector3.left, out _);
+            r.Fall.Check(layout, settings);
 
             Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
             GcAllocs.Begin();

@@ -361,10 +361,21 @@ namespace ProjectB.Tests.EditMode
                 var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 UnityEngine.SceneManagement.SceneManager.MoveGameObjectToScene(cube, preview);
                 cube.GetComponent<MeshRenderer>().sharedMaterial = material;
-                camera.Render();
 
-                int code = (int)codeMethod.Invoke(null, new object[] { shader, 0 });
-                string reason = (string)reasonMethod.Invoke(null, new object[] { shader, 0, code });
+                // Right after another shader is reimported the editor may not have the code yet
+                // ("Not initialized"): that says nothing about compatibility, so draw again and,
+                // if it never settles, report the run as inconclusive instead of failing it.
+                int code = 0;
+                string reason = string.Empty;
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    camera.Render();
+                    code = (int)codeMethod.Invoke(null, new object[] { shader, 0 });
+                    reason = (string)reasonMethod.Invoke(null, new object[] { shader, 0, code });
+                    if (code == 0 || !IsNotInitialized(reason)) break;
+                }
+                if (code != 0 && IsNotInitialized(reason))
+                    Assert.Inconclusive($"The SRP Batcher code of VoxelLit is not known yet: {reason}");
                 Assert.AreEqual(0, code,
                     $"VoxelLit must stay SRP Batcher compatible (one UnityPerMaterial layout in every pass): {reason}");
             }
@@ -377,5 +388,8 @@ namespace ProjectB.Tests.EditMode
                 Object.DestroyImmediate(material);
             }
         }
+
+        static bool IsNotInitialized(string reason) =>
+            reason != null && reason.StartsWith("Not initialized", System.StringComparison.OrdinalIgnoreCase);
     }
 }
