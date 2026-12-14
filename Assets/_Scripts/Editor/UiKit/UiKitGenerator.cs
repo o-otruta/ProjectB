@@ -117,19 +117,19 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary>
-        /// Single geometric specification for the <c>kit_level_ribbon</c> bookmark hanging below the full-width XP bar:
-        /// flat top joining the XP bar seamlessly, straight sides, swallowtail bottom notch, 3D lip and soft drop shadow
+        /// Single geometric specification for the <c>kit_level_ribbon</c> bookmark hanging flush from the top edge
+        /// over the full-width XP bar: flat top, straight sides, swallowtail bottom notch, 3D lip and soft drop shadow
         /// decoded by <c>ProjectB/UI/ToySurface</c>. Edit here and run <c>GenerateFramesOnly</c>.
         /// </summary>
         public static class BookmarkRibbonSpec
         {
-            public const int Width = 128;
-            public const int Height = 84;
+            public const int Width = 84;
+            public const int Height = 96;
             public const float PadX = 4f;
             public const float PadTop = 0f;
-            public const float NotchDepth = 18f;
+            public const float NotchDepth = 14f;
             public const float Ledge = 6f;
-            public const float TopFoldShadow = 4f;
+            public const float TopFoldShadow = 0f;
             public const float ShadowSpace = 8f;
             public const float ShadowOffsetY = 4f;
             public const float ShadowBlur = 5f;
@@ -896,7 +896,7 @@ namespace ProjectB.EditorScripts.UiKit
                 float faceLum = Mathf.Lerp(0.72f, 0.78f, tY);
 
                 float topDist = yTop - py;
-                if (topDist < BookmarkRibbonSpec.TopFoldShadow)
+                if (BookmarkRibbonSpec.TopFoldShadow > 0f && topDist < BookmarkRibbonSpec.TopFoldShadow)
                 {
                     faceLum = Mathf.Lerp(0.60f, faceLum, Mathf.Clamp01(topDist / BookmarkRibbonSpec.TopFoldShadow));
                 }

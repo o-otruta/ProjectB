@@ -42,11 +42,11 @@ namespace ProjectB.EditorScripts.UiKit
         public const float PAUSE_SIZE_PORTRAIT = 92f;
         public const float PAUSE_SIZE_LANDSCAPE = 84f;
         public const float LEVEL_RIBBON_X_PORTRAIT = 130f;
-        public const float LEVEL_RIBBON_WIDTH_PORTRAIT = 120f;
-        public const float LEVEL_RIBBON_HEIGHT_PORTRAIT = 74f;
+        public const float LEVEL_RIBBON_WIDTH_PORTRAIT = 76f;
+        public const float LEVEL_RIBBON_HEIGHT_PORTRAIT = 88f;
         public const float LEVEL_RIBBON_X_LANDSCAPE = 122f;
-        public const float LEVEL_RIBBON_WIDTH_LANDSCAPE = 118f;
-        public const float LEVEL_RIBBON_HEIGHT_LANDSCAPE = 72f;
+        public const float LEVEL_RIBBON_WIDTH_LANDSCAPE = 72f;
+        public const float LEVEL_RIBBON_HEIGHT_LANDSCAPE = 84f;
         public const float TIMER_HUD_TOP_Y = -18f;
         public const float TIMER_WIDTH = 240f;
         public const float TIMER_HEIGHT_PORTRAIT = 70f;
@@ -301,17 +301,17 @@ namespace ProjectB.EditorScripts.UiKit
             tag.material = Theme.surfaceMaterial;
             tag.transform.SetAsLastSibling();
             Presets(Rt(tag),
-                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(LEVEL_RIBBON_X_PORTRAIT, 0f), new Vector2(LEVEL_RIBBON_WIDTH_PORTRAIT, LEVEL_RIBBON_HEIGHT_PORTRAIT)),
-                P(new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(LEVEL_RIBBON_X_LANDSCAPE, 0f), new Vector2(LEVEL_RIBBON_WIDTH_LANDSCAPE, LEVEL_RIBBON_HEIGHT_LANDSCAPE)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LEVEL_RIBBON_X_PORTRAIT, 0f), new Vector2(LEVEL_RIBBON_WIDTH_PORTRAIT, LEVEL_RIBBON_HEIGHT_PORTRAIT)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LEVEL_RIBBON_X_LANDSCAPE, 0f), new Vector2(LEVEL_RIBBON_WIDTH_LANDSCAPE, LEVEL_RIBBON_HEIGHT_LANDSCAPE)));
 
-            var text = Txt(tag.transform, "Text", "LV 1", UiTextStyle.Button, UiColor.TextDark, TextAlignmentOptions.Center, true, 0.7f);
-            text.gameObject.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 0.7f, setSize: true, heavyFlat: true);
-            Stretch(Rt(text), 8f, 24f, 8f, 4f);
+            var text = Txt(tag.transform, "Text", "1", UiTextStyle.Button, UiColor.TextDark, TextAlignmentOptions.Center, true, 0.85f);
+            text.gameObject.GetComponent<ThemedText>().Configure(UiTextStyle.Button, 0.85f, setSize: true, heavyFlat: true);
+            Stretch(Rt(text), 6f, 26f, 6f, 4f);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             text.enableAutoSizing = true;
             text.fontSizeMin = Theme.minTextSize;
-            text.fontSizeMax = Theme.ReadableSize(Theme.buttonSize * 0.7f);
+            text.fontSizeMax = Theme.ReadableSize(Theme.buttonSize * 0.85f);
             EditorUtility.SetDirty(text);
 
             // No text inside the thin full-width bar; remove legacy LabelGroup so no orphaned TMP_Text remains.

@@ -170,7 +170,7 @@ namespace ProjectB.Tests.EditMode
                 Transform xpBar = hud.Find("XpBar");
                 Transform levelTag = xpBar.Find("LevelTag");
                 Transform levelTxt = levelTag.Find("Text");
-                if (levelTxt.TryGetComponent(out TMP_Text lvlTmp)) lvlTmp.text = "LV 99";
+                if (levelTxt.TryGetComponent(out TMP_Text lvlTmp)) lvlTmp.text = "99";
 
                 Transform pause = hud.Find("PauseButton");
                 Transform timerHud = hud.Find("RunTimerHud");
@@ -206,10 +206,11 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(hudBounds.yMax, xpRect.yMax, 0.5f, $"{ctx}: XP bar sits at top edge");
                 Assert.That(xpRect.height, Is.InRange(12f, 16f), $"{ctx}: XP bar is thin");
 
-                // Level bookmark ribbon hangs below XP bar right of Pause, flat dark text >= minTextSize.
+                // Level bookmark ribbon sits flush at the top edge over the XP bar right of Pause, number-only flat dark text >= minTextSize.
                 Assert.AreSame(theme.levelRibbonSprite, levelTag.GetComponent<Image>().sprite, $"{ctx}: LevelTag sprite");
-                Assert.LessOrEqual(tagRect.yMax, xpRect.yMin + 0.5f, $"{ctx}: LevelTag hangs below XP bar");
-                Assert.GreaterOrEqual(tagRect.yMax, xpRect.yMin - 2f, $"{ctx}: LevelTag touches bottom of XP bar");
+                Assert.AreEqual(hudBounds.yMax, tagRect.yMax, 0.5f, $"{ctx}: LevelTag sits flush with top edge");
+                Assert.AreEqual(xpBar.childCount - 1, levelTag.GetSiblingIndex(), $"{ctx}: LevelTag renders above XP bar");
+                Assert.LessOrEqual(tagRect.width, 80f, $"{ctx}: LevelTag is compact for number-only display");
                 Assert.Greater(tagRect.xMin, pauseRect.xMax, $"{ctx}: LevelTag is right of PauseButton");
                 float lvlSmallest = lvlTmp.enableAutoSizing ? lvlTmp.fontSizeMin : lvlTmp.fontSize;
                 Assert.GreaterOrEqual(lvlSmallest, theme.minTextSize - 0.01f, $"{ctx}: ribbon text meets minTextSize");
@@ -228,6 +229,8 @@ namespace ProjectB.Tests.EditMode
                 for (int i = 0; i < hordeTopRects.Length; i++)
                 for (int j = i + 1; j < hordeTopRects.Length; j++)
                 {
+                    // LevelTag sits flush at the top edge intentionally overlapping the XP bar.
+                    if (hordeNames[i] == "XpBar" && hordeNames[j] == "LevelTag") continue;
                     AssertNoOverlap(hordeTopRects[i], hordeTopRects[j], hordeNames[i], hordeNames[j], ctx + " [Horde]");
                 }
                 AssertNoOverlap(countersRect, comboRect, "Counters", "ComboHud", ctx + " [Horde]");
@@ -413,7 +416,7 @@ namespace ProjectB.Tests.EditMode
                 var badgeTmp = new GameObject("LevelText", typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
                 badgeTmp.transform.SetParent(xpGo.transform, false);
                 badgeTmp.font = UiTheme.Current.GetFont(UiTextStyle.Button);
-                badgeTmp.text = "LV 1";
+                badgeTmp.text = "1";
                 badgeTmp.ForceMeshUpdate();
 
                 var progress = xpGo.GetComponent<ProgressBarUI>();
@@ -437,11 +440,11 @@ namespace ProjectB.Tests.EditMode
                 xpUi.Construct(heroExp);
                 xpGo.SetActive(true);
                 onEnable.Invoke(xpUi, null);
-                Assert.AreEqual("УР 1", badgeTmp.text);
+                Assert.AreEqual("1", badgeTmp.text);
 
                 // Verify switching language refreshes text immediately, then switch back to EN.
                 loc.SetLanguage(SystemLanguage.English, persist: false);
-                Assert.AreEqual("LV 1", badgeTmp.text);
+                Assert.AreEqual("1", badgeTmp.text);
 
                 MethodInfo updateXp = typeof(XpBarUI).GetMethod("UpdateXpBar", BindingFlags.Instance | BindingFlags.NonPublic);
                 MethodInfo updateLv = typeof(XpBarUI).GetMethod("UpdateLevelText", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -451,7 +454,7 @@ namespace ProjectB.Tests.EditMode
                 // Warm up TMP text buffers and cached delegates.
                 updateLv.Invoke(xpUi, new object[] { 2 });
                 updateXp.Invoke(xpUi, new object[] { 50, 100 });
-                Assert.AreEqual("LV 2", badgeTmp.text);
+                Assert.AreEqual("2", badgeTmp.text);
 
                 // Test Zero-GC when XP changes and same level re-fires.
                 Action<int, int> xpCall = (Action<int, int>)Delegate.CreateDelegate(typeof(Action<int, int>), xpUi, updateXp);
@@ -476,7 +479,7 @@ namespace ProjectB.Tests.EditMode
                 int lvAllocs = GcAllocs.End();
                 Assert.AreEqual(0, lvAllocs,
                     $"Level-up label rewrite must be Zero-GC via cached strings (got {lvAllocs})");
-                Assert.AreEqual("LV 50", badgeTmp.text);
+                Assert.AreEqual("50", badgeTmp.text);
             }
             finally
             {
@@ -512,7 +515,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.Greater(tex.GetPixel(w - 11, h - 1).a, 0.9f, "Ribbon top-right must be opaque");
 
                 // Bottom-center V-notch cutout is transparent above the tip level while left/right tails stay opaque.
-                int tipCheckY = Mathf.RoundToInt(UiKitGenerator.BookmarkRibbonSpec.ShadowSpace + 4f);
+                int tipCheckY = Mathf.RoundToInt(UiKitGenerator.BookmarkRibbonSpec.ShadowSpace + 6f);
                 Assert.Less(tex.GetPixel(w / 2, tipCheckY).a, 0.4f, "Center swallowtail notch must be cut out");
                 Assert.Greater(tex.GetPixel(10, tipCheckY).a, 0.9f, "Left bookmark tail tip must be opaque");
                 Assert.Greater(tex.GetPixel(w - 11, tipCheckY).a, 0.9f, "Right bookmark tail tip must be opaque");

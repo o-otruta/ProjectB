@@ -12,13 +12,14 @@ namespace ProjectB.UI
         private static SystemLanguage cachedLevelLabelsLang = SystemLanguage.English;
         private static readonly string[] CachedUpperLevelLabels = BuildLevelLabels("LV ");
         private static SystemLanguage cachedUpperLevelLabelsLang = SystemLanguage.English;
+        private static readonly string[] CachedLevelNumbers = BuildLevelLabels(string.Empty);
 
         private LevelUp.HeroExperience heroExperience;
         [SerializeField] private Slider xpSlider;
         [SerializeField] private TMPro.TextMeshProUGUI levelText;
         [Tooltip("Sprint 13: themed thin XP bar (replaces the Slider when assigned).")]
         [SerializeField] private ProgressBarUI progressBar;
-        [Tooltip("Sprint 13: \"LV 2\" label centred inside the XP bar.")]
+        [Tooltip("Level number label inside the HUD level ribbon.")]
         [SerializeField] private TMPro.TextMeshProUGUI levelBadgeText;
         private readonly char[] levelBuffer = new char[20];
         private bool isInitialized = false;
@@ -75,6 +76,16 @@ namespace ProjectB.UI
                 return CachedUpperLevelLabels[clamped];
             }
             return Loc.Get("ui.hud.lv_upper_prefix", "LV ") + clamped;
+        }
+
+        public static string GetCachedLevelNumberText(int level)
+        {
+            int clamped = Mathf.Max(0, level);
+            if (clamped < CachedLevelNumbers.Length)
+            {
+                return CachedLevelNumbers[clamped];
+            }
+            return clamped.ToString();
         }
 
         [Inject]
@@ -184,15 +195,14 @@ namespace ProjectB.UI
             {
                 if (progressBar != null && progressBar.HasSplitLabel && progressBar.Label == levelBadgeText)
                 {
-                    int len = UiFormat.WriteString(levelBuffer, 0, cachedLvUpperPrefix);
-                    len = UiFormat.WriteInt(levelBuffer, len, Mathf.Max(0, newLevel));
+                    int len = UiFormat.WriteInt(levelBuffer, 0, Mathf.Max(0, newLevel));
                     // Split-colour label: white over the empty part, dark over the green fill.
                     progressBar.SetLabel(levelBuffer, len);
                     if (Application.isPlaying && newLevel > 1) progressBar.PunchLabel();
                 }
                 else
                 {
-                    levelBadgeText.text = GetCachedUpperLevelText(newLevel);
+                    levelBadgeText.text = GetCachedLevelNumberText(newLevel);
                     if (Application.isPlaying && newLevel > 1) UiTween.Punch(levelBadgeText.transform, 0.3f, 0.3f);
                 }
             }
