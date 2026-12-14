@@ -10,7 +10,7 @@ Usage:
     python tools/webcheck/phone_probe.py stage <out dir> [minute] [enemies] [level]
                                                                      god mode, auto-pick, a reaction build, the run minute,
                                                                      a ring of enemies kept topped up; screenshot
-    python tools/webcheck/phone_probe.py parts <out dir> [seconds] [parts|floor|tier|plan.json]
+    python tools/webcheck/phone_probe.py parts <out dir> [seconds] [parts|floor|tier|post|plan.json]
                                                                      freeze the scene, then base / part off / base...
                                                                      (each step is compared with the mean of the two
                                                                      baselines around it, so slow thermal drift cancels
@@ -90,7 +90,21 @@ TIER_PLAN = [
      'set': ['floor grooves', 'scale 0.75', 'lights 4', 'bloomquarter 1'],
      'undo': ['floor full', 'scale 1', 'lights 8', 'bloomquarter 0']},
 ]
-PLANS = {'parts': DEFAULT_PARTS, 'floor': FLOOR_PLAN, 'tier': TIER_PLAN}
+# What post-processing costs and of what (task 49): the passes it adds, the intermediate's depth format, bloom and
+# the uber pass's per-pixel work. 'bloom 0' and 'volfx' reach every volume, the lighting preset's grading one too.
+POST_PLAN = [
+    {'name': 'post off + HDR off', 'set': ['post 0', 'hdr 0'], 'undo': ['post 1', 'hdr 1']},
+    {'name': 'post off', 'set': ['post 0'], 'undo': ['post 1']},
+    {'name': 'HDR off', 'set': ['hdr 0'], 'undo': ['hdr 1']},
+    {'name': 'depth D24S8', 'set': ['depthfmt d24s8'], 'undo': ['depthfmt default']},
+    {'name': 'bloom off', 'set': ['bloom 0'], 'undo': ['bloom 1']},
+    {'name': 'bloom quarter', 'set': ['bloomquarter 1'], 'undo': ['restore-bloom']},
+    {'name': 'bloom 4 iterations', 'set': ['bloomiter 4'], 'undo': ['restore-bloom']},
+    {'name': 'vignette off', 'set': ['volfx Vignette 0'], 'undo': ['volfx Vignette 1']},
+    {'name': 'tonemapping off', 'set': ['volfx Tonemapping 0'], 'undo': ['volfx Tonemapping 1']},
+    {'name': 'LUT 16', 'set': ['lutsize 16'], 'undo': ['lutsize 32']},
+]
+PLANS = {'parts': DEFAULT_PARTS, 'floor': FLOOR_PLAN, 'tier': TIER_PLAN, 'post': POST_PLAN}
 
 
 async def probe(page, command):
@@ -124,11 +138,17 @@ class Restorer:
         graphics = status.get('graphics', '')
         self.status = status
         self.graphics = graphics
+        # The bloom the scene started with, from status "on Half it6 hq0 thr1.1".
+        self.bloom = ['bloomiter 6', 'bloomhq 0', 'bloomquarter 0', 'bloom 1']
+        words = status.get('bloom', '').split()
+        if len(words) >= 4 and words[2].startswith('it') and words[3].startswith('hq'):
+            self.bloom = [f'bloomiter {words[2][2:]}', f'bloomhq {words[3][2:]}',
+                          f'bloomquarter {1 if words[1] == "Quarter" else 0}', f'bloom {1 if words[0] == "on" else 0}']
 
     async def run(self, page, command):
         if command == 'restore-bloom':
-            # bloomiter / bloomhq change the volume's runtime copy; restore everything bloom-related at once.
-            for c in ('bloomiter 6', 'bloomhq 1', 'bloomquarter 0', 'bloom 1'):
+            # bloomiter / bloomhq change the volume's runtime copy; put back everything bloom-related at once.
+            for c in self.bloom:
                 await probe(page, c)
             return
         if command == 'restore-shadowres':

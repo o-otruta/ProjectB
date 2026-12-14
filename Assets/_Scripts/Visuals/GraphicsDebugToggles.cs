@@ -11,7 +11,7 @@ namespace ProjectB.Visuals
     /// <summary>
     /// DEV graphics switches for bisecting GPU cost on a real device (mobile Web first): canvas pixel ratio, URP render
     /// scale, floor shader mode and draw order, sun shadows (on/off, map size, distance), grass + props,
-    /// post-processing, Bloom settings, HDR, outline and hero silhouette passes, the local light cap, renderers by
+    /// post-processing, Bloom settings, any volume override, the grading mode and LUT size, HDR, outline and hero silhouette passes, the local light cap, renderers by
     /// shader and the HUD canvases. Used by the DEV menu (cycle / toggle) and the device probe (setters). Every change
     /// is undone by <see cref="RestoreAll"/>, so shared URP assets, the volume profile and FloorMat are never left
     /// modified (important in the Editor).
@@ -60,12 +60,47 @@ namespace ProjectB.Visuals
         private bool cameraOriginalHdr = true;
         private bool cameraCaptured;
 
-        private Bloom bloom;
-        private bool bloomCaptured;
-        private bool bloomOriginalActive;
-        private BloomDownscaleMode bloomOriginalDownscale;
-        private int bloomOriginalIterations;
-        private bool bloomOriginalHighQuality;
+        /// <summary>A volume override as the profile had it before the first switch (bloom parameters too).</summary>
+        private sealed class VolumeOriginal
+        {
+            public VolumeComponent Component;
+            public bool Active;
+            public bool HasBloom;
+            public bool DownscaleOverride, IterationsOverride, HighQualityOverride;
+            public BloomDownscaleMode Downscale;
+            public int Iterations;
+            public bool HighQuality;
+
+            public void Restore()
+            {
+                if (Component == null) return;
+                Component.active = Active;
+                if (!HasBloom || !(Component is Bloom b)) return;
+                b.downscale.overrideState = DownscaleOverride;
+                b.downscale.value = Downscale;
+                b.maxIterations.overrideState = IterationsOverride;
+                b.maxIterations.value = Iterations;
+                b.highQualityFiltering.overrideState = HighQualityOverride;
+                b.highQualityFiltering.value = HighQuality;
+            }
+        }
+
+        private struct DepthOriginal
+        {
+            public UniversalRendererData Data;
+            public DepthFormat Format;
+        }
+
+        // Above the lighting preset's grading volume (10) and anything an event adds.
+        private const float ProbeVolumePriority = 1000f;
+
+        private readonly List<VolumeOriginal> volumeOriginals = new List<VolumeOriginal>();
+        private Volume probeVolume;
+        private VolumeProfile probeProfile;
+        private readonly List<DepthOriginal> depthOriginals = new List<DepthOriginal>();
+        private UniversalRenderPipelineAsset gradingAsset;
+        private ColorGradingMode originalGradingMode;
+        private int originalLutSize;
 
         private readonly List<Renderer> hiddenRenderers = new List<Renderer>();
         private readonly List<Renderer> meshHiddenRenderers = new List<Renderer>();
@@ -227,36 +262,157 @@ namespace ProjectB.Visuals
         /// <summary>Most local lights the shaders loop over (hero, boss, effects, lanterns).</summary>
         public void SetLightCap(int count) => LocalLightService.LightCap = count;
 
-        public void SetBloom(bool on)
-        {
-            if (CaptureBloom()) bloom.active = on && bloomOriginalActive;
-        }
+        /// <summary>Bloom off (intensity 0 in the probe's top-priority volume) or back as the profiles have it.</summary>
+        public void SetBloom(bool on) => SetEffectOff(nameof(Bloom), !on);
 
         public void SetBloomQuarter(bool quarter)
         {
-            if (!CaptureBloom()) return;
-            bloom.downscale.overrideState = true;
-            bloom.downscale.value = quarter ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half;
+            ForEachBloom(b =>
+            {
+                b.downscale.overrideState = true;
+                b.downscale.value = quarter ? BloomDownscaleMode.Quarter : BloomDownscaleMode.Half;
+            });
         }
 
         public void SetBloomIterations(int iterations)
         {
-            if (!CaptureBloom()) return;
-            bloom.maxIterations.overrideState = true;
-            bloom.maxIterations.value = Mathf.Clamp(iterations, 2, 8);
+            ForEachBloom(b =>
+            {
+                b.maxIterations.overrideState = true;
+                b.maxIterations.value = Mathf.Clamp(iterations, 2, 8);
+            });
         }
 
         public void SetBloomHighQuality(bool on)
         {
-            if (!CaptureBloom()) return;
-            bloom.highQualityFiltering.overrideState = true;
-            bloom.highQualityFiltering.value = on;
+            ForEachBloom(b =>
+            {
+                b.highQualityFiltering.overrideState = true;
+                b.highQualityFiltering.value = on;
+            });
         }
 
-        /// <summary>Bloom settings now, or null without a Bloom override in the scene volumes.</summary>
-        public string BloomStatus => CaptureBloom()
-            ? $"{(bloom.active ? "on" : "off")} {bloom.downscale.value} it{bloom.maxIterations.value} hq{(bloom.highQualityFiltering.value ? 1 : 0)} thr{bloom.threshold.value:0.##}"
-            : null;
+        /// <summary>
+        /// Switches a post effect off (class name, case ignored: Bloom, Vignette, Tonemapping, ChromaticAberration…) by
+        /// an override with zero strength (tonemapping: mode None) in a runtime volume above every other one, or back on
+        /// by removing that override. Turning the scene's overrides inactive would not do: ProjectB_PostFX is also URP's
+        /// default volume profile, and the stack falls back to the same values. Returns what happened.
+        /// </summary>
+        public string SetEffectOff(string typeName, bool off)
+        {
+            System.Type type = FindVolumeComponentType(typeName);
+            if (type == null) return "unknown override " + typeName;
+            VolumeProfile profile = EnsureProbeVolume();
+            if (!off)
+            {
+                if (profile.Has(type)) profile.Remove(type);
+                profile.isDirty = true;
+                return typeName + " back";
+            }
+
+            VolumeComponent component = profile.Has(type) ? profile.components.Find(c => c.GetType() == type) : profile.Add(type);
+            if (component is Tonemapping tonemapping)
+            {
+                tonemapping.mode.Override(TonemappingMode.None);
+            }
+            else
+            {
+                var intensity = type.GetField("intensity")?.GetValue(component) as VolumeParameter<float>;
+                if (intensity == null)
+                {
+                    profile.Remove(type);
+                    return "no intensity to zero in " + type.Name;
+                }
+                intensity.Override(0f);
+            }
+            profile.isDirty = true;
+            return type.Name + " off";
+        }
+
+        /// <summary>Registered volumes and their overrides: "name p&lt;priority&gt; w&lt;weight&gt;: Type Type(off)...; ..."</summary>
+        public string VolumeComponentsStatus()
+        {
+            var sb = new System.Text.StringBuilder();
+            Volume[] volumes = VolumeManager.instance.GetVolumes(~0);
+            for (int i = 0; i < volumes.Length; i++)
+            {
+                if (volumes[i] == null || volumes[i].sharedProfile == null) continue;
+                sb.Append(volumes[i].name).Append(" p").Append(volumes[i].priority.ToString("0.##"))
+                    .Append(" w").Append(volumes[i].weight.ToString("0.##"))
+                    .Append(volumes[i].isActiveAndEnabled ? "" : " (off)").Append(':');
+                List<VolumeComponent> components = volumes[i].HasInstantiatedProfile()
+                    ? volumes[i].profile.components
+                    : volumes[i].sharedProfile.components;
+                for (int c = 0; c < components.Count; c++)
+                {
+                    if (components[c] == null) continue;
+                    sb.Append(' ').Append(components[c].GetType().Name).Append(components[c].active ? "" : "(off)");
+                }
+                sb.Append("; ");
+            }
+            return sb.ToString();
+        }
+
+        /// <summary>URP colour-grading LUT size (16–65) of the active pipeline asset.</summary>
+        public void SetLutSize(int size)
+        {
+            var asset = CaptureGradingAsset();
+            if (asset != null) asset.colorGradingLutSize = size;
+        }
+
+        /// <summary>
+        /// URP colour-grading mode of the active pipeline asset: HDR bakes tonemapping into the LUT (per pixel only the
+        /// LogC lookup is left), LDR tonemaps every pixel in the uber pass. A build strips the HDR variant of the uber
+        /// shader unless some URP asset of the build grades in HDR.
+        /// </summary>
+        public void SetGradingMode(bool hdr)
+        {
+            var asset = CaptureGradingAsset();
+            if (asset != null) asset.colorGradingMode = hdr ? ColorGradingMode.HighDynamicRange : ColorGradingMode.LowDynamicRange;
+        }
+
+        public string GradingStatus
+        {
+            get
+            {
+                var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+                return asset == null ? "no URP asset" : $"{asset.colorGradingMode} lut {asset.colorGradingLutSize}";
+            }
+        }
+
+        /// <summary>
+        /// Depth-stencil format of the camera's intermediate attachment in every renderer of the active URP asset:
+        /// Default is D32 float + stencil on WebGL (8 bytes a pixel), Depth_24_Stencil_8 half of it.
+        /// </summary>
+        public string SetDepthAttachmentFormat(DepthFormat format)
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (asset == null) return "no URP asset";
+            System.ReadOnlySpan<ScriptableRendererData> list = asset.rendererDataList;
+            int changed = 0;
+            for (int i = 0; i < list.Length; i++)
+            {
+                if (!(list[i] is UniversalRendererData data)) continue;
+                bool known = false;
+                for (int k = 0; k < depthOriginals.Count; k++) known |= depthOriginals[k].Data == data;
+                if (!known) depthOriginals.Add(new DepthOriginal { Data = data, Format = data.depthAttachmentFormat });
+                data.depthAttachmentFormat = format;
+                changed++;
+            }
+            return $"{format} on {changed} renderer(s)";
+        }
+
+        /// <summary>Bloom as the camera's volume stack resolves it now (all volumes blended), or null without one.</summary>
+        public string BloomStatus
+        {
+            get
+            {
+                Bloom b = VolumeManager.instance.stack?.GetComponent<Bloom>();
+                if (b == null) return null;
+                return $"{(b.IsActive() ? "on" : "off")} {b.downscale.value} it{b.maxIterations.value} " +
+                       $"hq{(b.highQualityFiltering.value ? 1 : 0)} thr{b.threshold.value:0.##} int{b.intensity.value:0.##}";
+            }
+        }
 
         /// <summary>
         /// Hides (forceRenderingOff) every renderer whose material uses a shader with this name, or shows them again.
@@ -451,15 +607,23 @@ namespace ProjectB.Visuals
             postOn = true;
             hdrOn = true;
 
-            if (bloomCaptured && bloom != null)
+            for (int i = 0; i < volumeOriginals.Count; i++) volumeOriginals[i].Restore();
+            volumeOriginals.Clear();
+            if (probeVolume != null) Object.Destroy(probeVolume.gameObject);
+            if (probeProfile != null) Object.Destroy(probeProfile);
+            probeVolume = null;
+            probeProfile = null;
+
+            for (int i = 0; i < depthOriginals.Count; i++)
+                if (depthOriginals[i].Data != null) depthOriginals[i].Data.depthAttachmentFormat = depthOriginals[i].Format;
+            depthOriginals.Clear();
+
+            if (gradingAsset != null)
             {
-                bloom.active = bloomOriginalActive;
-                bloom.downscale.value = bloomOriginalDownscale;
-                bloom.maxIterations.value = bloomOriginalIterations;
-                bloom.highQualityFiltering.value = bloomOriginalHighQuality;
+                gradingAsset.colorGradingMode = originalGradingMode;
+                gradingAsset.colorGradingLutSize = originalLutSize;
             }
-            bloomCaptured = false;
-            bloom = null;
+            gradingAsset = null;
 
             for (int i = 0; i < hiddenRenderers.Count; i++) if (hiddenRenderers[i] != null) hiddenRenderers[i].forceRenderingOff = false;
             hiddenRenderers.Clear();
@@ -492,6 +656,80 @@ namespace ProjectB.Visuals
             return asset;
         }
 
+        private VolumeProfile EnsureProbeVolume()
+        {
+            if (probeVolume != null) return probeProfile;
+            probeProfile = ScriptableObject.CreateInstance<VolumeProfile>();
+            probeProfile.name = "Probe Overrides";
+            var go = new GameObject("Probe Volume Overrides") { hideFlags = HideFlags.DontSave };
+            probeVolume = go.AddComponent<Volume>();
+            probeVolume.isGlobal = true;
+            probeVolume.priority = ProbeVolumePriority;
+            probeVolume.sharedProfile = probeProfile;
+            return probeProfile;
+        }
+
+        private static System.Type FindVolumeComponentType(string typeName)
+        {
+            System.Type[] types = VolumeManager.instance.baseComponentTypeArray;
+            for (int i = 0; types != null && i < types.Length; i++)
+                if (string.Equals(types[i].Name, typeName, System.StringComparison.OrdinalIgnoreCase)) return types[i];
+            return null;
+        }
+
+        private UniversalRenderPipelineAsset CaptureGradingAsset()
+        {
+            var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
+            if (asset == null) return null;
+            if (gradingAsset != asset)
+            {
+                if (gradingAsset != null)
+                {
+                    gradingAsset.colorGradingMode = originalGradingMode;
+                    gradingAsset.colorGradingLutSize = originalLutSize;
+                }
+                gradingAsset = asset;
+                originalGradingMode = asset.colorGradingMode;
+                originalLutSize = asset.colorGradingLutSize;
+            }
+            return asset;
+        }
+
+        /// <summary>Remembers the profile's own state of an override the first time it is switched; returns it.</summary>
+        private VolumeOriginal RememberVolumeComponent(VolumeComponent component)
+        {
+            for (int i = 0; i < volumeOriginals.Count; i++)
+                if (volumeOriginals[i].Component == component) return volumeOriginals[i];
+            var original = new VolumeOriginal { Component = component, Active = component.active };
+            if (component is Bloom b)
+            {
+                original.HasBloom = true;
+                original.DownscaleOverride = b.downscale.overrideState;
+                original.Downscale = b.downscale.value;
+                original.IterationsOverride = b.maxIterations.overrideState;
+                original.Iterations = b.maxIterations.value;
+                original.HighQualityOverride = b.highQualityFiltering.overrideState;
+                original.HighQuality = b.highQualityFiltering.value;
+            }
+            volumeOriginals.Add(original);
+            return original;
+        }
+
+        /// <summary>Every Bloom override of every registered volume (runtime copies), remembered for RestoreAll.</summary>
+        private void ForEachBloom(System.Action<Bloom> change)
+        {
+            Volume[] volumes = VolumeManager.instance.GetVolumes(~0);
+            for (int i = 0; i < volumes.Length; i++)
+            {
+                // Reading .profile instantiates a copy: the probe's own volume must keep using probeProfile.
+                if (volumes[i] == null || volumes[i] == probeVolume || !volumes[i].isActiveAndEnabled ||
+                    volumes[i].sharedProfile == null) continue;
+                if (!volumes[i].profile.TryGet(out Bloom b)) continue;
+                RememberVolumeComponent(b);
+                change(b);
+            }
+        }
+
         private UniversalRenderPipelineAsset CaptureShadowAsset()
         {
             var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
@@ -508,26 +746,6 @@ namespace ProjectB.Visuals
                 originalShadowDistance = asset.shadowDistance;
             }
             return asset;
-        }
-
-        private bool CaptureBloom()
-        {
-            if (bloomCaptured && bloom != null) return true;
-            var volumes = Object.FindObjectsByType<Volume>(FindObjectsSortMode.None);
-            for (int i = 0; i < volumes.Length; i++)
-            {
-                if (!volumes[i].isActiveAndEnabled || volumes[i].sharedProfile == null) continue;
-                // .profile is a per-volume runtime copy, so the asset stays untouched.
-                if (!volumes[i].profile.TryGet(out Bloom found)) continue;
-                bloom = found;
-                bloomOriginalActive = found.active;
-                bloomOriginalDownscale = found.downscale.value;
-                bloomOriginalIterations = found.maxIterations.value;
-                bloomOriginalHighQuality = found.highQualityFiltering.value;
-                bloomCaptured = true;
-                return true;
-            }
-            return false;
         }
 
         private static bool UsesShader(Renderer renderer, string shaderName)

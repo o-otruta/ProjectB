@@ -30,7 +30,8 @@ namespace ProjectB.UI.DevMenu
             "dpr <x> | scale <x> | floor full|grooves|norelief|flat | floorlast 0|1 | floorkw <KEYWORD> 0|1 | " +
             "shadows 0|1 | shadowres <n> | " +
             "shadowdist <m> | decor 0|1 | post 0|1 | post3d 0|1 | hdr 0|1 | outline 0|1 | silhouette 0|1 | lights <n> | " +
-            "bloom 0|1 | bloomquarter 0|1 | bloomiter <n> | bloomhq 0|1 | hide 0|1 <shader name> | shaders | " +
+            "bloom 0|1 | bloomquarter 0|1 | bloomiter <n> | bloomhq 0|1 | volfx [<Override> 0|1] | grading [ldr|hdr] | " +
+            "lutsize <n> | depthfmt default|d24s8|d32s8|d16 | hide 0|1 <shader name> | shaders | " +
             "meshes [shader] [top] | hidemesh 0|1 <name part> | decorstats | pickups 0|1|old | popups 0|1 | enemies 0|1 | " +
             "litefx 0|1 | gfx | gfx level <n> [persist] | gfx auto 0|1 | floorinfo | floorbake [rebake|reset] | " +
             "cpu start [frames] [markers,csv | @categories,csv] | cpu read [top] | cpu spike [n] [min ms] | cpu list <filter>";
@@ -123,6 +124,25 @@ namespace ProjectB.UI.DevMenu
                 case "bloomquarter": g.SetBloomQuarter(Bool(a)); return g.BloomStatus ?? "no bloom";
                 case "bloomiter": g.SetBloomIterations(Int(a, 1, 6)); return g.BloomStatus ?? "no bloom";
                 case "bloomhq": g.SetBloomHighQuality(Bool(a)); return g.BloomStatus ?? "no bloom";
+                case "volfx":
+                    // volfx Vignette 0 — a post effect off (zero strength above every volume) or back; without
+                    // arguments, what the volumes hold.
+                    if (a.Length < 3) return g.VolumeComponentsStatus();
+                    return g.SetEffectOff(a[1], !(a[2] == "1" || a[2] == "on" || a[2] == "true"));
+                case "grading":
+                    if (a.Length > 1) g.SetGradingMode(string.Equals(a[1], "hdr", StringComparison.OrdinalIgnoreCase));
+                    return g.GradingStatus;
+                case "lutsize": g.SetLutSize(Int(a, 1, 32)); return g.GradingStatus;
+                case "depthfmt":
+                {
+                    // Depth-stencil of the camera's intermediate attachment (8 bytes a pixel by default on WebGL).
+                    string f = a.Length > 1 ? a[1].ToLowerInvariant() : "default";
+                    var format = f == "d24s8" ? UnityEngine.Rendering.Universal.DepthFormat.Depth_24_Stencil_8
+                        : f == "d32s8" ? UnityEngine.Rendering.Universal.DepthFormat.Depth_32_Stencil_8
+                        : f == "d16" ? UnityEngine.Rendering.Universal.DepthFormat.Depth_16
+                        : UnityEngine.Rendering.Universal.DepthFormat.Default;
+                    return g.SetDepthAttachmentFormat(format);
+                }
                 case "hide":
                 {
                     // hide 1 Universal Render Pipeline/Particles/Unlit — the shader name is the rest of the line.
