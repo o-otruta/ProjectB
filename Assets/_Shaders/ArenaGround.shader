@@ -153,6 +153,7 @@ Shader "ProjectB/ArenaGround"
         TEXTURE2D(_GroundDetails);
         SAMPLER(sampler_GroundDetails);
         float4 _GroundDetailRect;
+        float _GroundDetailCells; // texels per side of _GroundDetails
         TEXTURE2D(_GroundRootCells);
         TEXTURE2D(_SoilSpeckMask);
         TEXTURE2D(_GroundRootAtlas);
@@ -990,23 +991,31 @@ Shader "ProjectB/ArenaGround"
         }
 
         #if defined(_GROUND_SOIL)
-        half GrassSpeck(float2 id)
+        half GrassSpeck(float2 xz, float grain, float pixel)
         {
-            // id is a 1/16-tile cell. A pattern is 16 cells (one metre) square, drawn into some 24-cell (1.5 m)
-            // groups, so between the clumps the grass stays plain.
-            float2 group = floor(id / 24.0);
+            // A grain cell is 1/16 of a tile. A pattern is 32 cells (two metres) square, drawn into some 40-cell
+            // (2.5 m) groups, so between the clumps the grass stays plain.
+            float2 cells = xz / grain;
+            float2 id = floor(cells);
+            float2 group = floor(id / 40.0);
             if (Hash12(group + 7.3) >= _SoilSpeckGroups) return 0.0h;
             uint bits = (uint)(Hash12(group + 51.9) * 4096.0);
-            int2 local = (int2)(id - group * 24.0) - int2((int)(bits & 7u), (int)((bits >> 3u) & 7u));
-            if (any(local < 0) || any(local >= 16)) return 0.0h;
+            int2 local = (int2)(id - group * 40.0) - int2((int)(bits & 7u), (int)((bits >> 3u) & 7u));
+            if (any(local < 0) || any(local >= 32)) return 0.0h;
 
-            // Each mask is a clump of 5-30 grains in curled sprigs (grass_speck_clusters.py); flip and transpose
-            // vary its orientation. The value is the grain's strength (full or faint).
+            // Each mask is a clump of curled sprigs or a small patch of 2-3 clumps (grass_speck_clusters.py); flip
+            // and transpose vary its orientation.
             if ((bits & 64u) != 0u) local = local.yx;
-            if ((bits & 128u) != 0u) local.x = 15 - local.x;
-            if ((bits & 256u) != 0u) local.y = 15 - local.y;
-            local.y += (int)(Hash12(group + 32.17) * 32.0) * 16;
-            return (half)LOAD_TEXTURE2D(_SoilSpeckMask, local).r;
+            if ((bits & 128u) != 0u) local.x = 31 - local.x;
+            if ((bits & 256u) != 0u) local.y = 31 - local.y;
+            local.y += (int)(Hash12(group + 32.17) * 32.0) * 32;
+            half mark = (half)LOAD_TEXTURE2D(_SoilSpeckMask, local).r;
+            if (mark <= 0.0h) return 0.0h;
+
+            // Every grain is the same square, 0.8 of its cell, with a gap to its neighbours and an edge smoothed over
+            // one pixel, so grains do not change size with the pixel or bake grid.
+            float2 d = abs(frac(cells) - 0.5);
+            return mark * (half)saturate((0.4 - max(d.x, d.y)) * grain / max(pixel, 1e-4) + 0.5);
         }
 
         half3 PebbledSoil(float2 id, half detail)
@@ -1033,9 +1042,10 @@ Shader "ProjectB/ArenaGround"
             bool grass = mud <= 1.0 - _MudAmount * 0.55;
             // Grass specks are half a soil voxel (6 cm) and fade once a grain gets smaller than a pixel.
             float grain = voxel * 0.5;
-            half grainDetail = saturate(2.0h - (half)(max(surface.pixelWidth.x, surface.pixelWidth.y) / grain));
+            float pixel = max(surface.pixelWidth.x, surface.pixelWidth.y);
+            half grainDetail = saturate(2.0h - (half)(pixel / grain));
             half3 col = grass
-                ? lerp(_GroundLawn.rgb, _SoilGrassSpeck.rgb, GrassSpeck(floor(surface.positionWS.xz / grain)) * grainDetail)
+                ? lerp(_GroundLawn.rgb, _SoilGrassSpeck.rgb, grainDetail > 0.0h ? GrassSpeck(surface.positionWS.xz, grain, pixel) * grainDetail : 0.0h)
                 : PebbledSoil(id, detail);
             return col * GroundOcclusion(surface.positionWS.xz);
         }
@@ -1053,6 +1063,76 @@ Shader "ProjectB/ArenaGround"
             return SAMPLE_TEXTURE2D_LOD(_GroundRootAtlas, sampler_GroundRootAtlas, atlasUV, 0).r;
         }
 
+        // Coverage of the box lo..hi at p, its edge smoothed over aa (box units per pixel).
+        half BoxCover(float2 p, float2 lo, float2 hi, float aa)
+        {
+            float2 d = max(lo - p, p - hi);
+            return (half)saturate(0.5 - max(d.x, d.y) / aa);
+        }
+
+        // A bone in an 8 x 8 grid of 3 cm units: a shaft with a knob at each end, along x or z (h.y).
+        half BonePiece(float2 p, float4 h, float len, float aa)
+        {
+            if (h.y < 0.5) p = p.yx;
+            float x0 = floor(h.z * (9.0 - len));
+            float yc = 2.0 + floor(h.w * 4.99);
+            half shaft = BoxCover(p, float2(x0 + 0.5, yc - 0.6), float2(x0 + len - 0.5, yc + 0.6), aa);
+            half knobs = max(BoxCover(p, float2(x0, yc - 1.3), float2(x0 + 1.6, yc + 1.3), aa),
+                BoxCover(p, float2(x0 + len - 1.6, yc - 1.3), float2(x0 + len, yc + 1.3), aa));
+            return max(shaft, knobs);
+        }
+
+        // A small stone block in the same grid; its south face (toward the camera) is a darker band.
+        half StonePiece(float2 p, float4 h, float aa, out half side)
+        {
+            float2 size = 3.0 + floor(h.xy * 2.99);
+            float2 lo = float2(0.25 + floor(h.z * (7.5 - size.x)), 0.75 + floor(h.w * (7.0 - size.y)));
+            side = p.y < lo.y + 0.9 ? 0.55h : 1.0h;
+            return BoxCover(p, lo, lo + size, aa);
+        }
+
+        // A painted bone or rubble cell (ink 1-4) is drawn as small pieces placed at random inside the cell, one bone
+        // or 1-2 stones, so a cluster of cells reads as scattered debris and not as big squares (author 14.12.2026).
+        // rgb = colour, a = coverage; shadow = a short shadow on the ground to the south.
+        half4 DebrisPieces(float2 uv, half ink, float pixel, out half shadow)
+        {
+            float2 texel = uv * _GroundDetailCells;
+            float2 cell = floor(texel);
+            float2 p = frac(texel) * 8.0;
+            float aa = max(pixel * _GroundDetailCells * _GroundDetailRect.z * 8.0, 0.05);
+            float2 drop = p + float2(0.0, 0.6);
+            half4 piece = 0.0h;
+            shadow = 0.0h;
+            [branch] if (ink <= 2.0h)
+            {
+                float4 h = float4(Hash12(cell + 3.1), Hash12(cell + 17.9), Hash12(cell + 41.3), Hash12(cell + 66.7));
+                float len = ink <= 1.0h ? 5.0 : 7.0;
+                // Not every bone cell keeps a bone, so a cluster does not read as a pattern.
+                half keep = h.x < 0.4 ? 0.0h : 1.0h;
+                half bone = BonePiece(p, h, len, aa) * keep;
+                shadow = BonePiece(drop, h, len, aa) * keep * (1.0h - bone);
+                piece = half4(_SoilBone.rgb * (0.75h + 0.3h * (half)h.x), bone);
+            }
+            else
+            {
+                float4 a = float4(Hash12(cell + 5.3), Hash12(cell + 23.1), Hash12(cell + 47.9), Hash12(cell + 71.5));
+                float4 b = float4(Hash12(cell + 91.7), Hash12(cell + 13.3), Hash12(cell + 37.1), Hash12(cell + 59.9));
+                // Ink 4 keeps two stones, ink 3 one.
+                half second = ink >= 4.0h ? 1.0h : 0.0h;
+                half sideA = 1.0h, sideB = 1.0h, unused = 1.0h;
+                half stoneA = StonePiece(p, a, aa, sideA);
+                half stoneB = StonePiece(p, b, aa, sideB) * second;
+                half cover = max(stoneA, stoneB);
+                half shadowA = StonePiece(drop, a, aa, unused);
+                half shadowB = StonePiece(drop, b, aa, unused) * second;
+                shadow = max(shadowA, shadowB) * (1.0h - cover);
+                // Small stones need more contrast than the old flat squares: lighter tops, a dark south face.
+                half tone = stoneB > stoneA ? (1.0h + 0.35h * (half)b.x) * sideB : (1.0h + 0.35h * (half)a.x) * sideA;
+                piece = half4(_SoilRubble.rgb * tone, cover);
+            }
+            return piece;
+        }
+
         half3 PaintGroundDetails(GroundSurface surface, half3 albedo)
         {
             float2 uv = (surface.positionWS.xz - _GroundDetailRect.xy) * _GroundDetailRect.zw;
@@ -1061,10 +1141,12 @@ Shader "ProjectB/ArenaGround"
                 half ink = round(SAMPLE_TEXTURE2D_LOD(_GroundDetails, sampler_GroundDetails, uv, 0).r * 255.0h);
                 if (ink > 0.0h && ink <= 4.0h)
                 {
-                    half3 colour = ink <= 2.0h ? _SoilBone.rgb : _SoilRubble.rgb;
-                    half shade = frac(ink * 0.5h) > 0.0h ? 0.6h : 1.0h;
-                    half fade = saturate(1.5h - (half)(max(surface.pixelWidth.x, surface.pixelWidth.y) * 6.0));
-                    albedo = lerp(albedo, colour * shade * GroundOcclusion(surface.positionWS.xz), fade);
+                    float pixel = max(surface.pixelWidth.x, surface.pixelWidth.y);
+                    half fade = saturate(1.5h - (half)(pixel * 6.0));
+                    half shadow;
+                    half4 piece = DebrisPieces(uv, ink, pixel, shadow);
+                    albedo *= 1.0h - shadow * fade * 0.35h;
+                    albedo = lerp(albedo, piece.rgb * GroundOcclusion(surface.positionWS.xz), piece.a * fade);
                 }
                 else
                 {

@@ -8,6 +8,7 @@ namespace ProjectB.Arena
     {
         private static readonly int MapId = Shader.PropertyToID("_GroundDetails");
         private static readonly int RectId = Shader.PropertyToID("_GroundDetailRect");
+        private static readonly int CellsId = Shader.PropertyToID("_GroundDetailCells");
 
         private readonly GroundDetailConfig config;
         private readonly int resolution;
@@ -134,6 +135,7 @@ namespace ProjectB.Arena
             float inverseSize = 0.5f / halfSize;
             Shader.SetGlobalTexture(MapId, texture);
             Shader.SetGlobalVector(RectId, new Vector4(-halfSize, -halfSize, inverseSize, inverseSize));
+            Shader.SetGlobalFloat(CellsId, resolution);
         }
 
         public void Release()
