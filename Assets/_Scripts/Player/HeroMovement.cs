@@ -26,6 +26,7 @@ namespace ProjectB.Player
         private HeroRuntimeStats runtimeStats;
         private SelectedHeroService selectedHeroService;
         private RunLaunchContext launchContext;
+        private HeroCrowdContact crowdContact;
         private HeroData activeHeroData;
         private GameObject spawnedVisualModel;
         private float baseSpeed = 5f;
@@ -49,13 +50,15 @@ namespace ProjectB.Player
             HeroRuntimeStats runtimeStats,
             SelectedHeroService selectedHeroService = null,
             VirtualJoystick joystick = null,
-            RunLaunchContext launchContext = null)
+            RunLaunchContext launchContext = null,
+            HeroCrowdContact crowdContact = null)
         {
             this.moveInput = moveInput;
             this.runtimeStats = runtimeStats;
             this.selectedHeroService = selectedHeroService;
             this.joystick = joystick;
             this.launchContext = launchContext;
+            this.crowdContact = crowdContact;
         }
 
         [Inject]
@@ -67,7 +70,8 @@ namespace ProjectB.Player
             resolver.TryResolve(out SelectedHeroService resolvedHeroSvc);
             resolver.TryResolve(out VirtualJoystick resolvedJoystick);
             resolver.TryResolve(out RunLaunchContext resolvedLaunch);
-            Construct(resolvedMove, resolvedStats, resolvedHeroSvc, resolvedJoystick, resolvedLaunch);
+            resolver.TryResolve(out HeroCrowdContact resolvedCrowd);
+            Construct(resolvedMove, resolvedStats, resolvedHeroSvc, resolvedJoystick, resolvedLaunch, resolvedCrowd);
         }
 
         void Start()
@@ -162,6 +166,7 @@ namespace ProjectB.Player
             if (rb == null || (moveInput == null && joystick == null)) return;
             if (hp != null && hp.IsDead) 
             {
+                crowdContact?.Reset();
                 rb.linearVelocity = Vector3.zero;
                 return;
             }
@@ -169,11 +174,15 @@ namespace ProjectB.Player
             // Перемещение по XZ (ввод X это мирской X, ввод Y это мирской Z)
             Vector2 input = ReadInputDirection();
             Vector3 moveDir = new Vector3(input.x, 0f, input.y);
-            
-            // Устанавливаем скорость напрямую. 
-            // Это жестко контролирует движение и сбрасывает любые силы (импульсы),
-            // которые враги пытаются передать герою при столкновении.
-            rb.linearVelocity = moveDir * EffectiveMoveSpeed;
+            Vector3 velocity = moveDir * EffectiveMoveSpeed;
+            if (crowdContact != null)
+            {
+                velocity = crowdContact.Resolve(rb.position, velocity, Time.fixedDeltaTime);
+            }
+
+            // Устанавливаем скорость напрямую.
+            // Это жестко контролирует движение и сбрасывает любые силы (импульсы).
+            rb.linearVelocity = velocity;
         }
 
         void Update()

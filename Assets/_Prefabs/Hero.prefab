@@ -140,7 +140,7 @@ CapsuleCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3655051533755666143}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 5e965a0032939e84187f7572721a1754, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -433,6 +433,8 @@ MonoBehaviour:
   - {fileID: -2432090755550338912, guid: 9e2c86f0fa8ab6b46ba4479a4c53afd8, type: 3}
   - {fileID: -2432090755550338912, guid: 7729ea04e938db045bfe5973ac1cb1bd, type: 3}
   - {fileID: -2432090755550338912, guid: 61d9bee9962abb5459d0fa2c153f486a, type: 3}
+  actionFrames: []
+  secondaryActionFrames: []
   playOnEnable: 0
   framesPerSecond: 10
   loop: 1

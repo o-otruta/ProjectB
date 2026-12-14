@@ -48,12 +48,13 @@ namespace ProjectB.Tests.EditMode
             GameObject bridge = arena.Canals.BridgePrefab;
             Assert.IsNotNull(bridge, "bridge prefab");
             int obstacles = LayerMask.NameToLayer("Obstacles");
-            var rails = bridge.GetComponentsInChildren<BoxCollider>();
-            Assert.AreEqual(2, rails.Length, "two rails");
-            foreach (BoxCollider rail in rails)
+            var rails = bridge.GetComponentsInChildren<CapsuleCollider>();
+            Assert.AreEqual(2, rails.Length, "two seamless rounded rails");
+            foreach (CapsuleCollider rail in rails)
             {
                 Assert.AreEqual(obstacles, rail.gameObject.layer, "rails block the hero and enemies");
                 Assert.IsFalse(rail.isTrigger);
+                Assert.AreEqual(2, rail.direction, "horizontal Z-aligned capsule rail");
             }
 
             Assert.IsNotNull(arena.FloorMaterial, "swamp floor");

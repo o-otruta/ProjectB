@@ -9,8 +9,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 9080006776642822799}
-  - component: {fileID: 4197417335635057751}
-  - component: {fileID: 1991024864828225649}
+  - component: {fileID: 2556152962173416110}
+  - component: {fileID: 7023859690604257675}
   m_Layer: 10
   m_Name: SwampBridge
   m_TagString: Untagged
@@ -34,8 +34,8 @@ Transform:
   - {fileID: 5988486247145424737}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &4197417335635057751
-BoxCollider:
+--- !u!136 &2556152962173416110
+CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -52,11 +52,13 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.2, y: 1, z: 3}
-  m_Center: {x: -1.4, y: 0.5, z: 0}
---- !u!65 &1991024864828225649
-BoxCollider:
+  serializedVersion: 2
+  m_Radius: 0.15
+  m_Height: 2.8
+  m_Direction: 2
+  m_Center: {x: -1.45, y: 0.7, z: 0}
+--- !u!136 &7023859690604257675
+CapsuleCollider:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
@@ -73,9 +75,11 @@ BoxCollider:
   m_IsTrigger: 0
   m_ProvidesContacts: 0
   m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.2, y: 1, z: 3}
-  m_Center: {x: 1.4, y: 0.5, z: 0}
+  serializedVersion: 2
+  m_Radius: 0.15
+  m_Height: 2.8
+  m_Direction: 2
+  m_Center: {x: 1.45, y: 0.7, z: 0}
 --- !u!1 &8373115173643851670
 GameObject:
   m_ObjectHideFlags: 0

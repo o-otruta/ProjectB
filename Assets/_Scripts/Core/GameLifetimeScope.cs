@@ -64,6 +64,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<ElementPowerConfig>(builder, ElementPowerConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<HeroStatusConfig>(builder, HeroStatusConfig.DEFAULT_RESOURCE_PATH);
             RegisterResourceConfig<SurfaceVisualConfig>(builder, SurfaceVisualConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<HeroCrowdConfig>(builder, HeroCrowdConfig.DEFAULT_RESOURCE_PATH);
             AttractModeConfig attractModeConfig = Resources.Load<AttractModeConfig>(AttractModeConfig.RESOURCE_PATH);
             builder.RegisterInstance(attractModeConfig != null ? attractModeConfig : AttractModeConfig.CreateRuntimeDefault());
 
@@ -86,7 +87,7 @@ namespace ProjectB.Core
             builder.Register<HeroRuntimeStats>(Lifetime.Scoped);
             builder.Register<UpgradeApplier>(Lifetime.Scoped);
             builder.Register<EnemyRuntimeModifiers>(Lifetime.Scoped);
-            builder.Register(resolver => resolver.Resolve<EnemySpawner>().Registry, Lifetime.Scoped);
+            builder.Register<EnemyRegistry>(Lifetime.Scoped);
             builder.Register<EnemyProjectilePool>(Lifetime.Scoped);
             builder.Register<MoveInputService>(Lifetime.Scoped);
             // Lights of burning ground and live current, written by the surfaces, read by LocalLightService (21.7g).
@@ -119,6 +120,14 @@ namespace ProjectB.Core
             // Stream formations (the goblin corridor, 22.3b). Every mode: it only runs what the director starts, and
             // behind the menu the director starts no formation.
             builder.RegisterEntryPoint<FormationStreamRunner>(Lifetime.Scoped).AsSelf();
+            // Soft hero-crowd contact (22.12b): active in both real runs and attract battles behind the menu.
+            builder.Register(resolver =>
+            {
+                resolver.TryResolve(out EnemyRegistry registry);
+                resolver.TryResolve(out ArenaGenerator arena);
+                resolver.TryResolve(out HeroCrowdConfig crowdConfig);
+                return new HeroCrowdContact(registry, arena, crowdConfig);
+            }, Lifetime.Scoped);
 
             if (isAttract)
             {

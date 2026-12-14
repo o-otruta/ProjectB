@@ -57,7 +57,7 @@ namespace ProjectB.Enemies
         private DensityCurveConfig runEnemyTypesDensity;
         private EnemyRulesConfig runEnemyTypesRules;
         private bool runEnemyTypesCollected;
-        private readonly EnemyRegistry registry = new EnemyRegistry();
+        private EnemyRegistry registry = new EnemyRegistry();
         private bool hasScopedEnemyTick;
         private EnemyTickSystem fallbackEnemyTick;
         private bool hasScopedSpawnDirector;
@@ -168,8 +168,10 @@ namespace ProjectB.Enemies
             ProjectB.Elements.ElementalSystem elemental = null,
             EnemyScaling enemyScaling = null,
             AttackMotionConfig attackMotion = null,
-            CanalFlowField canalFlow = null)
+            CanalFlowField canalFlow = null,
+            EnemyRegistry enemyRegistry = null)
         {
+            if (enemyRegistry != null) this.registry = enemyRegistry;
             this.canalFlow = canalFlow;
             if (enemyScaling != null)
             {

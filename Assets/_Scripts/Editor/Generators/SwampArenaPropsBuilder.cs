@@ -110,10 +110,13 @@ namespace ProjectB.Editor
         private static readonly float[] SmallPropWeights = { 0.35f, 0.2f, 0.15f, 0.15f, 0.15f };
 
         // Plank bridge over the poison canals (CanalSettings.BridgePrefab): walked along z, 3 m wide, its canal span 3 m.
+        // Seamless rounded horizontal capsule rails keep the hero on the deck without catching on corners up to 60 deg.
         private const string BridgeModel = "SwampBridge";
         private const float BridgeDeckSink = 0.06f;   // the deck top (0.1 m in the model) sits just above the floor
-        private const float BridgeRailX = 1.4f;       // rail centre: the posts stand on the deck edge, 1.3-1.5 m out
-        private const float BridgeRailLength = 3.0f;  // the canal span: the deck ends on the banks are open
+        private const float BridgeRailX = 1.45f;      // capsule centre: inner face at 1.30 m (radius 0.15)
+        private const float BridgeRailRadius = 0.15f;
+        private const float BridgeRailCenterY = 0.70f; // overlaps hero [0.5..1.5], ObstacleGrid [0.15..0.85], rays (0.60)
+        private const float BridgeRailLength = 2.80f;  // inset 0.10 m from canal curb +-1.50 so rounded caps guide onto deck
 
         // Primary lawn grass and its weights; seam and edge wisps go to their own slots. Green sedge and moss hummocks
         // lead, as on the mockup's lawns; straw grass, cotton grass and heather only vary them.
@@ -271,12 +274,14 @@ namespace ProjectB.Editor
             GameObject root = NewRoot(BridgeModel, ObstacleLayer);
             AddVisuals(root, BridgeModel, mat, glow, castShadows: true, layer: ObstacleLayer);
             root.transform.Find("Visuals").localPosition = new Vector3(0f, -BridgeDeckSink, 0f);
-            // The rails keep the hero on the deck; the hero dies in open liquid (HeroCanalFall).
+            // Seamless rounded rails keep the hero on the deck and guide angled entries onto the bridge (22.12b).
             foreach (float x in new[] { -BridgeRailX, BridgeRailX })
             {
-                var rail = root.AddComponent<BoxCollider>();
-                rail.center = new Vector3(x, 0.5f, 0f);
-                rail.size = new Vector3(0.2f, 1f, BridgeRailLength);
+                var rail = root.AddComponent<CapsuleCollider>();
+                rail.direction = 2; // Z-axis along the bridge span
+                rail.center = new Vector3(x, BridgeRailCenterY, 0f);
+                rail.radius = BridgeRailRadius;
+                rail.height = BridgeRailLength;
             }
 
             return SavePrefab(root, $"{ObstaclePrefabs}/{BridgeModel}.prefab");
