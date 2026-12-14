@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ProjectB.Data;
 using ProjectB.Enemies;
 using ProjectB.Player;
 using Unity.Profiling;
@@ -310,11 +311,15 @@ namespace ProjectB.Elements
             int cx = SurfaceCellMap.CellOf(c.x);
             int cz = SurfaceCellMap.CellOf(c.y);
             float scale = rc.surfaceEdgeNoiseScale;
+            // Poison canals take no puddles and do not react yet (22.5a4): cells over open canal liquid stay empty.
+            CanalLayout canals = host != null ? host.Canals : null;
+            if (canals != null && canals.IsEmpty) canals = null;
             for (int z = z0; z <= z1; z++)
             {
                 for (int x = x0; x <= x1; x++)
                 {
                     Vector2 p = SurfaceCellMap.CellCenter(x, z);
+                    if (canals != null && canals.IsLiquid(p.x, p.y)) continue;
                     float limit = r;
                     if (wobble > 0f) limit += wobble * (SurfaceShapes.Noise(p, scale, seed) * 2f - 1f);
                     float inside = limit - (p - c).magnitude;

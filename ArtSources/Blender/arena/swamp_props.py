@@ -36,6 +36,7 @@ PALETTE = [
     "#ffd88f", "#fff0c8",                                    # 37-38 lantern glass (glow)
     "#2a2426", "#3b3335",                                    # 39-40 peat
     "#7a6e72", "#a29498",                                    # 41-42 bracket fungus
+    "#3f2f24", "#5e4734", "#7a5f45", "#93765a",              # 43-46 bridge planks, warm brown (author's mockup)
 ]
 
 WOOD_DK, WOOD_1, WOOD, WOOD_LT, WOOD_HI = range(0, 5)
@@ -51,6 +52,7 @@ IRON_DK, IRON, IRON_HI = range(34, 37)
 GLASS, GLASS_HI = 37, 38
 PEAT_DK, PEAT = 39, 40
 FUNGUS, FUNGUS_LT = 41, 42
+PLANK_DK, PLANK_1, PLANK, PLANK_LT = range(43, 47)
 
 WOOD_COLS = (WOOD_DK, WOOD_1, WOOD, WOOD_LT, WOOD_HI)
 STONE_COLS = (STONE_DK, STONE_1, STONE, STONE_LT, STONE_HI)
@@ -119,11 +121,11 @@ def peat_mound(part, cx, cy, rx, ry, h, seed, moss=0.5):
     part.paint(fn)
 
 
-def hang_strands(part, seed, chance=0.18, min_len=2, max_len=6, min_z=10):
+def hang_strands(part, seed, chance=0.18, min_len=2, max_len=6, min_z=10, cols=WOOD_COLS):
     """Grey-olive moss hanging from the undersides of branches (swamp 'beards')."""
     adds = {}
     for (x, y, z), (col, glow) in list(part.vox.items()):
-        if glow or col not in WOOD_COLS or z < min_z:
+        if glow or col not in cols or z < min_z:
             continue
         if (x, y, z - 1) in part.vox:
             continue
@@ -367,6 +369,66 @@ def build_fence():
     return m
 
 
+def build_bridge():
+    """Plank bridge over a poison canal (3.0 m wide, 4.0 m long), after the author's mockup: planks across the walking
+    direction with gaps the poison glows through, two stringers under them, rails with posts on both sides over the
+    canal span, grey moss hanging from the rails. Walked along y; the canal span is y = -15..14 (3 m, the canal width),
+    the deck runs 0.5 m onto each bank. The deck top is z = 0 (0.1 m): the prefab sinks it to just above the floor.
+    Must match CanalSettings.Width / BridgeWidth (3 / 3) and the rail colliders of SwampArenaPropsBuilder."""
+    m = VoxelModel("SwampBridge", PALETTE)
+    p = m.add(Part("Main", (0, 0, 0)))
+    # Stringers under the deck, full length.
+    for x0 in (-12, 10):
+        p.box(x0, x0 + 1, -20, 19, -2, -1, PLANK_DK)
+    # Posts at both canal edges and in the middle, on both sides; a rail along the top and a lower one inside.
+    for x0 in (-15, 13):
+        inner = x0 + 1 if x0 < 0 else x0
+        for y0 in (-15, -1, 13):
+            p.box(x0, x0 + 1, y0, y0 + 1, -2, 8, PLANK_1)
+        p.box(x0, x0 + 1, -15, 14, 7, 7, PLANK)
+        p.box(inner, inner, -15, 14, 4, 4, PLANK_1)
+    # The lower rail on the right is broken in its far half.
+    p.box(13, 13, 5, 9, 4, 4, carve=True)
+
+    def rails(pt, v):
+        col, glow = v
+        if col not in (PLANK_1, PLANK) or pt[2] < 1:
+            return None
+        if _is_top(p, pt):
+            return ((MOSS if vnoise(*pt, 2.0, 105) < 0.3 else PLANK_LT), False)
+        return ((PLANK_1 if vnoise(pt[0] * 2.0, pt[1] * 2.0, pt[2] * 0.4, 2.5, 106) < 0.4 else PLANK), False)
+
+    p.paint(rails)
+    # Planks across the walking direction, 3 voxels deep, each its own shade and length; over the canal span some are
+    # followed by a 1-voxel gap the poison glows through. Moss creeps onto the ends that lie on the banks.
+    y = -20
+    k = 0
+    while y <= 19:
+        over_canal = -15 <= y <= 12
+        x_lo = -15 + (1 if _hash_int(k, 3) < 0.3 else 0)
+        x_hi = 14 - (1 if _hash_int(k, 5) < 0.3 else 0)
+        shade = _hash_int(k, 7)
+        col = PLANK_1 if shade < 0.25 else (PLANK_LT if shade > 0.7 else PLANK)
+        y1 = min(19, y + 2)
+        p.box(x_lo, x_hi, y, y1, 0, 0, col)
+        p.box(x_lo, x_hi, y1, y1, 0, 0, PLANK_1 if col != PLANK_1 else PLANK_DK)   # the shaded edge of the plank
+        if not over_canal:
+            for x in range(x_lo, x_hi + 1):
+                for yy in range(y, y1 + 1):
+                    if vnoise(x, yy, 0, 2.2, 107) < 0.3:
+                        p.vox[(x, yy, 0)] = (MOSS if vnoise(x, yy, 1, 1.5, 109) < 0.5 else MOSS_DK, False)
+        gap = 1 if over_canal and _hash_int(k, 11) < 0.45 else 0
+        y = y1 + 1 + gap
+        k += 1
+    # Grey moss hanging from the rails.
+    hang_strands(p, seed=103, chance=0.22, min_len=1, max_len=3, min_z=4, cols=(PLANK_1, PLANK, PLANK_LT))
+    return m
+
+
+def _hash_int(k, seed):
+    return vnoise(k * 7.31, seed * 3.17, 0.5, 1.0, seed)
+
+
 # --- lights -------------------------------------------------------------------------------------------------------
 def build_candles():
     """Candles on a sunken grave slab (~0.9 x 0.7 m): a warm low light; replaces the stone lantern."""
@@ -482,6 +544,7 @@ def build_models(only=None):
         "SwampGrave": build_grave,
         "SwampReeds": build_reeds,
         "SwampFence": build_fence,
+        "SwampBridge": build_bridge,
         "SwampCandles": build_candles,
         "SwampLantern": build_lantern,
         "SwampBones": build_bones,

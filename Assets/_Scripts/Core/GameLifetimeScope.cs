@@ -100,6 +100,8 @@ namespace ProjectB.Core
             builder.RegisterEntryPoint<PuddleFinder>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<EnemyDeathHandler>();
             builder.RegisterEntryPoint<EnemyTickSystem>().AsSelf();
+            // The way round poison canals for enemies (22.5a4). Every mode: EnemySpawner asks for it; idle without canals.
+            builder.RegisterEntryPoint<CanalFlowField>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<ShockwaveService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LightingPresetService>(Lifetime.Scoped).AsSelf();
@@ -132,6 +134,8 @@ namespace ProjectB.Core
                 builder.RegisterEntryPoint<HitStopService>(Lifetime.Scoped).AsSelf();
                 // The hero's statuses on the model, in sound and particles (22.4d); the attract hero has none.
                 builder.RegisterEntryPoint<HeroStatusPresenter>(Lifetime.Scoped).AsSelf();
+                // The hero dies in a poison canal (22.5a4); the attract pilot keeps away from them.
+                builder.RegisterEntryPoint<HeroCanalFall>(Lifetime.Scoped).AsSelf();
                 // The run's moments by run time (22.1d1): the timeline fires them, each service does its own action.
                 // The attract fight has none of them (no mini-bosses, events or living arena behind the menu).
                 builder.RegisterEntryPoint<RunTimeline>(Lifetime.Scoped).AsSelf();

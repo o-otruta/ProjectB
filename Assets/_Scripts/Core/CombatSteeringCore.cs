@@ -117,6 +117,9 @@ namespace ProjectB.Core
         private float elapsedTime;
 
         public Vector2 CurrentMoveDir => currentMoveDir;
+
+        /// <summary>Poison canals of the arena (22.5a4): the pilot and the bot never step into open liquid.</summary>
+        public ProjectB.Data.CanalLayout Canals { get; set; }
         public int EnemiesInUltRadius { get; private set; }
         public float NearestEnemyDistSq { get; private set; }
 
@@ -180,7 +183,7 @@ namespace ProjectB.Core
             if (unstuckTimer > 0f)
             {
                 unstuckTimer -= stepDelta;
-                currentMoveDir = unstuckDir;
+                currentMoveDir = KeepOffCanals(heroPos, unstuckDir);
                 return currentMoveDir;
             }
 
@@ -195,7 +198,7 @@ namespace ProjectB.Core
                     PickUnstuckDirection(heroPos, p.ObstacleRayLength);
                     unstuckTimer = p.UnstuckDurationSeconds;
                     strafeSign = -strafeSign;
-                    currentMoveDir = unstuckDir;
+                    currentMoveDir = KeepOffCanals(heroPos, unstuckDir);
                     return currentMoveDir;
                 }
             }
@@ -360,7 +363,7 @@ namespace ProjectB.Core
 
             // 9. 8-ray RaycastNonAlloc obstacle avoidance
             Vector3 steered = SteerAroundObstacles(heroPos, desiredNorm, p.ObstacleRayLength);
-            currentMoveDir = new Vector2(steered.x, steered.z);
+            currentMoveDir = KeepOffCanals(heroPos, new Vector2(steered.x, steered.z));
             return currentMoveDir;
         }
 
@@ -542,6 +545,43 @@ namespace ProjectB.Core
             }
 
             return bestDir;
+        }
+
+        private const float CanalLookAhead = 1.4f;
+
+        /// <summary>
+        /// The move turned off a poison canal (22.5a4): when open liquid lies within <see cref="CanalLookAhead"/> along
+        /// it, the closest of the eight directions that stays dry, or a stop when none does.
+        /// </summary>
+        public Vector2 KeepOffCanals(Vector3 heroPos, Vector2 move)
+        {
+            ProjectB.Data.CanalLayout canals = Canals;
+            if (canals == null || canals.IsEmpty || move.sqrMagnitude < 1e-4f) return move;
+            var dir = new Vector3(move.x, 0f, move.y);
+            if (!LeadsIntoCanal(canals, heroPos, dir.normalized)) return move;
+
+            Vector2 best = Vector2.zero;
+            float bestAlign = float.NegativeInfinity;
+            for (int i = 0; i < RayDirs.Length; i++)
+            {
+                Vector3 cand = RayDirs[i];
+                if (LeadsIntoCanal(canals, heroPos, cand)) continue;
+                float align = Vector3.Dot(cand, dir);
+                if (align <= bestAlign) continue;
+                bestAlign = align;
+                best = new Vector2(cand.x, cand.z);
+            }
+            return best;
+        }
+
+        private static bool LeadsIntoCanal(ProjectB.Data.CanalLayout canals, Vector3 heroPos, Vector3 dir)
+        {
+            for (float d = 0.5f; d <= CanalLookAhead; d += 0.45f)
+            {
+                Vector3 q = heroPos + dir * d;
+                if (canals.IsLiquid(q.x, q.z)) return true;
+            }
+            return false;
         }
 
         private void PickUnstuckDirection(Vector3 heroPos, float rayLen)

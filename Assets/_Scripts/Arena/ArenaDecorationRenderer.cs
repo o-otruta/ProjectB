@@ -150,7 +150,8 @@ namespace ProjectB.Arena
             float lawnEdgeEnd = 0.68f,
             int? edgeRngSeed = null,
             float mossCushionChance = 0.16f,
-            bool grassOnSoil = false)
+            bool grassOnSoil = false,
+            ProjectB.Data.CanalLayout canals = null)
         {
             Clear();
 
@@ -299,6 +300,8 @@ namespace ProjectB.Arena
                 System.Random r = customRng ?? rng;
                 float yRot = explicitYRot ?? (float)r.NextDouble() * 360f;
                 float randomScale = minScale + (float)r.NextDouble() * (maxScale - minScale);
+                // No grass or props in a canal or on its stone curb (22.5a4).
+                if (canals != null && !canals.IsEmpty && canals.NearCanal(x, z, 0.5f)) return;
 
                 int cx = Mathf.Clamp(Mathf.FloorToInt((x + halfSize) / chunkSize), 0, gridDim - 1);
                 int cz = Mathf.Clamp(Mathf.FloorToInt((z + halfSize) / chunkSize), 0, gridDim - 1);

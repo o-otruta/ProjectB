@@ -155,6 +155,9 @@ MonoBehaviour:
   - id: reaction_wildfire_self
     nameKey: ui.gameover.source.own_wildfire
     category: self_element
+  - id: poison_canal
+    nameKey: ui.gameover.source.poison_canal
+    category: canal
   categories:
   - id: melee
     tipKey: ui.gameover.tip.melee
@@ -172,3 +175,5 @@ MonoBehaviour:
     tipKey: ui.gameover.tip.element
   - id: self_element
     tipKey: ui.gameover.tip.self_element
+  - id: canal
+    tipKey: ui.gameover.tip.canal

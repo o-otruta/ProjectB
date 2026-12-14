@@ -208,6 +208,10 @@ namespace ProjectB.Enemies
         public void SetGroundFx(GroundFxSystem system) => groundFx = system;
 
         internal void SetArenaGenerator(ArenaGenerator arena) => arenaGenerator = arena;
+
+        // The way round poison canals to the hero (22.5a4); null or idle on maps without canals.
+        private CanalFlowField canalFlow;
+        internal void SetCanalFlow(CanalFlowField flow) => canalFlow = flow;
         private MaterialPropertyBlock propBlock;
         // Regular enemies write their look into per-enemy materials (SRP Batcher); bosses use propBlock (21.9).
         private EnemyLookMaterials lookMaterials;
@@ -1170,6 +1174,15 @@ namespace ProjectB.Enemies
             else if (Time.time >= nextCheckTime)
             {
                 nextCheckTime = Time.time + 0.1f + Random.Range(0f, 0.05f);
+                // Walking toward the hero with a canal in the way: round by the nearest bridge, keeping to the side
+                // already taken.
+                if (canalFlow != null && !isStampeding && IsTargetingHero
+                    && Vector3.Dot(direction, target.position - position) > 0f
+                    && canalFlow.TryGetDetour(position, currentMoveDir.sqrMagnitude > 0.01f ? currentMoveDir : direction,
+                        out Vector3 detour))
+                {
+                    direction = detour;
+                }
                 currentMoveDir = direction;
                 if (grid != null)
                 {

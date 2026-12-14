@@ -111,6 +111,33 @@ namespace ProjectB.Arena
             }
         }
 
+        /// <summary>
+        /// Marks the canal water of an arena as occupied (22.5a4): enemies stop at the curb and slide along it, bridges
+        /// stay open. A sample is blocked when open liquid lies under its centre.
+        /// </summary>
+        public void BlockCanals(ProjectB.Data.CanalLayout canals)
+        {
+            if (canals == null || canals.IsEmpty) return;
+            var legs = canals.Legs;
+            for (int i = 0; i < legs.Count; i++)
+            {
+                RectInt leg = legs[i];
+                int minX = Mathf.Max(0, ToSample(leg.xMin - 1f));
+                int maxX = Mathf.Min(samplesPerSide - 1, ToSample(leg.xMax + 1f));
+                int minZ = Mathf.Max(0, ToSample(leg.yMin - 1f));
+                int maxZ = Mathf.Min(samplesPerSide - 1, ToSample(leg.yMax + 1f));
+                for (int z = minZ; z <= maxZ; z++)
+                {
+                    for (int x = minX; x <= maxX; x++)
+                    {
+                        Vector3 center = SampleCenter(x, z, 0f);
+                        if (canals.IsLiquid(center.x, center.z)) occupied[CellIndex(x, z)] |= (byte)(1 << SampleIndex(x, z));
+                    }
+                }
+            }
+            BakeDirections();
+        }
+
         public bool IsBlocked(Vector3 position) => Blocked(ToSample(position.x), ToSample(position.z));
 
         public bool TrySlide(Vector3 position, Vector3 direction, float probe, out Vector3 slidDirection)

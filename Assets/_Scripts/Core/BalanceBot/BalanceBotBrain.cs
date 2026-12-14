@@ -203,6 +203,7 @@ namespace ProjectB.Core.BalanceBot
             var steeringParams = BuildSteeringParams();
             EnemyBase ignoredBoss = currentEngageBoss ? activeBoss : null;
 
+            steering.Canals = arenaGenerator != null ? arenaGenerator.Canals : null;
             currentMoveDir = steering.Step(
                 stepDelta,
                 in steeringParams,

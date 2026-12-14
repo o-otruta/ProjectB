@@ -49,6 +49,11 @@ for name, m in models.items():
         # Unity materials are assigned by the prefab builder, but the .mtl stays next to the OBJ: without it Unity's
         # OBJ importer ignores usemtl and merges the glow faces into the palette submesh.
 
-with open(os.path.join(SRC, "arena", "swamp_props_stats.json"), "w", encoding="utf-8") as f:
+# --only rebuilds some models: keep the stats of the others.
+stats_path = os.path.join(SRC, "arena", "swamp_props_stats.json")
+if ONLY and os.path.exists(stats_path):
+    with open(stats_path, encoding="utf-8") as f:
+        stats = {**json.load(f), **stats}
+with open(stats_path, "w", encoding="utf-8") as f:
     json.dump(stats, f, indent=1)
 print("EXPORTED " + json.dumps({k: v.get("size_m") for k, v in stats.items()}))

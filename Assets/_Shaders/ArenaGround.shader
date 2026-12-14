@@ -50,6 +50,20 @@ Shader "ProjectB/ArenaGround"
         _SoilContrast ("Soil blotch contrast", Range(0, 0.4)) = 0.1
         _MudScale ("Mud patch scale (m)", Float) = 7
         _MudAmount ("Mud share of the soil", Range(0, 1)) = 0.3
+        [Header(Poison canals (map 2))]
+        [Toggle(_GROUND_CANALS)] _GroundCanals ("Sunken canals from the arena's canal layout (bridges are models)", Float) = 0
+        _CanalDepth ("Liquid level below the floor (m)", Range(0.05, 0.45)) = 0.45
+        _CanalWallShade ("Darkness of the canal side of a curb stone", Range(0, 1)) = 1
+        _CanalCurbMoss ("Moss cap amount on curb stones", Range(0, 1)) = 0.2
+        _CanalDeep ("Liquid base colour (lit)", Color) = (0.05, 0.16, 0.04, 1)
+        [HDR] _CanalGlow ("Liquid glow colour", Color) = (0.42, 1.0, 0.12, 1)
+        _CanalGlowMin ("Glow of the darker swirl", Range(0, 1)) = 0.8
+        _CanalSpecks ("Light speck share of liquid voxel pairs", Range(0, 0.2)) = 0.05
+        _CanalRim ("Glow added where the liquid meets its bank", Range(0, 1)) = 0.35
+        _CanalWallGlow ("Liquid glow on the bottom of the canal walls", Range(0, 1)) = 0.15
+        _CanalSwirlScale ("Swirl scale (m)", Float) = 1.4
+        _CanalFlow ("Swirl speed (m/s)", Float) = 0.12
+        _CanalBubbles ("Bubble share of liquid voxels", Range(0, 0.1)) = 0.02
     }
 
     SubShader
@@ -96,6 +110,19 @@ Shader "ProjectB/ArenaGround"
             half _SoilContrast;
             float _MudScale;
             half _MudAmount;
+            float _GroundCanals;
+            float _CanalDepth;
+            half _CanalWallShade;
+            half _CanalCurbMoss;
+            half4 _CanalDeep;
+            half4 _CanalGlow;
+            half _CanalGlowMin;
+            float _CanalSwirlScale;
+            float _CanalFlow;
+            half _CanalBubbles;
+            half _CanalSpecks;
+            half _CanalRim;
+            half _CanalWallGlow;
         CBUFFER_END
 
         half4 _GroundBase;
@@ -115,6 +142,7 @@ Shader "ProjectB/ArenaGround"
         TEXTURE2D(_GroundCells1); // rg normalised top tilt * 0.5 + 0.5, b stone variation, a full moss cushion
                                   // (_GROUND_SOIL: a = soil lawn cell without a stone)
         TEXTURE2D(_GroundCells2); // r patch mask, g large-scale value
+                                  // (_GROUND_CANALS: b = 1 water, 0.66 bridge, 0.33 curb stone; a = 1 planks along x)
         TEXTURE2D(_GroundMossLo); // 8x8 moss cap mask rows 0-3, one byte (bit x = sub-voxel x) per channel
         TEXTURE2D(_GroundMossHi); // rows 4-7
 
@@ -124,8 +152,14 @@ Shader "ProjectB/ArenaGround"
         TEXTURE2D(_GroundBakeAlbedo); // rgb albedo (sRGB texture), a = height, GROUND_BAKE_MIN_Y + a * GROUND_BAKE_RANGE_Y
         SAMPLER(sampler_GroundBakeAlbedo);
         TEXTURE2D(_GroundBakeNormal); // rg = normal xz * 0.5 + 0.5
-        #define GROUND_BAKE_MIN_Y (-0.32)
-        #define GROUND_BAKE_RANGE_Y 0.36
+        #define GROUND_BAKE_MIN_Y (-0.46)
+        #define GROUND_BAKE_RANGE_Y 0.5
+
+        // Canal layout (GroundCanalMap, 22.5a4): one byte per 1 m world square, 1 = water, 0.5 = bridge (liquid under a
+        // bridge model).
+        // xy = world min corner, z = squares per side (0 = no canals).
+        float4 _GroundCanalRect;
+        TEXTURE2D(_GroundCanalMap);
 
         float Hash21(float2 p)
         {
@@ -175,6 +209,58 @@ Shader "ProjectB/ArenaGround"
             return float2(floor(grid.x - RowOffset(row)), row);
         }
 
+        // Canal kind of the 1 m world square under a point (22.5a4): 1 water, 0.5 bridge, 0 none or no canals. The floor
+        // draws both as liquid: a bridge is a model over it.
+        half CanalSquareAt(float2 world)
+        {
+            if (_GroundCanalRect.z <= 0.0) return 0.0h;
+            int2 t = (int2)floor(world - _GroundCanalRect.xy);
+            int last = (int)_GroundCanalRect.z - 1;
+            if (t.x < 0 || t.y < 0 || t.x > last || t.y > last) return 0.0h;
+            return LOAD_TEXTURE2D(_GroundCanalMap, t).r;
+        }
+
+        // The canal kind of a floor tile: the square under the tile centre (CanalLayout.AtTile, 1 m tiles).
+        half CanalTileKind(float2 cell, float tile)
+        {
+            return CanalSquareAt((CellOrigin(cell) + 0.5) * tile);
+        }
+
+        // A tile touches canal liquid: one of its six running-bond neighbours (two in its row, two above, two below).
+        bool TouchesWater(float2 cell, float tile)
+        {
+            float2 o = CellOrigin(cell);
+            return CanalTileKind(cell + float2(-1.0, 0.0), tile) > 0.25h || CanalTileKind(cell + float2(1.0, 0.0), tile) > 0.25h
+                || CanalTileKind(GridCell(o + float2(0.25, 1.5)), tile) > 0.25h
+                || CanalTileKind(GridCell(o + float2(0.75, 1.5)), tile) > 0.25h
+                || CanalTileKind(GridCell(o + float2(0.25, -0.5)), tile) > 0.25h
+                || CanalTileKind(GridCell(o + float2(0.75, -0.5)), tile) > 0.25h;
+        }
+
+        // Distance (tiles) from a liquid point to the nearest bank edge of its own tile; 1 when no bank borders it.
+        half CanalBankDistance(float2 positionXZ)
+        {
+            float tile = max(0.05, _TileSize);
+            float2 grid = positionXZ / tile;
+            float2 cell = GridCell(grid);
+            float2 o = CellOrigin(cell);
+            float2 f = grid - o;
+            half d = 1.0h;
+            if (CanalTileKind(cell + float2(-1.0, 0.0), tile) < 0.25h) d = min(d, (half)f.x);
+            if (CanalTileKind(cell + float2(1.0, 0.0), tile) < 0.25h) d = min(d, (half)(1.0 - f.x));
+            if (CanalTileKind(GridCell(float2(grid.x, o.y + 1.5)), tile) < 0.25h) d = min(d, (half)(1.0 - f.y));
+            if (CanalTileKind(GridCell(float2(grid.x, o.y - 0.5)), tile) < 0.25h) d = min(d, (half)f.y);
+            return d;
+        }
+
+        // Tiles travelled along viewH (XZ, normalized) from tile UV f to the edge of its tile.
+        float TileExit(float2 f, float2 viewH)
+        {
+            float tx = viewH.x > 1e-4 ? (1.0 - f.x) / viewH.x : (viewH.x < -1e-4 ? f.x / -viewH.x : 1e4);
+            float tz = viewH.y > 1e-4 ? (1.0 - f.y) / viewH.y : (viewH.y < -1e-4 ? f.y / -viewH.y : 1e4);
+            return min(tx, tz);
+        }
+
         struct GroundSurface
         {
             float3 positionWS;
@@ -192,6 +278,8 @@ Shader "ProjectB/ArenaGround"
             half mossAmount;
             half isCushion;
             half soil;      // _GROUND_SOIL: the visible point is lawn soil, not stone
+            half liquid;    // _GROUND_CANALS: the visible point is canal liquid
+            half canalWall; // _GROUND_CANALS: on a curb wall, 0 at the floor .. 1 at the liquid (its glow)
             half mossCap;
             half mossTone;
             half mossRim;
@@ -230,6 +318,11 @@ Shader "ProjectB/ArenaGround"
                 mossAmount = 0.0h;
                 isCushion = false;
             }
+            #if defined(_GROUND_CANALS)
+            // Canal liquid and bridges carry no moss; curb stones keep only a few caps, so the bank reads as stone.
+            if (CanalTileKind(cell, tile) > 0.25h) { mossAmount = 0.0h; isCushion = false; }
+            else if (TouchesWater(cell, tile)) { mossAmount = min(mossAmount, _CanalCurbMoss); isCushion = false; }
+            #endif
         }
 
         // Unit-capped random top tilt of a stone; scaled per pixel by the relief slope.
@@ -250,6 +343,8 @@ Shader "ProjectB/ArenaGround"
             bool isCushion;
             bool isSoil;
             bool nearSoil;  // _GROUND_SOIL: a stone cell touching soil, its groove is filled with soil to soil level
+            bool isCanal;   // _GROUND_CANALS: liquid tile (also under bridge models)
+            bool nearCanal; // _GROUND_CANALS: curb stone touching the liquid
         };
 
         int2 CellTexel(float2 cell)
@@ -278,6 +373,14 @@ Shader "ProjectB/ArenaGround"
             data.isCushion = b.a > 0.5;
             data.isSoil = false;
             data.nearSoil = false;
+            #endif
+            #if defined(_GROUND_CANALS)
+            half canal = LOAD_TEXTURE2D(_GroundCells2, texel).b;
+            data.isCanal = canal > 0.66h;
+            data.nearCanal = canal > 0.17h && canal <= 0.66h;
+            #else
+            data.isCanal = false;
+            data.nearCanal = false;
             #endif
             return data;
         }
@@ -346,6 +449,26 @@ Shader "ProjectB/ArenaGround"
             {
                 cellBottom = min(cellBottom, _SoilDepth * relief);
             }
+
+            #if defined(_GROUND_CANALS)
+            // Canal (22.5a4): the liquid fills its tile a step below the floor. A curb stone along it is one block
+            // over its whole tile (no groove ring) whose side goes down to the liquid.
+            if (data.isCanal)
+            {
+                slope = 0.0;
+                topHeight = -_CanalDepth * relief;
+                stoneSize = 0.5;
+                stoneRadius = 0.0;
+                cellBottom = _CanalDepth * relief + 0.01;
+            }
+            else if (data.nearCanal)
+            {
+                slope *= 0.4;
+                stoneSize = 0.5;
+                stoneRadius = min(stoneRadius, 0.02);
+                cellBottom = _CanalDepth * relief;
+            }
+            #endif
         }
 
         // Coherent 1/8-tile moss cap creeping inward from groove anchor lobes toward center.
@@ -441,6 +564,9 @@ Shader "ProjectB/ArenaGround"
             float2 ray = -toView.xz / max(toView.y, 0.01) / tile;
             float startHeight = surface.relief * 0.028 + maxSlope * tile * 0.71;
             float bottom = _GrooveDepth * max(0.35, surface.relief);
+            #if defined(_GROUND_CANALS)
+            bottom = max(_GrooveDepth, _CanalDepth + 0.02) * max(0.35, surface.relief);
+            #endif
             float heightRange = startHeight + bottom;
             // Cap parallax at grazing angles so each axis crosses at most one grid line.
             ray *= min(1.0, 0.85 / max(1e-4, heightRange * max(abs(ray.x), abs(ray.y))));
@@ -497,6 +623,14 @@ Shader "ProjectB/ArenaGround"
                     if (data.isSoil && wall * (_GrooveDepth * 0.5) < 0.006) surface.groove = 0.0h;
                     // The side of a stone standing out of the soil reads as stone in shade, not as a dark groove.
                     if (data.nearSoil) surface.groove *= _SoilWallShade;
+                    surface.liquid = data.isCanal ? 1.0h : 0.0h;
+                    // Liquid has no walls: a ray grazing two liquid tiles only meets their shared level.
+                    if (data.isCanal) surface.groove = 0.0h;
+                    if (data.nearCanal)
+                    {
+                        surface.groove *= _CanalWallShade;
+                        surface.canalWall = (half)saturate((hit * heightRange - startHeight) / max(1e-3, _CanalDepth * surface.relief));
+                    }
                     topSlope = slope;
                     halfSize = stoneSize;
                     radius = stoneRadius;
@@ -517,6 +651,7 @@ Shader "ProjectB/ArenaGround"
                     surface.tileUV = firstGrid + travel * grooveHit - cellOrigin;
                     surface.groove = data.nearSoil ? 0.0h : 1.0h;
                     surface.soil = data.nearSoil ? 1.0h : 0.0h;
+                    surface.liquid = 0.0h;
                     topSlope = 0.0;
                     halfSize = 0.0;
                     return;
@@ -585,6 +720,7 @@ Shader "ProjectB/ArenaGround"
             surface.mossAmount = cellData.mossAmount;
             surface.isCushion = cellData.isCushion ? 1.0h : 0.0h;
             surface.soil = cellData.isSoil ? 1.0h : 0.0h;
+            surface.liquid = cellData.isCanal ? 1.0h : 0.0h;
 
             #if defined(_GROUND_RELIEF)
             if (surface.relief >= 0.01h && _GrooveWidth >= 0.001)
@@ -598,6 +734,40 @@ Shader "ProjectB/ArenaGround"
             float2 f = surface.tileUV;
             float2 outward;
             float edge = -StoneEdge(f - 0.5, halfSize, radius, outward);
+
+            #if defined(_GROUND_GROOVES) && defined(_GROUND_CANALS)
+            // Grooves without parallax over a canal: the curb beyond the tile edge along the view shows its side down to
+            // the liquid, like the groove walls below; the rest is the liquid.
+            if (cellData.isCanal)
+            {
+                float2 viewH = -toView.xz * rsqrt(max(dot(toView.xz, toView.xz), 1e-6));
+                float travelPerDepth = length(toView.xz) / max(toView.y, 0.01);
+                float exitT = TileExit(f, viewH);
+                float2 past = grid + viewH * (exitT + 1e-3);
+                CellData beyond = LoadCell(GridCell(past));
+                if (beyond.isCanal)
+                {
+                    // Near a tile corner the view passes into the next canal tile first: the curb may stand one edge
+                    // further (without this the far wall shows a lime notch at every tile corner).
+                    exitT += 1e-3 + TileExit(past - CellOrigin(GridCell(past)), viewH);
+                    beyond = LoadCell(GridCell(grid + viewH * (exitT + 1e-3)));
+                }
+                float wallDepth = exitT * tile / max(1e-3, travelPerDepth);
+                float canalBottom = _CanalDepth * surface.relief;
+                surface.normalWS = half3(0.0h, 1.0h, 0.0h);
+                if (!beyond.isCanal && wallDepth < canalBottom)
+                {
+                    surface.liquid = 0.0h;
+                    surface.groove = GrooveFromWallDepth(wallDepth, canalBottom) * _CanalWallShade;
+                    surface.canalWall = (half)saturate(wallDepth / max(1e-3, canalBottom));
+                    surface.normalWS = normalize(half3(-viewH.x, 0.15h, -viewH.y));
+                    surface.positionWS.y -= wallDepth;
+                    return;
+                }
+                surface.positionWS.y -= canalBottom;
+                return;
+            }
+            #endif
 
             #if defined(_GROUND_GROOVES)
             // Grooves without parallax (weak GPUs): outside the stone outline, the groove side facing the camera shows
@@ -639,6 +809,13 @@ Shader "ProjectB/ArenaGround"
             if (surface.groove > 0.0h)
             {
                 surface.normalWS = normalize(half3(outward.x, 0.15h, outward.y));
+                return;
+            }
+
+            // Canal liquid: flat, its look is colour and glow only.
+            if (surface.liquid > 0.5h)
+            {
+                surface.normalWS = half3(0.0h, 1.0h, 0.0h);
                 return;
             }
 
@@ -847,9 +1024,15 @@ Shader "ProjectB/ArenaGround"
             #else
             if (groove > 0.0h)
             {
-                col = GrooveColour(col, groove,
-                    GrooveMossAmount(xz, cell, surface.grassCoverage, nearProp, surface.mossAmount, path), patchCol, mossCol);
+                // The side of a canal curb is bare dark stone: no moss grows on it.
+                half grooveMoss = surface.canalWall > 0.0h
+                    ? 0.0h : GrooveMossAmount(xz, cell, surface.grassCoverage, nearProp, surface.mossAmount, path);
+                col = GrooveColour(col, groove, grooveMoss, patchCol, mossCol);
             }
+            #endif
+            #if defined(_GROUND_CANALS)
+            // Canal walls go deeper than grooves and stay in the dark, above the glow of the liquid.
+            col *= surface.canalWall > 0.0h ? 1.0h - _CanalWallShade * 0.6h * groove : 1.0h;
             #endif
 
             // Tile seams fade out at distance / grazing angles.
@@ -861,17 +1044,52 @@ Shader "ProjectB/ArenaGround"
             return col * GroundOcclusion(xz);
         }
 
+        #if defined(_GROUND_CANALS)
+        // Glowing poison, after the author's mockup: a bright even glow with two close tones of slow swirls on the 1/8-tile
+        // voxel grid, sparse light specks in voxel pairs that come and go, a brighter rim where the liquid meets its bank
+        // and a few voxels flashing as bubbles.
+        half3 CanalEmission(float3 positionWS)
+        {
+            float voxel = max(0.05, _TileSize) * 0.125;
+            float2 voxelId = floor(positionWS.xz / voxel);
+            float2 pc = (voxelId + 0.5) * voxel;
+            float t = _Time.y * _CanalFlow;
+            float scale = max(0.2, _CanalSwirlScale);
+            float n = ValueNoise(pc / scale + float2(t, t * 0.6)) * 0.6
+                    + ValueNoise(pc / (scale * 0.43) - float2(t * 0.7, t * 1.1) + 9.1) * 0.4;
+            half glow = n > 0.56 ? 1.0h : _CanalGlowMin;
+            // Hash12, not Hash21: the interleaved-gradient hash picks voxels along diagonal lines.
+            float2 speckId = floor(voxelId * 0.5);
+            glow += Hash12(speckId + floor(_Time.y * 0.35 + Hash12(speckId + 5.1) * 9.0) * 7.3) < _CanalSpecks ? 0.3h : 0.0h;
+            half bank = floor(CanalBankDistance(positionWS.xz) * 8.0) / 8.0;
+            glow += bank < 0.1h ? _CanalRim : (bank < 0.2h ? _CanalRim * 0.4h : 0.0h);
+            glow += Hash12(voxelId + floor(_Time.y * 1.7 + Hash12(voxelId + 3.7) * 7.0) * 13.1) < _CanalBubbles ? 0.6h : 0.0h;
+            return _CanalGlow.rgb * glow;
+        }
+        #endif
+
         // One exit, no early return: FXC flags the result of an early return in an inlined function as possibly
         // uninitialized.
         half3 GroundAlbedo(GroundSurface surface)
         {
-            half3 albedo;
-            #if defined(_GROUND_SOIL)
-            [branch] if (surface.soil > 0.5h) albedo = SoilAlbedo(surface);
-            else albedo = StoneAlbedo(surface);
-            #else
-            albedo = StoneAlbedo(surface);
+            half3 albedo = half3(0.0h, 0.0h, 0.0h);
+            bool done = false;
+            #if defined(_GROUND_CANALS)
+            [branch] if (surface.liquid > 0.5h)
+            {
+                albedo = _CanalDeep.rgb;
+                done = true;
+            }
             #endif
+            if (!done)
+            {
+                #if defined(_GROUND_SOIL)
+                [branch] if (surface.soil > 0.5h) albedo = SoilAlbedo(surface);
+                else albedo = StoneAlbedo(surface);
+                #else
+                albedo = StoneAlbedo(surface);
+                #endif
+            }
             return albedo;
         }
         ENDHLSL
@@ -891,6 +1109,7 @@ Shader "ProjectB/ArenaGround"
             // _GROUND_BAKED: the surface comes from the GroundSurfaceBake ring texture (lowest graphics levels).
             #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_GROOVES _GROUND_FLAT _GROUND_BAKED
             #pragma shader_feature_local_fragment _ _GROUND_SOIL
+            #pragma shader_feature_local_fragment _ _GROUND_CANALS
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
@@ -930,6 +1149,10 @@ Shader "ProjectB/ArenaGround"
                 surface.positionWS = input.positionWS;
                 surface.normalWS = half3(0.0h, 1.0h, 0.0h);
                 half3 albedo = _GroundBase.a > 0.5h ? _GroundBase.rgb : half3(0.13h, 0.27h, 0.07h);
+                #if defined(_GROUND_CANALS)
+                half flatCanal = CanalTileKind(GridCell(input.positionWS.xz / max(0.05, _TileSize)), max(0.05, _TileSize));
+                albedo = flatCanal > 0.25h ? _CanalDeep.rgb : albedo;
+                #endif
                 #elif defined(_GROUND_BAKED)
                 surface = (GroundSurface)0;
                 float2 bakeUV = input.positionWS.xz * _GroundBakeUV.xy;
@@ -964,6 +1187,22 @@ Shader "ProjectB/ArenaGround"
                 #endif
 
                 half3 color = albedo * (ambient + direct) + localHaze;
+                #if defined(_GROUND_CANALS)
+                #if defined(_GROUND_BAKED) || defined(_GROUND_FLAT)
+                // No surface flags here: the liquid is the water tile below the walls of its banks.
+                half liquidHere = CanalTileKind(GridCell(input.positionWS.xz / max(0.05, _TileSize)), max(0.05, _TileSize)) > 0.25h
+                    && surface.positionWS.y - input.positionWS.y <= -_CanalDepth * 0.8 + 0.001 ? 1.0h : 0.0h;
+                #if defined(_GROUND_FLAT)
+                liquidHere = CanalTileKind(GridCell(input.positionWS.xz / max(0.05, _TileSize)), max(0.05, _TileSize)) > 0.25h ? 1.0h : 0.0h;
+                #endif
+                #else
+                half liquidHere = surface.liquid;
+                #endif
+                [branch] if (liquidHere > 0.5h) color += CanalEmission(surface.positionWS);
+                // The liquid lights the bottom of its walls.
+                half wallLight = surface.canalWall * surface.canalWall * surface.canalWall;
+                color += _CanalGlow.rgb * (_CanalWallGlow * wallLight);
+                #endif
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0h);
             }
@@ -1006,6 +1245,7 @@ Shader "ProjectB/ArenaGround"
             #pragma fragment DepthNormalsFragment
             #pragma multi_compile_local_fragment _ _GROUND_RELIEF
             #pragma shader_feature_local_fragment _ _GROUND_SOIL
+            #pragma shader_feature_local_fragment _ _GROUND_CANALS
             #pragma multi_compile_fragment _ _GBUFFER_NORMALS_OCT
 
             struct DepthNormalsVaryings
@@ -1051,6 +1291,7 @@ Shader "ProjectB/ArenaGround"
             #pragma vertex BakeVertex
             #pragma fragment BakeCellsFragment
             #pragma shader_feature_local_fragment _ _GROUND_SOIL
+            #pragma shader_feature_local_fragment _ _GROUND_CANALS
 
             float4 BakeVertex(uint vertexID : SV_VertexID) : SV_POSITION
             {
@@ -1066,9 +1307,12 @@ Shader "ProjectB/ArenaGround"
 
             #if defined(_GROUND_SOIL)
             // Inside a lawn the stones give way to soil; at its edge they thin out at random, so the lawn border is
-            // ragged and a few stones stand alone in the soil. Paths stay stone.
+            // ragged and a few stones stand alone in the soil. Paths stay stone, and so do canals and their curbs.
             bool IsSoilCell(float2 cell, float tile)
             {
+                #if defined(_GROUND_CANALS)
+                if (CanalTileKind(cell, tile) > 0.25h || TouchesWater(cell, tile)) return false;
+                #endif
                 float2 cellOrigin = CellOrigin(cell);
                 half path = TilePath((cellOrigin + 0.5) * tile);
                 half occCell, grassCoverage, mossAmount;
@@ -1116,7 +1360,13 @@ Shader "ProjectB/ArenaGround"
                 CellTargets o;
                 o.cells0 = float4(path, mossAmount, occCell, grassCoverage);
                 o.cells1 = float4(CellTilt(cell) * 0.5 + 0.5, Hash12(cell + 76.1), cellFlag);
-                o.cells2 = float4(smoothstep(1.0 - _PatchAmount, 1.0 - _PatchAmount + 0.08, patchNoise), large, 0.0, 0.0);
+                // Canals (_GROUND_CANALS): b = 1 liquid (under bridges too), 0.33 curb stone touching it.
+                float canalFlag = 0.0;
+                #if defined(_GROUND_CANALS)
+                canalFlag = CanalTileKind(cell, tile) > 0.25h ? 1.0 : (TouchesWater(cell, tile) ? 0.33 : 0.0);
+                #endif
+                o.cells2 = float4(smoothstep(1.0 - _PatchAmount, 1.0 - _PatchAmount + 0.08, patchNoise), large,
+                    canalFlag, 0.0);
                 return o;
             }
             ENDHLSL
@@ -1132,6 +1382,7 @@ Shader "ProjectB/ArenaGround"
             #pragma target 3.5
             #pragma vertex BakeVertex
             #pragma fragment BakeMossFragment
+            #pragma shader_feature_local_fragment _ _GROUND_CANALS
 
             float4 BakeVertex(uint vertexID : SV_VertexID) : SV_POSITION
             {
@@ -1196,6 +1447,7 @@ Shader "ProjectB/ArenaGround"
             #pragma fragment BakeSurfaceFragment
             #pragma multi_compile_local_fragment _ _GROUND_GROOVES
             #pragma shader_feature_local_fragment _ _GROUND_SOIL
+            #pragma shader_feature_local_fragment _ _GROUND_CANALS
 
             float4 _GroundBakeRect;   // texels of the target mip: xy min corner, zw max corner
             float4 _GroundBakeTarget; // xy target mip size in texels, zw its inverse

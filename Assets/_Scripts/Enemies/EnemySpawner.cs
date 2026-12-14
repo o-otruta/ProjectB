@@ -33,6 +33,7 @@ namespace ProjectB.Enemies
         private Rigidbody heroBody;
         private GameEventBus eventBus;
         private ArenaGenerator arenaGenerator;
+        private CanalFlowField canalFlow;
         private EnemyProjectilePool enemyProjectilePool;
         private CoinManager coinManager;
         private VacuumMagnetSpawner vacuumMagnetSpawner;
@@ -168,8 +169,10 @@ namespace ProjectB.Enemies
             AttractModeConfig attractConfig = null,
             ProjectB.Elements.ElementalSystem elemental = null,
             EnemyScaling enemyScaling = null,
-            AttackMotionConfig attackMotion = null)
+            AttackMotionConfig attackMotion = null,
+            CanalFlowField canalFlow = null)
         {
+            this.canalFlow = canalFlow;
             if (enemyScaling != null)
             {
                 this.enemyScaling = enemyScaling;
@@ -512,6 +515,7 @@ namespace ProjectB.Enemies
                 enemy = go.AddComponent<EnemyBase>();
             }
             enemy.SetArenaGenerator(arenaGenerator);
+            enemy.SetCanalFlow(canalFlow);
             enemy.SetGroundFx(groundFx);
             enemy.SetElementalSystem(elemental);
             enemy.SetHitFeel(hitFeel, hitFeelOptions);

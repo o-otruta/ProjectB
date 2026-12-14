@@ -46,6 +46,10 @@ namespace ProjectB.Data
         [Tooltip("Multiple of the clearance radius where the darkening has faded out.")]
         [Range(0.5f, 4f)] public float GroundOcclusionOuter = 1.35f;
 
+        [Header("Poison Canals (22.5a4)")]
+        [Tooltip("Sunken canals with bridges (map 2): the floor needs the _GROUND_CANALS keyword to draw them.")]
+        public CanalSettings Canals = new();
+
         [Header("Obstacle Placement")]
         [Min(0f)]
         [Tooltip("Extra radial clearance around each obstacle collider to prevent overlaps")]

@@ -1,6 +1,8 @@
 using System;
+using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.Events;
+using ProjectB.Data;
 using ProjectB.Enemies;
 using ProjectB.Combat;
 using ProjectB.Player;
@@ -52,6 +54,8 @@ namespace ProjectB.Elements
         private readonly RunStatistics runStatistics;
         private readonly HeroRuntimeStats heroStats;
         private readonly HeroHealth heroHealth;
+        private readonly ArenaGenerator arena;
+        private CanalLayout canalsOverride;
         private readonly EnvironmentContact[] contacts = new EnvironmentContact[MaxContacts];
         private float environmentTime;
         private int environmentFrame;
@@ -87,8 +91,10 @@ namespace ProjectB.Elements
             HeroHealth heroHealth = null,
             SurfaceVisualConfig surfaceVisualConfig = null,
             EffectLightBuffer effectLights = null,
-            ElementPower power = null)
+            ElementPower power = null,
+            ArenaGenerator arena = null)
         {
+            this.arena = arena;
             ElementConfig = elementConfig != null ? elementConfig : ElementConfig.Default;
             ReactionConfig = reactionConfig != null ? reactionConfig : ReactionConfig.Default;
             // Tests without a container get the table at hero level 1 with this run's hero stats.
@@ -115,6 +121,16 @@ namespace ProjectB.Elements
 
         /// <summary>The hero; null in tests without one.</summary>
         internal HeroHealth Hero => heroHealth;
+
+        /// <summary>
+        /// The arena's poison canals (22.5a4): puddles are not spilled over open canal liquid. The current arena's
+        /// layout, or the one a test set; null without either.
+        /// </summary>
+        public CanalLayout Canals
+        {
+            get => canalsOverride ?? (arena != null ? arena.Canals : null);
+            set => canalsOverride = value;
+        }
 
         /// <summary>
         /// The hero's element statuses (22.4c): puddles, clouds and explosions reach the hero through it. Null in the

@@ -35,6 +35,20 @@ MonoBehaviour:
   GroundOcclusionDarkest: 0.55
   GroundOcclusionInner: 0.45
   GroundOcclusionOuter: 1.35
+  Canals:
+    Enabled: 1
+    Count: 120
+    Width: 3
+    LegLength: {x: 8, y: 25}
+    MaxLegs: 3
+    BridgeSpacing: {x: 8, y: 12}
+    BridgeWidth: 3
+    MinGap: 5
+    SafeRadius: 14
+    BorderMargin: 6
+    HeroFallMargin: 0.3
+    FirmGroundDistance: 1
+    BridgePrefab: {fileID: 3968873881965021549, guid: 9b54516c554b10a4eae5b701760b0622, type: 3}
   ObstacleClearancePadding: 1
   LightPrefabs:
   - {fileID: 533763664298645290, guid: 8fd99f8a6b98b6a43b4daceeafb991e0, type: 3}

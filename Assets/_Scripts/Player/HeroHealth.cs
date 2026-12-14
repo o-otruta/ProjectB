@@ -43,6 +43,8 @@ namespace ProjectB.Player
         public bool IsDead => isDead;
         public bool IsInvulnerable => isInvulnerable || isGodMode || reviveInvulnerabilityTimer > 0f || postHitInvulnerabilityTimer > 0f;
         public bool IsPostHitInvulnerable => postHitInvulnerabilityTimer > 0f;
+        /// <summary>The seconds of invulnerability after a revive or Second Wind.</summary>
+        public bool IsReviveInvulnerable => reviveInvulnerabilityTimer > 0f;
         public bool IsHitFlashing => hitFlashTimer > 0f;
         public float PostHitInvulnerabilityDuration => BasePostHitInvulnerabilityDuration + (runtimeStats != null ? runtimeStats.BonusIFrameSeconds : 0f);
         public bool HasSecondWindAvailable => runtimeStats != null && runtimeStats.HasSecondWind && !secondWindUsed;
@@ -285,6 +287,19 @@ namespace ProjectB.Player
         {
             if (isDead || IsStatusImmune || amount <= 0) return;
             ApplyDamage(amount, sourceId, startInvulnerability: false, kind);
+        }
+
+        /// <summary>
+        /// Instant death, a fall into a poison canal (22.5a4): armour, i-frames, Aegis and revive invulnerability do not
+        /// stop it, god mode does (the caller spares a hero just revived). Second Wind still saves: true when the hero
+        /// lives on, and the caller puts him back on firm ground.
+        /// </summary>
+        public bool TakeLethalDamage(string sourceId)
+        {
+            if (isDead) return false;
+            if (isGodMode) return true;
+            ApplyDamage(Mathf.Max(1, currentHp), sourceId, startInvulnerability: false, HeroDamageKind.Hit);
+            return !isDead;
         }
 
         private void ApplyDamage(int finalDamage, string sourceId, bool startInvulnerability, HeroDamageKind kind)

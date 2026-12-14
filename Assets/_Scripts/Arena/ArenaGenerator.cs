@@ -44,6 +44,7 @@ namespace ProjectB.Arena
 
         private readonly List<ExplosiveBarrel> _spawnedBarrels = new List<ExplosiveBarrel>();
         private readonly List<GameObject> _spawnedObstacles = new List<GameObject>();
+        private readonly List<GameObject> _canalBridges = new List<GameObject>();
         private readonly List<Vector3> _obstacleFootprints = new List<Vector3>();
         private readonly List<float> _obstacleFootprintRadii = new List<float>();
         private readonly List<ArenaLightSource> _arenaLights = new List<ArenaLightSource>();
@@ -51,6 +52,7 @@ namespace ProjectB.Arena
         private GroundFxSystem _groundFx;
         private ProjectB.Elements.ElementalSystem _elemental;
         private Texture2D _groundOcclusion;
+        private Texture2D _canalTexture;
         private Transform _interactablesContainer;
         private bool _isSubscribed;
 
@@ -64,6 +66,8 @@ namespace ProjectB.Arena
         public int CurrentSeed { get; private set; }
         public ArenaConfig Config => _config;
         public ObstacleGrid ObstacleGrid { get; private set; }
+        /// <summary>Poison canals of this arena (22.5a4); empty on maps without them.</summary>
+        public CanalLayout Canals { get; private set; } = CanalLayout.Empty(1f);
         public float ArenaSize => _config != null ? _config.ArenaSize : 100f;
         public IReadOnlyList<ExplosiveBarrel> SpawnedBarrels => _spawnedBarrels;
         public IReadOnlyList<GameObject> SpawnedObstacles => _spawnedObstacles;
@@ -207,17 +211,33 @@ namespace ProjectB.Arena
             _rng = new System.Random(CurrentSeed);
 
             ClearArena();
+            // Own RNG from the seed: maps without canals keep their layout.
+            Canals = CanalLayout.Generate(_config.Canals, _config.ArenaSize, CurrentSeed);
 
             GenerateFloor();
             GenerateBoundaries();
             GenerateObstacles();
             GenerateArenaLights();
+            CanalBridgePlacer.Place(Canals, _config.Canals.BridgePrefab, transform, LayerMask.NameToLayer("Obstacles"),
+                _canalBridges);
             ObstacleGrid = ObstacleGrid.Bake(_config.ArenaSize, _config.EnemyObstacleCellSize,
-                _config.EnemyObstacleClearance, _spawnedObstacles, LayerMask.GetMask("Obstacles"));
+                _config.EnemyObstacleClearance, ObstacleGridSources(), LayerMask.GetMask("Obstacles"));
+            // Enemies never walk into a canal; the hero can, and dies (HeroCanalFall).
+            ObstacleGrid.BlockCanals(Canals);
             GenerateDecorations();
             BakeGroundOcclusion();
             GenerateInteractables();
             GenerateBorderScenery();
+        }
+
+        // Obstacles and lights, plus the bridge rails: enemies keep to the middle of a bridge deck.
+        private IReadOnlyList<GameObject> ObstacleGridSources()
+        {
+            if (_canalBridges.Count == 0) return _spawnedObstacles;
+            var sources = new List<GameObject>(_spawnedObstacles.Count + _canalBridges.Count);
+            sources.AddRange(_spawnedObstacles);
+            sources.AddRange(_canalBridges);
+            return sources;
         }
 
         private void BakeGroundOcclusion()
@@ -228,7 +248,8 @@ namespace ProjectB.Arena
                 _config.GroundOcclusionInner, _config.GroundOcclusionOuter,
                 _config.ResolveGrassPattern(), _decorationRenderer != null ? _decorationRenderer.GrassPatchOffset : null);
             GroundOcclusionMap.Bind(_groundOcclusion, _config.ArenaSize);
-            // Per-tile floor data reads the occlusion / grass mask, so it bakes right after it.
+            _canalTexture = GroundCanalMap.Bind(Canals);
+            // Per-tile floor data reads the occlusion / grass mask and the canals, so it bakes right after them.
             _groundCells = GroundCellMap.Bake(FloorSource, FloorSize());
         }
 
@@ -236,6 +257,7 @@ namespace ProjectB.Arena
         {
             _groundCells?.Release();
             _groundCells = null;
+            GroundCanalMap.Release(ref _canalTexture);
             if (_groundOcclusion == null) return;
             GroundOcclusionMap.Unbind();
             if (Application.isPlaying) Destroy(_groundOcclusion);
@@ -248,6 +270,7 @@ namespace ProjectB.Arena
             ObstacleGrid = null;
             _spawnedBarrels.Clear();
             _spawnedObstacles.Clear();
+            _canalBridges.Clear();
             _obstacleFootprints.Clear();
             _obstacleFootprintRadii.Clear();
             _arenaLights.Clear();
@@ -474,6 +497,7 @@ namespace ProjectB.Arena
                 if (prefab == null) continue;
 
                 float clearanceRadius = prefabClearanceRadii[prefabIdx];
+                if (Canals.NearCanal(x, z, clearanceRadius)) continue;
 
                 // Check against already-placed obstacles in this pass
                 bool overlapsPlaced = false;
@@ -553,6 +577,7 @@ namespace ProjectB.Arena
                 GameObject prefab = prefabs[prefabIdx];
                 if (prefab == null) continue;
                 float clearance = ComputeObstacleClearanceRadius(prefab) + padding;
+                if (Canals.NearCanal(position.x, position.z, clearance)) continue;
 
                 bool blocked = false;
                 for (int i = 0; i < _arenaLights.Count && !blocked; i++)
@@ -704,7 +729,8 @@ namespace ProjectB.Arena
                 lawnEdgeEnd: lawnEdgeEnd,
                 edgeRngSeed: unchecked(CurrentSeed * 41 + 2096),
                 mossCushionChance: mossCushionChance,
-                grassOnSoil: grassOnSoil);
+                grassOnSoil: grassOnSoil,
+                canals: Canals);
         }
 
         private void GenerateBorderScenery()
@@ -756,6 +782,7 @@ namespace ProjectB.Arena
                     candidate.x = Mathf.Clamp(candidate.x, -maxBound, maxBound);
                     candidate.z = Mathf.Clamp(candidate.z, -maxBound, maxBound);
 
+                    if (Canals.NearCanal(candidate.x, candidate.z, 2.3f)) continue;
                     if (obstacleMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.7f, 1.3f, obstacleMask))
                     {
                         continue;
@@ -793,6 +820,7 @@ namespace ProjectB.Arena
                     candidate.x = Mathf.Clamp(candidate.x, -maxBound, maxBound);
                     candidate.z = Mathf.Clamp(candidate.z, -maxBound, maxBound);
 
+                    if (Canals.NearCanal(candidate.x, candidate.z, 2.8f)) continue;
                     if (obstacleMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.8f, 1.8f, obstacleMask))
                     {
                         continue;
@@ -1007,6 +1035,7 @@ namespace ProjectB.Arena
                     0f,
                     Mathf.Clamp(center.z + Mathf.Sin(angle) * dist, -maxBound, maxBound));
 
+                if (Canals.NearCanal(candidate.x, candidate.z, obstacleClearance + 1f)) continue;
                 if (obstacleMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.75f, obstacleClearance, obstacleMask, QueryTriggerInteraction.Ignore))
                 {
                     continue;

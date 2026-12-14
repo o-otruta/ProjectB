@@ -91,6 +91,7 @@ namespace ProjectB.Core.Attract
                 steeringParams.ArenaHalfBound = halfBound;
                 steeringParams.CenterPullRadius = Mathf.Min(38f, halfBound * 0.65f);
 
+                steering.Canals = arenaGenerator != null ? arenaGenerator.Canals : null;
                 currentMoveDir = steering.Step(
                     DECISION_INTERVAL,
                     in steeringParams,

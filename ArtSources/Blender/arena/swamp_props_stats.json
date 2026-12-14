@@ -106,5 +106,14 @@
   ],
   "top_area_m2": 0.25,
   "voxels": 49
+ },
+ "SwampBridge": {
+  "size_m": [
+   3.0,
+   4.0,
+   1.1
+  ],
+  "top_area_m2": 11.56,
+  "voxels": 1839
  }
 }

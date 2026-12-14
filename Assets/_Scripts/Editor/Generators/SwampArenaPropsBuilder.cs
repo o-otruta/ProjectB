@@ -94,6 +94,12 @@ namespace ProjectB.Editor
         private static readonly string[] SmallProps = { "SwampMushrooms", "SwampBones", "SwampCross" };
         private static readonly float[] SmallPropWeights = { 0.45f, 0.3f, 0.25f };
 
+        // Plank bridge over the poison canals (CanalSettings.BridgePrefab): walked along z, 3 m wide, its canal span 3 m.
+        private const string BridgeModel = "SwampBridge";
+        private const float BridgeDeckSink = 0.06f;   // the deck top (0.1 m in the model) sits just above the floor
+        private const float BridgeRailX = 1.4f;       // rail centre: the posts stand on the deck edge, 1.3-1.5 m out
+        private const float BridgeRailLength = 3.0f;  // the canal span: the deck ends on the banks are open
+
         // Primary lawn grass and its weights; seam and edge wisps go to their own slots.
         private static readonly string[] Grass = { "Sedge", "Cotton", "Dry", "Hummock", "Heather" };
         private static readonly float[] GrassWeights = { 6.0f, 1.6f, 4.0f, 1.4f, 0.8f };
@@ -128,6 +134,8 @@ namespace ProjectB.Editor
             for (int i = 0; i < SmallProps.Length; i++)
                 smallProps[i] = BuildSmallProp(SmallProps[i], propsMat, propsGlow);
 
+            GameObject bridge = BuildBridge(propsMat, propsGlow);
+
             var grass = new GameObject[Grass.Length];
             for (int i = 0; i < Grass.Length; i++)
                 grass[i] = AssetDatabase.LoadAssetAtPath<GameObject>($"{GrassModels}/SwampGrass_{Grass[i]}.obj");
@@ -143,6 +151,7 @@ namespace ProjectB.Editor
             config.EdgeGrassPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{GrassModels}/SwampGrass_Edge.obj");
             config.PropDecorationPrefabs = smallProps;
             config.PropDecorationWeights = (float[])SmallPropWeights.Clone();
+            config.Canals.BridgePrefab = bridge;
             EditorUtility.SetDirty(config);
             AssetDatabase.SaveAssets();
             Debug.Log($"[SwampArenaPropsBuilder] {obstacles.Length} obstacles, {lights.Length} lights, " +
@@ -233,6 +242,22 @@ namespace ProjectB.Editor
             }
 
             return SavePrefab(root, $"{ObstaclePrefabs}/{spec.Model}.prefab");
+        }
+
+        private static GameObject BuildBridge(Material mat, Material glow)
+        {
+            GameObject root = NewRoot(BridgeModel, ObstacleLayer);
+            AddVisuals(root, BridgeModel, mat, glow, castShadows: true, layer: ObstacleLayer);
+            root.transform.Find("Visuals").localPosition = new Vector3(0f, -BridgeDeckSink, 0f);
+            // The rails keep the hero on the deck; the hero dies in open liquid (HeroCanalFall).
+            foreach (float x in new[] { -BridgeRailX, BridgeRailX })
+            {
+                var rail = root.AddComponent<BoxCollider>();
+                rail.center = new Vector3(x, 0.5f, 0f);
+                rail.size = new Vector3(0.2f, 1f, BridgeRailLength);
+            }
+
+            return SavePrefab(root, $"{ObstaclePrefabs}/{BridgeModel}.prefab");
         }
 
         private static GameObject BuildLight(LightSpec spec, Material mat, Material glow)
