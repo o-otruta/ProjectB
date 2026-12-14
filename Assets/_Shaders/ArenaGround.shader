@@ -56,6 +56,7 @@ Shader "ProjectB/ArenaGround"
         _SoilBone ("Painted bone", Color) = (0.63, 0.62, 0.49, 1)
         _SoilRubble ("Painted masonry", Color) = (0.34, 0.38, 0.39, 1)
         _SoilRoot ("Painted roots", Color) = (0.26, 0.23, 0.20, 1)
+        _SoilRootLight ("Painted roots, lit edge (added)", Color) = (0.10, 0.07, 0.05, 1)
         _MushroomHalo ("Painted mushroom glow", Color) = (0.22, 0.43, 0.16, 1)
         [Header(Poison canals (map 2))]
         [Toggle(_GROUND_CANALS)] _GroundCanals ("Sunken canals from the arena's canal layout (bridges are models)", Float) = 0
@@ -122,6 +123,7 @@ Shader "ProjectB/ArenaGround"
             half4 _SoilBone;
             half4 _SoilRubble;
             half4 _SoilRoot;
+            half4 _SoilRootLight;
             half4 _MushroomHalo;
             float _GroundCanals;
             float _CanalDepth;
@@ -988,23 +990,23 @@ Shader "ProjectB/ArenaGround"
         }
 
         #if defined(_GROUND_SOIL)
-        bool HasGrassSpeck(float2 id)
+        half GrassSpeck(float2 id)
         {
-            // An inset group can cover at most eight cells (one metre) of a twelve-cell square.
-            float2 group = floor(id / 12.0);
-            float noise = Hash12(group + 7.3);
-            if (noise >= _SoilSpeckGroups) return false;
-            uint seed = (uint)(noise * (128.0 / max(_SoilSpeckGroups, 0.001)));
-            int2 offset = int2((int)(seed & 3u), (int)((seed >> 2u) & 3u));
-            int2 local = (int2)(id - group * 12.0) - offset;
-            if (any(local < 0) || any(local >= 8)) return false;
+            // id is a 1/16-tile cell. A pattern is 16 cells (one metre) square, drawn into some 24-cell (1.5 m)
+            // groups, so between the clumps the grass stays plain.
+            float2 group = floor(id / 24.0);
+            if (Hash12(group + 7.3) >= _SoilSpeckGroups) return 0.0h;
+            uint bits = (uint)(Hash12(group + 51.9) * 4096.0);
+            int2 local = (int2)(id - group * 24.0) - int2((int)(bits & 7u), (int)((bits >> 3u) & 7u));
+            if (any(local < 0) || any(local >= 16)) return 0.0h;
 
-            // Each mask is an irregular group of 5–30 separate marks. Flip and transpose to vary its orientation.
-            if ((seed & 16u) != 0u) local = local.yx;
-            if ((seed & 32u) != 0u) local.x = 7 - local.x;
-            if ((seed & 64u) != 0u) local.y = 7 - local.y;
-            local.y += (int)(Hash12(group + 32.17) * 32.0) * 8;
-            return LOAD_TEXTURE2D(_SoilSpeckMask, local).r > 0.5;
+            // Each mask is a clump of 5-30 grains in curled sprigs (grass_speck_clusters.py); flip and transpose
+            // vary its orientation. The value is the grain's strength (full or faint).
+            if ((bits & 64u) != 0u) local = local.yx;
+            if ((bits & 128u) != 0u) local.x = 15 - local.x;
+            if ((bits & 256u) != 0u) local.y = 15 - local.y;
+            local.y += (int)(Hash12(group + 32.17) * 32.0) * 16;
+            return (half)LOAD_TEXTURE2D(_SoilSpeckMask, local).r;
         }
 
         half3 PebbledSoil(float2 id, half detail)
@@ -1029,21 +1031,24 @@ Shader "ProjectB/ArenaGround"
             float mud = ValueNoise(pc / max(0.5, _MudScale) + 19.1) * 0.75
                 + ValueNoise(pc / max(0.2, _MudScale * 0.3) + 4.4) * 0.25 + nearProp * 0.3;
             bool grass = mud <= 1.0 - _MudAmount * 0.55;
+            // Grass specks are half a soil voxel (6 cm) and fade once a grain gets smaller than a pixel.
+            float grain = voxel * 0.5;
+            half grainDetail = saturate(2.0h - (half)(max(surface.pixelWidth.x, surface.pixelWidth.y) / grain));
             half3 col = grass
-                ? lerp(_GroundLawn.rgb, _SoilGrassSpeck.rgb, HasGrassSpeck(id) ? detail : 0.0h)
+                ? lerp(_GroundLawn.rgb, _SoilGrassSpeck.rgb, GrassSpeck(floor(surface.positionWS.xz / grain)) * grainDetail)
                 : PebbledSoil(id, detail);
             return col * GroundOcclusion(surface.positionWS.xz);
         }
 
         half RootInk(float2 worldXZ)
         {
-            // Each two-metre cell points to a 64-texel interior with a one-texel gutter on either side.
-            float2 grid = (worldXZ + _GroundRootLayout.x) * 0.5;
+            // Each one-metre cell points to a 24-texel interior with a one-texel gutter on either side.
+            float2 grid = worldXZ + _GroundRootLayout.x;
             if (_GroundRootLayout.y <= 0.0 || any(grid < 0.0) || any(grid >= _GroundRootLayout.y))
                 return 0.0h;
             float2 page = round(LOAD_TEXTURE2D(_GroundRootCells, (int2)grid).rg * 255.0);
             if (page.x < 1.0) return 0.0h;
-            float2 atlasUV = ((page - float2(1.0, 0.0)) * 66.0 + 1.0 + frac(grid) * 64.0)
+            float2 atlasUV = ((page - float2(1.0, 0.0)) * 26.0 + 1.0 + frac(grid) * 24.0)
                 * _GroundRootLayout.zw;
             return SAMPLE_TEXTURE2D_LOD(_GroundRootAtlas, sampler_GroundRootAtlas, atlasUV, 0).r;
         }
@@ -1063,9 +1068,21 @@ Shader "ProjectB/ArenaGround"
                 }
                 else
                 {
-                    half roots = RootInk(surface.positionWS.xz);
-                    if (roots > 0.0h)
-                        albedo = lerp(albedo, _SoilRoot.rgb * GroundOcclusion(surface.positionWS.xz), roots * 0.68h);
+                    // Roots and sticks as a low relief: the edge facing the main light is lit, the far edge is
+                    // darker and a short shadow falls on the ground beside it.
+                    float2 xz = surface.positionWS.xz;
+                    float2 toLight = _MainLightPosition.xz;
+                    toLight = dot(toLight, toLight) > 1e-4 ? normalize(toLight) : float2(0.6, -0.8);
+                    float2 step = toLight * 0.06;
+                    half roots = RootInk(xz);
+                    half towardLight = RootInk(xz + step);
+                    half awayFromLight = RootInk(xz - step);
+                    half lit = saturate(roots - towardLight);
+                    half far = saturate(roots - awayFromLight);
+                    albedo *= 1.0h - saturate(towardLight - roots) * 0.5h;
+                    half3 rootCol = _SoilRoot.rgb * (1.0h - far * 0.35h) + _SoilRootLight.rgb * lit;
+                    // Roots lie on top of the soil, so the prop's ground shade darkens them only half as much.
+                    albedo = lerp(albedo, rootCol * lerp(1.0h, GroundOcclusion(xz), 0.5h), roots);
                     if (ink > 8.0h)
                     {
                         half softInk = SAMPLE_TEXTURE2D_LOD(_GroundDetails, sampler_LinearClamp, uv, 0).r;

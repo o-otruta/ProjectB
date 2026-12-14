@@ -4,12 +4,16 @@ using UnityEngine;
 
 namespace ProjectB.Arena
 {
-    /// <summary>Paints thin roots into a sparse atlas once, then the ground samples only occupied cells.</summary>
+    /// <summary>
+    /// Paints roots at the base of trees and columns, and fallen sticks around them, into a sparse atlas once; the
+    /// ground samples only occupied cells and shades the ink as a low relief (ArenaGround, RootInk).
+    /// </summary>
     internal sealed class GroundRootMap
     {
-        private const int CellPixels = 64;
+        // One-metre cells of 24 texels (4.2 cm) keep the atlas to the inked ground: ~3 MB on the swamp.
+        private const int CellPixels = 24;
         private const int PagePixels = CellPixels + 2;
-        private const float CellMetres = 2f;
+        private const float CellMetres = 1f;
         private const float TexelMetres = CellMetres / CellPixels;
         private static readonly int CellsId = Shader.PropertyToID("_GroundRootCells");
         private static readonly int AtlasId = Shader.PropertyToID("_GroundRootAtlas");
@@ -33,33 +37,92 @@ namespace ProjectB.Arena
 
         public void Add(GameObject prefab, Vector3 world)
         {
-            if (System.Array.IndexOf(config.RootPrefabs, prefab) < 0 || random.NextDouble() >= config.RootChance) return;
-
-            Vector2 trunk = new(world.x + halfArena, world.z + halfArena);
-            int count = random.Next(config.RootCount.x, config.RootCount.y + 1);
-            float yaw = (float)random.NextDouble() * 2f * Mathf.PI;
-            for (int i = 0; i < count; i++)
+            Vector2 pivot = new(world.x + halfArena, world.z + halfArena);
+            if (config.Roots != null)
             {
-                float angle = yaw + (i + ((float)random.NextDouble() - 0.5f) * 0.45f) * Mathf.PI * 2f / count;
-                Vector2 forward = new(Mathf.Cos(angle), Mathf.Sin(angle));
-                Vector2 side = new(-forward.y, forward.x);
-                float length = Mathf.Lerp(config.RootLength.x, config.RootLength.y, (float)random.NextDouble());
-                float bend = config.RootBend * (2f * (float)random.NextDouble() - 1f);
-                Vector2 start = trunk + forward * config.RootStart;
-                Vector2 middle = start + forward * (length * 0.46f) + side * (bend * 0.24f);
-                Vector2 tip = start + forward * length + side * bend;
-                float halfWidth = config.RootWidth * 0.5f;
-                PaintSegment(start, middle, halfWidth, halfWidth * 0.67f, 1f, 0.78f);
-                PaintSegment(middle, tip, halfWidth * 0.67f, halfWidth * 0.18f, 0.78f, 0.16f);
+                foreach (GroundDetailConfig.RootSource source in config.Roots)
+                {
+                    if (source?.Prefabs == null || System.Array.IndexOf(source.Prefabs, prefab) < 0) continue;
+                    if (random.NextDouble() < source.Chance) AddRoots(source, pivot);
+                }
+            }
+            if (config.Sticks != null)
+            {
+                foreach (GroundDetailConfig.StickSource source in config.Sticks)
+                {
+                    if (source?.Prefabs == null || System.Array.IndexOf(source.Prefabs, prefab) < 0) continue;
+                    if (random.NextDouble() < source.Chance) AddSticks(source, pivot);
+                }
             }
         }
 
-        private void PaintSegment(Vector2 start, Vector2 end, float startRadius, float endRadius,
-            float startOpacity, float endOpacity)
+        private float Range(Vector2 range) => Mathf.Lerp(range.x, range.y, (float)random.NextDouble());
+
+        private float Signed() => 2f * (float)random.NextDouble() - 1f;
+
+        private void AddRoots(GroundDetailConfig.RootSource source, Vector2 pivot)
+        {
+            int count = random.Next(source.Count.x, source.Count.y + 1);
+            float yaw = (float)random.NextDouble() * 2f * Mathf.PI;
+            for (int i = 0; i < count; i++)
+            {
+                float angle = yaw + (i + Signed() * 0.25f) * Mathf.PI * 2f / count;
+                Vector2 forward = new(Mathf.Cos(angle), Mathf.Sin(angle));
+                Vector2 side = new(-forward.y, forward.x);
+                float length = Range(source.Length);
+                float bend = config.RootBend * Signed();
+                float halfWidth = source.Width * 0.5f;
+
+                // Three joints that wander a little, so a root reads as grown, not ruled.
+                Vector2 a = pivot + forward * source.Start;
+                Vector2 b = a + forward * (length * 0.34f) + side * (bend * 0.2f + Signed() * 0.03f);
+                Vector2 c = a + forward * (length * 0.68f) + side * (bend * 0.62f + Signed() * 0.04f);
+                Vector2 d = a + forward * length + side * bend;
+                PaintSegment(a, b, halfWidth, halfWidth * 0.8f);
+                PaintSegment(b, c, halfWidth * 0.8f, halfWidth * 0.55f);
+                PaintSegment(c, d, halfWidth * 0.55f, halfWidth * 0.25f);
+
+                if (random.NextDouble() < source.BranchChance)
+                {
+                    Vector2 from = random.NextDouble() < 0.5 ? b : c;
+                    float turn = (0.5f + 0.4f * (float)random.NextDouble()) * (random.NextDouble() < 0.5 ? -1f : 1f);
+                    Vector2 dir = new Vector2(
+                        forward.x * Mathf.Cos(turn) - forward.y * Mathf.Sin(turn),
+                        forward.x * Mathf.Sin(turn) + forward.y * Mathf.Cos(turn));
+                    float twig = length * (0.25f + 0.2f * (float)random.NextDouble());
+                    PaintSegment(from, from + dir * twig, halfWidth * 0.5f, halfWidth * 0.2f);
+                }
+            }
+        }
+
+        private void AddSticks(GroundDetailConfig.StickSource source, Vector2 pivot)
+        {
+            int count = random.Next(source.Count.x, source.Count.y + 1);
+            for (int i = 0; i < count; i++)
+            {
+                float around = (float)random.NextDouble() * 2f * Mathf.PI;
+                Vector2 centre = pivot + new Vector2(Mathf.Cos(around), Mathf.Sin(around)) * Range(source.Distance);
+                float yaw = (float)random.NextDouble() * Mathf.PI;
+                Vector2 dir = new(Mathf.Cos(yaw), Mathf.Sin(yaw));
+                Vector2 half = dir * (Range(source.Length) * 0.5f);
+                float halfWidth = source.Width * 0.5f;
+                Vector2 kink = centre + new Vector2(-dir.y, dir.x) * (Signed() * 0.03f);
+                PaintSegment(centre - half, kink, halfWidth, halfWidth * 0.9f);
+                PaintSegment(kink, centre + half, halfWidth * 0.9f, halfWidth * 0.7f);
+                // Some sticks keep a short side twig.
+                if (random.NextDouble() < 0.5)
+                {
+                    Vector2 twigDir = (dir * 0.6f + new Vector2(-dir.y, dir.x) * (random.NextDouble() < 0.5 ? -0.8f : 0.8f)).normalized;
+                    PaintSegment(kink, kink + twigDir * half.magnitude * 0.45f, halfWidth * 0.6f, halfWidth * 0.4f);
+                }
+            }
+        }
+
+        private void PaintSegment(Vector2 start, Vector2 end, float startRadius, float endRadius)
         {
             Vector2 edge = end - start;
             float inverseLengthSquared = 1f / Mathf.Max(edge.sqrMagnitude, 1e-6f);
-            Vector2 pad = Vector2.one * (startRadius + TexelMetres);
+            Vector2 pad = Vector2.one * (Mathf.Max(startRadius, endRadius) + TexelMetres);
             Vector2 min = (Vector2.Min(start, end) - pad) / TexelMetres;
             Vector2 max = (Vector2.Max(start, end) + pad) / TexelMetres;
             int last = cellsPerSide * CellPixels - 1;
@@ -70,9 +133,9 @@ namespace ProjectB.Arena
                     Vector2 point = new((x + 0.5f) * TexelMetres, (y + 0.5f) * TexelMetres);
                     float t = Mathf.Clamp01(Vector2.Dot(point - start, edge) * inverseLengthSquared);
                     float distance = Vector2.Distance(point, start + edge * t);
-                    float radius = Mathf.Lerp(startRadius, endRadius, t);
+                    float radius = Mathf.Max(TexelMetres * 0.5f, Mathf.Lerp(startRadius, endRadius, t));
                     float coverage = Mathf.Clamp01((radius - distance) / TexelMetres + 0.5f);
-                    byte ink = (byte)Mathf.RoundToInt(255f * coverage * Mathf.Lerp(startOpacity, endOpacity, t));
+                    byte ink = (byte)Mathf.RoundToInt(255f * coverage);
                     if (ink > 0) SetInk(x, y, ink);
                 }
             }
@@ -111,20 +174,22 @@ namespace ProjectB.Arena
             int rows = Mathf.CeilToInt(tiles.Count / (float)columns);
             int width = columns * PagePixels;
             int height = rows * PagePixels;
-            var lookupPixels = new Color32[cellsPerSide * cellsPerSide];
+            var lookupPixels = new byte[cellsPerSide * cellsPerSide * 2];
             var atlasPixels = new byte[width * height];
             int index = 0;
             foreach (var entry in tiles)
             {
                 int column = index % columns;
                 int row = index / columns;
-                lookupPixels[entry.Key.y * cellsPerSide + entry.Key.x] = new Color32((byte)(column + 1), (byte)row, 0, 0);
+                int texel = (entry.Key.y * cellsPerSide + entry.Key.x) * 2;
+                lookupPixels[texel] = (byte)(column + 1);
+                lookupPixels[texel + 1] = (byte)row;
                 CopyPage(entry.Key, entry.Value, atlasPixels, width, column * PagePixels, row * PagePixels);
                 index++;
             }
             tiles.Clear();
 
-            lookup = new Texture2D(cellsPerSide, cellsPerSide, TextureFormat.RGBA32, false, true)
+            lookup = new Texture2D(cellsPerSide, cellsPerSide, TextureFormat.RG16, false, true)
                 { name = "Arena Root Cells", filterMode = FilterMode.Point, hideFlags = HideFlags.DontSave };
             lookup.SetPixelData(lookupPixels, 0);
             lookup.Apply(false, true);

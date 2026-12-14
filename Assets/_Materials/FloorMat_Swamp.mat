@@ -73,7 +73,7 @@ Material:
     - _PathWidth: 0.03
     - _SoilDepth: 0.075
     - _SoilEdge: 0.5
-    - _SoilSpeckGroups: 0.24
+    - _SoilSpeckGroups: 0.42
     - _SoilWallShade: 0.45
     - _TileJitter: 0.4
     - _TileSize: 1
@@ -84,11 +84,11 @@ Material:
     - _MushroomHalo: {r: 0.21999997, g: 0.42999998, b: 0.15999997, a: 1}
     - _ReliefFade: {r: 38, g: 70, b: 0, a: 0}
     - _SoilBone: {r: 0.53, g: 0.51, b: 0.43, a: 1}
-    - _SoilRoot: {r: 0.32, g: 0.272, b: 0.214, a: 1}
-    - _SoilGrassSpeck: {r: 0.213, g: 0.285, b: 0.28, a: 1}
+    - _SoilGrassSpeck: {r: 0.265, g: 0.365, b: 0.335, a: 1}
     - _SoilPebbleDark: {r: 0.18, g: 0.185, b: 0.197, a: 1}
     - _SoilPebbleLight: {r: 0.28, g: 0.279, b: 0.32, a: 1}
-    - _SoilRoot: {r: 0.25999996, g: 0.22999996, b: 0.19999996, a: 1}
+    - _SoilRoot: {r: 0.42, g: 0.29, b: 0.2, a: 1}
+    - _SoilRootLight: {r: 0.2, g: 0.14, b: 0.09, a: 1}
     - _SoilRubble: {r: 0.33999997, g: 0.37999994, b: 0.38999996, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

@@ -53,6 +53,7 @@ for name in models:
     for o in bpy.data.objects:
         if o.name.startswith(name + "_"):
             o.location = (x, y, 0.0)
+            o.scale = (getattr(models[name], "export_scale", 1.0),) * 3
 ns["import_ref"]("Knight/Knight_Idle.obj", (-1.6, -1.0, 0.0), name="RefKnight")
 
 # Close-up tiles first (each model alone), then the line-up.

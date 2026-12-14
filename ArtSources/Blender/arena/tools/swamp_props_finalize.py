@@ -29,6 +29,11 @@ palette_saved = False
 for name, m in models.items():
     m.build()
     stats[name] = m.stats()
+    # A model built at finer voxels (the mushroom cluster) is scaled down on export.
+    scale = getattr(m, "export_scale", 1.0)
+    if scale != 1.0:
+        stats[name]["size_m"] = [round(v * scale, 2) for v in stats[name]["size_m"]]
+        stats[name]["top_area_m2"] = round(stats[name]["top_area_m2"] * scale * scale, 2)
     if not palette_saved:
         img = m.palette_image()
         img.filepath_raw = os.path.join(OUT, PALETTE_PNG)
@@ -38,6 +43,7 @@ for name, m in models.items():
     for part in m.parts:
         obj = bpy.data.objects[f"{name}_{part.name}"]
         obj.location = (0.0, 0.0, 0.0)
+        obj.scale = (scale, scale, scale)
         bpy.ops.object.select_all(action="DESELECT")
         obj.select_set(True)
         bpy.context.view_layer.objects.active = obj

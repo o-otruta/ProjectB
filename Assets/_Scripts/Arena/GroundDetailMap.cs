@@ -24,8 +24,7 @@ namespace ProjectB.Arena
             int maxSize = Mathf.Min(2048, SystemInfo.maxTextureSize);
             resolution = Mathf.Clamp(Mathf.CeilToInt(arenaSize * config.PixelsPerMetre), 1, maxSize);
             metresPerPixel = arenaSize / resolution;
-            if (config.RootChance > 0f && config.RootPrefabs != null && config.RootPrefabs.Length > 0)
-                roots = new GroundRootMap(config, arenaSize, seed);
+            if (config.HasRootInk) roots = new GroundRootMap(config, arenaSize, seed);
         }
 
         public void Add(GameObject prefab, Transform placement)
@@ -43,6 +42,7 @@ namespace ProjectB.Arena
 
         public void AddDecoration(GameObject prefab, Matrix4x4 placement)
         {
+            roots?.Add(prefab, placement.GetColumn(3));
             if (config.MushroomHalos == null) return;
 
             foreach (GroundDetailConfig.MushroomHalo halo in config.MushroomHalos)

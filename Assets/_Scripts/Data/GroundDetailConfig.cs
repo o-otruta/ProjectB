@@ -30,12 +30,38 @@ namespace ProjectB.Data
         public Stamp[] Stamps;
         public MushroomHalo[] MushroomHalos;
 
-        public GameObject[] RootPrefabs;
-        [Range(0f, 1f)] public float RootChance;
-        public Vector2Int RootCount = new(2, 4);
-        public Vector2 RootLength = new(0.5f, 1.2f);
-        [Min(0f)] public float RootWidth = 0.055f;
-        [Min(0f)] public float RootStart = 0.27f;
-        [Min(0f)] public float RootBend = 0.12f;
+        /// <summary>Roots creeping out from the base of a prop (trees, stumps, columns), painted into the ground.</summary>
+        [Serializable]
+        public sealed class RootSource
+        {
+            public GameObject[] Prefabs;
+            [Range(0f, 1f)] public float Chance = 0.5f;
+            public Vector2Int Count = new(2, 4);
+            [Tooltip("Distance from the pivot where a root leaves the base, metres.")]
+            [Min(0f)] public float Start = 0.27f;
+            public Vector2 Length = new(0.6f, 1.3f);
+            [Tooltip("Width where the root leaves the base, metres; it narrows to a quarter at the tip.")]
+            [Min(0f)] public float Width = 0.11f;
+            [Range(0f, 1f)] public float BranchChance = 0.5f;
+        }
+
+        /// <summary>Fallen sticks lying on the ground around some props.</summary>
+        [Serializable]
+        public sealed class StickSource
+        {
+            public GameObject[] Prefabs;
+            [Range(0f, 1f)] public float Chance = 0.4f;
+            public Vector2Int Count = new(1, 2);
+            public Vector2 Distance = new(0.9f, 2.6f);
+            public Vector2 Length = new(0.3f, 0.7f);
+            [Min(0f)] public float Width = 0.05f;
+        }
+
+        public RootSource[] Roots;
+        public StickSource[] Sticks;
+        [Tooltip("Sideways bend of a root at its tip, metres (random either way).")]
+        [Min(0f)] public float RootBend = 0.14f;
+
+        public bool HasRootInk => (Roots != null && Roots.Length > 0) || (Sticks != null && Sticks.Length > 0);
     }
 }

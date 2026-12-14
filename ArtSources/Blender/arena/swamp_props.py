@@ -20,6 +20,7 @@ Slots:
 """
 
 import math
+import random
 
 PALETTE = [
     "#25222a", "#37323a", "#4c4649", "#665e5b", "#827970",   # 0-4   dead wood, cold grey, dark -> bleached
@@ -149,29 +150,50 @@ def hang_strands(part, seed, chance=0.18, min_len=2, max_len=6, min_z=10, cols=W
     part.vox.update(adds)
 
 
-def mushroom(part, x, y, z, cap_r, stem_h, seed, spot_count=5):
-    """A pale stalk, stepped dome and separated luminous freckles."""
+def mushroom(part, x, y, z, cap_r, stem_h, seed, spot_count=5, k=1.0):
+    """A pale stalk, stepped dome and separated luminous freckles. k is the model's voxels per 0.1 m (2 for the
+    mushroom cluster, built at 5 cm voxels so its freckles are small)."""
     cx, cy = x + 0.5, y + 0.5
-    rim = z + stem_h - 0.45
-    rise = max(1.2, cap_r * 0.83)
-    part.capsule((cx, cy, z + 0.5), (cx, cy, rim), 0.84, 0.67, STEM)
+    rim = z + stem_h - 0.45 * k
+    rise = max(1.2 * k, cap_r * 0.83)
+    part.capsule((cx, cy, z + 0.5), (cx, cy, rim), 0.84 * k, 0.67 * k, STEM)
     cap = Part("Cap", (cx, cy, rim))
     cap.ellipsoid((cx, cy, rim), (cap_r, cap_r, rise), CAP)
     for px, py, pz in list(cap.vox):
         height = pz + 0.5 - rim
-        if height < -0.75:
+        if height < -0.75 * k:
             del cap.vox[px, py, pz]
-        elif height < 0.35:
+        elif height < 0.35 * k:
             cap.vox[px, py, pz] = (CAP_DK, False)
         elif height >= rise * 0.5:
             cap.vox[px, py, pz] = (CAP_LT, True)
 
-    # Each of the two interleaved sets keeps the bright spots separate edge to edge.
-    tops = [at for at in cap.vox if _is_top(cap, at) and at[2] + 0.5 > rim]
-    spots = [[at for at in tops if (at[0] + at[1]) % 2 == parity] for parity in (seed % 2, (seed + 1) % 2)]
-    choices = spots[0] if len(spots[0]) >= spot_count else max(spots, key=len)
-    for at in sorted(choices, key=lambda at: vnoise(*at, 1.0, seed))[:spot_count]:
-        cap.vox[at] = (SPOT, True)
+    # Freckles scattered at random with a gap between them, some one voxel and some two: never a lattice, so the
+    # cap does not read as a checkerboard (author 14.12.2026).
+    rng = random.Random(seed * 7919 + 17)
+    # On the dome, not on its rim: from above the rim freckles would read as a dotted outline.
+    reach = max(1.0, cap_r * 0.72)
+    tops = [at for at in cap.vox if _is_top(cap, at) and at[2] + 0.5 > rim + rise * 0.15
+            and (at[0] + 0.5 - cx) ** 2 + (at[1] + 0.5 - cy) ** 2 <= reach * reach]
+    rng.shuffle(tops)
+    top_set = set(tops)
+    taken = set()
+    placed = 0
+    for at in tops:
+        if placed >= spot_count:
+            break
+        if any(max(abs(at[0] - t[0]), abs(at[1] - t[1])) < 3 for t in taken):
+            continue
+        spot = [at]
+        if rng.random() < 0.5:
+            side = rng.choice(((1, 0), (-1, 0), (0, 1), (0, -1)))
+            twin = next((t for t in top_set if t[0] == at[0] + side[0] and t[1] == at[1] + side[1]), None)
+            if twin is not None:
+                spot.append(twin)
+        for v in spot:
+            cap.vox[v] = (SPOT, True)
+            taken.add(v)
+        placed += 1
     part.vox.update(cap.vox)
 
 
@@ -532,13 +554,15 @@ def build_lantern():
 
 # --- small props (instanced, many) ---------------------------------------------------------------------------------
 def build_mushrooms():
-    """Three domed swamp mushrooms with pale stalks and spaced luminous spots."""
+    """Three domed swamp mushrooms with pale stalks and luminous freckles, built at 5 cm voxels (export_scale 0.5)
+    so the freckles stay small; ~1.2 x 1.0 m like before."""
     m = VoxelModel("SwampMushrooms", PALETTE)
+    m.export_scale = 0.5
     p = m.add(Part("Main", (0, 0, 0)))
-    p.ellipsoid((0.0, 0.0, 0.0), (4.0, 3.0, 0.9), MOSS)
-    mushroom(p, -3, 0, 0, 3.05, 5, seed=81, spot_count=7)
-    mushroom(p, 3, -2, 0, 2.65, 4, seed=82, spot_count=6)
-    mushroom(p, 2, 3, 0, 2.2, 3, seed=83, spot_count=5)
+    p.ellipsoid((0.0, 0.0, 0.0), (8.0, 6.0, 1.8), MOSS)
+    mushroom(p, -6, 0, 0, 6.1, 10, seed=81, spot_count=7, k=2.0)
+    mushroom(p, 6, -4, 0, 5.3, 8, seed=82, spot_count=6, k=2.0)
+    mushroom(p, 4, 6, 0, 4.4, 6, seed=83, spot_count=5, k=2.0)
     return m
 
 
