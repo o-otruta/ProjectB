@@ -81,6 +81,26 @@ namespace ProjectB.Arena
         public int ChunkCount => _chunks.Count;
         public Vector2? GrassPatchOffset { get; private set; }
 
+        private static float grassShare = 1f;
+
+        /// <summary>
+        /// Share of the grass drawn: tufts, seam wisps and lawn-edge blades (graphics ladder, task 51). Small props stay
+        /// whole: ground glows and roots are painted under them. Each chunk keeps the first instances of its list, and
+        /// the list is in random placement order, so whole clumps go and the rest stay as they were.
+        /// </summary>
+        public static float GrassShare
+        {
+            get => grassShare;
+            set => grassShare = Mathf.Clamp01(value);
+        }
+
+        /// <summary>Instances drawn from a chunk's list of <paramref name="length"/> of this kind at this grass share.</summary>
+        public static int DrawnCount(byte kind, int length, float share)
+        {
+            if (kind == KindProp || share >= 1f) return length;
+            return (int)(length * Mathf.Clamp01(share) + 0.5f);
+        }
+
         public void CollectInstancePositions(byte kind, List<Vector3> results)
         {
             results.Clear();
@@ -752,6 +772,7 @@ namespace ProjectB.Arena
 
             GeometryUtility.CalculateFrustumPlanes(_cachedCamera, _frustumPlanes);
             int visibleChunks = 0, drawCalls = 0, drawnInstances = 0;
+            float share = grassShare;
             int slots = _slotCounts.Length;
             for (int s = 0; s < slots; s++) _slotCounts[s] = 0;
 
@@ -770,9 +791,11 @@ namespace ProjectB.Arena
                     ChunkBatch batch = batches[b];
                     int slot = batch.Slot;
                     Matrix4x4[] matrices = batch.Matrices;
+                    int length = DrawnCount(batch.Kind, matrices.Length, share);
+                    if (length == 0) continue;
                     int start = _slotCounts[slot];
-                    System.Array.Copy(matrices, 0, _slotBuffers[slot], start, matrices.Length);
-                    _slotCounts[slot] = start + matrices.Length;
+                    System.Array.Copy(matrices, 0, _slotBuffers[slot], start, length);
+                    _slotCounts[slot] = start + length;
                     if (start == 0) _slotBounds[slot] = chunk.Bounds;
                     else _slotBounds[slot].Encapsulate(chunk.Bounds);
                 }

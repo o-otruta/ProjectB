@@ -67,10 +67,16 @@ namespace ProjectB.Arena
             float inverseRadiusSquared = 1f / (radius * radius);
             for (int z = minZ; z <= maxZ; z++)
             {
-                for (int x = minX; x <= maxX; x++)
+                float dz = ToWorld(z) - centre.z;
+                float span = radius * radius - dz * dz;
+                if (span <= 0f) continue;
+                // Only the chord of the circle on this row can glow; one texel of margin keeps it conservative.
+                float halfChord = Mathf.Sqrt(span);
+                int rowMinX = Mathf.Max(minX, ToPixel(centre.x - halfChord) - 1);
+                int rowMaxX = Mathf.Min(maxX, ToPixel(centre.x + halfChord) + 1);
+                for (int x = rowMinX; x <= rowMaxX; x++)
                 {
                     float dx = ToWorld(x) - centre.x;
-                    float dz = ToWorld(z) - centre.z;
                     float falloff = Mathf.Clamp01(1f - (dx * dx + dz * dz) * inverseRadiusSquared);
                     byte ink = GroundHaloInk.Encode(tint, falloff * falloff * strength);
                     if (ink == 0) continue;

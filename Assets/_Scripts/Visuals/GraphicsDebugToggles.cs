@@ -206,6 +206,13 @@ namespace ProjectB.Visuals
             SetKeyword(floorClone, keyword, on);
         }
 
+        /// <summary>One float of the floor material copy (e.g. _HaloLight 0): what a shader term costs.</summary>
+        public void SetFloorFloat(string property, float value)
+        {
+            if (string.IsNullOrEmpty(property) || !EnsureFloorClone()) return;
+            floorClone.SetFloat(property, value);
+        }
+
         public void SetFloorLast(bool last)
         {
             if (!EnsureFloorClone()) return;
@@ -631,6 +638,9 @@ namespace ProjectB.Visuals
             SetHud(true);
 
             LocalLightService.LightCap = LocalLightService.MaxLights;
+            LocalLightService.CullToFrame = true;
+            ArenaDecorationRenderer.GrassShare = GraphicsQualityService.Current != null
+                ? GraphicsQualityService.Current.CurrentState.GrassShare : 1f;
             VoxelOutlineFeature.DebugDisabled = false;
             HeroSilhouetteFeature.DebugDisabled = false;
         }

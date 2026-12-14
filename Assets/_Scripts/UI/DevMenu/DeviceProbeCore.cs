@@ -28,6 +28,7 @@ namespace ProjectB.UI.DevMenu
     {
         public const string Help =
             "dpr <x> | scale <x> | floor full|grooves|norelief|flat | floorlast 0|1 | floorkw <KEYWORD> 0|1 | " +
+            "floorfloat <_Property> <value> | lightframe 0|1 | lightstats | grass <share> | arenatime | " +
             "shadows 0|1 | shadowres <n> | " +
             "shadowdist <m> | decor 0|1 | post 0|1 | post3d 0|1 | hdr 0|1 | outline 0|1 | silhouette 0|1 | lights <n> | " +
             "bloom 0|1 | bloomquarter 0|1 | bloomiter <n> | bloomhq 0|1 | volfx [<Override> 0|1] | grading [ldr|hdr] | " +
@@ -101,6 +102,10 @@ namespace ProjectB.UI.DevMenu
                     if (a.Length < 3) return "usage: floorkw <KEYWORD> 0|1";
                     g.SetFloorKeyword(a[1], a[2] == "1" || a[2] == "on" || a[2] == "true");
                     return "ok";
+                case "floorfloat":
+                    if (a.Length < 3) return "usage: floorfloat <_Property> <value>";
+                    g.SetFloorFloat(a[1], Float(a, 2, 0f));
+                    return "ok";
                 case "shadows": g.SetShadows(Bool(a)); return "ok";
                 case "shadowres": g.SetShadowResolution(Int(a, 1, 1024)); return "ok";
                 case "shadowdist": g.SetShadowDistance(Float(a, 1, 56f)); return "ok";
@@ -114,6 +119,20 @@ namespace ProjectB.UI.DevMenu
                 case "outline": g.SetOutline(Bool(a)); return "ok";
                 case "silhouette": g.SetSilhouette(Bool(a)); return "ok";
                 case "lights": g.SetLightCap(Int(a, 1, LocalLightService.MaxLights)); return "ok";
+                // "lightframe 0" writes every lantern in the circle around the frame again (task 50 A/B).
+                case "lightframe": LocalLightService.CullToFrame = Bool(a); return "ok";
+                case "arenatime": return ProjectB.Arena.ArenaGenerator.LastGenerationTimings;
+                // Lights written per frame since the last "lightstats": mean and most.
+                case "lightstats":
+                {
+                    LocalLightService.TakeWrittenStats(out float mean, out int most, out int frames);
+                    return string.Format(CultureInfo.InvariantCulture, "lights mean {0:0.00}, max {1} over {2} frames, frame cull {3}",
+                        mean, most, frames, LocalLightService.CullToFrame ? 1 : 0);
+                }
+                // "grass 0.5" draws half the grass (whole clumps go); the ladder level sets it back on its next change.
+                case "grass":
+                    ProjectB.Arena.ArenaDecorationRenderer.GrassShare = Float(a, 1, 1f);
+                    return "ok, share " + ProjectB.Arena.ArenaDecorationRenderer.GrassShare.ToString("0.##", CultureInfo.InvariantCulture);
                 case "litefx":
                     // Cheap puddles and ground effects on their own, for A/B against the full ones.
                     DevGraphicsTab.StopCalibration();
@@ -433,13 +452,13 @@ namespace ProjectB.UI.DevMenu
             GraphicsLevelState s = q.CurrentState;
             return string.Format(CultureInfo.InvariantCulture,
                 "level {0}/{1} ({2}, dpr {3:0.##} of loader {4:0.##}, scale {5:0.##}, lights {6}, lite fx {7}, " +
-                "physics {18:0} Hz, shadows {19}), auto {8}, " +
+                "physics {18:0} Hz, shadows {19}, grass {20:0.##}), auto {8}, " +
                 "last {9} (frames {10:0.0} ms, CPU {11:0.0} ms, refresh {12:0.0} ms), hold {13} at {14:0.0} ms, " +
                 "start level {15}, scene {16:0} s, run {17}",
                 q.Level, q.LevelCount - 1, s.Floor, s.PixelRatio, q.LoaderPixelRatio, s.RenderScale, s.LightCap,
                 s.LiteEffects ? 1 : 0, q.AutoCalibrate, q.LastVerdict, q.LastFrameMs, q.LastCpuMs,
                 q.RefreshMs, q.HoldLevel, q.HoldMs, q.StartLevel, q.SceneSeconds, q.InRun ? 1 : 0,
-                GraphicsQualityService.PhysicsRate, s.Shadows ? 1 : 0);
+                GraphicsQualityService.PhysicsRate, s.Shadows ? 1 : 0, s.GrassShare);
         }
 
         private void StopCpu()

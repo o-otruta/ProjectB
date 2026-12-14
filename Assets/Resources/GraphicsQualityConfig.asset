@@ -19,54 +19,63 @@ MonoBehaviour:
     liteEffects: 0
     physicsHz: 0
     noShadows: 0
+    grassThinning: 0
   - floor: 1
     renderDensity: 2
     lightCap: 8
     liteEffects: 0
     physicsHz: 0
     noShadows: 0
+    grassThinning: 0
   - floor: 1
     renderDensity: 2
     lightCap: 8
     liteEffects: 1
     physicsHz: 0
     noShadows: 0
+    grassThinning: 0
   - floor: 2
     renderDensity: 1.5
     lightCap: 8
     liteEffects: 1
     physicsHz: 0
     noShadows: 0
+    grassThinning: 0
   - floor: 2
     renderDensity: 1.25
     lightCap: 8
     liteEffects: 1
     physicsHz: 0
     noShadows: 0
+    grassThinning: 0
   - floor: 2
     renderDensity: 1
     lightCap: 8
     liteEffects: 1
     physicsHz: 0
     noShadows: 0
+    grassThinning: 0
   - floor: 2
     renderDensity: 0.85
     lightCap: 6
     liteEffects: 1
     physicsHz: 30
     noShadows: 0
+    grassThinning: 0
   - floor: 2
     renderDensity: 0.75
     lightCap: 6
     liteEffects: 1
     physicsHz: 30
     noShadows: 0
+    grassThinning: 0
   - floor: 2
     renderDensity: 0.75
     lightCap: 4
     liteEffects: 1
     physicsHz: 30
     noShadows: 1
+    grassThinning: 0.5
   minRenderDensity: 0.75
   maxPixelRatio: 2
   postAtSceneResolution: 1

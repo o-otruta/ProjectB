@@ -332,6 +332,7 @@ namespace ProjectB.Visuals
             if (fixedStepOwned) Time.fixedDeltaTime = WholeRateStep(baseFixedDeltaTime);
             fixedStepOwned = false;
             LocalLightService.LightCap = LocalLightService.MaxLights;
+            ProjectB.Arena.ArenaDecorationRenderer.GrassShare = 1f;
             // Global keywords outlive Play Mode in the Editor too.
             Shader.DisableKeyword(LiteEffectsKeyword);
             // A static render callback: only the started service turned it on.
@@ -582,6 +583,7 @@ namespace ProjectB.Visuals
             ApplyRenderScale(state.RenderScale);
             ApplyShadows(state.Shadows);
             LocalLightService.LightCap = Mathf.Min(LocalLightService.MaxLights, Mathf.Max(1, state.LightCap));
+            ProjectB.Arena.ArenaDecorationRenderer.GrassShare = state.GrassShare;
             if (state.LiteEffects) Shader.EnableKeyword(LiteEffectsKeyword);
             else Shader.DisableKeyword(LiteEffectsKeyword);
             ApplyPhysicsRate(state.PhysicsHz);

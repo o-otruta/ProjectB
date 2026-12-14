@@ -39,6 +39,7 @@ namespace ProjectB.Tests.EditMode
         {
             if (config != null) Object.DestroyImmediate(config);
             LocalLightService.LightCap = LocalLightService.MaxLights;
+            ProjectB.Arena.ArenaDecorationRenderer.GrassShare = 1f;
             Shader.DisableKeyword(GraphicsQualityService.LiteEffectsKeyword);
         }
 
@@ -339,8 +340,10 @@ namespace ProjectB.Tests.EditMode
                 if (a.physicsHz > 0)
                     Assert.That(b.physicsHz, Is.InRange(1, a.physicsHz), $"level {i} physics rate");
                 Assert.IsTrue(b.noShadows || !a.noShadows, $"level {i} brings the shadows back");
+                Assert.GreaterOrEqual(b.grassThinning, a.grassThinning, $"level {i} brings grass back");
                 Assert.IsTrue(b.floor != a.floor || b.renderDensity < a.renderDensity || b.lightCap < a.lightCap ||
-                              b.liteEffects != a.liteEffects || b.physicsHz != a.physicsHz || b.noShadows != a.noShadows,
+                              b.liteEffects != a.liteEffects || b.physicsHz != a.physicsHz || b.noShadows != a.noShadows ||
+                              b.grassThinning > a.grassThinning,
                     $"level {i} saves nothing");
             }
         }
@@ -365,6 +368,46 @@ namespace ProjectB.Tests.EditMode
             config.levels = new[] { new GraphicsLevel(FloorDetail.Grooves, 0.4f, 4, true) };
             Assert.AreEqual(0.75f, config.Resolve(0, 1f).RenderScale, 1e-4f);
             Assert.AreEqual(0.5f, config.Resolve(0, 1.5f).RenderScale, 1e-4f);
+        }
+
+        [Test]
+        public void Ladder_ThinsGrass_OnlyOnTheBottomLevel()
+        {
+            // 22.3g4 (task 51): grass costs about 1 ms on the tablet at level 6; only the bottom level, which already
+            // drops the sun shadows, gives up half of it.
+            int bottom = config.LevelCount - 1;
+            for (int i = 0; i < bottom; i++)
+                Assert.AreEqual(1f, config.Resolve(i, 1.5f).GrassShare, 1e-4f, $"level {i} draws all the grass");
+            Assert.AreEqual(0.5f, config.Resolve(bottom, 1.5f).GrassShare, 1e-4f);
+            Assert.IsFalse(config.Resolve(bottom, 1.5f).SameAs(new GraphicsLevelState(FloorDetail.Baked, 1.5f, 0.5f, 4,
+                true, 30, shadows: false)), "the grass share is part of a level's settings");
+
+            var service = new GraphicsQualityService(config);
+            try
+            {
+                service.SetLevel(bottom, persist: false);
+                Assert.AreEqual(0.5f, ProjectB.Arena.ArenaDecorationRenderer.GrassShare, 1e-4f);
+                service.SetLevel(0, persist: false);
+                Assert.AreEqual(1f, ProjectB.Arena.ArenaDecorationRenderer.GrassShare, 1e-4f);
+                service.SetLevel(bottom, persist: false);
+            }
+            finally
+            {
+                service.Dispose();
+            }
+            Assert.AreEqual(1f, ProjectB.Arena.ArenaDecorationRenderer.GrassShare, 1e-4f, "Dispose draws all the grass again");
+        }
+
+        [Test]
+        public void GrassShare_DropsWholeInstancesOfGrassOnly()
+        {
+            Assert.AreEqual(10, ProjectB.Arena.ArenaDecorationRenderer.DrawnCount(ProjectB.Arena.ArenaDecorationRenderer.KindPrimary, 10, 1f));
+            Assert.AreEqual(5, ProjectB.Arena.ArenaDecorationRenderer.DrawnCount(ProjectB.Arena.ArenaDecorationRenderer.KindPrimary, 10, 0.5f));
+            Assert.AreEqual(2, ProjectB.Arena.ArenaDecorationRenderer.DrawnCount(ProjectB.Arena.ArenaDecorationRenderer.KindSeam, 3, 0.5f),
+                "rounds to the nearest instance");
+            Assert.AreEqual(0, ProjectB.Arena.ArenaDecorationRenderer.DrawnCount(ProjectB.Arena.ArenaDecorationRenderer.KindEdge, 4, 0f));
+            Assert.AreEqual(7, ProjectB.Arena.ArenaDecorationRenderer.DrawnCount(ProjectB.Arena.ArenaDecorationRenderer.KindProp, 7, 0.2f),
+                "small props stay whole: glows and roots are painted under them");
         }
 
         [Test]
@@ -985,7 +1028,8 @@ namespace ProjectB.Tests.EditMode
                 GraphicsLevel b = loaded.levels[i];
                 Assert.IsTrue(a.floor == b.floor && Mathf.Approximately(a.renderDensity, b.renderDensity) &&
                               a.lightCap == b.lightCap &&
-                              a.liteEffects == b.liteEffects && a.physicsHz == b.physicsHz && a.noShadows == b.noShadows,
+                              a.liteEffects == b.liteEffects && a.physicsHz == b.physicsHz && a.noShadows == b.noShadows &&
+                              Mathf.Approximately(a.grassThinning, b.grassThinning),
                     $"level {i} differs from DefaultLevels");
             }
         }

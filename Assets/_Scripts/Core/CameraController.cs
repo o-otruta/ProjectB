@@ -91,6 +91,8 @@ namespace ProjectB.Core
         }
         /// <summary>The gameplay camera, for systems outside the run scope (fog of lighting presets and mutators).</summary>
         public static CameraController Active { get; private set; }
+        /// <summary>The Camera this controller drives (null before it is cached).</summary>
+        public Camera ViewCamera => cam;
         public int FrustumCacheVersion { get; private set; }
         public CameraConfig Config => ResolveConfig();
 

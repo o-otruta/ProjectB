@@ -36,6 +36,7 @@ namespace ProjectB.Tests.EditMode
             objects.Clear();
             Shader.SetGlobalFloat(CountId, 0f);
             LocalLightService.LightCap = LocalLightService.MaxLights;
+            LocalLightService.CullToFrame = true;
         }
 
         [Test]
@@ -186,6 +187,31 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void ArenaLights_OnlyThoseReachingTheCameraFrustum()
+        {
+            // 22.3g4 (task 50): the circle around the frame holds lanterns beside and behind the view as well.
+            LightingPreset preset = CreatePreset(intensity: 0f, range: 6f, height: 2f);
+            preset.arenaLightScale = 1f;
+            Camera camera = CreateRunCamera();
+            ArenaLightSource inView = CreateArenaLight(hero.position + new Vector3(3f, 0f, 3f), range: 6f);
+            ArenaLightSource beside = CreateArenaLight(hero.position + new Vector3(-40f, 0f, 0f), range: 6f);
+            ArenaLightSource behind = CreateArenaLight(hero.position + new Vector3(0f, 0f, -36f), range: 6f);
+            ArenaLightSource edge = CreateArenaLight(hero.position + new Vector3(20f, 0f, 0f), range: 8f);
+            var lights = new List<ArenaLightSource> { inView, beside, behind, edge };
+            service = new LocalLightService(() => preset, hero, () => lights, () => 60f, viewCamera: () => camera);
+
+            service.Refresh();
+            Assert.That(service.ActiveCount, Is.EqualTo(2), "the lantern in view and the one whose pool reaches the edge");
+            Shader.GetGlobalVectorArray(PositionsId, buffer);
+            Assert.That(buffer[0].x, Is.EqualTo(inView.LightPosition.x).Within(1e-3f), "nearest first");
+            Assert.That(buffer[1].x, Is.EqualTo(edge.LightPosition.x).Within(1e-3f));
+
+            LocalLightService.CullToFrame = false;
+            service.Refresh();
+            Assert.That(service.ActiveCount, Is.EqualTo(4), "without the test: every lantern in the circle");
+        }
+
+        [Test]
         public void ArenaLights_OffByDay_OnAtNight_InShippedPresets()
         {
             var dusk = AssetDatabase.LoadAssetAtPath<LightingPreset>("Assets/_ScriptableObjects/Lighting/LightingPreset_Dusk.asset");
@@ -211,7 +237,9 @@ namespace ProjectB.Tests.EditMode
             IReadOnlyList<ArenaLightSource> view = lights;
             System.Func<IReadOnlyList<ArenaLightSource>> source = () => view;
             System.Func<float> radius = () => 30f;
-            service = new LocalLightService(() => preset, hero, source, radius);
+            Camera camera = CreateRunCamera();
+            System.Func<Camera> viewCamera = () => camera;
+            service = new LocalLightService(() => preset, hero, source, radius, viewCamera: viewCamera);
             for (int i = 0; i < 10; i++) service.Refresh();
 
             Assert.That(GcAllocs.CanCount(), Is.True, "The GC.Alloc recorder must see allocations");
@@ -258,6 +286,21 @@ namespace ProjectB.Tests.EditMode
             light.intensity = 1f;
             light.flicker = 0f;
             return light;
+        }
+
+        /// <summary>The run camera's pose: (0; 20; -12) off the hero, looking at it, 16:9, a 32° lens.</summary>
+        private Camera CreateRunCamera()
+        {
+            var go = new GameObject("RunCamera");
+            objects.Add(go);
+            go.transform.position = hero.position + new Vector3(0f, 20f, -12f);
+            go.transform.LookAt(hero.position);
+            var camera = go.AddComponent<Camera>();
+            camera.fieldOfView = 32f;
+            camera.aspect = 16f / 9f;
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 200f;
+            return camera;
         }
 
         private LocalLightService CreateService(LightingPreset preset)

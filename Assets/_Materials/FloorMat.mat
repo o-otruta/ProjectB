@@ -25,6 +25,7 @@ Material:
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords:
+  - _GROUND_MOSAIC
   - _GROUND_RELIEF
   - _GROUND_SOIL
   m_InvalidKeywords: []

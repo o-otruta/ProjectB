@@ -39,9 +39,12 @@ namespace ProjectB.Data.Platform
                  "drawn, about 0.9 ms of the main thread on the weak tablet. Visible (trees, props and the hero lose their " +
                  "shadows; enemies keep their blob shadows), so only the bottom level. A frame held by the CPU steps here too.")]
         public bool noShadows;
+        [Tooltip("Share of the grass left out (tufts, seam wisps, lawn-edge blades; whole clumps go): 0 draws all of it. " +
+                 "Small props stay. Grass is the main cost of a lawn-heavy map on weak GPUs (task 51).")]
+        [Range(0f, 0.9f)] public float grassThinning;
 
         public GraphicsLevel(FloorDetail floor, float renderDensity, int lightCap, bool liteEffects, int physicsHz = 0,
-            bool noShadows = false)
+            bool noShadows = false, float grassThinning = 0f)
         {
             this.floor = floor;
             this.renderDensity = renderDensity;
@@ -49,6 +52,7 @@ namespace ProjectB.Data.Platform
             this.liteEffects = liteEffects;
             this.physicsHz = physicsHz;
             this.noShadows = noShadows;
+            this.grassThinning = grassThinning;
         }
     }
 
@@ -69,9 +73,11 @@ namespace ProjectB.Data.Platform
         public readonly int PhysicsHz;
         /// <summary>Sun shadows drawn.</summary>
         public readonly bool Shadows;
+        /// <summary>Share of the grass drawn (1 = all of it).</summary>
+        public readonly float GrassShare;
 
         public GraphicsLevelState(FloorDetail floor, float pixelRatio, float renderScale, int lightCap, bool liteEffects,
-            int physicsHz = 0, bool shadows = true)
+            int physicsHz = 0, bool shadows = true, float grassShare = 1f)
         {
             Floor = floor;
             PixelRatio = pixelRatio;
@@ -80,6 +86,7 @@ namespace ProjectB.Data.Platform
             LiteEffects = liteEffects;
             PhysicsHz = physicsHz;
             Shadows = shadows;
+            GrassShare = grassShare;
         }
 
         /// <summary>3D pixels relative to a canvas at pixel ratio 1 (what the GPU pays per frame for the scene).</summary>
@@ -89,6 +96,7 @@ namespace ProjectB.Data.Platform
         public bool SameAs(in GraphicsLevelState other) =>
             Floor == other.Floor && LightCap == other.LightCap && LiteEffects == other.LiteEffects &&
             PhysicsHz == other.PhysicsHz && Shadows == other.Shadows &&
+            Mathf.Abs(GrassShare - other.GrassShare) < 0.01f &&
             Mathf.Abs(PixelRatio - other.PixelRatio) < 0.01f && Mathf.Abs(RenderScale - other.RenderScale) < 0.01f;
 
         /// <summary>Draws fewer pixels than <paramref name="other"/>: the canvas or the 3D got smaller.</summary>
@@ -241,7 +249,7 @@ namespace ProjectB.Data.Platform
             float floorScale = Mathf.Clamp(Mathf.Clamp(minRenderDensity, 0.1f, 1f) / canvas, 0.1f, 1f);
             float scale = Mathf.Clamp(level.renderDensity / canvas, floorScale, 1f);
             return new GraphicsLevelState(level.floor, canvas, scale, Mathf.Clamp(level.lightCap, 1, 8), level.liteEffects,
-                Mathf.Max(0, level.physicsHz), !level.noShadows);
+                Mathf.Max(0, level.physicsHz), !level.noShadows, 1f - Mathf.Clamp(level.grassThinning, 0f, 0.9f));
         }
 
         /// <summary>
@@ -257,7 +265,7 @@ namespace ProjectB.Data.Platform
             float scale = Mathf.Max(Mathf.Min(floorScale, state.RenderScale), state.RenderScale * Mathf.Clamp01(menuRenderScale));
             return new GraphicsLevelState(state.Floor, state.PixelRatio, scale,
                 Mathf.Min(state.LightCap, Mathf.Clamp(menuLightCap, 1, 8)), state.LiteEffects, state.PhysicsHz,
-                state.Shadows);
+                state.Shadows, state.GrassShare);
         }
 
         /// <summary>The canvas pixel ratio on this device: the loader's, at most <see cref="maxPixelRatio"/>; 1 off the Web.</summary>
@@ -337,7 +345,7 @@ namespace ProjectB.Data.Platform
             new GraphicsLevel(FloorDetail.Baked, 1f, 8, true),
             new GraphicsLevel(FloorDetail.Baked, 0.85f, 6, true, 30),
             new GraphicsLevel(FloorDetail.Baked, 0.75f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Baked, 0.75f, 4, true, 30, noShadows: true),
+            new GraphicsLevel(FloorDetail.Baked, 0.75f, 4, true, 30, noShadows: true, grassThinning: 0.5f),
         };
 
         public static GraphicsQualityConfig CreateRuntimeDefault()

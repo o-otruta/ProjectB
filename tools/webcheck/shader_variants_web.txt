@@ -11,17 +11,18 @@ Hidden/Universal Render Pipeline/Bloom | Bloom Prefilter |
 Hidden/Universal Render Pipeline/Bloom | Bloom Upsample |
 Hidden/Universal Render Pipeline/LutBuilderLdr | LutBuilderLdr |
 Hidden/Universal Render Pipeline/UberPost | UberPost | _BLOOM_LQ _TONEMAP_NEUTRAL _USE_FAST_SRGB_LINEAR_CONVERSION
-ProjectB/ArenaGround | BakeCells |
 ProjectB/ArenaGround | BakeCells | _GROUND_CANALS _GROUND_SOIL | later
-ProjectB/ArenaGround | BakeMoss |
-ProjectB/ArenaGround | BakeMoss | _GROUND_CANALS | later
-ProjectB/ArenaGround | BakeSurface | _GROUND_GROOVES
+ProjectB/ArenaGround | BakeCells | _GROUND_MOSAIC _GROUND_SOIL
+ProjectB/ArenaGround | BakeMoss | _GROUND_CANALS _GROUND_SOIL | later
+ProjectB/ArenaGround | BakeMoss | _GROUND_MOSAIC _GROUND_SOIL
 ProjectB/ArenaGround | BakeSurface | _GROUND_CANALS _GROUND_GROOVES _GROUND_SOIL | later
-ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_BAKED _MAIN_LIGHT_SHADOWS
+ProjectB/ArenaGround | BakeSurface | _GROUND_GROOVES _GROUND_MOSAIC _GROUND_SOIL
 ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_BAKED _GROUND_CANALS _GROUND_SOIL _MAIN_LIGHT_SHADOWS | later
+ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_BAKED _GROUND_MOSAIC _GROUND_SOIL _MAIN_LIGHT_SHADOWS
 ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_CANALS _GROUND_GROOVES _GROUND_SOIL _MAIN_LIGHT_SHADOWS | later
 ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_CANALS _GROUND_RELIEF _GROUND_SOIL _MAIN_LIGHT_SHADOWS | later
-ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_GROOVES _MAIN_LIGHT_SHADOWS
+ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_GROOVES _GROUND_MOSAIC _GROUND_SOIL _MAIN_LIGHT_SHADOWS
+ProjectB/ArenaGround | ForwardLit | FOG_LINEAR _GROUND_MOSAIC _GROUND_RELIEF _GROUND_SOIL _MAIN_LIGHT_SHADOWS
 ProjectB/DamageNumberSDF | DamageNumbers |
 ProjectB/DepthPrepass | DepthPrepass |
 ProjectB/ElementGlowParticle | UniversalForward | FOG_LINEAR | later

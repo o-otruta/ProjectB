@@ -15,6 +15,7 @@ namespace ProjectB.Arena
         private const int PagePixels = CellPixels + 2;
         private const float CellMetres = 1f;
         private const float TexelMetres = CellMetres / CellPixels;
+        private const float HalfTexel = TexelMetres * 0.5f;
         private static readonly int CellsId = Shader.PropertyToID("_GroundRootCells");
         private static readonly int AtlasId = Shader.PropertyToID("_GroundRootAtlas");
         private static readonly int LayoutId = Shader.PropertyToID("_GroundRootLayout");
@@ -122,43 +123,89 @@ namespace ProjectB.Arena
         {
             Vector2 edge = end - start;
             float inverseLengthSquared = 1f / Mathf.Max(edge.sqrMagnitude, 1e-6f);
-            Vector2 pad = Vector2.one * (Mathf.Max(startRadius, endRadius) + TexelMetres);
+            float radiusSpan = endRadius - startRadius;
+            float slab = Mathf.Max(startRadius, endRadius) + TexelMetres;
+            Vector2 pad = Vector2.one * slab;
             Vector2 min = (Vector2.Min(start, end) - pad) / TexelMetres;
             Vector2 max = (Vector2.Max(start, end) + pad) / TexelMetres;
             int last = cellsPerSide * CellPixels - 1;
+            int minX = Mathf.Max(0, Mathf.FloorToInt(min.x));
+            int maxX = Mathf.Min(last, Mathf.FloorToInt(max.x));
             for (int y = Mathf.Max(0, Mathf.FloorToInt(min.y)); y <= Mathf.Min(last, Mathf.FloorToInt(max.y)); y++)
             {
-                for (int x = Mathf.Max(0, Mathf.FloorToInt(min.x)); x <= Mathf.Min(last, Mathf.FloorToInt(max.x)); x++)
+                // Only the stretch of the segment within `slab` of this row can ink it: a slanted root walks a
+                // narrow band of each row instead of its whole bounding box.
+                float rowY = (y + 0.5f) * TexelMetres;
+                float t0 = 0f;
+                float t1 = 1f;
+                if (Mathf.Abs(edge.y) > 1e-6f)
                 {
-                    Vector2 point = new((x + 0.5f) * TexelMetres, (y + 0.5f) * TexelMetres);
-                    float t = Mathf.Clamp01(Vector2.Dot(point - start, edge) * inverseLengthSquared);
-                    float distance = Vector2.Distance(point, start + edge * t);
-                    float radius = Mathf.Max(TexelMetres * 0.5f, Mathf.Lerp(startRadius, endRadius, t));
+                    float a = (rowY - slab - start.y) / edge.y;
+                    float b = (rowY + slab - start.y) / edge.y;
+                    t0 = Mathf.Max(0f, Mathf.Min(a, b));
+                    t1 = Mathf.Min(1f, Mathf.Max(a, b));
+                    if (t0 > t1) continue;
+                }
+                else if (Mathf.Abs(rowY - start.y) > slab)
+                {
+                    continue;
+                }
+                float fromX = start.x + edge.x * t0;
+                float toX = start.x + edge.x * t1;
+                int rowMinX = Mathf.Max(minX, Mathf.FloorToInt((Mathf.Min(fromX, toX) - slab) / TexelMetres));
+                int rowMaxX = Mathf.Min(maxX, Mathf.FloorToInt((Mathf.Max(fromX, toX) + slab) / TexelMetres));
+
+                // A row crosses a cell every CellPixels texels: look its page up once, not per texel.
+                byte[] page = null;
+                int pageColumn = -1;
+                int rowOffset = (y % CellPixels) * CellPixels;
+                // Scalar maths in the hot loop (Mono does not inline Vector2 operators); same float order as
+                // Vector2.Dot / Mathf.Lerp, so the ink is bit-identical.
+                float rowDot = (rowY - start.y) * edge.y;
+                for (int x = rowMinX; x <= rowMaxX; x++)
+                {
+                    float pointX = (x + 0.5f) * TexelMetres;
+                    float t = ((pointX - start.x) * edge.x + rowDot) * inverseLengthSquared;
+                    if (t < 0f) t = 0f;
+                    else if (t > 1f) t = 1f;
+                    float dx = pointX - (start.x + edge.x * t);
+                    float dy = rowY - (start.y + edge.y * t);
+                    float distanceSquared = dx * dx + dy * dy;
+                    float radius = startRadius + radiusSpan * t;
+                    if (radius < HalfTexel) radius = HalfTexel;
+                    // Most of the band is clear of the segment: no ink there, and no square root.
+                    float reach = radius + HalfTexel;
+                    if (distanceSquared >= reach * reach) continue;
+                    float distance = Mathf.Sqrt(distanceSquared);
                     float coverage = Mathf.Clamp01((radius - distance) / TexelMetres + 0.5f);
                     byte ink = (byte)Mathf.RoundToInt(255f * coverage);
-                    if (ink > 0) SetInk(x, y, ink);
+                    if (ink == 0) continue;
+                    int column = x / CellPixels;
+                    if (column != pageColumn)
+                    {
+                        page = Page(new Vector2Int(column, y / CellPixels));
+                        pageColumn = column;
+                    }
+                    int index = rowOffset + x % CellPixels;
+                    if (ink > page[index]) page[index] = ink;
                 }
             }
         }
 
-        private void SetInk(int x, int y, byte ink)
+        private byte[] Page(Vector2Int cell)
         {
-            Vector2Int cell = new(x / CellPixels, y / CellPixels);
             if (!tiles.TryGetValue(cell, out byte[] page))
             {
                 page = new byte[CellPixels * CellPixels];
                 tiles.Add(cell, page);
             }
-            int index = (y % CellPixels) * CellPixels + x % CellPixels;
-            if (ink > page[index]) page[index] = ink;
+            return page;
         }
 
-        private byte InkAt(int x, int y)
-        {
-            if (x < 0 || y < 0 || !tiles.TryGetValue(new Vector2Int(x / CellPixels, y / CellPixels), out byte[] page))
-                return 0;
-            return page[(y % CellPixels) * CellPixels + x % CellPixels];
-        }
+        private byte[] PageOrNull(int column, int row) =>
+            column >= 0 && row >= 0 && tiles.TryGetValue(new Vector2Int(column, row), out byte[] page) ? page : null;
+
+        private static byte Ink(byte[] page, int index) => page != null ? page[index] : (byte)0;
 
         public void Bind()
         {
@@ -205,19 +252,30 @@ namespace ProjectB.Arena
         private void CopyPage(Vector2Int cell, byte[] source, byte[] destination, int stride, int x, int y)
         {
             // A one-texel border borrows the neighbouring cell's ink so bilinear sampling can cross page boundaries.
-            int worldX = cell.x * CellPixels;
-            int worldY = cell.y * CellPixels;
+            // The eight neighbours are looked up once per page, not once per border texel.
+            const int lastLine = (CellPixels - 1) * CellPixels;
+            byte[] left = PageOrNull(cell.x - 1, cell.y);
+            byte[] right = PageOrNull(cell.x + 1, cell.y);
+            byte[] below = PageOrNull(cell.x, cell.y - 1);
+            byte[] above = PageOrNull(cell.x, cell.y + 1);
             for (int line = 0; line < CellPixels; line++)
             {
                 int output = (y + line + 1) * stride + x;
                 System.Buffer.BlockCopy(source, line * CellPixels, destination, output + 1, CellPixels);
-                destination[output] = InkAt(worldX - 1, worldY + line);
-                destination[output + PagePixels - 1] = InkAt(worldX + CellPixels, worldY + line);
+                destination[output] = Ink(left, line * CellPixels + CellPixels - 1);
+                destination[output + PagePixels - 1] = Ink(right, line * CellPixels);
             }
-            for (int column = 0; column < PagePixels; column++)
+
+            int bottom = y * stride + x;
+            int top = (y + PagePixels - 1) * stride + x;
+            destination[bottom] = Ink(PageOrNull(cell.x - 1, cell.y - 1), lastLine + CellPixels - 1);
+            destination[bottom + PagePixels - 1] = Ink(PageOrNull(cell.x + 1, cell.y - 1), lastLine);
+            destination[top] = Ink(PageOrNull(cell.x - 1, cell.y + 1), CellPixels - 1);
+            destination[top + PagePixels - 1] = Ink(PageOrNull(cell.x + 1, cell.y + 1), 0);
+            for (int column = 0; column < CellPixels; column++)
             {
-                destination[y * stride + x + column] = InkAt(worldX + column - 1, worldY - 1);
-                destination[(y + PagePixels - 1) * stride + x + column] = InkAt(worldX + column - 1, worldY + CellPixels);
+                destination[bottom + column + 1] = Ink(below, lastLine + column);
+                destination[top + column + 1] = Ink(above, column);
             }
         }
 

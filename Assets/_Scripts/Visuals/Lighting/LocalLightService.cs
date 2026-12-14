@@ -33,8 +33,23 @@ namespace ProjectB.Visuals
         private readonly EffectLightBuffer effectLights;
         private readonly ArenaLightSource[] picked = new ArenaLightSource[MaxLights];
         private readonly float[] pickedDistSq = new float[MaxLights];
+        private readonly Func<Camera> viewCamera;
+        private readonly Plane[] frustumPlanes = new Plane[6];
+        private bool frustumReady;
 
         private static int lightCap = MaxLights;
+
+        /// <summary>
+        /// Metres a light's reach may sit outside the camera frustum and still be written: the camera may move after the
+        /// lights are picked in the same frame, and the pool is near zero at its edge anyway.
+        /// </summary>
+        public const float FrameMargin = 1f;
+
+        /// <summary>
+        /// Lanterns and effect lights whose reach misses the camera frustum are skipped (task 50): each written light
+        /// costs every floor and voxel pixel, seen or not. Off (DEV probe A/B) keeps the circle around the frame only.
+        /// </summary>
+        public static bool CullToFrame { get; set; } = true;
 
         /// <summary>
         /// Most lights the shaders get, 0..<see cref="MaxLights"/> (graphics quality, DEV probe). Lights are written in
@@ -49,10 +64,25 @@ namespace ProjectB.Visuals
         /// <summary>Lights written to the shader globals on the last refresh.</summary>
         public int ActiveCount { get; private set; }
 
+        private static long writtenTotal;
+        private static int writtenMost;
+        private static int writtenFrames;
+
+        /// <summary>Lights written per refresh since the last call (DEV probe), then starts counting again.</summary>
+        public static void TakeWrittenStats(out float mean, out int most, out int frames)
+        {
+            frames = writtenFrames;
+            mean = frames > 0 ? (float)writtenTotal / frames : 0f;
+            most = writtenMost;
+            writtenTotal = 0;
+            writtenMost = 0;
+            writtenFrames = 0;
+        }
+
         public LocalLightService(LightingPresetService lighting = null, ProjectB.Player.HeroMovement hero = null,
             ArenaGenerator arena = null, BossEncounter bossEncounter = null, EffectLightBuffer effectLights = null)
             : this(lighting != null ? () => lighting.Current : null, hero != null ? hero.transform : null,
-                arena != null ? () => arena.ArenaLights : null, ResolveViewRadius, effectLights)
+                arena != null ? () => arena.ArenaLights : null, ResolveViewRadius, effectLights, ResolveViewCamera)
         {
             this.bossEncounter = bossEncounter;
         }
@@ -77,19 +107,24 @@ namespace ProjectB.Visuals
         /// <param name="arenaLights">Light props of the arena (null = none).</param>
         /// <param name="viewRadius">Hero-to-farthest-frame-corner distance on the ground, metres.</param>
         /// <param name="effectLights">Lights of burning ground and live current (null = none).</param>
+        /// <param name="viewCamera">The camera whose frustum the lights must reach (null = no frustum test).</param>
         public LocalLightService(Func<LightingPreset> currentPreset, Transform hero,
             Func<IReadOnlyList<ArenaLightSource>> arenaLights = null, Func<float> viewRadius = null,
-            EffectLightBuffer effectLights = null)
+            EffectLightBuffer effectLights = null, Func<Camera> viewCamera = null)
         {
             this.currentPreset = currentPreset;
             this.hero = hero;
             this.arenaLights = arenaLights;
             this.viewRadius = viewRadius;
             this.effectLights = effectLights;
+            this.viewCamera = viewCamera;
         }
 
         private static float ResolveViewRadius() =>
             ProjectB.Core.CameraController.Active != null ? ProjectB.Core.CameraController.Active.CachedFrustumMaxRadius : 30f;
+
+        private static Camera ResolveViewCamera() =>
+            CameraController.Active != null ? CameraController.Active.ViewCamera : null;
 
         public void LateTick() => Refresh();
 
@@ -97,6 +132,7 @@ namespace ProjectB.Visuals
         {
             int count = 0;
             LightingPreset preset = currentPreset != null ? currentPreset() : null;
+            frustumReady = PrepareFrustum();
             if (preset != null && hero != null && preset.heroLightIntensity > 0f)
             {
                 WriteLight(count++, hero.position + new Vector3(0f, preset.heroLightHeight, 0f),
@@ -124,6 +160,9 @@ namespace ProjectB.Visuals
 
             if (count > lightCap) count = lightCap;
             ActiveCount = count;
+            writtenTotal += count;
+            writtenFrames++;
+            if (count > writtenMost) writtenMost = count;
             Shader.SetGlobalVectorArray(PositionsId, positions);
             Shader.SetGlobalVectorArray(ColorsId, colors);
             Shader.SetGlobalFloat(CountId, count);
@@ -135,14 +174,16 @@ namespace ProjectB.Visuals
             for (int i = 0; i < effectLights.Count && count < MaxLights; i++)
             {
                 effectLights.Get(i, out Vector3 position, out float radius, out Color color, out float intensity, out float haze);
-                if (intensity * scale > 0.001f) WriteLight(count++, position, radius, color, intensity * scale, haze);
+                if (intensity * scale > 0.001f && ReachesFrame(position, radius))
+                    WriteLight(count++, position, radius, color, intensity * scale, haze);
             }
             return count;
         }
 
         /// <summary>
-        /// Nearest props to the hero into the free slots. A pool is dropped only once it is out of the frame
-        /// (frame radius + its range), and fades over the last half range, so props never pop on screen.
+        /// Nearest props to the hero into the free slots. A pool is dropped once its reach misses the camera frustum
+        /// (the circle of frame radius + its range around the hero when there is no camera), and fades over the last half
+        /// range of that circle, so props never pop on screen.
         /// </summary>
         private int WriteArenaLights(int start, float scale)
         {
@@ -160,6 +201,7 @@ namespace ProjectB.Visuals
                 float distSq = d.x * d.x + d.z * d.z;
                 float cull = frame + light.range;
                 if (distSq >= cull * cull) continue;
+                if (!ReachesFrame(light.LightPosition, light.range)) continue;
                 // Insertion into the sorted nearest-N list.
                 int at = found < slots ? found++ : slots;
                 while (at > 0 && pickedDistSq[at - 1] > distSq)
@@ -183,6 +225,25 @@ namespace ProjectB.Visuals
                 picked[i] = null;
             }
             return count;
+        }
+
+        private bool PrepareFrustum()
+        {
+            if (!CullToFrame || viewCamera == null) return false;
+            Camera camera = viewCamera();
+            if (camera == null || !camera.isActiveAndEnabled) return false;
+            GeometryUtility.CalculateFrustumPlanes(camera, frustumPlanes);
+            return true;
+        }
+
+        /// <summary>The sphere the light reaches (its pool falls to zero at <paramref name="radius"/>) meets the frustum.</summary>
+        private bool ReachesFrame(Vector3 position, float radius)
+        {
+            if (!frustumReady) return true;
+            float reach = radius + FrameMargin;
+            for (int i = 0; i < 6; i++)
+                if (frustumPlanes[i].GetDistanceToPoint(position) < -reach) return false;
+            return true;
         }
 
         private void WriteLight(int index, Vector3 position, float radius, Color color, float intensity, float haze = 0f)

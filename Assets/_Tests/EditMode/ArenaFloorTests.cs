@@ -14,8 +14,10 @@ namespace ProjectB.Tests.EditMode
     public sealed class ArenaFloorTests
     {
         private const string SoilKeyword = "_GROUND_SOIL";
+        private const string MosaicKeyword = "_GROUND_MOSAIC";
         private const string SceneFloorPath = "Assets/_Materials/FloorMat.mat";
         private const int MaxTexels = 2048;
+        private static readonly int GrassMaskId = Shader.PropertyToID("_GroundGrassLo");
 
         private static MapData LoadMap(string name) =>
             AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/" + name + ".asset");
@@ -37,6 +39,8 @@ namespace ProjectB.Tests.EditMode
             // deeper, so every stone at a lawn edge stands out of the ground (the author's mockup, 14.12.2026).
             Assert.Greater(soilDepth, 0.054f, "stones must stand out of the soil");
             Assert.AreEqual(0f, soil.GetFloat("_SoilMosaic"), "swamp lawns are soil, not the forest's grass mosaic");
+            // 22.3g4: the mosaic is compiled in only where it is used (the swamp's floor would pay for it otherwise).
+            Assert.IsFalse(soil.IsKeywordEnabled(MosaicKeyword), "the toggle matches the keyword");
 
             MapData forest = LoadMap("Map_NightForest");
             Assert.IsNotNull(forest, "Map_NightForest");
@@ -49,6 +53,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsTrue(forestFloor.IsKeywordEnabled(SoilKeyword), "forest lawns have no stones");
             Assert.AreEqual(1f, forestFloor.GetFloat("_GroundSoil"), "the toggle matches the keyword");
             Assert.AreEqual(1f, forestFloor.GetFloat("_SoilMosaic"), "forest lawns are a grass mosaic");
+            Assert.IsTrue(forestFloor.IsKeywordEnabled(MosaicKeyword), "the toggle matches the keyword");
             Assert.Less(forestFloor.GetFloat("_SoilDepth"), 0.03f, "the grass lies about level with the stone tops");
             // The moss by the grass takes the grass tones and turns into the moss colour further out (author 14.12.2026).
             Vector4 blend = forestFloor.GetVector("_MosaicMossBlend");
@@ -65,6 +70,27 @@ namespace ProjectB.Tests.EditMode
             {
                 Assert.IsNotNull(map, "the swamp cell map bakes");
                 Assert.LessOrEqual(map.TexelsPerSide, MaxTexels);
+                Assert.IsNull(Shader.GetGlobalTexture(GrassMaskId), "no grass mosaic, no grass voxel mask");
+            }
+            finally
+            {
+                map?.Release();
+            }
+        }
+
+        // 22.3g4: the forest floor reads which voxels of a lawn-edge tile are grass from a mask baked with the cell map,
+        // not from noise per pixel.
+        [Test]
+        public void ForestCellMap_BakesTheGrassVoxelMask()
+        {
+            Material floor = AssetDatabase.LoadAssetAtPath<Material>(SceneFloorPath);
+            GroundCellMap map = GroundCellMap.Bake(floor, 500f);
+            try
+            {
+                Assert.IsNotNull(map, "the forest cell map bakes");
+                Texture mask = Shader.GetGlobalTexture(GrassMaskId);
+                Assert.IsNotNull(mask, "the grass voxel mask is bound");
+                Assert.AreEqual(map.TexelsPerSide, mask.width, "one texel per tile");
             }
             finally
             {

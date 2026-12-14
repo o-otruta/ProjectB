@@ -218,6 +218,18 @@ namespace ProjectB.Arena
 
             CurrentSeed = seedToUse;
             _rng = new System.Random(CurrentSeed);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            var timings = new System.Text.StringBuilder(256);
+            void Lap(string step)
+            {
+                timings.Append(step).Append(' ').Append(timer.Elapsed.TotalMilliseconds.ToString("0.0",
+                    System.Globalization.CultureInfo.InvariantCulture)).Append(" ms; ");
+                timer.Restart();
+            }
+#else
+            void Lap(string step) { }
+#endif
 
             ClearArena();
             if (_config.GroundDetails != null)
@@ -232,21 +244,37 @@ namespace ProjectB.Arena
                 _lawnOffset = new Vector2((float)lawnRng.NextDouble() * 1000f, (float)lawnRng.NextDouble() * 1000f);
             }
 
+            Lap("setup");
             GenerateFloor();
             GenerateBoundaries();
+            Lap("floor");
             GenerateObstacles();
+            Lap("obstacles");
             GenerateArenaLights();
+            Lap("lights");
             CanalBridgePlacer.Place(Canals, _config.Canals.BridgePrefab, transform, ArenaLayers.SolidLayer,
                 _canalBridges);
             ObstacleGrid = ObstacleGrid.Bake(_config.ArenaSize, _config.EnemyObstacleCellSize,
                 _config.EnemyObstacleClearance, ObstacleGridSources(), ArenaLayers.Solid);
             // Enemies never walk into a canal; the hero can, and dies (HeroCanalFall).
             ObstacleGrid.BlockCanals(Canals);
+            Lap("grid");
             GenerateDecorations();
+            Lap("decorations");
             BakeGroundOcclusion();
+            Lap("occlusion");
             GenerateInteractables();
             GenerateBorderScenery();
+            Lap("rest");
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            LastGenerationTimings = timings.ToString();
+#endif
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        /// <summary>Milliseconds of each step of the last <see cref="GenerateArena"/> (DEV probe "arenatime").</summary>
+        public static string LastGenerationTimings { get; private set; } = string.Empty;
+#endif
 
         // Bridge rails (and props only when PropsBlockMovement is enabled): enemies keep to the middle of a bridge deck.
         private IReadOnlyList<GameObject> ObstacleGridSources()
@@ -493,13 +521,20 @@ namespace ProjectB.Arena
             int placementMask = ArenaLayers.Placement;
 
             float[] prefabClearanceRadii = new float[_config.ObstaclePrefabs.Length];
+            bool[] prefabNeedsLayer = new bool[_config.ObstaclePrefabs.Length];
+            float maxClearance = 0f;
             for (int i = 0; i < _config.ObstaclePrefabs.Length; i++)
             {
                 prefabClearanceRadii[i] = ComputeObstacleClearanceRadius(_config.ObstaclePrefabs[i]) + padding;
+                maxClearance = Mathf.Max(maxClearance, prefabClearanceRadii[i]);
+                prefabNeedsLayer[i] = propLayer != -1 && NeedsLayer(_config.ObstaclePrefabs[i], propLayer);
             }
 
             var placedPositions = new List<Vector3>(count);
             var placedRadii = new List<float>(count);
+            // 22.3g4: the placed obstacles in a grid of buckets, so a candidate is checked against its neighbours only
+            // (1 500 obstacles cost ~20 ms against the whole list in Web on the weak tablet).
+            var placedGrid = new PlacementGrid(_config.ArenaSize, Mathf.Max(1f, maxClearance * 2f), count);
             float[] weights = _config.ObstaclePrefabWeights;
             bool weighted = weights != null && weights.Length == _config.ObstaclePrefabs.Length;
             float totalWeight = 0f;
@@ -549,20 +584,7 @@ namespace ProjectB.Arena
                 if (!Canals.IsEmpty && Canals.NearBridgeApproach(x, z, clearanceRadius, bridgeApproach)) continue;
 
                 // Check against already-placed obstacles in this pass
-                bool overlapsPlaced = false;
-                for (int i = 0; i < placedPositions.Count; i++)
-                {
-                    Vector3 existing = placedPositions[i];
-                    float minSep = clearanceRadius + placedRadii[i];
-                    float dx = existing.x - position.x;
-                    float dz = existing.z - position.z;
-                    if (dx * dx + dz * dz < minSep * minSep)
-                    {
-                        overlapsPlaced = true;
-                        break;
-                    }
-                }
-                if (overlapsPlaced) continue;
+                if (placedGrid.Overlaps(position, clearanceRadius, maxClearance, placedPositions, placedRadii)) continue;
 
                 // Also verify against existing physics colliders on solid and prop layers
                 if (placementMask != 0 && Physics.CheckSphere(position + Vector3.up * 0.75f, clearanceRadius, placementMask, QueryTriggerInteraction.Ignore))
@@ -572,7 +594,7 @@ namespace ProjectB.Arena
 
                 GameObject obstacle = Instantiate(prefab, position, Quaternion.Euler(0, Range(0f, 360f), 0), obstaclesContainer.transform);
 
-                if (propLayer != -1)
+                if (prefabNeedsLayer[prefabIdx])
                 {
                     obstacle.layer = propLayer;
                     foreach (Transform child in obstacle.GetComponentsInChildren<Transform>(true))
@@ -585,12 +607,78 @@ namespace ProjectB.Arena
                 _groundDetails?.Add(prefab, obstacle.transform);
                 _obstacleFootprints.Add(position);
                 _obstacleFootprintRadii.Add(Mathf.Max(0.45f, clearanceRadius - padding));
+                placedGrid.Add(position, placedPositions.Count);
                 placedPositions.Add(position);
                 placedRadii.Add(clearanceRadius);
                 spawned++;
             }
 
             Physics.SyncTransforms();
+        }
+
+        /// <summary>The prefab has a transform off <paramref name="layer"/> (its instances need the layer set).</summary>
+        private static bool NeedsLayer(GameObject prefab, int layer)
+        {
+            if (prefab == null) return false;
+            foreach (Transform child in prefab.GetComponentsInChildren<Transform>(true))
+                if (child.gameObject.layer != layer) return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Placed obstacles bucketed by position: a candidate is tested only against the buckets its clearance can
+        /// reach. The same answer as testing every placed obstacle.
+        /// </summary>
+        private sealed class PlacementGrid
+        {
+            private readonly float half;
+            private readonly float cell;
+            private readonly int dim;
+            private readonly int[] heads;
+            private readonly List<int> next;
+
+            public PlacementGrid(float arenaSize, float cellSize, int capacity)
+            {
+                half = arenaSize * 0.5f;
+                cell = cellSize;
+                dim = Mathf.Max(1, Mathf.CeilToInt(arenaSize / cellSize));
+                heads = new int[dim * dim];
+                for (int i = 0; i < heads.Length; i++) heads[i] = -1;
+                next = new List<int>(capacity);
+            }
+
+            private int Cell(float metres) => Mathf.Clamp(Mathf.FloorToInt((metres + half) / cell), 0, dim - 1);
+
+            public void Add(Vector3 position, int index)
+            {
+                int bucket = Cell(position.z) * dim + Cell(position.x);
+                while (next.Count <= index) next.Add(-1);
+                next[index] = heads[bucket];
+                heads[bucket] = index;
+            }
+
+            /// <summary>Some placed obstacle is closer than radius + its radius + <paramref name="extra"/>.</summary>
+            public bool Overlaps(Vector3 position, float radius, float maxPlacedRadius, List<Vector3> positions,
+                List<float> radii, float extra = 0f)
+            {
+                float reach = radius + maxPlacedRadius + extra;
+                int minX = Cell(position.x - reach), maxX = Cell(position.x + reach);
+                int minZ = Cell(position.z - reach), maxZ = Cell(position.z + reach);
+                for (int z = minZ; z <= maxZ; z++)
+                {
+                    for (int x = minX; x <= maxX; x++)
+                    {
+                        for (int i = heads[z * dim + x]; i >= 0; i = next[i])
+                        {
+                            float minSep = radius + radii[i] + extra;
+                            float dx = positions[i].x - position.x;
+                            float dz = positions[i].z - position.z;
+                            if (dx * dx + dz * dz < minSep * minSep) return true;
+                        }
+                    }
+                }
+                return false;
+            }
         }
 
         /// <summary>22.3g2: a prefab picked by its weight scaled by how much its theme rules the spot.</summary>
@@ -651,6 +739,18 @@ namespace ProjectB.Arena
             var container = new GameObject("ArenaLights");
             container.transform.SetParent(transform);
             int obstacleCount = _obstacleFootprints.Count;
+            var clearances = new float[prefabs.Length];
+            var needsLayer = new bool[prefabs.Length];
+            for (int i = 0; i < prefabs.Length; i++)
+            {
+                clearances[i] = ComputeObstacleClearanceRadius(prefabs[i]) + padding;
+                needsLayer[i] = propLayer != -1 && NeedsLayer(prefabs[i], propLayer);
+            }
+            // 22.3g4: the obstacles in buckets; a candidate light looks at its neighbours, not all 1 500 of them.
+            float maxFootprint = 0f;
+            for (int i = 0; i < obstacleCount; i++) maxFootprint = Mathf.Max(maxFootprint, _obstacleFootprintRadii[i]);
+            var obstacleGrid = new PlacementGrid(_config.ArenaSize, Mathf.Max(1f, maxFootprint * 2f + padding), obstacleCount);
+            for (int i = 0; i < obstacleCount; i++) obstacleGrid.Add(_obstacleFootprints[i], i);
             for (int attempt = 0; attempt < maxAttempts && placed.Count < count; attempt++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -667,7 +767,7 @@ namespace ProjectB.Arena
                 int prefabIdx = PickLight(rng, totalWeight);
                 GameObject prefab = prefabs[prefabIdx];
                 if (prefab == null) continue;
-                float clearance = ComputeObstacleClearanceRadius(prefab) + padding;
+                float clearance = clearances[prefabIdx];
                 if (Canals.NearCanal(position.x, position.z, clearance)) continue;
                 if (!Canals.IsEmpty && Canals.NearBridgeApproach(position.x, position.z, clearance, _config.Canals.BridgeApproach))
                     continue;
@@ -678,16 +778,14 @@ namespace ProjectB.Arena
                     Vector3 d = placed[i] - position;
                     blocked = d.x * d.x + d.z * d.z < spacingSq;
                 }
-                for (int i = 0; i < obstacleCount && !blocked; i++)
-                {
-                    float sep = clearance + _obstacleFootprintRadii[i] + padding;
-                    Vector3 d = _obstacleFootprints[i] - position;
-                    blocked = d.x * d.x + d.z * d.z < sep * sep;
-                }
+                // Separation clearance + footprint + padding, as the obstacles keep from each other.
+                if (!blocked)
+                    blocked = obstacleGrid.Overlaps(position, clearance, maxFootprint, _obstacleFootprints,
+                        _obstacleFootprintRadii, padding);
                 if (blocked) continue;
 
                 GameObject go = Instantiate(prefab, position, Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f), container.transform);
-                if (propLayer != -1)
+                if (needsLayer[prefabIdx])
                 {
                     foreach (Transform child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = propLayer;
                 }
