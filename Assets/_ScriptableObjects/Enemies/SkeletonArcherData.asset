@@ -28,7 +28,7 @@ MonoBehaviour:
   modelPrefab: {fileID: 5182176986759437714, guid: 94d0adc6bbb82164b903f730098be4c5, type: 3}
   castRealShadow: 0
   deathColor: {r: 0.65882355, g: 0.62352943, b: 0.5568628, a: 1}
-  deathMark: 3
+  deathMark: 0
   attackMotionScale: 1
   icon: {fileID: 21300000, guid: 84c44e1fb19a4104b9e23c9916562549, type: 3}
   weaponData: {fileID: 11400000, guid: ee416a991abaf564ea7ec1537da1791c, type: 2}

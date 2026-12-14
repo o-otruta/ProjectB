@@ -1005,17 +1005,30 @@ Shader "ProjectB/ArenaGround"
 
             // Each mask is a clump of curled sprigs or a small patch of 2-3 clumps (grass_speck_clusters.py); flip
             // and transpose vary its orientation.
-            if ((bits & 64u) != 0u) local = local.yx;
-            if ((bits & 128u) != 0u) local.x = 31 - local.x;
-            if ((bits & 256u) != 0u) local.y = 31 - local.y;
+            // f follows the cell through the same flips, for the XL grains that span two cells of the pattern.
+            float2 f = frac(cells);
+            if ((bits & 64u) != 0u) { local = local.yx; f = f.yx; }
+            if ((bits & 128u) != 0u) { local.x = 31 - local.x; f.x = 1.0 - f.x; }
+            if ((bits & 256u) != 0u) { local.y = 31 - local.y; f.y = 1.0 - f.y; }
             local.y += (int)(Hash12(group + 32.17) * 32.0) * 32;
             half mark = (half)LOAD_TEXTURE2D(_SoilSpeckMask, local).r;
             if (mark <= 0.0h) return 0.0h;
 
-            // Every grain is the same square, 0.8 of its cell, with a gap to its neighbours and an edge smoothed over
-            // one pixel, so grains do not change size with the pixel or bake grid.
-            float2 d = abs(frac(cells) - 0.5);
-            return mark * (half)saturate((0.4 - max(d.x, d.y)) * grain / max(pixel, 1e-4) + 0.5);
+            // The texel is the grain size (author 14.12.2026: grains of different sizes), all of one brightness, each
+            // grain with a gap to its neighbours and an edge smoothed over one pixel.
+            float scale = grain / max(pixel, 1e-4);
+            if (mark < 0.25h)
+            {
+                // XL: one square of 1.6 cells (10 cm) over a 2 x 2 block aligned to even cells of the pattern.
+                float2 q = abs((float2(local & 1) + f) * 0.5 - 0.5);
+                return (half)saturate((0.4 - max(q.x, q.y)) * 2.0 * scale + 0.5);
+            }
+            // A square of 0.46, 0.67 or 0.9 of the cell. A smaller grain shifts inside its cell by a hash, so the
+            // grains do not line up in a lattice.
+            float extent = 0.1 + 0.35 * (float)mark;
+            float2 jitter = (float2(Hash12(id + 3.7), Hash12(id + 9.1)) - 0.5) * (0.92 - 2.0 * extent);
+            float2 d = abs(frac(cells) - 0.5 - jitter);
+            return (half)saturate((extent - max(d.x, d.y)) * scale + 0.5);
         }
 
         half3 PebbledSoil(float2 id, half detail)

@@ -30,7 +30,7 @@ namespace ProjectB.Tests.PlayMode
             data.name = "Stress foe";
             data.hp = 100;
             data.speed = 0f;
-            data.deathMark = GroundMarkKind.Bones;
+            data.deathMark = GroundMarkKind.Slime;
             var options = new HitFeelOptions();
             using var bus = new GameEventBus();
             using var marks = new GroundMarkSystem(config, options);

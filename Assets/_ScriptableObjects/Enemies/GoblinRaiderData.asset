@@ -28,6 +28,6 @@ MonoBehaviour:
   modelPrefab: {fileID: 3888314449472401583, guid: dd4396daf23b3294d95caa46416e8392, type: 3}
   castRealShadow: 0
   deathColor: {r: 0.592, g: 0.659, b: 0.439, a: 1}
-  deathMark: 3
+  deathMark: 0
   attackMotionScale: 0.8
   icon: {fileID: 21300000, guid: 93ca9c5d588804c409fd44a85172d3c2, type: 3}

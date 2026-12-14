@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace ProjectB.Data.Enemies
 {
-    public enum GroundMarkKind { None, Scorch, Slime, Bones }
+    public enum GroundMarkKind { None, Scorch, Slime }
 
     [CreateAssetMenu(fileName = "EnemyData", menuName = "ProjectB/Data/Enemies/EnemyData")]
     public class EnemyData : ScriptableObject

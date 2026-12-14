@@ -126,7 +126,6 @@ namespace ProjectB.Visuals
             mark.Color = kind switch
             {
                 GroundMarkKind.Scorch => config.scorchMark,
-                GroundMarkKind.Bones => config.boneMark,
                 _ => new Color(color.r * config.slimeMark.r, color.g * config.slimeMark.g, color.b * config.slimeMark.b,
                     config.slimeMark.a)
             };
@@ -146,7 +145,7 @@ namespace ProjectB.Visuals
         {
             mark.Transform.localScale = new Vector3(mark.Radius, 1f, mark.Radius);
             properties.SetColor(ColorId, mark.Color);
-            properties.SetVector(DataId, new Vector4(mark.End, config.markFade, config.markVoxelSize, (float)mark.Kind));
+            properties.SetVector(DataId, new Vector4(mark.End, config.markFade, 0f, (float)mark.Kind));
             mark.Renderer.SetPropertyBlock(properties);
             mark.Renderer.enabled = true;
             mark.Dirty = false;
