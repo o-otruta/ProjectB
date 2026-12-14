@@ -8,9 +8,9 @@ using UnityEngine;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Where the arena puts its obstacles (22.5a4): the swamp's ruins and trees keep to the lawns the grass and the soil
-    /// floor share, leave the paths and the ground before each bridge open and come in the proportions of the mockup;
-    /// the forest keeps its uniform scatter.
+    /// Where the arena puts its obstacles (22.5a4, 22.3g2): the swamp's ruins and trees and the forest's groves and ruins
+    /// keep to the lawns the grass and the soil floor share, leave the paths and the ground before each bridge open and
+    /// come in the proportions of the mockups; the forest's groves and ruins take turns over the arena.
     /// </summary>
     public sealed class ArenaObstacleLayoutTests
     {
@@ -90,13 +90,97 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void ForestObstacles_IgnoreTheLawns()
+        public void ForestObstacles_KeepToTheLawns_InGrovesAndRuins()
         {
-            ArenaConfig forest = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
-            Assert.IsNotNull(forest);
-            Assert.AreEqual(0f, forest.ObstacleLawnBias, "the forest scatters its obstacles anywhere");
-            Assert.IsTrue(forest.ObstaclePrefabWeights == null || forest.ObstaclePrefabWeights.Length == 0,
-                "and picks them equally");
+            ArenaGenerator gen = Generate(LoadForest());
+            ArenaConfig cfg = gen.Config;
+            Assert.IsTrue(gen.LawnOffset.HasValue, "the forest picks the lawn offset before its obstacles");
+            Assert.AreEqual(cfg.ObstaclePrefabs.Length, cfg.ObstaclePrefabWeights.Length, "a weight per obstacle");
+            Assert.AreEqual(cfg.ObstaclePrefabs.Length, cfg.ObstaclePrefabThemes.Length, "a theme per obstacle");
+
+            GrassScatterPattern lawns = cfg.ResolveGrassPattern();
+            Vector2 offset = gen.LawnOffset.Value;
+            Transform obstacles = gen.transform.Find("Obstacles");
+            Assert.IsNotNull(obstacles);
+            Assert.GreaterOrEqual(obstacles.childCount, cfg.MinObstacles * 3 / 4, "the forest is dense with props");
+
+            var themeOf = new Dictionary<string, int>();
+            for (int i = 0; i < cfg.ObstaclePrefabs.Length; i++)
+                themeOf[cfg.ObstaclePrefabs[i].name + "(Clone)"] = cfg.ObstaclePrefabThemes[i];
+            ObstacleThemeField field = ObstacleThemeField.Create(cfg.ObstaclePrefabThemes, cfg.ObstaclePrefabs.Length,
+                cfg.ObstacleThemeScale, cfg.ObstacleThemeLeak, Seed);
+            Assert.IsTrue(field.Enabled);
+
+            int inLawn = 0, inGroves = 0, ruinsInGroves = 0, inRuins = 0, grovesInRuins = 0;
+            foreach (Transform t in obstacles)
+            {
+                Vector3 p = t.position;
+                if (lawns.Acceptance(lawns.Noise(p.x, p.z, offset.x, offset.y)) > 0.5f) inLawn++;
+                Assert.IsTrue(themeOf.TryGetValue(t.name, out int theme), t.name);
+                float value = field.Theme(p.x, p.z);
+                if (value > 0.95f)
+                {
+                    inGroves++;
+                    if (theme == 2) ruinsInGroves++;
+                }
+                else if (value < 0.05f)
+                {
+                    inRuins++;
+                    if (theme == 1) grovesInRuins++;
+                }
+            }
+            Assert.Greater(inLawn / (float)obstacles.childCount, 0.7f, "most props stand in the lawns, the paths stay open");
+            Assert.Greater(inGroves, 100, "groves cover a good part of the arena");
+            Assert.Greater(inRuins, 100, "and so do ruins");
+            Assert.Less(ruinsInGroves / (float)inGroves, 0.25f, "a grove is mostly trees, stumps and logs");
+            Assert.Less(grovesInRuins / (float)inRuins, 0.25f, "ruins are mostly stone");
+        }
+
+        [Test]
+        public void ThemeField_IsOffWithoutThemes()
+        {
+            Assert.IsFalse(ObstacleThemeField.Create(null, 3, 32f, 0.1f, Seed).Enabled, "no themes");
+            Assert.IsFalse(ObstacleThemeField.Create(new[] { 1, 2 }, 3, 32f, 0.1f, Seed).Enabled, "a theme short");
+            Assert.IsFalse(ObstacleThemeField.Create(new[] { 0, 0, 0 }, 3, 32f, 0.1f, Seed).Enabled, "all anywhere");
+            Assert.IsTrue(ObstacleThemeField.Create(new[] { 0, 1, 0 }, 3, 32f, 0.1f, Seed).Enabled, "one themed");
+        }
+
+        [Test]
+        public void ThemeField_SplitsTheArena_AndRepeatsPerSeed()
+        {
+            int[] themes = { 1, 2, 0 };
+            ObstacleThemeField a = ObstacleThemeField.Create(themes, 3, 32f, 0.12f, Seed);
+            ObstacleThemeField same = ObstacleThemeField.Create(themes, 3, 32f, 0.12f, Seed);
+            ObstacleThemeField other = ObstacleThemeField.Create(themes, 3, 32f, 0.12f, Seed + 1);
+            int one = 0, two = 0, blend = 0, differ = 0, total = 0;
+            for (float x = -240f; x <= 240f; x += 4f)
+            {
+                for (float z = -240f; z <= 240f; z += 4f)
+                {
+                    float v = a.Theme(x, z);
+                    Assert.AreEqual(v, same.Theme(x, z), 1e-6f);
+                    if (Mathf.Abs(v - other.Theme(x, z)) > 0.5f) differ++;
+                    if (v > 0.95f) one++;
+                    else if (v < 0.05f) two++;
+                    else blend++;
+                    total++;
+                }
+            }
+            Assert.Greater(one / (float)total, 0.25f, "theme 1 rules a good part of the arena");
+            Assert.Greater(two / (float)total, 0.25f, "and so does theme 2");
+            Assert.Less(blend / (float)total, 0.35f, "the blend between them is a short band");
+            Assert.Greater(differ / (float)total, 0.2f, "another seed lays the themes out elsewhere");
+        }
+
+        [Test]
+        public void ThemeField_WeightFactor_FavoursTheRulingTheme()
+        {
+            ObstacleThemeField field = ObstacleThemeField.Create(new[] { 1, 2 }, 2, 32f, 0.12f, Seed);
+            Assert.AreEqual(1f, field.WeightFactor(1, 1f), 1e-6f);
+            Assert.AreEqual(0.12f, field.WeightFactor(1, 0f), 1e-6f, "theme 1 leaks into theme 2's ground");
+            Assert.AreEqual(0.12f, field.WeightFactor(2, 1f), 1e-6f);
+            Assert.AreEqual(1f, field.WeightFactor(2, 0f), 1e-6f);
+            Assert.AreEqual(1f, field.WeightFactor(0, 0.3f), 1e-6f, "theme 0 stands anywhere");
         }
 
         private static bool Near(CanalLayout layout, Vector3 p, float radius, float approach) =>
@@ -120,9 +204,18 @@ namespace ProjectB.Tests.EditMode
             return arena;
         }
 
-        private ArenaGenerator Generate(string name)
+        private static ArenaConfig LoadForest()
         {
-            ArenaConfig cfg = Track(Object.Instantiate(LoadArena(name)));
+            var forest = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
+            Assert.IsNotNull(forest);
+            return forest;
+        }
+
+        private ArenaGenerator Generate(string name) => Generate(LoadArena(name));
+
+        private ArenaGenerator Generate(ArenaConfig source)
+        {
+            ArenaConfig cfg = Track(Object.Instantiate(source));
             cfg.MinDecorations = cfg.MaxDecorations = 0;
             cfg.MinSeamGrass = cfg.MaxSeamGrass = 0;
             cfg.MinEdgeGrass = cfg.MaxEdgeGrass = 0;

@@ -250,8 +250,8 @@ namespace ProjectB.Tests.EditMode
 
             var arenaConfig = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
             Assert.IsNotNull(arenaConfig);
-            Assert.AreEqual(7, arenaConfig.ObstaclePrefabs.Length, "Existing 7 obstacle prefabs must remain unchanged");
-            Assert.AreEqual(3, arenaConfig.PropDecorationPrefabs.Length);
+            Assert.AreEqual(9, arenaConfig.ObstaclePrefabs.Length, "the forest's 9 obstacle prefabs (22.3g2) must remain unchanged");
+            Assert.AreEqual(4, arenaConfig.PropDecorationPrefabs.Length);
             Assert.Greater(arenaConfig.ObstacleClearancePadding, 0f);
 
             // 5. Boss Achievements (Wave 75 Frost Lich & Wave 100 Demon Lord)

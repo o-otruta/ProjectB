@@ -88,8 +88,8 @@ namespace ProjectB.Tests.EditMode
 
             ArenaConfig config = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
             Assert.IsNotNull(config);
-            Assert.AreEqual(7, config.ObstaclePrefabs.Length, "Existing 7 ObstaclePrefabs must remain unchanged");
-            Assert.AreEqual(3, config.PropDecorationPrefabs.Length, "Existing 3 PropDecorationPrefabs must remain unchanged");
+            Assert.AreEqual(9, config.ObstaclePrefabs.Length, "the forest's 9 obstacle prefabs (22.3g2) must remain unchanged");
+            Assert.AreEqual(4, config.PropDecorationPrefabs.Length, "and its 4 small props");
             Assert.IsTrue(config.HasBorderPrefabs());
             Assert.AreEqual(2, config.BorderRockPrefabs.Length);
             Assert.AreEqual(2, config.BorderTreePrefabs.Length);

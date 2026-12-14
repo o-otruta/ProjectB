@@ -40,6 +40,16 @@ namespace ProjectB.Data
                  "Ruins and trees grow in the lawns and the stone paths stay open (22.5a4).")]
         [Range(0f, 1f)] public float ObstacleLawnBias;
 
+        [Tooltip("Theme of each obstacle prefab (same order): 0 anywhere, 1 and 2 two themes that take turns over the " +
+                 "arena in patches of ObstacleThemeScale metres, like the forest's groves and ruins (22.3g2). Empty: no themes.")]
+        public int[] ObstaclePrefabThemes;
+
+        [Tooltip("Size of the theme patches, metres.")]
+        [Min(1f)] public float ObstacleThemeScale = 32f;
+
+        [Tooltip("Share of a theme's weight kept in the other theme's patches: a lone column in a grove.")]
+        [Range(0f, 1f)] public float ObstacleThemeLeak = 0.12f;
+
         [Tooltip("Radius around the center (0,0) where no obstacles will spawn")]
         public float SafeZoneRadius = 5f;
 

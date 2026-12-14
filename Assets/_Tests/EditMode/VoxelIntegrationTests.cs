@@ -230,34 +230,41 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void ForestObstaclesAndArenaConfig_HaveAll7PrefabsWithValidColliders()
+        public void ForestObstaclesAndArenaConfig_HaveAll9PrefabsWithValidColliders()
         {
-            string[] names = { "OakTree", "PineTree", "TreeStump", "BoulderLarge", "BoulderSmall", "ForestBush", "FallenLog" };
+            // 22.3g2: the night forest's props after the mockup (ForestArenaPropsBuilder).
+            string[] names =
+            {
+                "ForestTree", "ForestTreeSmall", "ForestStump", "ForestLog", "ForestPillar", "ForestArch",
+                "ForestRuinWall", "ForestRubble", "ForestStele",
+            };
             ArenaConfig config = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
             Assert.IsNotNull(config);
             Assert.IsNotNull(config.ObstaclePrefabs);
-            Assert.AreEqual(7, config.ObstaclePrefabs.Length);
+            Assert.AreEqual(names.Length, config.ObstaclePrefabs.Length);
 
             int obstaclesLayer = LayerMask.NameToLayer("Obstacles");
             for (int i = 0; i < names.Length; i++)
             {
-                string path = $"Assets/_Prefabs/Obstacles/{names[i]}.prefab";
+                string path = $"Assets/_Prefabs/Obstacles/Forest/{names[i]}.prefab";
                 GameObject prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
                 Assert.IsNotNull(prefab, $"Missing {path}");
                 Assert.AreEqual(obstaclesLayer, prefab.layer);
                 Assert.AreSame(prefab, config.ObstaclePrefabs[i], $"ArenaConfig slot {i} mismatch");
+                Assert.IsNotNull(prefab.GetComponent<Collider>(), $"{names[i]} spaces the props with a collider");
 
                 Transform visuals = prefab.transform.Find("Visuals");
                 Assert.IsNotNull(visuals);
                 Assert.AreEqual(Vector3.one, visuals.localScale);
-                Assert.IsNotNull(visuals.GetComponent<MeshFilter>().sharedMesh);
-                Assert.AreEqual(1, visuals.GetComponent<MeshRenderer>().sharedMaterials.Length);
+                Mesh mesh = visuals.GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsNotNull(mesh);
+                Assert.AreEqual(mesh.subMeshCount, visuals.GetComponent<MeshRenderer>().sharedMaterials.Length);
 
-                if (names[i] == "OakTree" || names[i] == "PineTree")
+                if (names[i] == "ForestTree" || names[i] == "ForestTreeSmall")
                 {
                     var cap = prefab.GetComponent<CapsuleCollider>();
                     Assert.IsNotNull(cap);
-                    Assert.LessOrEqual(cap.radius, 0.6f);
+                    Assert.LessOrEqual(cap.radius, 0.6f, "the collider covers the trunk, not the crown");
                 }
             }
         }

@@ -508,6 +508,9 @@ namespace ProjectB.Arena
                 for (int i = 0; i < weights.Length; i++) totalWeight += Mathf.Max(0f, weights[i]);
                 weighted = totalWeight > 0f;
             }
+            ObstacleThemeField themes = ObstacleThemeField.Create(_config.ObstaclePrefabThemes,
+                _config.ObstaclePrefabs.Length, _config.ObstacleThemeScale, _config.ObstacleThemeLeak, CurrentSeed);
+            float[] themedWeights = themes.Enabled ? new float[_config.ObstaclePrefabs.Length] : null;
             GrassScatterPattern lawns = _config.ResolveGrassPattern();
             float lawnBias = _lawnOffset.HasValue ? _config.ObstacleLawnBias : 0f;
             float bridgeApproach = _config.Canals != null ? _config.Canals.BridgeApproach : 0f;
@@ -529,7 +532,9 @@ namespace ProjectB.Arena
                     continue;
 
                 Vector3 position = new Vector3(x, 0f, z);
-                int prefabIdx = weighted ? PickWeighted(weights, totalWeight) : Range(0, _config.ObstaclePrefabs.Length);
+                int prefabIdx = themes.Enabled
+                    ? PickThemed(themes, themes.Theme(x, z), weighted ? weights : null, themedWeights)
+                    : weighted ? PickWeighted(weights, totalWeight) : Range(0, _config.ObstaclePrefabs.Length);
                 GameObject prefab = _config.ObstaclePrefabs[prefabIdx];
                 if (prefab == null) continue;
 
@@ -586,6 +591,20 @@ namespace ProjectB.Arena
             }
 
             Physics.SyncTransforms();
+        }
+
+        /// <summary>22.3g2: a prefab picked by its weight scaled by how much its theme rules the spot.</summary>
+        private int PickThemed(ObstacleThemeField themes, float themeValue, float[] weights, float[] buffer)
+        {
+            int[] prefabThemes = _config.ObstaclePrefabThemes;
+            float total = 0f;
+            for (int i = 0; i < buffer.Length; i++)
+            {
+                float weight = weights != null ? Mathf.Max(0f, weights[i]) : 1f;
+                buffer[i] = weight * themes.WeightFactor(prefabThemes[i], themeValue);
+                total += buffer[i];
+            }
+            return total > 0f ? PickWeighted(buffer, total) : Range(0, buffer.Length);
         }
 
         private int PickWeighted(float[] weights, float total)

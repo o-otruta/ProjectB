@@ -59,7 +59,8 @@ namespace ProjectB.Tests.EditMode
                 }
             }
             float coverage = grow / samples;
-            Assert.That(coverage, Is.InRange(0.25f, 0.35f), $"expected about 30% patch coverage, got {coverage:P0}");
+            // 22.3g2: the forest's lawns grew to about a third of the arena to hold its groves and ruins.
+            Assert.That(coverage, Is.InRange(0.3f, 0.4f), $"expected about 35% patch coverage, got {coverage:P0}");
         }
 
         [Test]

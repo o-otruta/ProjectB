@@ -16,6 +16,7 @@ MonoBehaviour:
   Seed: 0
   FloorMaterial: {fileID: 2100000, guid: e2673a8bcb4481547bf97214ecabcdd5, type: 2}
   GroundDetails: {fileID: 11400000, guid: ac494ff942d6f764da01d57f4113e0ce, type: 2}
+  PropsBlockMovement: 0
   ObstaclePrefabs:
   - {fileID: 6689357994203152866, guid: a9f0562ebab9d3d42b26c2e728f58f5d, type: 3}
   - {fileID: 9042319160900188837, guid: a403124b06d0f044fb68b14fc30032cf, type: 3}
@@ -43,6 +44,9 @@ MonoBehaviour:
   - 1
   - 1.6
   ObstacleLawnBias: 0.95
+  ObstaclePrefabThemes: 
+  ObstacleThemeScale: 32
+  ObstacleThemeLeak: 0.12
   SafeZoneRadius: 5
   EnemyObstacleCellSize: 1
   EnemyObstacleClearance: 0.35
