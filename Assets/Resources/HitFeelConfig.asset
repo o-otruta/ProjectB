@@ -72,13 +72,13 @@ MonoBehaviour:
   markFade: 4
   markMergeDistance: 0.8
   fodderMarkChance: 0.3
-  markVoxelSize: 0.25
+  markVoxelSize: 0.125
   markFloorOffset: 0.012
   markRadius: {x: 0.45, y: 2.2}
   explosionMarkScale: 0.62
-  scorchMark: {r: 0.1, g: 0.077, b: 0.06, a: 0.49}
-  slimeMark: {r: 0.3, g: 0.7, b: 0.28, a: 0.42}
-  boneMark: {r: 0.74, g: 0.68, b: 0.51, a: 0.48}
+  scorchMark: {r: 0.22, g: 0.2, b: 0.19, a: 0.8}
+  slimeMark: {r: 0.75, g: 0.75, b: 0.75, a: 0.45}
+  boneMark: {r: 0.95, g: 0.9, b: 0.78, a: 1}
   eliteStop: 0.045
   miniBossStop: 0.05
   bossStop: 0.06

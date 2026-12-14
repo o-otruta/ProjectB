@@ -1133,6 +1133,23 @@ Shader "ProjectB/ArenaGround"
             return piece;
         }
 
+        // Glow of a mushroom cluster, filtered between the 25 cm cells by hand. WebGL samples a texture with its own
+        // filter whatever sampler the shader names, and the map is point-filtered, so the halo showed its cells on
+        // the tablet (author 14.12.2026). Cells with ink 8 or less hold no glow.
+        half MushroomHalo(float2 uv)
+        {
+            float2 t = uv * _GroundDetailCells - 0.5;
+            float2 base = floor(t);
+            float2 f = t - base;
+            int2 last = (int2)(_GroundDetailCells - 1.0);
+            int2 c0 = clamp((int2)base, 0, last);
+            int2 c1 = clamp((int2)base + 1, 0, last);
+            half4 ink = half4(LOAD_TEXTURE2D(_GroundDetails, c0).r, LOAD_TEXTURE2D(_GroundDetails, int2(c1.x, c0.y)).r,
+                LOAD_TEXTURE2D(_GroundDetails, int2(c0.x, c1.y)).r, LOAD_TEXTURE2D(_GroundDetails, c1).r);
+            half4 glow = saturate((ink * 255.0h - 8.0h) / 247.0h);
+            return lerp(lerp(glow.x, glow.y, (half)f.x), lerp(glow.z, glow.w, (half)f.x), (half)f.y);
+        }
+
         half3 PaintGroundDetails(GroundSurface surface, half3 albedo)
         {
             float2 uv = (surface.positionWS.xz - _GroundDetailRect.xy) * _GroundDetailRect.zw;
@@ -1166,10 +1183,7 @@ Shader "ProjectB/ArenaGround"
                     // Roots lie on top of the soil, so the prop's ground shade darkens them only half as much.
                     albedo = lerp(albedo, rootCol * lerp(1.0h, GroundOcclusion(xz), 0.5h), roots);
                     if (ink > 8.0h)
-                    {
-                        half softInk = SAMPLE_TEXTURE2D_LOD(_GroundDetails, sampler_LinearClamp, uv, 0).r;
-                        albedo += _MushroomHalo.rgb * saturate((softInk * 255.0h - 8.0h) / 247.0h);
-                    }
+                        albedo += _MushroomHalo.rgb * MushroomHalo(uv);
                 }
             }
             return albedo;

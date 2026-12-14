@@ -97,13 +97,19 @@ namespace ProjectB.Data
         [Min(0.01f)] public float markFade = 4f;
         [Min(0f)] public float markMergeDistance = 0.8f;
         [Range(0f, 1f)] public float fodderMarkChance = 0.3f;
-        [Min(0.01f)] public float markVoxelSize = 0.25f;
+        [Tooltip("Floor voxel of scorch and slime stains; bones lie one per two voxels.")]
+        [Min(0.01f)] public float markVoxelSize = 0.125f;
         [Min(0f)] public float markFloorOffset = 0.012f;
         public Vector2 markRadius = new(0.45f, 2.2f);
         [Min(0.01f)] public float explosionMarkScale = 0.62f;
-        public Color scorchMark = new(0.10f, 0.077f, 0.060f, 0.49f);
-        public Color slimeMark = new(0.3f, 0.7f, 0.28f, 0.42f);
-        public Color boneMark = new(0.74f, 0.68f, 0.51f, 0.48f);
+        // Marks multiply the floor drawn under them (2 x multiply), so they are lit like the floor: rgb 0.5 keeps the
+        // floor, below darkens, above brightens; a = strength.
+        [Tooltip("2 x multiply factor of explosion soot (0.5 keeps the floor), a = strength.")]
+        public Color scorchMark = new(0.22f, 0.2f, 0.19f, 0.8f);
+        [Tooltip("Multiplies the enemy's death colour into the slime stain factor, a = strength.")]
+        public Color slimeMark = new(0.75f, 0.75f, 0.75f, 0.45f);
+        [Tooltip("2 x multiply factor of the bone pieces (0.5 keeps the floor), a = strength.")]
+        public Color boneMark = new(0.95f, 0.9f, 0.78f, 1f);
 
         [Header("Hit-stop")]
         [Min(0f)] public float eliteStop = 0.045f;

@@ -127,7 +127,8 @@ namespace ProjectB.Visuals
             {
                 GroundMarkKind.Scorch => config.scorchMark,
                 GroundMarkKind.Bones => config.boneMark,
-                _ => new Color(color.r, color.g, color.b, config.slimeMark.a)
+                _ => new Color(color.r * config.slimeMark.r, color.g * config.slimeMark.g, color.b * config.slimeMark.b,
+                    config.slimeMark.a)
             };
             mark.Transform.position = position;
             RefreshLifetime(ref mark, now);
