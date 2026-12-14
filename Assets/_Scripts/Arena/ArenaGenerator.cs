@@ -45,6 +45,9 @@ namespace ProjectB.Arena
         private readonly List<ExplosiveBarrel> _spawnedBarrels = new List<ExplosiveBarrel>();
         private readonly List<GameObject> _spawnedObstacles = new List<GameObject>();
         private readonly List<GameObject> _canalBridges = new List<GameObject>();
+        // Lawn noise offset chosen before the obstacles when they keep to the lawns (ObstacleLawnBias); the grass, the
+        // lawn-biased props and the floor then share it. Null: the decoration pass picks it, as before.
+        private Vector2? _lawnOffset;
         private readonly List<Vector3> _obstacleFootprints = new List<Vector3>();
         private readonly List<float> _obstacleFootprintRadii = new List<float>();
         private readonly List<ArenaLightSource> _arenaLights = new List<ArenaLightSource>();
@@ -68,6 +71,11 @@ namespace ProjectB.Arena
         public ObstacleGrid ObstacleGrid { get; private set; }
         /// <summary>Poison canals of this arena (22.5a4); empty on maps without them.</summary>
         public CanalLayout Canals { get; private set; } = CanalLayout.Empty(1f);
+        /// <summary>
+        /// Lawn noise offset shared by the obstacles, grass and floor when the obstacles keep to the lawns
+        /// (<see cref="ArenaConfig.ObstacleLawnBias"/>); null when the decoration pass picks it.
+        /// </summary>
+        public Vector2? LawnOffset => _lawnOffset;
         public float ArenaSize => _config != null ? _config.ArenaSize : 100f;
         public IReadOnlyList<ExplosiveBarrel> SpawnedBarrels => _spawnedBarrels;
         public IReadOnlyList<GameObject> SpawnedObstacles => _spawnedObstacles;
@@ -213,6 +221,13 @@ namespace ProjectB.Arena
             ClearArena();
             // Own RNG from the seed: maps without canals keep their layout.
             Canals = CanalLayout.Generate(_config.Canals, _config.ArenaSize, CurrentSeed);
+            _lawnOffset = null;
+            if (_config.ObstacleLawnBias > 0f && _config.ResolveGrassPattern().Enabled)
+            {
+                // Own RNG from the seed: maps whose obstacles ignore the lawns keep their layout.
+                var lawnRng = new System.Random(unchecked(CurrentSeed * 43 + 2097));
+                _lawnOffset = new Vector2((float)lawnRng.NextDouble() * 1000f, (float)lawnRng.NextDouble() * 1000f);
+            }
 
             GenerateFloor();
             GenerateBoundaries();
@@ -474,6 +489,17 @@ namespace ProjectB.Arena
 
             var placedPositions = new List<Vector3>(count);
             var placedRadii = new List<float>(count);
+            float[] weights = _config.ObstaclePrefabWeights;
+            bool weighted = weights != null && weights.Length == _config.ObstaclePrefabs.Length;
+            float totalWeight = 0f;
+            if (weighted)
+            {
+                for (int i = 0; i < weights.Length; i++) totalWeight += Mathf.Max(0f, weights[i]);
+                weighted = totalWeight > 0f;
+            }
+            GrassScatterPattern lawns = _config.ResolveGrassPattern();
+            float lawnBias = _lawnOffset.HasValue ? _config.ObstacleLawnBias : 0f;
+            float bridgeApproach = _config.Canals != null ? _config.Canals.BridgeApproach : 0f;
 
             GameObject obstaclesContainer = new GameObject("Obstacles");
             obstaclesContainer.transform.SetParent(transform);
@@ -492,12 +518,19 @@ namespace ProjectB.Arena
                     continue;
 
                 Vector3 position = new Vector3(x, 0f, z);
-                int prefabIdx = Range(0, _config.ObstaclePrefabs.Length);
+                int prefabIdx = weighted ? PickWeighted(weights, totalWeight) : Range(0, _config.ObstaclePrefabs.Length);
                 GameObject prefab = _config.ObstaclePrefabs[prefabIdx];
                 if (prefab == null) continue;
 
+                if (lawnBias > 0f)
+                {
+                    float cover = lawns.Acceptance(lawns.Noise(x, z, _lawnOffset.Value.x, _lawnOffset.Value.y));
+                    if (_rng.NextDouble() > Mathf.Lerp(1f - lawnBias, 1f, cover)) continue;
+                }
+
                 float clearanceRadius = prefabClearanceRadii[prefabIdx];
                 if (Canals.NearCanal(x, z, clearanceRadius)) continue;
+                if (!Canals.IsEmpty && Canals.NearBridgeApproach(x, z, clearanceRadius, bridgeApproach)) continue;
 
                 // Check against already-placed obstacles in this pass
                 bool overlapsPlaced = false;
@@ -543,6 +576,17 @@ namespace ProjectB.Arena
             Physics.SyncTransforms();
         }
 
+        private int PickWeighted(float[] weights, float total)
+        {
+            float pick = (float)_rng.NextDouble() * total;
+            for (int i = 0; i < weights.Length; i++)
+            {
+                pick -= Mathf.Max(0f, weights[i]);
+                if (pick <= 0f) return i;
+            }
+            return weights.Length - 1;
+        }
+
         /// <summary>
         /// Sprint 20.6: lanterns and braziers as obstacles near the centre, spaced so only a few light the frame.
         /// Own RNG from the seed: the rest of the arena keeps its layout.
@@ -578,6 +622,8 @@ namespace ProjectB.Arena
                 if (prefab == null) continue;
                 float clearance = ComputeObstacleClearanceRadius(prefab) + padding;
                 if (Canals.NearCanal(position.x, position.z, clearance)) continue;
+                if (!Canals.IsEmpty && Canals.NearBridgeApproach(position.x, position.z, clearance, _config.Canals.BridgeApproach))
+                    continue;
 
                 bool blocked = false;
                 for (int i = 0; i < _arenaLights.Count && !blocked; i++)
@@ -730,7 +776,8 @@ namespace ProjectB.Arena
                 edgeRngSeed: unchecked(CurrentSeed * 41 + 2096),
                 mossCushionChance: mossCushionChance,
                 grassOnSoil: grassOnSoil,
-                canals: Canals);
+                canals: Canals,
+                lawnOffset: _lawnOffset);
         }
 
         private void GenerateBorderScenery()

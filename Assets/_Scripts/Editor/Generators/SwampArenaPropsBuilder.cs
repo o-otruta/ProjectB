@@ -32,18 +32,22 @@ namespace ProjectB.Editor
             public readonly float Radius;      // capsule radius, metres
             public readonly float Height;      // collider height, metres
             public readonly float Footprint;   // box: share of the mesh footprint the collider covers
+            public readonly Vector2 Size;      // box: explicit footprint (x, z) in metres, when the mesh has loose rubble
 
-            public ObstacleSpec(string model, Shape shape, float radius, float height, float footprint = 0.85f)
+            public ObstacleSpec(string model, Shape shape, float radius, float height, float footprint = 0.85f,
+                float sizeX = 0f, float sizeZ = 0f)
             {
                 Model = model;
                 Shape = shape;
                 Radius = radius;
                 Height = height;
                 Footprint = footprint;
+                Size = new Vector2(sizeX, sizeZ);
             }
         }
 
-        // Forest slot -> swamp model, colliders sized like the forest ones (trunk, not the crown).
+        // The forest's seven slots, then the ruins and trees of the author's mockup; colliders cover the trunk or the
+        // masonry, not crowns and loose rubble.
         private static readonly ObstacleSpec[] Obstacles =
         {
             new("SwampDeadTree", Shape.Capsule, 0.5f, 2.5f),   // OakTree
@@ -53,7 +57,14 @@ namespace ProjectB.Editor
             new("SwampGrave", Shape.Box, 0f, 1.4f, 0.75f),     // BoulderSmall
             new("SwampReeds", Shape.Capsule, 0.55f, 1.2f),     // ForestBush
             new("SwampFence", Shape.Box, 0f, 1.1f, 0.9f),      // FallenLog
+            new("SwampPillar", Shape.Capsule, 0.55f, 2.8f),
+            new("SwampPillarBroken", Shape.Box, 0f, 1.4f, 0.8f),
+            new("SwampRuinWall", Shape.Box, 0f, 2.0f, 0f, 3.4f, 0.8f),
+            new("SwampMossTree", Shape.Capsule, 0.45f, 2.5f),
         };
+
+        // Relative chances, in the order above: the mockup is mostly leafy and dead trees, columns, walls and graves.
+        private static readonly float[] ObstacleWeights = { 1.2f, 0.8f, 0.8f, 0.6f, 1.2f, 1.2f, 0.6f, 1.2f, 1.0f, 1.0f, 1.6f };
 
         private readonly struct LightSpec
         {
@@ -86,13 +97,17 @@ namespace ProjectB.Editor
             new("SwampCandles", 0.45f, 1.0f, new Color(1f, 0.76f, 0.46f), 1.9f, 6.5f, 0.75f, 0.08f),
             // Brazier -> iron lantern on a crooked pole: the glass hangs 1.2-1.7 m up.
             new("SwampLantern", 0.35f, 2.3f, new Color(1f, 0.8f, 0.52f), 2.1f, 7.5f, 1.5f, 0.04f),
+            // Stone brazier with green fire (the mockup): the flames burn 1.2-2.1 m up.
+            // Green reads far brighter than the warm lights at the same intensity: weaker and shorter.
+            new("SwampBrazier", 0.45f, 1.3f, new Color(0.45f, 1f, 0.3f), 1.5f, 6.5f, 1.6f, 0.07f),
         };
 
-        private static readonly float[] LightWeights = { 0.6f, 0.4f };
+        private static readonly float[] LightWeights = { 0.3f, 0.2f, 0.5f };
 
-        // MossyRuin / ForestMushroom / WildFlower slots: few per frame, instanced, no colliders.
-        private static readonly string[] SmallProps = { "SwampMushrooms", "SwampBones", "SwampCross" };
-        private static readonly float[] SmallPropWeights = { 0.45f, 0.3f, 0.25f };
+        // Small props: many per arena, instanced, no colliders.
+        private static readonly string[] SmallProps =
+            { "SwampMushrooms", "SwampBones", "SwampCross", "SwampRubble", "SwampRoots" };
+        private static readonly float[] SmallPropWeights = { 0.35f, 0.2f, 0.15f, 0.15f, 0.15f };
 
         // Plank bridge over the poison canals (CanalSettings.BridgePrefab): walked along z, 3 m wide, its canal span 3 m.
         private const string BridgeModel = "SwampBridge";
@@ -100,9 +115,10 @@ namespace ProjectB.Editor
         private const float BridgeRailX = 1.4f;       // rail centre: the posts stand on the deck edge, 1.3-1.5 m out
         private const float BridgeRailLength = 3.0f;  // the canal span: the deck ends on the banks are open
 
-        // Primary lawn grass and its weights; seam and edge wisps go to their own slots.
+        // Primary lawn grass and its weights; seam and edge wisps go to their own slots. Green sedge and moss hummocks
+        // lead, as on the mockup's lawns; straw grass, cotton grass and heather only vary them.
         private static readonly string[] Grass = { "Sedge", "Cotton", "Dry", "Hummock", "Heather" };
-        private static readonly float[] GrassWeights = { 6.0f, 1.6f, 4.0f, 1.4f, 0.8f };
+        private static readonly float[] GrassWeights = { 6.0f, 1.2f, 2.2f, 1.6f, 0.5f };
 
         [MenuItem("ProjectB/Arena/Build Swamp Props")]
         public static void Build()
@@ -143,6 +159,7 @@ namespace ProjectB.Editor
             var config = AssetDatabase.LoadAssetAtPath<ArenaConfig>(ArenaConfigPath);
             Undo.RecordObject(config, "Build Swamp Props");
             config.ObstaclePrefabs = obstacles;
+            config.ObstaclePrefabWeights = (float[])ObstacleWeights.Clone();
             config.LightPrefabs = lights;
             config.LightPrefabWeights = (float[])LightWeights.Clone();
             config.DecorationPrefabs = grass;
@@ -237,8 +254,13 @@ namespace ProjectB.Editor
             {
                 Bounds b = mesh.bounds;
                 var box = root.AddComponent<BoxCollider>();
-                box.size = new Vector3(b.size.x * spec.Footprint, spec.Height, b.size.z * spec.Footprint);
-                box.center = new Vector3(b.center.x, spec.Height * 0.5f, b.center.z);
+                bool explicitSize = spec.Size.x > 0f && spec.Size.y > 0f;
+                box.size = explicitSize
+                    ? new Vector3(spec.Size.x, spec.Height, spec.Size.y)
+                    : new Vector3(b.size.x * spec.Footprint, spec.Height, b.size.z * spec.Footprint);
+                box.center = explicitSize
+                    ? new Vector3(0f, spec.Height * 0.5f, 0f)
+                    : new Vector3(b.center.x, spec.Height * 0.5f, b.center.z);
             }
 
             return SavePrefab(root, $"{ObstaclePrefabs}/{spec.Model}.prefab");

@@ -31,6 +31,8 @@ namespace ProjectB.Data
         [Range(0f, 0.5f)] public float HeroFallMargin = 0.3f;
         [Tooltip("Ground this far from any canal counts as firm: Second Wind and revive put the hero back there.")]
         [Min(0.5f)] public float FirmGroundDistance = 1f;
+        [Tooltip("Ground kept free of obstacles and lights beyond each end of a bridge, in metres: the way onto it stays open.")]
+        [Min(0f)] public float BridgeApproach = 3f;
         [Tooltip("Bridge model, walked along z with its deck centred on the pivot; it must fit Width x BridgeWidth " +
                  "(its rail colliders keep the hero on the deck).")]
         public GameObject BridgePrefab;
@@ -131,6 +133,33 @@ namespace ProjectB.Data
         {
             return IsLiquid(x, z) && IsLiquid(x + margin, z) && IsLiquid(x - margin, z)
                 && IsLiquid(x, z + margin) && IsLiquid(x, z - margin);
+        }
+
+        /// <summary>
+        /// True when a circle of <paramref name="radius"/> metres touches a bridge or the ground <paramref name="approach"/>
+        /// metres beyond either of its ends: obstacles there would block the way onto the bridge.
+        /// </summary>
+        public bool NearBridgeApproach(float x, float z, float radius, float approach)
+        {
+            for (int i = 0; i < bridges.Count; i++)
+            {
+                RectInt r = bridges[i].Rect;
+                float minX = r.xMin, maxX = r.xMax, minZ = r.yMin, maxZ = r.yMax;
+                if (bridges[i].AlongX)
+                {
+                    minX -= approach;
+                    maxX += approach;
+                }
+                else
+                {
+                    minZ -= approach;
+                    maxZ += approach;
+                }
+                float nx = Mathf.Clamp(x, minX, maxX);
+                float nz = Mathf.Clamp(z, minZ, maxZ);
+                if ((nx - x) * (nx - x) + (nz - z) * (nz - z) <= radius * radius) return true;
+            }
+            return false;
         }
 
         /// <summary>True when any square within <paramref name="radius"/> metres (square neighbourhood) is canal.</summary>

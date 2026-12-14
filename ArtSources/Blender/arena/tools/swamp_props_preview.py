@@ -36,15 +36,17 @@ for name, m in models.items():
 
 ns["setup_stage"](floor_size=120.0)
 scene = bpy.context.scene
-# Fog-free night look like the enemy sheets; a touch of lilac in the world colour (palette A).
+# Fog-free night look like the enemy sheets.
 scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.07, 0.065, 0.11, 1)
 
 # Line-up: obstacles in the back row, lights and small props in front, the Knight for scale.
 layout = {
-    "SwampDeadTree": (-9.0, 3.0), "SwampSnag": (-5.0, 3.0), "SwampStump": (-2.0, 3.0), "SwampCrypt": (1.2, 3.0),
-    "SwampGrave": (4.4, 3.0), "SwampReeds": (7.0, 3.0), "SwampFence": (10.4, 3.0),
-    "SwampCandles": (-7.0, -1.0), "SwampLantern": (-4.5, -1.0), "SwampBones": (0.5, -1.0),
-    "SwampMushrooms": (2.5, -1.0), "SwampCross": (4.5, -1.0),
+    "SwampPillar": (-11.0, 7.5), "SwampPillarBroken": (-7.0, 7.5), "SwampRuinWall": (-1.5, 7.5),
+    "SwampMossTree": (5.0, 7.5), "SwampBridge": (11.0, 7.5),
+    "SwampDeadTree": (-12.0, 3.0), "SwampSnag": (-8.0, 3.0), "SwampStump": (-5.0, 3.0), "SwampCrypt": (-1.8, 3.0),
+    "SwampGrave": (1.4, 3.0), "SwampReeds": (4.0, 3.0), "SwampFence": (7.4, 3.0),
+    "SwampCandles": (-9.0, -1.0), "SwampLantern": (-6.5, -1.0), "SwampBrazier": (-4.2, -1.0), "SwampBones": (0.5, -1.0),
+    "SwampMushrooms": (2.5, -1.0), "SwampCross": (4.5, -1.0), "SwampRubble": (6.5, -1.0), "SwampRoots": (9.0, -1.0),
 }
 for name in models:
     x, y = layout.get(name, (0.0, 0.0))
@@ -71,6 +73,6 @@ if TILES:
             o.hide_render = False
 
 # Game scale: ~30 px per metre at 907x510 -> 60 px per metre at 2x.
-ns["render_view"](os.path.join(SHOTS, "lineup.png"), (0.7, 1.2, 0.0), 59, 60, res=(1800, 640), ortho_scale=30.0)
+ns["render_view"](os.path.join(SHOTS, "lineup.png"), (-0.5, 3.0, 0.0), 59, 60, res=(1800, 900), ortho_scale=30.0)
 import json
 print("STATS " + json.dumps(stats))

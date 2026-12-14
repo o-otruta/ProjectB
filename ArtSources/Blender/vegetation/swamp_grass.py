@@ -1,8 +1,9 @@
 """Sprint 22.5a4: grass library of the Poison Swamp (map 2), exported next to the forest one.
 
 Same voxel size, tuft layout and bend weight (UV.v) as grass.py, so the swamp tufts sway with the same VoxelLit wind.
-Palette: grey-olive sedge, straw bog grass, cream cotton-grass heads, olive moss hummocks and lilac heather. No bright
-green (poison only) and no red (danger only).
+Palette: deep green sedge with pale green tips and lime-green moss hummocks, after the author's mockup (CONTEXT
+decision 27: lime is allowed in the swamp's surroundings, poison stands out by brightness and glow), straw bog grass,
+cream cotton-grass heads and lilac heather. No red (danger only).
 
     blender -b --python ArtSources/Blender/vegetation/swamp_grass.py
 """
@@ -17,10 +18,10 @@ HERE = Path(__file__).resolve().parent
 UNITY = HERE.parents[2] / "Assets/_VoxelModels/SwampGrass"
 PALETTE_PNG = "grass_swamp.png"
 PALETTE = (
-    "#2c3024", "#434933", "#5f6645", "#838a5f",  # 0-3   sedge: root -> grey-olive body -> pale tip
+    "#1d2e1c", "#2b4826", "#3f6a2c", "#5f8f36",  # 0-3   sedge: root -> deep green body -> pale green tip
     "#3b3426", "#5a4f37", "#7f714d", "#a7976c",  # 4-7   dry bog grass: peat root -> straw tip
     "#bdb8aa", "#e6e1d3",                        # 8-9   cotton-grass heads
-    "#2f3420", "#454c2b", "#5d6638",             # 10-12 hummock moss, olive
+    "#2a4219", "#3d6320", "#558a29",             # 10-12 hummock moss, lime green
     "#3a3330", "#7d6894", "#a08bb8",             # 13-15 heather: twigs, lilac flowers
 )
 MAX_VERTICES = 700
@@ -65,7 +66,7 @@ def build_swamp_grass(builder):
             blade(part, x, y, height, (lean[0] * reach, lean[1] * reach), start + 1, start + 2, tip)
         return part
 
-    # Tall slender sedge: the most common tuft, a vertical grey-olive bristle instead of the forest's round tussock.
+    # Tall slender sedge: the most common tuft, a vertical green bristle instead of the forest's round tussock.
     tuft("Sedge", (5, 7, 5, 6, 5, 7, 6, 5, 9, 8, 10, 8), spread=1)
 
     # Cotton grass: sedge with cream heads on bare stalks - the bog's signature, reads as pale dots at game zoom.
@@ -78,7 +79,7 @@ def build_swamp_grass(builder):
     # Straw bog grass, flatter and splayed.
     tuft("Dry", (3, 4, 3, 5, 3, 4, 4, 3, 5, 6, 5, 5), start=4, spread=2)
 
-    # Moss hummock: a low olive mound with a few short sedge blades on top.
+    # Moss hummock: a low moss mound with a few short sedge blades on top.
     hummock = model.add(builder.Part("Hummock", (0.5, 0.5, 0)))
     hummock.box(-3, 3, -3, 3, 0, 0, 10)
     for cx, cy in ((-3, -3), (3, -3), (-3, 3), (3, 3)):

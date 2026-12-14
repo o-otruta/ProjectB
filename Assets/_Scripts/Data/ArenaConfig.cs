@@ -25,6 +25,13 @@ namespace ProjectB.Data
         [Tooltip("Maximum number of obstacles to spawn")]
         public int MaxObstacles = 30;
 
+        [Tooltip("Relative chance of each obstacle prefab (same order); empty: all equally likely.")]
+        public float[] ObstaclePrefabWeights;
+
+        [Tooltip("Share of obstacle spots outside the lawns that are turned down (0: obstacles anywhere, 1: lawns only). " +
+                 "Ruins and trees grow in the lawns and the stone paths stay open (22.5a4).")]
+        [Range(0f, 1f)] public float ObstacleLawnBias;
+
         [Tooltip("Radius around the center (0,0) where no obstacles will spawn")]
         public float SafeZoneRadius = 5f;
 

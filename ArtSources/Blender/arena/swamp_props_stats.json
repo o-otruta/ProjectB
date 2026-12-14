@@ -62,6 +62,15 @@
   "top_area_m2": 0.75,
   "voxels": 219
  },
+ "SwampBridge": {
+  "size_m": [
+   3.0,
+   4.0,
+   1.1
+  ],
+  "top_area_m2": 11.56,
+  "voxels": 1839
+ },
  "SwampCandles": {
   "size_m": [
    1.0,
@@ -91,12 +100,12 @@
  },
  "SwampMushrooms": {
   "size_m": [
-   0.7,
-   0.5,
-   0.5
+   0.9,
+   0.8,
+   0.7
   ],
-  "top_area_m2": 0.22,
-  "voxels": 66
+  "top_area_m2": 0.42,
+  "voxels": 110
  },
  "SwampCross": {
   "size_m": [
@@ -107,13 +116,67 @@
   "top_area_m2": 0.25,
   "voxels": 49
  },
- "SwampBridge": {
+ "SwampPillar": {
   "size_m": [
-   3.0,
-   4.0,
-   1.1
+   1.8,
+   1.4,
+   2.8
   ],
-  "top_area_m2": 11.56,
-  "voxels": 1839
+  "top_area_m2": 1.37,
+  "voxels": 1896
+ },
+ "SwampPillarBroken": {
+  "size_m": [
+   2.9,
+   1.5,
+   1.5
+  ],
+  "top_area_m2": 2.42,
+  "voxels": 1569
+ },
+ "SwampRuinWall": {
+  "size_m": [
+   3.5,
+   1.6,
+   2.4
+  ],
+  "top_area_m2": 3.14,
+  "voxels": 3119
+ },
+ "SwampMossTree": {
+  "size_m": [
+   2.8,
+   2.6,
+   3.6
+  ],
+  "top_area_m2": 4.96,
+  "voxels": 5830
+ },
+ "SwampBrazier": {
+  "size_m": [
+   1.0,
+   0.9,
+   2.4
+  ],
+  "top_area_m2": 0.82,
+  "voxels": 720
+ },
+ "SwampRubble": {
+  "size_m": [
+   0.9,
+   0.8,
+   0.5
+  ],
+  "top_area_m2": 0.51,
+  "voxels": 174
+ },
+ "SwampRoots": {
+  "size_m": [
+   1.5,
+   1.0,
+   0.2
+  ],
+  "top_area_m2": 0.37,
+  "voxels": 53
  }
 }

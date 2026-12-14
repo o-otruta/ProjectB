@@ -151,7 +151,8 @@ namespace ProjectB.Arena
             int? edgeRngSeed = null,
             float mossCushionChance = 0.16f,
             bool grassOnSoil = false,
-            ProjectB.Data.CanalLayout canals = null)
+            ProjectB.Data.CanalLayout canals = null,
+            Vector2? lawnOffset = null)
         {
             Clear();
 
@@ -364,6 +365,13 @@ namespace ProjectB.Arena
                 // seam wisps and lawn-biased props share one deterministic coordinate frame.
                 lawnOffsetX = (float)rng.NextDouble() * 1000f;
                 lawnOffsetZ = (float)rng.NextDouble() * 1000f;
+                // A map whose obstacles keep to the lawns chose the offset before them (the draws above still happen,
+                // so the rest of the scatter stays on the same random stream).
+                if (lawnOffset.HasValue)
+                {
+                    lawnOffsetX = lawnOffset.Value.x;
+                    lawnOffsetZ = lawnOffset.Value.y;
+                }
                 GrassPatchOffset = new Vector2(lawnOffsetX, lawnOffsetZ);
 
                 if (actualPrimary > 0)
