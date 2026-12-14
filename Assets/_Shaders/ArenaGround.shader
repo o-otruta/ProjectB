@@ -516,19 +516,12 @@ Shader "ProjectB/ArenaGround"
             return GrooveFromWall((half)saturate(depth / max(0.001, _GrooveDepth * 0.5)), cellBottom);
         }
 
-        #if defined(_GROUND_RELIEF)
-        bool HitStone(float2 origin, float2 travel, float2 inverseTravel, float startHeight, float heightRange,
-            float topHeight, float2 slope, float tile, float halfSize, float radius, out float hit, out half wall)
+        #if defined(_GROUND_RELIEF) || defined(_GROUND_GROOVES)
+        // Enter the rounded footprint along the ray, starting at the first point below the stone top.
+        bool EnterStoneFootprint(float2 origin, float2 travel, float2 inverseTravel, float top,
+            float halfSize, float radius, out float hit)
         {
-            float top = (startHeight - topHeight - dot(origin, slope) * tile)
-                / max(1e-4, heightRange + dot(travel, slope) * tile);
             hit = top;
-            wall = 0.0h;
-            float2 localPos = origin + travel * top;
-            float2 outward;
-            if (top >= 0.0 && top <= 1.0 && StoneEdge(localPos, halfSize, radius, outward) <= 0.0)
-                return true;
-
             float2 near = (-sign(inverseTravel) * halfSize - origin) * inverseTravel;
             float2 far = (sign(inverseTravel) * halfSize - origin) * inverseTravel;
             float enter = max(0.0, max(near.x, near.y));
@@ -536,7 +529,7 @@ Shader "ProjectB/ArenaGround"
             if (enter > exit || exit < top) return false;
 
             hit = max(enter, top);
-            localPos = origin + travel * hit;
+            float2 localPos = origin + travel * hit;
             float2 corner = sign(localPos) * (halfSize - radius);
             float2 delta = localPos - corner;
             if (all(abs(localPos) > halfSize - radius) && dot(delta, delta) > radius * radius)
@@ -550,6 +543,22 @@ Shader "ProjectB/ArenaGround"
                 if (hit > exit) return false;
             }
 
+            return true;
+        }
+        #endif
+
+        #if defined(_GROUND_RELIEF)
+        bool HitStone(float2 origin, float2 travel, float2 inverseTravel, float startHeight, float heightRange,
+            float topHeight, float2 slope, float tile, float halfSize, float radius, out float hit, out half wall)
+        {
+            float top = (startHeight - topHeight - dot(origin, slope) * tile)
+                / max(1e-4, heightRange + dot(travel, slope) * tile);
+            hit = top;
+            wall = 0.0h;
+            float2 outward;
+            if (top >= 0.0 && top <= 1.0 && StoneEdge(origin + travel * top, halfSize, radius, outward) <= 0.0)
+                return true;
+            if (!EnterStoneFootprint(origin, travel, inverseTravel, top, halfSize, radius, hit)) return false;
             wall = saturate((hit - top) * heightRange / max(0.001, _GrooveDepth * 0.5));
             return true;
         }
@@ -770,17 +779,31 @@ Shader "ProjectB/ArenaGround"
             #endif
 
             #if defined(_GROUND_GROOVES)
-            // Grooves without parallax (weak GPUs): outside the stone outline, the groove side facing the camera shows
-            // the wall of the stone behind it along the view (this cell's stone, or the next one past the groove), the
-            // rest is the groove bottom. Same groove colours and wall normals as the traced relief, for one edge test.
+            // Keep the tops fixed on the floor plane. Inside the groove, check the actual rounded footprints
+            // along the view. Mirroring the current edge creates wedges at corners and staggered row joints.
             if (surface.relief >= 0.01h && _GrooveWidth >= 0.001 && edge < 0.0)
             {
-                float2 viewH = -toView.xz * rsqrt(max(dot(toView.xz, toView.xz), 1e-6));
-                float travelPerDepth = length(toView.xz) / max(toView.y, 0.01);
-                float facing = dot(outward, viewH);
-                float gap = -edge;
-                float behind = facing < 0.0 ? gap : max(0.0, (0.5 - halfSize) * 2.0 - gap);
-                float depth = behind * tile / max(1e-3, abs(facing) * travelPerDepth);
+                float2 travel = -toView.xz * (cellBottom / (tile * max(toView.y, 0.01)));
+                float2 invTravel = (step(0.0, travel) * 2.0 - 1.0) / max(abs(travel), 1e-5);
+                float2 stoneOrigin = cellOrigin;
+                float hit;
+                bool wall = EnterStoneFootprint(f - 0.5, travel, invTravel, 0.0, halfSize, radius, hit);
+                if (!wall && any(GridCell(grid + travel) != surface.cell))
+                {
+                    float exitT = TileExit(f, travel);
+                    float2 nextCell = GridCell(grid + travel * exitT + sign(travel) * 1e-4);
+                    CellData nextStone = LoadCell(nextCell);
+                    if (!nextStone.isSoil && !nextStone.isCanal)
+                    {
+                        float2 nextSlope;
+                        float nextHeight, nextBottom;
+                        EvaluateCellStone(nextStone, surface.relief, maxSlope, nextSlope, nextHeight,
+                            halfSize, radius, nextBottom);
+                        stoneOrigin = CellOrigin(nextCell);
+                        wall = EnterStoneFootprint(grid - stoneOrigin - 0.5, travel, invTravel, exitT,
+                            halfSize, radius, hit);
+                    }
+                }
                 surface.groove = 1.0h;
                 surface.normalWS = half3(0.0h, 1.0h, 0.0h);
                 #if defined(_GROUND_SOIL)
@@ -790,14 +813,15 @@ Shader "ProjectB/ArenaGround"
                     surface.soil = 1.0h;
                 }
                 #endif
-                if (depth < cellBottom)
+                if (wall)
                 {
-                    half2 wallNormal = (half2)(facing < 0.0 ? outward : -outward);
-                    surface.groove = GrooveFromWallDepth(depth, cellBottom) * (cellData.nearSoil ? _SoilWallShade : 1.0h);
+                    StoneEdge(grid + travel * hit - stoneOrigin - 0.5, halfSize, radius, outward);
+                    surface.groove = GrooveFromWallDepth(hit * cellBottom, cellBottom)
+                        * (cellData.nearSoil ? _SoilWallShade : 1.0h);
                     surface.soil = 0.0h;
-                    surface.normalWS = normalize(half3(wallNormal.x, 0.15h, wallNormal.y));
+                    surface.normalWS = normalize(half3(outward.x, 0.15h, outward.y));
                 }
-                surface.positionWS.y -= min(depth, cellBottom);
+                surface.positionWS.y -= (wall ? hit : 1.0) * cellBottom;
                 // Worked out here, while the groove is known, and only applied in GroundAlbedo: worked out there, it
                 // kept enough values alive to cost the Adreno 610 a third of the floor's time.
                 surface.grooveMoss = GrooveMossAmount(positionWS.xz, surface.cell, surface.grassCoverage,

@@ -62,14 +62,32 @@ MonoBehaviour:
     keywords: []
     later: 0
   - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: BakeCells
+    keywords:
+    - _GROUND_CANALS
+    - _GROUND_SOIL
+    later: 1
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
     pass: BakeMoss
     keywords: []
     later: 0
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: BakeMoss
+    keywords:
+    - _GROUND_CANALS
+    later: 1
   - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
     pass: BakeSurface
     keywords:
     - _GROUND_GROOVES
     later: 0
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: BakeSurface
+    keywords:
+    - _GROUND_CANALS
+    - _GROUND_GROOVES
+    - _GROUND_SOIL
+    later: 1
   - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
     pass: ForwardLit
     keywords:
@@ -77,6 +95,33 @@ MonoBehaviour:
     - _GROUND_BAKED
     - _MAIN_LIGHT_SHADOWS
     later: 0
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_BAKED
+    - _GROUND_CANALS
+    - _GROUND_SOIL
+    - _MAIN_LIGHT_SHADOWS
+    later: 1
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_CANALS
+    - _GROUND_GROOVES
+    - _GROUND_SOIL
+    - _MAIN_LIGHT_SHADOWS
+    later: 1
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_CANALS
+    - _GROUND_RELIEF
+    - _GROUND_SOIL
+    - _MAIN_LIGHT_SHADOWS
+    later: 1
   - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
     pass: ForwardLit
     keywords:
