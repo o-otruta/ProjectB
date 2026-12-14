@@ -50,6 +50,9 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1f, forestFloor.GetFloat("_GroundSoil"), "the toggle matches the keyword");
             Assert.AreEqual(1f, forestFloor.GetFloat("_SoilMosaic"), "forest lawns are a grass mosaic");
             Assert.Less(forestFloor.GetFloat("_SoilDepth"), 0.03f, "the grass lies about level with the stone tops");
+            // The moss by the grass takes the grass tones and turns into the moss colour further out (author 14.12.2026).
+            Vector4 blend = forestFloor.GetVector("_MosaicMossBlend");
+            Assert.Greater(blend.x, blend.y, "moss close to the grass is grass-toned, further out it is moss");
         }
 
         [Test]

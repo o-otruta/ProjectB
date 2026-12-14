@@ -68,6 +68,7 @@ Shader "ProjectB/ArenaGround"
         _MosaicEdgeWarp ("Bend of the grass edge (m)", Range(0, 1.5)) = 0.6
         _MosaicEdgeScale ("Size of the bends of the grass edge (m)", Float) = 1.5
         _MosaicMoss ("Moss on the stones near the grass: x, y lawn amount read z and w tiles away", Vector) = (0.55, 0.4, 1.5, 2.6)
+        _MosaicMossBlend ("Moss takes the grass tones: x closeness where it is all grass, y where it is all moss", Vector) = (0.8, 0.1, 0, 0)
         _MosaicLight ("Grass voxel: rare light", Color) = (0.38, 0.42, 0.25, 1)
         _MosaicMidLight ("Grass voxel: mid-light", Color) = (0.31, 0.34, 0.19, 1)
         _MosaicMid ("Grass voxel: mid", Color) = (0.27, 0.30, 0.18, 1)
@@ -150,6 +151,7 @@ Shader "ProjectB/ArenaGround"
             float _MosaicEdgeWarp;
             float _MosaicEdgeScale;
             half4 _MosaicMoss;
+            half4 _MosaicMossBlend;
             half4 _MosaicLight;
             half4 _MosaicMidLight;
             half4 _MosaicMid;
@@ -1156,11 +1158,9 @@ Shader "ProjectB/ArenaGround"
         // Grass mosaic lawn (_SoilMosaic, 22.3g1): one flat tone per 1/8 tile voxel out of five, sorted dark to light
         // so that neighbours, which share a slow noise, form small clusters of close tones. The shares hold whatever
         // the clustering. A voxel smaller than two pixels fades to the mean of the tones.
-        half3 MosaicAlbedo(GroundSurface surface)
+        // id: the voxel's index (any grid, it only seeds the hash); pc: its centre for the slow cluster noise.
+        half3 MosaicTone(float2 id, float2 pc, float2 pixelWidth)
         {
-            float voxel = max(0.05, _TileSize) * 0.125;
-            float2 id = floor(surface.positionWS.xz / voxel);
-            float2 pc = (id + 0.5) * voxel;
             float c = _MosaicCluster;
             float n = saturate(0.5 + (ValueNoise(pc / max(0.05, _MosaicClusterScale) + 37.3) - 0.5) * 1.5);
             float t = lerp(Hash12(id + 17.9), n, c);
@@ -1177,8 +1177,15 @@ Shader "ProjectB/ArenaGround"
                 : (q < dark + shares.z ? _MosaicMid.rgb : (q < 1.0 - shares.x ? _MosaicMidLight.rgb : _MosaicLight.rgb));
             half3 mean = dark * lerp(_MosaicDark.rgb, _MosaicDarkCool.rgb, _MosaicCoolShare)
                 + shares.z * _MosaicMid.rgb + shares.y * _MosaicMidLight.rgb + shares.x * _MosaicLight.rgb;
-            half detail = saturate(2.0h - (half)(max(surface.pixelWidth.x, surface.pixelWidth.y) * 16.0));
-            return lerp(mean, col, detail) * GroundOcclusion(surface.positionWS.xz);
+            half detail = saturate(2.0h - (half)(max(pixelWidth.x, pixelWidth.y) * 16.0));
+            return lerp(mean, col, detail);
+        }
+
+        half3 MosaicAlbedo(GroundSurface surface)
+        {
+            float voxel = max(0.05, _TileSize) * 0.125;
+            float2 id = floor(surface.positionWS.xz / voxel);
+            return MosaicTone(id, (id + 0.5) * voxel, surface.pixelWidth) * GroundOcclusion(surface.positionWS.xz);
         }
 
         half RootInk(float2 worldXZ)
@@ -1334,7 +1341,8 @@ Shader "ProjectB/ArenaGround"
             float2 cell = surface.cell;
             float2 xz = surface.positionWS.xz;
 
-            half2 patchLarge = LOAD_TEXTURE2D(_GroundCells2, CellTexel(cell)).rg;
+            half4 cells2 = LOAD_TEXTURE2D(_GroundCells2, CellTexel(cell));
+            half2 patchLarge = cells2.rg;
             half patch = patchLarge.x;
 
             half shade = Hash21(cell + 91.0);
@@ -1362,7 +1370,21 @@ Shader "ProjectB/ArenaGround"
             capColor *= 1.0h + surface.mossRim * 0.14h * (1.0h - surface.mossFront);
             capColor *= 1.0h - surface.mossFront * 0.22h;
 
-            half3 farTileCol = lerp(col, mossCol * lerp(0.88h, 1.10h, shade),
+            half3 farMossCol = mossCol;
+            #if defined(_GROUND_SOIL)
+            // Grass mosaic: the moss close to the grass takes the grass tones voxel by voxel and turns into the moss
+            // colour a couple of tiles out, so the lawn fades into the moss instead of ending at a light olive cap
+            // (author 14.12.2026). Closeness is baked per tile (BakeCells, cells2.a).
+            [branch] if (_SoilMosaic > 0.5 && surface.mossAmount > 0.04h)
+            {
+                half toGrass = saturate((cells2.a - _MosaicMossBlend.y) / max(0.01h, _MosaicMossBlend.x - _MosaicMossBlend.y));
+                float2 sub = clamp(floor(f * 8.0), 0.0, 7.0);
+                half3 grassTone = MosaicTone(cell * 8.0 + sub, xz, w);
+                capColor = lerp(capColor, grassTone * lerp(0.94h, 1.06h, surface.mossTone), toGrass);
+                farMossCol = lerp(mossCol, MosaicTone(cell * 8.0, xz, float2(1.0, 1.0)), toGrass);
+            }
+            #endif
+            half3 farTileCol = lerp(col, farMossCol * lerp(0.88h, 1.10h, shade),
                 surface.isCushion > 0.5h ? 0.96h : saturate(surface.mossAmount * 0.88h));
             half3 topped = lerp(col, capColor, surface.mossCap);
             topped *= 1.0h - _MossCapShadow * surface.mossShadow * surface.relief * surface.capLod * (1.0h - surface.mossCap);
@@ -1724,6 +1746,27 @@ Shader "ProjectB/ArenaGround"
                 }
                 return grass > 63.5 ? 1.0 : (grass > 0.5 ? 0.5 : 0.0);
             }
+
+            // Grass mosaic: how close the grass is to a tile. 1 when some of its voxels are grass, then 0.2 less per ring
+            // of eight lawn samples three quarters of a tile further out (the first ring passing the grass start wins),
+            // 0 beyond three tiles. The moss takes the grass tones by it (StoneAlbedo).
+            float MosaicGrassNear(float2 cell, float tile, float cellFlag)
+            {
+                float2 c = (CellOrigin(cell) + 0.5) * tile;
+                float near = cellFlag > 0.25 ? 1.0 : 0.0;
+                [unroll] for (int r = 1; r <= 4; r++)
+                {
+                    float d = r * 0.75 * tile;
+                    half lawn = 0.0h;
+                    [unroll] for (int k = 0; k < 8; k++)
+                    {
+                        float a = k * 0.7853982;
+                        lawn = max(lawn, MosaicLawnAt(c + float2(cos(a), sin(a)) * d));
+                    }
+                    near = lawn > _MosaicStart ? max(near, 1.0 - r * 0.2) : near;
+                }
+                return near;
+            }
             #endif
 
             CellTargets BakeCellsFragment(float4 positionCS : SV_POSITION)
@@ -1760,8 +1803,13 @@ Shader "ProjectB/ArenaGround"
                 #if defined(_GROUND_CANALS)
                 canalFlag = CanalTileKind(cell, tile) > 0.25h ? 1.0 : (TouchesWater(cell, tile) ? 0.33 : 0.0);
                 #endif
+                // Grass mosaic: a = how close the grass is (MosaicGrassNear).
+                float grassNear = 0.0;
+                #if defined(_GROUND_SOIL)
+                [branch] if (_SoilMosaic > 0.5) grassNear = MosaicGrassNear(cell, tile, cellFlag);
+                #endif
                 o.cells2 = float4(smoothstep(1.0 - _PatchAmount, 1.0 - _PatchAmount + 0.08, patchNoise), large,
-                    canalFlag, 0.0);
+                    canalFlag, grassNear);
                 return o;
             }
             ENDHLSL
