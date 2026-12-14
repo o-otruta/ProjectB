@@ -21,7 +21,7 @@ namespace ProjectB.UI.DevMenu
     public sealed class MenuDevProbe : MonoBehaviour
     {
         private const string Help =
-            "status | alive <n> | calm 0|1 | menuprofile 0|1 | hero next|prev | map next|prev | restore | " + DeviceProbeCore.Help;
+            "status | alive <n> | calm 0|1 | menuprofile 0|1 | hero next|prev | map next|prev | run <map id> | restore | " + DeviceProbeCore.Help;
 
         private readonly DeviceProbeCore core = new DeviceProbeCore(new GraphicsDebugToggles());
         private AttractModeConfig attractConfig;
@@ -113,6 +113,17 @@ namespace ProjectB.UI.DevMenu
                     if (maps == null) return "no map card";
                     if (a.Length > 1 && a[1] == "prev") maps.SelectPrevious();
                     else maps.SelectNext();
+                    return "ok";
+                }
+                // A run on any map, a locked one too (the hub's PLAY stays shut for those).
+                case "run":
+                {
+                    MapData map = DevMapLaunch.Find(a.Length > 1 ? a[1] : string.Empty);
+                    if (map == null) return "no such map; maps: " + DevMapLaunch.PlayableIds();
+                    // The background's shutdown resets the launch to a plain run, so the map goes in after it.
+                    FindAnyObjectByType<MenuAttractHost>()?.PrepareForRunTransition();
+                    if (!DevMapLaunch.TryPrepare(map)) return "cannot start " + map.id;
+                    SceneManager.LoadScene(ProjectB.Core.BootRouter.GAMEPLAY_SCENE, LoadSceneMode.Single);
                     return "ok";
                 }
                 case "menuprofile":

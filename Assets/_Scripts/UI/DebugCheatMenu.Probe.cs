@@ -30,7 +30,7 @@ namespace ProjectB.UI
         private const string ProbeHelp =
             "status | stage <minute> <ids,csv> <level> | time <minute> | spawns frozen|live | ring <count> <rMin> <rMax> | " +
             "topup <target> <rMin> <rMax> | clear | grant <id> <level> | god 0|1 | autopause 0|1 | resume | pick | " +
-            "freeze 0|1 | ult | hero | hud 0|1 [all] | bot 0|1 | restore | " + DeviceProbeCore.Help;
+            "freeze 0|1 | ult | hero | hud 0|1 [all] | bot 0|1 | run <map id> | restore | " + DeviceProbeCore.Help;
 
         private MoveInputService probeMoveInput;
         private int probeTopUpTarget;
@@ -135,6 +135,15 @@ namespace ProjectB.UI
                     g.SetHud(DeviceProbeCore.Bool(a), a.Length > 2 && a[2] == "all" ? null : GetComponentInParent<Canvas>());
                     return "ok";
                 case "bot": return ProbeBot(DeviceProbeCore.Bool(a));
+                // A new run on any map, a locked one too.
+                case "run":
+                {
+                    MapData map = DevMapLaunch.Find(a.Length > 1 ? a[1] : string.Empty);
+                    if (map == null) return "no such map; maps: " + DevMapLaunch.PlayableIds();
+                    if (gameManager == null || !DevMapLaunch.TryPrepare(map)) return "cannot start " + map.id;
+                    gameManager.RestartGame();
+                    return "ok";
+                }
                 case "restore":
                     probeTopUpTarget = 0;
                     SetProbeKeepRunning(false);

@@ -81,8 +81,7 @@ namespace ProjectB.UI.DevMenu
 
         private void StartMap(MapData map)
         {
-            if (BalanceBotRunner.IsBatchRunning || !RootServices.TryResolve(out RunLaunchContext launch) ||
-                !launch.TrySetDevelopmentMap(map)) return;
+            if (!DevMapLaunch.TryPrepare(map)) return;
 
             c.CloseMenu();
             c.Game.RestartGame();
