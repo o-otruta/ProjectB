@@ -173,10 +173,12 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void AttractLaunch_CarriesTheHubMap_AndTheRunScheduleFollowsAPlayableOne()
+        public void AttractLaunch_CarriesTheHubMap_AndTheRunScheduleFollowsInGameMapsOnly()
         {
             var forest = ScriptableObject.CreateInstance<MapData>();
             var swamp = ScriptableObject.CreateInstance<MapData>();
+            var ice = ScriptableObject.CreateInstance<MapData>();
+            var swampArena = ScriptableObject.CreateInstance<ArenaConfig>();
             var catalog = ScriptableObject.CreateInstance<MapCatalog>();
             var save = new SaveManager(new InMemorySaveStorage());
             try
@@ -186,7 +188,12 @@ namespace ProjectB.Tests.EditMode
                 forest.runSchedule = RunScheduleProvider.LoadDefault();
                 swamp.id = "swamp";
                 swamp.prerequisite = forest;
-                catalog.maps = new[] { forest, swamp };
+                swamp.inGame = true;
+                swamp.runSchedule = forest.runSchedule;
+                swamp.attractArena = swampArena;
+                ice.id = "ice";
+                ice.prerequisite = swamp;
+                catalog.maps = new[] { forest, swamp, ice };
                 var maps = new MapSelectionService(save, catalog);
                 var launch = new RunLaunchContext();
 
@@ -195,8 +202,15 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreSame(forest, launch.MapOverride, "the menu fight runs on the hub's map");
                 Assert.AreSame(forest, new RunScheduleProvider(launch, maps).Map);
 
-                // A map that is not playable never reaches the fight: the schedule falls back to the campaign's first.
+                // A Locked map that is already in-game with its arena shows behind the menu...
                 launch.SetAttract(null, 7, swamp);
+                Assert.AreSame(swamp, new RunScheduleProvider(launch, maps).Map);
+                // ...yet a real run still blocks it until unlocked.
+                launch.SetNormal(swamp);
+                Assert.AreSame(forest, new RunScheduleProvider(launch, maps).Map);
+
+                // A ComingSoon map never changes the schedule even in attract mode.
+                launch.SetAttract(null, 7, ice);
                 Assert.AreSame(forest, new RunScheduleProvider(launch, maps).Map);
 
                 launch.SetAttract();
@@ -207,6 +221,8 @@ namespace ProjectB.Tests.EditMode
             {
                 save.Dispose();
                 Object.DestroyImmediate(catalog);
+                Object.DestroyImmediate(swampArena);
+                Object.DestroyImmediate(ice);
                 Object.DestroyImmediate(swamp);
                 Object.DestroyImmediate(forest);
             }

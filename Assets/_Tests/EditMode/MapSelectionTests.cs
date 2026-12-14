@@ -155,5 +155,70 @@ namespace ProjectB.Tests.EditMode
                 Object.DestroyImmediate(boss);
             }
         }
+
+        [Test]
+        public void MenuBackgroundAllowsLockedInGameMaps_RealRunsStillRequirePlayable()
+        {
+            var comingSoon = ScriptableObject.CreateInstance<MapData>();
+            var swampArena = ScriptableObject.CreateInstance<ArenaConfig>();
+            var launch = new RunLaunchContext();
+            try
+            {
+                comingSoon.id = "ice_waste";
+                comingSoon.inGame = false;
+                comingSoon.runSchedule = null;
+                swamp.inGame = true;
+                swamp.runSchedule = swampSchedule;
+
+                // Locked without an arena/attractArena: not eligible for menu background.
+                Assert.IsTrue(maps.HasMenuBackground(forest));
+                Assert.IsFalse(maps.HasMenuBackground(swamp), "Locked map without an arena has no menu background");
+                launch.SetAttract(map: swamp);
+                Assert.That(new RunScheduleProvider(launch, maps).Map, Is.SameAs(forest));
+
+                // Locked with an arena and schedule (e.g. Poison Swamp): menu background runs it, real runs still refuse.
+                swamp.attractArena = swampArena;
+                Assert.That(maps.GetAvailability(swamp), Is.EqualTo(MapAvailability.Locked));
+                Assert.IsTrue(maps.HasMenuBackground(swamp), "Locked in-game map with an arena and schedule can show in menu");
+                launch.SetAttract(map: swamp);
+                var attractProvider = new RunScheduleProvider(launch, maps);
+                Assert.That(attractProvider.Map, Is.SameAs(swamp));
+                Assert.That(attractProvider.Schedule, Is.SameAs(swampSchedule));
+
+                launch.SetNormal(swamp);
+                Assert.That(new RunScheduleProvider(launch, maps).Map, Is.SameAs(forest),
+                    "Real run must still block a Locked map even when HasMenuBackground is true");
+
+                // ComingSoon (prerequisite won or none, inGame = false): never shown in menu or real run.
+                Assert.That(maps.GetAvailability(comingSoon), Is.EqualTo(MapAvailability.ComingSoon));
+                Assert.IsFalse(maps.HasMenuBackground(comingSoon));
+                launch.SetAttract(map: comingSoon);
+                Assert.That(new RunScheduleProvider(launch, maps).Map, Is.SameAs(forest));
+            }
+            finally
+            {
+                Object.DestroyImmediate(swampArena);
+                Object.DestroyImmediate(comingSoon);
+            }
+        }
+
+        [Test]
+        public void AuthoredPoisonSwamp_IsInGameWithLightAttractArenaAndNonBlockingProps()
+        {
+            var swampAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/Map_PoisonSwamp.asset");
+            var attractAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/Resources/Maps/ArenaConfig_Swamp_Attract.asset");
+            Assert.IsNotNull(swampAsset);
+            Assert.IsNotNull(attractAsset);
+            Assert.IsTrue(swampAsset.inGame, "Map_PoisonSwamp must be inGame for the hub card and menu background");
+            Assert.IsNotNull(swampAsset.runSchedule);
+            Assert.IsNotNull(swampAsset.arena);
+            Assert.AreSame(attractAsset, swampAsset.attractArena);
+            Assert.IsFalse(attractAsset.PropsBlockMovement, "Swamp attract props must default to non-blocking");
+            Assert.IsTrue(attractAsset.Canals.Enabled, "Swamp attract must keep canals & bridges");
+            Assert.Less(attractAsset.ArenaSize, swampAsset.arena.ArenaSize);
+            Assert.Less(attractAsset.MinObstacles, swampAsset.arena.MinObstacles);
+            Assert.Less(attractAsset.MinDecorations, swampAsset.arena.MinDecorations);
+            Assert.Less(attractAsset.MinLights, swampAsset.arena.MinLights);
+        }
     }
 }

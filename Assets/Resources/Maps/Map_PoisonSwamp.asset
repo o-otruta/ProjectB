@@ -19,6 +19,7 @@ MonoBehaviour:
   element: 5
   runSchedule: {fileID: 11400000, guid: c3e275f6ee864752b89e66d26dc15637, type: 2}
   arena: {fileID: 11400000, guid: 0aeda8285d804fddba283b39ee8fc3ee, type: 2}
+  attractArena: {fileID: 11400000, guid: 8b993a1da43fd874d8f5ac8b9e5a264a, type: 2}
   lighting: {fileID: 11400000, guid: c1298fefe19343ee9f1607b1c617adb5, type: 2}
   prerequisite: {fileID: 11400000, guid: 94ac83d87b7840779db8e5a073397d9b, type: 2}
-  inGame: 0
+  inGame: 1

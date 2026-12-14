@@ -58,6 +58,18 @@ namespace ProjectB.Core
             return map.inGame && map.runSchedule != null ? MapAvailability.Playable : MapAvailability.ComingSoon;
         }
 
+        /// <summary>
+        /// True when the menu's live background can show this map (22.5a6): playable maps and locked maps that already
+        /// ship an arena and run schedule (<see cref="MapData.inGame"/>). Coming-soon maps never switch the background.
+        /// </summary>
+        public bool HasMenuBackground(MapData map)
+        {
+            if (map == null || !map.inGame || map.runSchedule == null) return false;
+            MapAvailability availability = GetAvailability(map);
+            if (availability == MapAvailability.Playable) return true;
+            return availability == MapAvailability.Locked && (map.arena != null || map.attractArena != null);
+        }
+
         public bool Select(MapData map)
         {
             if (map == null || map == SelectedMap) return false;

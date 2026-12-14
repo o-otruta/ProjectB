@@ -49,6 +49,7 @@ namespace ProjectB.UI
         private readonly SettlingChoice<HeroData> heroChoice = new SettlingChoice<HeroData>();
         private readonly SettlingChoice<MapData> mapChoice = new SettlingChoice<MapData>();
         private MapData attractMap;
+        private MapData pendingAttractMap;
 
         private readonly AttractFrameGuard frameGuard = new AttractFrameGuard();
 
@@ -352,8 +353,8 @@ namespace ProjectB.UI
         private void HandleMapChanged(MapData map)
         {
             if (transitioningToRun) return;
-            // The newest choice counts: browsing on to a locked or coming map drops a playable one still settling.
-            if (map != null && mapSelection != null && mapSelection.GetAvailability(map) == MapAvailability.Playable)
+            // The newest choice counts (22.5a6): browsing on to a map without a background (ComingSoon) drops one still settling.
+            if (map != null && mapSelection != null && mapSelection.HasMenuBackground(map))
                 mapChoice.Offer(map, Time.unscaledTime);
             else
                 mapChoice.Clear();
@@ -371,6 +372,7 @@ namespace ProjectB.UI
             {
                 // The reload brings the selected hero along.
                 heroChoice.Clear();
+                pendingAttractMap = map;
                 SelectionChanges++;
                 reloadRequested = true;
                 StartTransitionTo(MenuBackgroundMode.Live);
@@ -443,8 +445,12 @@ namespace ProjectB.UI
 
             HeroData hero = selectedHeroService != null ? selectedHeroService.GetSelectedHero() : null;
             int seed = UnityEngine.Random.Range(1, 999999);
-            // The hub's map card: SelectedMap is always a playable map (null without maps: the campaign's first).
-            attractMap = mapSelection?.SelectedMap;
+            // The hub's map card (22.5a6): Playable or Locked maps with an arena & schedule run behind the menu; otherwise default.
+            MapData candidate = pendingAttractMap != null ? pendingAttractMap : mapSelection?.SelectedMap;
+            pendingAttractMap = null;
+            attractMap = candidate != null && mapSelection != null && mapSelection.HasMenuBackground(candidate)
+                ? candidate
+                : mapSelection?.DefaultMap;
             heroChoice.Clear();
             mapChoice.Clear();
             launchContext?.SetAttract(hero, seed, attractMap);

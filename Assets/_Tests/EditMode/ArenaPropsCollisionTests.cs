@@ -80,13 +80,16 @@ namespace ProjectB.Tests.EditMode
         {
             var forest = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
             var swamp = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/Resources/Maps/ArenaConfig_Swamp.asset");
+            var swampAttract = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/Resources/Maps/ArenaConfig_Swamp_Attract.asset");
             var attract = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/Attract/AttractArenaConfig.asset");
 
             Assert.IsNotNull(forest);
             Assert.IsNotNull(swamp);
+            Assert.IsNotNull(swampAttract);
             Assert.IsNotNull(attract);
             Assert.IsFalse(forest.PropsBlockMovement, "Forest props must default to non-blocking");
             Assert.IsFalse(swamp.PropsBlockMovement, "Swamp props must default to non-blocking");
+            Assert.IsFalse(swampAttract.PropsBlockMovement, "Swamp attract props must default to non-blocking");
             Assert.IsFalse(attract.PropsBlockMovement, "Attract props must default to non-blocking");
         }
 

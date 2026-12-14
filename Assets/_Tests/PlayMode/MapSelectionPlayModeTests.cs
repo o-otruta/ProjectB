@@ -77,8 +77,8 @@ namespace ProjectB.Tests.PlayMode
                             yield return Capture(frames, "swamp_locked_" + suffix);
 
                             selection.RecordRun(authored[0], 920f, RunOutcome.Victory);
-                            Assert.That(menu.PlayButton.interactable, Is.False);
-                            yield return Capture(frames, "swamp_coming_soon_" + suffix);
+                            Assert.That(menu.PlayButton.interactable, Is.True);
+                            yield return Capture(frames, "swamp_playable_" + suffix);
                         }
 
                         Array.Copy(stagedMaps, catalog.maps, authored.Length);
@@ -173,7 +173,8 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(selection.GetWins(forest), Is.EqualTo(1));
             Assert.That(selection.GetBestTime(forest), Is.GreaterThanOrEqualTo(900f));
             Assert.That(selection.GetWins(swamp), Is.Zero);
-            Assert.That(selection.GetAvailability(swamp), Is.EqualTo(MapAvailability.ComingSoon));
+            Assert.That(selection.GetAvailability(swamp), Is.EqualTo(MapAvailability.Playable));
+            Assert.That(selection.GetAvailability(selection.Maps[2]), Is.EqualTo(MapAvailability.Locked));
             Assert.That(save.Data.victories, Is.EqualTo(1));
         }
 

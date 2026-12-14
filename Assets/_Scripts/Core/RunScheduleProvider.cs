@@ -39,8 +39,14 @@ namespace ProjectB.Core
             if (launch != null && launch.IsDevelopmentMapOverride && requested != null && requested.runSchedule != null)
                 return requested;
 #endif
-            return requested != null && maps?.GetAvailability(requested) == MapAvailability.Playable
-                ? requested : maps?.DefaultMap;
+            if (requested != null && maps != null)
+            {
+                if (maps.GetAvailability(requested) == MapAvailability.Playable)
+                    return requested;
+                if (launch != null && launch.IsAttract && maps.HasMenuBackground(requested))
+                    return requested;
+            }
+            return maps?.DefaultMap;
         }
 
         public static RunScheduleConfig LoadDefault()

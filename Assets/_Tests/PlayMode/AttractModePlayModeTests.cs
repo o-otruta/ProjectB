@@ -6,6 +6,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using VContainer;
+using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.Attract;
 using ProjectB.Data;
@@ -171,15 +172,50 @@ namespace ProjectB.Tests.PlayMode
             Assert.AreEqual(heroYBefore, hh.transform.position.y, 0.01f, "the hero stays at its height");
             Assert.AreEqual(heroYBefore, heroBody.position.y, 0.01f, "the body is where the transform is");
 
-            // The map card on to a locked map: the fight stays where it is.
+            // Browsing maps on the hub (22.5a6):
+            // 1) Poison Swamp (Locked, inGame): background switches to Swamp_Attract while PLAY stays disabled.
+            var mainMenu = Object.FindAnyObjectByType<MainMenuUI>();
             var mapSel = Object.FindAnyObjectByType<MapSelectionUI>();
             Assert.IsNotNull(mapSel);
-            var mapBefore = host.AttractMap;
+            RootServices.TryResolve(out MapSelectionService maps);
+            MapData forest = maps.Maps[0];
+            MapData swamp = maps.Maps[1];
             mapSel.SelectNext();
-            float settleEnd = Time.realtimeSinceStartup + 1.5f;
-            while (Time.realtimeSinceStartup < settleEnd) yield return null;
-            Assert.AreSame(mapBefore, host.AttractMap, "a locked map does not change the background");
-            Assert.AreEqual(changesBefore + 1, host.SelectionChanges);
+            float mapDeadline = Time.realtimeSinceStartup + 8f;
+            while ((host.AttractMap != swamp || !host.IsAttractLoaded || host.IsBusyForQuietWork)
+                   && Time.realtimeSinceStartup < mapDeadline)
+            {
+                yield return null;
+            }
+            Assert.AreSame(swamp, host.AttractMap, "a locked in-game map must switch the menu background");
+            Assert.IsTrue(host.IsAttractLoaded);
+            if (mainMenu != null && mainMenu.PlayButton != null)
+            {
+                Assert.IsFalse(mainMenu.PlayButton.interactable, "PLAY must remain disabled on locked Swamp");
+            }
+            var swampScope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            Assert.IsNotNull(swampScope);
+            Assert.AreSame(swamp.attractArena, swampScope.Container.Resolve<ArenaGenerator>().Config,
+                "Swamp attract background must use ArenaConfig_Swamp_Attract");
+            Assert.AreSame(swamp, swampScope.Container.Resolve<RunScheduleProvider>().Map);
+
+            // 2) Ice Waste (not inGame): background stays on Swamp.
+            mapSel.SelectNext();
+            float iceSettleEnd = Time.realtimeSinceStartup + 1.2f;
+            while (Time.realtimeSinceStartup < iceSettleEnd) yield return null;
+            Assert.AreSame(swamp, host.AttractMap, "a coming-soon map must not change the menu background");
+            Assert.IsTrue(host.IsAttractLoaded);
+
+            // 3) Back to Forest: background switches back to Forest.
+            mapSel.SelectPrevious();
+            mapSel.SelectPrevious();
+            mapDeadline = Time.realtimeSinceStartup + 8f;
+            while ((host.AttractMap != forest || !host.IsAttractLoaded || host.IsBusyForQuietWork)
+                   && Time.realtimeSinceStartup < mapDeadline)
+            {
+                yield return null;
+            }
+            Assert.AreSame(forest, host.AttractMap, "browsing back must restore Forest menu background");
             Assert.IsTrue(host.IsAttractLoaded);
 
             // A device too slow even for the calm fight -> the static backdrop unloads Gameplay cleanly. The host gets a
