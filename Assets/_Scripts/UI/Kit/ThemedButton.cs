@@ -349,7 +349,7 @@ namespace ProjectB.UI
             }
             pressed = true;
             float s = UiTheme.Current.pressScale;
-            UiTween.Kill(transform, complete: false);
+            UiTween.KillScale(transform);
             UiTween.Scale(transform, transform.localScale, restScale * s, UiTheme.Current.durationFast * 0.6f, 0f, UiEase.OutCubic);
             if (!Application.isPlaying) transform.localScale = restScale * s;
         }
@@ -450,7 +450,7 @@ namespace ProjectB.UI
             Vector3 target = IsLifted ? restScale * EffectiveHoverScale : restScale;
             if (Application.isPlaying)
             {
-                UiTween.Kill(transform, complete: false);
+                UiTween.KillScale(transform);
                 UiTween.Scale(transform, transform.localScale, target, UiTheme.Current.durationFast, 0f, UiEase.OutCubic);
             }
             else

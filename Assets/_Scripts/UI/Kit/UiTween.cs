@@ -179,10 +179,21 @@ namespace ProjectB.UI
             });
         }
 
-        /// <summary>Stops every tween on <paramref name="target"/>, snapping it to its end / resting value.</summary>
+        /// <summary>
+        /// Stops every tween on <paramref name="target"/>, snapping it to its end / resting value. A shake always
+        /// returns to its resting position, even with <paramref name="complete"/> false: it is an offset around the
+        /// rest, and a shake cut short would leave the element displaced for good (a disabled button crept to the
+        /// right by a few pixels on every tap, author 14.12.2026).
+        /// </summary>
         public static void Kill(Object target, bool complete = true)
         {
             if (runner != null && target != null) runner.Kill(target, complete);
+        }
+
+        /// <summary>Stops the scale and punch tweens on <paramref name="target"/> where they are; a shake or move keeps running.</summary>
+        public static void KillScale(Transform target)
+        {
+            if (runner != null && target != null) runner.KillScale(target);
         }
 
         public static bool IsTweening(Object target)
@@ -316,8 +327,17 @@ namespace ProjectB.UI
                 for (int i = count - 1; i >= 0; i--)
                 {
                     if (tweens[i].target != target) continue;
-                    if (complete) Apply(ref tweens[i], 1f, true);
+                    if (complete || tweens[i].kind == Kind.Shake) Apply(ref tweens[i], 1f, true);
                     RemoveAt(i);
+                }
+            }
+
+            public void KillScale(Transform target)
+            {
+                for (int i = count - 1; i >= 0; i--)
+                {
+                    if (tweens[i].transform == target && (tweens[i].kind == Kind.Scale || tweens[i].kind == Kind.Punch))
+                        RemoveAt(i);
                 }
             }
 
