@@ -61,6 +61,9 @@ Shader "ProjectB/ArenaGround"
         _SoilRoot ("Painted roots", Color) = (0.26, 0.23, 0.20, 1)
         _SoilRootLight ("Painted roots, lit edge (added)", Color) = (0.10, 0.07, 0.05, 1)
         _MushroomHalo ("Painted mushroom glow", Color) = (0.22, 0.43, 0.16, 1)
+        _MushroomHaloAlt ("Painted glow, second colour (forest crystals)", Color) = (0.1, 0.25, 0.45, 1)
+        _HaloPaint ("Painted glow added to the ground colour", Range(0, 2)) = 1
+        _HaloLight ("Painted glow lighting the ground, as a light that needs no slot", Range(0, 8)) = 0
         [Header(Grass mosaic lawns (map 1, with soil lawns on))]
         [ToggleUI] _SoilMosaic ("Lawns are a grass mosaic whose stepped edge crosses the stones", Float) = 0
         _MosaicStart ("Lawn amount where the grass covers the stones", Range(0, 1)) = 0.5
@@ -145,6 +148,9 @@ Shader "ProjectB/ArenaGround"
             half4 _SoilRoot;
             half4 _SoilRootLight;
             half4 _MushroomHalo;
+            half4 _MushroomHaloAlt;
+            half _HaloPaint;
+            half _HaloLight;
             float _SoilMosaic;
             half _MosaicStart;
             half _MosaicEdgeJitter;
@@ -1271,10 +1277,11 @@ Shader "ProjectB/ArenaGround"
             return piece;
         }
 
-        // Glow of a mushroom cluster, filtered between the 25 cm cells by hand. WebGL samples a texture with its own
-        // filter whatever sampler the shader names, and the map is point-filtered, so the halo showed its cells on
-        // the tablet (author 14.12.2026). Cells with ink 8 or less hold no glow.
-        half MushroomHalo(float2 uv)
+        // Glow around a prop (mushrooms, crystals, a brazier), filtered between the 25 cm cells by hand. WebGL samples a
+        // texture with its own filter whatever sampler the shader names, and the map is point-filtered, so the halo
+        // showed its cells on the tablet (author 14.12.2026). Ink 9-131 is the main colour, 132-254 the second
+        // (GroundHaloInk); 8 or less holds no glow. x = main glow, y = second.
+        half2 GroundHalo(float2 uv)
         {
             float2 t = uv * _GroundDetailCells - 0.5;
             float2 base = floor(t);
@@ -1284,8 +1291,13 @@ Shader "ProjectB/ArenaGround"
             int2 c1 = clamp((int2)base + 1, 0, last);
             half4 ink = half4(LOAD_TEXTURE2D(_GroundDetails, c0).r, LOAD_TEXTURE2D(_GroundDetails, int2(c1.x, c0.y)).r,
                 LOAD_TEXTURE2D(_GroundDetails, int2(c0.x, c1.y)).r, LOAD_TEXTURE2D(_GroundDetails, c1).r);
-            half4 glow = saturate((ink * 255.0h - 8.0h) / 247.0h);
-            return lerp(lerp(glow.x, glow.y, (half)f.x), lerp(glow.z, glow.w, (half)f.x), (half)f.y);
+            ink *= 255.0h;
+            half4 second = step(131.5h, ink);
+            half4 mainGlow = (1.0h - second) * saturate((ink - 8.0h) / 123.0h);
+            half4 secondGlow = second * saturate((ink - 131.0h) / 123.0h);
+            half2 a = lerp(half2(mainGlow.x, secondGlow.x), half2(mainGlow.y, secondGlow.y), (half)f.x);
+            half2 b = lerp(half2(mainGlow.z, secondGlow.z), half2(mainGlow.w, secondGlow.w), (half)f.x);
+            return lerp(a, b, (half)f.y);
         }
 
         half3 PaintGroundDetails(GroundSurface surface, half3 albedo)
@@ -1321,10 +1333,32 @@ Shader "ProjectB/ArenaGround"
                     // Roots lie on top of the soil, so the prop's ground shade darkens them only half as much.
                     albedo = lerp(albedo, rootCol * lerp(1.0h, GroundOcclusion(xz), 0.5h), roots);
                     if (ink > 8.0h)
-                        albedo += _MushroomHalo.rgb * MushroomHalo(uv);
+                    {
+                        half2 halo = GroundHalo(uv);
+                        albedo += (_MushroomHalo.rgb * halo.x + _MushroomHaloAlt.rgb * halo.y) * _HaloPaint;
+                    }
                 }
             }
             return albedo;
+        }
+
+        // 22.3g3: the halos as light on the ground (the forest's braziers, mushrooms and crystals), multiplied by the
+        // ground colour in the lit pass, so a brazier without a free light slot still lights its feet. Read here and
+        // not baked: the baked surface keeps only the colour. One load per pixel outside the halos.
+        half3 GroundHaloLight(float3 positionWS)
+        {
+            half3 light = half3(0.0h, 0.0h, 0.0h);
+            float2 uv = (positionWS.xz - _GroundDetailRect.xy) * _GroundDetailRect.zw;
+            [branch] if (_HaloLight > 0.0h && _GroundDetailRect.z > 0.0 && all(uv >= 0.0) && all(uv < 1.0))
+            {
+                half ink = round(SAMPLE_TEXTURE2D_LOD(_GroundDetails, sampler_GroundDetails, uv, 0).r * 255.0h);
+                [branch] if (ink > 8.0h)
+                {
+                    half2 halo = GroundHalo(uv);
+                    light = (_MushroomHalo.rgb * halo.x + _MushroomHaloAlt.rgb * halo.y) * _HaloLight;
+                }
+            }
+            return light;
         }
         #endif
 
@@ -1565,6 +1599,9 @@ Shader "ProjectB/ArenaGround"
                 #endif
 
                 half3 color = albedo * (ambient + direct) + localHaze;
+                #if defined(_GROUND_SOIL)
+                color += albedo * GroundHaloLight(surface.positionWS);
+                #endif
                 #if defined(_GROUND_CANALS)
                 #if defined(_GROUND_BAKED) || defined(_GROUND_FLAT)
                 // No surface flags here: the liquid is the water tile below the walls of its banks.

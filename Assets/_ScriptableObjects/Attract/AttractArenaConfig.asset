@@ -15,7 +15,7 @@ MonoBehaviour:
   ArenaSize: 140
   Seed: 0
   FloorMaterial: {fileID: 0}
-  GroundDetails: {fileID: 0}
+  GroundDetails: {fileID: 11400000, guid: 374ace00a7e6d6f48859ee8c722022f7, type: 2}
   PropsBlockMovement: 0
   ObstaclePrefabs:
   - {fileID: 2729310523612450655, guid: 8a3f8057cddb9c947a73b6021d5fa75c, type: 3}
@@ -73,10 +73,13 @@ MonoBehaviour:
   - {fileID: 3233751821888965948, guid: fa065426b5aa1f2489faed8aa2448791, type: 3}
   LightPrefabWeights:
   - 1
-  MinLights: 6
-  MaxLights: 9
+  MinLights: 16
+  MaxLights: 20
   LightMaxDistanceFromCenter: 60
-  LightMinSpacing: 26
+  LightMinSpacing: 11
+  LightLawnEdgeBias: 0.9
+  LightLawnBand: {x: 0.3, y: 0.7}
+  LightHaloShare: 0.5
   DecorationPrefabs:
   - {fileID: 919132149155446097, guid: 7da2afa6e74ef1c4bba0e1cfe815dfe4, type: 3}
   - {fileID: 919132149155446097, guid: 20d74096280d7fb46b6eb7ecf676c7d4, type: 3}

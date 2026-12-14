@@ -227,9 +227,18 @@ namespace ProjectB.Tests.EditMode
             var config = AssetDatabase.LoadAssetAtPath<ProjectB.Data.ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
             Assert.That(config.LightPrefabs, Is.Not.Empty);
             Assert.That(config.MaxLights, Is.GreaterThanOrEqualTo(config.MinLights));
-            Assert.That(config.LightMinSpacing, Is.GreaterThanOrEqualTo(20f), "few lights per frame: 8 shader slots");
+            // 22.3g3: a share of the forest's braziers burn without a light slot (a glow painted on the ground), so the
+            // real lights stand about spacing / sqrt(1 - share) apart.
+            float realSpacing = config.LightMinSpacing / Mathf.Sqrt(Mathf.Max(0.05f, 1f - config.LightHaloShare));
+            Assert.That(realSpacing, Is.GreaterThanOrEqualTo(15f), "few real lights per frame: 8 shader slots");
             foreach (GameObject prefab in config.LightPrefabs)
             {
+                if (config.LightHaloShare > 0f)
+                {
+                    Assert.That(config.GroundDetails, Is.Not.Null, "lights without a slot need the ground details");
+                    Assert.That(System.Array.Exists(config.GroundDetails.MushroomHalos, h => h.Prefab == prefab), Is.True,
+                        prefab.name + ": a light without a slot glows on the ground");
+                }
                 Assert.That(prefab.GetComponent<ArenaLightSource>(), Is.Not.Null, prefab.name);
                 Assert.That(prefab.GetComponent<Collider>(), Is.Not.Null, prefab.name);
                 Assert.That(prefab.transform.Find("Visuals"), Is.Not.Null, prefab.name + ": visuals in a child");

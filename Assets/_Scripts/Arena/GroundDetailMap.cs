@@ -30,7 +30,7 @@ namespace ProjectB.Arena
 
         public void Add(GameObject prefab, Transform placement)
         {
-            roots?.Add(prefab, placement.position);
+            // AddDecoration also inks the prop's roots and sticks: once per prop.
             AddDecoration(prefab, placement.localToWorldMatrix);
             if (config.Stamps == null) return;
 
@@ -53,11 +53,11 @@ namespace ProjectB.Arena
                 Vector3 centre = placement.MultiplyPoint3x4(new Vector3(halo.LocalCenter.x, 0f, halo.LocalCenter.y));
                 Vector3 scale = placement.lossyScale;
                 float radius = halo.Radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
-                if (radius > 0f) PaintHalo(centre, radius, halo.Strength);
+                if (radius > 0f) PaintHalo(centre, radius, halo.Strength, halo.Tint);
             }
         }
 
-        private void PaintHalo(Vector3 centre, float radius, float strength)
+        private void PaintHalo(Vector3 centre, float radius, float strength, GroundDetailConfig.HaloTint tint)
         {
             pixels ??= new byte[resolution * resolution];
             int minX = Mathf.Max(0, ToPixel(centre.x - radius));
@@ -72,12 +72,10 @@ namespace ProjectB.Arena
                     float dx = ToWorld(x) - centre.x;
                     float dz = ToWorld(z) - centre.z;
                     float falloff = Mathf.Clamp01(1f - (dx * dx + dz * dz) * inverseRadiusSquared);
-                    int energy = Mathf.RoundToInt(falloff * falloff * strength * 247f);
-                    if (energy == 0) continue;
+                    byte ink = GroundHaloInk.Encode(tint, falloff * falloff * strength);
+                    if (ink == 0) continue;
                     int index = z * resolution + x;
-                    // The first few indices are reserved for opaque bone and stone stamps.
-                    byte existing = pixels[index];
-                    if (existing == 0 || existing > 8) pixels[index] = (byte)Mathf.Max(existing, 8 + energy);
+                    pixels[index] = GroundHaloInk.Merge(pixels[index], ink);
                 }
             }
         }

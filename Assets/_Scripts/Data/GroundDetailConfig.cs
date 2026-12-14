@@ -17,6 +17,14 @@ namespace ProjectB.Data
             public string[] Rows;
         }
 
+        /// <summary>Which of the floor's two halo colours a glow takes: _MushroomHalo or _MushroomHaloAlt.</summary>
+        public enum HaloTint
+        {
+            Main = 0,
+            Second = 1,
+        }
+
+        /// <summary>A soft glow painted on the ground around a prop (glowing mushrooms, crystals, a brazier's fire).</summary>
         [Serializable]
         public sealed class MushroomHalo
         {
@@ -24,6 +32,7 @@ namespace ProjectB.Data
             public Vector2 LocalCenter;
             [Min(0f)] public float Radius = 0.9f;
             [Range(0f, 1f)] public float Strength = 0.65f;
+            public HaloTint Tint = HaloTint.Main;
         }
 
         [Min(1)] public float PixelsPerMetre = 4f;

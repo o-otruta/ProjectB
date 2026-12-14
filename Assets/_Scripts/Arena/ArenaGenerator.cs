@@ -634,6 +634,16 @@ namespace ProjectB.Arena
             float spacingSq = _config.LightMinSpacing * _config.LightMinSpacing;
             float padding = Mathf.Max(0f, _config.ObstacleClearancePadding);
             int propLayer = ArenaLayers.ResolvePropLayer(_config.PropsBlockMovement);
+            // 22.3g3: lights keep to the lawn borders, framing the clearings (the forest); the lawns were fixed before
+            // the obstacles, so this reads the same noise as the floor and the grass.
+            GrassScatterPattern lawns = _config.ResolveGrassPattern();
+            float edgeBias = _lawnOffset.HasValue && lawns.Enabled ? _config.LightLawnEdgeBias : 0f;
+            Vector2 band = _config.LightLawnBand;
+            int maxAttempts = count * (edgeBias > 0f ? 80 : 30);
+            // 22.3g3: a share of the lights burn without a light slot: their fire lights only the ground, painted by
+            // the ground details as a halo of the light prefab, so the frame holds more fires than the 8 shader slots.
+            float haloShare = _groundDetails != null ? _config.LightHaloShare : 0f;
+            var placed = new List<Vector3>(count);
 
             float totalWeight = 0f;
             for (int i = 0; i < prefabs.Length; i++) totalWeight += LightWeight(i);
@@ -641,12 +651,18 @@ namespace ProjectB.Arena
             var container = new GameObject("ArenaLights");
             container.transform.SetParent(transform);
             int obstacleCount = _obstacleFootprints.Count;
-            for (int attempt = 0; attempt < count * 30 && _arenaLights.Count < count; attempt++)
+            for (int attempt = 0; attempt < maxAttempts && placed.Count < count; attempt++)
             {
                 float angle = (float)rng.NextDouble() * Mathf.PI * 2f;
                 // sqrt: uniform over the disc area.
                 float dist = Mathf.Lerp(minDist, maxDist, Mathf.Sqrt((float)rng.NextDouble()));
                 var position = new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+                if (edgeBias > 0f)
+                {
+                    float cover = lawns.Acceptance(lawns.Noise(position.x, position.z, _lawnOffset.Value.x,
+                        _lawnOffset.Value.y));
+                    if ((cover < band.x || cover > band.y) && rng.NextDouble() < edgeBias) continue;
+                }
 
                 int prefabIdx = PickLight(rng, totalWeight);
                 GameObject prefab = prefabs[prefabIdx];
@@ -657,9 +673,9 @@ namespace ProjectB.Arena
                     continue;
 
                 bool blocked = false;
-                for (int i = 0; i < _arenaLights.Count && !blocked; i++)
+                for (int i = 0; i < placed.Count && !blocked; i++)
                 {
-                    Vector3 d = _arenaLights[i].transform.position - position;
+                    Vector3 d = placed[i] - position;
                     blocked = d.x * d.x + d.z * d.z < spacingSq;
                 }
                 for (int i = 0; i < obstacleCount && !blocked; i++)
@@ -675,7 +691,14 @@ namespace ProjectB.Arena
                 {
                     foreach (Transform child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = propLayer;
                 }
-                if (go.TryGetComponent(out ArenaLightSource light)) _arenaLights.Add(light);
+                bool haloOnly = haloShare > 0f && rng.NextDouble() < haloShare;
+                if (go.TryGetComponent(out ArenaLightSource light))
+                {
+                    if (haloOnly) DestroyLightSource(light);
+                    else _arenaLights.Add(light);
+                }
+                if (haloOnly) _groundDetails.Add(prefab, go.transform);
+                placed.Add(position);
                 _spawnedObstacles.Add(go);
                 _obstacleFootprints.Add(position);
                 _obstacleFootprintRadii.Add(Mathf.Max(0.45f, clearance - padding));
@@ -728,6 +751,12 @@ namespace ProjectB.Arena
             }
 
             return 1.2f;
+        }
+
+        private static void DestroyLightSource(ArenaLightSource light)
+        {
+            if (Application.isPlaying) Destroy(light);
+            else DestroyImmediate(light);
         }
 
         private void GenerateDecorations()

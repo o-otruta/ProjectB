@@ -91,6 +91,15 @@ namespace ProjectB.Data
         [Min(0f)] public float LightMaxDistanceFromCenter = 150f;
         [Tooltip("Minimum distance between two lights: keeps at most a handful in and around the frame (8 shader slots).")]
         [Min(1f)] public float LightMinSpacing = 26f;
+        [Tooltip("22.3g3: chance that a light off the lawn border is moved elsewhere, so the lights stand around the " +
+                 "clearings, as on the forest mockup (0 = anywhere). Needs ObstacleLawnBias, which fixes the lawns first.")]
+        [Range(0f, 1f)] public float LightLawnEdgeBias;
+        [Tooltip("The lawn border for LightLawnEdgeBias: lawn coverage (the grass pattern's acceptance) from x to y. The " +
+                 "forest floor turns to grass at about 0.42 (FloorMat _LawnEdgeStart, _LawnEdgeEnd and _MosaicStart).")]
+        public Vector2 LightLawnBand = new(0.3f, 0.7f);
+        [Tooltip("22.3g3: share of the lights that burn without a light slot: their fire lights only the ground around " +
+                 "them, painted by GroundDetails as a halo of the light prefab (the floor's _HaloLight). Needs GroundDetails.")]
+        [Range(0f, 1f)] public float LightHaloShare;
 
         [Header("Decorations")]
         [Tooltip("List of prefabs to spawn as decorations (e.g. grass)")]
