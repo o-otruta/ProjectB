@@ -21,6 +21,17 @@ namespace ProjectB.EditorScripts.UiKit
     {
         public const string KIT_DIR = "Assets/_UI/Kit";
         public const string FRAMES_DIR = KIT_DIR + "/Frames";
+        /// <summary>
+        /// Frames kept out of the UI atlas: the full-screen scrims stretch 8-128 px textures over the whole screen, and in
+        /// the atlas bilinear sampling at their edges reads the transparent padding, so the scrim faded out in a strip at
+        /// the screen edge (author 15.12.2026). Outside the atlas the clamped texture keeps its edge value.
+        /// </summary>
+        public const string STANDALONE_FRAMES_DIR = KIT_DIR + "/FramesStandalone";
+        private static readonly HashSet<string> StandaloneFrames = new HashSet<string> { "kit_grad_left", "kit_grad_top", "kit_grad_bottom" };
+
+        /// <summary>Asset path of a generated frame (<see cref="STANDALONE_FRAMES_DIR"/> for frames outside the atlas).</summary>
+        public static string FramePath(string name) =>
+            $"{(StandaloneFrames.Contains(name) ? STANDALONE_FRAMES_DIR : FRAMES_DIR)}/{name}.png";
         public const string ICONS_DIR = KIT_DIR + "/Icons";
         public const string ATLAS_PATH = KIT_DIR + "/UiKit.spriteatlasv2";
         public const string SPRITE_SHEET_PATH = KIT_DIR + "/UiIconSheet.png";
@@ -144,6 +155,11 @@ namespace ProjectB.EditorScripts.UiKit
         public static class ScrimSpec
         {
             public const float MaxAlpha = 0.88f;
+            /// <summary>
+            /// The landscape left scrim under the hub column is this much stronger than the others (author 15.12.2026: a
+            /// quarter stronger): its alpha is multiplied and capped at 1, so the screen edge turns solid.
+            /// </summary>
+            public const float LeftStrength = 1.25f;
             public const float LeftFadeStart = 0.15f;
             public const float TopFadeStart = 0.25f;
             public const float BottomFadeStart = 0.40f;
@@ -260,7 +276,8 @@ namespace ProjectB.EditorScripts.UiKit
                 if (spec.name != frameName) continue;
                 EnsureFolder(KIT_DIR);
                 EnsureFolder(FRAMES_DIR);
-                string path = $"{FRAMES_DIR}/{spec.name}.png";
+                EnsureFolder(STANDALONE_FRAMES_DIR);
+                string path = FramePath(spec.name);
                 WritePng(path, spec.width, spec.height, DrawFrame(spec));
                 AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
                 ConfigureSprite(path, spec.border, false);
@@ -274,17 +291,18 @@ namespace ProjectB.EditorScripts.UiKit
         {
             EnsureFolder(KIT_DIR);
             EnsureFolder(FRAMES_DIR);
+            EnsureFolder(STANDALONE_FRAMES_DIR);
 
             foreach (FrameSpec spec in Frames)
             {
-                WritePng($"{FRAMES_DIR}/{spec.name}.png", spec.width, spec.height, DrawFrame(spec));
+                WritePng(FramePath(spec.name), spec.width, spec.height, DrawFrame(spec));
             }
 
             AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
 
             foreach (FrameSpec spec in Frames)
             {
-                ConfigureSprite($"{FRAMES_DIR}/{spec.name}.png", spec.border, spec.name == "kit_starfield");
+                ConfigureSprite(FramePath(spec.name), spec.border, spec.name == "kit_starfield");
             }
 
             BuildSpriteAtlas();
@@ -346,11 +364,12 @@ namespace ProjectB.EditorScripts.UiKit
         {
             EnsureFolder(KIT_DIR);
             EnsureFolder(FRAMES_DIR);
+            EnsureFolder(STANDALONE_FRAMES_DIR);
             EnsureFolder(ICONS_DIR);
 
             foreach (FrameSpec spec in Frames)
             {
-                WritePng($"{FRAMES_DIR}/{spec.name}.png", spec.width, spec.height, DrawFrame(spec));
+                WritePng(FramePath(spec.name), spec.width, spec.height, DrawFrame(spec));
             }
 
             var iconPixels = new Dictionary<string, Color32[]>();
@@ -379,7 +398,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             foreach (FrameSpec spec in Frames)
             {
-                ConfigureSprite($"{FRAMES_DIR}/{spec.name}.png", spec.border, spec.name == "kit_starfield");
+                ConfigureSprite(FramePath(spec.name), spec.border, spec.name == "kit_starfield");
             }
             foreach (string name in allIconNames)
             {
@@ -396,7 +415,7 @@ namespace ProjectB.EditorScripts.UiKit
             Debug.Log($"[UiKitGenerator] Generated {Frames.Length} frames, {iconPixels.Count} icons, atlas and TMP sprite asset.");
         }
 
-        public static Sprite LoadFrame(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"{FRAMES_DIR}/{name}.png");
+        public static Sprite LoadFrame(string name) => AssetDatabase.LoadAssetAtPath<Sprite>(FramePath(name));
         public static Sprite LoadIcon(string name) => AssetDatabase.LoadAssetAtPath<Sprite>($"{ICONS_DIR}/icon_{name}.png");
 
         public static Material EnsureSurfaceMaterial()
@@ -532,7 +551,7 @@ namespace ProjectB.EditorScripts.UiKit
             for (int x = 0; x < w; x++)
             {
                 float t = w > 1 ? x / (w - 1f) : 0f;
-                float a = ScrimAlpha(t, ScrimSpec.LeftFadeStart);
+                float a = ScrimAlpha(t, ScrimSpec.LeftFadeStart) * ScrimSpec.LeftStrength;
                 buf[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
             }
         }

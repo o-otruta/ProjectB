@@ -181,9 +181,13 @@ namespace ProjectB.EditorScripts.UiKit
         /// </summary>
         private const float LANDSCAPE_COLUMN_X = 56f;
         private const float LANDSCAPE_COLUMN_WIDTH = 480f;
-        /// <summary>Logo picture (22.8): height in the landscape column, top edge; PLAY starts at -242.</summary>
-        private const float LOGO_LANDSCAPE_HEIGHT = 212f;
-        private const float LOGO_LANDSCAPE_TOP = -22f;
+        /// <summary>
+        /// Landscape column from the top (author 15.12.2026): the logo picture as wide as the column, then PLAY and
+        /// Constellation under it. The retention row above the nav icons tops out at -824 on a 1080-high canvas.
+        /// </summary>
+        private const float LOGO_LANDSCAPE_TOP = -24f;
+        private const float LANDSCAPE_PLAY_TOP = -310f;
+        private const float LANDSCAPE_NAV_TOP = LANDSCAPE_PLAY_TOP - LANDSCAPE_PLAY_HEIGHT - 30f;
         /// <summary>Logo picture in portrait: width, top edge (under the currency and the icon row).</summary>
         private const float LOGO_PORTRAIT_WIDTH = 640f;
         private const float LOGO_PORTRAIT_TOP = -150f;
@@ -316,16 +320,12 @@ namespace ProjectB.EditorScripts.UiKit
 
             // 2. Primary Gold PLAY Button (unified kit_button + UiButtonSurface.mat)
             Button playBtn = BuildPlayButton(hubGo.transform);
-            Presets(Rt(playBtn),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(984f, 138f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -242f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_PLAY_HEIGHT)));
+            PlacePlayButton(Rt(playBtn));
 
             // 3. Constellation Button (Sprint 21.6: the single meta button — coin Upgrades merged into the map) +
             //    numeric badge = stars that can be bought right now. Same column and width as PLAY.
             (Button constBtn, BadgeUI constBadge) = BuildConstellationNavButton(hubGo.transform);
-            Presets(Rt(constBtn),
-                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 194f), new Vector2(984f, 114f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -396f), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
+            PlaceConstellationButton(Rt(constBtn));
 
             // 5. Nav icons (Abilities, Achievements, Settings); the retention icons get their own row (EnsureRetentionRow).
             var iconRowGo = Go("IconRow", hubGo.transform, typeof(HorizontalLayoutGroup));
@@ -384,7 +384,7 @@ namespace ProjectB.EditorScripts.UiKit
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, LOGO_PORTRAIT_TOP),
                     new Vector2(LOGO_PORTRAIT_WIDTH, LOGO_PORTRAIT_WIDTH / aspect)),
                 P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, LOGO_LANDSCAPE_TOP),
-                    new Vector2(LOGO_LANDSCAPE_HEIGHT * aspect, LOGO_LANDSCAPE_HEIGHT)));
+                    new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_COLUMN_WIDTH / aspect)));
 
             if (logoBlock.TryGetComponent(out VerticalLayoutGroup layout)) UnityEngine.Object.DestroyImmediate(layout);
             for (int i = logoBlock.childCount - 1; i >= 0; i--)
@@ -407,8 +407,25 @@ namespace ProjectB.EditorScripts.UiKit
             EditorUtility.SetDirty(logoBlock.gameObject);
         }
 
-        /// <summary>Puts the logo picture into the hub of <c>MainMenu.unity</c> alone and saves the scene.</summary>
-        public static void ApplyLogo()
+        private static void PlacePlayButton(RectTransform play)
+        {
+            Presets(play,
+                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 36f), new Vector2(984f, 138f)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, LANDSCAPE_PLAY_TOP), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_PLAY_HEIGHT)));
+        }
+
+        private static void PlaceConstellationButton(RectTransform constellation)
+        {
+            Presets(constellation,
+                P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 194f), new Vector2(984f, 114f)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, LANDSCAPE_NAV_TOP), new Vector2(LANDSCAPE_COLUMN_WIDTH, LANDSCAPE_NAV_HEIGHT)));
+        }
+
+        /// <summary>
+        /// Lays out the hub's logo, PLAY and Constellation in <c>MainMenu.unity</c> alone (no full rebuild) and saves the
+        /// scene.
+        /// </summary>
+        public static void ApplyHubColumn()
         {
             Scene scene = SceneManager.GetSceneByPath(MAIN_MENU_SCENE);
             if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MAIN_MENU_SCENE, OpenSceneMode.Additive);
@@ -427,6 +444,11 @@ namespace ProjectB.EditorScripts.UiKit
                 return;
             }
             EnsureLogo((RectTransform)logo);
+            Transform hub = logo.parent;
+            Transform play = hub.Find("PlayButton");
+            Transform constellation = hub.Find("ConstellationButton");
+            if (play != null) PlacePlayButton((RectTransform)play);
+            if (constellation != null) PlaceConstellationButton((RectTransform)constellation);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
         }
