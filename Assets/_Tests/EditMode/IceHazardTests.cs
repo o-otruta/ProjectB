@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
 using ProjectB.Arena;
@@ -39,21 +40,29 @@ namespace ProjectB.Tests.EditMode
             Type lakeType = assembly.GetType("ProjectB.Arena.FrozenLakeMap", throwOnError: true);
             using var lakes = (IDisposable)Activator.CreateInstance(lakeType, arena, seed, offset);
             MethodInfo overlaps = lakeType.GetMethod("Overlaps");
-            MethodInfo generate = assembly.GetType("ProjectB.Arena.IceGeyserLayout", throwOnError: true).GetMethod("Generate");
-            Vector3[] Layout(ArenaConfig config, Vector3[] props, float[] radii) =>
-                (Vector3[])generate.Invoke(null, new object[]
+            Type layoutType = assembly.GetType("ProjectB.Arena.IceGeyserLayout", throwOnError: true);
+            MethodInfo generate = layoutType.GetMethod("Generate");
+            PropertyInfo results = layoutType.GetProperty("Positions");
+            IReadOnlyList<Vector3> Layout(ArenaConfig config, Vector3[] props, float[] radii)
+            {
+                object layout = generate.Invoke(null, new object[]
                 {
                     config, seed, offset, lakes, props, radii, Array.Empty<ExplosiveBarrel>(), null, Vector3.zero
                 });
+                return layout != null ? (IReadOnlyList<Vector3>)results.GetValue(layout) : Array.Empty<Vector3>();
+            }
 
             var positions = Layout(arena, Array.Empty<Vector3>(), Array.Empty<float>());
             CollectionAssert.AreEqual(positions, Layout(arena, Array.Empty<Vector3>(), Array.Empty<float>()));
-            Assert.That(positions.Length, Is.InRange(arena.Geysers.Count.x, arena.Geysers.Count.y));
+            Assert.That(positions.Count, Is.InRange(280, 430));
+            Assert.That(positions.Count(pos => pos.sqrMagnitude <= 105f * 105f), Is.InRange(40, 65));
+            Assert.IsTrue(positions.Any(pos => pos.x > 230f) && positions.Any(pos => pos.x < -230f));
+            Assert.IsTrue(positions.Any(pos => pos.z > 230f) && positions.Any(pos => pos.z < -230f));
             Assert.That(arena.Geysers.VentPrefab.GetComponentsInChildren<Collider>(true), Is.Empty);
             var withProp = Layout(arena, new[] { positions[0] }, new[] { 2f });
             CollectionAssert.DoesNotContain(withProp, positions[0]);
 
-            for (int i = 0; i < positions.Length; i++)
+            for (int i = 0; i < positions.Count; i++)
             {
                 Vector3 pos = positions[i];
                 Assert.That(pos.magnitude, Is.GreaterThanOrEqualTo(arena.Geysers.SafeRadius));
@@ -108,6 +117,42 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(IceGeyserSystem.Phase.Idle, geysers.GetPhase(0));
             Assert.IsTrue(elemental.Surfaces.HasSurfaceAt(Vector3.zero, SurfaceType.Ice));
             Assert.That(elemental.Surfaces.CountOf(SurfaceType.Ice, ElementOwner.Enemy), Is.Positive);
+        }
+
+        [Test]
+        public void DistantGeyserKeepsItsClock_SkipsEffectsAndCannotHitOnArrivalMidCycle()
+        {
+            var hero = CreateHero();
+            var enemy = CreateEnemy();
+            using var ground = new GroundFxSystem(Resources.Load<GroundFxConfig>(GroundFxConfig.DEFAULT_RESOURCE_PATH));
+            using var elemental = new ElementalSystem(null, null, groundFx: ground);
+            var status = new HeroElementStatus(elemental, hero, null, null, null, null);
+            var registry = new EnemyRegistry();
+            registry.Add(enemy);
+            using var geysers = new IceGeyserSystem(null, null, null, hero, ground, elemental,
+                new FrostHazardImpact(elemental, status, registry));
+            var config = new GeyserSettings { IdleSeconds = Vector2.one };
+            Method<IceGeyserSystem>("Build").Invoke(geysers, new object[] { config, new[] { Vector3.zero }, 123, null });
+            var step = (Action<float, Vector3>)Method<IceGeyserSystem>("Advance").CreateDelegate(
+                typeof(Action<float, Vector3>), geysers);
+            Vector3 far = Vector3.right * 200f;
+            int enemyHp = enemy.CurrentHp;
+
+            step(1.01f, far);
+            Assert.AreEqual(IceGeyserSystem.Phase.Warning, geysers.GetPhase(0));
+            Assert.That(ground.ActiveCount, Is.Zero);
+            step(config.WarningSeconds, Vector3.zero);
+            Assert.AreEqual(IceGeyserSystem.Phase.Eruption, geysers.GetPhase(0));
+            Assert.That(enemy.CurrentHp, Is.EqualTo(enemyHp));
+            step(config.EruptionSeconds, far);
+            Assert.AreEqual(IceGeyserSystem.Phase.Idle, geysers.GetPhase(0));
+            Assert.That(elemental.Surfaces.ActiveCount, Is.Zero);
+
+            step(1.01f, Vector3.zero);
+            Assert.That(ground.ActiveCount, Is.EqualTo(1));
+            step(config.WarningSeconds, far);
+            Assert.That(ground.ActiveCount, Is.Zero);
+            Assert.That(enemy.CurrentHp, Is.EqualTo(enemyHp));
         }
 
         [Test]
@@ -193,7 +238,10 @@ namespace ProjectB.Tests.EditMode
                 IdleSeconds = Vector2.one,
                 SteamMaterial = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/SteamCloudMat.mat")
             };
-            Method<IceGeyserSystem>("Build").Invoke(geysers, new object[] { geyserConfig, new[] { Vector3.zero }, 123, null });
+            var positions = new Vector3[360];
+            for (int i = 1; i < positions.Length; i++)
+                positions[i] = new Vector3(70f + (i % 15) * 12f, 0f, -144f + (i / 15) * 12f);
+            Method<IceGeyserSystem>("Build").Invoke(geysers, new object[] { geyserConfig, positions, 123, null });
             var geyserStep = (Action<float, Vector3>)Method<IceGeyserSystem>("Advance").CreateDelegate(
                 typeof(Action<float, Vector3>), geysers);
             var hailConfig = Track(ScriptableObject.CreateInstance<HailConfig>());

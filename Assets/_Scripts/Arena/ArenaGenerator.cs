@@ -29,6 +29,7 @@ namespace ProjectB.Arena
         private Material _fallbackFloorMaterial;
         private GroundDetailMap _groundDetails;
         private FrozenLakeMap _frozenLakes;
+        private IceGeyserLayout _geysers;
         private GraphicsQualityService _graphicsQuality;
         private GroundCellMap _groundCells;
         private Material _fallbackWallMaterial;
@@ -69,7 +70,7 @@ namespace ProjectB.Arena
         }
 
         internal event System.Action Generated;
-        public IReadOnlyList<Vector3> GeyserPositions { get; private set; } = System.Array.Empty<Vector3>();
+        public IReadOnlyList<Vector3> GeyserPositions => _geysers?.Positions ?? System.Array.Empty<Vector3>();
         public int CurrentSeed { get; private set; }
         public ArenaConfig Config => _config;
         public ObstacleGrid ObstacleGrid { get; private set; }
@@ -268,7 +269,7 @@ namespace ProjectB.Arena
             if (hasGeysers)
             {
                 GenerateInteractables();
-                GeyserPositions = IceGeyserLayout.Generate(_config, CurrentSeed, _lawnOffset.GetValueOrDefault(),
+                _geysers = IceGeyserLayout.Generate(_config, CurrentSeed, _lawnOffset.GetValueOrDefault(),
                     _frozenLakes, _obstacleFootprints, _obstacleFootprintRadii, _spawnedBarrels, ActiveShrine,
                     _heroHealth != null ? _heroHealth.transform.position : Vector3.zero);
             }
@@ -336,7 +337,7 @@ namespace ProjectB.Arena
             _groundDetails = null;
             _frozenLakes?.Dispose();
             _frozenLakes = null;
-            GeyserPositions = System.Array.Empty<Vector3>();
+            _geysers = null;
             ObstacleGrid = null;
             _spawnedBarrels.Clear();
             _spawnedObstacles.Clear();
@@ -644,62 +645,6 @@ namespace ProjectB.Arena
             return false;
         }
 
-        /// <summary>
-        /// Placed obstacles bucketed by position: a candidate is tested only against the buckets its clearance can
-        /// reach. The same answer as testing every placed obstacle.
-        /// </summary>
-        private sealed class PlacementGrid
-        {
-            private readonly float half;
-            private readonly float cell;
-            private readonly int dim;
-            private readonly int[] heads;
-            private readonly List<int> next;
-
-            public PlacementGrid(float arenaSize, float cellSize, int capacity)
-            {
-                half = arenaSize * 0.5f;
-                cell = cellSize;
-                dim = Mathf.Max(1, Mathf.CeilToInt(arenaSize / cellSize));
-                heads = new int[dim * dim];
-                for (int i = 0; i < heads.Length; i++) heads[i] = -1;
-                next = new List<int>(capacity);
-            }
-
-            private int Cell(float metres) => Mathf.Clamp(Mathf.FloorToInt((metres + half) / cell), 0, dim - 1);
-
-            public void Add(Vector3 position, int index)
-            {
-                int bucket = Cell(position.z) * dim + Cell(position.x);
-                while (next.Count <= index) next.Add(-1);
-                next[index] = heads[bucket];
-                heads[bucket] = index;
-            }
-
-            /// <summary>Some placed obstacle is closer than radius + its radius + <paramref name="extra"/>.</summary>
-            public bool Overlaps(Vector3 position, float radius, float maxPlacedRadius, List<Vector3> positions,
-                List<float> radii, float extra = 0f)
-            {
-                float reach = radius + maxPlacedRadius + extra;
-                int minX = Cell(position.x - reach), maxX = Cell(position.x + reach);
-                int minZ = Cell(position.z - reach), maxZ = Cell(position.z + reach);
-                for (int z = minZ; z <= maxZ; z++)
-                {
-                    for (int x = minX; x <= maxX; x++)
-                    {
-                        for (int i = heads[z * dim + x]; i >= 0; i = next[i])
-                        {
-                            float minSep = radius + radii[i] + extra;
-                            float dx = positions[i].x - position.x;
-                            float dz = positions[i].z - position.z;
-                            if (dx * dx + dz * dz < minSep * minSep) return true;
-                        }
-                    }
-                }
-                return false;
-            }
-        }
-
         /// <summary>22.3g2: a prefab picked by its weight scaled by how much its theme rules the spot.</summary>
         private int PickThemed(ObstacleThemeField themes, float themeValue, float[] weights, float[] buffer)
         {
@@ -902,7 +847,7 @@ namespace ProjectB.Arena
                 ? Range(Mathf.Max(0, _config.MinPropDecorations), Mathf.Max(_config.MinPropDecorations, _config.MaxPropDecorations) + 1)
                 : 0;
 
-            if (primaryCount <= 0 && propCount <= 0 && seamCount <= 0 && edgeCount <= 0)
+            if (primaryCount <= 0 && propCount <= 0 && seamCount <= 0 && edgeCount <= 0 && _geysers == null)
             {
                 return;
             }
@@ -957,13 +902,15 @@ namespace ProjectB.Arena
                 canals: Canals,
                 lawnOffset: _lawnOffset,
                 onPropPlaced: _groundDetails != null ? _groundDetails.AddDecoration : null,
-                excludeGround: _frozenLakes != null || GeyserPositions.Count > 0 ? ExcludeDecorationGround : null);
+                excludeGround: _frozenLakes != null || _geysers != null ? ExcludeDecorationGround : null,
+                fixedPrefab: _config.Geysers?.VentPrefab,
+                fixedPositions: _geysers?.Positions,
+                fixedSeed: unchecked(CurrentSeed * 257 + 22505));
         }
 
         private bool ExcludeDecorationGround(float x, float z) =>
             (_frozenLakes?.Contains(x, z) ?? false) ||
-            (GeyserPositions.Count > 0 && IceGeyserLayout.Near(GeyserPositions, new Vector3(x, 0f, z),
-                _config.Geysers.VentClearance + 0.5f));
+            (_geysers?.Overlaps(new Vector3(x, 0f, z), _config.Geysers.VentClearance + 0.5f) ?? false);
 
         private void GenerateBorderScenery()
         {
@@ -1268,8 +1215,7 @@ namespace ProjectB.Arena
                     Mathf.Clamp(center.z + Mathf.Sin(angle) * dist, -maxBound, maxBound));
 
                 if (Canals.NearCanal(candidate.x, candidate.z, obstacleClearance + 1f)) continue;
-                if (GeyserPositions.Count > 0 &&
-                    IceGeyserLayout.Near(GeyserPositions, candidate, _config.Geysers.VentClearance + obstacleClearance)) continue;
+                if (_geysers?.Overlaps(candidate, _config.Geysers.VentClearance + obstacleClearance) == true) continue;
                 if (obstacleMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.75f, obstacleClearance, obstacleMask, QueryTriggerInteraction.Ignore))
                 {
                     continue;

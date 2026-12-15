@@ -70,10 +70,9 @@ MonoBehaviour:
     Enabled: 1
     VentPrefab: {fileID: 7329628814097687719, guid: 7f47ef161ce8c2443beee6e8df02a0fb, type: 3}
     SteamMaterial: {fileID: 2100000, guid: 3ddbc0748b518ed4496927300d9a6bb1, type: 2}
-    Count: {x: 40, y: 60}
+    DensityPerHectare: {x: 11.5, y: 17.3}
     SafeRadius: 14
     MinSpacing: 12
-    MaxDistanceFromStart: 105
     VentClearance: 1.15
     IdleSeconds: {x: 7, y: 11}
     WarningSeconds: 1
@@ -81,7 +80,7 @@ MonoBehaviour:
     Radius: 2
     IceRadius: 2.5
     IceSeconds: 4
-    EffectDistance: 42
+    EffectMargin: 5
     SteamTint: {r: 0.67, g: 0.88, b: 1, a: 0.58}
     SteamOriginHeight: 0.28
     SteamSpread: 0.36

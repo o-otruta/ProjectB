@@ -9,10 +9,10 @@ namespace ProjectB.Data
         public bool Enabled;
         public GameObject VentPrefab;
         public Material SteamMaterial;
-        public Vector2Int Count = new(40, 60);
+        [Tooltip("Vent count per hectare of arena with this snow cover.")]
+        public Vector2 DensityPerHectare = new(11.5f, 17.3f);
         [Min(0f)] public float SafeRadius = 14f;
         [Min(0f)] public float MinSpacing = 12f;
-        [Min(0f)] public float MaxDistanceFromStart = 105f;
         [Min(0f)] public float VentClearance = 1.15f;
         public Vector2 IdleSeconds = new(7f, 11f);
         [Min(0.05f)] public float WarningSeconds = 1f;
@@ -20,7 +20,7 @@ namespace ProjectB.Data
         [Min(0.1f)] public float Radius = 2f;
         [Min(0.1f)] public float IceRadius = 2.5f;
         [Min(0.1f)] public float IceSeconds = 4f;
-        [Min(0f)] public float EffectDistance = 42f;
+        [Min(0f)] public float EffectMargin = 5f;
         public Color SteamTint = new(0.67f, 0.88f, 1f, 0.58f);
         [Min(0f)] public float SteamOriginHeight = 0.28f;
         [Min(0f)] public float SteamSpread = 0.36f;

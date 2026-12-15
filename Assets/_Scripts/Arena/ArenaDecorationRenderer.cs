@@ -23,6 +23,14 @@ namespace ProjectB.Arena
         public const byte KindProp = 1;
         public const byte KindSeam = 2;
         public const byte KindEdge = 3;
+        internal const byte KindFixed = 4;
+
+        private struct FixedPart
+        {
+            public Matrix4x4[] Batch;
+            public int Index;
+            public float RestX;
+        }
 
         private struct MeshPart
         {
@@ -68,6 +76,8 @@ namespace ProjectB.Arena
         private readonly List<Material> _ownedMaterials = new List<Material>();
         private readonly Plane[] _frustumPlanes = new Plane[6];
         private Camera _cachedCamera;
+        private FixedPart[] _fixedParts = System.Array.Empty<FixedPart>();
+        private int _partsPerFixedInstance;
 
         public int TotalInstanceCount { get; private set; }
         /// <summary>Last frame: chunks in view, instanced draw calls and instances submitted (device probe stats).</summary>
@@ -97,7 +107,7 @@ namespace ProjectB.Arena
         /// <summary>Instances drawn from a chunk's list of <paramref name="length"/> of this kind at this grass share.</summary>
         public static int DrawnCount(byte kind, int length, float share)
         {
-            if (kind == KindProp || share >= 1f) return length;
+            if (kind == KindProp || kind == KindFixed || share >= 1f) return length;
             return (int)(length * Mathf.Clamp01(share) + 0.5f);
         }
 
@@ -175,7 +185,10 @@ namespace ProjectB.Arena
             ProjectB.Data.CanalLayout canals = null,
             Vector2? lawnOffset = null,
             System.Action<GameObject, Matrix4x4> onPropPlaced = null,
-            System.Func<float, float, bool> excludeGround = null)
+            System.Func<float, float, bool> excludeGround = null,
+            GameObject fixedPrefab = null,
+            IReadOnlyList<Vector3> fixedPositions = null,
+            int fixedSeed = 0)
         {
             Clear();
 
@@ -257,6 +270,19 @@ namespace ProjectB.Arena
                 }
             }
 
+            int fixedPrefabIndex = -1;
+            if (fixedPrefab != null && fixedPositions?.Count > 0)
+            {
+                PrefabRenderData data = ExtractPrefabData(fixedPrefab, materialCache, KindFixed);
+                if (data != null)
+                {
+                    fixedPrefabIndex = allPrefabs.Count;
+                    allPrefabs.Add(data);
+                    _partsPerFixedInstance = data.Parts.Length;
+                    _fixedParts = new FixedPart[fixedPositions.Count * _partsPerFixedInstance];
+                }
+            }
+
             if (allPrefabs.Count == 0)
             {
                 return;
@@ -292,7 +318,8 @@ namespace ProjectB.Arena
             int placedCapacity = actualPrimary * MaxParts(allPrefabs, primaryIndices)
                 + actualProps * MaxParts(allPrefabs, propIndices)
                 + (seamPrefabIndex >= 0 ? Mathf.Max(0, seamCount) * allPrefabs[seamPrefabIndex].Parts.Length : 0)
-                + (edgePrefabIndex >= 0 ? Mathf.Max(0, edgeCount) * allPrefabs[edgePrefabIndex].Parts.Length : 0);
+                + (edgePrefabIndex >= 0 ? Mathf.Max(0, edgeCount) * allPrefabs[edgePrefabIndex].Parts.Length : 0)
+                + _fixedParts.Length;
             var placedKeys = new int[Mathf.Max(16, placedCapacity)];
             var placedMatrices = new Matrix4x4[placedKeys.Length];
             int placedParts = 0;
@@ -324,9 +351,12 @@ namespace ProjectB.Arena
                 System.Random r = customRng ?? rng;
                 float yRot = explicitYRot ?? (float)r.NextDouble() * 360f;
                 float randomScale = minScale + (float)r.NextDouble() * (maxScale - minScale);
-                // No grass or props in a canal or on its stone curb (22.5a4).
-                if (canals != null && !canals.IsEmpty && canals.NearCanal(x, z, 0.5f)) return;
-                if (excludeGround != null && excludeGround(x, z)) return;
+                if (allPrefabIdx != fixedPrefabIndex)
+                {
+                    // Fixed placements were already validated by their layout.
+                    if (canals != null && !canals.IsEmpty && canals.NearCanal(x, z, 0.5f)) return;
+                    if (excludeGround != null && excludeGround(x, z)) return;
+                }
 
                 int cx = Mathf.Clamp(Mathf.FloorToInt((x + halfSize) / chunkSize), 0, gridDim - 1);
                 int cz = Mathf.Clamp(Mathf.FloorToInt((z + halfSize) / chunkSize), 0, gridDim - 1);
@@ -628,6 +658,17 @@ namespace ProjectB.Arena
                 }
             }
 
+            int firstFixedPart = placedParts;
+            if (_partsPerFixedInstance > 0)
+            {
+                var fixedRng = new System.Random(fixedSeed);
+                for (int i = 0; i < fixedPositions.Count; i++)
+                {
+                    Vector3 position = fixedPositions[i];
+                    PlaceInstanceAt(fixedPrefabIndex, position.x, position.z, 1f, 1f, customRng: fixedRng);
+                }
+            }
+
             // 3. Finalize compact chunk arrays for zero-GC rendering: exact arrays per (cell, slot), placement order kept.
 
             var keyArrays = new Matrix4x4[totalCells * totalPartSlots][];
@@ -641,7 +682,11 @@ namespace ProjectB.Arena
             for (int i = 0; i < placedParts; i++)
             {
                 int key = placedKeys[i];
-                keyArrays[key][keyFill[key]++] = placedMatrices[i];
+                Matrix4x4[] batch = keyArrays[key];
+                int index = keyFill[key]++;
+                batch[index] = placedMatrices[i];
+                if (i >= firstFixedPart)
+                    _fixedParts[i - firstFixedPart] = new FixedPart { Batch = batch, Index = index, RestX = batch[index].m03 };
             }
 
             var chunkBatches = new List<ChunkBatch>(totalPartSlots);
@@ -684,7 +729,18 @@ namespace ProjectB.Arena
             PropInstanceCount = actualProps;
             SeamInstanceCount = placedSeam;
             EdgeInstanceCount = placedEdge;
-            TotalInstanceCount = placedPrimary + actualProps + placedSeam + placedEdge;
+            TotalInstanceCount = placedPrimary + actualProps + placedSeam + placedEdge
+                + (_partsPerFixedInstance > 0 ? fixedPositions.Count : 0);
+        }
+
+        internal void SetFixedOffset(int instance, float offset)
+        {
+            int first = instance * _partsPerFixedInstance;
+            for (int i = first; i < first + _partsPerFixedInstance; i++)
+            {
+                ref FixedPart part = ref _fixedParts[i];
+                part.Batch[part.Index].m03 = part.RestX + offset;
+            }
         }
 
         private static int MaxParts(List<PrefabRenderData> prefabs, List<int> indices)
@@ -869,6 +925,8 @@ namespace ProjectB.Arena
             _slotBuffers = System.Array.Empty<Matrix4x4[]>();
             _slotCounts = System.Array.Empty<int>();
             _slotBounds = System.Array.Empty<Bounds>();
+            _fixedParts = System.Array.Empty<FixedPart>();
+            _partsPerFixedInstance = 0;
             TotalInstanceCount = 0;
             PrimaryInstanceCount = 0;
             PropInstanceCount = 0;

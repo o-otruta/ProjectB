@@ -4,6 +4,7 @@ using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data;
 using ProjectB.Elements;
+using ProjectB.Enemies;
 using ProjectB.Player;
 using ProjectB.Visuals;
 using UnityEngine;
@@ -20,11 +21,11 @@ namespace ProjectB.Arena
         private struct Vent
         {
             public Vector3 Center;
-            public Transform Visual;
             public Phase Phase;
             public float Remaining;
             public float SteamRemaining;
             public int Warning;
+            public bool Presented;
         }
 
         private readonly ArenaGenerator arena;
@@ -35,6 +36,7 @@ namespace ProjectB.Arena
         private readonly SurfaceSystem surfaces;
         private readonly FrostHazardImpact impact;
         private readonly GameEventBus events;
+        private readonly EnemySpawner spawner;
         private readonly Action<RunPhaseChangedEvent> phaseChanged;
         private readonly Action<RunEndedEvent> runEnded;
         private bool bossFight;
@@ -47,7 +49,8 @@ namespace ProjectB.Arena
         private uint particleSeed;
 
         public IceGeyserSystem(ArenaGenerator arena, GameManager game, RunStartGate gate, HeroHealth hero,
-            GroundFxSystem ground, ElementalSystem elemental, FrostHazardImpact impact, GameEventBus events = null)
+            GroundFxSystem ground, ElementalSystem elemental, FrostHazardImpact impact, GameEventBus events = null,
+            EnemySpawner spawner = null)
         {
             this.arena = arena;
             this.game = game;
@@ -57,6 +60,7 @@ namespace ProjectB.Arena
             surfaces = elemental.Surfaces;
             this.impact = impact;
             this.events = events;
+            this.spawner = spawner;
             phaseChanged = OnPhaseChanged;
             runEnded = OnRunEnded;
         }
@@ -88,15 +92,9 @@ namespace ProjectB.Arena
             for (int i = 0; i < vents.Length; i++)
             {
                 Vector3 center = positions[i];
-                var vent = new GameObject("Vent");
-                vent.transform.SetParent(root.transform, false);
-                vent.transform.SetPositionAndRotation(center, Quaternion.Euler(0f, Next(0f, 360f), 0f));
-                Transform visual = settings.VentPrefab != null
-                    ? UnityEngine.Object.Instantiate(settings.VentPrefab, vent.transform).transform : null;
                 vents[i] = new Vent
                 {
                     Center = center,
-                    Visual = visual,
                     Remaining = Next(0.15f, Next(settings.IdleSeconds.x, settings.IdleSeconds.y)),
                     SteamRemaining = SteamRange(0f, settings.IdleSteam.Interval)
                 };
@@ -113,18 +111,23 @@ namespace ProjectB.Arena
         internal void Advance(float deltaTime, Vector3 focus)
         {
             if (deltaTime <= 0f || vents.Length == 0) return;
-            float effectDistanceSq = settings.EffectDistance * settings.EffectDistance;
+            // The spawner's outer radius tracks the camera's ground frustum, including wider framing.
+            float range = Mathf.Max(spawner?.GetMaxOffscreenSpawnRadius() ?? 0f, spawner?.Config?.spawnRadiusMax ?? 0f)
+                + settings.EffectMargin;
+            float rangeSq = range * range;
             for (int i = 0; i < vents.Length; i++)
             {
                 ref Vent vent = ref vents[i];
+                bool nearby = IceGeyserLayout.DistanceSquared(vent.Center, focus) <= rangeSq;
+                if (!nearby && vent.Presented) CancelPresentation(i, ref vent);
                 vent.Remaining -= deltaTime;
-                if (vent.Remaining <= 0f) NextPhase(ref vent);
-                if (IceGeyserLayout.DistanceSquared(vent.Center, focus) > effectDistanceSq) continue;
+                if (vent.Remaining <= 0f) NextPhase(i, ref vent, nearby);
+                if (!nearby || (vent.Phase != Phase.Idle && !vent.Presented)) continue;
 
-                if (vent.Phase == Phase.Warning && vent.Visual != null)
+                if (vent.Phase == Phase.Warning)
                 {
                     float progress = 1f - vent.Remaining / settings.WarningSeconds;
-                    vent.Visual.localPosition = Vector3.right * (Mathf.Sin(progress * 36f) * progress * settings.ShakeDistance);
+                    arena?.DecorationRenderer?.SetFixedOffset(i, Mathf.Sin(progress * 36f) * progress * settings.ShakeDistance);
                 }
 
                 vent.SteamRemaining -= deltaTime;
@@ -132,7 +135,7 @@ namespace ProjectB.Arena
             }
         }
 
-        private void NextPhase(ref Vent vent)
+        private void NextPhase(int index, ref Vent vent, bool nearby)
         {
             switch (vent.Phase)
             {
@@ -140,22 +143,34 @@ namespace ProjectB.Arena
                     vent.Phase = Phase.Warning;
                     vent.Remaining = settings.WarningSeconds;
                     vent.SteamRemaining = 0f;
-                    vent.Warning = ground.Spawn(new GroundFxRequest(null, vent.Center, settings.Radius,
-                        GroundFxPalette.Danger, GroundFxMotion.Telegraph, settings.WarningSeconds));
+                    // A cycle that started offscreen stays quiet even if the hero teleports to it.
+                    if (nearby)
+                    {
+                        vent.Warning = ground.Spawn(new GroundFxRequest(null, vent.Center, settings.Radius,
+                            GroundFxPalette.Danger, GroundFxMotion.Telegraph, settings.WarningSeconds));
+                        vent.Presented = vent.Warning != 0;
+                    }
                     break;
                 case Phase.Warning:
                     vent.Phase = Phase.Eruption;
                     vent.Remaining = settings.EruptionSeconds;
                     vent.SteamRemaining = 0f;
-                    if (vent.Visual != null) vent.Visual.localPosition = Vector3.zero;
-                    ground.Impact(ref vent.Warning);
-                    impact.Hit(vent.Center, settings.Radius, freeze: true, SourceId);
+                    if (vent.Presented)
+                    {
+                        arena?.DecorationRenderer?.SetFixedOffset(index, 0f);
+                        ground.Impact(ref vent.Warning);
+                        impact.Hit(vent.Center, settings.Radius, freeze: true, SourceId);
+                    }
                     break;
                 case Phase.Eruption:
                     vent.Phase = Phase.Idle;
                     vent.Remaining = Next(settings.IdleSeconds.x, settings.IdleSeconds.y);
-                    surfaces.Create(SurfaceType.Ice, vent.Center, settings.IceRadius, settings.IceSeconds,
-                        ElementOwner.Enemy);
+                    if (vent.Presented)
+                    {
+                        vent.Presented = false;
+                        surfaces.Create(SurfaceType.Ice, vent.Center, settings.IceRadius, settings.IceSeconds,
+                            ElementOwner.Enemy);
+                    }
                     break;
             }
         }
@@ -194,13 +209,19 @@ namespace ProjectB.Arena
 
         private void OnRunEnded(RunEndedEvent _) => QuenchVents();
 
+        private void CancelPresentation(int index, ref Vent vent)
+        {
+            ground.Release(ref vent.Warning);
+            if (vent.Phase == Phase.Warning) arena?.DecorationRenderer?.SetFixedOffset(index, 0f);
+            vent.Presented = false;
+        }
+
         private void QuenchVents()
         {
             for (int i = 0; i < vents.Length; i++)
             {
                 ref Vent vent = ref vents[i];
-                ground.Release(ref vent.Warning);
-                if (vent.Visual != null) vent.Visual.localPosition = Vector3.zero;
+                if (vent.Presented) CancelPresentation(i, ref vent);
                 vent.Phase = Phase.Idle;
                 vent.Remaining = Next(settings.IdleSeconds.x, settings.IdleSeconds.y);
             }
