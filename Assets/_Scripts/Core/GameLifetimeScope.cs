@@ -165,6 +165,8 @@ namespace ProjectB.Core
                 builder.RegisterEntryPoint<RunVictoryBeat>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<MetaRunRewardsHandler>().AsSelf();
                 builder.RegisterEntryPoint<RunMapProgressRecorder>();
+                // The map's own run music (22.5a7); the boss and menu tracks stay shared.
+                builder.RegisterEntryPoint<MapMusicService>();
                 builder.RegisterEntryPoint<AchievementRunTracker>().AsSelf();
                 builder.RegisterEntryPoint<ReactionDiscovery>().AsSelf();
                 builder.RegisterEntryPoint<ReactionToastPresenter>().AsSelf();

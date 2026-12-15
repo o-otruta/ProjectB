@@ -391,6 +391,61 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void AudioManager_MapGameplayMusic_ReplacesCatalogTrackAndRestartKeepsIt()
+        {
+            AudioClip forest = MakeClip("forest", 5f);
+            AudioClip swamp = MakeClip("swamp", 5f);
+            AudioClip boss = MakeClip("boss", 5f);
+            AudioCatalog cat = MakeTestCatalog(c =>
+            {
+                c.gameplayMusicClip = forest;
+                c.bossMusicClip = boss;
+                c.musicBaseVolume = 0.8f;
+                c.musicCrossfadeDuration = 0.8f;
+            });
+
+            using var audio = new AudioManager(saveManager, cat);
+            audio.SetRequiresUserGestureForTesting(false);
+            audio.InitializePreviewHostForEditor(ensureListener: false);
+
+            audio.SetGameplayMusic(swamp, 0.5f);
+            audio.PlayMusic(MusicType.Gameplay);
+            Assert.AreSame(swamp, audio.ActiveMusicClip, "A map with its own music plays it as the gameplay track.");
+            Assert.AreEqual(0.4f, audio.ActiveMusicSourceVolume, 0.001f, "The map's gain replaces the catalog's.");
+
+            audio.PlayMusic(MusicType.Boss);
+            audio.Tick(1f);
+            Assert.AreSame(boss, audio.ActiveMusicClip, "The boss track stays shared.");
+            audio.PlayMusic(MusicType.Gameplay);
+            audio.Tick(1f);
+            Assert.AreSame(swamp, audio.ActiveMusicClip, "After the boss the map's track comes back.");
+
+            // Restart on the same map: the old scope clears quietly, the new one sets the same track.
+            audio.SetGameplayMusic(null, switchNow: false);
+            Assert.AreSame(swamp, audio.ActiveMusicClip, "Clearing without switching leaves the playing track.");
+            audio.SetGameplayMusic(swamp, 0.5f);
+            Assert.IsFalse(audio.IsCrossfading, "The same track is not crossfaded into itself.");
+
+            // A run on a map without its own music.
+            audio.SetGameplayMusic(null);
+            audio.Tick(1f);
+            Assert.AreSame(forest, audio.ActiveMusicClip, "Without a map track the catalog's gameplay track plays.");
+        }
+
+        [Test]
+        public void MapData_OwnMusic_SwampAndIceHaveIt_ForestUsesCatalog()
+        {
+            var forest = Resources.Load<ProjectB.Data.MapData>("Maps/Map_NightForest");
+            var swamp = Resources.Load<ProjectB.Data.MapData>("Maps/Map_PoisonSwamp");
+            var ice = Resources.Load<ProjectB.Data.MapData>("Maps/Map_IceWaste");
+            Assert.IsNull(forest.gameplayMusic, "The forest keeps AudioCatalog.gameplayMusicClip.");
+            Assert.IsNotNull(swamp.gameplayMusic);
+            Assert.IsNotNull(ice.gameplayMusic);
+            Assert.Greater(swamp.gameplayMusic.length, 40f, "Map loops are 40–60 s, not the 8 s forest loop.");
+            Assert.Greater(ice.gameplayMusic.length, 40f);
+        }
+
+        [Test]
         public void AudioManager_OnsetBudget_ScalesVoicesThatStartTogether()
         {
             SfxType[] types = { SfxType.Explosion, SfxType.LevelUp, SfxType.BossSpawn, SfxType.Fanfare };

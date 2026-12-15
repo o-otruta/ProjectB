@@ -21,5 +21,7 @@ MonoBehaviour:
   arena: {fileID: 11400000, guid: f87a5ebeb7608b946b0aee7d15b3bc1b, type: 2}
   attractArena: {fileID: 11400000, guid: 3d939c9ddcb241dfa9bde86a1740c860, type: 2}
   lighting: {fileID: 11400000, guid: ba6428faa4415e043b9038c3cb0c2969, type: 2}
+  gameplayMusic: {fileID: 8300000, guid: 049627567f7f444f89afc571e186c86d, type: 3}
+  gameplayMusicVolume: 0.81
   prerequisite: {fileID: 11400000, guid: 096e75ccda9241539486397e4272a5c1, type: 2}
   inGame: 1

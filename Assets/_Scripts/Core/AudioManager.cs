@@ -93,6 +93,8 @@ namespace ProjectB.Core
         private int nextLegacySlotIndex;
 
         private MusicType currentMusic = MusicType.None;
+        private AudioClip gameplayMusicOverride;
+        private float gameplayMusicOverrideVolume = 1f;
         private float musicDuckMultiplier = 1f;
         private float gameplaySfxMultiplier = 1f;
         private bool requiresUserGesture;
@@ -152,6 +154,15 @@ namespace ProjectB.Core
             {
                 AudioSource src = activeMusicIndex == 0 ? musicSourceA : musicSourceB;
                 return src != null ? src.volume : 0f;
+            }
+        }
+
+        public AudioClip ActiveMusicClip
+        {
+            get
+            {
+                AudioSource src = activeMusicIndex == 0 ? musicSourceA : musicSourceB;
+                return src != null ? src.clip : null;
             }
         }
 
@@ -843,12 +854,35 @@ namespace ProjectB.Core
             return Mathf.Lerp(1f, Mathf.Clamp01(minVolume), t);
         }
 
+        /// <summary>The map's own run music (MapMusicService). Null restores the catalog's gameplay track.</summary>
+        public AudioClip GameplayMusicOverride => gameplayMusicOverride;
+
+        /// <summary>Replaces the gameplay track while a run on a map with its own music is alive. With
+        /// <paramref name="switchNow"/>, a gameplay track that is already playing crossfades to the new one; without it
+        /// (a run's scope going away) the playing track is left alone until the next <see cref="PlayMusic"/>, so a
+        /// restart on the same map does not swap tracks twice.</summary>
+        public void SetGameplayMusic(AudioClip clip, float volume = 1f, bool switchNow = true)
+        {
+            gameplayMusicOverride = clip;
+            gameplayMusicOverrideVolume = volume;
+            if (switchNow && currentMusic == MusicType.Gameplay) PlayMusic(MusicType.Gameplay);
+        }
+
+        private AudioClip ResolveMusicClip(MusicType type) =>
+            type == MusicType.Gameplay && gameplayMusicOverride != null ? gameplayMusicOverride : catalog.GetMusicClip(type);
+
+        private float ResolveMusicVolume(MusicType type) =>
+            type == MusicType.Gameplay && gameplayMusicOverride != null
+                ? gameplayMusicOverrideVolume
+                : catalog.GetMusicVolume(type);
+
         public void PlayMusic(MusicType type)
         {
             AudioSource active = activeMusicIndex == 0 ? musicSourceA : musicSourceB;
             AudioSource inactive = activeMusicIndex == 0 ? musicSourceB : musicSourceA;
 
-            if (type == currentMusic && active != null && active.isPlaying) return;
+            if (type == currentMusic && active != null && active.isPlaying
+                && (catalog == null || active.clip == ResolveMusicClip(type))) return;
             currentMusic = type;
 
             if (active == null) return;
@@ -859,7 +893,7 @@ namespace ProjectB.Core
                 return;
             }
 
-            AudioClip clip = catalog.GetMusicClip(type);
+            AudioClip clip = ResolveMusicClip(type);
             if (clip == null)
             {
                 StopMusicSources();
@@ -879,7 +913,7 @@ namespace ProjectB.Core
                 activeMusicIndex = 1 - activeMusicIndex;
                 AudioSource incoming = activeMusicIndex == 0 ? musicSourceA : musicSourceB;
                 incoming.clip = clip;
-                SetTrackGain(activeMusicIndex, catalog.GetMusicVolume(type));
+                SetTrackGain(activeMusicIndex, ResolveMusicVolume(type));
                 incoming.volume = 0f;
                 incoming.Play();
 
@@ -903,7 +937,7 @@ namespace ProjectB.Core
             {
                 active.clip = clip;
             }
-            SetTrackGain(activeMusicIndex, catalog.GetMusicVolume(type));
+            SetTrackGain(activeMusicIndex, ResolveMusicVolume(type));
             ApplyVolumes();
             if (isAudioUnlocked && !active.isPlaying)
             {
