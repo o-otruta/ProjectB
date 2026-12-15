@@ -66,6 +66,47 @@ MonoBehaviour:
     FirmGroundDistance: 1
     BridgeApproach: 3
     BridgePrefab: {fileID: 0}
+  Geysers:
+    Enabled: 1
+    VentPrefab: {fileID: 7329628814097687719, guid: 7f47ef161ce8c2443beee6e8df02a0fb, type: 3}
+    SteamMaterial: {fileID: 2100000, guid: 3ddbc0748b518ed4496927300d9a6bb1, type: 2}
+    Count: {x: 40, y: 60}
+    SafeRadius: 14
+    MinSpacing: 12
+    MaxDistanceFromStart: 105
+    VentClearance: 1.15
+    IdleSeconds: {x: 7, y: 11}
+    WarningSeconds: 1
+    EruptionSeconds: 0.5
+    Radius: 2
+    IceRadius: 2.5
+    IceSeconds: 4
+    EffectDistance: 42
+    SteamTint: {r: 0.67, g: 0.88, b: 1, a: 0.58}
+    SteamOriginHeight: 0.28
+    SteamSpread: 0.36
+    ShakeDistance: 0.065
+    IdleSteam:
+      Interval: 0.55
+      Count: 1
+      Opacity: 0.45
+      Size: {x: 0.42, y: 0.72}
+      RiseSpeed: {x: 0.7, y: 1.6}
+      Lifetime: {x: 0.5, y: 0.8}
+    WarningSteam:
+      Interval: 0.1
+      Count: 1
+      Opacity: 0.7
+      Size: {x: 0.42, y: 0.72}
+      RiseSpeed: {x: 0.7, y: 1.6}
+      Lifetime: {x: 0.5, y: 0.8}
+    EruptionSteam:
+      Interval: 0.035
+      Count: 3
+      Opacity: 1
+      Size: {x: 0.8, y: 1.45}
+      RiseSpeed: {x: 4.5, y: 8.2}
+      Lifetime: {x: 0.4, y: 0.66}
   ObstacleClearancePadding: 0.6
   LightPrefabs:
   - {fileID: 7975944777829128603, guid: 4287fb84b3ce80449a50b5ffb4e589ff, type: 3}

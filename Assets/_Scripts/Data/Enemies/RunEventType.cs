@@ -7,6 +7,7 @@ namespace ProjectB.Data.Enemies
         None = 0,
         GoldGoblin = 2,
         BloodMoon = 3,
-        EliteAmbush = 4
+        EliteAmbush = 4,
+        Hail = 6
     }
 }

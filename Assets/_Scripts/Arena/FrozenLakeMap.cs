@@ -88,6 +88,16 @@ namespace ProjectB.Arena
             return (uint)px < (uint)size && (uint)pz < (uint)size && ink[px + pz * size] != 0;
         }
 
+        public bool Overlaps(float x, float z, float radius)
+        {
+            for (int iz = Mathf.Max(0, Index(z - radius)); iz <= Mathf.Min(size - 1, Index(z + radius)); iz++)
+            for (int ix = Mathf.Max(0, Index(x - radius)); ix <= Mathf.Min(size - 1, Index(x + radius)); ix++)
+            {
+                if (ink[iz * size + ix] != 0) return true;
+            }
+            return false;
+        }
+
         private int Index(float metres) => Mathf.FloorToInt((metres + halfSize) * texelsPerMetre);
 
         public void Dispose()

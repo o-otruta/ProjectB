@@ -254,16 +254,26 @@ namespace ProjectB.Elements
             return true;
         }
 
-        /// <summary>Freeze that ignores escalation and immunity (legacy <c>EnemyBase.ApplyFreeze</c>). Bosses and the hero are not frozen.</summary>
+        /// <summary>Enemy freeze that bypasses escalation and immunity (legacy <c>EnemyBase.ApplyFreeze</c>).</summary>
         public static bool ForceFreeze(ref ElementState s, EnemyClass cls, float duration)
         {
             if (cls == EnemyClass.Boss || cls == EnemyClass.Hero || duration <= 0f) return false;
+            SetForcedFreeze(ref s, duration);
+            return true;
+        }
+
+        internal static void FreezeHeroFromGeyser(ref ElementState s, float duration)
+        {
+            if (duration > 0f && s.FreezeImmunity <= 0f) SetForcedFreeze(ref s, duration);
+        }
+
+        private static void SetForcedFreeze(ref ElementState s, float duration)
+        {
             s.Flags &= ~StatusFlags.Chilled;
             s.ChilledTime = 0f;
             s.Flags |= StatusFlags.Frozen;
             s.FrozenTime = Mathf.Max(s.FrozenTime, duration);
             s.Active = true;
-            return true;
         }
 
         /// <summary>Ends Frozen and starts the freeze immunity.</summary>

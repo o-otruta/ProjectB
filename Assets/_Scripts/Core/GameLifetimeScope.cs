@@ -50,6 +50,7 @@ namespace ProjectB.Core
             RegisterResourceConfig<DamageNumberConfig>(builder, DamageNumberConfig.DEFAULT_RESOURCE_PATH);
 
             RegisterResourceConfig<GroundFxConfig>(builder, GroundFxConfig.DEFAULT_RESOURCE_PATH);
+            RegisterResourceConfig<HailConfig>(builder, HailConfig.ResourcePath);
             RegisterResourceConfig<AbilityVisualConfig>(builder, AbilityVisualConfig.ResourcePath);
 
             RegisterResourceConfig<HitFeelConfig>(builder, HitFeelConfig.DEFAULT_RESOURCE_PATH);
@@ -104,6 +105,10 @@ namespace ProjectB.Core
             // The way round poison canals for enemies (22.5a4). Every mode: EnemySpawner asks for it; idle without canals.
             builder.RegisterEntryPoint<CanalFlowField>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<GroundFxSystem>(Lifetime.Scoped).AsSelf();
+            builder.Register<EventAtmosphere>(Lifetime.Scoped);
+            builder.Register<FrostHazardImpact>(Lifetime.Scoped);
+            builder.RegisterEntryPoint<IceGeyserSystem>(Lifetime.Scoped).AsSelf();
+            builder.RegisterEntryPoint<HailEvent>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<ShockwaveService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LightingPresetService>(Lifetime.Scoped).AsSelf();
             builder.RegisterEntryPoint<LocalLightService>(Lifetime.Scoped).AsSelf();

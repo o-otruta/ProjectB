@@ -16,4 +16,6 @@ MonoBehaviour:
   poisonedPerSecond: 4.5
   currentPerSecond: 10
   explosionDamage: 25
+  geyserDamage: 12
+  hailDamage: 5
   growthPerHeroLevel: 0.05

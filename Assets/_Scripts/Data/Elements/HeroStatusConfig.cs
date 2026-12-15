@@ -46,7 +46,7 @@ namespace ProjectB.Elements
         [Tooltip("Explosion of a poison puddle next to the hero: once per front")]
         [Min(0f)] public float explosionDamage = 8f;
 
-        [Header("Freeze and Stun: a strong slow instead of a stop (only on a Wet hero)")]
+        [Header("Freeze and Stun: a strong slow instead of a stop")]
         [Tooltip("Speed multiplier while Frozen")]
         [Range(0.1f, 1f)] public float frozenSpeed = 0.3f;
         [Min(0f)] public float frozenDuration = 0.8f;

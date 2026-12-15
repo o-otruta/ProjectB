@@ -56,6 +56,7 @@ namespace ProjectB.Tests.EditMode
                 ProjectB.Elements.ReactionIds.DamageSourceId(ProjectB.Elements.ReactionId.Wildfire),
                 ProjectB.Elements.HeroElementStatus.BurningSelfSourceId, ProjectB.Elements.HeroElementStatus.PoisonedSelfSourceId,
                 ProjectB.Elements.HeroElementStatus.CurrentSelfSourceId, ProjectB.Elements.HeroElementStatus.ExplosionSelfSourceId,
+                ProjectB.Arena.IceGeyserSystem.SourceId, ProjectB.Enemies.HailEvent.SourceId,
                 ProjectB.Elements.HeroElementStatus.WildfireSelfSourceId
             };
             foreach (string id in ids)

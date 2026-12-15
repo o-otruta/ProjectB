@@ -99,9 +99,10 @@ namespace ProjectB.Core
             for (int i = 0; i < beatCount; i++)
             {
                 if (beats[i].Kind != RunBeatKind.EventSlot) continue;
-                float nominal = schedule.eventSlots[beats[i].Index].seconds;
-                float offset = jitter > 0f ? random.Range(-jitter, jitter) : 0f;
-                beats[i].Seconds = Math.Max(0f, nominal + offset);
+                RunEventSlot slot = schedule.eventSlots[beats[i].Index];
+                float offset = jitter > 0f && slot.reservedEvent == RunEventType.None
+                    ? random.Range(-jitter, jitter) : 0f;
+                beats[i].Seconds = Math.Max(0f, slot.seconds + offset);
             }
             Sort();
             // Moments up to the last processed second stay passed; the rest fire as the clock crosses them.

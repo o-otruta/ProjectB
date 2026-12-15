@@ -80,6 +80,9 @@ namespace ProjectB.Data
         [Tooltip("Sunken canals with bridges (map 2): the floor needs the _GROUND_CANALS keyword to draw them.")]
         public CanalSettings Canals = new();
 
+        [Header("Cold Geysers")]
+        public GeyserSettings Geysers = new();
+
         [Header("Obstacle Placement")]
         [Min(0f)]
         [Tooltip("Extra radial clearance around each obstacle collider to prevent overlaps")]

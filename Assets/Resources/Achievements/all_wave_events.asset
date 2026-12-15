@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.AchievementData
   id: all_wave_events
   title: Eventful
-  description: Complete all 3 events
+  description: Complete 3 different events
   category: 4
   sortOrder: 7
   nameKey: ach.all_wave_events.title

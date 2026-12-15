@@ -612,6 +612,7 @@ namespace ProjectB.UI
                 RunEventType.GoldGoblin => theme.gold,
                 RunEventType.BloodMoon => theme.danger,
                 RunEventType.EliteAmbush => theme.rarityEpic,
+                RunEventType.Hail => theme.ad,
                 _ => theme.textPrimary
             };
         }

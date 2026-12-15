@@ -210,6 +210,26 @@ namespace ProjectB.Elements
             return outcome;
         }
 
+        internal void ApplyColdHazard(float scaledDamage, bool freeze, string sourceId)
+        {
+            if (!Enabled || hero.IsDead || hero.IsStatusImmune) return;
+            HitOutcome outcome = HitOutcome.None;
+            if (freeze)
+            {
+                float duration = Config.frozenDuration * ControlDurationMultiplier(Element.Frost);
+                ElementRules.FreezeHeroFromGeyser(ref state, duration);
+            }
+            else
+            {
+                outcome = Apply(Element.Frost, ElementSource.Enemy, HitTraits.None, sourceId, ElementOwner.Enemy);
+            }
+
+            int signed = RoundSignedDamage(scaledDamage * ElementDamageMultiplier(Element.Frost) * outcome.DamageMultiplier);
+            if (signed > 0) Deal(signed, sourceId, own: false, HeroDamageKind.Hit);
+            else if (signed < 0) HealFromElement(Element.Frost, -signed);
+            RefreshSpeed();
+        }
+
         /// <summary>
         /// An Explosion front reached the hero: <see cref="SignedExplosionDamage"/> once (× Thermal Shock on a Frozen hero),
         /// then the fire of the blast (Burning, or a puff on a Wet hero). When fire resistance exceeds 100%, the blast

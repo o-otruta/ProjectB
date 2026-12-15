@@ -118,14 +118,16 @@ namespace ProjectB.Enemies
 
             float now = timeline.Clock.Seconds;
             bool started;
-            if (schedule.eventSlots[slotIndex].kind == RunEventSlotKind.Mutator)
+            RunEventSlot slot = schedule.eventSlots[slotIndex];
+            if (slot.kind == RunEventSlotKind.Mutator)
             {
                 RunMutatorData mutator = PickMutator(now);
                 started = mutator != null && events.StartMutator(mutator);
             }
             else
             {
-                RunEventType type = PickEvent(schedule, now);
+                RunEventType type = slot.reservedEvent != RunEventType.None
+                    ? PickReservedEvent(schedule, now, slot.reservedEvent) : PickEvent(schedule, now);
                 started = type != RunEventType.None && events.StartEvent(type);
             }
 
@@ -157,13 +159,22 @@ namespace ProjectB.Enemies
             return count > 0 ? eventBuffer[timeline.Random.Range(0, count)] : RunEventType.None;
         }
 
+        private RunEventType PickReservedEvent(RunScheduleConfig schedule, float now, RunEventType type)
+        {
+            if (events.Config?.eventsEnabled != true || schedule.eventPool == null || !events.CanStartEvent(type))
+                return RunEventType.None;
+            foreach (RunEventPoolEntry entry in schedule.eventPool)
+                if (entry.type == type && now >= entry.fromSeconds) return type;
+            return RunEventType.None;
+        }
+
         private int CollectEvents(RunScheduleConfig schedule, EnemyRulesConfig cfg, float now, RunEventType skip)
         {
             int count = 0;
             for (int i = 0; i < schedule.eventPool.Length && count < eventBuffer.Length; i++)
             {
                 RunEventPoolEntry entry = schedule.eventPool[i];
-                if (entry.type == RunEventType.None || entry.type == skip || now < entry.fromSeconds) continue;
+                if (entry.reservedOnly || entry.type == RunEventType.None || entry.type == skip || now < entry.fromSeconds) continue;
                 if (!cfg.eventsEnabled || !events.CanStartEvent(entry.type)) continue;
                 eventBuffer[count++] = entry.type;
             }

@@ -61,6 +61,8 @@ namespace ProjectB.Data.Enemies
         public float seconds;
 
         public RunEventSlotKind kind;
+        [Tooltip("A reserved event from the pool. Its slot keeps the authored time without jitter.")]
+        public RunEventType reservedEvent;
     }
 
     /// <summary>An event of the map's pool and the run second from which a slot may pick it.</summary>
@@ -68,6 +70,8 @@ namespace ProjectB.Data.Enemies
     public struct RunEventPoolEntry
     {
         public RunEventType type;
+        [Tooltip("Only reserved slots may start this event.")]
+        public bool reservedOnly;
 
         [Min(0f)]
         [Tooltip("Run second from which an event slot may pick this event")]

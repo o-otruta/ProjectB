@@ -49,6 +49,8 @@ namespace ProjectB.UI.DevMenu
             Event(b, "Gold Goblin", RunEventType.GoldGoblin, DevMenuStyle.Gold);
             Event(b, "Blood Moon", RunEventType.BloodMoon, DevMenuStyle.Danger);
             Event(b, "Elite Ambush", RunEventType.EliteAmbush, DevMenuStyle.Magic);
+            if (c.Events?.CanStartEvent(RunEventType.Hail) == true || c.Events?.ActiveEventType == RunEventType.Hail)
+                Event(b, "Hail", RunEventType.Hail, DevMenuStyle.Action);
 
             b.Section("Mutators");
             Mutator(b, "Fog", RunMutatorType.Fog, DevMenuStyle.Action);

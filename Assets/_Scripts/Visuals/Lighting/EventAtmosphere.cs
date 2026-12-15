@@ -19,6 +19,8 @@ namespace ProjectB.Visuals
         private Color baseLightColor = Color.white;
         private float baseLightIntensity = 1f;
         private float bloodMoonBlend;
+        private float hailBlend;
+        private HailConfig hailLook;
 
         private float fogBlend;
         private bool hasFogBase;
@@ -36,6 +38,7 @@ namespace ProjectB.Visuals
         /// <summary>Alpha of the full-screen fog vignette for the fog now on screen.</summary>
         public float FogOverlayTargetAlpha => fogMutator != null ? Mathf.Clamp01(fogMutator.fogOverlayAlpha) * fogBlend : 0f;
 
+        public float SnowEmissionScale => hailLook != null ? Mathf.Lerp(1f, hailLook.snowMultiplier, hailBlend) : 1f;
         public float BloodMoonBlend => bloodMoonBlend;
         public Color BaseLightColor => baseLightColor;
         public float BaseLightIntensity => baseLightIntensity;
@@ -72,8 +75,15 @@ namespace ProjectB.Visuals
         }
 
         /// <summary>Blends fog and light toward what the running event and mutator ask for.</summary>
-        public void Tick(float deltaTime, Light light, bool bloodMoon, RunMutatorData mutator)
+        public void Tick(float deltaTime, Light light, bool bloodMoon, RunMutatorData mutator,
+            HailConfig hail = null)
         {
+            if (hail != null) hailLook = hail;
+            if (hailLook != null)
+            {
+                hailBlend = Mathf.MoveTowards(hailBlend, hail != null ? 1f : 0f, deltaTime * 2.5f);
+                if (hailBlend <= 0f && hail == null) hailLook = null;
+            }
             UpdateFog(deltaTime, mutator);
             UpdateLight(deltaTime, light, bloodMoon);
         }
@@ -81,6 +91,8 @@ namespace ProjectB.Visuals
         /// <summary>Puts the preset's light and fog back at once (run end, teardown).</summary>
         public void RestoreImmediate(Light light)
         {
+            hailLook = null;
+            hailBlend = 0f;
             bloodMoonBlend = 0f;
             if (light != null && hasLightBase)
             {
@@ -115,6 +127,9 @@ namespace ProjectB.Visuals
                 targetColor = Color.Lerp(targetColor, BloodMoonLightColor, bloodMoonBlend);
                 targetIntensity = Mathf.Lerp(targetIntensity, baseLightIntensity * 0.85f, bloodMoonBlend);
             }
+
+            if (hailLook != null)
+                targetIntensity *= Mathf.Lerp(1f, hailLook.lightScale, hailBlend);
 
             light.color = targetColor;
             light.intensity = targetIntensity;

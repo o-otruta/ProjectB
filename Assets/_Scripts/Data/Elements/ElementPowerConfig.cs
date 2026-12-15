@@ -44,6 +44,9 @@ namespace ProjectB.Elements
         [Tooltip("Explosion: damage once to everyone next to an exploding poison cell, once per front")]
         [Min(0f)] public float explosionDamage = 25f;
 
+        [Min(0f)] public float geyserDamage = 12f;
+        [Min(0f)] public float hailDamage = 5f;
+
         [Header("Growth")]
         [Tooltip("Hero side: power grows by this share per hero level after the first, linearly, without a cap")]
         [Min(0f)] public float growthPerHeroLevel = 0.05f;

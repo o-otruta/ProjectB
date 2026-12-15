@@ -1241,11 +1241,17 @@ MonoBehaviour:
     kind: 0
   - seconds: 200
     kind: 0
-  - seconds: 350
+  - seconds: 330
+    kind: 0
+    reservedEvent: 6
+  - seconds: 400
     kind: 0
   - seconds: 555
     kind: 1
   - seconds: 660
+    kind: 0
+    reservedEvent: 6
+  - seconds: 740
     kind: 0
   - seconds: 800
     kind: 1
@@ -1256,7 +1262,10 @@ MonoBehaviour:
   - type: 3
     fromSeconds: 60
   - type: 4
-    fromSeconds: 300
+    fromSeconds: 700
+  - type: 6
+    fromSeconds: 0
+    reservedOnly: 1
   livingArenaSeconds:
   - 300
   - 600

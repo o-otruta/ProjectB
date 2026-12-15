@@ -129,6 +129,9 @@ namespace ProjectB.Elements
             return raw > 0f ? Mathf.Max(1, Mathf.RoundToInt(raw)) : 0;
         }
 
+        public float ColdHazardDamage(bool geyser, ElementOwner scalingSide) =>
+            Mathf.Max(0f, geyser ? Config.geyserDamage : Config.hailDamage) * Factor(scalingSide);
+
         private float EnemyFactor()
         {
             if (scaling == null) return 1f;

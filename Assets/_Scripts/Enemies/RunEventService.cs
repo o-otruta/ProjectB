@@ -52,9 +52,10 @@ namespace ProjectB.Enemies
         private float mutatorDurationSeconds;
 
         private bool hasSearchedForLight;
-        private readonly EventAtmosphere atmosphere = new EventAtmosphere();
+        private EventAtmosphere atmosphere = new();
 
         private RunClock runClock;
+        private HailEvent hail;
         private int seenJumpCount;
 
         public RunEventType ActiveEventType => activeEventType;
@@ -118,7 +119,9 @@ namespace ProjectB.Enemies
             GameManager gameManager = null,
             EnemyRuntimeModifiers enemyRuntimeModifiers = null,
             RunLaunchContext launchContext = null,
-            RunClock runClock = null)
+            RunClock runClock = null,
+            HailEvent hail = null,
+            EventAtmosphere atmosphere = null)
         {
             this.enemySpawner = enemySpawner;
             this.heroHealth = heroHealth;
@@ -129,6 +132,8 @@ namespace ProjectB.Enemies
             this.gameManager = gameManager;
             this.launchContext = launchContext;
             this.runClock = runClock;
+            this.hail = hail;
+            if (atmosphere != null) this.atmosphere = atmosphere;
             seenJumpCount = runClock != null ? runClock.JumpCount : 0;
             this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? enemySpawner?.RuntimeModifiers;
             this.enemySpawner?.SetVacuumMagnetSpawner(vacuumMagnetSpawner);
@@ -181,6 +186,7 @@ namespace ProjectB.Enemies
         private void OnDisable()
         {
             Unsubscribe();
+            if (activeEventType == RunEventType.Hail) EndCurrentEvent(completed: false, Vector3.zero);
         }
 
         private void OnDestroy()
@@ -226,7 +232,8 @@ namespace ProjectB.Enemies
             if (deltaTime < 0f) return;
             EndOnClockJump();
 
-            atmosphere.Tick(deltaTime, arenaDirectionalLight, activeEventType == RunEventType.BloodMoon, activeMutator);
+            atmosphere.Tick(deltaTime, arenaDirectionalLight, activeEventType == RunEventType.BloodMoon, activeMutator,
+                activeEventType == RunEventType.Hail ? hail.Atmosphere : null);
 
             if (activeMutator != null)
             {
@@ -359,6 +366,7 @@ namespace ProjectB.Enemies
             {
                 RunEventType.GoldGoblin => cfg.goldGoblinData != null,
                 RunEventType.BloodMoon => true,
+                RunEventType.Hail => hail != null && hail.IsAvailable,
                 RunEventType.EliteAmbush => enemySpawner != null && enemySpawner.Scaling.Roster.Count > 0,
                 _ => false
             };
@@ -366,7 +374,7 @@ namespace ProjectB.Enemies
 
         public bool StartEvent(RunEventType type)
         {
-            if (type == RunEventType.None) return false;
+            if (type == RunEventType.None || (type == RunEventType.Hail && !CanStartEvent(type))) return false;
             EnemyRulesConfig cfg = ActiveConfig;
             if (cfg == null) return false;
             // A start in the frame of a jump first ends what the jump left behind.
@@ -389,6 +397,11 @@ namespace ProjectB.Enemies
                     return StartBloodMoon(cfg);
                 case RunEventType.EliteAmbush:
                     return StartEliteAmbush(cfg);
+                case RunEventType.Hail:
+                    if (!hail.Start()) return false;
+                    BeginEventState(type, hail.Duration, Loc.Get("event.hail.title", "Hail"),
+                        Loc.FormatInt("event.hail.subtitle", Mathf.RoundToInt(hail.Duration)));
+                    return true;
                 default:
                     return false;
             }
@@ -611,6 +624,8 @@ namespace ProjectB.Enemies
             eventDuration = 0f;
             remainingTime = 0f;
             ambushTotalElites = 0;
+
+            if (endedType == RunEventType.Hail) hail.Stop();
 
             if (endedType == RunEventType.BloodMoon)
             {

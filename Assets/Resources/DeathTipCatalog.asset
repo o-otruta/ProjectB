@@ -176,6 +176,12 @@ MonoBehaviour:
   - id: poison_canal
     nameKey: ui.gameover.source.poison_canal
     category: canal
+  - id: cold_geyser
+    nameKey: ui.gameover.source.cold_geyser
+    category: cold_geyser
+  - id: hail
+    nameKey: ui.gameover.source.hail
+    category: hail
   categories:
   - id: melee
     tipKey: ui.gameover.tip.melee
@@ -195,3 +201,7 @@ MonoBehaviour:
     tipKey: ui.gameover.tip.self_element
   - id: canal
     tipKey: ui.gameover.tip.canal
+  - id: cold_geyser
+    tipKey: ui.gameover.tip.cold_geyser
+  - id: hail
+    tipKey: ui.gameover.tip.hail

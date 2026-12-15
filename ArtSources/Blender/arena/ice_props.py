@@ -285,6 +285,29 @@ def frozen_grass():
     return m
 
 
+def geyser():
+    m, p = model("IceGeyser")
+    rng = random.Random(2285)
+    for y in range(-9, 10):
+        for x in range(-10, 11):
+            angle = math.atan2(y, x)
+            radius = math.hypot(x, y * 1.16)
+            lip = 6.6 + math.cos(angle * 3) * 0.85 + math.sin(angle * 5) * 0.4
+            if radius > lip + rng.uniform(1.4, 3.1):
+                continue
+            height = 0 if radius < lip - 2.5 else max(1, round(
+                4 - abs(radius - lip) + math.sin(angle * 4) + rng.uniform(-0.7, 0.7)))
+            for z in range(height + 1):
+                if height == 0:
+                    color = MORTAR if radius < lip - 3.4 else ICE_DARK
+                elif z == height:
+                    color = rng.choice((ICE, ICE_LIGHT, SNOW, SNOW_TOP))
+                else:
+                    color = ICE_DARK if radius < lip else rng.choice((SLATE_MID, ICE_DARK, ICE))
+                p.box(x, x, y, y, z, z, color)
+    return m
+
+
 def build_models(only=None):
     builders = {
         "IceSpruce": lambda: spruce("IceSpruce", False),
@@ -299,6 +322,7 @@ def build_models(only=None):
         "IceBoulder": boulder,
         "IceSnowTuft": snow_tuft,
         "IceFrozenGrass": frozen_grass,
+        "IceGeyser": geyser,
     }
     return {name: build() for name, build in builders.items() if only is None or name in only}
 

@@ -12,24 +12,31 @@ namespace ProjectB.Visuals
     public sealed class AmbientParticlesService : IStartable, ILateTickable, IDisposable
     {
         private readonly LightingPresetService lighting;
+        private readonly EventAtmosphere atmosphere;
         private readonly Transform hero;
         private readonly Action<LightingPreset> onPresetChanged;
         private GameObject source;
         private GameObject instance;
         private Camera view;
         private bool followCamera;
+        private ParticleSystem emitter;
+        private float baseRate;
+        private int baseCapacity;
+        private float emissionScale = 1f;
 
         public GameObject Instance => instance;
 
         [Inject]
-        public AmbientParticlesService(LightingPresetService lighting = null, ProjectB.Player.HeroMovement hero = null)
-            : this(lighting, hero != null ? hero.transform : null)
+        public AmbientParticlesService(LightingPresetService lighting = null, ProjectB.Player.HeroMovement hero = null,
+            EventAtmosphere atmosphere = null)
+            : this(lighting, hero != null ? hero.transform : null, atmosphere)
         {
         }
 
-        public AmbientParticlesService(LightingPresetService lighting, Transform hero)
+        public AmbientParticlesService(LightingPresetService lighting, Transform hero, EventAtmosphere atmosphere = null)
         {
             this.lighting = lighting;
+            this.atmosphere = atmosphere;
             this.hero = hero;
             onPresetChanged = Apply;
         }
@@ -52,11 +59,36 @@ namespace ProjectB.Visuals
             if (prefab == null) return;
             instance = UnityEngine.Object.Instantiate(prefab, Anchor(), Quaternion.identity);
             instance.name = prefab.name;
+            emitter = instance.GetComponentInChildren<ParticleSystem>();
+            if (emitter != null)
+            {
+                baseRate = emitter.emission.rateOverTimeMultiplier;
+                baseCapacity = emitter.main.maxParticles;
+                ApplyEmissionScale();
+            }
+        }
+
+        private void SetEmissionScale(float scale)
+        {
+            if (Mathf.Approximately(emissionScale, scale)) return;
+            emissionScale = scale;
+            ApplyEmissionScale();
+        }
+
+        private void ApplyEmissionScale()
+        {
+            if (emitter == null) return;
+            var emission = emitter.emission;
+            emission.rateOverTimeMultiplier = baseRate * emissionScale;
+            var main = emitter.main;
+            main.maxParticles = Mathf.CeilToInt(baseCapacity * emissionScale);
         }
 
         public void LateTick()
         {
-            if (instance != null) instance.transform.position = Anchor();
+            if (instance == null) return;
+            instance.transform.position = Anchor();
+            if (atmosphere != null) SetEmissionScale(atmosphere.SnowEmissionScale);
         }
 
         private Vector3 Anchor()
@@ -77,6 +109,7 @@ namespace ProjectB.Visuals
             if (Application.isPlaying) UnityEngine.Object.Destroy(instance);
             else UnityEngine.Object.DestroyImmediate(instance);
             instance = null;
+            emitter = null;
         }
 
         public void Dispose()

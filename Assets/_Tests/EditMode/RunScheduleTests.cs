@@ -42,6 +42,30 @@ namespace ProjectB.Tests.EditMode
             return schedule;
         }
 
+        [Test]
+        public void IceWasteReservesTheTwoHailSlots_AndTheirTimesDoNotJitter()
+        {
+            var ice = Resources.Load<RunScheduleConfig>("RunSchedules/RunSchedule_Ice");
+            var clock = new RunClock();
+            var bus = new GameEventBus();
+            var timeline = new RunTimeline(new RunScheduleProvider(ice), clock, bus);
+            var times = new List<float>();
+            bus.Subscribe<RunBeatEvent>(beat =>
+            {
+                if (beat.Kind == RunBeatKind.EventSlot && ice.eventSlots[beat.Index].reservedEvent == RunEventType.Hail)
+                    times.Add(beat.Seconds);
+            });
+            timeline.Reseed(424242);
+            clock.Tick(850f, GameState.Playing);
+            timeline.Advance();
+            CollectionAssert.AreEqual(new[] { 330f, 660f }, times);
+            Assert.That(System.Array.FindAll(ice.eventPool, entry => entry.type == RunEventType.Hail && entry.reservedOnly),
+                Has.Length.EqualTo(1));
+            foreach (string other in new[] { "RunSchedule_Forest", "RunSchedule_Swamp" })
+                Assert.IsFalse(System.Array.Exists(Resources.Load<RunScheduleConfig>("RunSchedules/" + other).eventPool,
+                    entry => entry.type == RunEventType.Hail));
+        }
+
         private static (EnemyRulesConfig wave, DensityCurveConfig density) LoadWaveData()
         {
             var wave = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>(EnemyRulesPath);

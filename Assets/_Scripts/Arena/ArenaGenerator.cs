@@ -68,6 +68,8 @@ namespace ProjectB.Arena
             s_nextRunSeedOverride = seed;
         }
 
+        internal event System.Action Generated;
+        public IReadOnlyList<Vector3> GeyserPositions { get; private set; } = System.Array.Empty<Vector3>();
         public int CurrentSeed { get; private set; }
         public ArenaConfig Config => _config;
         public ObstacleGrid ObstacleGrid { get; private set; }
@@ -262,12 +264,21 @@ namespace ProjectB.Arena
             // Enemies never walk into a canal; the hero can, and dies (HeroCanalFall).
             ObstacleGrid.BlockCanals(Canals);
             Lap("grid");
+            bool hasGeysers = _config.Geysers?.Enabled == true;
+            if (hasGeysers)
+            {
+                GenerateInteractables();
+                GeyserPositions = IceGeyserLayout.Generate(_config, CurrentSeed, _lawnOffset.GetValueOrDefault(),
+                    _frozenLakes, _obstacleFootprints, _obstacleFootprintRadii, _spawnedBarrels, ActiveShrine,
+                    _heroHealth != null ? _heroHealth.transform.position : Vector3.zero);
+            }
             GenerateDecorations();
             Lap("decorations");
             BakeGroundOcclusion();
             Lap("occlusion");
-            GenerateInteractables();
+            if (!hasGeysers) GenerateInteractables();
             GenerateBorderScenery();
+            Generated?.Invoke();
             Lap("rest");
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             LastGenerationTimings = timings.ToString();
@@ -325,6 +336,7 @@ namespace ProjectB.Arena
             _groundDetails = null;
             _frozenLakes?.Dispose();
             _frozenLakes = null;
+            GeyserPositions = System.Array.Empty<Vector3>();
             ObstacleGrid = null;
             _spawnedBarrels.Clear();
             _spawnedObstacles.Clear();
@@ -945,8 +957,13 @@ namespace ProjectB.Arena
                 canals: Canals,
                 lawnOffset: _lawnOffset,
                 onPropPlaced: _groundDetails != null ? _groundDetails.AddDecoration : null,
-                onLake: _frozenLakes != null ? _frozenLakes.Contains : null);
+                excludeGround: _frozenLakes != null || GeyserPositions.Count > 0 ? ExcludeDecorationGround : null);
         }
+
+        private bool ExcludeDecorationGround(float x, float z) =>
+            (_frozenLakes?.Contains(x, z) ?? false) ||
+            (GeyserPositions.Count > 0 && IceGeyserLayout.Near(GeyserPositions, new Vector3(x, 0f, z),
+                _config.Geysers.VentClearance + 0.5f));
 
         private void GenerateBorderScenery()
         {
@@ -1251,6 +1268,8 @@ namespace ProjectB.Arena
                     Mathf.Clamp(center.z + Mathf.Sin(angle) * dist, -maxBound, maxBound));
 
                 if (Canals.NearCanal(candidate.x, candidate.z, obstacleClearance + 1f)) continue;
+                if (GeyserPositions.Count > 0 &&
+                    IceGeyserLayout.Near(GeyserPositions, candidate, _config.Geysers.VentClearance + obstacleClearance)) continue;
                 if (obstacleMask != 0 && Physics.CheckSphere(candidate + Vector3.up * 0.75f, obstacleClearance, obstacleMask, QueryTriggerInteraction.Ignore))
                 {
                     continue;

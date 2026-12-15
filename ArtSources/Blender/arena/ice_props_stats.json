@@ -106,5 +106,14 @@
   ],
   "top_area_m2": 0.1,
   "voxels": 89
+ },
+ "IceGeyser": {
+  "size_m": [
+   1.8,
+   1.7,
+   0.6
+  ],
+  "top_area_m2": 2.16,
+  "voxels": 688
  }
 }

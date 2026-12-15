@@ -72,6 +72,9 @@ namespace ProjectB.Editor
             var config = AssetDatabase.LoadAssetAtPath<ArenaConfig>($"{Maps}/ArenaConfig_Ice.asset");
             Undo.RecordObject(config, "Build Ice Props");
             config.GroundDetails = details;
+            config.Geysers.Enabled = true;
+            config.Geysers.VentPrefab = Decoration("IceGeyser");
+            config.Geysers.SteamMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/SteamCloudMat.mat");
             config.ObstaclePrefabs = new[] { spruce, sapling, crystals, wall, arch, grave, boulder };
             config.ObstaclePrefabWeights = new[] { 2.4f, 1.65f, 1.25f, 1.95f, 0.9f, 1.45f, 0.85f };
             config.ObstaclePrefabThemes = new[] { 1, 1, 0, 2, 2, 2, 0 };
