@@ -28,10 +28,9 @@ import os
 import sys
 import time
 
-from playwright.async_api import async_playwright
-
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from phone_cdp import CDP_URL, FRAMES_JS, VISIBLE_CANVAS_JS, pick_page  # noqa: E402
+from cdp_raw import BuildTab  # noqa: E402
+from phone_cdp import FRAMES_JS, VISIBLE_CANVAS_JS  # noqa: E402
 
 # The reaction build the Visual Benchmark uses: puddles, clouds, chains and statuses on screen at once.
 STAGE_ABILITIES = 'RainCloud,ChainLightning,Fireball,PoisonAlchemist,TarFlask,GlacialShatter,AreaTome'
@@ -107,24 +106,24 @@ POST_PLAN = [
 PLANS = {'parts': DEFAULT_PARTS, 'floor': FLOOR_PLAN, 'tier': TIER_PLAN, 'post': POST_PLAN}
 
 
-async def probe(page, command):
-    reply = await page.evaluate('(c) => window.projectBProbe ? window.projectBProbe(c) : null', command)
+async def probe(tab, command):
+    reply = await tab.evaluate('(c) => window.projectBProbe ? window.projectBProbe(c) : null', command)
     if reply is None:
         sys.exit('window.projectBProbe is missing: open a Development build and wait for the run to start')
     return reply
 
 
-async def screenshot(cdp, page, path):
-    r = await page.evaluate(VISIBLE_CANVAS_JS)
-    shot = await cdp.send('Page.captureScreenshot', {
+async def screenshot(tab, path):
+    r = await tab.evaluate(VISIBLE_CANVAS_JS)
+    shot = await tab.send('Page.captureScreenshot', {
         'format': 'jpeg', 'quality': 88,
         'clip': {'x': r['x'], 'y': r['y'], 'width': r['w'], 'height': r['h'], 'scale': 1}})
     with open(path, 'wb') as f:
         f.write(base64.b64decode(shot['data']))
 
 
-async def frames(page, seconds):
-    return await page.evaluate(FRAMES_JS, float(seconds))
+async def frames(tab, seconds):
+    return await tab.evaluate(FRAMES_JS, float(seconds))
 
 
 def slug(name):
@@ -145,44 +144,44 @@ class Restorer:
             self.bloom = [f'bloomiter {words[2][2:]}', f'bloomhq {words[3][2:]}',
                           f'bloomquarter {1 if words[1] == "Quarter" else 0}', f'bloom {1 if words[0] == "on" else 0}']
 
-    async def run(self, page, command):
+    async def run(self, tab, command):
         if command == 'restore-bloom':
             # bloomiter / bloomhq change the volume's runtime copy; put back everything bloom-related at once.
             for c in self.bloom:
-                await probe(page, c)
+                await probe(tab, c)
             return
         if command == 'restore-shadowres':
-            await probe(page, 'shadowres 1024')
+            await probe(tab, 'shadowres 1024')
             return
         if command == 'restore-shadowdist':
-            await probe(page, 'shadowdist 56')
+            await probe(tab, 'shadowdist 56')
             return
-        await probe(page, command)
+        await probe(tab, command)
 
 
-async def measure_parts(page, cdp, out, seconds, plan):
+async def measure_parts(tab, out, seconds, plan):
     os.makedirs(out, exist_ok=True)
-    await probe(page, 'freeze 1')
-    await probe(page, 'topup 0')  # a top-up mid-measurement would change the scene
+    await probe(tab, 'freeze 1')
+    await probe(tab, 'topup 0')  # a top-up mid-measurement would change the scene
     await asyncio.sleep(2)
-    status = json.loads(await probe(page, 'status'))
+    status = json.loads(await probe(tab, 'status'))
     restorer = Restorer(status)
     print('status:', json.dumps(status, ensure_ascii=False))
     results = {'status': status, 'seconds': seconds, 'steps': []}
-    await screenshot(cdp, page, os.path.join(out, '00_baseline.jpg'))
+    await screenshot(tab, os.path.join(out, '00_baseline.jpg'))
     # base, part off, base, next part off, base...: each part is compared with the mean of the baselines measured
     # right before and right after it, so slow drift (heat, a scene still settling) cancels out.
-    base_before = await frames(page, seconds)
+    base_before = await frames(tab, seconds)
     for i, step in enumerate(plan, 1):
         for c in step['set']:
-            await restorer.run(page, c)
+            await restorer.run(tab, c)
         await asyncio.sleep(1.5)
-        off = await frames(page, seconds)
-        await screenshot(cdp, page, os.path.join(out, f'{i:02d}_{slug(step["name"])}.jpg'))
+        off = await frames(tab, seconds)
+        await screenshot(tab, os.path.join(out, f'{i:02d}_{slug(step["name"])}.jpg'))
         for c in step.get('undo', []):
-            await restorer.run(page, c)
+            await restorer.run(tab, c)
         await asyncio.sleep(1.5)
-        base_after = await frames(page, seconds)
+        base_after = await frames(tab, seconds)
         fps = [base_before['fps'], base_after['fps']]
         b_ms = sum(1000.0 / v for v in fps) / 2 if all(fps) else None
         o_ms = 1000.0 / off['fps'] if off['fps'] else None
@@ -204,13 +203,10 @@ async def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     cmd, args = sys.argv[1], sys.argv[2:]
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(CDP_URL)
-        page = await pick_page(browser)
-        cdp = await page.context.new_cdp_session(page)
+    async with BuildTab.open() as tab:
 
         if cmd == 'cmd':
-            print(await probe(page, ' '.join(args)))
+            print(await probe(tab, ' '.join(args)))
 
         elif cmd == 'stage':
             out = args[0]
@@ -219,14 +215,14 @@ async def main():
             enemies = int(args[2]) if len(args) > 2 else 180
             level = int(args[3]) if len(args) > 3 else 10
             os.makedirs(out, exist_ok=True)
-            print(await probe(page, f'stage {minute:g} {STAGE_ABILITIES} {level}'))
-            await probe(page, 'spawns frozen')
-            await probe(page, f'ring {enemies} 7 15')
-            await probe(page, f'topup {enemies} 8 16')
+            print(await probe(tab, f'stage {minute:g} {STAGE_ABILITIES} {level}'))
+            await probe(tab, 'spawns frozen')
+            await probe(tab, f'ring {enemies} 7 15')
+            await probe(tab, f'topup {enemies} 8 16')
             # Let the build fire for a while so puddles, clouds and statuses fill the screen.
             await asyncio.sleep(12)
-            print(await probe(page, 'status'))
-            await screenshot(cdp, page, os.path.join(out, 'staged.jpg'))
+            print(await probe(tab, 'status'))
+            await screenshot(tab, os.path.join(out, 'staged.jpg'))
 
         elif cmd == 'parts':
             out = args[0]
@@ -237,15 +233,15 @@ async def main():
             elif len(args) > 2:
                 with open(args[2], encoding='utf-8') as f:
                     plan = json.load(f)
-            await measure_parts(page, cdp, out, seconds, plan)
+            await measure_parts(tab, out, seconds, plan)
 
         elif cmd == 'live':
             out = args[0]
             seconds = float(args[1]) if len(args) > 1 else 10.0
             os.makedirs(out, exist_ok=True)
-            result = await frames(page, seconds)
-            status = await probe(page, 'status')
-            await screenshot(cdp, page, os.path.join(out, f'live_{int(time.time())}.jpg'))
+            result = await frames(tab, seconds)
+            status = await probe(tab, 'status')
+            await screenshot(tab, os.path.join(out, f'live_{int(time.time())}.jpg'))
             print(json.dumps({'frames': result, 'status': json.loads(status)}, ensure_ascii=False))
 
         else:

@@ -35,8 +35,8 @@
   - `serve_br.py Builds/<папка> <порт>` — папка сборки с `index.html`;
   - `check_webgl.py <url> chrome|msedge <out> 150` — кадры самой Unity, не частота экрана; `shader_timing.py` — компиляция шейдеров;
   - размер — `export_build_report.cs` в редакторе, затем `build_size.js`;
-  - телефон и планшет — `phone_cdp.py` / `phone_probe.py` по USB или Wi-Fi adb; плотная сцена — `dense_bench.sh`. Перед замером на устройстве прочитать [две ловушки](../tools/webcheck/README.md#две-ловушки-замера-на-устройстве-15122026): подключение по CDP замедляет игру, а без касания Chrome сидит на малых ядрах — к/с этих скриптов ниже живой игры.
-- Python — из venv VSEKit: `~/Documents/VSEKit/.venv/Scripts/python.exe`.
+  - телефон и планшет — `phone_cdp.py` / `phone_probe.py` по USB или Wi-Fi adb; плотная сцена — `dense_bench.sh` (с `SERIAL` держит палец и сверяет кадры с SurfaceFlinger). Перед замером на устройстве прочитать [две ловушки](../tools/webcheck/README.md#две-ловушки-замера-на-устройстве-15122026): Playwright замедляет игру (скрипты поэтому ходят через голый CDP), а без движения пальца Chrome сидит на малых ядрах.
+- Python — venv проекта `tools/.venv` по [tools/requirements.txt](../tools/requirements.txt) (как создать — [README webcheck](../tools/webcheck/README.md#что-нужно)). VSEKit — инструменты монтажа видео, к проекту не относится.
 - Планшет и S10 — рабочие устройства: их вкладки можно закрывать и перезагружать.
 
 ## Visual Benchmark и BalanceBot

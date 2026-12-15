@@ -52,13 +52,8 @@ import os
 import sys
 import time
 
-from playwright.async_api import async_playwright
-
-CDP_URL = 'http://127.0.0.1:' + os.environ.get('PHONE_CDP_PORT', '9333')
-LOCAL_ORIGINS = ('http://localhost:', 'http://127.0.0.1:')
-# Where the 'blank' command parks the build's tab; 'load' takes that tab again (Chrome on Android refuses new tabs
-# over CDP).
-BLANK_URL = 'about:blank#projectb-build'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cdp_raw import BLANK_URL, LOCAL_ORIGINS, BuildTab, origin  # noqa: E402,F401  (a bare CDP client: task 58)
 
 HOOK_JS = r"""
 (() => {
@@ -121,80 +116,50 @@ VISIBLE_CANVAS_JS = """() => { const r = document.querySelector('canvas').getBou
   return { x: Math.max(0, r.x), y: Math.max(0, r.y), w: Math.min(r.width, innerWidth), h: Math.min(r.height, innerHeight) }; }"""
 
 
-def origin(url):
-    parts = url.split('/')
-    return '/'.join(parts[:3]) if len(parts) >= 3 else url
-
-
-async def pick_page(browser, load_url=None):
-    pages = [pg for ctx in browser.contexts for pg in ctx.pages]
-    if load_url:
-        # The build's own tab if it is open (any local port: a new port must not leave the old build running in a
-        # tab of its own); otherwise a new tab, so the user's tabs are left alone.
-        for pg in pages:
-            if pg.url.startswith(origin(load_url)) or pg.url.startswith(LOCAL_ORIGINS) or pg.url == BLANK_URL:
-                return pg
-        try:
-            return await browser.contexts[0].new_page()
-        except Exception as error:
-            sys.exit(f'Chrome did not open a tab ({error}). Open the address with an intent, then run load again:\n'
-                     f'  adb shell am start -a android.intent.action.VIEW -d {load_url} '
-                     f'-n com.android.chrome/com.google.android.apps.chrome.Main')
-    # Other commands work only in the build's tab (served from this PC through adb reverse): the device's
-    # other tabs are never read or touched.
-    for pg in pages:
-        if pg.url.startswith(LOCAL_ORIGINS):
-            return pg
-    sys.exit('no tab with the build (localhost / 127.0.0.1): open it with the load command first')
-
-
-async def screenshot(cdp, page, path):
-    r = await page.evaluate(VISIBLE_CANVAS_JS)
-    shot = await cdp.send('Page.captureScreenshot', {
+async def screenshot(tab, path):
+    r = await tab.evaluate(VISIBLE_CANVAS_JS)
+    shot = await tab.send('Page.captureScreenshot', {
         'format': 'png', 'clip': {'x': r['x'], 'y': r['y'], 'width': r['w'], 'height': r['h'], 'scale': 1}})
     with open(path, 'wb') as f:
         f.write(base64.b64decode(shot['data']))
 
 
-async def touch(cdp, kind, points):
-    await cdp.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': 1} for x, y in points]})
+async def touch(tab, kind, points):
+    await tab.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': 1} for x, y in points]})
 
 
 async def main():
     if len(sys.argv) < 2:
         sys.exit(__doc__)
     cmd, args = sys.argv[1], sys.argv[2:]
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(CDP_URL)
-        page = await pick_page(browser, args[0] if cmd == 'load' else None)
-        cdp = await page.context.new_cdp_session(page)
+    async with BuildTab.open(args[0] if cmd == 'load' else None) as tab:
 
         if cmd == 'load':
             url, out, flags = args[0], args[1], args[2:]
             os.makedirs(out, exist_ok=True)
             # A reused or new tab can sit behind another one: Chrome then gives the build about one frame a second,
             # and under the debugger the page still answers visibilityState "visible" and hasFocus() true.
-            await page.bring_to_front()
-            await cdp.send('Page.enable')
+            await tab.bring_to_front()
+            await tab.send('Page.enable')  # for the new-document script; the session's domains end with it
             if '--fresh' in flags:
-                await cdp.send('Storage.clearDataForOrigin', {'origin': origin(url), 'storageTypes': 'all'})
+                await tab.send('Storage.clearDataForOrigin', {'origin': origin(url), 'storageTypes': 'all'})
             if '--nocache' in flags:
                 # Cold entry: this page loads past the HTTP cache; the browser's cache for other sites stays as it is.
-                await cdp.send('Network.enable')
-                await cdp.send('Network.setCacheDisabled', {'cacheDisabled': True})
+                await tab.send('Network.enable')
+                await tab.send('Network.setCacheDisabled', {'cacheDisabled': True})
             if '--dpr' in flags:
                 ratio = float(flags[flags.index('--dpr') + 1])
-                await cdp.send('Emulation.setDeviceMetricsOverride',
+                await tab.send('Emulation.setDeviceMetricsOverride',
                                {'width': 0, 'height': 0, 'deviceScaleFactor': ratio, 'mobile': True})
-            script = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {'source': HOOK_JS})
+            script = await tab.send('Page.addScriptToEvaluateOnNewDocument', {'source': HOOK_JS})
             start = time.time()
-            await cdp.send('Page.navigate', {'url': url})
+            await tab.send('Page.navigate', {'url': url})
             await asyncio.sleep(2)
-            await cdp.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': script['identifier']})
+            await tab.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': script['identifier']})
             loaded = None
             while time.time() - start < 120:
                 try:
-                    if await page.evaluate(LOADER_HIDDEN_JS):
+                    if await tab.evaluate(LOADER_HIDDEN_JS):
                         loaded = round(time.time() - start, 1)
                         break
                 except Exception:
@@ -202,9 +167,9 @@ async def main():
                 await asyncio.sleep(0.25)
             print('loader hidden after', loaded, 's from navigation')
             await asyncio.sleep(3)
-            await screenshot(cdp, page, os.path.join(out, '00_loaded.png'))
-            print(json.dumps(await page.evaluate(INFO_JS)))
-            print('log:', json.dumps(await page.evaluate('() => window.__log || null'), ensure_ascii=False))
+            await screenshot(tab, os.path.join(out, '00_loaded.png'))
+            print(json.dumps(await tab.evaluate(INFO_JS)))
+            print('log:', json.dumps(await tab.evaluate('() => window.__log || null'), ensure_ascii=False))
 
         elif cmd == 'shot':
             out, name = args[0], args[1]
@@ -212,53 +177,53 @@ async def main():
             gap = float(args[3]) if len(args) > 3 else 0.4
             os.makedirs(out, exist_ok=True)
             for i in range(count):
-                await screenshot(cdp, page, os.path.join(out, f'{name}_{i:02d}.png' if count > 1 else f'{name}.png'))
+                await screenshot(tab, os.path.join(out, f'{name}_{i:02d}.png' if count > 1 else f'{name}.png'))
                 await asyncio.sleep(gap)
             print('shots', count)
 
         elif cmd == 'tap':
             x, y = float(args[0]), float(args[1])
-            await touch(cdp, 'touchStart', [(x, y)])
+            await touch(tab, 'touchStart', [(x, y)])
             await asyncio.sleep(0.08)
-            await touch(cdp, 'touchEnd', [])
+            await touch(tab, 'touchEnd', [])
             print('tapped', x, y)
 
         elif cmd == 'drag':
             x0, y0, dx, dy, seconds = (float(v) for v in args[:5])
             out, tag = args[5], args[6]
             os.makedirs(out, exist_ok=True)
-            await touch(cdp, 'touchStart', [(x0, y0)])
+            await touch(tab, 'touchStart', [(x0, y0)])
             for k in range(1, 9):
-                await touch(cdp, 'touchMove', [(x0 + dx * k / 8, y0 + dy * k / 8)])
+                await touch(tab, 'touchMove', [(x0 + dx * k / 8, y0 + dy * k / 8)])
                 await asyncio.sleep(0.02)
             start, i = time.time(), 0
             while time.time() - start < seconds:
                 # A tiny jitter keeps the touch alive; a screenshot every third step.
-                await touch(cdp, 'touchMove', [(x0 + dx + (i % 2) * 0.5, y0 + dy)])
+                await touch(tab, 'touchMove', [(x0 + dx + (i % 2) * 0.5, y0 + dy)])
                 if i % 3 == 0:
-                    await screenshot(cdp, page, os.path.join(out, f'{tag}_{i // 3:02d}.png'))
+                    await screenshot(tab, os.path.join(out, f'{tag}_{i // 3:02d}.png'))
                 i += 1
                 await asyncio.sleep(0.3)
-            await touch(cdp, 'touchEnd', [])
+            await touch(tab, 'touchEnd', [])
             print('drag held', round(time.time() - start, 1), 's')
 
         elif cmd == 'frames':
-            print(json.dumps(await page.evaluate(FRAMES_JS, float(args[0]))))
+            print(json.dumps(await tab.evaluate(FRAMES_JS, float(args[0]))))
 
         elif cmd == 'log':
-            print(json.dumps(await page.evaluate('() => window.__log || null'), ensure_ascii=False))
+            print(json.dumps(await tab.evaluate('() => window.__log || null'), ensure_ascii=False))
 
         elif cmd == 'info':
-            print(json.dumps(await page.evaluate(INFO_JS)))
+            print(json.dumps(await tab.evaluate(INFO_JS)))
 
         elif cmd == 'blank':
-            # Only the build's tab (pick_page): the game stops rendering and the device cools down between runs.
-            await page.goto(BLANK_URL)
+            # Only the build's tab: the game stops rendering and the device cools down between runs.
+            await tab.send('Page.navigate', {'url': BLANK_URL})
             print('build tab is blank')
 
         elif cmd == 'trace':
             seconds = float(args[0]) if args else 3.0
-            summary = await trace_summary(cdp, page, seconds)
+            summary = await trace_summary(tab, seconds)
             text = json.dumps(summary, indent=1)
             if len(args) > 1:
                 os.makedirs(os.path.dirname(os.path.abspath(args[1])), exist_ok=True)
@@ -278,19 +243,19 @@ TRACE_CATEGORIES = ['toplevel', 'devtools.timeline', 'disabled-by-default-devtoo
                     '__metadata']
 
 
-async def trace_summary(cdp, page, seconds):
+async def trace_summary(tab, seconds):
     """Chrome trace of the build's renderer and the GPU process: how busy each main thread is and on what.
 
     The trace is browser-wide, so events of every other process are dropped as they arrive, unread: only the build's
     renderer (found by its localhost frame) and the GPU process are kept. Nothing else is summarised or written.
     """
     collected, done = [], asyncio.Event()
-    cdp.on('Tracing.dataCollected', lambda e: collected.extend(e.get('value', [])))
-    cdp.on('Tracing.tracingComplete', lambda e: done.set())
-    await cdp.send('Tracing.start', {'transferMode': 'ReportEvents',
+    tab.on('Tracing.dataCollected', lambda e: collected.extend(e.get('value', [])))
+    tab.on('Tracing.tracingComplete', lambda e: done.set())
+    await tab.send('Tracing.start', {'transferMode': 'ReportEvents',
                                      'traceConfig': {'includedCategories': TRACE_CATEGORIES, 'recordMode': 'recordContinuously'}})
     await asyncio.sleep(seconds)
-    await cdp.send('Tracing.end')
+    await tab.send('Tracing.end')
     await asyncio.wait_for(done.wait(), 60)
 
     renderer_pid, gpu_pid = None, None

@@ -14,7 +14,7 @@ PORT=$1; OUT=$2; MAP=${3:-poison_swamp}; MODE=${4:-env}
 cd "$(dirname "$0")/../.."
 ADB="/c/Program Files/Unity/Hub/Editor/6000.5.5f1/Editor/Data/PlaybackEngines/AndroidPlayer/SDK/platform-tools/adb.exe"
 S=${TABLET_SERIAL:?set TABLET_SERIAL to the tablet serial from adb devices -l}
-PY=${WEBCHECK_PY:-~/Documents/VSEKit/.venv/Scripts/python.exe}
+PY=${WEBCHECK_PY:-tools/.venv/Scripts/python.exe}
 LEVEL=${LEVEL:-3}
 CDP=${CDP_PORT:-9334}
 export PYTHONIOENCODING=utf-8 PHONE_CDP_PORT=$CDP

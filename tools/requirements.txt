@@ -1,0 +1,6 @@
+# Python for the project's tools (tools/webcheck, tools/staging): python -m venv tools/.venv, then
+# tools/.venv/Scripts/python.exe -m pip install -r tools/requirements.txt
+# Playwright drives the desktop browsers installed on the PC (Chrome, Edge): no "playwright install" is needed.
+playwright==1.65.2
+websockets==17.4
+pillow==13.0.0

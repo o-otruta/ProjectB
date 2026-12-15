@@ -26,9 +26,8 @@ import os
 import subprocess
 import time
 
-from playwright.async_api import async_playwright
-
-from phone_cdp import CDP_URL, LOADER_HIDDEN_JS, VISIBLE_CANVAS_JS, origin, pick_page
+from cdp_raw import BLANK_URL, BuildTab, origin
+from phone_cdp import LOADER_HIDDEN_JS, VISIBLE_CANVAS_JS
 
 ADB_DEFAULT = r'C:\Program Files\Unity\Hub\Editor\6000.5.5f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe'
 DEVICE_VIDEO = '/sdcard/projectb_first_run.mp4'
@@ -99,14 +98,11 @@ async def main():
     sw, sh = screen_size()
     cx, cy = sw * 0.5, sh * 0.66
     adb('shell', 'rm', '-f', DEVICE_VIDEO)
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(CDP_URL)
-        page = await pick_page(browser, args.url)
-        cdp = await page.context.new_cdp_session(page)
-        await page.bring_to_front()
+    async with BuildTab.open(args.url) as cdp:
+        await cdp.bring_to_front()
         await cdp.send('Page.enable')
         await cdp.send('Storage.clearDataForOrigin', {'origin': origin(args.url), 'storageTypes': 'all'})
-        await cdp.send('Page.navigate', {'url': 'about:blank#projectb-build'})
+        await cdp.send('Page.navigate', {'url': BLANK_URL})
         await asyncio.sleep(1.0)
 
         recorder = adb('shell', 'screenrecord', '--bit-rate', '12000000', '--time-limit', '180', DEVICE_VIDEO, wait=False)
@@ -116,14 +112,14 @@ async def main():
         await cdp.send('Page.navigate', {'url': args.url})
         while time.time() - t_rec < 120:
             try:
-                if await page.evaluate(LOADER_HIDDEN_JS):
+                if await cdp.evaluate(LOADER_HIDDEN_JS):
                     break
             except Exception:
                 pass
             await asyncio.sleep(0.2)
         mark('loader hidden: first run starts')
         play_start = time.time()
-        canvas = await page.evaluate(VISIBLE_CANVAS_JS)
+        canvas = await cdp.evaluate(VISIBLE_CANVAS_JS)
 
         await asyncio.sleep(2.5)
         mark('controls picture read, finger down on a figure-eight')
