@@ -75,7 +75,7 @@ MonoBehaviour:
   markFloorOffset: 0.012
   markRadius: {x: 0.45, y: 2.2}
   explosionMarkScale: 0.62
-  scorchMark: {r: 0.22, g: 0.2, b: 0.19, a: 0.8}
+  scorchMark: {r: 0.22, g: 0.2, b: 0.19, a: 0.4}
   slimeMark: {r: 0.75, g: 0.75, b: 0.75, a: 0.45}
   eliteStop: 0.045
   miniBossStop: 0.05

@@ -102,8 +102,10 @@ namespace ProjectB.Data
         [Min(0.01f)] public float explosionMarkScale = 0.62f;
         // Marks multiply the floor drawn under them (2 x multiply), so they are lit like the floor: rgb 0.5 keeps the
         // floor, below darkens; a = strength. Stains are even with a soft wavy edge (GroundMark shader).
+        // Soot at strength 0.4 keeps about 80 % of the floor: at 0.8 (55 %) overlapping stains read as holes in the
+        // floor and got in the way of the fight (author 15.12.2026).
         [Tooltip("2 x multiply factor of explosion soot (0.5 keeps the floor), a = strength.")]
-        public Color scorchMark = new(0.22f, 0.2f, 0.19f, 0.8f);
+        public Color scorchMark = new(0.22f, 0.2f, 0.19f, 0.4f);
         [Tooltip("Multiplies the enemy's death colour into the slime stain factor, a = strength.")]
         public Color slimeMark = new(0.75f, 0.75f, 0.75f, 0.45f);
 
