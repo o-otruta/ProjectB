@@ -151,7 +151,7 @@ namespace ProjectB.LevelUp
         {
             int amount = Mathf.Max(1, Mathf.RoundToInt(heroHealth.MaxHp * HealPercent));
             heroHealth.HealAndShow(amount);
-            audioManager?.PlaySfx(SfxType.SecretPickup, volumeScale: 0.6f, randomizePitch: true);
+            audioManager?.PlaySfx(SfxType.XpPickup, volumeScale: 1.0f, randomizePitch: true);
             Release(heart);
         }
 
