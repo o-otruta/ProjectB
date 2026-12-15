@@ -35,7 +35,7 @@
   - `serve_br.py Builds/<папка> <порт>` — папка сборки с `index.html`;
   - `check_webgl.py <url> chrome|msedge <out> 150` — кадры самой Unity, не частота экрана; `shader_timing.py` — компиляция шейдеров;
   - размер — `export_build_report.cs` в редакторе, затем `build_size.js`;
-  - телефон и планшет — `phone_cdp.py` / `phone_probe.py` по USB или Wi-Fi adb; плотная сцена — `dense_bench.sh`.
+  - телефон и планшет — `phone_cdp.py` / `phone_probe.py` по USB или Wi-Fi adb; плотная сцена — `dense_bench.sh`. Перед замером на устройстве прочитать [две ловушки](../tools/webcheck/README.md#две-ловушки-замера-на-устройстве-15122026): подключение по CDP замедляет игру, а без касания Chrome сидит на малых ядрах — к/с этих скриптов ниже живой игры.
 - Python — из venv VSEKit: `~/Documents/VSEKit/.venv/Scripts/python.exe`.
 - Планшет и S10 — рабочие устройства: их вкладки можно закрывать и перезагружать.
 
