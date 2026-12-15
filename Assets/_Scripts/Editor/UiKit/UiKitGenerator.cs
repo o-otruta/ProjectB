@@ -156,11 +156,11 @@ namespace ProjectB.EditorScripts.UiKit
         {
             public const float MaxAlpha = 0.88f;
             /// <summary>
-            /// The landscape left scrim under the hub column is this much stronger than the others (author 15.12.2026: a
-            /// quarter stronger): its alpha is multiplied and capped at 1, so the screen edge turns solid.
+            /// The landscape left scrim under the hub column (author 15.12.2026): at most 0.9 at the screen edge, then one
+            /// smoothstep ease over the whole width to 0 — no solid plateau and no clamp, which read as a hard wall.
             /// </summary>
-            public const float LeftStrength = 1.25f;
-            public const float LeftFadeStart = 0.15f;
+            public const float LeftMaxAlpha = 0.9f;
+            public const float LeftFadeStart = 0f;
             public const float TopFadeStart = 0.25f;
             public const float BottomFadeStart = 0.40f;
         }
@@ -253,7 +253,7 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_pip", width = 48, height = 28, border = new Vector4(12, 13, 12, 11) },
             // 22.7c: plain smooth disc — the lucky wheel's sectors (radial fill), rim and hub.
             new FrameSpec { name = "kit_disc", width = 256, height = 256, border = Vector4.zero },
-            new FrameSpec { name = "kit_grad_left", width = 128, height = 8, border = Vector4.zero },
+            new FrameSpec { name = "kit_grad_left", width = 256, height = 8, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_top", width = 8, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_grad_bottom", width = 8, height = 128, border = Vector4.zero },
             new FrameSpec
@@ -527,10 +527,10 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary><see cref="ScrimSpec"/> alpha at <paramref name="t"/> (0 = screen edge, 1 = far end of the scrim).</summary>
-        private static float ScrimAlpha(float t, float fadeStart)
+        private static float ScrimAlpha(float t, float fadeStart, float maxAlpha = ScrimSpec.MaxAlpha)
         {
             float u = Mathf.Clamp01((t - fadeStart) / Mathf.Max(0.01f, 1f - fadeStart));
-            return ScrimSpec.MaxAlpha * (1f - u * u * (3f - 2f * u));
+            return maxAlpha * (1f - u * u * (3f - 2f * u));
         }
 
         private static void FillSoftPlate(Color32[] buf, int w, int h, float fade)
@@ -551,7 +551,7 @@ namespace ProjectB.EditorScripts.UiKit
             for (int x = 0; x < w; x++)
             {
                 float t = w > 1 ? x / (w - 1f) : 0f;
-                float a = ScrimAlpha(t, ScrimSpec.LeftFadeStart) * ScrimSpec.LeftStrength;
+                float a = ScrimAlpha(t, ScrimSpec.LeftFadeStart, ScrimSpec.LeftMaxAlpha);
                 buf[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
             }
         }
