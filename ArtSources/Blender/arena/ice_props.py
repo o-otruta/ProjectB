@@ -8,7 +8,7 @@ PALETTE = [
     "#748da5", "#9bb4c9", "#c4d7e7", "#e0ebf3",  # snow shadow to crest
     "#162f35", "#25474b", "#335b57", "#4b7066",  # spruce needles
     "#282a2d", "#3e3b3c", "#534848",             # bark
-    "#28668c", "#438eae", "#68b8d2", "#b3e5ee",  # crystal facets
+    "#4d9fc8", "#7ccbe9", "#b8ecf8", "#eefdff",  # crystal facets: shaded, body, lit, ridge and tip
     "#26a8d7", "#65def5", "#d7faff",             # flame
     "#52656a", "#708589", "#92a6aa",             # frozen grass
 ]
@@ -109,12 +109,13 @@ def spruce(name, small):
 
 
 def crystal(p, x, y, h, width, lean_x, lean_y, heading, seed):
-    """Faceted prismatic ice, with a short bevel at the base and a pointed crown."""
+    """A tall faceted shard after the author's mockup: light ice with a lit and a shaded half,
+    a pointed crown and a short dark base."""
     cs, sn = math.cos(heading), math.sin(heading)
     for z in range(h):
         t = z / max(1, h - 1)
         cx, cy = x + lean_x * t, y + lean_y * t
-        r = max(0.60, width * min(0.7 + 2.8 * t, 1.0, (1.02 - t) / 0.33))
+        r = max(0.55, width * min(0.75 + 2.5 * t, 1.0, (1.02 - t) / 0.34))
         for py in range(math.floor(cy - r), math.ceil(cy + r) + 1):
             for px in range(math.floor(cx - r), math.ceil(cx + r) + 1):
                 dx, dy = px - cx, py - cy
@@ -122,23 +123,28 @@ def crystal(p, x, y, h, width, lean_x, lean_y, heading, seed):
                 if max(abs(u), abs(v)) > r or abs(u) + abs(v) > r * 1.54:
                     continue
                 n = vnoise(px, py, z, 5.0, seed)
-                col = ICE_DARK if t < 0.22 or u < -0.2 else ICE if v < 0 or t < 0.48 else ICE_LIGHT
-                if t > 0.69 or (u > 0.3 and v > 0.15 and n > 0.63):
-                    col = ICE_TIP if t > 0.85 else ICE_LIGHT
+                if t < 0.12:
+                    col = ICE_DARK
+                elif u > -0.2:
+                    col = ICE_TIP if u > 0.6 and v > 0.3 and n > 0.6 else ICE_LIGHT
+                else:
+                    col = ICE
+                if t > 0.78:
+                    col = ICE_TIP
                 p.vox[px, py, z] = (col, col == ICE_TIP and t > 0.94)
 
 
 def crystals(name, large):
     m, p = model(name, 1.0 if large else 0.5)
-    specs = [(0, 0, 31, 4.7, 2, 1), (-6, 3, 20, 3.6, -6, 3),
-             (5, -4, 16, 3.2, 5, -4), (-4, -7, 12, 2.4, -3, -4),
-             (6, 4, 12, 2.3, 3, 4)] if large else [
-        (0, 0, 13, 2.8, 0, 1), (-4, 0, 9, 2.1, -2, -1),
-        (3, -2, 8, 1.9, 3, -2), (2, 3, 6, 1.5, 2, 2)]
+    specs = [(0, 0, 36, 4.0, 2, 1), (-6, 3, 24, 3.1, -5, 2),
+             (5, -4, 19, 2.8, 4, -3), (-4, -7, 14, 2.1, -2, -4),
+             (6, 4, 14, 2.0, 3, 4), (1, 6, 10, 1.7, 0, 4)] if large else [
+        (0, 0, 15, 2.4, 1, 0), (-4, 0, 11, 1.8, -2, -1),
+        (3, -2, 9, 1.6, 2, -2), (2, 3, 7, 1.3, 1, 2)]
     for i, spec in enumerate(specs):
         crystal(p, *spec, 0.20 + i * 0.52, 960 + i)
     drift(p, 0, 0, 8 if large else 5, 5, 2, 947)
-    for i, (x, y, h) in enumerate([(-10, -1, 3), (8, -6, 4), (4, 8, 3)] if large else [(-6, -4, 3), (7, 5, 3)]):
+    for i, (x, y, h) in enumerate([(-10, -1, 4), (8, -6, 5), (4, 8, 4)] if large else [(-6, -4, 3), (7, 5, 3)]):
         crystal(p, x, y, h, 1, 1, 1, i, 980 + i)
     return m
 

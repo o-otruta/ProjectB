@@ -56,6 +56,9 @@ Shader "ProjectB/ArenaGround"
         _IceCrack ("Frost in cracks", Color) = (0.77, 0.91, 0.97, 1)
         _IcePlateScale ("Ice plate spacing (m)", Float) = 2.15
         _IceCrackWidth ("Ice crack half-width (m)", Float) = 0.031
+        _IceMerge ("Share of plate edges without a crack", Range(0, 1)) = 0.35
+        _IceHairline ("Share of plates with a hairline fracture", Range(0, 1)) = 0.45
+        _IceSnowCapShare ("Share of pavement caps that are snow", Range(0, 1)) = 0.5
         _SoilDepth ("Soil level below the stone tops (m)", Range(0, 0.1)) = 0.035
         _SoilEdge ("Stones scattered into the lawn edge", Range(0, 1)) = 0.5
         _SoilWallShade ("Groove shade on the side of a stone standing out of the soil", Range(0, 1)) = 0.45
@@ -150,6 +153,9 @@ Shader "ProjectB/ArenaGround"
             half4 _IceCrack;
             float _IcePlateScale;
             float _IceCrackWidth;
+            half _IceMerge;
+            half _IceHairline;
+            half _IceSnowCapShare;
             float _SoilDepth;
             half _SoilEdge;
             half _SoilWallShade;
@@ -1255,46 +1261,80 @@ Shader "ProjectB/ArenaGround"
         {
             float scale = max(0.2, _IcePlateScale);
             float2 xz = surface.positionWS.xz;
-            // A rotated, jittered Voronoi field gives slabs of unequal size. The two nearest sites determine the
-            // distance to their shared edge. No texture arrays or driver-dependent dynamic indexing.
-            float2 p = float2(dot(xz, float2(0.8944, 0.4472)), dot(xz, float2(-0.4472, 0.8944))) / scale;
-            float2 cell = floor(p);
-            float2 local = frac(p);
+            float pixel = max(surface.pixelWidth.x, surface.pixelWidth.y) * max(0.05, _TileSize);
+            // A light warp keeps the slabs polygonal but bends their edges a little, like real fractures.
+            float2 warp = float2(ValueNoise(xz * 2.2 + 3.7), ValueNoise(xz * 2.2 - 11.3)) - 0.5;
+            float2 q = xz + warp * (0.035 * scale);
+            // A rotated, jittered Voronoi field gives slabs of unequal size. The two nearest sites give the distance
+            // to their shared edge. No arrays or dynamic indexing (S10 shader rules).
+            float2 pv = float2(dot(q, float2(0.8944, 0.4472)), dot(q, float2(-0.4472, 0.8944))) / scale;
+            float2 cell = floor(pv);
+            float2 local = frac(pv);
             float nearest = 8.0, second = 8.0;
-            float2 firstSite = 0.0, secondSite = 0.0;
+            float2 firstSite = 0.0, secondSite = 0.0, firstId = 0.0, secondId = 0.0;
             [unroll] for (int y = -1; y <= 1; y++)
             [unroll] for (int x = -1; x <= 1; x++)
             {
                 float2 offset = float2(x, y);
                 float2 id = cell + offset;
-                float2 site = offset + 0.5 + (float2(Hash12(id + 21.0), Hash12(id - 9.0)) - 0.5) * 0.73;
+                float2 site = offset + 0.5 + (float2(Hash12(id + 21.0), Hash12(id - 9.0)) - 0.5) * 0.92;
                 float2 delta = site - local;
                 float d = dot(delta, delta);
                 if (d < nearest)
                 {
                     second = nearest;
                     secondSite = firstSite;
+                    secondId = firstId;
                     nearest = d;
                     firstSite = site;
+                    firstId = id;
                 }
                 else if (d < second)
                 {
                     second = d;
                     secondSite = site;
+                    secondId = id;
                 }
             }
-            half cloud = ValueNoise(xz * 0.63 + 31.0);
-            float edge = (second - nearest) * 0.5 * scale / max(0.1, length(secondSite - firstSite));
-            float pixel = max(surface.pixelWidth.x, surface.pixelWidth.y) * max(0.05, _TileSize);
-            float width = max(0.005, _IceCrackWidth);
+            float2 across = secondSite - firstSite;
+            float edge = (second - nearest) * 0.5 * scale / max(0.1, length(across)); // metres to the shared edge
+            half cloud = ValueNoise(xz * 0.45 + 31.0);
+
+            // Each slab has its own shade of blue and is lighter towards one side, like a tilted plate.
+            float2 inPlate = (local - firstSite) * scale;
+            half tilt = saturate(0.5h + (half)dot(inPlate, float2(0.55, 0.83)) * 0.30h);
+            half tone = saturate((half)Hash12(firstId + 36.9) * 0.70h + cloud * 0.35h - 0.12h + (tilt - 0.5h) * 0.40h);
+            half3 ice = lerp(_IceShade.rgb, _IceTop.rgb, tone);
+
+            // Not every edge is a crack: some neighbours merge into one larger irregular plate, and cracks break up
+            // along their length.
+            half isCrack = step(_IceMerge, (half)Hash12(firstId + secondId + 5.1))
+                         * smoothstep(0.16h, 0.30h, (half)ValueNoise(xz * 0.9 - 4.0));
+            float width = max(0.005, _IceCrackWidth) * lerp(0.45, 1.35, ValueNoise(xz * 1.3 + 7.0));
             half crackFade = 1.0h - smoothstep(width, width * 5.0, pixel);
-            // Fractures widen through frosty patches and narrow across clearer ice.
-            width *= lerp(0.56, 1.46, cloud);
-            half crack = (1.0h - smoothstep(max(0.0, width - pixel * 0.5), width + pixel * 0.6, edge)) * crackFade;
-            half bevel = 1.0h - smoothstep(width, width * 4.5, edge);
-            half slab = Hash12(cell + firstSite + 36.9);
-            half3 ice = lerp(_IceShade.rgb, _IceTop.rgb, saturate(slab * 0.62h + cloud * 0.45h - bevel * 0.2h));
-            ice = lerp(ice, _IceCrack.rgb, max(crack * 0.89h, (1.0h - surface.ice) * 0.60h));
+            half crack = (1.0h - smoothstep(max(0.0, width - pixel * 0.5), width + pixel * 0.6, edge)) * isCrack;
+            // The slab on the far side from the light sits lower: a thin shadow along its edge gives the crack depth,
+            // and frost brightens the near side.
+            half lowSide = step(0.0, dot(across, float2(0.55, 0.83)));
+            half lip = (1.0h - smoothstep(width, width * 4.0 + pixel, edge)) * isCrack * crackFade;
+            ice *= 1.0h - lip * lowSide * 0.30h;
+            ice = lerp(ice, _IceCrack.rgb, lip * (1.0h - lowSide) * 0.25h);
+
+            // A short hairline fracture through some slabs, thinner and fainter than the cracks.
+            float angle = Hash12(firstId - 41.0) * 3.14159;
+            float2 dir = float2(cos(angle), sin(angle));
+            float hairWidth = width * 0.5;
+            float hairLength = scale * lerp(0.30, 0.60, Hash12(firstId + 3.3));
+            half hair = (1.0h - smoothstep(max(0.0, hairWidth - pixel * 0.5), hairWidth + pixel * 0.6,
+                                           abs(dot(inPlate, float2(-dir.y, dir.x)))))
+                      * (1.0h - smoothstep(hairLength * 0.55, hairLength, abs(dot(inPlate, dir))))
+                      * step(1.0h - _IceHairline, (half)Hash12(firstId + 77.3))
+                      * (1.0h - smoothstep(hairWidth, hairWidth * 5.0, pixel)) * 0.65h;
+
+            // Wind-blown snow dust in a few patches and frost along the shore.
+            half dust = smoothstep(0.62h, 0.88h, (half)ValueNoise(xz * 0.28 + 57.0)) * 0.40h;
+            half frost = max(max(crack * crackFade * 0.92h, hair), max(dust, (1.0h - surface.ice) * 0.60h));
+            ice = lerp(ice, _IceCrack.rgb, frost);
             return ice * GroundOcclusion(xz);
         }
         #endif
@@ -1550,6 +1590,12 @@ Shader "ProjectB/ArenaGround"
             capColor *= 1.0h - surface.mossFront * 0.22h;
 
             half3 farMossCol = mossCol;
+            #if defined(_GROUND_ICE)
+            // Part of the pavement caps are snow instead of frost moss (author 15.12.2026): one hash per tile.
+            half snowCap = step((half)Hash12(cell + 47.1), _IceSnowCapShare);
+            capColor = lerp(capColor, _GroundLawn.rgb * lerp(0.94h, 1.04h, surface.mossTone), snowCap);
+            farMossCol = lerp(farMossCol, _GroundLawn.rgb, snowCap);
+            #endif
             #if defined(_GROUND_SOIL) && defined(_GROUND_MOSAIC) && !defined(_GROUND_ICE)
             // Grass mosaic: the moss close to the grass takes the grass tones voxel by voxel and turns into the moss
             // colour a couple of tiles out, so the lawn fades into the moss instead of ending at a light olive cap

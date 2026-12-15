@@ -19,21 +19,21 @@
  },
  "IceCrystals": {
   "size_m": [
-   2.6,
+   2.3,
    2.2,
-   3.1
+   3.6
   ],
-  "top_area_m2": 3.12,
-  "voxels": 3411
+  "top_area_m2": 2.8,
+  "voxels": 3097
  },
  "IceCrystalsSmall": {
   "size_m": [
    0.8,
    0.6,
-   0.65
+   0.75
   ],
-  "top_area_m2": 0.28,
-  "voxels": 543
+  "top_area_m2": 0.27,
+  "voxels": 511
  },
  "IceRuinWall": {
   "size_m": [
