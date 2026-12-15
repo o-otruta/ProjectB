@@ -156,11 +156,15 @@ namespace ProjectB.EditorScripts.UiKit
         {
             public const float MaxAlpha = 0.88f;
             /// <summary>
-            /// The landscape left scrim under the hub column (author 15.12.2026): at most 0.9 at the screen edge, then one
-            /// smoothstep ease over the whole width to 0 — no solid plateau and no clamp, which read as a hard wall.
+            /// The landscape left scrim under the hub column (author 15.12.2026): at most 0.9 at the screen edge, no solid
+            /// plateau and no clamp (they read as a hard wall). Alpha = <see cref="LeftMaxAlpha"/> · (1 − t^Hold)^Fade,
+            /// t = 0 at the screen edge, 1 at the scrim's far end: a gentle fall under the column (t ≈ 0.45 at 16:9 —
+            /// ≈ 0.74 there), then a quicker one to 0; zero slope at both ends. Larger Hold keeps the column darker longer,
+            /// larger Fade makes the outer fall steeper and its tail longer.
             /// </summary>
             public const float LeftMaxAlpha = 0.9f;
-            public const float LeftFadeStart = 0f;
+            public const float LeftHoldPower = 3f;
+            public const float LeftFadePower = 2f;
             public const float TopFadeStart = 0.25f;
             public const float BottomFadeStart = 0.40f;
         }
@@ -527,10 +531,10 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary><see cref="ScrimSpec"/> alpha at <paramref name="t"/> (0 = screen edge, 1 = far end of the scrim).</summary>
-        private static float ScrimAlpha(float t, float fadeStart, float maxAlpha = ScrimSpec.MaxAlpha)
+        private static float ScrimAlpha(float t, float fadeStart)
         {
             float u = Mathf.Clamp01((t - fadeStart) / Mathf.Max(0.01f, 1f - fadeStart));
-            return maxAlpha * (1f - u * u * (3f - 2f * u));
+            return ScrimSpec.MaxAlpha * (1f - u * u * (3f - 2f * u));
         }
 
         private static void FillSoftPlate(Color32[] buf, int w, int h, float fade)
@@ -551,7 +555,8 @@ namespace ProjectB.EditorScripts.UiKit
             for (int x = 0; x < w; x++)
             {
                 float t = w > 1 ? x / (w - 1f) : 0f;
-                float a = ScrimAlpha(t, ScrimSpec.LeftFadeStart, ScrimSpec.LeftMaxAlpha);
+                float a = ScrimSpec.LeftMaxAlpha
+                    * Mathf.Pow(1f - Mathf.Pow(t, ScrimSpec.LeftHoldPower), ScrimSpec.LeftFadePower);
                 buf[y * w + x] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(Mathf.Clamp01(a) * 255f));
             }
         }
