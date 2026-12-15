@@ -4,8 +4,8 @@ namespace ProjectB.LevelUp
 {
     /// <summary>
     /// Healing heart on the arena. <see cref="HeartDropService"/> drops it, bobs it, pulls it to the hero and heals on
-    /// arrival, so the heart has no Update of its own. Unlike a coin it does not spin: the child model leans back 59° to
-    /// face the gameplay camera — upright it showed its thin top edge from above. The shader's pickup motion is
+    /// arrival, so the heart has no Update of its own. Unlike a coin it does not spin: the child model leans back 30° towards
+    /// the gameplay camera (author: 59°, straight at the camera, looked unnatural) — upright it showed its thin top edge from above. The shader's pickup motion is
     /// off on its material: that motion turns every pickup by a phase from its position, which left some hearts edge-on.
     /// </summary>
     public class HeartPickup : MonoBehaviour
