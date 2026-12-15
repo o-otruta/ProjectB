@@ -56,7 +56,7 @@ sleep 4
 for i in 1 2 3 4 5 6 7 8; do
   case "$(probe "run $MAP" 2>&1)" in
     ok) break;;
-    *missing*) cdp tap $PLAY_TAP >/dev/null; sleep 4;;
+    *missing*|*unknown*) cdp tap $PLAY_TAP >/dev/null; sleep 4;;
     *) echo "probe cannot start $MAP"; exit 1;;
   esac
 done

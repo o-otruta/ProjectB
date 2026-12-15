@@ -46,8 +46,8 @@ DEFAULT_PARTS = [
     {'name': 'shadows off', 'set': ['shadows 0'], 'undo': ['shadows 1']},
     {'name': 'shadow map 512', 'set': ['shadowres 512'], 'undo': ['restore-shadowres']},
     {'name': 'shadow distance 30 m', 'set': ['shadowdist 30'], 'undo': ['restore-shadowdist']},
-    {'name': 'floor no relief', 'set': ['floor norelief'], 'undo': ['floor full']},
-    {'name': 'floor flat', 'set': ['floor flat'], 'undo': ['floor full']},
+    {'name': 'floor no relief', 'set': ['floor norelief'], 'undo': ['restore-floor']},
+    {'name': 'floor flat', 'set': ['floor flat'], 'undo': ['restore-floor']},
     {'name': 'floor drawn last', 'set': ['floorlast 1'], 'undo': ['floorlast 0']},
     {'name': 'decor off', 'set': ['decor 0'], 'undo': ['decor 1']},
     {'name': 'outline off', 'set': ['outline 0'], 'undo': ['outline 1']},
@@ -77,7 +77,7 @@ DEFAULT_PARTS += [{'name': name + ' hidden', 'set': ['hide 1 ' + shader], 'undo'
                   for name, shader in HIDE_SHADERS]
 
 # Floor relief variants against the full trace.
-FLOOR_PLAN = [{'name': 'floor ' + mode, 'set': ['floor ' + mode], 'undo': ['floor full']}
+FLOOR_PLAN = [{'name': 'floor ' + mode, 'set': ['floor ' + mode], 'undo': ['restore-floor']}
               for mode in ('grooves', 'norelief', 'flat')]
 
 # Light-tier candidates: several switches at once.
@@ -133,8 +133,12 @@ def slug(name):
 class Restorer:
     """Remembers the starting values the 'restore-*' undo commands put back."""
 
-    def __init__(self, status):
+    def __init__(self, status, gfx=''):
         graphics = status.get('graphics', '')
+        # The ladder level the scene started at ("level 6/8 (Baked, ..."): 'restore-floor' applies it again, since
+        # 'floor full' would put the per-pixel relief on a level that bakes the floor.
+        words = gfx.split()
+        self.level = words[1].split('/')[0] if len(words) > 1 and words[0] == 'level' else None
         self.status = status
         self.graphics = graphics
         # The bloom the scene started with, from status "on Half it6 hq0 thr1.1".
@@ -149,6 +153,9 @@ class Restorer:
             # bloomiter / bloomhq change the volume's runtime copy; put back everything bloom-related at once.
             for c in self.bloom:
                 await probe(tab, c)
+            return
+        if command == 'restore-floor':
+            await probe(tab, f'gfx level {self.level}' if self.level is not None else 'floor full')
             return
         if command == 'restore-shadowres':
             await probe(tab, 'shadowres 1024')
@@ -165,7 +172,7 @@ async def measure_parts(tab, out, seconds, plan):
     await probe(tab, 'topup 0')  # a top-up mid-measurement would change the scene
     await asyncio.sleep(2)
     status = json.loads(await probe(tab, 'status'))
-    restorer = Restorer(status)
+    restorer = Restorer(status, await probe(tab, 'gfx'))
     print('status:', json.dumps(status, ensure_ascii=False))
     results = {'status': status, 'seconds': seconds, 'steps': []}
     await screenshot(tab, os.path.join(out, '00_baseline.jpg'))

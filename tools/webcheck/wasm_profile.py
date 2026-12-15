@@ -27,27 +27,20 @@ import json
 import os
 import sys
 
-CDP_URL = 'http://127.0.0.1:' + os.environ.get('PHONE_CDP_PORT', '9333')
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cdp_raw import BuildTab  # noqa: E402  (bare CDP: a Playwright session slows the page, backlog task 58)
+
 IDLE = ('(idle)', '(program)', '(garbage collector)')
 
 
 async def record(seconds, out):
-    from playwright.async_api import async_playwright
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(CDP_URL)
-        page = None
-        for ctx in browser.contexts:
-            for pg in ctx.pages:
-                if pg.url.startswith('http://localhost:') or pg.url.startswith('http://127.0.0.1:'):
-                    page = pg
-        if page is None:
-            sys.exit('no tab with the build (localhost / 127.0.0.1)')
-        cdp = await page.context.new_cdp_session(page)
-        await cdp.send('Profiler.enable')
-        await cdp.send('Profiler.setSamplingInterval', {'interval': 200})
-        await cdp.send('Profiler.start')
+    async with BuildTab.open() as tab:
+        await tab.send('Profiler.enable')
+        await tab.send('Profiler.setSamplingInterval', {'interval': 200})
+        await tab.send('Profiler.start')
         await asyncio.sleep(seconds)
-        profile = (await cdp.send('Profiler.stop'))['profile']
+        profile = (await tab.send('Profiler.stop'))['profile']
+        await tab.send('Profiler.disable')
         with open(out, 'w') as f:
             json.dump(profile, f)
         return profile

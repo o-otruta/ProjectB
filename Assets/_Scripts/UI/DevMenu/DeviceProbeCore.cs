@@ -34,6 +34,7 @@ namespace ProjectB.UI.DevMenu
             "bloom 0|1 | bloomquarter 0|1 | bloomiter <n> | bloomhq 0|1 | volfx [<Override> 0|1] | grading [ldr|hdr] | " +
             "lutsize <n> | depthfmt default|d24s8|d32s8|d16 | hide 0|1 <shader name> | shaders | " +
             "meshes [shader] [top] | hidemesh 0|1 <name part> | decorstats | pickups 0|1|old | popups 0|1 | enemies 0|1 | " +
+            "enemyshadow 0|1 | " +
             "litefx 0|1 | gfx | gfx level <n> [persist] | gfx auto 0|1 | floorinfo | floorbake [rebake|reset] | " +
             "cpu start [frames] [markers,csv | @categories,csv] | cpu read [top] | cpu spike [n] [min ms] | cpu list <filter>";
 
@@ -55,6 +56,9 @@ namespace ProjectB.UI.DevMenu
         private readonly GraphicsDebugToggles g;
         private bool enemiesHidden;
         private float nextEnemyHide;
+        // "enemyshadow 0": what the enemies' shadows cost. The renderers' own modes, put back by "enemyshadow 1" and Restore.
+        private readonly Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode> enemyShadows =
+            new Dictionary<Renderer, UnityEngine.Rendering.ShadowCastingMode>();
         private bool popupsHidden;
         private DamageNumberMode popupsMode;
         private ProfilerRecorder[] cpuRecorders;
@@ -201,6 +205,7 @@ namespace ProjectB.UI.DevMenu
                 case "enemies":
                     enemiesHidden = !Bool(a);
                     return "drawn renderers changed " + SetEnemiesDrawn(!enemiesHidden);
+                case "enemyshadow": return "changed " + SetEnemyShadows(Bool(a));
                 case "cpu": return Cpu(a);
                 default: return null;
             }
@@ -223,6 +228,37 @@ namespace ProjectB.UI.DevMenu
             SetPopups(true);
             enemiesHidden = false;
             SetEnemiesDrawn(true);
+            SetEnemyShadows(true);
+        }
+
+        /// <summary>"enemyshadow 0": no enemy casts a shadow.</summary>
+        private int SetEnemyShadows(bool on)
+        {
+            int changed = 0;
+            if (on)
+            {
+                foreach (KeyValuePair<Renderer, UnityEngine.Rendering.ShadowCastingMode> pair in enemyShadows)
+                {
+                    if (pair.Key == null) continue;
+                    pair.Key.shadowCastingMode = pair.Value;
+                    changed++;
+                }
+                enemyShadows.Clear();
+                return changed;
+            }
+            var enemies = Object.FindObjectsByType<ProjectB.Enemies.EnemyBase>(FindObjectsSortMode.None);
+            for (int i = 0; i < enemies.Length; i++)
+            {
+                Renderer[] renderers = enemies[i].GetComponentsInChildren<Renderer>(true);
+                for (int r = 0; r < renderers.Length; r++)
+                {
+                    if (enemyShadows.ContainsKey(renderers[r])) continue;
+                    enemyShadows.Add(renderers[r], renderers[r].shadowCastingMode);
+                    renderers[r].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    changed++;
+                }
+            }
+            return changed;
         }
 
         public void Dispose()
