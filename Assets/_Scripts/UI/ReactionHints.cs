@@ -11,7 +11,7 @@ namespace ProjectB.UI
     /// <summary>
     /// Sprint 21.7e: what an ability reacts with — the element glyph for the corner of its card, the full line
     /// "Reactions: + water → Steam, + poison → Explosion" (ability popup) and its short form for LevelUp cards and
-    /// the collection. Only active abilities have an element; passives show nothing. Text is built when a card is
+    /// the collection. Abilities that carry an element show their reactions. Text is built when a card is
     /// shown, never per frame.
     /// </summary>
     public static class ReactionHints
@@ -49,7 +49,7 @@ namespace ProjectB.UI
         public static string MutedHex =>
             ColorUtility.ToHtmlStringRGBA(UiTheme.WithAlpha(UiTheme.Current.textSecondary, MUTED_ALPHA));
 
-        public static bool HasElement(AbilityData ability) => ability != null && ability.type == AbilityType.Active;
+        public static bool HasElement(AbilityData ability) => ability != null && ability.HasElement;
 
         public static ElementGlyph GlyphOf(AbilityData ability)
         {
@@ -87,7 +87,7 @@ namespace ProjectB.UI
             for (int i = 0; i < actives.Count; i++)
             {
                 ActiveAbility active = actives[i];
-                if (active == null || active.Data == null || ReferenceEquals(active.Data, except)) continue;
+                if (active == null || !HasElement(active.Data) || ReferenceEquals(active.Data, except)) continue;
                 mask |= 1 << (int)active.Data.element;
             }
             return mask;

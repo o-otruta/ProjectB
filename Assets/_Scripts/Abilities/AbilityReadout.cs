@@ -12,7 +12,7 @@ namespace ProjectB.Abilities
         public readonly bool IsRange;
         public readonly bool IsBounceCount;
 
-        public AbilityReadout(float damage, float interval, int? count = null, float? radius = null,
+        public AbilityReadout(float? damage, float interval, int? count = null, float? radius = null,
             bool isTickInterval = false, bool isDamagePerSecond = false, bool isRange = false, bool isBounceCount = false)
         {
             Damage = damage;

@@ -390,25 +390,23 @@ namespace ProjectB.Tests.EditMode
             poison.SpawnPuddleAt(e1.transform.position);
             Assert.AreEqual(265, e1.CurrentHp, "The flask splash hits on landing");
 
-            // 3. Guardian Shields (damage + knockback)
+            // 3. Repulse Wave
             float e1XBeforeShield = e1.transform.position.x;
-            var shieldData = Track(ScriptableObject.CreateInstance<GuardianShieldAbilityData>());
+            var shieldData = Track(ScriptableObject.CreateInstance<RepulseWaveAbilityData>());
             shieldData.id = "GuardianShield";
-            shieldData.baseDamage = 12f;
-            shieldData.shieldCount = 4;
-            shieldData.orbitRadius = 2.0f;
-            shieldData.knockbackDistance = 1.5f;
-            shieldData.shieldHitRadius = 1.6f;
+            shieldData.edgeMargin = 0.3f;
+            shieldData.radius = 3f;
             shieldData.targetLayer = 1 << 8;
 
-            var shield = (GuardianShieldAbility)shieldData.CreateAbility(heroGo.transform);
+            var shield = (RepulseWaveAbility)shieldData.CreateAbility(heroGo.transform);
             shield.SetRuntimeStats(stats);
             shield.Initialize(shieldData);
-            shield.ApplyShieldScan();
-            Assert.Less(e1.CurrentHp, 265, "Guardian shield damages adjacent enemy");
+            Assert.AreEqual(1, shield.Cast());
+            Assert.AreEqual(265, e1.CurrentHp, "The repulse wave only pushes");
             Assert.AreEqual(e1XBeforeShield, e1.transform.position.x, 0.001f);
             e1.Tick(0.2f);
-            Assert.AreEqual(e1XBeforeShield + 1.5f, e1.transform.position.x, 0.01f, "Guardian shield pushes enemy away from hero");
+            e1.Tick(0.2f);
+            Assert.AreEqual(3.3f, e1.transform.position.x, 0.01f, "Repulse Wave throws the enemy out to its edge");
             Physics.SyncTransforms();
 
             // 4. Mini Dragon
@@ -416,7 +414,6 @@ namespace ProjectB.Tests.EditMode
             dragonData.id = "MiniDragon";
             dragonData.baseDamage = 12f;
             dragonData.dragonCount = 1;
-            dragonData.coneProjectileCount = 3;
             dragonData.searchRadius = 12f;
             dragonData.targetLayer = 1 << 8;
 
@@ -424,10 +421,10 @@ namespace ProjectB.Tests.EditMode
             dragon.SetRuntimeStats(stats);
             dragon.Initialize(dragonData);
             Assert.AreEqual(1, dragon.ActiveDragonCount);
-            Assert.AreEqual(3, dragon.FireAllDragons());
+            Assert.AreEqual(1, dragon.FireAllDragons());
             dragon.ApplyModifier(ModifierType.Count, 1f);
             Assert.AreEqual(2, dragon.ActiveDragonCount);
-            Assert.AreEqual(6, dragon.FireAllDragons());
+            Assert.AreEqual(2, dragon.FireAllDragons());
 
             // 5. Voxel Tornado
             var tornadoData = Track(ScriptableObject.CreateInstance<VoxelTornadoAbilityData>());

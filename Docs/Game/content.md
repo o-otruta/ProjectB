@@ -18,9 +18,9 @@
 **Активные** (в скобках — стихия, 3.4):
 | Редкость | Способности |
 |---|---|
-| **Common** | Orbital Sword (`orbital_small_sword`, физика), Shooter (физика), Guardian Shields (физика), Rain Cloud (`RainCloud`, вода: туча над группой мочит врагов и оставляет лужу), Tar Flask (`TarFlask`, смола: лужа смолы замедляет, огонь превращает её в Пожар) |
+| **Common** | Orbiting Orbs (`orbital_small_sword`, физика), Shooter (физика), Repulse Wave (`GuardianShield`, отталкивание), Rain Cloud (`RainCloud`, вода: туча над группой мочит врагов и оставляет лужу), Tar Flask (`TarFlask`, смола: лужа смолы замедляет, огонь превращает её в Пожар) |
 | **Rare** | Fireball (огонь), Ice Aura (холод), Boomerang (физика), Chain Lightning (молния), Poison Flask (`PoisonAlchemist`, яд), Buzzsaw Chakram (физика), Glacial Shatter (холод, сам вызывает Раскол), Earth Spikes (физика: шипы из земли под тремя врагами рядом) |
-| **Epic** | Laser Turret 🔒 (огонь, берёт стихию лужи), Dragon Whelp (`MiniDragon`) 🔒 (огонь), Arcane Tornado (`VoxelTornado`) 🔒 (без стихии, Стихийный вихрь), Skyfall Spire 🔒 (молния), Shadow Decoy 🔒 (физика, берёт стихию лужи) |
+| **Epic** | Laser Turret 🔒 (огонь, берёт стихию лужи), Dragon Whelp (`MiniDragon`) 🔒 (огонь с воздуха, прямой урон появляется после карточки), Arcane Tornado (`VoxelTornado`) 🔒 (без стихии, Стихийный вихрь), Skyfall Spire 🔒 (молния), Shadow Decoy 🔒 (физика, берёт стихию лужи) |
 | **Legendary** | Black Hole 🔒 (без стихии, стягивает врагов в лужи), Seismic Hammer (`EarthquakeSlam`) 🔒 (физика) |
 
 Оружие героя — физика. Ульта Mage Meteor Shower — огонь, остальные ульты — физика или без стихии. Взрыв бочки касается луж огнём.

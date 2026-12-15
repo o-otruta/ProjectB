@@ -90,6 +90,29 @@ namespace ProjectB.Enemies
             return true;
         }
 
+        /// <summary>
+        /// Pushes the enemy straight away from <paramref name="source"/> by <paramref name="distance"/> metres
+        /// before its pull resistance, over at least <paramref name="duration"/> seconds (longer when the scripted
+        /// speed cap would cut the distance short). Replaces any knockback in progress, so the enemy lands where the
+        /// push says (Repulse Wave clears its circle).
+        /// </summary>
+        public bool PushAway(Vector3 source, float distance, float duration, Vector3 fallback)
+        {
+            if (hitFeelOptions == null || !hitFeelOptions.EffectsEnabled ||
+                !CanBeKnockedBack || distance <= 0f || pullResistance <= 0f) return false;
+
+            Vector3 direction = KnockbackDirection(source, fallback);
+            if (direction == Vector3.zero) return false;
+            float travel = distance * pullResistance;
+            float time = Mathf.Max(Mathf.Max(duration, 0.01f), 2f * travel / Mathf.Max(0.01f, hitFeel.maxScriptedSpeed));
+            impulseWindow = hitFeel.impulseInterval;
+            knockbackRemaining = time;
+            knockbackVelocity = direction * (2f * travel / time);
+            knockbackSpeed = 2f * travel / time;
+            scriptedKnockback = true;
+            return true;
+        }
+
         private void AddKnockback(Vector3 velocity, bool scripted)
         {
             if (impulseWindow <= 0f || (scripted && !scriptedKnockback))

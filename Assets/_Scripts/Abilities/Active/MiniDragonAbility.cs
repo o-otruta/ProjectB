@@ -1,27 +1,34 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 using ProjectB.Combat;
-using ProjectB.Core.Events;
 using ProjectB.Elements;
+using UnityEngine;
 
 namespace ProjectB.Abilities
 {
-    /// <summary>
-    /// Mini Dragon: dragons follow the hero and breathe fire cones. Sprint 21.7d: flame hits touch the surfaces
-    /// under the enemy with fire and now and then leave a small fire puddle there.
-    /// </summary>
     public class MiniDragonAbility : ActiveAbility
     {
         private const float MinCooldown = 0.3f;
         private float FireInterval => GetEffectiveCooldown(currentCooldown, MinCooldown);
         public override AbilityReadout Readout =>
-            new AbilityReadout(GetScaledDamage(currentDamage), FireInterval, currentDragonCount, currentSearchRadius, isRange: true);
+            new AbilityReadout(currentDamage > 0f ? GetScaledDamage(currentDamage) : null, FireInterval,
+                currentDragonCount, currentSearchRadius, isRange: true);
 
-        private MiniDragonAbilityData DragonData => Data as MiniDragonAbilityData;
+        private MiniDragonAbilityData DragonData => (MiniDragonAbilityData)Data;
 
-        private readonly List<DragonFollower> followers = new List<DragonFollower>();
-        private readonly Collider[] hitBuffer = new Collider[128];
+        private readonly List<DragonFollower> followers = new();
+        private readonly Collider[] targetBuffer = new Collider[512];
+        private readonly Collider[] impactBuffer = new Collider[128];
+        private readonly DropTarget[] targets = new DropTarget[512];
+
+        private struct DropTarget
+        {
+            public Transform Transform;
+            public Vector3 Position;
+            public float DistanceToHeroSquared;
+            public bool IsFar;
+            public bool Claimed;
+        }
 
         private float currentDamage;
         private float currentCooldown;
@@ -30,8 +37,7 @@ namespace ProjectB.Abilities
 
         private Transform dragonContainer;
         private AbilityPool<DragonFlameProjectile> flamePool;
-        private Action<Vector3, float> flameHitHandler;
-        private float nextBurnPuddleTime;
+        private Action<Vector3, float> onFlameLanded;
 
         public int ActiveDragonCount => followers.Count;
 
@@ -39,19 +45,13 @@ namespace ProjectB.Abilities
         {
             base.Initialize(data);
 
-            if (DragonData != null)
-            {
-                currentDamage = DragonData.baseDamage;
-                currentCooldown = DragonData.baseCooldown;
-                currentSearchRadius = DragonData.searchRadius;
-                currentDragonCount = Mathf.Max(1, DragonData.dragonCount);
-            }
+            currentDamage = DragonData.baseDamage;
+            currentCooldown = DragonData.baseCooldown;
+            currentSearchRadius = DragonData.searchRadius;
+            currentDragonCount = Mathf.Max(1, DragonData.dragonCount);
 
-            flameHitHandler = (position, share) => HandleFlameHit(position, share);
-            nextBurnPuddleTime = 0f;
+            onFlameLanded = ResolveImpact;
             dragonContainer = new GameObject($"Dragons_{Data.id}").transform;
-            dragonContainer.SetParent(null);
-
             flamePool = new AbilityPool<DragonFlameProjectile>(CreateFlameInstance);
             PrewarmPools();
             SyncFollowers();
@@ -60,37 +60,30 @@ namespace ProjectB.Abilities
         public override void PrewarmPools(int count = 0)
         {
             if (flamePool == null) return;
-            int casts = AbilityPool.OverlappingCasts(DragonFlameProjectile.MaxLifetime, currentCooldown, MinCooldown);
-            int flamesPerCast = currentDragonCount * Mathf.Max(1, DragonData.coneProjectileCount);
-            flamePool.EnsureCapacity(Mathf.Max(count, flamesPerCast * casts));
+            int casts = AbilityPool.OverlappingCasts(DragonData.maxDropDuration, currentCooldown, MinCooldown);
+            flamePool.EnsureCapacity(Mathf.Max(count, currentDragonCount * casts));
         }
 
-        public override void SimulateFrameTick()
-        {
-            Update();
-        }
+        public override void SimulateFrameTick() => Update();
 
         private DragonFlameProjectile CreateFlameInstance()
         {
-            if (DragonData != null && DragonData.flamePrefab != null)
+            if (DragonData.flamePrefab != null)
             {
                 GameObject flameObj = Instantiate(DragonData.flamePrefab, dragonContainer);
-                flameObj.name = "DragonFlame";
+                flameObj.name = "DragonFireDrop";
                 var renderers = flameObj.GetComponentsInChildren<MeshRenderer>(true);
                 for (int i = 0; i < renderers.Length; i++)
                 {
-                    if (renderers[i] != null)
-                    {
-                        renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                        renderers[i].receiveShadows = false;
-                    }
+                    renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    renderers[i].receiveShadows = false;
                 }
                 var existing = flameObj.GetComponent<DragonFlameProjectile>();
                 return existing != null ? existing : flameObj.AddComponent<DragonFlameProjectile>();
             }
 
-            var placeholder = AbilityVisualScale.CreatePlaceholder("DragonFlame", dragonContainer, PrimitiveType.Cube,
-                new Vector3(0.28f, 0.28f, 0.42f), DragonData?.flameMaterial, receiveShadows: false);
+            var placeholder = AbilityVisualScale.CreatePlaceholder("DragonFireDrop", dragonContainer, PrimitiveType.Cube,
+                new Vector3(0.28f, 0.28f, 0.42f), DragonData.flameMaterial, receiveShadows: false);
             return placeholder.AddComponent<DragonFlameProjectile>();
         }
 
@@ -118,220 +111,205 @@ namespace ProjectB.Abilities
 
         protected override void OnOverdriveTierReached(int tier)
         {
-            if (tier == 1)
-            {
-                currentSearchRadius *= 1.2f;
-                UpdateFollowerScales();
-            }
+            if (tier == 1) currentSearchRadius *= 1.2f;
             else if (tier == 2)
             {
-                currentDragonCount += 1;
+                currentDragonCount++;
                 SyncFollowers();
                 PrewarmPools();
-                UpdateFollowerScales();
             }
+
+            for (int i = 0; i < followers.Count; i++)
+                followers[i].SetVisualSize(VisualScaleMultiplier, OverdriveSizeMultiplier);
         }
 
         private void SyncFollowers()
         {
-            if (dragonContainer == null) return;
-
             while (followers.Count > currentDragonCount)
             {
-                DragonFollower last = followers[followers.Count - 1];
-                if (last != null) SafeDestroy(last.gameObject);
-                followers.RemoveAt(followers.Count - 1);
+                int last = followers.Count - 1;
+                DestroyObject(followers[last].gameObject);
+                followers.RemoveAt(last);
             }
-
-            float followDist = DragonData != null ? DragonData.followDistance : 2f;
-            float smooth = DragonData != null ? DragonData.followSmoothTime : 0.22f;
-            Material mat = DragonData != null ? DragonData.dragonMaterial : null;
 
             for (int i = followers.Count; i < currentDragonCount; i++)
             {
                 GameObject obj;
-                if (DragonData != null && DragonData.followerPrefab != null)
-                {
+                if (DragonData.followerPrefab != null)
                     obj = Instantiate(DragonData.followerPrefab, dragonContainer);
-                }
                 else
                 {
                     obj = new GameObject($"DragonWhelp_{i}");
                     obj.transform.SetParent(dragonContainer, false);
                 }
 
-                var follower = obj.GetComponent<DragonFollower>();
-                if (follower == null) follower = obj.AddComponent<DragonFollower>();
+                if (!obj.TryGetComponent(out DragonFollower follower))
+                    follower = obj.AddComponent<DragonFollower>();
 
-                Vector3 offset = ComputeFollowOffset(i, currentDragonCount, followDist);
-                follower.Initialize(transform, offset, smooth, i * 1.4f, mat);
+                follower.Initialize(transform, DragonData, i);
                 follower.SetVisualSize(VisualScaleMultiplier, OverdriveSizeMultiplier);
                 followers.Add(follower);
             }
-
-            for (int i = 0; i < followers.Count; i++)
-            {
-                if (followers[i] != null)
-                {
-                    followers[i].SetOffset(ComputeFollowOffset(i, followers.Count, followDist));
-                }
-            }
-        }
-
-        private void UpdateFollowerScales()
-        {
-            float visualScale = VisualScaleMultiplier;
-            for (int i = 0; i < followers.Count; i++)
-            {
-                if (followers[i] != null)
-                {
-                    followers[i].SetVisualSize(visualScale, OverdriveSizeMultiplier);
-                }
-            }
-        }
-
-        private static Vector3 ComputeFollowOffset(int index, int totalCount, float distance)
-        {
-            if (totalCount <= 1)
-            {
-                return new Vector3(-distance * 0.7f, 0f, -distance * 0.7f);
-            }
-
-            float arcSpan = 140f;
-            float startAngle = 180f - arcSpan * 0.5f;
-            float angle = startAngle + (arcSpan / (totalCount - 1)) * index;
-            float rad = angle * Mathf.Deg2Rad;
-            return new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad)) * distance;
         }
 
         private void Update()
         {
-            if (Data == null || flamePool == null || Time.deltaTime <= 0f) return;
-
-            if (IsCooldownReady)
-            {
-                FireAllDragons();
-                StartCooldown(FireInterval);
-            }
+            if (Data == null || Time.deltaTime <= 0f || !IsCooldownReady) return;
+            if (FireAllDragons() > 0) StartCooldown(FireInterval);
+            else DelayActivationRetry(0.2f);
         }
 
         public int FireAllDragons()
         {
-            if (DragonData == null || flamePool == null || followers.Count == 0) return 0;
-
-            const int pierce = 1;
-            float flameScale = VisualScaleMultiplier;
-            int totalFired = 0;
-            for (int i = 0; i < followers.Count; i++)
-            {
-                DragonFollower dragon = followers[i];
-                if (dragon == null) continue;
-
-                Transform target = ChooseTarget(dragon.transform.position);
-                if (target == null) continue;
-
-                totalFired += dragon.FireCone(
-                    target,
-                    DragonData.coneProjectileCount,
-                    DragonData.coneSpreadAngle,
-                    DragonData.projectileSpeed,
-                    GetScaledDamage(currentDamage),
-                    DragonData.targetLayer,
-                    runtimeStats,
-                    flamePool,
-                    pierce,
-                    flameHitHandler,
-                    runStatistics,
-                    cachedAbilityId,
-                    flameScale * VisualConfig.dragonFlameSize,
-                    Element);
-            }
-
-            return totalFired;
-        }
-
-        /// <summary>
-        /// A flame hit at <paramref name="position"/>: fire touches the surfaces there (explodes poison, lights tar,
-        /// boils water into steam) and, at most every <see cref="MiniDragonAbilityData.burnPuddleInterval"/>, a
-        /// small fire puddle is left under the enemy. Returns true when a puddle was placed.
-        /// </summary>
-        public bool HandleFlameHit(Vector3 position, float hitShare)
-        {
-            var d = DragonData;
-            SurfaceSystem surfaces = Surfaces;
-            if (d == null || surfaces == null || Element == Element.None) return false;
-
-            bool spent = surfaces.Touch(Element, position, elemental.ReactionConfig.projectileTouchRadius, ElementOwner.Hero);
-            if (spent || Element != Element.Fire || d.burnPuddleRadius <= 0f || d.burnPuddleDuration <= 0f) return false;
-            if (Time.time < nextBurnPuddleTime) return false;
-
-            nextBurnPuddleTime = Time.time + d.burnPuddleInterval;
-            // Sprint 21.18: a burning spot under the enemy and embers round it; area bonuses add embers.
-            SurfaceShape shape = d.burnPuddleShape.GrownFor(ScaleArea(d.burnPuddleRadius), AreaMultiplier, out float reach);
-            return surfaces.Create(SurfaceType.Fire, position, reach, in shape, d.burnPuddleDuration,
-                ElementOwner.Hero, cachedAbilityId) != 0;
-        }
-
-        /// <summary>
-        /// The enemy a dragon at <paramref name="dragonPosition"/> breathes at: the nearest to it, preferring those at
-        /// least <see cref="MiniDragonAbilityData.preferredMinTargetDistance"/> from the hero (22.4f); with none round
-        /// the dragon, the same search round the hero. Null when no enemy is in range.
-        /// </summary>
-        public Transform ChooseTarget(Vector3 dragonPosition)
-        {
-            if (DragonData == null) return null;
-            Transform target = FindClosestTarget(dragonPosition, currentSearchRadius, DragonData.targetLayer);
-            return target != null ? target : FindClosestTarget(transform.position, currentSearchRadius, DragonData.targetLayer);
-        }
-
-        private Transform FindClosestTarget(Vector3 origin, float radius, LayerMask layer)
-        {
-            int found = Physics.OverlapSphereNonAlloc(origin, radius, hitBuffer, layer);
-            if (found == 0) return null;
+            if (Data == null || flamePool == null || followers.Count == 0) return 0;
 
             Vector3 hero = transform.position;
-            float preferred = DragonData != null ? DragonData.preferredMinTargetDistance : 0f;
-            Transform best = null;
-            float bestSqr = float.MaxValue;
-            bool bestFar = false;
+            float patrolReach = 0f;
+            foreach (DragonFollower dragon in followers)
+                patrolReach = Mathf.Max(patrolReach, GroundDistanceSquared(hero, dragon.DropOrigin));
+            int found = GatherTargets(hero, currentSearchRadius + Mathf.Sqrt(patrolReach));
+            int fired = 0;
 
+            foreach (DragonFollower dragon in followers)
+            {
+                Vector3 origin = dragon.DropOrigin;
+                int index = FindBestTarget(origin, found);
+                if (index < 0) continue;
+
+                ref DropTarget target = ref targets[index];
+                target.Claimed = true;
+                Vector3 landing = target.Position;
+                landing.y = 0f;
+                float distance = Mathf.Sqrt(GroundDistanceSquared(origin, landing));
+                float duration = Mathf.Lerp(DragonData.minDropDuration, DragonData.maxDropDuration,
+                    Mathf.Clamp01(distance / currentSearchRadius));
+
+                flamePool.Get().Initialize(origin, landing, duration, currentDamage, onFlameLanded, flamePool,
+                    VisualScaleMultiplier * VisualConfig.dragonFlameSize);
+                fired++;
+            }
+
+            return fired;
+        }
+
+        /// <summary>Tests or tools can sample the same aim selection from a given flight position.</summary>
+        public Transform ChooseTarget(Vector3 dragonPosition)
+        {
+            if (Data == null) return null;
+            Vector3 hero = transform.position;
+            int found = GatherTargets(hero, currentSearchRadius + Mathf.Sqrt(GroundDistanceSquared(hero, dragonPosition)));
+            int index = FindBestTarget(dragonPosition, found);
+            return index >= 0 ? targets[index].Transform : null;
+        }
+
+        private int GatherTargets(Vector3 hero, float reach)
+        {
+            LayerMask layer = DragonData.targetLayer;
+            int found = Physics.OverlapSphereNonAlloc(hero, reach, targetBuffer, layer);
+            int count = 0;
             for (int i = 0; i < found; i++)
             {
-                Collider col = hitBuffer[i];
-                if (col == null) continue;
-                if (!col.TryGetComponent<IDamageable>(out var dmg) ||
-                    !CombatTargetFilter.IsValidAutoAimTarget(col, dmg, layer))
-                {
+                Collider col = targetBuffer[i];
+                if (col == null || !col.TryGetComponent<IDamageable>(out var damageable) ||
+                    !CombatTargetFilter.IsValidAutoAimTarget(col, damageable, layer))
                     continue;
-                }
 
-                Vector3 position = col.transform.position;
-                float sqr = (position - origin).sqrMagnitude;
-                bool far = AwayFromHeroAim.IsFar(position, hero, preferred);
-                if (AwayFromHeroAim.BeatsNearer(far, sqr, bestFar, bestSqr))
+                Transform candidate = col.transform;
+                Vector3 position = candidate.position;
+                targets[count++] = new DropTarget
                 {
-                    bestSqr = sqr;
-                    bestFar = far;
-                    best = col.transform;
-                }
+                    Transform = candidate,
+                    Position = position,
+                    DistanceToHeroSquared = GroundDistanceSquared(position, hero),
+                    IsFar = AwayFromHeroAim.IsFar(position, hero, DragonData.preferredMinTargetDistance)
+                };
+            }
+
+            return count;
+        }
+
+        private int FindBestTarget(Vector3 dragonPosition, int count)
+        {
+            float rangeSquared = currentSearchRadius * currentSearchRadius;
+            int best = -1;
+            float bestDistance = float.PositiveInfinity;
+            int bestPriority = -1;
+
+            for (int i = 0; i < count; i++)
+            {
+                ref DropTarget candidate = ref targets[i];
+                float distance = GroundDistanceSquared(candidate.Position, dragonPosition);
+                if (distance > rangeSquared && candidate.DistanceToHeroSquared > rangeSquared) continue;
+
+                // Keep fire away from the hero first, then spread it over different targets.
+                int priority = candidate.IsFar ? 2 : 0;
+                if (!candidate.Claimed) priority++;
+                if (priority < bestPriority || (priority == bestPriority && distance >= bestDistance)) continue;
+                best = i;
+                bestPriority = priority;
+                bestDistance = distance;
             }
 
             return best;
         }
 
-        private void OnDestroy()
+        private static float GroundDistanceSquared(Vector3 a, Vector3 b)
         {
-            followers.Clear();
-            flamePool?.Clear();
-            if (dragonContainer != null)
-            {
-                SafeDestroy(dragonContainer.gameObject);
-            }
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return dx * dx + dz * dz;
         }
 
-        private static void SafeDestroy(UnityEngine.Object obj)
+        private void ResolveImpact(Vector3 position, float rawDamage)
         {
-            if (obj == null) return;
+            if (rawDamage > 0f)
+            {
+                int found = Physics.OverlapSphereNonAlloc(position, ScaleArea(DragonData.impactRadius),
+                    impactBuffer, DragonData.targetLayer);
+                for (int i = 0; i < found; i++)
+                {
+                    if (!impactBuffer[i].TryGetComponent<IDamageable>(out var target) || target.IsDead) continue;
+                    int damage = RollScaledDamage(rawDamage, out bool isCrit);
+                    DealDamage(target, damage, isCrit, isAoE: true, sourcePosition: position, knockbackScale: 0f);
+                }
+            }
+
+            HandleFlameHit(position);
+        }
+
+        /// <summary>Reacts at the landing point and creates a fire puddle if the reaction did not consume the drop.</summary>
+        public bool HandleFlameHit(Vector3 position)
+        {
+            SurfaceSystem surfaces = Surfaces;
+            if (Data == null || surfaces == null || Element == Element.None) return false;
+
+            bool spent = surfaces.Touch(Element, position, elemental.ReactionConfig.projectileTouchRadius, ElementOwner.Hero);
+            if (spent || Element != Element.Fire || DragonData.burnPuddleRadius <= 0f || DragonData.burnPuddleDuration <= 0f)
+                return false;
+
+            SurfaceShape shape = DragonData.burnPuddleShape.GrownFor(ScaleArea(DragonData.burnPuddleRadius),
+                AreaMultiplier, out float reach);
+            return surfaces.Create(SurfaceType.Fire, position, reach, in shape, DragonData.burnPuddleDuration,
+                ElementOwner.Hero, cachedAbilityId) != 0;
+        }
+
+        private void OnEnable()
+        {
+            if (dragonContainer != null) dragonContainer.gameObject.SetActive(true);
+        }
+
+        private void OnDisable()
+        {
+            if (dragonContainer != null) dragonContainer.gameObject.SetActive(false);
+        }
+
+        private void OnDestroy()
+        {
+            if (dragonContainer != null) DestroyObject(dragonContainer.gameObject);
+        }
+
+        private static void DestroyObject(UnityEngine.Object obj)
+        {
             if (Application.isPlaying) Destroy(obj);
             else DestroyImmediate(obj);
         }

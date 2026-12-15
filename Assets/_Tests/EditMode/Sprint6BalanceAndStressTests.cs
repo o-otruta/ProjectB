@@ -627,9 +627,9 @@ namespace ProjectB.Tests.EditMode
                 {
                     chain.TriggerChainCast();
                 }
-                else if (ability is GuardianShieldAbility shield)
+                else if (ability is RepulseWaveAbility shield)
                 {
-                    shield.ApplyShieldScan();
+                    shield.Cast();
                 }
                 else if (ability is SeismicHammerAbility hammer)
                 {

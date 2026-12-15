@@ -159,7 +159,7 @@ namespace ProjectB.Core.Benchmark
                         if (!Mathf.Approximately(dragon.AreaMultiplier, growth))
                             Debug.LogWarning($"[VisualBenchmark] Surfaces: the dragon grows x{dragon.AreaMultiplier:0.00}, not x{growth:0.00}.");
                         ReseedSurfaces(surfaces, ScatterSeed(l, 1));
-                        if (dragon.HandleFlameHit(at, 1f))
+                        if (dragon.HandleFlameHit(at))
                             yield return ShootScatter(pass, $"growth_MiniDragon_lv{level:00}_{orientation}");
                         else Debug.LogWarning($"[VisualBenchmark] Surfaces: the dragon spilled nothing at Lv {level}.");
                     }
@@ -297,7 +297,7 @@ namespace ProjectB.Core.Benchmark
                     glacial.TriggerFreezeWave(); // the ice is left in a ring round the hero
                     return true;
                 case MiniDragonAbility dragon:
-                    return dragon.HandleFlameHit(at, 1f);
+                    return dragon.HandleFlameHit(at);
                 default:
                     return false;
             }

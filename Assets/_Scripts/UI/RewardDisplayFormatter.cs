@@ -60,13 +60,13 @@ namespace ProjectB.UI
 
             return abilityId switch
             {
-                "orbital_small_sword" => "Orbital Sword",
+                "orbital_small_sword" => "Orbiting Orbs",
                 "PoisonAlchemist" => "Poison Flask",
                 "EarthquakeSlam" => "Seismic Hammer",
                 "CriticalLens" => "Sniper Lens",
                 "VoxelTornado" => "Arcane Tornado",
                 "MiniDragon" => "Dragon Whelp",
-                "GuardianShield" => "Guardian Shields",
+                "GuardianShield" => "Repulse Wave",
                 _ => HumanizeIdentifier(abilityId)
             };
         }

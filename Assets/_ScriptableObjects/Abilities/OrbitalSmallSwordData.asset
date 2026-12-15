@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: OrbitalSmallSwordData
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.OrbitalCompanionAbilityData
   id: orbital_small_sword
-  abilityName: Orbital Sword
-  description: 'Swords orbit you and slice enemies. Physical: shatters the frozen.
-    A sword passing a puddle or cloud takes its element for 3s.'
+  abilityName: Orbiting Orbs
+  description: Glowing orbs circle you and hit enemies. They shatter frozen enemies
+    and take the element of a puddle or cloud for 3s.
   nameKey: ability.orbital_small_sword.name
   descriptionKey: ability.orbital_small_sword.desc
   icon: {fileID: 21300000, guid: 1332a237a558782408d1a648c266af86, type: 3}
@@ -29,7 +29,7 @@ MonoBehaviour:
   targetLayer:
     serializedVersion: 2
     m_Bits: 256
-  prefab: {fileID: 3458585533621426292, guid: 314f3ea83f16ce94cbf360af58e442cd, type: 3}
+  prefab: {fileID: 874517854846186031, guid: 842b4cb197b6eb34d94de4e7a143eba4, type: 3}
   count: 2
   orbitSpeed: 120
   orbitDistance: 2.5

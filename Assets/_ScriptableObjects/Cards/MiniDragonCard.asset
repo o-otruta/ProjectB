@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 6e7c7b0988a3f9044a16edc4c06d9a5d, type: 3}
   m_Name: MiniDragonCard
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityCardData
-  cardName: Dragon Whelp
-  description: A fire-breathing whelp that leaves fire puddles.
+  cardName: 'Dragon Whelp'
+  description: 'A flying dragon drops fire that leaves burning puddles.'
   nameKey: card.ability.mini_dragon_card.name
   descriptionKey: card.ability.mini_dragon_card.desc
   icon: {fileID: 21300000, guid: 99fb5ffa161e9d7479eefee4af4866a5, type: 3}

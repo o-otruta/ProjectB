@@ -978,10 +978,10 @@ namespace ProjectB.Visuals
             {
                 case AbilityVfxType.SkyfallTelegraph:
                     EmitBurst(p + Vector3.up * 0.2f,
-                        groundFx != null ? groundFx.GetRimColor(GroundFxPalette.Gold) : LevelUpColor, 6, 2.2f, 0.18f);
+                        groundFx != null ? groundFx.GetRimColor(GroundFxPalette.Lightning) : AwakenedCyanColor, 6, 2.2f, 0.18f);
                     break;
                 case AbilityVfxType.SkyfallStrike:
-                    // Sprint 21.7d: a lightning strike — white-blue discharges; the spire itself stays gold.
+                    // A lightning strike: white-blue discharges in the colours of the lightning spire.
                     groundMarks?.Scorch(p, evt.Radius, mainCamera);
                     EmitExplosionRing(p + Vector3.up * 0.4f, Mathf.Max(1.5f, evt.Radius), SteamWhiteColor, AwakenedCyanColor, 6.4f, 0.34f, GroundFxPalette.Lightning);
                     EmitBurst(p + Vector3.up * 1.2f, AwakenedCyanColor, 8, 5.2f, 0.16f);

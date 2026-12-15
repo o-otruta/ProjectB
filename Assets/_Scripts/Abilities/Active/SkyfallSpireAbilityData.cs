@@ -12,7 +12,12 @@ namespace ProjectB.Abilities
         [Min(0.1f)] public float telegraphDelay = 0.7f;
         [Min(1f)] public float searchRadius = 12f;
         [Min(0.5f)] public float clusterRadius = 3f;
+        [Tooltip("Lowest start of the fall; the spire starts above the game camera when that is higher")]
         [Min(1f)] public float spireDropHeight = 11f;
+        [Tooltip("The spire starts this far above the camera so it never pops into the frame")]
+        [Min(0f)] public float aboveCameraMargin = 4f;
+        [Tooltip("The last part of the telegraph: the spire falls from above the camera to the ground in this time")]
+        [Min(0.05f)] public float fallDuration = 0.25f;
 
         [Header("Lightning (Sprint 21.7d)")]
         [Tooltip("The strike blinds the survivors (shooters stop shooting, -25% speed) for this long. Bosses ignore it.")]

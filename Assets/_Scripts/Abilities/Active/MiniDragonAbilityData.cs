@@ -12,21 +12,26 @@ namespace ProjectB.Abilities
         public Material dragonMaterial;
         public Material flameMaterial;
         public int dragonCount = 1;
-        public int coneProjectileCount = 3;
-        public float coneSpreadAngle = 26f;
-        public float searchRadius = 8f;
-        [Tooltip("22.4f: a dragon breathes at the enemy nearest to it among those at least this far from the hero, so " +
-                 "its fire lands off him (his own fire burns him); with no enemy that far, at the nearest one. 0 = the nearest enemy")]
+        [Min(0.1f)] public float searchRadius = 8f;
+        [Tooltip("Prefer drops away from the hero, who can also take damage from fire puddles.")]
         [Min(0f)] public float preferredMinTargetDistance = 3f;
-        public float projectileSpeed = 14f;
-        public float followDistance = 2.0f;
-        public float followSmoothTime = 0.22f;
 
-        [Header("Burn puddles (Sprint 21.7d)")]
-        [Tooltip("Flame hits leave a small fire puddle under the enemy, at most once per interval for the whole ability.")]
+        [Header("Flight")]
+        [Min(0.1f)] public float patrolRadius = 5f;
+        [Range(0.1f, 1f)] public float patrolWidthScale = 0.78f;
+        [Min(0f)] public float patrolAngularSpeed = 1.12f;
+        [Min(0f)] public float laneSpacing = 1.25f;
+        [Min(0f)] public float laneAltitude = 0.35f;
+        [Min(0.1f)] public float flightHeight = 3.3f;
+        [Min(0f)] public float flightBob = 0.16f;
+        [Min(0.05f)] public float followSmoothTime = 0.22f;
+
+        [Header("Fire drops")]
+        [Min(0.05f)] public float minDropDuration = 0.25f;
+        [Min(0.05f)] public float maxDropDuration = 0.55f;
+        [Min(0.1f)] public float impactRadius = 1f;
         [Min(0f)] public float burnPuddleRadius = 1f;
         [Min(0f)] public float burnPuddleDuration = 2f;
-        [Min(0.05f)] public float burnPuddleInterval = 0.5f;
         [Tooltip("Sprint 21.18: a burning spot under the enemy; area bonuses grow it a little and throw small embers round it")]
         public SurfaceShape burnPuddleShape = SurfaceShape.Make(SurfaceShapeKind.Scatter, 2, 3, 0.37f, 0.56f,
             countGrowth: 0.72f, sizeGrowth: 0.1f, reachGrowth: 0.5f).GrowingFromCore(0.3f, 0.45f, 0.55f, 0.5f);

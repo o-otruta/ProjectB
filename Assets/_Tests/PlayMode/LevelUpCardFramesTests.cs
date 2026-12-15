@@ -338,6 +338,142 @@ namespace ProjectB.Tests.PlayMode
         }
 
         [UnityTest, Explicit("Switches the Game view size and writes screenshots; run by hand")]
+        public IEnumerator Capture2120fReviewFrames()
+        {
+            if (!RootServices.TryResolve<SaveManager>(out var save))
+            {
+                yield return SceneManager.LoadSceneAsync("MainMenu");
+                Assert.That(RootServices.TryResolve(out save), Is.True);
+            }
+
+            using var saveIsolation = new BalanceBotSaveIsolationScope(save);
+            RootServices.TryResolve<AudioManager>(out var audio);
+            audio?.SetRequiresUserGestureForTesting(true);
+            var profile = ScriptableObject.CreateInstance<BalanceBotMetaProfile>();
+            profile.tier = BalanceBotMetaTier.Fresh;
+            profile.profileId = "Fresh";
+            var randomState = UnityEngine.Random.state;
+            Directory.CreateDirectory(OutputDirectory);
+            try
+            {
+                foreach (Vector2Int size in Sizes)
+                {
+                    Assert.That(SelectGameViewSize(size.x, size.y), Is.True, $"Game view {size.x}x{size.y}");
+                    yield return WaitFrames(8);
+                    string suffix = $"{size.x}x{size.y}";
+                    SaveData fresh = profile.BuildSaveData("knight");
+                    fresh.totalRuns = 1;
+                    foreach (AchievementData achievement in Resources.LoadAll<AchievementData>("Achievements"))
+                        if (!string.IsNullOrEmpty(achievement.id) && !fresh.completedAchievements.Contains(achievement.id))
+                            fresh.completedAchievements.Add(achievement.id);
+                    save.ReplaceDataInMemory(fresh, saveToActiveStorage: true);
+
+                    UnityEngine.Random.InitState(Seed);
+                    ArenaGenerator.SetNextRunSeedOverride(Seed);
+                    if (RootServices.TryResolve<RunLaunchContext>(out var launch)) launch.SetNormal();
+                    yield return SceneManager.LoadSceneAsync("Gameplay");
+                    var game = Object.FindAnyObjectByType<GameManager>();
+                    for (int frame = 0; frame < 240 && game.CurrentState != GameState.Playing; frame++) yield return null;
+                    Assert.That(game.CurrentState, Is.EqualTo(GameState.Playing));
+                    yield return Capture2120fReviewRun(game, suffix);
+                }
+            }
+            finally
+            {
+                ArenaGenerator.SetNextRunSeedOverride(null);
+                audio?.SetRequiresUserGestureForTesting(false);
+                UnityEngine.Random.state = randomState;
+                Object.Destroy(profile);
+                SelectGameViewSize(1080, 1920);
+            }
+        }
+
+        private static IEnumerator Capture2120fReviewRun(GameManager game, string suffix)
+        {
+            var scope = Object.FindAnyObjectByType<GameLifetimeScope>();
+            scope.Container.Resolve<RunStartGate>().Release();
+            Object.FindAnyObjectByType<HeroHealth>().SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            var waves = Object.FindAnyObjectByType<EnemySpawner>();
+            waves.SetSpawnFrozen(true);
+            waves.DespawnAllActiveEnemies();
+            var heroAbilities = Object.FindAnyObjectByType<HeroAbilities>();
+            yield return WaitFrames(4);
+
+            // 1. LevelUp: the wave card and its cooldown card, the dragon card.
+            var cardUI = Object.FindAnyObjectByType<CardSelectionUI>(FindObjectsInactive.Include);
+            Assert.That(game.PauseForLevelUp(), Is.True);
+            cardUI.ShowCards(new List<CardData>
+            {
+                Load<CardData>(Cards + "GuardianShieldCard.asset"),
+                Load<CardData>(Cards + "RepulseWaveMod_Cooldown.asset"),
+                Load<CardData>(Cards + "MiniDragonCard.asset")
+            }, _ => { });
+            yield return WaitRealtime(0.8f);
+            AssertTextsAboveMinSize(cardUI.transform, $"LevelUp2120f {suffix}");
+            yield return Capture($"21_20f_review_cards_{suffix}.png");
+            cardUI.Hide();
+            game.ResumeFromLevelUp();
+            yield return WaitFrames(4);
+
+            EnemyData slime = Load<EnemyData>("Assets/_ScriptableObjects/Enemies/SlimeData.asset");
+
+            // 2. Repulse Wave: a crowd close to the hero, the dome mid-way, then the cleared circle.
+            var waveData = Load<RepulseWaveAbilityData>(Abilities + "GuardianShieldData.asset");
+            Assert.That(heroAbilities.AddAbility(waveData), Is.True);
+            var wave = heroAbilities.GetActiveAbility<RepulseWaveAbility>();
+            wave.enabled = false;
+            for (int i = 0; i < 14; i++) waves.DebugSpawnEnemyNearHero(slime, 1.4f + (i % 4) * 0.8f, hpScale: 50f);
+            yield return WaitFrames(3);
+            Physics.SyncTransforms();
+            Assert.That(wave.Cast(), Is.GreaterThan(0));
+            yield return new WaitForSeconds(waveData.waveDuration * 0.5f);
+            yield return Capture($"21_20f_review_wave_mid_{suffix}.png");
+            yield return new WaitForSeconds(waveData.waveDuration * 0.6f);
+            yield return Capture($"21_20f_review_wave_after_{suffix}.png");
+            heroAbilities.ClearAllForAttract();
+            waves.DespawnAllActiveEnemies();
+            yield return WaitFrames(4);
+
+            // 3. Skyfall Spire: the lightning colours mid-fall.
+            var spireData = Load<SkyfallSpireAbilityData>(Abilities + "SkyfallSpireData.asset");
+            Assert.That(heroAbilities.AddAbility(spireData), Is.True);
+            var spire = heroAbilities.GetActiveAbility<SkyfallSpireAbility>();
+            spire.enabled = false;
+            for (int i = 0; i < 8; i++) waves.DebugSpawnEnemyNearHero(slime, 5f + (i % 2) * 0.5f, hpScale: 50f);
+            yield return WaitFrames(3);
+            Physics.SyncTransforms();
+            Assert.That(spire.Fire(), Is.GreaterThan(0));
+            float telegraph = 0f;
+            while (spire.GetSpireHeight(0) < 0f && telegraph < 2f)
+            {
+                telegraph += Time.deltaTime;
+                spire.StepStrikes(Time.deltaTime);
+                yield return null;
+            }
+            Assert.That(telegraph, Is.GreaterThan(spireData.telegraphDelay - spireData.fallDuration - 0.1f), "Hidden until the fall");
+            while (spire.GetSpireHeight(0) > 2.5f)
+            {
+                spire.StepStrikes(0.01f);
+                yield return null;
+            }
+            yield return Capture($"21_20f_review_spire_{suffix}.png");
+            spire.StepStrikes(1f);
+            heroAbilities.ClearAllForAttract();
+            waves.DespawnAllActiveEnemies();
+            yield return WaitFrames(4);
+
+            // 4. Dragon Whelp: three dragons over a few enemies, after a couple of drops.
+            var dragonData = Load<MiniDragonAbilityData>(Abilities + "MiniDragonData.asset");
+            Assert.That(heroAbilities.AddAbility(dragonData), Is.True);
+            Assert.That(heroAbilities.UpgradeAbility(dragonData.id, ModifierType.Count, 1f), Is.True);
+            Assert.That(heroAbilities.UpgradeAbility(dragonData.id, ModifierType.Count, 1f), Is.True);
+            for (int i = 0; i < 10; i++) waves.DebugSpawnEnemyNearHero(slime, 4f + (i % 3), hpScale: 50f);
+            yield return new WaitForSeconds(2.2f);
+            yield return Capture($"21_20f_review_dragon_{suffix}.png");
+        }
+
+        [UnityTest, Explicit("Switches the Game view size and writes screenshots; run by hand")]
         public IEnumerator Capture2120gFrames()
         {
             if (!RootServices.TryResolve<SaveManager>(out var save))

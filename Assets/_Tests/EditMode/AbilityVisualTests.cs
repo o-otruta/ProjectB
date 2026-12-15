@@ -13,26 +13,20 @@ namespace ProjectB.Tests.EditMode
         [TestCase(1, 1f)]
         [TestCase(10, 1.15f)]
         [TestCase(30, 1.25f)]
-        public void OrbitHitRadiiStillUseTheOriginalOverdriveAndArea(int level, float originalScale)
+        public void OrbHitRadiusStillUsesOverdriveAndArea(int level, float originalScale)
         {
             var owner = new GameObject("Orbit test");
             try
             {
-                var shieldData = AssetDatabase.LoadAssetAtPath<GuardianShieldAbilityData>(
-                    "Assets/_ScriptableObjects/Abilities/GuardianShieldData.asset");
                 var swordData = AssetDatabase.LoadAssetAtPath<OrbitalCompanionAbilityData>(
                     "Assets/_ScriptableObjects/Abilities/OrbitalSmallSwordData.asset");
-                var shield = owner.AddComponent<GuardianShieldAbility>();
                 var sword = owner.AddComponent<OrbitalCompanionAbility>();
-                shield.Initialize(shieldData);
                 sword.Initialize(swordData);
                 for (int i = 1; i < level; i++)
                 {
-                    shield.IncrementLevel();
                     sword.IncrementLevel();
                 }
 
-                Assert.That(shield.HitRadius, Is.EqualTo(0.75f * originalScale).Within(0.0001f));
                 Assert.That(sword.HitRadius, Is.EqualTo(0.5f * originalScale).Within(0.0001f));
 
                 // Even with a modifier that reaches the visual ceiling, the full area still drives damage.
@@ -179,6 +173,51 @@ namespace ProjectB.Tests.EditMode
             Color.RGBToHSV(color, out float hue, out float saturation, out _);
             bool dangerRed = saturation > 0.6f && (hue < 12f / 360f || hue > 348f / 360f);
             Assert.That(dangerRed, Is.False, $"Danger red {color}");
+        }
+
+        [Test]
+        public void SkyfallSpire_FallsFromAboveTheCameraOnlyAtTheEndOfTheTelegraph()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<SkyfallSpireAbilityData>(
+                "Assets/_ScriptableObjects/Abilities/SkyfallSpireData.asset");
+            var root = new GameObject("Spire fall test");
+            var cameraObject = new GameObject("Spire test camera") { tag = "MainCamera" };
+            try
+            {
+                cameraObject.AddComponent<Camera>();
+                cameraObject.transform.position = new Vector3(0f, 31f, -12f);
+                var spire = (SkyfallSpireAbility)data.CreateAbility(root.transform);
+                spire.Initialize(data);
+                float fall = Mathf.Min(data.fallDuration, data.telegraphDelay);
+                Assert.That(fall, Is.LessThanOrEqualTo(0.3f), "The spire drops fast");
+                float expectedStart = Mathf.Max(data.spireDropHeight,
+                    Camera.main.transform.position.y + data.aboveCameraMargin);
+
+                Assert.IsTrue(spire.StartStrike(Vector3.zero));
+                Assert.AreEqual(-1f, spire.GetSpireHeight(0), "Hidden while the telegraph runs");
+                spire.StepStrikes(data.telegraphDelay - fall - 0.01f);
+                Assert.AreEqual(-1f, spire.GetSpireHeight(0), "Still hidden before the fall");
+
+                spire.StepStrikes(0.02f);
+                float start = spire.GetSpireHeight(0);
+                Assert.That(start, Is.GreaterThan(Camera.main.transform.position.y), "Starts above the camera");
+                Assert.That(start, Is.EqualTo(expectedStart).Within(expectedStart * 0.02f));
+
+                spire.StepStrikes(fall * 0.8f);
+                float low = spire.GetSpireHeight(0);
+                Assert.That(low, Is.InRange(0f, start * 0.5f), "Most of the fall happens at the end");
+
+                spire.StepStrikes(fall);
+                Assert.AreEqual(0, spire.ActiveStrikeCount);
+                Assert.AreEqual(-1f, spire.GetSpireHeight(0), "Gone after the impact");
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+                Object.DestroyImmediate(cameraObject);
+                foreach (var go in Object.FindObjectsByType<GameObject>(FindObjectsSortMode.None))
+                    if (go != null && go.name == "SkyfallSpire_Visuals") Object.DestroyImmediate(go);
+            }
         }
     }
 }

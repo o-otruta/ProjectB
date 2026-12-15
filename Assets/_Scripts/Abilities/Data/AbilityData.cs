@@ -26,6 +26,8 @@ namespace ProjectB.Abilities
         [Tooltip("Element of this ability's hits. None = physical (can Shatter frozen enemies). Passives keep None")]
         public ProjectB.Elements.Element element = ProjectB.Elements.Element.None;
 
+        public virtual bool HasElement => type == AbilityType.Active;
+
         /// <summary>
         /// Sprint 21.7e: the ability draws in puddles and clouds and carries their element (Elemental Vortex). Its
         /// cards show the air icon and "+ any puddle → Vortex".

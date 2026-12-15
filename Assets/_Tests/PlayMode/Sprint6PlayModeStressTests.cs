@@ -131,14 +131,12 @@ namespace ProjectB.Tests.PlayMode
             poison.throwRange = 10f;
             poison.targetLayer = 1 << 8;
 
-            var shield = Track(ScriptableObject.CreateInstance<GuardianShieldAbilityData>());
+            var shield = Track(ScriptableObject.CreateInstance<RepulseWaveAbilityData>());
             shield.id = "GuardianShield";
             shield.type = AbilityType.Active;
-            shield.baseDamage = 15f;
-            shield.shieldCount = 3;
-            shield.orbitSpeed = 160f;
-            shield.orbitRadius = 1.8f;
-            shield.knockbackDistance = 1.2f;
+            shield.baseCooldown = 4f;
+            shield.radius = 4.5f;
+            shield.edgeMargin = 0.3f;
             shield.targetLayer = 1 << 8;
 
             var dragon = Track(ScriptableObject.CreateInstance<MiniDragonAbilityData>());
@@ -147,7 +145,6 @@ namespace ProjectB.Tests.PlayMode
             dragon.baseDamage = 14f;
             dragon.baseCooldown = 0.7f;
             dragon.dragonCount = 2;
-            dragon.coneProjectileCount = 3;
             dragon.searchRadius = 10f;
             dragon.targetLayer = 1 << 8;
 

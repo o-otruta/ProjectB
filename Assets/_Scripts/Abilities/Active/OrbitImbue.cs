@@ -5,7 +5,7 @@ using UnityEngine;
 namespace ProjectB.Abilities
 {
     /// <summary>
-    /// Sprint 21.7d: imbue for things that circle the hero (Orbital Sword, Guardian Shield). Each instance takes the
+    /// Each orbiting orb takes the
     /// element of a puddle it passes through and keeps it for <see cref="ReactionConfig.orbitalImbueDuration"/>
     /// seconds after leaving it (the timer refreshes while it stays inside), tinted in the element colour.
     /// Instances are added and removed at the end of the list, the way the abilities spawn them.

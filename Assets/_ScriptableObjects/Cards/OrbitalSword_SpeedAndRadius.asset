@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: OrbitalSword_SpeedAndRadius
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Orbital Sword: Rapid Reach'
-  description: +40 Orbit Speed & +0.6 Radius.
+  cardName: 'Orbiting Orbs: Rapid Reach'
+  description: "+40\xB0/s orbit speed and +0.6 m orbit radius."
   nameKey: card.mod.orbital_sword_speed_and_radius.name
   descriptionKey: card.mod.orbital_sword_speed_and_radius.desc
   icon: {fileID: 21300000, guid: 1749f40b64c81344998c8d1699e3484c, type: 3}

@@ -24,10 +24,10 @@ namespace ProjectB.Abilities
         private readonly List<EntityId> keysToRemove = new List<EntityId>(128);
 
         private MaterialPropertyBlock overdrivePropBlock;
-        // Sprint 21.7d: swords passing through a puddle keep its element for a few seconds.
+        // Sprint 21.7d: orbs passing through a puddle keep its element for a few seconds.
         private readonly OrbitImbue imbue = new OrbitImbue();
 
-        /// <summary>Element sword <paramref name="index"/> hits with now (tests, HUD).</summary>
+        /// <summary>Element orb <paramref name="index"/> hits with now (tests, HUD).</summary>
         public ProjectB.Elements.Element GetInstanceElement(int index) => imbue.ElementOf(index);
         public Transform GetInstance(int index) => index >= 0 && index < instances.Count ? instances[index] : null;
 
@@ -42,7 +42,7 @@ namespace ProjectB.Abilities
 
         public float HitRadius => currentArea * OverdriveSizeMultiplier / 2f;
 
-        private float SwordVisualSize
+        private float OrbVisualSize
         {
             get
             {
@@ -146,7 +146,7 @@ namespace ProjectB.Abilities
                     }
                 }
                 obj.name = $"Orbital_{i}";
-                obj.transform.localScale = Vector3.one * SwordVisualSize;
+                obj.transform.localScale = Vector3.one * OrbVisualSize;
 
                 instances.Add(obj.transform);
             }
@@ -157,7 +157,7 @@ namespace ProjectB.Abilities
 
         private void UpdateInstanceScales()
         {
-            Vector3 scale = Vector3.one * SwordVisualSize;
+            Vector3 scale = Vector3.one * OrbVisualSize;
             for (int i = 0; i < instances.Count; i++)
             {
                 if (instances[i] != null)
@@ -219,10 +219,6 @@ namespace ProjectB.Abilities
                 float rad = angle * Mathf.Deg2Rad;
                 Vector3 offset = new Vector3(Mathf.Sin(rad), 0, Mathf.Cos(rad)) * currentRadius;
                 instances[i].position = transform.position + offset;
-                if (offset != Vector3.zero)
-                {
-                    instances[i].rotation = Quaternion.LookRotation(offset);
-                }
             }
         }
 

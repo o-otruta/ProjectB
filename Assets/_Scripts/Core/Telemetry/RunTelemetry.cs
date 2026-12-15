@@ -897,12 +897,12 @@ namespace ProjectB.Core.Telemetry
             Element element;
             switch (card)
             {
-                case AbilityCardData ability when ability.abilityData != null && ability.abilityData.type == AbilityType.Active:
+                case AbilityCardData ability when ability.abilityData != null && ability.abilityData.HasElement:
                     element = ability.abilityData.element;
                     break;
                 case AbilityModifierCardData modifier when heroAbilities != null:
                     ActiveAbility target = heroAbilities.GetActiveAbilityById(modifier.targetAbilityId);
-                    if (target == null) return string.Empty;
+                    if (target == null || !target.Data.HasElement) return string.Empty;
                     element = target.Element;
                     break;
                 default:

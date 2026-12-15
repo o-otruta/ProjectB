@@ -1,5 +1,4 @@
 using UnityEngine;
-using ProjectB.Visuals;
 using ProjectB.Combat;
 using ProjectB.Core.Events;
 using ProjectB.Elements;
@@ -8,7 +7,8 @@ using ProjectB.Enemies;
 namespace ProjectB.Abilities
 {
     /// <summary>
-    /// Skyfall Spire (Epic): telegraphs and drops a pillar of light onto the densest enemy cluster.
+    /// Skyfall Spire (Epic): telegraphs and drops a lightning spire onto the densest enemy cluster. The spire starts
+    /// above the game camera and falls in the last <see cref="SkyfallSpireAbilityData.fallDuration"/> of the telegraph.
     /// Sprint 21.7d: the strike is lightning — it shocks and blinds the enemies it hits and electrifies water and
     /// steam in its radius.
     /// </summary>
@@ -26,7 +26,7 @@ namespace ProjectB.Abilities
             public bool active;
             public Vector3 position;
             public float timer;
-            public int groundHandle;
+            public float dropHeight;
         }
 
         private SkyfallSpireAbilityData SpireData => Data as SkyfallSpireAbilityData;
@@ -37,6 +37,7 @@ namespace ProjectB.Abilities
         private Transform[] spireVisuals = new Transform[INITIAL_STRIKE_CAPACITY];
         private Vector3[] chosenBuffer = new Vector3[INITIAL_STRIKE_CAPACITY];
         private Transform visualRoot;
+        private Camera viewCamera;
 
         private float currentDamage;
         private float currentCooldown;
@@ -198,13 +199,13 @@ namespace ProjectB.Abilities
             strikes[freeSlot].position = position;
             strikes[freeSlot].timer = d.telegraphDelay;
 
+            strikes[freeSlot].dropHeight = DropHeight(position, d);
+
             float r = EffectiveStrikeRadius;
-            strikes[freeSlot].groundHandle = groundFx?.Spawn(new GroundFxRequest(transform, position, r,
-                GroundFxPalette.Gold, GroundFxMotion.Outline, d.telegraphDelay)) ?? 0;
             if (spireVisuals[freeSlot] != null)
             {
-                spireVisuals[freeSlot].gameObject.SetActive(true);
-                spireVisuals[freeSlot].position = position + Vector3.up * d.spireDropHeight;
+                // Hidden during the telegraph; it appears above the camera and falls in the last fallDuration.
+                spireVisuals[freeSlot].gameObject.SetActive(false);
                 spireVisuals[freeSlot].localScale = Vector3.one * VisualScaleMultiplier;
             }
 
@@ -224,11 +225,14 @@ namespace ProjectB.Abilities
 
                 strikes[i].timer -= dt;
 
-                if (spireVisuals[i] != null)
+                Transform visual = spireVisuals[i];
+                float fall = Mathf.Min(d.fallDuration, d.telegraphDelay);
+                if (visual != null && strikes[i].timer > 0f && strikes[i].timer <= fall)
                 {
-                    float t = 1f - Mathf.Clamp01(strikes[i].timer / Mathf.Max(0.01f, d.telegraphDelay));
-                    float height = Mathf.Lerp(d.spireDropHeight, 0f, t * t);
-                    spireVisuals[i].position = strikes[i].position + Vector3.up * height;
+                    float t = 1f - strikes[i].timer / Mathf.Max(0.01f, fall);
+                    float height = Mathf.Lerp(strikes[i].dropHeight, 0f, t * t);
+                    visual.position = strikes[i].position + Vector3.up * height;
+                    if (!visual.gameObject.activeSelf) visual.gameObject.SetActive(true);
                 }
 
                 if (strikes[i].timer <= 0f)
@@ -236,10 +240,24 @@ namespace ProjectB.Abilities
                     ResolveImpact(strikes[i].position);
                     strikes[i].active = false;
                     if (spireVisuals[i] != null) spireVisuals[i].gameObject.SetActive(false);
-                    groundFx?.Release(ref strikes[i].groundHandle);
                 }
             }
         }
+
+        /// <summary>Height the spire falls from: above the game camera, so it never appears inside the frame.</summary>
+        private float DropHeight(Vector3 ground, SkyfallSpireAbilityData d)
+        {
+            if (viewCamera == null || !viewCamera.isActiveAndEnabled) viewCamera = Camera.main;
+            if (viewCamera == null) return d.spireDropHeight;
+            return Mathf.Max(d.spireDropHeight, viewCamera.transform.position.y - ground.y + d.aboveCameraMargin);
+        }
+
+        /// <summary>Height of strike <paramref name="index"/>'s spire above the ground now; -1 while it is hidden.</summary>
+        public float GetSpireHeight(int index) =>
+            index >= 0 && index < spireVisuals.Length && spireVisuals[index] != null &&
+            spireVisuals[index].gameObject.activeSelf
+                ? spireVisuals[index].position.y - strikes[index].position.y
+                : -1f;
 
         /// <summary>Deals the pillar damage. Returns enemies hit.</summary>
         public int ResolveImpact(Vector3 point)
@@ -344,12 +362,6 @@ namespace ProjectB.Abilities
             }
 
             return chosenCount;
-        }
-
-        private void OnDisable()
-        {
-            for (int i = 0; i < strikes.Length; i++)
-                groundFx?.Release(ref strikes[i].groundHandle);
         }
 
         private void OnDestroy()

@@ -213,17 +213,29 @@ namespace ProjectB.Tests.EditMode
             Assert.AreNotEqual("Sphere", shieldMesh.name);
             Assert.IsTrue(shieldMesh.name.Contains("AegisShield") || shieldMesh.subMeshCount == 2);
 
-            // DragonWhelpFollower prefab has VoxelMeshAnimator with 4 fly frames
+            // DragonWhelpFollower prefab (21.20f): voxel body and two wing meshes that DragonFollower flaps
             var miniDragonData = AssetDatabase.LoadAssetAtPath<MiniDragonAbilityData>("Assets/_ScriptableObjects/Abilities/MiniDragonData.asset");
             Assert.IsNotNull(miniDragonData.followerPrefab);
             Assert.IsNotNull(miniDragonData.flamePrefab);
-            var dragonAnim = miniDragonData.followerPrefab.GetComponentInChildren<VoxelMeshAnimator>(true);
-            Assert.IsNotNull(dragonAnim);
-            Assert.AreEqual(4, dragonAnim.Frames.Length);
+            Transform dragonVisuals = miniDragonData.followerPrefab.transform.Find("Visuals");
+            Assert.IsNotNull(dragonVisuals);
+            Assert.AreEqual("Assets/_VoxelModels/DragonWhelp/DragonWhelp_Body.obj",
+                AssetDatabase.GetAssetPath(dragonVisuals.GetComponent<MeshFilter>().sharedMesh));
+            Assert.AreEqual(2, dragonVisuals.GetComponent<MeshFilter>().sharedMesh.subMeshCount, "Body + glowing eyes");
+            foreach (string wing in new[] { "LeftWing", "RightWing" })
+            {
+                Transform wingTf = dragonVisuals.Find(wing);
+                Assert.IsNotNull(wingTf, wing);
+                Assert.AreEqual($"Assets/_VoxelModels/DragonWhelp/DragonWhelp_{wing}.obj",
+                    AssetDatabase.GetAssetPath(wingTf.GetComponent<MeshFilter>().sharedMesh));
+                Assert.AreEqual(1, wingTf.GetComponent<MeshRenderer>().sharedMaterials.Length, wing);
+            }
+            Assert.IsNull(miniDragonData.followerPrefab.GetComponentInChildren<VoxelMeshAnimator>(true));
 
-            var shieldData = AssetDatabase.LoadAssetAtPath<GuardianShieldAbilityData>("Assets/_ScriptableObjects/Abilities/GuardianShieldData.asset");
-            Assert.IsNotNull(shieldData.shieldPrefab);
-            Assert.AreNotEqual("Cube", shieldData.shieldPrefab.GetComponentInChildren<MeshFilter>().sharedMesh.name);
+            var waveData = AssetDatabase.LoadAssetAtPath<RepulseWaveAbilityData>("Assets/_ScriptableObjects/Abilities/GuardianShieldData.asset");
+            Assert.IsNotNull(waveData.wavePrefab);
+            Assert.AreEqual("Assets/_VoxelModels/RepulseWave/RepulseWave.obj",
+                AssetDatabase.GetAssetPath(waveData.wavePrefab.GetComponentInChildren<MeshFilter>().sharedMesh));
 
             var poisonData = AssetDatabase.LoadAssetAtPath<PoisonFlaskAbilityData>("Assets/_ScriptableObjects/Abilities/PoisonFlaskData.asset");
             Assert.IsNotNull(poisonData.flaskPrefab);

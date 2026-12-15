@@ -64,7 +64,7 @@ namespace ProjectB.Elements
     /// Sprint 21.7d: colours a projectile, an orbital, a tornado or a beam totem by the element it carries. Writes a
     /// per-material property block: the element tint (VoxelLit <c>_StatusTint</c> and rim, a base colour multiplier
     /// for other lit materials) and an element-coloured glow on emissive materials. Element None clears the blocks,
-    /// so a renderer-wide block (Orbital Sword Overdrive glow) shows again. Built once per pooled object.
+    /// so a renderer-wide block (Orbiting Orbs Overdrive glow) shows again. Built once per pooled object.
     /// The same look as a material copy, for objects that keep one element for life — <see cref="CreateTintedCopy"/>.
     /// </summary>
     public sealed class ElementTint

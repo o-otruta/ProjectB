@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3ce90689d01ad9d4181e1fa729b182a4, type: 3}
   m_Name: MiniDragonMod_Damage
   m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.LevelUp.AbilityModifierCardData
-  cardName: 'Dragon Whelp: +5 Flame Damage'
-  description: Increases each flame bolt's damage by 5.
+  cardName: 'Dragon Whelp: +5 Impact Damage'
+  description: 'Each fire drop deals 5 more damage on impact.'
   nameKey: card.mod.mini_dragon_mod_damage.name
   descriptionKey: card.mod.mini_dragon_mod_damage.desc
   icon: {fileID: 21300000, guid: 9f537784973a04d48839eb05aafa89ca, type: 3}

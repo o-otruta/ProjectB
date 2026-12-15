@@ -1,15 +1,15 @@
 using UnityEngine;
-using UnityEngine.Pool;
-using ProjectB.Player;
 
 namespace ProjectB.Abilities
 {
     public class DragonFollower : MonoBehaviour
     {
         private Transform heroTransform;
-        private Vector3 followOffset;
-        private float smoothTime;
-        private float bobPhase;
+        private const float GoldenAngle = 2.399963f;
+
+        private MiniDragonAbilityData data;
+        private float lane;
+        private float phase;
         private Vector3 smoothVelocity;
 
         private Transform leftWing;
@@ -22,25 +22,17 @@ namespace ProjectB.Abilities
         // Touches the transforms while the pool is built (see AbilityVisualScale.Bind).
         private void Awake() => visualSize.Bind(transform);
 
-        public void Initialize(
-            Transform hero,
-            Vector3 offset,
-            float smoothTime,
-            float phaseOffset,
-            Material dragonMaterial)
+        public Vector3 DropOrigin => muzzlePoint != null ? muzzlePoint.position : transform.position;
+
+        public void Initialize(Transform hero, MiniDragonAbilityData flightData, int index)
         {
             heroTransform = hero;
-            followOffset = offset;
-            this.smoothTime = Mathf.Max(0.05f, smoothTime);
-            bobPhase = phaseOffset;
+            data = flightData;
+            lane = (index + 1) % 3 - 1;
+            phase = index * GoldenAngle;
             smoothVelocity = Vector3.zero;
-
-            EnsureVisual(dragonMaterial);
-
-            if (heroTransform != null)
-            {
-                transform.position = heroTransform.position + followOffset + Vector3.up * 1.35f;
-            }
+            EnsureVisual(data.dragonMaterial);
+            transform.position = PatrolPosition(Time.time);
         }
 
         public void SetVisualSize(float visualScale, float muzzleScale)
@@ -50,20 +42,18 @@ namespace ProjectB.Abilities
                 muzzlePoint.localPosition = muzzleBasePosition * muzzleScale;
         }
 
-        public void SetOffset(Vector3 offset)
-        {
-            followOffset = offset;
-        }
-
         private void EnsureVisual(Material dragonMat)
         {
             if (muzzlePoint != null) return;
 
             if (transform.childCount > 0)
             {
+                // The voxel model (21.20f): body and two wings with pivots at the shoulders, flapped here.
                 muzzlePoint = transform.Find("Muzzle");
                 if (muzzlePoint == null) muzzlePoint = transform;
                 muzzleBasePosition = muzzlePoint.localPosition;
+                leftWing = transform.Find("Visuals/LeftWing");
+                rightWing = transform.Find("Visuals/RightWing");
                 return;
             }
 
@@ -107,90 +97,31 @@ namespace ProjectB.Abilities
             return cube;
         }
 
+        private Vector3 PatrolPosition(float time)
+        {
+            float angle = time * data.patrolAngularSpeed + phase;
+            float radius = data.patrolRadius + lane * data.laneSpacing;
+            Vector3 offset = new Vector3(Mathf.Cos(angle) * radius * data.patrolWidthScale,
+                data.flightHeight + lane * data.laneAltitude + Mathf.Sin(angle * 2f) * data.flightBob,
+                Mathf.Sin(angle) * radius);
+            return heroTransform.position + offset;
+        }
+
         private void Update()
         {
             if (heroTransform == null || Time.deltaTime <= 0f) return;
 
-            float t = Time.time * 4.5f + bobPhase;
-            float hoverY = 1.35f + Mathf.Sin(t) * 0.2f;
-            Vector3 desiredPos = heroTransform.position + followOffset;
-            desiredPos.y = heroTransform.position.y + hoverY;
+            Vector3 desired = PatrolPosition(Time.time);
+            transform.position = Vector3.SmoothDamp(transform.position, desired, ref smoothVelocity, data.followSmoothTime);
 
-            transform.position = Vector3.SmoothDamp(transform.position, desiredPos, ref smoothVelocity, smoothTime);
+            Vector3 heading = smoothVelocity;
+            heading.y = 0f;
+            if (heading.sqrMagnitude > 0.08f)
+                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(heading), Time.deltaTime * 10f);
 
-            Vector3 moveLook = smoothVelocity;
-            moveLook.y = 0f;
-            if (moveLook.sqrMagnitude > 0.08f)
-            {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(moveLook), Time.deltaTime * 10f);
-            }
-
-            float flapAngle = Mathf.Sin(t * 2.2f) * 28f;
+            float flapAngle = Mathf.Sin(Time.time * 9.9f + phase) * 28f;
             if (leftWing != null) leftWing.localRotation = Quaternion.Euler(0f, 0f, flapAngle);
             if (rightWing != null) rightWing.localRotation = Quaternion.Euler(0f, 0f, -flapAngle);
-        }
-
-        public int FireCone(
-            Transform target,
-            int projectileCount,
-            float spreadAngle,
-            float speed,
-            float damage,
-            LayerMask enemyLayer,
-            HeroRuntimeStats runtimeStats,
-            IObjectPool<DragonFlameProjectile> flamePool,
-            int pierceCount = 1,
-            System.Action<Vector3, float> onFuryHit = null,
-            ProjectB.Core.RunStatistics runStatistics = null,
-            string sourceId = "MiniDragon",
-            float visualScale = 1f,
-            ProjectB.Elements.Element element = ProjectB.Elements.Element.Fire)
-        {
-            if (target == null || flamePool == null) return 0;
-
-            Vector3 origin = muzzlePoint != null ? muzzlePoint.position : transform.position;
-            Vector3 baseDir = target.position - origin;
-            baseDir.y = 0f;
-            if (baseDir.sqrMagnitude < 0.0001f) baseDir = transform.forward;
-            baseDir.Normalize();
-
-            transform.rotation = Quaternion.LookRotation(baseDir);
-
-            int count = Mathf.Max(1, projectileCount);
-            int fired = 0;
-
-            for (int i = 0; i < count; i++)
-            {
-                DragonFlameProjectile flame = flamePool.Get();
-                if (flame == null) continue;
-
-                Vector3 dir = baseDir;
-                if (count > 1)
-                {
-                    float step = spreadAngle / (count - 1);
-                    float angle = -spreadAngle * 0.5f + step * i;
-                    dir = Quaternion.Euler(0f, angle, 0f) * baseDir;
-                }
-
-                Vector3 spawnPos = new Vector3(origin.x, 0.75f, origin.z);
-                flame.Initialize(
-                    spawnPos,
-                    dir,
-                    speed,
-                    damage,
-                    enemyLayer,
-                    runtimeStats,
-                    flamePool,
-                    pierceCount,
-                    onFuryHit,
-                    runStatistics,
-                    sourceId,
-                    visualScale,
-                    element);
-                fired++;
-            }
-
-            return fired;
         }
     }
 }

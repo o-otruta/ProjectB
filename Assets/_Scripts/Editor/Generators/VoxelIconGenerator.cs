@@ -491,7 +491,7 @@ namespace ProjectB.EditorScripts
         {
             return id switch
             {
-                "orbital_small_sword" => "sword",
+                "orbital_small_sword" => "orbiting_orbs",
                 "Shooter" => "shooter",
                 "Fireball" => "fireball",
                 "IceAura" => "ice_aura",
@@ -503,7 +503,7 @@ namespace ProjectB.EditorScripts
                 "SwiftBoots" => "swift_boots",
                 "ChainLightning" => "chain_lightning",
                 "PoisonAlchemist" => "poison_flask",
-                "GuardianShield" => "guardian_shield",
+                "GuardianShield" => "repulse_wave",
                 "MiniDragon" => "mini_dragon",
                 "VoxelTornado" => "voxel_tornado",
                 "EarthquakeSlam" => "seismic_hammer",
@@ -1423,6 +1423,44 @@ namespace ProjectB.EditorScripts
                     "...KNNNNNNAAK...",
                     "....KAAAAAAK....",
                     ".....KKKKKK.....",
+                    "................",
+                    "................",
+                    "................"
+                },
+                ["orbiting_orbs"] = new[]
+                {
+                    "................",
+                    "................",
+                    "................",
+                    ".........KKK....",
+                    "........KHHGK...",
+                    "........KHWGK...",
+                    "........KGGAK...",
+                    ".......I.KKK....",
+                    "......I.........",
+                    "...KKK..........",
+                    "..KHHGK.........",
+                    "..KHWGK.........",
+                    "..KGGAK.........",
+                    "...KKK..........",
+                    "................",
+                    "................"
+                },
+                ["repulse_wave"] = new[]
+                {
+                    "................",
+                    "................",
+                    ".....KKKKKK.....",
+                    "...KKIIIIIIKK...",
+                    "..KIIJJWWJJIIK..",
+                    ".KIIJ......JIIK.",
+                    ".KIJ........JIK.",
+                    ".KIJ....W...JIK.",
+                    ".KIIJ..WWW.JIIK.",
+                    "..KIIJ..W.JIIK..",
+                    "...KIIIJJIIIK...",
+                    "....KKIIIIKK....",
+                    "......KKKK......",
                     "................",
                     "................",
                     "................"

@@ -179,7 +179,6 @@ namespace ProjectB.Tests.EditMode
 
         [TestCase("BlackHoleData", GroundFxShape.Disk)]
         [TestCase("SeismicHammerData", GroundFxShape.Ring)]
-        [TestCase("SkyfallSpireData", GroundFxShape.Disk)]
         [TestCase("GlacialShatterData", GroundFxShape.Ring)]
         public void AbilityEntryPointsCreateGroundFx(string asset, GroundFxShape shape)
         {
@@ -195,7 +194,6 @@ namespace ProjectB.Tests.EditMode
                 switch (ability)
                 {
                     case SeismicHammerAbility seismic: seismic.TriggerSlam(); break;
-                    case SkyfallSpireAbility skyfall: Assert.IsTrue(skyfall.StartStrike(Vector3.zero)); break;
                     case GlacialShatterAbility glacial:
                         glacial.TriggerFreezeWave();
                         // The wave leaves ice; puddles are drawn by SurfaceVisuals (21.7g), so the ring is the only quad.
@@ -213,6 +211,20 @@ namespace ProjectB.Tests.EditMode
             {
                 elemental.Surfaces.Clear();
             }
+        }
+
+        [Test]
+        public void SkyfallSpire_StartsADropWithoutAGroundOutline()
+        {
+            var data = AssetDatabase.LoadAssetAtPath<SkyfallSpireAbilityData>(
+                "Assets/_ScriptableObjects/Abilities/SkyfallSpireData.asset");
+            var spire = (SkyfallSpireAbility)data.CreateAbility(owner.transform);
+            spire.SetGroundFx(fx);
+            spire.Initialize(data);
+
+            Assert.IsTrue(spire.StartStrike(Vector3.zero));
+            Assert.AreEqual(1, spire.ActiveStrikeCount);
+            Assert.AreEqual(0, fx.ActiveCount);
         }
 
         [Test]

@@ -130,7 +130,7 @@ namespace ProjectB.Elements
         [Header("Abilities (21.7d)")]
         [Tooltip("A hero projectile carrying an element touches surfaces this far around the point it hits")]
         [Min(0f)] public float projectileTouchRadius = 0.6f;
-        [Tooltip("Orbital swords and Guardian Shields keep the element of a puddle they pass through this long")]
+        [Tooltip("Orbiting Orbs keep the element of a puddle they pass through this long")]
         [Min(0f)] public float orbitalImbueDuration = 3f;
         [Tooltip("A beam, an aura or a vortex touches surfaces at most this often")]
         [Min(0.05f)] public float continuousTouchInterval = 0.5f;
@@ -138,8 +138,6 @@ namespace ProjectB.Elements
         [Min(0f)] public float totemPuddleSearchRadius = 8f;
         [Tooltip("A totem walks this far past the near edge into the puddle it found: edge cells dry and change first")]
         [Min(0f)] public float totemPuddleInset = 1f;
-        [Tooltip("Guardian Shield knockback bends towards a hero puddle this close to the enemy")]
-        [Min(0f)] public float knockIntoPuddleRadius = 4f;
 
         [Header("Cloud look (21.7g: soft puffs and lightning instead of voxel cubes)")]
         [Tooltip("Steam puffs: alpha-blended billboards of a soft round puff texture (vertex colour)")]

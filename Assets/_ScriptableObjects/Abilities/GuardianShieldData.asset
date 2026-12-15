@@ -11,11 +11,10 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 238392cb1ee45024a9b354590e942148, type: 3}
   m_Name: GuardianShieldData
-  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.GuardianShieldAbilityData
+  m_EditorClassIdentifier: ProjectB.Runtime::ProjectB.Abilities.RepulseWaveAbilityData
   id: GuardianShield
-  abilityName: Guardian Shields
-  description: 'Shields orbit close and knock enemies back, into your puddle if one
-    is near. Physical: shatters the frozen; takes a puddle''s element for 3s.'
+  abilityName: Repulse Wave
+  description: An expanding wave throws nearby enemies out to its edge.
   nameKey: ability.guardian_shield.name
   descriptionKey: ability.guardian_shield.desc
   icon: {fileID: 21300000, guid: 9b25bddef53a14b46ba9f978daaafb68, type: 3}
@@ -23,17 +22,19 @@ MonoBehaviour:
   rarity: 0
   element: 0
   unlockedByDefault: 1
-  baseDamage: 12
-  baseCooldown: 0.45
-  baseArea: 1.4
+  baseDamage: 0
+  baseCooldown: 4
+  baseArea: 1
   targetLayer:
     serializedVersion: 2
     m_Bits: 256
-  shieldPrefab: {fileID: 7874939630444423013, guid: 7330197762c78524299c478008c9fccc, type: 3}
-  shieldMaterial: {fileID: 2100000, guid: 8732c816b5230a34d8c426524b519226, type: 2}
-  shieldCount: 2
-  orbitSpeed: 150
-  orbitRadius: 1.6
-  knockbackDistance: 1.4
-  shieldHitRadius: 0.75
-  hitCooldownPerEnemy: 0.45
+  radius: 4.5
+  edgeMargin: 0.3
+  minCooldown: 0.75
+  overdriveCooldownFactor: 0.9
+  maxSlow: 0.8
+  slowDuration: 1.5
+  wavePrefab: {fileID: 7965957857230603788, guid: 6acd94f25975fb64b8f09b87749d200c, type: 3}
+  waveDuration: 0.36
+  waveHeightScale: 0.35
+  visualGroundOffset: 0.04

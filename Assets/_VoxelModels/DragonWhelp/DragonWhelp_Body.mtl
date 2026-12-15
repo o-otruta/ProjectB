@@ -1,0 +1,6 @@
+newmtl palette
+Kd 1.000000 1.000000 1.000000
+
+newmtl palette_glow
+Kd 1.000000 1.000000 1.000000
+

@@ -109,13 +109,13 @@ namespace ProjectB.Tests.PlayMode
             });
 
         [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for 21.20e Lv 20 count audit")]
-        public IEnumerator Stress_OrbitalsAndShields_Lv20_300Enemies() =>
-            MeasureScenario("OrbitalSword+GuardianShield_x19Count", new[]
+        public IEnumerator Stress_OrbitingOrbsAndRepulseWave_Lv20_300Enemies() =>
+            MeasureScenario("OrbitingOrbs_x19Count+RepulseWave_x19Radius", new[]
             {
                 new CardPickSpec("OrbitalSmallSwordData", "OrbitalSword_Plus1Sphere", 19),
-                new CardPickSpec("GuardianShieldData", "GuardianShieldMod_Count", 19)
+                new CardPickSpec("GuardianShieldData", "RepulseWaveMod_Radius", 19)
             },
-            captureOrbitalsWithDragonsFile: "21_20e_stress_orbitals_1920x1080.png");
+            captureOrbitalsWithDragonsFile: "21_20f_stress_orbs_wave_1920x1080.png");
 
         [UnityTest, Explicit("Heavy 300-enemy PlayMode stress run for 21.20e Lv 20 count audit")]
         public IEnumerator Stress_DecoySpireBoomerang_Lv20_300Enemies() =>

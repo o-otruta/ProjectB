@@ -4,7 +4,7 @@ Shader "ProjectB/IceAuraGround"
     {
         _InnerColor ("Inner Color", Color) = (0.55, 0.88, 1.0, 0.035)
         _MidColor   ("Mid Color", Color)   = (0.38, 0.80, 1.0, 0.10)
-        _RimColor   ("Rim Color", Color)   = (0.76, 0.96, 1.0, 0.20)
+        _FrostColor   ("Frost Color", Color)   = (0.76, 0.96, 1.0, 0.20)
         _PulseColor ("Pulse Color", Color) = (0.92, 0.99, 1.0, 0.38)
         _Pulse      ("Tick Pulse", Range(0.0, 1.0)) = 0.0
         _RotationSpeed ("Rotation Speed", Float) = 0.45
@@ -42,7 +42,7 @@ Shader "ProjectB/IceAuraGround"
             CBUFFER_START(UnityPerMaterial)
                 half4 _InnerColor;
                 half4 _MidColor;
-                half4 _RimColor;
+                half4 _FrostColor;
                 half4 _PulseColor;
                 half _RotationSpeed;
             #if !defined(UNITY_INSTANCING_ENABLED)
@@ -101,44 +101,19 @@ Shader "ProjectB/IceAuraGround"
                     discard;
                 }
 
-                float a = atan2(p.y, p.x);
-                float t = _Time.y;
-
-                // Smooth radial mist: very clear around hero's feet, richer near the outer edge
-                half radialT = (half)smoothstep(0.18, 0.90, r);
-                half4 fill = lerp(_InnerColor, _MidColor, radialT);
-
-                // Counter-rotating 6-fold and 12-fold frost crystalline veins
-                float rotA = cos(a * 6.0 + t * (float)_RotationSpeed);
-                float rotB = cos(a * 12.0 - t * (float)_RotationSpeed * 1.4);
-                float ringWave = sin(r * 14.0 - t * 1.8) * 0.5 + 0.5;
-                half frostPattern = (half)(saturate(rotA * 0.35 + rotB * 0.25 + 0.45) * ringWave);
-                half patternMask = (half)(smoothstep(0.24, 0.72, r) * (1.0 - smoothstep(0.92, 1.0, r)));
-                fill.rgb = lerp(fill.rgb, _RimColor.rgb, frostPattern * patternMask * 0.32h);
-                float radiusMeters = length(TransformObjectToWorldDir(float3(1.0, 0.0, 0.0), false)) * 0.5;
-                half fillScale = (half)min(1.0, 6.0 / max(0.01, radiusMeters));
-                fill.a = min(0.12h, fill.a + frostPattern * patternMask * 0.02h) * fillScale;
-
-                // Frost gathers in soft patches that break up the perimeter.
-                float fromEdge = (1.0 - r) * radiusMeters;
-                float fringe = smoothstep(0.18, 0.82, 0.46 + rotA * 0.36 + rotB * 0.22);
-                half outerSoft = (half)smoothstep(0.0, 0.32, fromEdge);
-                half rimMask = (half)((1.0 - smoothstep(0.16, 0.58, fromEdge)) * fringe) * outerSoft;
-
+                float time = _Time.y * (float)_RotationSpeed;
+                half extent = (half)(1.0 - smoothstep(0.48, 1.0, r));
+                half mist = (half)(0.5 + 0.5 * sin(p.x * 12.0 + p.y * 8.0 + time) *
+                                                     sin(p.y * 13.0 - p.x * 6.0 - time));
+                half4 fill = lerp(_InnerColor, _MidColor, (half)smoothstep(0.05, 0.64, r));
+                half frost = mist * extent * (half)smoothstep(0.1, 0.55, r);
                 half pulse = saturate(ICE_PULSE);
-                half3 col = lerp(fill.rgb, _RimColor.rgb, rimMask);
-                half alpha = lerp(fill.a * outerSoft, _RimColor.a, rimMask);
-
-                // Expanding tick pulse ring
-                if (pulse > 0.001h)
-                {
-                    float progress = 1.0 - (float)pulse;
-                    float waveR = lerp(0.18, 0.97, progress);
-                    float waveBand = 1.0 - smoothstep(0.0, 0.24, abs(r - waveR) * radiusMeters);
-                    half waveAlpha = (half)waveBand * pulse * _PulseColor.a * outerSoft;
-                    col = lerp(col, _PulseColor.rgb, saturate(waveAlpha));
-                    alpha = max(alpha, waveAlpha);
-                }
+                half tick = pulse * (half)(1.0 - smoothstep(0.1, 0.63, abs(r - lerp(0.7, 0.25, pulse))));
+                half3 col = lerp(fill.rgb, _FrostColor.rgb, frost * 0.38h);
+                col = lerp(col, _PulseColor.rgb, tick * 0.24h);
+                float diameter = length(TransformObjectToWorldDir(float3(1.0, 0.0, 0.0), false));
+                half alpha = (fill.a + _FrostColor.a * frost + _PulseColor.a * tick) * extent *
+                             (half)min(1.0, 12.0 / max(0.01, diameter));
 
                 col = MixFog(col, input.fogFactor);
                 return half4(col, saturate(alpha));

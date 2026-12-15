@@ -27,9 +27,6 @@ namespace ProjectB.Abilities
         private int fallbackHandle;
         private Transform groundFieldTransform;
         private MeshRenderer groundFieldRenderer;
-        private Transform crystalRingTransform;
-        private Transform[] crystalTransforms;
-        private float[] crystalBaseAngles;
         private ParticleSystem snowParticles;
         private MaterialPropertyBlock pulsePropBlock;
         private float pulseTimer;
@@ -86,26 +83,7 @@ namespace ProjectB.Abilities
         {
             groundFieldTransform = visualAura.transform.Find("GroundField");
             groundFieldRenderer = groundFieldTransform != null ? groundFieldTransform.GetComponent<MeshRenderer>() : null;
-            crystalRingTransform = visualAura.transform.Find("CrystalRing");
             snowParticles = visualAura.GetComponentInChildren<ParticleSystem>(true);
-
-            if (crystalRingTransform != null)
-            {
-                int count = crystalRingTransform.childCount;
-                crystalTransforms = new Transform[count];
-                crystalBaseAngles = new float[count];
-                float step = count > 0 ? (Mathf.PI * 2f) / count : 0f;
-                for (int i = 0; i < count; i++)
-                {
-                    crystalTransforms[i] = crystalRingTransform.GetChild(i);
-                    crystalBaseAngles[i] = step * i;
-                }
-            }
-            else
-            {
-                crystalTransforms = null;
-                crystalBaseAngles = null;
-            }
 
             if (pulsePropBlock == null)
             {
@@ -133,26 +111,10 @@ namespace ProjectB.Abilities
                 visualAura.transform.localScale = Vector3.one;
                 groundFieldTransform.localScale = new Vector3(r * 2f, r * 2f, 1f);
 
-                if (crystalTransforms != null)
-                {
-                    float ringRadius = r * 0.95f;
-                    Vector3 cScale = Vector3.one * VisualScaleMultiplier;
-                    for (int i = 0; i < crystalTransforms.Length; i++)
-                    {
-                        Transform crystal = crystalTransforms[i];
-                        if (crystal == null) continue;
-                        float angle = crystalBaseAngles[i];
-                        float y = crystal.localPosition.y;
-                        crystal.localPosition = new Vector3(Mathf.Cos(angle) * ringRadius, y, Mathf.Sin(angle) * ringRadius);
-                        crystal.localRotation = Quaternion.Euler(0f, -angle * Mathf.Rad2Deg + 90f, 0f);
-                        crystal.localScale = cScale;
-                    }
-                }
-
                 if (snowParticles != null)
                 {
                     var shape = snowParticles.shape;
-                    shape.radius = Mathf.Max(0.5f, r * 0.92f);
+                    shape.radius = Mathf.Max(0.5f, r * 0.72f);
                     var emission = snowParticles.emission;
                     emission.rateOverTime = Mathf.Clamp(r * 7.5f, 18f, 36f);
                 }
@@ -215,27 +177,6 @@ namespace ProjectB.Abilities
 
             UpdateVisualVerticalOffset();
             UpdateFallback();
-            if (crystalRingTransform != null)
-            {
-                crystalRingTransform.Rotate(Vector3.up, 26f * Time.deltaTime, Space.Self);
-                if (crystalTransforms != null)
-                {
-                    float now = Time.time;
-                    for (int i = 0; i < crystalTransforms.Length; i++)
-                    {
-                        Transform crystal = crystalTransforms[i];
-                        if (crystal == null) continue;
-                        Vector3 pos = crystal.localPosition;
-                        pos.y = Mathf.Sin(now * 2.6f + i * 0.85f) * 0.045f;
-                        crystal.localPosition = pos;
-                    }
-                }
-            }
-            else if (visualAura != null)
-            {
-                visualAura.transform.Rotate(Vector3.up, 18f * Time.deltaTime, Space.Self);
-            }
-
             if (pulseTimer > 0f)
             {
                 pulseTimer = Mathf.Max(0f, pulseTimer - Time.deltaTime);

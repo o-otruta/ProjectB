@@ -220,7 +220,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void IceAura_UsesFrostFieldShader_PerimeterCrystalsDoNotStretch_AndPulsesOnTick()
+        public void IceAura_ScalesItsSoftGroundFieldWithoutPerimeterCrystals()
         {
             var iceData = AssetDatabase.LoadAssetAtPath<IceAuraAbilityData>("Assets/_ScriptableObjects/Abilities/IceAuraData.asset");
             Assert.IsNotNull(iceData);
@@ -240,9 +240,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(gfRenderer);
             Assert.AreEqual("ProjectB/IceAuraGround", gfRenderer.sharedMaterial.shader.name);
 
-            Transform crystalRing = visual.Find("CrystalRing");
-            Assert.IsNotNull(crystalRing);
-            Assert.AreEqual(8, crystalRing.childCount);
+            Assert.IsNull(visual.Find("CrystalRing"));
 
             var snowPs = visual.GetComponentInChildren<ParticleSystem>(true);
             Assert.IsNotNull(snowPs);
@@ -260,14 +258,6 @@ namespace ProjectB.Tests.EditMode
             float expandedRadius = ice.EffectiveRadius;
             Assert.Greater(expandedRadius, baseRadius);
             Assert.AreEqual(expandedRadius * 2f, groundField.localScale.x, 0.001f);
-
-            for (int i = 0; i < crystalRing.childCount; i++)
-            {
-                Transform c = crystalRing.GetChild(i);
-                Assert.AreEqual(Vector3.one, c.localScale, "Perimeter crystals must never stretch when radius grows");
-                float dist = new Vector2(c.localPosition.x, c.localPosition.z).magnitude;
-                Assert.AreEqual(expandedRadius * 0.95f, dist, 0.01f);
-            }
         }
 
         [Test]

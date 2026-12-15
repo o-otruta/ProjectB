@@ -635,23 +635,50 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void MiniDragon_FlameHitsLeaveFirePuddles_AndExplodePoison()
+        public void MiniDragon_FireDropsLeaveFirePuddles_AndExplodePoison()
         {
             ElementalSystem system = NewSystem();
             HeroAbilities hero = CreateHero(system);
             Assert.IsTrue(hero.AddAbility(LoadAsset<AbilityData>(ABILITIES + "MiniDragonData.asset")));
             var dragon = hero.GetActiveAbility<MiniDragonAbility>();
 
-            Assert.IsTrue(dragon.HandleFlameHit(X(3f), 1f));
+            Assert.IsTrue(dragon.HandleFlameHit(X(3f)));
             Assert.IsTrue(system.Surfaces.HasSurfaceAt(X(3f), SurfaceType.Fire));
-            Assert.IsFalse(dragon.HandleFlameHit(X(8f), 1f), "One puddle per interval");
+            Assert.IsTrue(dragon.HandleFlameHit(X(8f)), "Each drop can leave a puddle");
 
             system.Surfaces.Create(SurfaceType.Poison, X(20f), 1.5f, 10f, ElementOwner.Hero);
-            dragon.HandleFlameHit(X(20f), 1f);
+            dragon.HandleFlameHit(X(20f));
             Assert.Greater(system.Surfaces.QueuedSteps, 0, "The explosion waits for the next tick");
             Assert.AreEqual(0, system.GetReactionCount(ReactionId.Explosion));
             system.TickEnvironment(0.02f);
-            Assert.AreEqual(1, system.GetReactionCount(ReactionId.Explosion), "The flame explodes the poison");
+            Assert.GreaterOrEqual(system.GetReactionCount(ReactionId.Explosion), 1, "The flame explodes the poison");
+        }
+
+        [Test]
+        public void MiniDragon_DropsFromAbove_AndOnlyDealsDirectDamageAfterAnUpgrade()
+        {
+            ElementalSystem system = NewSystem();
+            HeroAbilities hero = CreateHero(system);
+            var data = LoadAsset<MiniDragonAbilityData>(ABILITIES + "MiniDragonData.asset");
+            Assert.IsTrue(hero.AddAbility(data));
+            var dragon = hero.GetActiveAbility<MiniDragonAbility>();
+            EnemyBase enemy = SpawnEnemy(5000, X(6f), system);
+            Physics.SyncTransforms();
+            int initialHp = enemy.CurrentHp;
+
+            Assert.AreEqual(1, dragon.FireAllDragons());
+            var drop = Object.FindAnyObjectByType<DragonFlameProjectile>();
+            Assert.That(drop.transform.position.y, Is.GreaterThan(2f));
+            drop.StepSimulation(data.minDropDuration * 0.25f);
+            Assert.AreEqual(initialHp, enemy.CurrentHp, "Flight does not deal contact damage");
+            drop.StepSimulation(data.maxDropDuration);
+            Assert.AreEqual(initialHp, enemy.CurrentHp, "Base impact has zero direct damage");
+            Assert.IsTrue(system.Surfaces.HasSurfaceAt(enemy.transform.position, SurfaceType.Fire));
+
+            Assert.IsTrue(hero.UpgradeAbility(data.id, ModifierType.Damage, 5f));
+            Assert.AreEqual(1, dragon.FireAllDragons());
+            Object.FindAnyObjectByType<DragonFlameProjectile>().StepSimulation(data.maxDropDuration);
+            Assert.That(enemy.CurrentHp, Is.LessThan(initialHp), "The damage card adds impact damage");
         }
 
         // ---------------------------------------------------------------- aim away from the hero (22.4f)

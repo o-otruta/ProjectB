@@ -80,6 +80,20 @@ namespace ProjectB.Tests.EditMode
             Assert.That(enemy.transform.position.x, Is.EqualTo(distance).Within(0.01f));
         }
 
+        [TestCase(1.0f, 0.36f)]
+        [TestCase(4.8f, 0.36f)]
+        [TestCase(12f, 0.36f)]
+        public void PushAwayLandsAtTheDistanceEvenPastTheSpeedCap(float distance, float duration)
+        {
+            var enemy = Spawn();
+            enemy.Tick(0.016f);
+            enemy.TakeDamageFrom(1, false, enemy.transform.position + Vector3.left);
+            Assert.IsTrue(enemy.PushAway(enemy.transform.position + Vector3.left, distance, duration, Vector3.right));
+            Vector3 start = enemy.transform.position;
+            Step(enemy, 80, 0.02f);
+            Assert.That(enemy.transform.position.x - start.x, Is.EqualTo(distance).Within(0.02f));
+        }
+
         [Test]
         public void PeriodicAndOptedOutHitsDoNotPushAndCoincidentHitUsesHero()
         {
@@ -103,6 +117,7 @@ namespace ProjectB.Tests.EditMode
             {
                 enemy.TakeDamageFrom(1, false, Vector3.left);
                 Assert.IsFalse(enemy.ApplyKnockbackDistance(Vector3.left, 3f, Vector3.right));
+                Assert.IsFalse(enemy.PushAway(Vector3.left, 3f, 0.36f, Vector3.right));
                 Step(enemy, 15, 0.02f);
                 Assert.AreEqual(Vector3.zero, enemy.transform.position);
             }

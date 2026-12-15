@@ -53,7 +53,6 @@ MonoBehaviour:
   continuousTouchInterval: 0.5
   totemPuddleSearchRadius: 8
   totemPuddleInset: 1
-  knockIntoPuddleRadius: 4
   cloudParticleMaterial: {fileID: 2100000, guid: 3ddbc0748b518ed4496927300d9a6bb1, type: 2}
   cloudSparkMaterial: {fileID: 2100000, guid: 2dbc68e6aacb69146a289492b429fdac, type: 2}
   cloudBoltMaterial: {fileID: 2100000, guid: 823c07259c2fd1b45af5896da319eb2e, type: 2}
