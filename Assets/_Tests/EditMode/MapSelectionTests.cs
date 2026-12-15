@@ -220,5 +220,82 @@ namespace ProjectB.Tests.EditMode
             Assert.Less(attractAsset.MinDecorations, swampAsset.arena.MinDecorations);
             Assert.Less(attractAsset.MinLights, swampAsset.arena.MinLights);
         }
+
+        [Test]
+        public void AuthoredIceWaste_HasAssets_StaysClosedForRealRunsAndMenu_AndLaunchesFromDev()
+        {
+            var catalogAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Resources/Maps/MapCatalog.asset");
+            var iceAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/Map_IceWaste.asset");
+            var swampAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/Map_PoisonSwamp.asset");
+            var forestAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/Map_NightForest.asset");
+            var scheduleAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<RunScheduleConfig>("Assets/Resources/RunSchedules/RunSchedule_Ice.asset");
+            var arenaAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/Resources/Maps/ArenaConfig_Ice.asset");
+            var lightingAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<ProjectB.Visuals.LightingPreset>("Assets/Resources/Maps/LightingPreset_Ice.asset");
+            var floorMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/FloorMat_Ice.mat");
+            var detailsAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<GroundDetailConfig>("Assets/Resources/Maps/ArenaGroundDetails_Ice.asset");
+            var lichAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<BossData>("Assets/_ScriptableObjects/Bosses/FrostLichBossData.asset");
+
+            Assert.IsNotNull(catalogAsset);
+            Assert.IsNotNull(iceAsset);
+            Assert.IsNotNull(swampAsset);
+            Assert.IsNotNull(forestAsset);
+            Assert.IsNotNull(scheduleAsset);
+            Assert.IsNotNull(arenaAsset);
+            Assert.IsNotNull(lightingAsset);
+            Assert.IsNotNull(floorMat);
+            Assert.IsNotNull(detailsAsset);
+            Assert.IsNotNull(lichAsset);
+
+            CollectionAssert.Contains(catalogAsset.maps, iceAsset);
+            Assert.AreEqual("ice_waste", iceAsset.id);
+            Assert.IsFalse(iceAsset.inGame, "Ice Waste stays closed to players until 22.5b6");
+            Assert.AreSame(swampAsset, iceAsset.prerequisite);
+            Assert.AreSame(lichAsset, iceAsset.boss);
+            Assert.AreSame(scheduleAsset, iceAsset.runSchedule);
+            Assert.AreSame(arenaAsset, iceAsset.arena);
+            Assert.AreSame(lightingAsset, iceAsset.lighting);
+            Assert.IsNull(iceAsset.attractArena);
+
+            Assert.IsFalse(arenaAsset.Canals.Enabled, "Ice Waste has no poison canals");
+            Assert.IsFalse(arenaAsset.PropsBlockMovement, "Ice Waste props must default to non-blocking");
+            Assert.AreSame(floorMat, arenaAsset.FloorMaterial);
+            Assert.AreSame(detailsAsset, arenaAsset.GroundDetails);
+
+            Assert.AreEqual("ice", lightingAsset.id);
+            Assert.IsTrue(lightingAsset.fog);
+            Assert.Greater(lightingAsset.fogColor.b, lightingAsset.fogColor.g, "Ice fog must be cool blue");
+            Assert.Greater(lightingAsset.groundLawn.b, lightingAsset.groundLawn.r, "Snow lawn must be cool blue-grey");
+            Assert.Greater(lightingAsset.groundLawn.b, 0.5f);
+
+            var localStorage = new InMemorySaveStorage();
+            using var localSave = new SaveManager(localStorage);
+            var service = new MapSelectionService(localSave, catalogAsset);
+            var launch = new RunLaunchContext();
+
+            Assert.That(service.GetAvailability(iceAsset), Is.EqualTo(MapAvailability.Locked));
+            Assert.IsFalse(service.HasMenuBackground(iceAsset));
+
+            launch.SetNormal(iceAsset);
+            Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(forestAsset));
+
+            service.RecordRun(swampAsset, 920f, RunOutcome.Victory);
+            Assert.That(service.GetAvailability(iceAsset), Is.EqualTo(MapAvailability.ComingSoon));
+            Assert.IsFalse(service.HasMenuBackground(iceAsset));
+
+            launch.SetNormal(iceAsset);
+            Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(forestAsset));
+            launch.SetAttract(map: iceAsset);
+            Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(forestAsset));
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Assert.IsTrue(launch.TrySetDevelopmentMap(iceAsset));
+            var devProvider = new RunScheduleProvider(launch, service);
+            Assert.That(devProvider.Map, Is.SameAs(iceAsset));
+            Assert.That(devProvider.Schedule, Is.SameAs(scheduleAsset));
+            var director = new ProjectB.Enemies.MapBossDirector(null, devProvider, new RunClock());
+            Assert.That(director.Schedule.boss, Is.SameAs(lichAsset));
+            Assert.That(director.BossSeconds, Is.EqualTo(900f));
+#endif
+        }
     }
 }

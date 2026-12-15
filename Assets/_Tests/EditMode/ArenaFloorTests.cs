@@ -97,5 +97,41 @@ namespace ProjectB.Tests.EditMode
                 map?.Release();
             }
         }
+
+        [Test]
+        public void IceWaste_HasSoilLawnsWithoutCanals_AndBakesWithinTextureLimit()
+        {
+            MapData ice = LoadMap("Map_IceWaste");
+            Assert.IsNotNull(ice, "Map_IceWaste");
+            Assert.IsNotNull(ice.arena, "ice arena");
+            Assert.IsFalse(ice.arena.Canals.Enabled, "Ice Waste has no poison canals");
+            Assert.IsTrue(CanalLayout.Generate(ice.arena.Canals, ice.arena.ArenaSize, 4242).IsEmpty);
+
+            Material floor = ice.arena.FloorMaterial;
+            Assert.IsNotNull(floor, "ice floor material");
+            Assert.AreEqual("ProjectB/ArenaGround", floor.shader.name);
+            Assert.IsTrue(floor.IsKeywordEnabled(SoilKeyword), "ice lawns are soil-mode flat snow");
+            Assert.AreEqual(1f, floor.GetFloat("_GroundSoil"));
+            Assert.IsFalse(floor.IsKeywordEnabled("_GROUND_CANALS"), "ice floor disables canals");
+            Assert.AreEqual(0f, floor.GetFloat("_GroundCanals"));
+            Assert.AreEqual(0f, floor.GetFloat("_SoilMosaic"));
+            Assert.IsFalse(floor.IsKeywordEnabled(MosaicKeyword));
+            float soilDepth = floor.GetFloat("_SoilDepth");
+            Assert.Greater(soilDepth, 0.054f);
+            Assert.Less(soilDepth, floor.GetFloat("_GrooveDepth"));
+
+            float skirt = ice.arena.HasBorderPrefabs() ? Mathf.Max(0f, ice.arena.BorderSkirtWidth) : 0f;
+            GroundCellMap map = GroundCellMap.Bake(floor, ice.arena.ArenaSize + skirt * 2f);
+            try
+            {
+                Assert.IsNotNull(map, "the ice cell map bakes");
+                Assert.LessOrEqual(map.TexelsPerSide, MaxTexels);
+                Assert.IsNull(Shader.GetGlobalTexture(GrassMaskId), "no grass mosaic, no grass voxel mask");
+            }
+            finally
+            {
+                map?.Release();
+            }
+        }
     }
 }

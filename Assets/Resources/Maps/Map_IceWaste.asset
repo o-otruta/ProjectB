@@ -17,8 +17,9 @@ MonoBehaviour:
   unlockRequirementKey: map.ice_waste.unlock
   boss: {fileID: 11400000, guid: c8e526e1a4e908a4c996093a987b0f8f, type: 2}
   element: 3
-  runSchedule: {fileID: 0}
-  arena: {fileID: 0}
-  lighting: {fileID: 0}
+  runSchedule: {fileID: 11400000, guid: ae765e072722cff46944f68e8d261f2b, type: 2}
+  arena: {fileID: 11400000, guid: f87a5ebeb7608b946b0aee7d15b3bc1b, type: 2}
+  attractArena: {fileID: 0}
+  lighting: {fileID: 11400000, guid: ba6428faa4415e043b9038c3cb0c2969, type: 2}
   prerequisite: {fileID: 11400000, guid: 096e75ccda9241539486397e4272a5c1, type: 2}
   inGame: 0

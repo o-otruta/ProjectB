@@ -136,6 +136,80 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void IceWasteSchedule_HasElevenSlots_ScaledCurves_AndFrostLichAtFifteenMinutes()
+        {
+            var swamp = Resources.Load<RunScheduleConfig>("RunSchedules/RunSchedule_Swamp");
+            var ice = Resources.Load<RunScheduleConfig>("RunSchedules/RunSchedule_Ice");
+            var (_, density) = LoadWaveData();
+            Assert.IsNotNull(swamp, "RunSchedule_Swamp");
+            Assert.IsNotNull(ice, "RunSchedule_Ice");
+
+            Assert.IsNotNull(ice.boss);
+            Assert.AreEqual("FrostLichBossData", ice.boss.name);
+            Assert.AreEqual(900f, ice.bossTimeSeconds, 1e-3f);
+            Assert.AreEqual(swamp.bossHpMultiplier, ice.bossHpMultiplier, 1e-4f);
+            Assert.AreEqual(swamp.bossDamageMultiplier, ice.bossDamageMultiplier, 1e-4f);
+            Assert.AreEqual(swamp.bossFodderShare, ice.bossFodderShare, 1e-4f);
+            Assert.AreEqual(swamp.victoryCoinMultiplier, ice.victoryCoinMultiplier, 1e-4f);
+
+            var expectedRoster = new (string asset, float debut, float weight)[]
+            {
+                ("SkeletonData", 0f, 1.4f),
+                ("BatData", 35f, 0.6f),
+                ("ToxicSlimeData", 70f, 0.8f),
+                ("SwampZombieData", 105f, 1.6f),
+                ("FrostWispData", 140f, 1.0f),
+                ("OrcChargerData", 180f, 1.0f),
+                ("ShieldOrcData", 300f, 0.9f),
+                ("SkeletonArcherData", 405f, 1.0f),
+                ("VoidSummonerData", 525f, 0.8f),
+                ("BogWitchData", 630f, 0.9f),
+                ("BoneGolemData", 705f, 0.8f),
+            };
+            Assert.AreEqual(expectedRoster.Length, ice.enemies.Length);
+            for (int i = 0; i < expectedRoster.Length; i++)
+            {
+                var (asset, debut, weight) = expectedRoster[i];
+                RunEnemyEntry e = ice.enemies[i];
+                Assert.IsNotNull(e.enemy, asset);
+                Assert.AreEqual(asset, e.enemy.name, $"slot {i}");
+                Assert.IsNotNull(e.enemy.modelPrefab, asset);
+                Assert.AreEqual(debut, e.debutSeconds, 1e-3f, asset);
+                Assert.AreEqual(0f, e.endSeconds, 1e-3f, asset);
+                Assert.AreEqual(weight, e.spawnWeight, 1e-4f, asset);
+            }
+
+            AssertScaledCurve(swamp.hpByMinute, ice.hpByMinute, 1.2f, "hpByMinute");
+            AssertScaledCurve(swamp.damageByMinute, ice.damageByMinute, 1.15f, "damageByMinute");
+            foreach (float sec in new[] { 0f, 30f, 120f, 240f, 360f, 480f, 600f, 720f, 840f, 900f })
+            {
+                AssertRelative(swamp.EvaluateHp(sec) * 1.2f, ice.EvaluateHp(sec), 1e-4f, $"EvaluateHp({sec})");
+                AssertRelative(swamp.EvaluateDamage(sec) * 1.15f, ice.EvaluateDamage(sec), 1e-4f, $"EvaluateDamage({sec})");
+            }
+
+            var poolRoster = new List<EnemyData>();
+            EnemyPoolRoster.Collect(ice, density, null, poolRoster);
+            for (int i = 0; i < ice.enemies.Length; i++)
+            {
+                CollectionAssert.Contains(poolRoster, ice.enemies[i].enemy);
+            }
+        }
+
+        private static void AssertScaledCurve(AnimationCurve expectedBase, AnimationCurve actual, float factor, string label)
+        {
+            Assert.AreEqual(expectedBase.length, actual.length, label + " key count");
+            Keyframe[] baseKeys = expectedBase.keys;
+            Keyframe[] actualKeys = actual.keys;
+            for (int i = 0; i < baseKeys.Length; i++)
+            {
+                Assert.AreEqual(baseKeys[i].time, actualKeys[i].time, 1e-4f, $"{label}[{i}].time");
+                AssertRelative(baseKeys[i].value * factor, actualKeys[i].value, 1e-4f, $"{label}[{i}].value");
+                AssertRelative(baseKeys[i].inTangent * factor, actualKeys[i].inTangent, 1e-4f, $"{label}[{i}].inTangent");
+                AssertRelative(baseKeys[i].outTangent * factor, actualKeys[i].outTangent, 1e-4f, $"{label}[{i}].outTangent");
+            }
+        }
+
+        [Test]
         public void ForestRoster_SkeletonVoidSummonerAndFrostWisp_LeftTheMap_ButStayInTheProject()
         {
             RunScheduleConfig s = LoadForest();
