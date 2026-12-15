@@ -189,7 +189,7 @@ namespace ProjectB.Tests.EditMode
                 var spire = (SkyfallSpireAbility)data.CreateAbility(root.transform);
                 spire.Initialize(data);
                 float fall = Mathf.Min(data.fallDuration, data.telegraphDelay);
-                Assert.That(fall, Is.LessThanOrEqualTo(0.3f), "The spire drops fast");
+                Assert.That(fall, Is.InRange(0.3f, 0.4f), "The spire drops fast, slow enough to see (author 15.12.2026)");
                 float expectedStart = Mathf.Max(data.spireDropHeight,
                     Camera.main.transform.position.y + data.aboveCameraMargin);
 

@@ -1674,23 +1674,24 @@ namespace ProjectB.EditorScripts
                     "......K..K......",
                     "................"
                 },
+                // Pale lightning spire falling tip-down with speed streaks, sparking on impact.
                 ["skyfall_spire"] = new[]
                 {
-                    "......KKKK......",
-                    ".....KOHHOK.....",
-                    ".....KOHHOK.....",
-                    "....KROHHORK....",
-                    "....KROHHORK....",
-                    ".....KOHHOK.....",
-                    ".....KOHHOK.....",
-                    "......KOOK......",
-                    "......KOOK......",
-                    ".......KK.......",
                     "................",
-                    "...KK......KK...",
-                    "..KRRK.KK.KRRK..",
-                    ".KROORKOOKROORK.",
+                    "................",
+                    "......KKKK......",
+                    "...J.KWWSJK.J...",
+                    "...J.KWSSJK.J...",
+                    "...I.KWSSJK.I...",
+                    "...I.KWSSJK.I...",
+                    ".....KWSSJK.....",
+                    "......KWJK......",
+                    "......KWJK......",
+                    "...W...KK...W...",
+                    "....I.IWWI.I....",
+                    "..JIIIIWWIIIIJ..",
                     "..KKKKKKKKKKKK..",
+                    "................",
                     "................"
                 },
                 ["glacial_shatter"] = new[]
