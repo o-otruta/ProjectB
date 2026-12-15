@@ -108,76 +108,36 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void RunZoom_StartsClose_HoldsThenBacksOutToTheFullFraming()
+        public void RunZoom_IsOneCloseFramingForEachOrientation()
         {
             Assert.That(config.runZoomEnabled, Is.True);
-            float start = config.EvaluateRunZoom(true, 0f);
-            Assert.That(start, Is.EqualTo(config.landscapeRunZoomStart).Within(1e-4f));
-            Assert.That(start, Is.InRange(0.7f, 0.85f), "hero ~1.2-1.4x larger at the start");
-            Assert.That(config.EvaluateRunZoom(false, 0f), Is.EqualTo(config.portraitRunZoomStart).Within(1e-4f));
-            Assert.That(config.EvaluateRunZoom(true, config.runZoomHold), Is.EqualTo(start).Within(1e-4f));
-
-            float full = config.runZoomHold + config.runZoomRampDuration;
-            Assert.That(full, Is.InRange(150f, 300f), "full framing between minute 3 and 5");
-            Assert.That(config.EvaluateRunZoom(true, full), Is.EqualTo(1f).Within(1e-4f));
-            float previous = start;
-            for (float t = 0f; t <= full + 30f; t += 5f)
-            {
-                float zoom = config.EvaluateRunZoom(true, t);
-                Assert.That(zoom, Is.GreaterThanOrEqualTo(previous - 1e-5f), $"monotonic at {t}s");
-                Assert.That(zoom, Is.LessThanOrEqualTo(1f));
-                previous = zoom;
-            }
-            Assert.That(config.EvaluateRunZoom(true, full + 600f), Is.EqualTo(1f), "a DEV jump moves the clock: late run seconds use the full framing (22.1d2)");
+            float landscape = config.EvaluateRunZoom(true);
+            Assert.That(landscape, Is.EqualTo(config.landscapeRunZoom).Within(1e-4f));
+            Assert.That(landscape, Is.InRange(0.7f, 0.85f), "hero ~1.2-1.4x larger than in the full framing");
+            Assert.That(config.EvaluateRunZoom(false), Is.EqualTo(config.portraitRunZoom).Within(1e-4f));
         }
 
         [TestCase(9f / 16f)]
         [TestCase(16f / 9f)]
-        public void RunZoom_SpawnsStayOffScreenAndTheDollyNeverJumps(float aspect)
+        public void RunZoom_HoldsTheWholeRun_AndSpawnsStayOffScreen(float aspect)
         {
             var clock = new RunClock();
             controller.BindRunProgress(clock);
             Place(aspect);
             var step = RunZoomStep();
-            step(1f / 60f);
-            Assert.That(controller.RunZoomScale, Is.EqualTo(config.EvaluateRunZoom(aspect >= 1f, 0f)).Within(1e-4f), "no dolly in from the full framing on the first frame");
+            step();
+            float zoom = config.EvaluateRunZoom(aspect >= 1f);
+            Assert.That(controller.RunZoomScale, Is.EqualTo(zoom), "no dolly in from the full framing on the first frame");
+            Assert.That(controller.SpawnRingZoom, Is.EqualTo(zoom), "the ring is sized for the run framing");
+            AssertSpawnsOffScreen(zoom, "t=0s");
 
-            float full = config.runZoomHold + config.runZoomRampDuration;
-            float dt = 0.25f;
-            float previous = controller.RunZoomScale;
-            for (float t = 0f; t < full + 10f; t += dt)
+            for (int minute = 1; minute <= 16; minute++)
             {
-                clock.Tick(dt, GameState.Playing);
-                step(dt);
-                float zoom = controller.RunZoomScale;
-                Assert.That(Mathf.Abs(zoom - previous), Is.LessThan(0.01f), $"smooth at {t:0}s");
-                Assert.That(controller.SpawnRingZoom, Is.GreaterThanOrEqualTo(zoom - 1e-4f), "ring reserved for the current frame");
-                previous = zoom;
-                if (Mathf.Repeat(t, 30f) < dt) AssertSpawnsOffScreen(zoom, $"t={t:0}s");
+                clock.Tick(60f, GameState.Playing);
+                step();
+                Assert.That(controller.RunZoomScale, Is.EqualTo(zoom), $"same height at {minute} min");
+                Assert.That(controller.SpawnRingZoom, Is.EqualTo(zoom));
             }
-            Assert.That(controller.RunZoomScale, Is.EqualTo(1f).Within(0.002f));
-            Assert.That(controller.SpawnRingZoom, Is.EqualTo(1f));
-        }
-
-        [Test]
-        public void RunZoom_HoldsOnPause_AndSnapsBackOnANewRun()
-        {
-            var clock = new RunClock();
-            controller.BindRunProgress(clock);
-            Place(16f / 9f);
-            var step = RunZoomStep();
-            step(1f / 60f);
-            clock.Tick(config.runZoomHold + config.runZoomRampDuration * 0.5f, GameState.Playing);
-            for (int i = 0; i < 600; i++) step(1f / 60f);
-            float mid = controller.RunZoomScale;
-            Assert.That(mid, Is.InRange(config.landscapeRunZoomStart + 0.02f, 0.99f));
-
-            for (int i = 0; i < 120; i++) step(0f); // LevelUp: scaled time stops
-            Assert.That(controller.RunZoomScale, Is.EqualTo(mid));
-
-            clock.Reset();
-            step(1f / 60f);
-            Assert.That(controller.RunZoomScale, Is.EqualTo(config.landscapeRunZoomStart).Within(1e-4f), "new run starts close again");
         }
 
         [Test]
@@ -186,7 +146,7 @@ namespace ProjectB.Tests.EditMode
             var clock = new RunClock();
             controller.BindRunProgress(clock);
             Place(16f / 9f);
-            RunZoomStep()(1f / 60f);
+            RunZoomStep()();
             float expected = (controller.DistanceScale * controller.RunZoomScale - 1f) * controller.offset.magnitude;
             Assert.That(controller.FogDistanceBias, Is.EqualTo(expected).Within(1e-3f));
             Assert.That(controller.FogDistanceBias, Is.LessThan((controller.DistanceScale - 1f) * controller.offset.magnitude));
@@ -196,14 +156,14 @@ namespace ProjectB.Tests.EditMode
         public void RunZoom_WithoutARun_KeepsTheFullFraming()
         {
             Place(16f / 9f);
-            RunZoomStep()(1f / 60f);
+            RunZoomStep()();
             Assert.That(controller.RunZoomScale, Is.EqualTo(1f));
             Assert.That(controller.SpawnRingZoom, Is.EqualTo(1f));
         }
 
-        private System.Action<float> RunZoomStep() =>
-            (System.Action<float>)typeof(CameraController).GetMethod("UpdateRunZoom", Private)
-                .CreateDelegate(typeof(System.Action<float>), controller);
+        private System.Action RunZoomStep() =>
+            (System.Action)typeof(CameraController).GetMethod("UpdateRunZoom", Private)
+                .CreateDelegate(typeof(System.Action), controller);
 
         private void AssertSpawnsOffScreen(float zoom, string label)
         {

@@ -237,6 +237,41 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void BossPullbackBacksOutFromTheRunFramingAndReturnsToIt()
+        {
+            var cameraConfig = Create(ScriptableObject.CreateInstance<CameraConfig>());
+            framing.Construct(null, null, cameraConfig, null, null, config, new RunClock());
+            SetAspect(16f / 9f);
+            var updateRunZoom = (Action)typeof(CameraController).GetMethod("UpdateRunZoom", PrivateInstance)
+                .CreateDelegate(typeof(Action), framing);
+            void Step(int frames)
+            {
+                for (int i = 0; i < frames; i++)
+                {
+                    stepFraming(1f / 60f);
+                    updateRunZoom();
+                }
+            }
+
+            Step(1);
+            float runZoom = cameraConfig.EvaluateRunZoom(true);
+            Assert.That(runZoom, Is.LessThan(1f));
+            Assert.That(framing.RunZoomScale, Is.EqualTo(runZoom));
+            float distance = framing.offset.magnitude;
+            float BiasFor(float scale) => (framing.DistanceScale * scale - 1f) * distance;
+
+            var boss = Spawn(Vector3.right * 100f);
+            Step(120);
+            Assert.That(framing.RunZoomScale, Is.EqualTo(runZoom), "the boss fight keeps the run height as its base");
+            Assert.That(framing.FogDistanceBias, Is.EqualTo(BiasFor(runZoom * (1f + config.maxPullback))).Within(1e-3f),
+                "the pullback backs out from the run height");
+
+            boss.Despawn();
+            Step(180);
+            Assert.That(framing.FogDistanceBias, Is.EqualTo(BiasFor(runZoom)).Within(1e-3f), "back to the run height");
+        }
+
+        [Test]
         public void EncounterFramingAndCompassTicksAllocateNothing()
         {
             config.introDuration = 12f;

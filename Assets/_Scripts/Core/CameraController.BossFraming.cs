@@ -33,7 +33,7 @@ namespace ProjectB.Core
             if (framedBoss != null && !framedBoss.IsDead && cam != null)
             {
                 Bounds bounds = GetFramingBounds(framedBoss);
-                // Pullback multiplies the run-zoomed distance (20.7).
+                // Pullback multiplies the run framing's distance: the fight backs out from the run height.
                 desired = RequiredPullback(cam, target.position, EffectiveOffset.magnitude * runZoomScale, CachedAspect, bounds,
                     CalculateOrthoSize(CachedAspect, ResolveConfig()) * runZoomScale, encounterConfig.viewportPadding, CachedFrameShift);
                 desired = Mathf.Max(desired, encounterConfig.fightPullback);

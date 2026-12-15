@@ -10,9 +10,9 @@ namespace ProjectB.Arena
     /// Keeps the floor's <see cref="GroundSurfaceBake"/> under the camera while the graphics level bakes the floor
     /// (<see cref="GraphicsQualityService.WantsBakedFloor"/>), and tells the service when the floor may draw from it.
     /// Runs after the camera has moved. A baked texel is about one 3D pixel at the centre of the view, in the framing
-    /// the camera plans for (<see cref="CameraController.PlannedFramingRatio"/>: the slow run zoom, the boss pullback's
-    /// full reach in a boss fight), so the floor is as sharp as the one drawn per pixel at every level. When the wanted
-    /// texel drifts (the run zoom, a boss fight, a level change, a rotated screen) a new bake is made at the new size
+    /// the camera plans for (<see cref="CameraController.PlannedFramingRatio"/>: the boss pullback's full reach in a boss
+    /// fight), so the floor is as sharp as the one drawn per pixel at every level. When the wanted
+    /// texel drifts (a boss fight, a level change, a rotated screen) a new bake is made at the new size
     /// over a few frames while the current one keeps drawing. Off the baked levels the bakes are released.
     /// </summary>
     [DefaultExecutionOrder(10000)]

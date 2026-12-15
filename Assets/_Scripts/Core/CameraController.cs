@@ -79,7 +79,7 @@ namespace ProjectB.Core
         public Vector3 EffectiveOffset => offset * DistanceScale;
         /// <summary>
         /// Meters the camera sits behind the base offset right now (lens back-off x run zoom x boss pullback);
-        /// linear fog distances add this to stay hero-relative. Negative while the run zoom holds the camera close.
+        /// linear fog distances add this to stay hero-relative. Negative while the run framing holds the camera close.
         /// </summary>
         public float FogDistanceBias
         {
@@ -254,7 +254,7 @@ namespace ProjectB.Core
 
             if (!hasAppliedFogBias) TrackFogBias(); // fog was applied for the distance before this frame's dolly
             UpdateBossFraming(Time.unscaledDeltaTime);
-            UpdateRunZoom(Time.deltaTime);
+            UpdateRunZoom();
             UpdateLead(Time.deltaTime);
             TrackFogBias();
             Vector3 targetPosition = target.position + leadOffset + EffectiveOffset * CameraDistanceScale;
@@ -352,7 +352,7 @@ namespace ProjectB.Core
 
         /// <summary>
         /// Scales the full-framing ground quad to the reserved zoom: a dolly along the optical axis scales the quad
-        /// around the hero, so the run zoom (20.7) and the boss pullback are plain multipliers.
+        /// around the hero, so the run framing and the boss pullback are plain multipliers.
         /// </summary>
         private void ApplySpawnBounds()
         {
