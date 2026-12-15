@@ -247,18 +247,19 @@ def network_conditions(mbps):
     return {'offline': False, 'latency': 40, 'downloadThroughput': mbps * 1e6 / 8, 'uploadThroughput': mbps * 1e6 / 32}
 
 
-async def wait_loaded(page, timeout_s=120.0, settle_s=11.0):
+async def wait_loaded(evaluate, timeout_s=120.0, settle_s=11.0):
+    """evaluate: an async callable taking a function source (a Playwright page's evaluate or BuildTab.evaluate)."""
     start = time.time()
     while time.time() - start < timeout_s:
         try:
-            marks = await page.evaluate('() => window.__lt ? window.__lt.marks : null')
+            marks = await asyncio.wait_for(evaluate('() => window.__lt ? window.__lt.marks : null'), 5)
             if marks and marks.get('loaderHidden') is not None:
                 break
         except Exception:
             pass  # still navigating
         await asyncio.sleep(0.25)
     await asyncio.sleep(settle_s)  # the first seconds after the loader: late links and hitches
-    return await page.evaluate(COLLECT_JS)
+    return await evaluate(COLLECT_JS)
 
 
 async def run_pc(args):
@@ -283,7 +284,7 @@ async def run_pc(args):
                     await cdp.send('Network.emulateNetworkConditions', network_conditions(args.mbps))
                 for visit in ('first', 'repeat'):
                     await page.goto(args.url, wait_until='commit')
-                    raw = await wait_loaded(page)
+                    raw = await wait_loaded(page.evaluate)
                     results.append({'run': run, 'visit': visit, 'summary': summarize(raw), 'raw': raw})
                     print_short(run, visit, results[-1]['summary'])
                 await ctx.close()
@@ -293,33 +294,30 @@ async def run_pc(args):
 
 
 async def run_phone(args):
-    import phone_cdp
-    from playwright.async_api import async_playwright
+    # Bare CDP on the build's tab only (cdp_raw, task 58): Playwright's session slows the tablet by a third.
+    from cdp_raw import BLANK_URL, BuildTab, origin
     results = []
-    async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(phone_cdp.CDP_URL)
-        page = await phone_cdp.pick_page(browser, args.url)
-        cdp = await page.context.new_cdp_session(page)
-        await page.bring_to_front()
-        await cdp.send('Page.enable')
-        await cdp.send('Network.enable')
+    async with BuildTab.open(args.url) as tab:
+        await tab.bring_to_front()
+        await tab.send('Page.enable')
+        await tab.send('Network.enable')
         if args.mbps:
-            await cdp.send('Network.emulateNetworkConditions', network_conditions(args.mbps))
+            await tab.send('Network.emulateNetworkConditions', network_conditions(args.mbps))
         for run in range(args.runs):
             salt = json.dumps('pb-load-%d' % random.randrange(1 << 30))
-            script = await cdp.send('Page.addScriptToEvaluateOnNewDocument', {'source': HOOK.replace('SALT', salt)})
+            script = await tab.send('Page.addScriptToEvaluateOnNewDocument', {'source': HOOK.replace('SALT', salt)})
             for visit in ('first', 'repeat'):
                 if visit == 'first':
-                    await cdp.send('Storage.clearDataForOrigin', {'origin': phone_cdp.origin(args.url), 'storageTypes': 'all'})
-                await cdp.send('Network.setCacheDisabled', {'cacheDisabled': visit == 'first'})
-                await page.bring_to_front()
-                await cdp.send('Page.navigate', {'url': args.url})
+                    await tab.send('Storage.clearDataForOrigin', {'origin': origin(args.url), 'storageTypes': 'all'})
+                await tab.send('Network.setCacheDisabled', {'cacheDisabled': visit == 'first'})
+                await tab.bring_to_front()
+                await tab.send('Page.navigate', {'url': args.url})
                 await asyncio.sleep(1.0)
-                raw = await wait_loaded(page)
+                raw = await wait_loaded(tab.evaluate)
                 results.append({'run': run, 'visit': visit, 'summary': summarize(raw), 'raw': raw})
                 print_short(run, visit, results[-1]['summary'])
-            await cdp.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': script['identifier']})
-            await page.goto(phone_cdp.BLANK_URL)  # stop the build between runs: the device cools down
+            await tab.send('Page.removeScriptToEvaluateOnNewDocument', {'identifier': script['identifier']})
+            await tab.send('Page.navigate', {'url': BLANK_URL})  # stop the build between runs: the device cools down
             await asyncio.sleep(5)
     return results
 

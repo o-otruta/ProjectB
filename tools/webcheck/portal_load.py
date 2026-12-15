@@ -36,7 +36,7 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import load_timeline as lt  # noqa: E402
-import phone_cdp  # noqa: E402
+import cdp_raw  # noqa: E402
 
 ADB = os.environ.get('ADB', r'C:\Program Files\Unity\Hub\Editor\6000.5.5f1\Editor\Data\PlaybackEngines\AndroidPlayer\SDK\platform-tools\adb.exe')
 
@@ -193,7 +193,7 @@ async def run_once(a, run):
     from playwright.async_api import async_playwright
     salt = json.dumps('pb-portal-%d' % random.randrange(1 << 30))
     async with async_playwright() as p:
-        browser = await p.chromium.connect_over_cdp(phone_cdp.CDP_URL)
+        browser = await p.chromium.connect_over_cdp(cdp_raw.CDP_HTTP)
         page = next((pg for ctx in browser.contexts for pg in ctx.pages if a.match in pg.url), None)
         if page is None:
             sys.exit(f'no tab whose address contains {a.match!r}')
