@@ -1,4 +1,5 @@
 mergeInto(LibraryManager.library, {
+    ProjectB_RegisterBrowserHooks__deps: ['$WEBAudio'],
     ProjectB_RegisterBrowserHooks: function(gameObjectNamePtr) {
         if (window.__projectbHooksInstalled) return;
         window.__projectbHooksInstalled = true;
@@ -21,7 +22,26 @@ mergeInto(LibraryManager.library, {
             } catch (err) {}
         }
 
+        // Run In Background is on, so Unity no longer pauses its audio when the page loses focus; a hidden tab stops
+        // the frames but not the WebAudio sources already playing. Suspend the context while the page is hidden and
+        // resume only a context we suspended: Unity's own statechange handler pauses and resumes its channels.
+        var audioSuspendedByHidden = false;
+        function setAudioHidden(isHidden) {
+            try {
+                var ctx = WEBAudio && WEBAudio.audioContext;
+                if (!ctx) return;
+                if (isHidden && ctx.state === "running") {
+                    audioSuspendedByHidden = true;
+                    ctx.suspend().catch(function() {});
+                } else if (!isHidden && audioSuspendedByHidden) {
+                    audioSuspendedByHidden = false;
+                    ctx.resume().catch(function() {});
+                }
+            } catch (err) {}
+        }
+
         document.addEventListener("visibilitychange", function() {
+            setAudioHidden(document.hidden);
             notifyHidden(document.hidden);
         });
 
@@ -35,6 +55,7 @@ mergeInto(LibraryManager.library, {
         });
 
         window.addEventListener("pagehide", function() {
+            setAudioHidden(true);
             notifyHidden(true);
         });
 

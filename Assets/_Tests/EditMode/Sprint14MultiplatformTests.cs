@@ -1895,7 +1895,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void WebBuildConfiguration_PlayerSettings_Brotli_StrippingLow_NoRunInBackground()
+        public void WebBuildConfiguration_PlayerSettings_Brotli_StrippingLow_RunInBackground()
         {
             // The Web profile overrides Player Settings; global PlayerSettings only reflect them while it is active.
             var profile = AssetDatabase.LoadAssetAtPath<BuildProfile>(WebBuildProfilePath);
@@ -1905,7 +1905,9 @@ namespace ProjectB.Tests.EditMode
                 Assert.Ignore("Web Build Profile is not active; switch to it to check WebGL Player Settings.");
             }
 
-            Assert.IsFalse(PlayerSettings.runInBackground, "runInBackground must be false for WebGL");
+            // The game pauses the run itself on blur / hidden page (WebBrowserLifecycle, HiddenPageRunGuard) and the
+            // bridge suspends audio in a hidden tab, so Unity must not freeze the menu whenever the page loses focus.
+            Assert.IsTrue(PlayerSettings.runInBackground, "runInBackground must be true for WebGL: the game pauses the run itself");
             Assert.AreEqual(WebGLCompressionFormat.Brotli, PlayerSettings.WebGL.compressionFormat);
             // Unity 6 Medium (--rule-set=Aggressive) strips VContainer.InjectAttribute : PreserveAttribute even with link.xml; Low (--rule-set=Conservative) preserves it.
             Assert.AreEqual(ManagedStrippingLevel.Low, PlayerSettings.GetManagedStrippingLevel(NamedBuildTarget.WebGL));

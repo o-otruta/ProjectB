@@ -38,10 +38,6 @@ namespace ProjectB.UI
         private float probeTopUpMax;
         private float probeNextTopUp;
         private int probeMixCursor;
-        private bool probeKeepsRunning;
-#if !UNITY_EDITOR
-        private bool probeOriginalRunInBackground;
-#endif
         private ProjectB.Core.BalanceBot.BalanceBotBrain probeBot;
 
         private void RegisterProbe() => WebBrowserBridge.RegisterProbe(gameObject.name);
@@ -287,17 +283,10 @@ namespace ProjectB.UI
         }
 
 
-        // A blurred page is not paused by the game, and the player keeps running too: with Run In Background off,
-        // Unity does not keep running content whose page lost focus. The editor writes Application.runInBackground
-        // into the project settings, so it is left alone there.
+        // A blurred page is not paused by the game. Run In Background is on in the project, so the player itself keeps
+        // running without focus; only the game's own auto-pause has to be switched off.
         private void SetProbeKeepRunning(bool keep)
         {
-#if !UNITY_EDITOR
-            if (keep && !probeKeepsRunning) probeOriginalRunInBackground = Application.runInBackground;
-            if (keep) Application.runInBackground = true;
-            else if (probeKeepsRunning) Application.runInBackground = probeOriginalRunInBackground;
-#endif
-            probeKeepsRunning = keep;
             GameManager.DebugKeepRunningInBackground = keep;
         }
 
