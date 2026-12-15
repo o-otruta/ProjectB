@@ -349,7 +349,9 @@ namespace ProjectB.Tests.EditMode
             r.System.Surfaces.Create(SurfaceType.Ice, puddle, 1f, 60f, ElementOwner.Hero);
             GoblinShamanEnemy shaman = Spawn(r, new Vector3(-6f, 0f, 0f));
             Renderer renderer = shaman.transform.Find("Visuals").GetComponent<Renderer>();
-            Material glow = renderer.sharedMaterials[1];
+            // Body and glow are one material (backlog 59): its masked emission lights only the orb.
+            Assert.AreEqual(1, renderer.sharedMaterials.Length);
+            Material glow = renderer.sharedMaterial;
             Color restingEmission = glow.GetColor("_EmissionColor");
 
             shaman.PlaceAt(puddle);

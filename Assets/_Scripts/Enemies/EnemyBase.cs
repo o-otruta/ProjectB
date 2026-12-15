@@ -534,6 +534,8 @@ namespace ProjectB.Enemies
             CacheEnemyRenderers();
             if (!IsBoss)
             {
+                // One draw per enemy instead of body + glow (backlog 59); before the copies, so they copy the merge.
+                GlowSubmeshMerge.Apply(enemyRenderers);
                 lookMaterials = GetComponent<EnemyLookMaterials>();
                 if (lookMaterials == null) lookMaterials = gameObject.AddComponent<EnemyLookMaterials>();
                 lookMaterials.Bind(enemyRenderers);

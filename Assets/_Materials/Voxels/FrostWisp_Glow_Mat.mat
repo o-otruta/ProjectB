@@ -29,7 +29,7 @@ Material:
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _EmissionMap:
-        m_Texture: {fileID: 2800000, guid: 462b08f18a79dd946b6aafd1d66f0020, type: 3}
+        m_Texture: {fileID: 2800000, guid: c656f5bee744ac94384705a38dfaa4a9, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _MainTex:
@@ -41,6 +41,10 @@ Material:
     - _BobAmplitude: 0.1
     - _BobSpeed: 2.6
     - _Cutoff: 0.5
+    - _GrassWind: 0
+    - _GrassWindAmplitude: 0.045
+    - _GrassWindScale: 0.35
+    - _GrassWindSpeed: 1.8
     - _HeightAO: 0.25
     - _HeightAORange: 0.75
     - _HitFlash: 0
@@ -48,10 +52,12 @@ Material:
     - _RimPower: 2.6
     - _Smoothness: 0.14
     - _SpinSpeed: 90
+    - _StatusIce: 0
     m_Colors:
     - _BaseColor: {r: 1, g: 1, b: 1, a: 1}
     - _Color: {r: 1, g: 1, b: 1, a: 1}
     - _EmissionColor: {r: 1.8, g: 1.8, b: 1.8, a: 1}
     - _RimColor: {r: 0, g: 0, b: 0, a: 0}
+    - _StatusTint: {r: 0, g: 0, b: 0, a: 0}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
