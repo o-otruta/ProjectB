@@ -200,6 +200,41 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0, allocations, $"An oil slime death allocated {allocations} times");
         }
 
+        [Test]
+        public void FrostSlime_LeavesEnemyIcePuddleOnDeath_AndDespawnLeavesNone()
+        {
+            ElementalSystem system = NewSystem(out GameEventBus bus);
+            var data = AssetDatabase.LoadAssetAtPath<OilSlimeEnemyData>("Assets/_ScriptableObjects/Enemies/FrostSlimeData.asset");
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/FrostSlime.prefab");
+            Assert.IsNotNull(data);
+            Assert.IsNotNull(prefab);
+            Assert.AreEqual(SurfaceType.Ice, data.puddleType);
+            Assert.AreEqual(GroundMarkKind.Slime, data.deathMark);
+            Assert.AreSame(prefab, data.modelPrefab);
+
+            Vector3 at = new Vector3(4f, 0f, -3f);
+            var go = Track(Object.Instantiate(prefab));
+            var slime = go.GetComponent<OilSlimeEnemy>();
+            slime.SetElementalSystem(system);
+            Revive(slime, data, at, bus);
+            Kill(slime);
+
+            Assert.IsTrue(system.Surfaces.TryGetSurfaceAt(at, out SurfaceInfo info), "Ice where FrostSlime died");
+            Assert.AreEqual(SurfaceType.Ice, info.Type);
+            Assert.AreEqual(ElementOwner.Enemy, info.Owner);
+            Assert.AreEqual(data.puddleDuration, info.Remaining, 0.001f);
+
+            for (int i = 0; i < 65; i++) system.TickEnvironment(0.1f);
+            Assert.AreEqual(0, system.Surfaces.CellsOf(SurfaceType.Ice), "The ice melts after its duration");
+
+            var despawnedGo = Track(Object.Instantiate(prefab));
+            var despawned = despawnedGo.GetComponent<OilSlimeEnemy>();
+            despawned.SetElementalSystem(system);
+            Revive(despawned, data, Vector3.zero, bus);
+            despawned.Despawn();
+            Assert.AreEqual(0, system.Surfaces.CellsOf(SurfaceType.Ice));
+        }
+
         // ---------------------------------------------------------------- plumbing
 
         private ElementalSystem NewSystem(out GameEventBus bus)

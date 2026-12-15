@@ -89,6 +89,24 @@ MonoBehaviour:
   - id: BoneGolemData
     nameKey: ui.gameover.source.bone_golem
     category: melee
+  - id: SnowlingData
+    nameKey: ui.gameover.source.snowling
+    category: melee
+  - id: FrostSlimeData
+    nameKey: ui.gameover.source.frost_slime
+    category: melee
+  - id: YetiData
+    nameKey: ui.gameover.source.yeti
+    category: melee
+  - id: SnowmanArcherData
+    nameKey: ui.gameover.source.snowman_archer
+    category: projectile
+  - id: IceMageData
+    nameKey: ui.gameover.source.ice_mage
+    category: projectile
+  - id: IceGolemData
+    nameKey: ui.gameover.source.ice_golem
+    category: melee
   - id: EnemyProjectile
     nameKey: ui.gameover.source.projectile
     category: projectile

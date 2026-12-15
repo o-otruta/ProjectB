@@ -400,6 +400,48 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(before, r.Pool.ElementMaterialCount);
         }
 
+        [Test]
+        public void IceMage_PrefersEnemyIcePuddle_TintsOrb_AndCastsFrostBolt()
+        {
+            Rig r = NewRig();
+            var iceData = AssetDatabase.LoadAssetAtPath<GoblinShamanEnemyData>("Assets/_ScriptableObjects/Enemies/IceMageData.asset");
+            var icePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/IceMage.prefab");
+            Assert.IsNotNull(iceData);
+            Assert.IsNotNull(icePrefab);
+            Assert.IsTrue(iceData.preferEnemyPuddles);
+            Assert.AreSame(icePrefab, iceData.modelPrefab);
+
+            Vector3 puddle = new Vector3(2f, 0f, 0f);
+            r.System.Surfaces.Create(SurfaceType.Ice, puddle, 1.2f, 60f, ElementOwner.Enemy);
+
+            var go = Track(Object.Instantiate(icePrefab));
+            var mage = go.GetComponent<GoblinShamanEnemy>();
+            Assert.IsNotNull(mage);
+            mage.SetElementalSystem(r.System);
+            mage.SetProjectilePool(r.Pool);
+            go.SetActive(true);
+            mage.PlaceAt(puddle);
+            mage.Initialize(iceData, r.Hero.transform, null, new GameEventBus(), 1f);
+
+            Renderer renderer = mage.transform.Find("Visuals").GetComponentInChildren<Renderer>(true);
+            Assert.IsNotNull(renderer);
+            Assert.AreEqual(1, renderer.sharedMaterials.Length, "Ice Mage uses a single merged material");
+            Material mat = renderer.sharedMaterial;
+
+            Think(mage, 0.3f);
+            Assert.AreEqual(ShamanState.Cast, mage.State);
+            Assert.AreEqual(Element.Frost, mage.CastElement);
+            Color expected = cfg.GetElementColor(Element.Frost) * iceData.orbGlowIntensity;
+            Color lit = mat.GetColor("_EmissionColor");
+            Assert.AreEqual(expected.r, lit.r, 0.01f);
+            Assert.AreEqual(expected.g, lit.g, 0.01f);
+            Assert.AreEqual(expected.b, lit.b, 0.01f);
+            Assert.IsFalse(renderer.HasPropertyBlock());
+
+            EnemyProjectile bolt = CastOnce(mage, r);
+            Assert.AreEqual(Element.Frost, bolt.Element);
+        }
+
         // ---------------------------------------------------------------- plumbing
 
         private Rig NewRig()

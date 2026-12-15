@@ -138,6 +138,7 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void IceWasteSchedule_HasElevenSlots_ScaledCurves_AndFrostLichAtFifteenMinutes()
         {
+            var forest = LoadForest();
             var swamp = Resources.Load<RunScheduleConfig>("RunSchedules/RunSchedule_Swamp");
             var ice = Resources.Load<RunScheduleConfig>("RunSchedules/RunSchedule_Ice");
             var (_, density) = LoadWaveData();
@@ -154,17 +155,17 @@ namespace ProjectB.Tests.EditMode
 
             var expectedRoster = new (string asset, float debut, float weight)[]
             {
-                ("SkeletonData", 0f, 1.4f),
+                ("SnowlingData", 0f, 1.4f),
                 ("BatData", 35f, 0.6f),
-                ("ToxicSlimeData", 70f, 0.8f),
-                ("SwampZombieData", 105f, 1.6f),
+                ("FrostSlimeData", 70f, 0.8f),
+                ("YetiData", 105f, 1.6f),
                 ("FrostWispData", 140f, 1.0f),
                 ("OrcChargerData", 180f, 1.0f),
                 ("ShieldOrcData", 300f, 0.9f),
-                ("SkeletonArcherData", 405f, 1.0f),
+                ("SnowmanArcherData", 405f, 1.0f),
                 ("VoidSummonerData", 525f, 0.8f),
-                ("BogWitchData", 630f, 0.9f),
-                ("BoneGolemData", 705f, 0.8f),
+                ("IceMageData", 630f, 0.9f),
+                ("IceGolemData", 705f, 0.8f),
             };
             Assert.AreEqual(expectedRoster.Length, ice.enemies.Length);
             for (int i = 0; i < expectedRoster.Length; i++)
@@ -177,6 +178,38 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(debut, e.debutSeconds, 1e-3f, asset);
                 Assert.AreEqual(0f, e.endSeconds, 1e-3f, asset);
                 Assert.AreEqual(weight, e.spawnWeight, 1e-4f, asset);
+            }
+
+            Assert.AreEqual(EnemyTier.Regular, ice.enemies[3].enemy.tier);
+            Assert.Less(ice.enemies[3].enemy.speed, ice.enemies[0].enemy.speed);
+            Assert.Greater(ice.enemies[3].enemy.hp, ice.enemies[0].enemy.hp);
+
+            Assert.AreEqual(GroundMarkKind.None, ice.enemies[0].enemy.deathMark, "Snowling leaves no death mark");
+            Assert.AreEqual(GroundMarkKind.Slime, ice.enemies[2].enemy.deathMark, "Frost Slime leaves a slime mark");
+            Assert.AreEqual(GroundMarkKind.None, ice.enemies[3].enemy.deathMark, "Yeti leaves no death mark");
+            Assert.AreEqual(GroundMarkKind.None, ice.enemies[7].enemy.deathMark, "Snowman Archer leaves no death mark");
+            Assert.AreEqual(GroundMarkKind.None, ice.enemies[9].enemy.deathMark, "Ice Mage leaves no death mark");
+            Assert.AreEqual(GroundMarkKind.None, ice.enemies[10].enemy.deathMark, "Ice Golem leaves no death mark");
+
+            IReadOnlyList<SpawnPatternData> forestPatterns = RunScheduleConfig.FormationsFor(forest, density);
+            IReadOnlyList<SpawnPatternData> icePatterns = RunScheduleConfig.FormationsFor(ice, density);
+            Assert.AreEqual(forestPatterns.Count, icePatterns.Count);
+            for (int i = 0; i < forestPatterns.Count; i++)
+            {
+                var forestPattern = forestPatterns[i];
+                var icePattern = icePatterns[i];
+                if (forestPattern.patternId == "goblin_corridor")
+                {
+                    Assert.AreEqual("snowling_corridor", icePattern.patternId);
+                    Assert.AreSame(ice.enemies[0].enemy, icePattern.overrideEnemy);
+                    Assert.AreEqual(forestPattern.minMinute, icePattern.minMinute);
+                    Assert.AreEqual(forestPattern.streamDuration, icePattern.streamDuration);
+                    Assert.AreEqual(forestPattern.streamBatchInterval, icePattern.streamBatchInterval);
+                    Assert.AreEqual(forestPattern.streamBatchSize, icePattern.streamBatchSize);
+                    Assert.AreEqual(forestPattern.hpScale, icePattern.hpScale);
+                    Assert.AreEqual(forestPattern.allowElite, icePattern.allowElite);
+                }
+                else Assert.AreSame(forestPattern, icePattern);
             }
 
             AssertScaledCurve(swamp.hpByMinute, ice.hpByMinute, 1.2f, "hpByMinute");
@@ -192,6 +225,11 @@ namespace ProjectB.Tests.EditMode
             for (int i = 0; i < ice.enemies.Length; i++)
             {
                 CollectionAssert.Contains(poolRoster, ice.enemies[i].enemy);
+            }
+            foreach (string replaced in new[] { "GoblinRaiderData", "ToxicSlimeData", "SwampZombieData", "SkeletonArcherData", "BogWitchData", "BoneGolemData" })
+            {
+                var gone = AssetDatabase.LoadAssetAtPath<EnemyData>($"Assets/_ScriptableObjects/Enemies/{replaced}.asset");
+                CollectionAssert.DoesNotContain(poolRoster, gone, $"{replaced} should not warm on Ice Waste");
             }
         }
 

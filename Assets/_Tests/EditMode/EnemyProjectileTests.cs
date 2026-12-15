@@ -145,6 +145,27 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void SnowmanWeapon_LaunchesTheCarrotAlongItsHeading_WithoutAnArc()
+        {
+            var snowman = AssetDatabase.LoadAssetAtPath<ShootingEnemyData>("Assets/_ScriptableObjects/Enemies/SnowmanArcherData.asset");
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Prefabs/Enemies/Visuals/Carrot_Visual.prefab");
+            Assert.IsNotNull(snowman, "SnowmanArcherData.asset");
+            Assert.IsNotNull(model, "Carrot_Visual.prefab");
+            var pool = new EnemyProjectilePool();
+            pools.Add(pool);
+            Vector3 heading = new Vector3(3f, 0f, -2f).normalized;
+            Vector3 start = new Vector3(0f, 1f, 0f);
+            EnemyProjectile carrot = pool.Spawn(snowman.weaponData, start, heading, snowman.weaponData.damage, null, null);
+            Assert.AreSame(model.GetComponentInChildren<MeshFilter>().sharedMesh,
+                carrot.GetComponentInChildren<MeshFilter>().sharedMesh);
+            Assert.AreEqual(0f, carrot.ArcHeight);
+            for (int i = 0; i < 20; i++) carrot.Advance(Step);
+            Assert.Less(Vector3.Distance(carrot.transform.forward, heading), 1e-5f);
+            Assert.Less(Vector3.Distance(carrot.transform.position, start + heading * (20 * Step * carrot.Speed)), 1e-4f);
+            Assert.AreEqual(0f, carrot.ArcOffset);
+        }
+
+        [Test]
         public void Flight_AllocatesNothing()
         {
             Transform hero = Track(new GameObject("ProjectileTestHero")).transform;

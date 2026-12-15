@@ -315,6 +315,10 @@ namespace ProjectB.Tests.EditMode
             AssertFrames("BloatedCorpse", "BloatedCorpse_Attack_00", "BloatedCorpse_Attack_01");
             AssertFrames("SkeletonArcher", "SkeletonArcher_Shoot_00", "SkeletonArcher_Shoot_01");
             AssertFrames("BogWitch", "BogWitch_Cast_00", "BogWitch_Cast_01");
+            AssertFrames("Snowling", "Snowling_Attack_00", "Snowling_Attack_01");
+            AssertFrames("Yeti", "Yeti_Attack_00", "Yeti_Attack_01");
+            AssertFrames("SnowmanArcher", "SnowmanArcher_Shoot_00", "SnowmanArcher_Shoot_01");
+            AssertFrames("IceMage", "IceMage_Cast_00", "IceMage_Cast_01");
 
             AssertScale("OrcChargerData", 1.3f);
             AssertScale("ShieldOrcData", 1.3f);

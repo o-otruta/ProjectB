@@ -321,6 +321,40 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void IceGolem_SwapsShellAndCoreVisuals_AndDoublesCoreSpeed()
+        {
+            var iceGolemData = AssetDatabase.LoadAssetAtPath<SiegeGolemiteEnemyData>("Assets/_ScriptableObjects/Enemies/IceGolemData.asset");
+            Assert.IsNotNull(iceGolemData);
+            Assert.IsNotNull(iceGolemData.modelPrefab);
+
+            var cfg = CreateRules();
+            var (_, heroHealth, _, bus) = CreateHero();
+            var waveGo = Track(new GameObject("IceGolemWaveMgr", typeof(EnemySpawner)));
+            var waveMgr = waveGo.GetComponent<EnemySpawner>();
+            SetPrivateField(waveMgr, "enemyRules", cfg);
+            waveMgr.Construct(heroHealth, null, bus, null);
+            waveMgr.EnsurePoolsInitialized();
+
+            var golem = waveMgr.SpawnEventEnemy(iceGolemData, Vector3.right * 5f) as SiegeGolemiteEnemy;
+            Assert.IsNotNull(golem);
+
+            Transform shellTr = golem.transform.Find("Visuals/ShellVisuals");
+            Transform coreTr = golem.transform.Find("Visuals/CoreVisuals");
+            Assert.IsNotNull(shellTr);
+            Assert.IsNotNull(coreTr);
+            Assert.IsTrue(shellTr.gameObject.activeSelf);
+            Assert.IsFalse(coreTr.gameObject.activeSelf);
+
+            float phase1Speed = golem.EffectiveMoveSpeed;
+            int bigRaw = golem.CurrentShellHp + iceGolemData.shellFlatArmor + 20;
+            golem.TakeDamageFrom(bigRaw, isCrit: true, Vector3.zero, isAoE: false);
+            Assert.IsTrue(golem.IsShellBroken);
+            Assert.IsFalse(shellTr.gameObject.activeSelf);
+            Assert.IsTrue(coreTr.gameObject.activeSelf);
+            Assert.AreEqual(phase1Speed * iceGolemData.coreSpeedMultiplier, golem.EffectiveMoveSpeed, 0.01f);
+        }
+
+        [Test]
         public void Sprint16Assets_ModelsMaterialsPrefabsIconsAndWaveSchedule_AreValid()
         {
             string[] blends = { "SplitterSlime", "SplitSlimelet", "FrostWisp", "SiegeGolemite" };

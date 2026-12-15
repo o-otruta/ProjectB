@@ -196,20 +196,7 @@ namespace ProjectB.EditorScripts
                 var enemy = AssetDatabase.LoadAssetAtPath<EnemyData>(path);
                 if (enemy == null) continue;
 
-                string key = ResolveEnemyTemplateKey(enemy.name);
-                Color32 frameCol = enemy switch
-                {
-                    SiegeGolemiteEnemyData => FireOrange,
-                    FrostWispEnemyData => IceBlue,
-                    SplitterEnemyData => Green,
-                    SummonerEnemyData => Purple,
-                    ShieldedEnemyData => Silver,
-                    ExploderEnemyData => FireRed,
-                    FleeingLootEnemyData => Gold,
-                    _ => Crimson
-                };
-                enemy.icon = GetOrCreateSprite($"enemy_{enemy.name}", framed: true, spriteCache, key, frameCol);
-                EditorUtility.SetDirty(enemy);
+                AssignEnemyIcon(enemy, spriteCache);
             }
 
             AssetDatabase.SaveAssets();
@@ -217,6 +204,40 @@ namespace ProjectB.EditorScripts
             // New ability or ultimate icons must join the HUD atlas, or each becomes its own HUD draw call.
             ProjectB.EditorScripts.UiKit.HudIconAtlasBuilder.Build();
             Debug.Log($"[VoxelIconGenerator] Generated {spriteCache.Count} voxel sprites and assigned icons to all ScriptableObjects.");
+        }
+
+        /// <summary>Generates and assigns collection icons only for the named EnemyData assets.</summary>
+        public static void GenerateEnemyIcons(params string[] enemyAssetNames)
+        {
+            if (enemyAssetNames == null || enemyAssetNames.Length == 0) return;
+            EnsureFolder(ICON_OUTPUT_DIR);
+            var spriteCache = new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < enemyAssetNames.Length; i++)
+            {
+                string path = $"Assets/_ScriptableObjects/Enemies/{enemyAssetNames[i]}.asset";
+                var enemy = AssetDatabase.LoadAssetAtPath<EnemyData>(path);
+                if (enemy != null) AssignEnemyIcon(enemy, spriteCache);
+            }
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+        }
+
+        private static void AssignEnemyIcon(EnemyData enemy, Dictionary<string, Sprite> spriteCache)
+        {
+            string key = ResolveEnemyTemplateKey(enemy.name);
+            Color32 frameCol = enemy switch
+            {
+                SiegeGolemiteEnemyData => FireOrange,
+                FrostWispEnemyData => IceBlue,
+                SplitterEnemyData => Green,
+                SummonerEnemyData => Purple,
+                ShieldedEnemyData => Silver,
+                ExploderEnemyData => FireRed,
+                FleeingLootEnemyData => Gold,
+                _ => Crimson
+            };
+            enemy.icon = GetOrCreateSprite($"enemy_{enemy.name}", framed: true, spriteCache, key, frameCol);
+            EditorUtility.SetDirty(enemy);
         }
 
         private static Sprite GetOrCreateSprite(
@@ -1922,6 +1943,120 @@ namespace ProjectB.EditorScripts
                     "................",
                     "................",
                 },
+                ["enemy_snowling"] = new[]
+                {
+                    "................",
+                    "...KK......KK...",
+                    "...KIWK..KWIK...",
+                    "....KIWKKWIK....",
+                    "....KWWWWWWK....",
+                    "...KWWYWWYWWK...",
+                    "...KWWIIIIWWK...",
+                    "....KIIWWIIK....",
+                    "....KDDDDDDK....",
+                    "...KWIWWWWWIWK..",
+                    "...KWKWWWWKWK...",
+                    "....KKDKKDKK....",
+                    ".....KDK.KDK....",
+                    ".....KK...KK....",
+                    "................",
+                    "................",
+                },
+                ["enemy_frost_slime"] = new[]
+                {
+                    "................",
+                    ".......KK.......",
+                    "......KWWK.KK...",
+                    ".....KIWWK.KWK..",
+                    "....KKIIIKKIWK..",
+                    "...KIIWWWWIIIK..",
+                    "..KIIWIIIIWIIIK.",
+                    "..KIIKIIIIKIIIK.",
+                    "..KIYYIIIIYYIIK.",
+                    "..KIIIIIIIIIIIK.",
+                    "..KJJIIIIIIIIJK.",
+                    "...KJJJJJJJJJK..",
+                    "....KKKKKKKKK...",
+                    "................",
+                    "................",
+                    "................",
+                },
+                ["enemy_yeti"] = new[]
+                {
+                    "................",
+                    "......KKKK......",
+                    ".....KWWWWK.....",
+                    "....KWWDDWWK....",
+                    "...KWWYDDYWWK...",
+                    "...KWWDDDDWWK...",
+                    "..KKWSSSSSSWKK..",
+                    ".KIIKDDDDDDKSSK.",
+                    ".KIIKDDDDDDKSSK.",
+                    ".KJJKKDDDDKKSWK.",
+                    "..KK.KDDDDK..K..",
+                    ".....KDK.KDK....",
+                    "....KDDK.KDDK...",
+                    "....KKK...KKK...",
+                    "................",
+                    "................",
+                },
+                ["enemy_snowman_archer"] = new[]
+                {
+                    "................",
+                    ".....KKKKKK.....",
+                    ".....KDDDDK.....",
+                    ".....KIIIIK.....",
+                    "...KKKKKKKKKK...",
+                    "....KWWWWWWK....",
+                    "....KWYWWYWK....",
+                    "....KWWOOOWK....",
+                    "....KDDDDDDK....",
+                    "...KWWWWWWWWK...",
+                    "...KWWKWWKWWK...",
+                    "....KWWWWWWK....",
+                    "....KSSSSSSK....",
+                    ".....KKKKKK.....",
+                    "................",
+                    "................",
+                },
+                ["enemy_ice_mage"] = new[]
+                {
+                    "................",
+                    "....K..KK..K....",
+                    "...KIKKWWKKIK...",
+                    "...KIWKDDKWIK...",
+                    "....KKDDDDKK....",
+                    "....KDYDDYDK..K.",
+                    "....KDDDDDDK.KYK",
+                    "....KJJJJJJK.KWK",
+                    "...KJJDDDDJJK.K.",
+                    "...KJJDDDDJJK...",
+                    "..KJJJDDDDJJJK..",
+                    "..KDDDDDDDDDDK..",
+                    "...KKKKKKKKKK...",
+                    "................",
+                    "................",
+                    "................",
+                },
+                ["enemy_ice_golem"] = new[]
+                {
+                    "................",
+                    "....KK....KK....",
+                    "...KIWK..KWIK...",
+                    "...KSSKKKKSSK...",
+                    "..KSSKDDDDKSSK..",
+                    "..KSDWYDDYWDSK..",
+                    "..KDDDKYYKDDDK..",
+                    "..KDDKYYYYKDDK..",
+                    "..KDDKIIIIKDDK..",
+                    "..KSSDDDDDDSSK..",
+                    "...KSDKKKKDSK...",
+                    "...KDK....KDK...",
+                    "...KKK....KKK...",
+                    "................",
+                    "................",
+                    "................",
+                },
                 ["enemy_slime"] = new[]
                 {
                     "................",
@@ -2182,6 +2317,12 @@ namespace ProjectB.EditorScripts
                 case "SkeletonArcherData": return "enemy_skeleton_archer";
                 case "BogWitchData": return "enemy_bog_witch";
                 case "BoneGolemData": return "enemy_bone_golem";
+                case "SnowlingData": return "enemy_snowling";
+                case "FrostSlimeData": return "enemy_frost_slime";
+                case "YetiData": return "enemy_yeti";
+                case "SnowmanArcherData": return "enemy_snowman_archer";
+                case "IceMageData": return "enemy_ice_mage";
+                case "IceGolemData": return "enemy_ice_golem";
             }
             if (string.IsNullOrEmpty(enemyName)) return "enemy_slime";
             if (enemyName.Contains("Splitter")) return "enemy_splitter_slime";

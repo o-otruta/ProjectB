@@ -19,6 +19,12 @@ namespace ProjectB.Enemies
 
         protected override bool UsesFlankApproach => false;
 
+        /// <summary>Raised when a shot actually spawns (never on an interrupted windup or blind hold); passes seconds until the next shot cooldown elapses.</summary>
+        public event System.Action<float> ShotFired;
+
+        /// <summary>Raised when the shooter is initialized for a new life (pool reuse).</summary>
+        public event System.Action Initialized;
+
         /// <summary>The enemy stands winding up a shot (<see cref="ShootingEnemyData.windupSeconds"/>).</summary>
         public bool IsWindingUp => windupRemaining >= 0f;
 
@@ -55,6 +61,7 @@ namespace ProjectB.Enemies
             nextFireTime = Time.time + RandomAttackDelay(); // Рассинхронизация
             wasInRange = false;
             windupRemaining = -1f;
+            Initialized?.Invoke();
         }
 
         protected override void UpdateMovement()
@@ -176,7 +183,7 @@ namespace ProjectB.Enemies
 
             int finalDamage = Mathf.Max(1, Mathf.RoundToInt(shootingData.weaponData.damage * currentDamageMultiplier));
 
-            sharedProjectilePool.Spawn(
+            EnemyProjectile spawned = sharedProjectilePool.Spawn(
                 shootingData.weaponData,
                 spawnPos,
                 shootDirection,
@@ -186,6 +193,13 @@ namespace ProjectB.Enemies
                 HeroDamageSourceId,
                 ShotElement,
                 fromBoss: IsBossOrMiniBoss);
+            if (spawned != null)
+            {
+                float cooldown = nextFireTime > Time.time
+                    ? nextFireTime - Time.time
+                    : shootingData.weaponData.attackCooldown;
+                ShotFired?.Invoke(cooldown);
+            }
         }
     }
 }

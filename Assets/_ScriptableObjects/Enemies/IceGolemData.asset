@@ -1,0 +1,37 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 158e2564f073c044cb42a8d34ae9ea16, type: 3}
+  m_Name: IceGolemData
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.SiegeGolemiteEnemyData
+  hp: 90
+  speed: 1.9
+  contactDamage: 18
+  damageCooldown: 1
+  attackTimingJitter: 1
+  contactRadius: 1.25
+  biteSlowFactor: 0.85
+  biteSlowDuration: 0.4
+  xpDrop: 8
+  coinDropChance: 0.38
+  coinDrop: 3
+  tier: 2
+  bypassTierScaling: 0
+  modelPrefab: {fileID: 1783590862744725810, guid: aa23e3fa3e2cc2040a3c5d0a7959e40d, type: 3}
+  castRealShadow: 0
+  deathColor: {r: 0.32, g: 0.46, b: 0.62, a: 1}
+  deathMark: 0
+  attackMotionScale: 1.3
+  icon: {fileID: 21300000, guid: b17f62e90f5c9ee48841bb49a412fb03, type: 3}
+  shellHp: 130
+  shellFlatArmor: 18
+  shellMinDamagePercent: 0.15
+  coreSpeedMultiplier: 2
