@@ -109,43 +109,50 @@ def spruce(name, small):
 
 
 def crystal(p, x, y, h, width, lean_x, lean_y, heading, seed):
-    """A tall faceted shard after the author's mockup: light ice with a lit and a shaded half,
-    a pointed crown and a short dark base."""
+    """A shard after the author's mockup (outline 15.12.2026): widest at the foot and narrowing all the way up to a
+    sharp tip, a flattened diamond in section like a blade with a ridge, a lit and a shaded half, a white tip."""
     cs, sn = math.cos(heading), math.sin(heading)
     for z in range(h):
         t = z / max(1, h - 1)
         cx, cy = x + lean_x * t, y + lean_y * t
-        r = max(0.55, width * min(0.75 + 2.5 * t, 1.0, (1.02 - t) / 0.34))
+        r = max(0.55, width * (1.0 - t ** 1.5) ** 0.9 * (1.12 if t < 0.06 else 1.0))
+        flat = r * 0.72
         for py in range(math.floor(cy - r), math.ceil(cy + r) + 1):
             for px in range(math.floor(cx - r), math.ceil(cx + r) + 1):
                 dx, dy = px - cx, py - cy
                 u, v = dx * cs + dy * sn, dy * cs - dx * sn
-                if max(abs(u), abs(v)) > r or abs(u) + abs(v) > r * 1.54:
+                if abs(u) / max(0.55, flat) + abs(v) / r > 1.0:
                     continue
-                n = vnoise(px, py, z, 5.0, seed)
-                if t < 0.12:
+                if t < 0.08:
                     col = ICE_DARK
                 elif u > -0.2:
-                    col = ICE_TIP if u > 0.6 and v > 0.3 and n > 0.6 else ICE_LIGHT
+                    col = ICE_LIGHT
                 else:
                     col = ICE
-                if t > 0.78:
+                if t > 0.82:
                     col = ICE_TIP
                 p.vox[px, py, z] = (col, col == ICE_TIP and t > 0.94)
 
 
+CRYSTAL_VOXEL = 0.7  # the large crystal uses 7 cm voxels instead of 10 cm: finer steps along the blades (author 15.12.2026)
+
+
 def crystals(name, large):
-    m, p = model(name, 1.0 if large else 0.5)
-    specs = [(0, 0, 36, 4.0, 2, 1), (-6, 3, 24, 3.1, -5, 2),
-             (5, -4, 19, 2.8, 4, -3), (-4, -7, 14, 2.1, -2, -4),
-             (6, 4, 14, 2.0, 3, 4), (1, 6, 10, 1.7, 0, 4)] if large else [
-        (0, 0, 15, 2.4, 1, 0), (-4, 0, 11, 1.8, -2, -1),
-        (3, -2, 9, 1.6, 2, -2), (2, 3, 7, 1.3, 1, 2)]
-    for i, spec in enumerate(specs):
-        crystal(p, *spec, 0.20 + i * 0.52, 960 + i)
-    drift(p, 0, 0, 8 if large else 5, 5, 2, 947)
+    # The small cluster already uses 5 cm voxels.
+    k = 1.0 / CRYSTAL_VOXEL if large else 1.0
+    m, p = model(name, CRYSTAL_VOXEL if large else 0.5)
+    # One tall central blade with a smaller ring of blades at its foot, leaning out a little (mockup outline).
+    # Sizes are in 10 cm voxels and scaled to the finer grid.
+    specs = [(0, 0, 40, 6.6, 1, 0), (-9, 1, 26, 3.3, -2, 0),
+             (9, -1, 21, 3.3, 2, 0), (-5, -8, 13, 2.6, -1, -1),
+             (5, -8, 11, 2.4, 1, -1), (2, 8, 17, 2.8, 0, 1)] if large else [
+        (0, 0, 16, 3.2, 0, 0), (-5, 0, 10, 2.0, -1, 0),
+        (5, -1, 8, 1.8, 1, -1), (1, 5, 7, 1.6, 0, 1)]
+    for i, (x, y, h, w, lx, ly) in enumerate(specs):
+        crystal(p, round(x * k), round(y * k), round(h * k), w * k, lx * k, ly * k, 0.20 + i * 0.52, 960 + i)
+    drift(p, 0, 0, round((8 if large else 5) * k), round(5 * k), round(2 * k), 947)
     for i, (x, y, h) in enumerate([(-10, -1, 4), (8, -6, 5), (4, 8, 4)] if large else [(-6, -4, 3), (7, 5, 3)]):
-        crystal(p, x, y, h, 1, 1, 1, i, 980 + i)
+        crystal(p, round(x * k), round(y * k), round(h * k), 1.2 * k, 0, 0, i, 980 + i)
     return m
 
 
