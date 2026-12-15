@@ -46,6 +46,8 @@ namespace ProjectB.Visuals
 
         private readonly GraphicsQualityConfig config;
         private readonly RunLaunchContext launchContext;
+        // Touch players: frames without a moving finger are skipped (TouchIdleFrames). Null in tests.
+        private readonly InputModeService inputMode;
         private readonly GraphicsTierCalibrator calibrator = new GraphicsTierCalibrator();
         private FrameTimingSampler sampler;
         private Action<float, float> onFrame;
@@ -95,16 +97,20 @@ namespace ProjectB.Visuals
         // intervals the sampler measures inside the frame: those drift off the vsync grid while the main thread is busy.
         private bool refreshFromVsync;
         private readonly float[] vsyncIntervals = new float[64];
+        // The last counted frame came from an idle touch device: a window holds idle or active frames, never both.
+        private bool lastTouchIdle;
 
-        public GraphicsQualityService(GraphicsQualityConfig config) : this(config, null)
+        public GraphicsQualityService(GraphicsQualityConfig config) : this(config, null, null)
         {
         }
 
         [Inject]
-        public GraphicsQualityService(GraphicsQualityConfig config, RunLaunchContext launchContext)
+        public GraphicsQualityService(GraphicsQualityConfig config, RunLaunchContext launchContext,
+                                      InputModeService inputMode)
         {
             this.config = config != null ? config : GraphicsQualityConfig.CreateRuntimeDefault();
             this.launchContext = launchContext;
+            this.inputMode = inputMode;
             CurrentState = this.config.Resolve(0, 0f);
         }
 
@@ -388,8 +394,10 @@ namespace ProjectB.Visuals
                 int n = WebBrowserBridge.ReadVsyncIntervals(vsyncIntervals);
                 for (int i = 0; i < n; i++) calibrator.ObserveInterval(vsyncIntervals[i]);
             }
+            bool touchIdle = inputMode != null && TouchIdleFrames.IsIdle(inputMode.Mode, Time.realtimeSinceStartupAsDouble,
+                inputMode.LastTouchTime, config.touchIdleSeconds);
             HandleFrame(intervalMs, cpuMs, CountsForCalibration(Time.timeScale, Application.isFocused,
-                WebBrowserBridge.IsPageHidden(), intervalMs, config.maxFrameMs));
+                WebBrowserBridge.IsPageHidden(), intervalMs, config.maxFrameMs), touchIdle);
         }
 
         /// <summary>
@@ -405,9 +413,11 @@ namespace ProjectB.Visuals
 
         /// <summary>
         /// One measured frame (the sampler calls this every frame; tests call it directly). <paramref name="running"/>:
-        /// game time flows and the page has focus.
+        /// game time flows and the page has focus. <paramref name="touchIdle"/>: a touch player has no finger moving
+        /// (<see cref="TouchIdleFrames"/>). Idle frames are judged against <see cref="GraphicsQualityConfig.touchIdleTargetFps"/>
+        /// in windows of their own: they step down only when even that is missed and never step up or confirm one.
         /// </summary>
-        public void HandleFrame(float intervalMs, float cpuMs, bool running)
+        public void HandleFrame(float intervalMs, float cpuMs, bool running, bool touchIdle = false)
         {
             if (!refreshFromVsync) calibrator.ObserveInterval(intervalMs);
             // Only running gameplay counts: pause, LevelUp and hit-stop hold time at 0, and their frames differ. A
@@ -417,6 +427,15 @@ namespace ProjectB.Visuals
                 stoppedSeconds += intervalMs * 0.001f;
                 return;
             }
+            if (touchIdle && (config.touchIdleTargetFps <= 0f || upPending)) return;
+            if (touchIdle != lastTouchIdle)
+            {
+                // Little cores and big cores run different frames: start a new window, and a step under check is kept.
+                lastTouchIdle = touchIdle;
+                calibrator.Reset(0f);
+                calibrator.CancelStepCheck();
+                stepFrom = -1;
+            }
             if (stoppedSeconds > config.pauseResetSeconds) calibrator.Reset(config.settleSeconds);
             stoppedSeconds = 0f;
             sceneSeconds += intervalMs * 0.001f;
@@ -424,7 +443,8 @@ namespace ProjectB.Visuals
             // At the bottom only a pending check or a possible step up at the scene opening still needs decisions.
             if (atBottom && !calibrator.StepCheckPending && !upPending && !CanStepUp) return;
 
-            CalibrationVerdict verdict = calibrator.AddFrame(intervalMs, cpuMs, config, out int steps);
+            float targetFps = touchIdle ? config.touchIdleTargetFps : config.targetFps;
+            CalibrationVerdict verdict = calibrator.AddFrame(intervalMs, cpuMs, config, targetFps, out int steps);
             if (verdict == CalibrationVerdict.Sampling) return;
             if (verdict == CalibrationVerdict.Revert)
             {
@@ -448,7 +468,8 @@ namespace ProjectB.Visuals
                     return;
                 }
             }
-            if (verdict == CalibrationVerdict.FastEnough && CanStepUp && HasHeadroomForStepUp(calibrator.LastFrameMs))
+            if (verdict == CalibrationVerdict.FastEnough && !touchIdle && CanStepUp &&
+                HasHeadroomForStepUp(calibrator.LastFrameMs))
             {
                 StepUp();
                 return;

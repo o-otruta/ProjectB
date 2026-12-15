@@ -33,6 +33,12 @@ namespace ProjectB.Core
         public InputMode Mode { get; private set; }
 
         /// <summary>
+        /// Realtime seconds of the last touchscreen or pen event (a touch going down, moving or lifting). A finger held
+        /// perfectly still sends none.
+        /// </summary>
+        public double LastTouchTime => lastTouchTime;
+
+        /// <summary>
         /// Web-style <c>:focus-visible</c>: true after a keyboard key or gamepad button press, false after mouse or touch
         /// activity. UI focus rings show only while this is true, so mouse hover and clicks never draw a focus outline.
         /// </summary>

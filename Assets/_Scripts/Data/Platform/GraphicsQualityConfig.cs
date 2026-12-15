@@ -216,6 +216,14 @@ namespace ProjectB.Data.Platform
                  "even while the page reports itself visible (seen on a Galaxy S10). The slowest real frames measured are " +
                  "about 50 ms.")]
         [Range(100f, 2000f)] public float maxFrameMs = 400f;
+        [Tooltip("On a touch device a frame is idle this long after the last touch event (0: never idle). Without a moving " +
+                 "finger Android keeps Chrome on the little cores, and the frames run at the same 28 fps on every level " +
+                 "(tablet, 15.12.2026); the big cores drop off within 0.25 s of the last event.")]
+        [Range(0f, 2f)] public float touchIdleSeconds = 0.25f;
+        [Tooltip("Target of idle touch frames: below it the ladder still steps down (a weak GPU is slow on any core), above " +
+                 "it the little cores may be the cause and nothing changes; idle frames never step up. 0: idle frames are " +
+                 "ignored.")]
+        [Range(0f, 30f)] public float touchIdleTargetFps = 20f;
         [Tooltip("Gameplay seconds at the start of a scene whose steps become this device's start level (the opening of " +
                  "a run is light); steps after it last until the next scene loads.")]
         [Range(5f, 120f)] public float startWindowSeconds = 30f;

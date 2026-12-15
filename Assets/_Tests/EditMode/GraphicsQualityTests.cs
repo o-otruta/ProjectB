@@ -687,6 +687,59 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void Service_TouchWithoutAMovingFinger_StepsDownOnlyBelowTheIdleTarget()
+        {
+            // Backlog task 57: with no finger moving, Android keeps Chrome on the little cores (28 fps on every level of
+            // the tablet), so those frames must not walk the ladder down; a menu at 10 fps on a weak GPU still must.
+            Assert.IsTrue(TouchIdleFrames.IsIdle(ProjectB.Core.InputMode.Touch, 10.0, 9.5, 0.25f));
+            Assert.IsFalse(TouchIdleFrames.IsIdle(ProjectB.Core.InputMode.Touch, 10.0, 9.9, 0.25f), "finger moving");
+            Assert.IsFalse(TouchIdleFrames.IsIdle(ProjectB.Core.InputMode.KeyboardMouse, 10.0, double.NegativeInfinity,
+                0.25f), "keyboard and mouse players are never idle here");
+            Assert.IsFalse(TouchIdleFrames.IsIdle(ProjectB.Core.InputMode.Touch, 10.0, 0.0, 0f), "0 turns the filter off");
+
+            config.windowSeconds = 1f;
+            config.minFrames = 5;
+            config.settleSeconds = 0f;
+            config.touchIdleTargetFps = 20f;
+            var service = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                // 36 ms frames: too slow for 30 fps, fine for the idle target.
+                for (int i = 0; i < 60; i++) service.HandleFrame(36f, 10f, running: true, touchIdle: true);
+                Assert.AreEqual(0, service.Level, "28 fps without a moving finger");
+
+                // The same frames under a moving finger step down.
+                for (int i = 0; i < 60 && service.Level == 0; i++) service.HandleFrame(36f, 10f, running: true);
+                int active = service.Level;
+                Assert.Greater(active, 0, "28 fps under a moving finger");
+
+                // 100 ms idle frames (a weak GPU at a heavy level) still step down.
+                for (int i = 0; i < 60 && service.Level == active; i++)
+                    service.HandleFrame(100f, 10f, running: true, touchIdle: true);
+                Assert.Greater(service.Level, active, "10 fps without a finger");
+            }
+            finally
+            {
+                service.Dispose();
+            }
+
+            var up = new GraphicsQualityService(config) { AutoCalibrate = true };
+            try
+            {
+                int last = up.LevelCount - 1;
+                up.SetLevel(last, persist: true);
+                up.BeginScene(run: true);
+                // Idle frames far under the target never claim headroom for a step up.
+                for (int i = 0; i < 300; i++) up.HandleFrame(15f, 5f, running: true, touchIdle: true);
+                Assert.AreEqual(last, up.Level);
+            }
+            finally
+            {
+                up.Dispose();
+            }
+        }
+
+        [Test]
         public void Service_StepWithFewerPixelsThatDoesNotHelp_IsUndone_AndHeld()
         {
             config.windowSeconds = 1f;

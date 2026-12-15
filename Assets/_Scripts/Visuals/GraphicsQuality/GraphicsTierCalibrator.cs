@@ -186,7 +186,15 @@ namespace ProjectB.Visuals
         /// Adds one gameplay frame and decides when the window is full. <paramref name="steps"/> is set for
         /// <see cref="CalibrationVerdict.StepDown"/>; the window restarts after every verdict except Sampling.
         /// </summary>
-        public CalibrationVerdict AddFrame(float intervalMs, float cpuMs, GraphicsQualityConfig config, out int steps)
+        public CalibrationVerdict AddFrame(float intervalMs, float cpuMs, GraphicsQualityConfig config, out int steps) =>
+            AddFrame(intervalMs, cpuMs, config, config != null ? config.targetFps : 30f, out steps);
+
+        /// <summary>
+        /// <see cref="AddFrame(float,float,GraphicsQualityConfig,out int)"/> against another frame-rate target (frames of
+        /// an idle touch device are judged against a lower one).
+        /// </summary>
+        public CalibrationVerdict AddFrame(float intervalMs, float cpuMs, GraphicsQualityConfig config, float targetFps,
+                                           out int steps)
         {
             steps = 0;
             if (config == null || intervalMs <= 0f) return CalibrationVerdict.Sampling;
@@ -205,19 +213,19 @@ namespace ProjectB.Visuals
             }
             sampledSeconds += seconds;
             bool full = (sampledSeconds >= config.windowSeconds && count >= config.minFrames) || count >= Capacity;
-            if (!full && !IsFarTooSlow(intervalMs, config)) return CalibrationVerdict.Sampling;
+            if (!full && !IsFarTooSlow(intervalMs, targetFps)) return CalibrationVerdict.Sampling;
 
-            CalibrationVerdict verdict = Decide(config, out steps);
+            CalibrationVerdict verdict = Decide(config, targetFps, out steps);
             LastVerdict = verdict;
             count = 0;
             sampledSeconds = 0f;
             return verdict;
         }
 
-        private bool IsFarTooSlow(float lastIntervalMs, GraphicsQualityConfig config)
+        private bool IsFarTooSlow(float lastIntervalMs, float targetFps)
         {
             if (count < EarlyFrames || sampledSeconds < EarlySeconds) return false;
-            float slowMs = 1000f / Mathf.Max(1f, config.targetFps) * EarlyFactor;
+            float slowMs = 1000f / Mathf.Max(1f, targetFps) * EarlyFactor;
             // Only a slow frame can tip the median over; a fast one skips the sort. The median (not the mean) here: the
             // first frames of a level may still include a loading hitch, and a short window must not trip on it.
             if (lastIntervalMs <= slowMs) return false;
@@ -225,7 +233,7 @@ namespace ProjectB.Visuals
             return Median(intervals, count) > slowMs;
         }
 
-        private CalibrationVerdict Decide(GraphicsQualityConfig config, out int steps)
+        private CalibrationVerdict Decide(GraphicsQualityConfig config, float targetFps, out int steps)
         {
             steps = 0;
             float frameMs = TrimmedMean(intervals, count, HitchShare);
@@ -233,7 +241,7 @@ namespace ProjectB.Visuals
             LastFrameMs = frameMs;
             LastCpuMs = cpuMs;
 
-            float targetMs = 1000f / Mathf.Max(1f, config.targetFps);
+            float targetMs = 1000f / Mathf.Max(1f, targetFps);
             bool fastEnough = frameMs <= targetMs * config.slowFactor;
             if (checkPending)
             {
