@@ -21,18 +21,14 @@ namespace ProjectB.Core
         public float SpawnRingZoom => spawnRingZoom;
 
         /// <summary>
-        /// Binds the run clock (22.1a): it marks the camera as a run camera. Without it (menus, tests) the camera keeps
-        /// the full framing.
+        /// Binds the run clock (22.1a): it marks the camera as a run camera. Without it (tests) the camera keeps the
+        /// full framing; the menu fight frames as a run does.
         /// </summary>
         public void BindRunProgress(RunClock clock) => runClock = clock;
 
         private float RunZoomTarget()
         {
-            if (IsAttractMode)
-            {
-                return attractConfig != null ? Mathf.Clamp(attractConfig.cameraDistanceMultiplier, 0.7f, 1.8f) : 1.15f;
-            }
-            if (runClock == null) return 1f;
+            if (runClock == null && !IsAttractMode) return 1f;
             return ResolveConfig().EvaluateRunZoom(CachedAspect >= 1f);
         }
 
@@ -67,7 +63,7 @@ namespace ProjectB.Core
         private void ApplyOrthoSize()
         {
             cam.orthographicSize = CalculateOrthoSize(CachedAspect, ResolveConfig()) * CameraDistanceScale;
-            ApplyFrameShift(cam, CachedFrameShift, CachedHorizontalShift);
+            ApplyFrameShift(cam, CachedFrameShift);
         }
 
         /// <summary>

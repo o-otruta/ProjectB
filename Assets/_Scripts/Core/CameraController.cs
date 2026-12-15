@@ -47,7 +47,6 @@ namespace ProjectB.Core
         private HitFeelConfig hitFeel;
         private HitFeelOptions hitFeelOptions;
         private RunLaunchContext launchContext;
-        private AttractModeConfig attractConfig;
         private bool IsAttractMode => launchContext != null && launchContext.IsAttract;
         private float trauma;
         private float noiseTime;
@@ -71,8 +70,6 @@ namespace ProjectB.Core
         public float CachedLeashSpawnRadiusMax { get; private set; }
         /// <summary>Sprint 19.7.4: off-axis vertical frustum shift in half-heights (negative = less ground above the hero).</summary>
         public float CachedFrameShift { get; private set; }
-        /// <summary>Sprint 21.4: off-axis horizontal frustum shift in half-widths (+ = hero framed right of center for landscape menu).</summary>
-        public float CachedHorizontalShift { get; private set; }
         /// <summary>Sprint 19.7.4: how far the lens backs the camera off to keep the framing with a narrower FOV.</summary>
         public float DistanceScale { get; private set; } = 1f;
         /// <summary>Camera offset from the hero actually used (base offset x <see cref="DistanceScale"/>).</summary>
@@ -121,8 +118,7 @@ namespace ProjectB.Core
             BossEncounterConfig bossEncounter = null,
             RunClock runClock = null,
             ProjectB.Core.Events.GameEventBus eventBus = null,
-            RunLaunchContext launchContext = null,
-            AttractModeConfig attractConfig = null)
+            RunLaunchContext launchContext = null)
         {
             if (target == null && hero != null)
             {
@@ -131,7 +127,6 @@ namespace ProjectB.Core
             this.hitFeel = hitFeel;
             this.hitFeelOptions = hitFeelOptions;
             this.launchContext = launchContext;
-            this.attractConfig = attractConfig;
             encounterConfig = bossEncounter;
             if (runClock != null) BindRunProgress(runClock);
             BindServices(layoutModeService, cameraConfig);
@@ -319,13 +314,8 @@ namespace ProjectB.Core
                     cam.nearClipPlane = Mathf.Clamp(cfg.nearClipPlane, 0.1f, offset.magnitude * DistanceScale * 0.5f);
                 }
             }
-            CachedFrameShift = IsAttractMode && aspect < 1f && attractConfig != null
-                ? attractConfig.portraitVerticalFrameShift
-                : ResolveFrameShift(aspect, cfg);
-            CachedHorizontalShift = IsAttractMode && aspect >= 1f && attractConfig != null
-                ? attractConfig.landscapeHorizontalFrameShift
-                : 0f;
-            ApplyFrameShift(cam, CachedFrameShift, CachedHorizontalShift);
+            CachedFrameShift = ResolveFrameShift(aspect, cfg);
+            ApplyFrameShift(cam, CachedFrameShift);
 
             Quaternion viewRot = offset != Vector3.zero ? Quaternion.LookRotation(-offset) :
                 hasShakeOffset ? unshakenRotation : transform.rotation;
@@ -344,8 +334,7 @@ namespace ProjectB.Core
                 frustumEdgeNormals,
                 baseFrustumEdgeDists,
                 out baseFrustumMaxCorner,
-                CachedFrameShift,
-                CachedHorizontalShift);
+                CachedFrameShift);
             hasCachedFrustum = true;
             ApplySpawnBounds();
         }

@@ -16,9 +16,6 @@ MonoBehaviour:
   attractMinute: 4
   heroLevel: 12
   targetAlivePlateau: 60
-  cameraDistanceMultiplier: 1.15
-  landscapeHorizontalFrameShift: -0.22
-  portraitVerticalFrameShift: -0.1
   presetAbilityIds:
   - orbital_small_sword
   - Fireball

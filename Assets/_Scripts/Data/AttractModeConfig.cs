@@ -28,12 +28,6 @@ namespace ProjectB.Data
                  "menu profile lowered the 3D resolution, so the number is a matter of look, not speed.")]
         [Min(10)] public int targetAlivePlateau = 60;
 
-        [Header("Camera Framing")]
-        [Range(0.8f, 1.8f)] public float cameraDistanceMultiplier = 1.15f;
-        [Tooltip("Horizontal off-axis shift in Landscape so the hero sits right of the left navigation column.")]
-        [Range(-0.5f, 0.5f)] public float landscapeHorizontalFrameShift = -0.22f;
-        [Range(-0.5f, 0.5f)] public float portraitVerticalFrameShift = 0.04f;
-
         [Header("Showcase Build (no Black Hole)")]
         public string[] presetAbilityIds =
         {
