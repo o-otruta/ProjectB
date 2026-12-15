@@ -546,8 +546,10 @@ namespace ProjectB.EditorScripts.UiKit
             Image icon = Icon(iconFrame.transform, "Icon", UiKitGenerator.LoadIcon(sample.iconName), 80f);
             Place(Rt(icon), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80f, 80f));
 
+            // The middle takes all the width left by the icon and the reward column, whatever the title's length:
+            // a zero preferred width keeps the row out of the shrink regime, where widths would follow the text.
             var middle = Go("Middle", card.transform);
-            LE(middle, flexW: 1f);
+            LE(middle, prefW: 0f, flexW: 1f);
             VL(middle, 6f, null, TextAnchor.MiddleLeft, controlW: true, controlH: true, expandW: true, expandH: false);
 
             TextMeshProUGUI title = Txt(middle.transform, "TitleText", sample.titleFallback, UiTextStyle.H2, UiColor.TextPrimary,
@@ -566,7 +568,7 @@ namespace ProjectB.EditorScripts.UiKit
             caption.gameObject.AddComponent<LocalizedText>().EditorSetup("ui.quests.one_run");
             caption.gameObject.SetActive(sample.oneRun);
 
-            // The bar with the numbers beside it: the title keeps the whole width.
+            // The bar with the numbers beside it: the title keeps the whole width, the bar fills up to the numbers.
             var barLine = Go("ProgressLine", middle.transform);
             LE(barLine, prefH: 44f);
             HL(barLine, 16f, null, TextAnchor.MiddleLeft, controlW: true, controlH: true, expandW: false, expandH: false);
@@ -581,14 +583,15 @@ namespace ProjectB.EditorScripts.UiKit
             TextMeshProUGUI progress = Txt(barLine.transform, "ProgressText", "0 / " + sample.startTarget, UiTextStyle.Body,
                 UiColor.TextSecondary, TextAlignmentOptions.Right);
             NoWrap(progress);
-            LE(progress.gameObject, prefH: 44f, prefW: 180f, minW: 150f);
+            LE(progress.gameObject, prefH: 44f);
 
-            // The coins, and under them "Claim" once the quest is done; without the button the coins stay centred.
+            // The coins against the card's right edge, and under them "Claim" once the quest is done. A fixed width
+            // (no flex: the force-expanding column would report 1) so every row splits its width the same way.
             var rewardColumn = Go("RewardColumn", card.transform);
-            LE(rewardColumn, prefW: 240f, minW: 200f);
-            VL(rewardColumn, 6f, null, TextAnchor.MiddleCenter, controlW: true, controlH: true, expandW: true, expandH: false);
+            LE(rewardColumn, prefW: 240f, minW: 200f, flexW: 0f);
+            VL(rewardColumn, 6f, null, TextAnchor.MiddleRight, controlW: true, controlH: true, expandW: true, expandH: false);
             TextMeshProUGUI reward = Txt(rewardColumn.transform, "RewardText", "+60 <sprite name=\"coin\">", UiTextStyle.H2,
-                UiColor.Gold, TextAlignmentOptions.Center);
+                UiColor.Gold, TextAlignmentOptions.Right);
             NoWrap(reward);
             LE(reward.gameObject, prefH: 48f);
             ThemedButton claim = Btn(rewardColumn.transform, "ClaimButton", "CLAIM", ButtonStyle.Success, sound: ButtonSound.None);
