@@ -31,9 +31,9 @@ namespace ProjectB.Data.Platform
         [Tooltip("Cheaper puddles and ground effects (global keyword PROJECTB_FX_LITE): no local light, glints or second " +
                  "noise layers in puddles, one noise layer in soft ground effects. The main pattern and edges stay.")]
         public bool liteEffects;
-        [Tooltip("Physics steps per second at this level; 0 keeps the project's fixed timestep (50). Only for the weak-device " +
-                 "levels, where frames run near 30 fps: input is read once a frame there, so 30 steps cost no control, and " +
-                 "the hero's Rigidbody interpolates between them. Enemies and projectiles move in Update and do not care.")]
+        [Tooltip("Physics steps per second at this level, below the project's fixed timestep; 0 keeps the project's (30 since " +
+                 "15.12.2026, so the default ladder never changes it). The hero's Rigidbody interpolates between steps; " +
+                 "enemies and projectiles move in Update and do not care.")]
         [Range(0, 60)] public int physicsHz;
         [Tooltip("No sun shadows (the URP asset's shadow distance goes to 0): the shadow casters are neither culled nor " +
                  "drawn, about 0.9 ms of the main thread on the weak tablet. Visible (trees, props and the hero lose their " +
@@ -339,8 +339,8 @@ namespace ProjectB.Data.Platform
         /// Best to cheapest. Puddle effects and the floor get cheaper first (most of the GPU frame in a busy fight on a
         /// weak GPU, little of the look: from level 3 the floor is baked, the stone shapes were a quarter of a weak
         /// device's frame); then the 3D resolution, then fewer lights with the 3D down to 0.75 of a CSS pixel (the
-        /// author's floor). Below one 3D pixel per CSS pixel only weak devices remain, running near 30 fps: physics
-        /// steps 30 times a second there. The bottom level drops the sun shadows too (main-thread work, author's
+        /// author's floor). Physics steps at the project's 30 Hz on every level (author's decision 15.12.2026: the
+        /// tablet held by its CPU never reached the levels that slowed it down). The bottom level drops the sun shadows too (main-thread work, author's
         /// decision 09.12.2026).
         /// </summary>
         public static GraphicsLevel[] DefaultLevels() => new[]
@@ -351,9 +351,9 @@ namespace ProjectB.Data.Platform
             new GraphicsLevel(FloorDetail.Baked, 1.5f, 8, true),
             new GraphicsLevel(FloorDetail.Baked, 1.25f, 8, true),
             new GraphicsLevel(FloorDetail.Baked, 1f, 8, true),
-            new GraphicsLevel(FloorDetail.Baked, 0.85f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Baked, 0.75f, 6, true, 30),
-            new GraphicsLevel(FloorDetail.Baked, 0.75f, 4, true, 30, noShadows: true, grassThinning: 0.5f),
+            new GraphicsLevel(FloorDetail.Baked, 0.85f, 6, true),
+            new GraphicsLevel(FloorDetail.Baked, 0.75f, 6, true),
+            new GraphicsLevel(FloorDetail.Baked, 0.75f, 4, true, noShadows: true, grassThinning: 0.5f),
         };
 
         public static GraphicsQualityConfig CreateRuntimeDefault()

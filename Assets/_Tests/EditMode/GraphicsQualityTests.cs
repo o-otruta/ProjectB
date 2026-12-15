@@ -411,17 +411,13 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Ladder_PhysicsSlowsDown_OnlyBelowTheNativeCanvas()
+        public void Ladder_KeepsTheProjectPhysicsRate_OnEveryLevel()
         {
+            // Author's decision 15.12.2026: physics steps 30 times a second everywhere (the project's fixed timestep).
+            Assert.AreEqual(1f / 30f, Time.fixedDeltaTime, 1e-6f, "the project's fixed timestep");
             for (int i = 0; i < config.LevelCount; i++)
-            {
-                GraphicsLevel level = config.GetLevel(i);
-                // Levels that still draw the 3D at the canvas resolution or above run on fast enough devices.
-                if (level.renderDensity >= 1f) Assert.AreEqual(0, level.physicsHz, $"level {i}");
-                else Assert.AreEqual(30, level.physicsHz, $"level {i}");
-            }
-            Assert.AreEqual(30, config.Resolve(config.LevelCount - 1, 1.5f).PhysicsHz);
-            Assert.IsFalse(config.Resolve(6, 1f).SameAs(new GraphicsLevelState(FloorDetail.Grooves, 1f, 0.85f, 6, true)),
+                Assert.AreEqual(0, config.GetLevel(i).physicsHz, $"level {i} keeps the project's rate");
+            Assert.IsFalse(config.Resolve(6, 1f).SameAs(new GraphicsLevelState(FloorDetail.Baked, 1f, 0.85f, 6, true, 20)),
                 "the physics rate is part of a level's settings");
         }
 
@@ -430,14 +426,18 @@ namespace ProjectB.Tests.EditMode
         {
             float projectStep = Time.fixedDeltaTime;
             long projectCount = TimeManagerStepCount();
+            // The default ladder keeps the project's rate everywhere: a level that slows physics down is the asset's choice.
+            GraphicsLevel slow = config.GetLevel(config.LevelCount - 1);
+            slow.physicsHz = 20;
+            config.levels[config.LevelCount - 1] = slow;
             var service = new GraphicsQualityService(config);
             try
             {
                 service.SetLevel(2, persist: false);
                 Assert.AreEqual(projectStep, Time.fixedDeltaTime, 1e-6f, "levels without a rate keep the project's timestep");
                 service.SetLevel(service.LevelCount - 1, persist: false);
-                Assert.AreEqual(1f / 30f, Time.fixedDeltaTime, 1e-6f);
-                Assert.AreEqual(30f, GraphicsQualityService.PhysicsRate, 1e-3f);
+                Assert.AreEqual(1f / 20f, Time.fixedDeltaTime, 1e-6f);
+                Assert.AreEqual(20f, GraphicsQualityService.PhysicsRate, 1e-3f);
                 service.SetLevel(0, persist: false);
                 Assert.AreEqual(projectStep, Time.fixedDeltaTime, 1e-6f, "a better level brings the project's timestep back");
                 service.SetLevel(service.LevelCount - 1, persist: false);
@@ -490,17 +490,17 @@ namespace ProjectB.Tests.EditMode
                 // The top of the ladder takes the same main-thread work on every level the CPU could step to.
                 Assert.AreEqual(0, config.CpuStepDown(0, ratio), $"ratio {ratio}: the top holds");
             }
-            // A step that lowers the 3D (and the physics rate) is the GPU's to take, not the CPU's.
+            // A step that lowers the 3D is the GPU's to take, not the CPU's.
             int slower = 0;
-            while (config.GetLevel(slower).physicsHz == 0) slower++;
+            while (config.GetLevel(slower).renderDensity >= 1f) slower++;
             Assert.AreEqual(slower - 1, config.CpuStepDown(slower - 1, 1.5f));
 
             GraphicsLevelState shadows = new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 30);
             GraphicsLevelState none = new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 30, shadows: false);
             Assert.IsTrue(none.SavesCpuOver(shadows));
             Assert.IsFalse(shadows.SavesCpuOver(none));
-            Assert.IsTrue(new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 30).SavesCpuOver(
-                new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 0)), "30 Hz under the project's 50");
+            Assert.IsTrue(new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 20).SavesCpuOver(
+                new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 8, true, 0)), "20 Hz under the project's 30");
             Assert.IsFalse(new GraphicsLevelState(FloorDetail.Baked, 1f, 1f, 4, true, 30).SavesCpuOver(shadows),
                 "fewer lights are GPU work");
         }

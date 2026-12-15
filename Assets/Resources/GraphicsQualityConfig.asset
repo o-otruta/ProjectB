@@ -59,21 +59,21 @@ MonoBehaviour:
     renderDensity: 0.85
     lightCap: 6
     liteEffects: 1
-    physicsHz: 30
+    physicsHz: 0
     noShadows: 0
     grassThinning: 0
   - floor: 2
     renderDensity: 0.75
     lightCap: 6
     liteEffects: 1
-    physicsHz: 30
+    physicsHz: 0
     noShadows: 0
     grassThinning: 0
   - floor: 2
     renderDensity: 0.75
     lightCap: 4
     liteEffects: 1
-    physicsHz: 30
+    physicsHz: 0
     noShadows: 1
     grassThinning: 0.5
   minRenderDensity: 0.75

@@ -16,6 +16,8 @@
 #   WARM [auto: 50, fixed: 25]   seconds after staging before measuring (the ladder needs a few windows)
 #   RUNS [5]       live windows of 10 s
 #   PLAN []        a phone_probe.py parts plan (JSON) to run after the live windows, in the same scene
+#   CPU [0]        frames of Unity markers to record after the live windows ("cpu start", Development builds only;
+#                  with SERIAL the finger is down for it too); the split goes to cpu.txt
 #   STOP [1]       1: restore the probe toggles and blank the build tab at the end (the device cools down)
 #   PORT [8125]    local server port (the device needs adb reverse tcp:PORT tcp:PORT); a port another server
 #                  already holds serves that server's build instead, so the script stops when the port is taken
@@ -34,7 +36,7 @@ set -u
 cd "$(dirname "$0")/../.."
 BUILD="$1"; OUT="$2"
 MINUTE="${MINUTE:-10}"; ENEMIES="${ENEMIES:-200}"; LEVEL="${LEVEL:-5}"; BOT="${BOT:-1}"; GFX="${GFX:-auto}"
-RUNS="${RUNS:-5}"; PLAN="${PLAN:-}"; STOP="${STOP:-1}"; PORT="${PORT:-8125}"; PLAY_TAP="${PLAY_TAP:-197 197}"
+RUNS="${RUNS:-5}"; PLAN="${PLAN:-}"; CPU="${CPU:-0}"; STOP="${STOP:-1}"; PORT="${PORT:-8125}"; PLAY_TAP="${PLAY_TAP:-197 197}"
 MAP="${MAP:-night_forest}"; SERIAL="${SERIAL:-}"; TOUCH="${TOUCH:-1000,650}"
 if [ "$GFX" = "auto" ]; then WARM="${WARM:-50}"; else WARM="${WARM:-25}"; fi
 export PYTHONIOENCODING=utf-8 PHONE_CDP_PORT="${PHONE_CDP_PORT:-9334}"
@@ -98,6 +100,14 @@ print('fps', f['fps'], '| frame p50/p95', f['interval_ms']['p50'], f['interval_m
       '| main p50/p95', f['main_thread_ms']['p50'], f['main_thread_ms']['p95'], '| alive', s['alive'])"
   if [ -n "$SERIAL" ]; then wait $SF; echo "    shown: $(cat "$OUT/sf_$k.json")"; fi
 done
+if [ "$CPU" != "0" ]; then
+  # The recorders keep the last CPU frames: wait as if the device ran 20 fps (a weak device in a fight), finger down.
+  if [ -n "$SERIAL" ]; then "$PY" tools/webcheck/sf_frames.py "$SERIAL" $(( CPU / 20 + 3 )) --touch "$TOUCH" > "$OUT/sf_cpu.json" & SF=$!; sleep 1; fi
+  probe "cpu start $CPU" >/dev/null
+  sleep $(( CPU / 20 + 1 ))
+  probe "cpu read 16" | tee "$OUT/cpu.txt"
+  [ -n "$SERIAL" ] && wait $SF
+fi
 if [ -n "$PLAN" ]; then
   "$PY" tools/webcheck/phone_probe.py parts "$OUT/parts" 8 "$PLAN" > "$OUT/parts.log" 2>&1
   tail -n 40 "$OUT/parts.log"
