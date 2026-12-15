@@ -1,0 +1,15 @@
+# ProjectB Voxel Model (map-3 enemy candidates, Sprint 22.5b3)
+
+newmtl palette
+illum 1
+Ka 0.000 0.000 0.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+map_Kd map3_enemies.png
+
+newmtl palette_glow
+illum 1
+Ka 0.000 0.000 0.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+map_Kd map3_enemies.png
