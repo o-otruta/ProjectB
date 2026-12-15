@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -14,6 +15,7 @@ using ProjectB.Enemies;
 using ProjectB.Meta;
 using ProjectB.Player;
 using ProjectB.UI;
+using ProjectB.Visuals;
 
 namespace ProjectB.Tests.PlayMode
 {
@@ -208,16 +210,44 @@ namespace ProjectB.Tests.PlayMode
                 "Swamp attract background must use ArenaConfig_Swamp_Attract");
             Assert.AreSame(swamp, swampScope.Container.Resolve<RunScheduleProvider>().Map);
 
-            // 2) Ice Waste (not inGame): background stays on Swamp.
+            // 2) Ice Waste is locked and has its own live arena and four-minute roster.
+            MapData ice = maps.Maps[2];
             mapSel.SelectNext();
-            float iceSettleEnd = Time.realtimeSinceStartup + 1.2f;
-            while (Time.realtimeSinceStartup < iceSettleEnd) yield return null;
-            Assert.AreSame(swamp, host.AttractMap, "a coming-soon map must not change the menu background");
+            mapDeadline = Time.realtimeSinceStartup + 8f;
+            while ((host.AttractMap != ice || !host.IsAttractLoaded || host.IsBusyForQuietWork)
+                   && Time.realtimeSinceStartup < mapDeadline)
+                yield return null;
+            Assert.AreSame(ice, host.AttractMap);
             Assert.IsTrue(host.IsAttractLoaded);
+            Assert.IsFalse(host.IsUsingStaticBackdrop);
+            Assert.IsFalse(mainMenu.PlayButton.interactable, "PLAY must remain disabled on locked Ice Waste");
+            Assert.IsTrue(RootServices.TryResolve<LocalizationService>(out var localization));
+            Assert.IsTrue(mapSel.GetComponentsInChildren<TMPro.TMP_Text>()
+                .Any(label => label.text == localization.Get(ice.unlockRequirementKey)));
+            var iceScope = Object.FindAnyObjectByType<GameLifetimeScope>().Container;
+            var iceArena = iceScope.Resolve<ArenaGenerator>();
+            Assert.AreSame(ice.attractArena, iceArena.Config);
+            Assert.AreSame(ice, iceScope.Resolve<RunScheduleProvider>().Map);
+            Assert.That(iceArena.GeyserPositions.Count, Is.InRange(20, 34));
+            Assert.AreEqual(iceArena.GeyserPositions.Count, iceScope.Resolve<IceGeyserSystem>().Count);
+            Assert.That(iceArena.SpawnedBarrels, Is.Empty);
+            Assert.IsNull(iceArena.ActiveShrine);
+            Assert.IsNotNull(Shader.GetGlobalTexture("_FrozenLakes"));
+            Assert.IsNotNull(iceScope.Resolve<AmbientParticlesService>().Instance);
+            Assert.IsFalse(iceScope.Resolve<HailEvent>().IsActive);
+            var spawner = iceScope.Resolve<EnemySpawner>();
+            float spawnDeadline = Time.realtimeSinceStartup + 4f;
+            while (spawner.Registry.Count == 0 && Time.realtimeSinceStartup < spawnDeadline) yield return null;
+            Assert.That(spawner.Registry.Count, Is.Positive);
+            var earlyEnemies = ice.runSchedule.enemies.Where(slot => slot.debutSeconds <= 240f)
+                .Select(slot => slot.enemy).ToArray();
+            Assert.IsTrue(spawner.Registry.Enemies.All(enemy => earlyEnemies.Contains(enemy.EnemyData)));
 
-            // 3) Back to Forest: background switches back to Forest.
-            mapSel.SelectPrevious();
-            mapSel.SelectPrevious();
+            // 3) Browsing the future fire map leaves the Ice Waste backdrop, then wraps to Forest.
+            mapSel.SelectNext();
+            yield return new WaitForSecondsRealtime(1f);
+            Assert.AreSame(ice, host.AttractMap);
+            mapSel.SelectNext();
             mapDeadline = Time.realtimeSinceStartup + 8f;
             while ((host.AttractMap != forest || !host.IsAttractLoaded || host.IsBusyForQuietWork)
                    && Time.realtimeSinceStartup < mapDeadline)

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.BalanceBot;
 using ProjectB.Data;
@@ -176,6 +177,78 @@ namespace ProjectB.Tests.PlayMode
             Assert.That(selection.GetAvailability(swamp), Is.EqualTo(MapAvailability.Playable));
             Assert.That(selection.GetAvailability(selection.Maps[2]), Is.EqualTo(MapAvailability.Locked));
             Assert.That(save.Data.victories, Is.EqualTo(1));
+        }
+
+        [UnityTest]
+        public IEnumerator NecromancerVictoryUnlocksIceWaste_AndPlayStartsItsFullArena()
+        {
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            Assert.IsTrue(RootServices.TryResolve<SaveManager>(out var save));
+            Assert.IsTrue(RootServices.TryResolve<MapSelectionService>(out var selection));
+            using var isolation = new BalanceBotSaveIsolationScope(save);
+            save.ReplaceDataInMemory(CreateSave(), saveToActiveStorage: false);
+            var menu = Object.FindAnyObjectByType<MainMenuUI>();
+            var card = Object.FindAnyObjectByType<MapSelectionUI>();
+            MapData forest = selection.Maps[0];
+            MapData swamp = selection.Maps[1];
+            MapData ice = selection.Maps[2];
+            selection.RecordRun(forest, 920f, RunOutcome.Victory);
+            card.NextButton.onClick.Invoke();
+            card.NextButton.onClick.Invoke();
+            Assert.AreSame(ice, selection.SelectedMap);
+            Assert.IsFalse(menu.PlayButton.interactable);
+
+            card.PreviousButton.onClick.Invoke();
+            Assert.AreSame(swamp, selection.SelectedMap);
+            Assert.IsTrue(menu.PlayButton.interactable);
+            menu.PlayButton.onClick.Invoke();
+            yield return WaitForNormalRun();
+
+            var resolver = Object.FindAnyObjectByType<GameLifetimeScope>().Container;
+            Assert.AreSame(swamp, resolver.Resolve<RunScheduleProvider>().Map);
+            var director = resolver.Resolve<MapBossDirector>();
+            Object.FindAnyObjectByType<HeroHealth>().SetGodMode(true);
+            Object.FindAnyObjectByType<HeroExperience>().enabled = false;
+            resolver.Resolve<RunClock>().JumpTo(director.BossSeconds);
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (director.ActiveBoss == null && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsNotNull(director.ActiveBoss);
+            Assert.AreSame(swamp.boss, director.ActiveBoss.EnemyData);
+            director.ActiveBoss.TakeDamage(director.ActiveBoss.CurrentHp + 100000, isCrit: false);
+            deadline = Time.realtimeSinceStartup + 10f;
+            while (selection.GetWins(swamp) == 0 && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.AreEqual(1, selection.GetWins(swamp));
+            Assert.AreEqual(MapAvailability.Playable, selection.GetAvailability(ice));
+
+            yield return SceneManager.LoadSceneAsync("MainMenu");
+            menu = Object.FindAnyObjectByType<MainMenuUI>();
+            card = Object.FindAnyObjectByType<MapSelectionUI>();
+            card.NextButton.onClick.Invoke();
+            Assert.AreSame(ice, selection.SelectedMap);
+            Assert.IsTrue(menu.PlayButton.interactable);
+            menu.PlayButton.onClick.Invoke();
+            yield return WaitForNormalRun();
+
+            resolver = Object.FindAnyObjectByType<GameLifetimeScope>().Container;
+            var arena = resolver.Resolve<ArenaGenerator>();
+            Assert.AreSame(ice, resolver.Resolve<RunScheduleProvider>().Map);
+            Assert.AreSame(ice.arena, arena.Config);
+            Assert.AreEqual(500f, arena.ArenaSize);
+            Assert.That(arena.GeyserPositions.Count, Is.InRange(280, 430));
+        }
+
+        private static IEnumerator WaitForNormalRun()
+        {
+            float deadline = Time.realtimeSinceStartup + 10f;
+            while (Time.realtimeSinceStartup < deadline)
+            {
+                var game = Object.FindAnyObjectByType<GameManager>();
+                if (game != null && !game.IsAttractMode && game.CurrentState == GameState.Playing &&
+                    !SceneManager.GetSceneByName("MainMenu").isLoaded)
+                    yield break;
+                yield return null;
+            }
+            Assert.Fail("The hub did not start a normal run.");
         }
 
         private static SaveData CreateSave() => new SaveData

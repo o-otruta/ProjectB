@@ -222,7 +222,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void AuthoredIceWaste_HasAssets_StaysClosedForRealRunsAndMenu_AndLaunchesFromDev()
+        public void AuthoredIceWaste_PreviewsWhileLocked_AndUnlocksAfterSwampVictory()
         {
             var catalogAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Resources/Maps/MapCatalog.asset");
             var iceAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/Map_IceWaste.asset");
@@ -230,6 +230,7 @@ namespace ProjectB.Tests.EditMode
             var forestAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<MapData>("Assets/Resources/Maps/Map_NightForest.asset");
             var scheduleAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<RunScheduleConfig>("Assets/Resources/RunSchedules/RunSchedule_Ice.asset");
             var arenaAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/Resources/Maps/ArenaConfig_Ice.asset");
+            var attractAsset = Resources.Load<ArenaConfig>("Maps/ArenaConfig_Ice_Attract");
             var lightingAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<ProjectB.Visuals.LightingPreset>("Assets/Resources/Maps/LightingPreset_Ice.asset");
             var floorMat = UnityEditor.AssetDatabase.LoadAssetAtPath<Material>("Assets/_Materials/FloorMat_Ice.mat");
             var detailsAsset = UnityEditor.AssetDatabase.LoadAssetAtPath<GroundDetailConfig>("Assets/Resources/Maps/ArenaGroundDetails_Ice.asset");
@@ -241,6 +242,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsNotNull(forestAsset);
             Assert.IsNotNull(scheduleAsset);
             Assert.IsNotNull(arenaAsset);
+            Assert.IsNotNull(attractAsset);
             Assert.IsNotNull(lightingAsset);
             Assert.IsNotNull(floorMat);
             Assert.IsNotNull(detailsAsset);
@@ -248,13 +250,24 @@ namespace ProjectB.Tests.EditMode
 
             CollectionAssert.Contains(catalogAsset.maps, iceAsset);
             Assert.AreEqual("ice_waste", iceAsset.id);
-            Assert.IsFalse(iceAsset.inGame, "Ice Waste stays closed to players until 22.5b6");
+            Assert.IsTrue(iceAsset.inGame);
             Assert.AreSame(swampAsset, iceAsset.prerequisite);
             Assert.AreSame(lichAsset, iceAsset.boss);
             Assert.AreSame(scheduleAsset, iceAsset.runSchedule);
             Assert.AreSame(arenaAsset, iceAsset.arena);
             Assert.AreSame(lightingAsset, iceAsset.lighting);
-            Assert.IsNull(iceAsset.attractArena);
+            Assert.AreSame(attractAsset, iceAsset.attractArena);
+
+            Assert.AreEqual(140f, attractAsset.ArenaSize);
+            Assert.Less(attractAsset.MaxObstacles, arenaAsset.MaxObstacles);
+            Assert.Less(attractAsset.MaxLights, arenaAsset.MaxLights);
+            Assert.Less(attractAsset.MaxDecorations, arenaAsset.MaxDecorations);
+            Assert.That(attractAsset.MaxExplosiveBarrels + attractAsset.DynamicRespawnMaxBarrels, Is.Zero);
+            Assert.IsNull(attractAsset.ChallengeShrinePrefab);
+            Assert.AreEqual(arenaAsset.FrozenLakeSpacing, attractAsset.FrozenLakeSpacing);
+            Assert.AreSame(floorMat, attractAsset.FloorMaterial);
+            Assert.IsTrue(attractAsset.Geysers.Enabled);
+            Assert.AreEqual(arenaAsset.Geysers.DensityPerHectare, attractAsset.Geysers.DensityPerHectare);
 
             Assert.IsFalse(arenaAsset.Canals.Enabled, "Ice Waste has no poison canals");
             Assert.IsFalse(arenaAsset.PropsBlockMovement, "Ice Waste props must default to non-blocking");
@@ -273,19 +286,13 @@ namespace ProjectB.Tests.EditMode
             var launch = new RunLaunchContext();
 
             Assert.That(service.GetAvailability(iceAsset), Is.EqualTo(MapAvailability.Locked));
-            Assert.IsFalse(service.HasMenuBackground(iceAsset));
+            Assert.IsTrue(service.HasMenuBackground(iceAsset));
 
             launch.SetNormal(iceAsset);
             Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(forestAsset));
 
-            service.RecordRun(swampAsset, 920f, RunOutcome.Victory);
-            Assert.That(service.GetAvailability(iceAsset), Is.EqualTo(MapAvailability.ComingSoon));
-            Assert.IsFalse(service.HasMenuBackground(iceAsset));
-
-            launch.SetNormal(iceAsset);
-            Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(forestAsset));
             launch.SetAttract(map: iceAsset);
-            Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(forestAsset));
+            Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(iceAsset));
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             Assert.IsTrue(launch.TrySetDevelopmentMap(iceAsset));
@@ -296,6 +303,11 @@ namespace ProjectB.Tests.EditMode
             Assert.That(director.Schedule.boss, Is.SameAs(lichAsset));
             Assert.That(director.BossSeconds, Is.EqualTo(900f));
 #endif
+
+            service.RecordRun(swampAsset, 920f, RunOutcome.Victory);
+            Assert.That(service.GetAvailability(iceAsset), Is.EqualTo(MapAvailability.Playable));
+            launch.SetNormal(iceAsset);
+            Assert.That(new RunScheduleProvider(launch, service).Map, Is.SameAs(iceAsset));
         }
     }
 }
