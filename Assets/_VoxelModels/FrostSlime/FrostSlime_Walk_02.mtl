@@ -1,0 +1,14 @@
+# ProjectB Voxel Model (map-3 enemies, Sprint 22.5b3)
+newmtl palette_FrostSlime
+illum 1
+Ka 0.000 0.000 0.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+map_Kd ../frost_slime.png
+
+newmtl palette_glow_FrostSlime
+illum 1
+Ka 0.000 0.000 0.000
+Kd 1.000 1.000 1.000
+Ks 0.000 0.000 0.000
+map_Kd ../frost_slime.png

@@ -1,0 +1,1139 @@
+{
+  "voxel_m": 0.1,
+  "note": "x = width (right +), y = depth (front -), z = height; Unity: width = x, height = y, depth = z (front +Z)",
+  "meshes": {
+    "FrostSlime_Idle": {
+      "size_m": [
+        1.4,
+        1.2,
+        1.2
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.2
+      ],
+      "voxels": 782,
+      "quads": 376,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "FrostSlime_Walk_00": {
+      "size_m": [
+        1.6,
+        1.3,
+        1.0
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        1.0
+      ],
+      "voxels": 798,
+      "quads": 342,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "FrostSlime_Walk_01": {
+      "size_m": [
+        1.0,
+        1.0,
+        1.3
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.1,
+        1.4
+      ],
+      "voxels": 711,
+      "quads": 296,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "FrostSlime_Walk_02": {
+      "size_m": [
+        1.2,
+        1.0,
+        1.2
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.2,
+        1.4
+      ],
+      "voxels": 751,
+      "quads": 331,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "FrostSlime_Walk_03": {
+      "size_m": [
+        1.2,
+        1.0,
+        1.3
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.1,
+        1.4
+      ],
+      "voxels": 739,
+      "quads": 293,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Snowling_Idle": {
+      "size_m": [
+        1.0,
+        0.9,
+        1.5
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.3
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 357,
+      "quads": 207,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Snowling_Walk_00": {
+      "size_m": [
+        1.0,
+        1.0,
+        1.5
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.3
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 357,
+      "quads": 209,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Snowling_Walk_01": {
+      "size_m": [
+        1.0,
+        0.9,
+        1.6
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.3
+      ],
+      "z_m": [
+        0.0,
+        1.6
+      ],
+      "voxels": 361,
+      "quads": 207,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Snowling_Walk_02": {
+      "size_m": [
+        1.0,
+        1.0,
+        1.5
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.3
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 357,
+      "quads": 209,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Snowling_Walk_03": {
+      "size_m": [
+        1.0,
+        0.9,
+        1.6
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.3
+      ],
+      "z_m": [
+        0.0,
+        1.6
+      ],
+      "voxels": 361,
+      "quads": 207,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Snowling_Attack_00": {
+      "size_m": [
+        1.2,
+        0.8,
+        1.5
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.4,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 383,
+      "quads": 216,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Snowling_Attack_01": {
+      "size_m": [
+        1.0,
+        1.4,
+        1.5
+      ],
+      "x_m": [
+        -0.5,
+        0.5
+      ],
+      "y_front_back_m": [
+        -1.2,
+        0.2
+      ],
+      "z_m": [
+        0.0,
+        1.5
+      ],
+      "voxels": 399,
+      "quads": 211,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Yeti_Idle": {
+      "size_m": [
+        1.9,
+        1.5,
+        2.1
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 1456,
+      "quads": 451,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Yeti_Walk_00": {
+      "size_m": [
+        1.9,
+        1.5,
+        2.1
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 1453,
+      "quads": 456,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Yeti_Walk_01": {
+      "size_m": [
+        1.9,
+        1.5,
+        2.2
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 1500,
+      "quads": 452,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Yeti_Walk_02": {
+      "size_m": [
+        1.9,
+        1.5,
+        2.1
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 1463,
+      "quads": 463,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Yeti_Walk_03": {
+      "size_m": [
+        1.9,
+        1.5,
+        2.2
+      ],
+      "x_m": [
+        -1.1,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 1500,
+      "quads": 453,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Yeti_Attack_00": {
+      "size_m": [
+        2.0,
+        1.5,
+        2.6
+      ],
+      "x_m": [
+        -1.2,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        2.6
+      ],
+      "voxels": 1366,
+      "quads": 468,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Yeti_Attack_01": {
+      "size_m": [
+        2.0,
+        2.3,
+        2.1
+      ],
+      "x_m": [
+        -1.2,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.7,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 1554,
+      "quads": 474,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Idle": {
+      "size_m": [
+        1.3,
+        1.1,
+        2.2
+      ],
+      "x_m": [
+        -0.7,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 857,
+      "quads": 480,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Walk_00": {
+      "size_m": [
+        1.3,
+        1.1,
+        2.2
+      ],
+      "x_m": [
+        -0.7,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 846,
+      "quads": 452,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Walk_01": {
+      "size_m": [
+        1.3,
+        1.1,
+        2.3
+      ],
+      "x_m": [
+        -0.7,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 877,
+      "quads": 492,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Walk_02": {
+      "size_m": [
+        1.3,
+        1.1,
+        2.2
+      ],
+      "x_m": [
+        -0.7,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 851,
+      "quads": 461,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Walk_03": {
+      "size_m": [
+        1.3,
+        1.1,
+        2.3
+      ],
+      "x_m": [
+        -0.7,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.6
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 877,
+      "quads": 492,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Shoot_00": {
+      "size_m": [
+        1.2,
+        1.2,
+        2.2
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.7
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 893,
+      "quads": 493,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Shoot_01": {
+      "size_m": [
+        1.2,
+        1.3,
+        2.1
+      ],
+      "x_m": [
+        -0.6,
+        0.6
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 862,
+      "quads": 469,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "SnowmanArcher_Nose": {
+      "size_m": [
+        0.2,
+        0.6,
+        0.2
+      ],
+      "x_m": [
+        -0.1,
+        0.1
+      ],
+      "y_front_back_m": [
+        -0.9,
+        -0.3
+      ],
+      "z_m": [
+        1.3,
+        1.5
+      ],
+      "voxels": 14,
+      "quads": 16,
+      "submeshes": [
+        0
+      ],
+      "pivot_blender_m": [
+        0.0,
+        -0.3,
+        1.4
+      ],
+      "pivot_unity_m": [
+        -0.0,
+        1.4,
+        0.3
+      ]
+    },
+    "IceMage_Idle": {
+      "size_m": [
+        1.6,
+        1.3,
+        2.1
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 979,
+      "quads": 431,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceMage_Walk_00": {
+      "size_m": [
+        1.6,
+        1.4,
+        2.1
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.0,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 979,
+      "quads": 436,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceMage_Walk_01": {
+      "size_m": [
+        1.6,
+        1.3,
+        2.2
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 980,
+      "quads": 438,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceMage_Walk_02": {
+      "size_m": [
+        1.6,
+        1.2,
+        2.1
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.8,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 979,
+      "quads": 435,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceMage_Walk_03": {
+      "size_m": [
+        1.6,
+        1.3,
+        2.2
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.9,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.2
+      ],
+      "voxels": 980,
+      "quads": 438,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceMage_Cast_00": {
+      "size_m": [
+        1.6,
+        0.9,
+        2.1
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 997,
+      "quads": 433,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceMage_Cast_01": {
+      "size_m": [
+        1.6,
+        1.9,
+        2.1
+      ],
+      "x_m": [
+        -0.8,
+        0.8
+      ],
+      "y_front_back_m": [
+        -1.5,
+        0.4
+      ],
+      "z_m": [
+        0.0,
+        2.1
+      ],
+      "voxels": 991,
+      "quads": 437,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Shell_Idle": {
+      "size_m": [
+        2.0,
+        1.0,
+        2.3
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 1776,
+      "quads": 266,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Shell_Walk_00": {
+      "size_m": [
+        2.0,
+        1.1,
+        2.3
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 1776,
+      "quads": 266,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Shell_Walk_01": {
+      "size_m": [
+        2.0,
+        1.0,
+        2.4
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.4
+      ],
+      "voxels": 1788,
+      "quads": 266,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Shell_Walk_02": {
+      "size_m": [
+        2.0,
+        1.1,
+        2.3
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.6,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.3
+      ],
+      "voxels": 1776,
+      "quads": 265,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Shell_Walk_03": {
+      "size_m": [
+        2.0,
+        1.0,
+        2.4
+      ],
+      "x_m": [
+        -1.0,
+        1.0
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        2.4
+      ],
+      "voxels": 1788,
+      "quads": 266,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Core_Idle": {
+      "size_m": [
+        1.4,
+        1.0,
+        0.9
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        0.9
+      ],
+      "voxels": 176,
+      "quads": 168,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Core_Walk_00": {
+      "size_m": [
+        1.4,
+        1.2,
+        0.9
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        0.9
+      ],
+      "voxels": 177,
+      "quads": 179,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Core_Walk_01": {
+      "size_m": [
+        1.4,
+        1.0,
+        1.0
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.0
+      ],
+      "voxels": 178,
+      "quads": 168,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Core_Walk_02": {
+      "size_m": [
+        1.4,
+        1.2,
+        0.9
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.7,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        0.9
+      ],
+      "voxels": 177,
+      "quads": 179,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "IceGolem_Core_Walk_03": {
+      "size_m": [
+        1.4,
+        1.0,
+        1.0
+      ],
+      "x_m": [
+        -0.7,
+        0.7
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        0.0,
+        1.0
+      ],
+      "voxels": 178,
+      "quads": 168,
+      "submeshes": [
+        0,
+        1
+      ]
+    },
+    "Carrot_Carrot": {
+      "size_m": [
+        0.5,
+        1.0,
+        0.3
+      ],
+      "x_m": [
+        -0.2,
+        0.3
+      ],
+      "y_front_back_m": [
+        -0.5,
+        0.5
+      ],
+      "z_m": [
+        -0.1,
+        0.2
+      ],
+      "voxels": 24,
+      "quads": 82,
+      "submeshes": [
+        0
+      ]
+    }
+  }
+}
