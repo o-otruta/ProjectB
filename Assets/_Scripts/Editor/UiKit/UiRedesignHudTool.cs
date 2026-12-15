@@ -38,6 +38,8 @@ namespace ProjectB.EditorScripts.UiKit
         // full-width thin XP bar at the very top, then row of Pause + hanging gold ribbon (left),
         // RunTimer centered (with BossTrack directly beneath it), and Coins/Kills (right).
         public const float XP_BAR_HEIGHT = 16f;
+        /// <summary>Canvas units from the hero's feet down to the HP bar's centre (author 15.12.2026: -30 covered the feet).</summary>
+        public const float HP_BAR_FOLLOW_OFFSET_Y = -42f;
         public const float PAUSE_TOP_Y = -26f;
         public const float PAUSE_SIZE_PORTRAIT = 92f;
         public const float PAUSE_SIZE_LANDSCAPE = 84f;
@@ -213,7 +215,7 @@ namespace ProjectB.EditorScripts.UiKit
         private static void RestyleHpBar(Transform hp)
         {
             if (hp == null) return;
-            var size = new Vector2(UiKitGenerator.HpBarFillSpec.BarWidth, UiKitGenerator.HpBarFillSpec.BarHeight);
+            var size = new Vector2(UiKitGenerator.HpBarSpec.BarWidth, UiKitGenerator.HpBarSpec.BarHeight);
             var centre = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
             Presets(Rt(hp), centre, centre);
 
@@ -230,7 +232,7 @@ namespace ProjectB.EditorScripts.UiKit
                 EditorUtility.SetDirty(bar);
             }
 
-            ApplyHpBarFill(hp);
+            ApplyHpBar(hp);
             Transform label = hp.Find("Label");
             if (label != null)
             {
@@ -240,23 +242,43 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary>
-        /// Fill and ghost of the hero's HP bar take the capsule-shaped <c>kit_hp_fill</c> over the frame's track
-        /// (<see cref="UiKitGenerator.HpBarFillSpec"/>), so the cropped fill never pokes out of the frame. Idempotent.
+        /// The hero's HP bar takes <c>kit_hp_frame</c> / <c>kit_hp_fill</c> (<see cref="UiKitGenerator.HpBarSpec"/>: small
+        /// rounded corners, the cropped fill stays inside the frame) and sits <see cref="HP_BAR_FOLLOW_OFFSET_Y"/> under
+        /// the hero's feet. Idempotent.
         /// </summary>
-        public static void ApplyHpBarFill(Transform hp)
+        public static void ApplyHpBar(Transform hp)
         {
             if (hp == null) return;
-            Sprite sprite = UiKitGenerator.LoadFrame("kit_hp_fill");
-            if (sprite == null) Debug.LogError("[UiRedesignHudTool] kit_hp_fill missing: run UiKitGenerator.GenerateFramesOnly.");
-            float inset = UiKitGenerator.HpBarFillSpec.InsetX;
+
+            if (hp.TryGetComponent(out HpBarUI ui))
+            {
+                var so = new SerializedObject(ui);
+                so.FindProperty("followScreenOffset").vector2Value = new Vector2(0f, HP_BAR_FOLLOW_OFFSET_Y);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
+            Transform frame = hp.Find("Frame");
+            if (frame != null && frame.TryGetComponent(out ThemedGraphic frameTheme))
+            {
+                var so = new SerializedObject(frameTheme);
+                so.FindProperty("sprite").intValue = (int)UiSprite.HpFrame;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                frameTheme.ApplyTheme(Theme);
+                EditorUtility.SetDirty(frameTheme);
+                EditorUtility.SetDirty(frame.GetComponent<Image>());
+            }
+
+            Sprite fill = Theme.hpFillSprite;
+            if (fill == null) Debug.LogError("[UiRedesignHudTool] UiTheme.hpFillSprite missing: run GenerateFramesOnly and EnsureThemeAsset.");
+            float inset = UiKitGenerator.HpBarSpec.Outline;
             foreach (string child in new[] { "Ghost", "Fill" })
             {
                 Transform t = hp.Find(child);
                 if (t == null) continue;
                 Stretch(Rt(t), inset, 0f, inset, 0f);
-                if (sprite != null && t.TryGetComponent(out Image image))
+                if (fill != null && t.TryGetComponent(out Image image))
                 {
-                    image.sprite = sprite;
+                    image.sprite = fill;
                     image.type = Image.Type.Filled;
                     image.fillMethod = Image.FillMethod.Horizontal;
                     image.fillOrigin = (int)Image.OriginHorizontal.Left;
@@ -266,13 +288,13 @@ namespace ProjectB.EditorScripts.UiKit
             }
         }
 
-        /// <summary>Applies <see cref="ApplyHpBarFill"/> to <c>Gameplay.unity</c> alone and saves it.</summary>
-        public static void ApplyHpBarFillToGameplay()
+        /// <summary>Applies <see cref="ApplyHpBar"/> to <c>Gameplay.unity</c> alone and saves it.</summary>
+        public static void ApplyHpBarToGameplay()
         {
             Scene scene = SceneManager.GetSceneByPath(GAMEPLAY_SCENE);
             if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(GAMEPLAY_SCENE, OpenSceneMode.Additive);
             Transform hud = FindSafeAreaHud(scene);
-            ApplyHpBarFill(hud != null ? hud.Find("HpBar") : null);
+            ApplyHpBar(hud != null ? hud.Find("HpBar") : null);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
         }

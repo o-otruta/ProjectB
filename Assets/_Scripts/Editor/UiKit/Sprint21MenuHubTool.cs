@@ -181,6 +181,12 @@ namespace ProjectB.EditorScripts.UiKit
         /// </summary>
         private const float LANDSCAPE_COLUMN_X = 56f;
         private const float LANDSCAPE_COLUMN_WIDTH = 480f;
+        /// <summary>Logo picture (22.8): height in the landscape column, top edge; PLAY starts at -242.</summary>
+        private const float LOGO_LANDSCAPE_HEIGHT = 212f;
+        private const float LOGO_LANDSCAPE_TOP = -22f;
+        /// <summary>Logo picture in portrait: width, top edge (under the currency and the icon row).</summary>
+        private const float LOGO_PORTRAIT_WIDTH = 640f;
+        private const float LOGO_PORTRAIT_TOP = -150f;
         private const float LANDSCAPE_PLAY_HEIGHT = 124f;
         private const float LANDSCAPE_NAV_HEIGHT = 98f;
 
@@ -304,19 +310,9 @@ namespace ProjectB.EditorScripts.UiKit
             var hubGo = Go("HubRoot", safe);
             Stretch(Rt(hubGo));
 
-            // 1. LogoBlock (STARLIT / HORDE)
+            // 1. LogoBlock: the logo picture (22.8)
             var logoGo = Go("LogoBlock", hubGo.transform);
-            Presets(Rt(logoGo),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -172f), new Vector2(860f, 166f)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, -42f), new Vector2(460f, 166f)));
-            var logoVl = logoGo.AddComponent<VerticalLayoutGroup>();
-            logoVl.spacing = -6f;
-            logoVl.childAlignment = TextAnchor.MiddleCenter;
-            logoVl.childControlWidth = true;
-            logoVl.childControlHeight = false;
-
-            CreateLogoLine(logoGo.transform, "TitleTop", "STARLIT", 74f);
-            CreateLogoLine(logoGo.transform, "TitleBottom", "HORDE", 78f);
+            EnsureLogo(Rt(logoGo));
 
             // 2. Primary Gold PLAY Button (unified kit_button + UiButtonSurface.mat)
             Button playBtn = BuildPlayButton(hubGo.transform);
@@ -370,20 +366,69 @@ namespace ProjectB.EditorScripts.UiKit
             };
         }
 
-        private static void CreateLogoLine(Transform parent, string name, string text, float fontSize)
+        /// <summary>
+        /// The hub's logo (22.8): <see cref="UiTheme.logoSprite"/> as one picture, its height from the art's aspect. In
+        /// landscape it heads the left column (left edge on <see cref="LANDSCAPE_COLUMN_X"/>, above PLAY); in portrait it is
+        /// centred at the top. Replaces the old STARLIT / HORDE type. Idempotent.
+        /// </summary>
+        private static void EnsureLogo(RectTransform logoBlock)
         {
-            var go = Go(name, parent, typeof(TextMeshProUGUI), typeof(LayoutElement), typeof(ThemedText), typeof(ThemedGraphic), typeof(ResponsiveTextAlignment));
-            var tmp = go.GetComponent<TextMeshProUGUI>();
-            tmp.text = text;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.textWrappingMode = TextWrappingModes.NoWrap;
-            tmp.raycastTarget = false;
-            tmp.fontSize = fontSize;
-            go.GetComponent<ThemedText>().Configure(UiTextStyle.Display, fontSize / Theme.displaySize, setSize: true);
-            go.GetComponent<ThemedGraphic>().Configure(UiColor.Gold);
-            var le = go.GetComponent<LayoutElement>();
-            le.preferredHeight = fontSize + 4f;
-            go.GetComponent<ResponsiveTextAlignment>().EditorConfigure(TextAlignmentOptions.Center, TextAlignmentOptions.MidlineLeft);
+            Sprite sprite = Theme.logoSprite;
+            if (sprite == null)
+            {
+                Debug.LogError("[Sprint21MenuHubTool] UiTheme.logoSprite missing: run UiThemeApplier.EnsureThemeAsset.");
+                return;
+            }
+            float aspect = sprite.rect.width / Mathf.Max(1f, sprite.rect.height);
+            Presets(logoBlock,
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, LOGO_PORTRAIT_TOP),
+                    new Vector2(LOGO_PORTRAIT_WIDTH, LOGO_PORTRAIT_WIDTH / aspect)),
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(LANDSCAPE_COLUMN_X, LOGO_LANDSCAPE_TOP),
+                    new Vector2(LOGO_LANDSCAPE_HEIGHT * aspect, LOGO_LANDSCAPE_HEIGHT)));
+
+            if (logoBlock.TryGetComponent(out VerticalLayoutGroup layout)) UnityEngine.Object.DestroyImmediate(layout);
+            for (int i = logoBlock.childCount - 1; i >= 0; i--)
+            {
+                Transform child = logoBlock.GetChild(i);
+                if (child.name != "LogoImage") UnityEngine.Object.DestroyImmediate(child.gameObject);
+            }
+
+            Transform existing = logoBlock.Find("LogoImage");
+            GameObject imageGo = existing != null ? existing.gameObject : Go("LogoImage", logoBlock, typeof(Image));
+            Stretch(Rt(imageGo));
+            var image = imageGo.GetComponent<Image>();
+            image.sprite = sprite;
+            image.type = Image.Type.Simple;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            image.color = Color.white;
+            image.material = null;
+            EditorUtility.SetDirty(image);
+            EditorUtility.SetDirty(logoBlock.gameObject);
+        }
+
+        /// <summary>Puts the logo picture into the hub of <c>MainMenu.unity</c> alone and saves the scene.</summary>
+        public static void ApplyLogo()
+        {
+            Scene scene = SceneManager.GetSceneByPath(MAIN_MENU_SCENE);
+            if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(MAIN_MENU_SCENE, OpenSceneMode.Additive);
+            Transform logo = null;
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                {
+                    if (t.name == "LogoBlock" && t.parent != null && t.parent.name == "HubRoot") { logo = t; break; }
+                }
+                if (logo != null) break;
+            }
+            if (logo == null)
+            {
+                Debug.LogError("[Sprint21MenuHubTool] HubRoot/LogoBlock not found in MainMenu.");
+                return;
+            }
+            EnsureLogo((RectTransform)logo);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
         }
 
         private static Button BuildPlayButton(Transform parent)

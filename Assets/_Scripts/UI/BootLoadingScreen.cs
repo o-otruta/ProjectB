@@ -9,8 +9,8 @@ namespace ProjectB.UI
     /// The game's own loading screen (21.17), shown by <c>BootRouter</c> from the first frame of the <c>Boot</c> scene until
     /// the start scene has run its first frames. On CrazyGames the portal's loader is gone as soon as the engine has
     /// started, and the shader warmup plus the start scene's load used to leave 4–7 s of black canvas; on our own page it
-    /// takes over from the HTML loader. The hub's logo (STARLIT / HORDE, gold Display type) and a kit progress bar on the
-    /// theme background, drawn over every other canvas and blocking clicks to the scene loading under it, then faded out.
+    /// takes over from the HTML loader. The game's logo (<see cref="UiTheme.logoSprite"/>; the gold STARLIT / HORDE type when
+    /// the theme has none) and a kit progress bar on the theme background, drawn over every other canvas and blocking clicks to the scene loading under it, then faded out.
     /// Built in code from <see cref="UiTheme"/>, so there is no scene or prefab to keep in step with the theme; survives the
     /// scene load. The bar never moves backwards and eases towards the reported progress on unscaled time.
     /// </summary>
@@ -21,6 +21,10 @@ namespace ProjectB.UI
         private const float LOGO_TOP_SIZE = 74f;
         private const float LOGO_BOTTOM_SIZE = 78f;
         private const float LOGO_CENTER_Y = 64f;
+        /// <summary>Width of the logo picture; its height follows the picture's aspect.</summary>
+        private const float LOGO_IMAGE_WIDTH = 640f;
+        /// <summary>Gap between the logo picture's bottom and the bar's top.</summary>
+        private const float LOGO_IMAGE_GAP = 24f;
         private const float BAR_WIDTH = 520f;
         private const float BAR_HEIGHT = 30f;
         private const float BAR_CENTER_Y = -96f;
@@ -116,6 +120,14 @@ namespace ProjectB.UI
             Stretch((RectTransform)blocker.transform);
             blocker.raycastTarget = true;
 
+            if (theme != null && theme.logoSprite != null) BuildLogoImage(root, theme.logoSprite);
+            else BuildLogoText(root, theme);
+            BuildBar(root);
+        }
+
+        /// <summary>Fallback without a logo picture: the gold STARLIT / HORDE type.</summary>
+        private static void BuildLogoText(Transform root, UiTheme theme)
+        {
             var logo = new GameObject("Logo", typeof(RectTransform), typeof(VerticalLayoutGroup));
             logo.transform.SetParent(root, false);
             var logoRect = (RectTransform)logo.transform;
@@ -132,7 +144,26 @@ namespace ProjectB.UI
             layout.spacing = 0f;
             NewLogoLine(logo.transform, "TitleTop", "STARLIT", LOGO_TOP_SIZE, theme);
             NewLogoLine(logo.transform, "TitleBottom", "HORDE", LOGO_BOTTOM_SIZE, theme);
+        }
 
+        private static void BuildLogoImage(Transform root, Sprite sprite)
+        {
+            var go = new GameObject("Logo", typeof(RectTransform), typeof(Image));
+            go.transform.SetParent(root, false);
+            var image = go.GetComponent<Image>();
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
+            float height = LOGO_IMAGE_WIDTH * sprite.rect.height / Mathf.Max(1f, sprite.rect.width);
+            var rect = (RectTransform)go.transform;
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.sizeDelta = new Vector2(LOGO_IMAGE_WIDTH, height);
+            rect.anchoredPosition = new Vector2(0f, BAR_CENTER_Y + BAR_HEIGHT * 0.5f + LOGO_IMAGE_GAP);
+        }
+
+        private void BuildBar(Transform root)
+        {
             Image bar = NewImage(root, "Bar", UiColor.SurfaceSunken, UiSprite.BarFrame);
             var barRect = (RectTransform)bar.transform;
             barRect.anchorMin = barRect.anchorMax = new Vector2(0.5f, 0.5f);

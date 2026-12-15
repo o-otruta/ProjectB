@@ -39,15 +39,13 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(BootLoadingScreen.SORTING_ORDER, canvas.sortingOrder);
             Assert.NotNull(screen.GetComponent<AdaptiveCanvasScaler>(), "same canvas scaling as the game's screens");
 
-            var texts = new List<string>();
-            foreach (TMP_Text t in screen.GetComponentsInChildren<TMP_Text>(true))
-            {
-                texts.Add(t.text);
-                Assert.AreEqual(theme.GetFont(UiTextStyle.Display), t.font, "logo type is the hub's Display font");
-                Assert.AreEqual(theme.GetColor(UiColor.Gold), t.color);
-                Assert.GreaterOrEqual(t.fontSize, theme.minTextSize);
-            }
-            CollectionAssert.AreEqual(new[] { "STARLIT", "HORDE" }, texts, "the hub's logo, no text to translate");
+            Assert.NotNull(theme.logoSprite, "the theme carries the logo picture");
+            Image logo = FindImage(screen, "Logo");
+            Assert.AreEqual(theme.logoSprite, logo.sprite, "the hub's logo picture");
+            Assert.IsTrue(logo.preserveAspect);
+            Assert.IsEmpty(screen.GetComponentsInChildren<TMP_Text>(true), "no text to translate");
+            Assert.Greater(((RectTransform)logo.transform).anchoredPosition.y,
+                ((RectTransform)FindImage(screen, "Bar").transform).anchoredPosition.y, "logo above the bar");
 
             Image background = FindImage(screen, "Background");
             Assert.AreEqual(theme.GetColor(UiColor.Background), background.color);

@@ -94,7 +94,9 @@ namespace ProjectB.UI
         MenuBg = 23,
         Pip = 24,
         LevelRibbon = 25,
-        Disc = 26
+        Disc = 26,
+        HpFrame = 27,
+        HpFill = 28
     }
 
     [Serializable]
@@ -272,6 +274,12 @@ namespace ProjectB.UI
         public Sprite menuBgSprite;
         public Sprite pipSprite;
         public Sprite discSprite;
+        [Tooltip("Frame of the HP bar under the hero (kit_hp_frame), drawn at the bar's size: small rounded corners.")]
+        public Sprite hpFrameSprite;
+        [Tooltip("Fill of the HP bar under the hero (kit_hp_fill): the frame's track, cropped by HP.")]
+        public Sprite hpFillSprite;
+        [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
+        public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
         public Sprite softPlateSprite;
         [Tooltip("Bookmark ribbon with swallowtail bottom notch hanging from the full-width XP bar.")]
@@ -573,6 +581,8 @@ namespace ProjectB.UI
                 case UiSprite.Pip: return pipSprite;
                 case UiSprite.LevelRibbon: return levelRibbonSprite;
                 case UiSprite.Disc: return discSprite;
+                case UiSprite.HpFrame: return hpFrameSprite;
+                case UiSprite.HpFill: return hpFillSprite;
                 default: return null;
             }
         }
@@ -632,6 +642,8 @@ namespace ProjectB.UI
                 case UiSprite.CardHeader:
                 case UiSprite.BarFrame:
                 case UiSprite.BarFill:
+                case UiSprite.HpFrame:
+                case UiSprite.HpFill:
                 case UiSprite.RibbonTail:
                 case UiSprite.Pip:
                 case UiSprite.LevelRibbon:
@@ -656,6 +668,8 @@ namespace ProjectB.UI
                 || sprite == cardHeaderSprite
                 || sprite == barFrameSprite
                 || sprite == barFillSprite
+                || sprite == hpFrameSprite
+                || sprite == hpFillSprite
                 || sprite == ribbonTailSprite
                 || sprite == pipSprite
                 || sprite == levelRibbonSprite;
