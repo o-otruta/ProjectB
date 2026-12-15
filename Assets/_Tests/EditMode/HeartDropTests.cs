@@ -10,7 +10,7 @@ using Object = UnityEngine.Object;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// Healing hearts (author 15.12.2026): an enemy drops one with a 5 % chance, it heals 10 % of max HP, the magnet
+    /// Healing hearts (author 15.12.2026): an enemy drops one with a 2 % chance (5 % until the author lowered it the same day), it heals 10 % of max HP, the magnet
     /// leaves hearts on the ground while HP is full. The star "Heart Chance" is covered in ConstellationTreeTests.
     /// </summary>
     public class HeartDropTests
@@ -46,7 +46,7 @@ namespace ProjectB.Tests.EditMode
         public void ShippedConfig_FivePercentChance_TenPercentHeal_WithPrefab()
         {
             var shipped = Resources.Load<PickupConfig>(PickupConfig.DEFAULT_RESOURCE_PATH);
-            Assert.AreEqual(0.05f, shipped.heartDropChance, 1e-6f);
+            Assert.AreEqual(0.02f, shipped.heartDropChance, 1e-6f);
             Assert.AreEqual(0.10f, shipped.heartHealPercent, 1e-6f);
             Assert.IsNotNull(shipped.heartPrefab, "PickupConfig needs HeartPickup.prefab");
             Assert.IsNotNull(shipped.heartPrefab.GetComponent<HeartPickup>());
@@ -56,9 +56,9 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void Drop_RollsAgainstTheChance_SummonedAndBossDropNothing()
         {
-            Assert.AreEqual(0.05f, service.DropChance, 1e-6f);
-            Assert.IsNull(service.TryDrop(Vector3.zero, false, false, 0.05f), "Roll at the chance misses");
-            Assert.IsNotNull(service.TryDrop(Vector3.zero, false, false, 0.049f), "Roll under the chance drops");
+            Assert.AreEqual(0.02f, service.DropChance, 1e-6f);
+            Assert.IsNull(service.TryDrop(Vector3.zero, false, false, 0.02f), "Roll at the chance misses");
+            Assert.IsNotNull(service.TryDrop(Vector3.zero, false, false, 0.019f), "Roll under the chance drops");
             Assert.IsNull(service.TryDrop(Vector3.zero, true, false, 0f), "Summoned minions drop no hearts");
             Assert.IsNull(service.TryDrop(Vector3.zero, false, true, 0f), "The map's boss drops no heart");
             Assert.AreEqual(1, service.ActiveCount);

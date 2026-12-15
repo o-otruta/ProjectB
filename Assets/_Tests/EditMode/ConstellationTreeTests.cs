@@ -507,8 +507,8 @@ namespace ProjectB.Tests.EditMode
         }
 
         /// <summary>
-        /// Author 15.12.2026: "Heart Chance" — a round Defense star under Healing, 5 levels × +2 % to the 5 % heart drop
-        /// chance (15 % at level 5), priced like Healing; the run reads it through HeroRuntimeStats.
+        /// Author 15.12.2026: "Heart Chance" — a round Defense star under Healing, 5 levels × +2 % to the 2 % heart drop
+        /// chance (12 % at level 5), priced like Healing; the run reads it through HeroRuntimeStats.
         /// </summary>
         [Test]
         public void HeartChanceStar_IsARoundDefenseStar_UnderHealing_FiveLevelsOfTwoPercent()
@@ -539,7 +539,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(0.10f, stats.HeartDropChanceBonus, 1e-5f);
             using var bus = new ProjectB.Core.Events.GameEventBus();
             var service = new ProjectB.LevelUp.HeartDropService(bus, null, Resources.Load<PickupConfig>(PickupConfig.DEFAULT_RESOURCE_PATH), null, stats);
-            Assert.AreEqual(0.15f, service.DropChance, 1e-5f, "5 % + 5 × 2 %");
+            Assert.AreEqual(0.12f, service.DropChance, 1e-5f, "2 % + 5 × 2 %");
             service.Dispose();
         }
 

@@ -30,7 +30,7 @@ namespace ProjectB.Data
         [Tooltip("Прирост масштаба на шаг log2(1 + mergeCount).")]
         public float mergeScaleStep = DEFAULT_MERGE_SCALE_STEP;
 
-        public const float DEFAULT_HEART_DROP_CHANCE = 0.05f;
+        public const float DEFAULT_HEART_DROP_CHANCE = 0.02f;
         public const float DEFAULT_HEART_HEAL_PERCENT = 0.10f;
         public const int DEFAULT_MAX_ACTIVE_HEARTS = 20;
 
