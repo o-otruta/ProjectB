@@ -268,6 +268,9 @@ namespace ProjectB.UI
 
         private void OnBossSpawned(BossSpawnedEvent evt)
         {
+            // Only the map boss gets the HUD bar: mini-bosses fight without one (author 15.12.2026).
+            if (evt.IsMiniBoss) return;
+
             activeBossId = evt.BossId;
             lastBossHp = evt.CurrentHp;
             summarySum = 0;
@@ -283,11 +286,11 @@ namespace ProjectB.UI
 
             if (fillImage != null)
             {
-                fillImage.color = evt.IsMiniBoss ? UiTheme.Current.warning : UiTheme.Current.danger;
+                fillImage.color = UiTheme.Current.danger;
             }
             if (progressBar != null)
             {
-                progressBar.SetFillColor(evt.IsMiniBoss ? UiColor.Warning : UiColor.Danger);
+                progressBar.SetFillColor(UiColor.Danger);
                 progressBar.SetValue(evt.CurrentHp, Mathf.Max(1, evt.MaxHp), instant: true);
             }
 

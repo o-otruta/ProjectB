@@ -160,6 +160,37 @@ namespace ProjectB.EditorScripts.UiKit
             public const int Fade = 24;
         }
 
+        /// <summary>
+        /// <c>kit_bar_frame</c>: capsule track with a dark outline, 9-sliced. A bar thinner than two borders squeezes the
+        /// borders vertically (Unity scales them per axis), so its ends become half-ellipses.
+        /// </summary>
+        public static class BarFrameSpec
+        {
+            public const int Width = 64;
+            public const int Height = 40;
+            public const int Border = 20;
+            /// <summary>Frame pixels in from the edge where the dark outline ends and the recessed track begins.</summary>
+            public const float TrackEdge = 5.2f;
+        }
+
+        /// <summary>
+        /// <c>kit_hp_fill</c>: fill of the HP bar under the hero, drawn in the track of <see cref="BarFrameSpec"/> exactly as
+        /// the 9-slice shows it at the bar's size, so the horizontal Filled crop stays inside the capsule at any HP (author
+        /// 15.12.2026: the rectangular fill's corners stuck out). The fill rect spans the track: <see cref="InsetX"/> in from
+        /// both sides, full height. Change the bar size here, then run <c>GenerateFramesOnly</c> and
+        /// <c>UiRedesignHudTool.ApplyHpBarFill</c>.
+        /// </summary>
+        public static class HpBarFillSpec
+        {
+            public const float BarWidth = 168f;
+            public const float BarHeight = 28f;
+            public const float InsetX = 6f;
+            /// <summary>Texture pixels per reference unit (crisp edge on dense screens).</summary>
+            public const int Scale = 2;
+            public const int PixelWidth = (int)((BarWidth - 2f * InsetX) * Scale);
+            public const int PixelHeight = (int)(BarHeight * Scale);
+        }
+
         private const int ICON_SCALE = 8;
         private static readonly string[] InlineSpriteIcons =
         {
@@ -193,8 +224,13 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_pill", width = 84, height = 64, border = new Vector4(22, 30, 22, 20) },
             new FrameSpec { name = "kit_circle", width = 128, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_slot_frame", width = 80, height = 80, border = new Vector4(26, 26, 26, 26) },
-            new FrameSpec { name = "kit_bar_frame", width = 64, height = 40, border = new Vector4(20, 20, 20, 20) },
+            new FrameSpec
+            {
+                name = "kit_bar_frame", width = BarFrameSpec.Width, height = BarFrameSpec.Height,
+                border = new Vector4(BarFrameSpec.Border, BarFrameSpec.Border, BarFrameSpec.Border, BarFrameSpec.Border)
+            },
             new FrameSpec { name = "kit_bar_fill", width = 16, height = 32, border = Vector4.zero },
+            new FrameSpec { name = "kit_hp_fill", width = HpBarFillSpec.PixelWidth, height = HpBarFillSpec.PixelHeight, border = Vector4.zero },
             new FrameSpec { name = "kit_solid", width = 8, height = 8, border = new Vector4(2, 2, 2, 2) },
             new FrameSpec { name = "kit_glow", width = 128, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_outline", width = 96, height = 96, border = new Vector4(32, 32, 32, 32) },
@@ -451,6 +487,7 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_slot_frame": FillRing(buf, w, h, 20f, 5.5f); break;
                 case "kit_bar_frame": FillBarFrame(buf, w, h); break;
                 case "kit_bar_fill": FillBarFill(buf, w, h); break;
+                case "kit_hp_fill": FillHpBarFill(buf, w, h); break;
                 case "kit_solid": Fill(buf, new Color32(255, 255, 255, 255)); break;
                 case "kit_glow": FillGlow(buf, w, h, 0.5f); break;
                 case "kit_outline": FillRing(buf, w, h, 26f, 6.5f); break;
@@ -1019,7 +1056,7 @@ namespace ProjectB.EditorScripts.UiKit
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
-                float d = RoundedRectSdf(x + 0.5f - 1f, y + 0.5f - 1f, w - 2f, h - 2f, h * 0.5f - 1f);
+                float d = BarFrameSdf(x + 0.5f, y + 0.5f, w, h);
                 float alpha = Mathf.Clamp01(0.5f - d);
                 if (alpha <= 0f) { buf[y * w + x] = default; continue; }
                 // Dark outline (matches the block kit) + recessed track with an inner top shadow.
@@ -1028,13 +1065,62 @@ namespace ProjectB.EditorScripts.UiKit
             }
         }
 
+        /// <summary>Signed distance to the edge of <c>kit_bar_frame</c> in its own pixels (negative inside).</summary>
+        private static float BarFrameSdf(float px, float py, float w, float h) =>
+            RoundedRectSdf(px - 1f, py - 1f, w - 2f, h - 2f, h * 0.5f - 1f);
+
+        /// <summary>Fill shading of every bar: flat face with a bright top band; <paramref name="t"/> is 0 at the bottom.</summary>
+        private static float BarFillLum(float t) => t >= 0.70f ? 0.95f : Mathf.Lerp(0.72f, 0.77f, t / 0.70f);
+
         private static void FillBarFill(Color32[] buf, int w, int h)
         {
             for (int y = 0; y < h; y++)
             {
-                float t = (float)y / (h - 1);
-                float l = t >= 0.70f ? 0.95f : Mathf.Lerp(0.72f, 0.77f, t / 0.70f);
+                float l = BarFillLum((float)y / (h - 1));
                 for (int x = 0; x < w; x++) buf[y * w + x] = Lum(l, 1f);
+            }
+        }
+
+        /// <summary>
+        /// Maps a coordinate across a 9-sliced image of <paramref name="size"/> units to the sprite's pixels, as Unity
+        /// draws it: borders keep their pixel size unless the image is thinner than both, then both shrink to fit.
+        /// </summary>
+        private static float SlicedToSprite(float v, float size, float spriteSize, float border)
+        {
+            float shown = Mathf.Min(border, size * 0.5f);
+            if (v <= shown) return v / shown * border;
+            if (v >= size - shown) return spriteSize - (size - v) / shown * border;
+            return border + (v - shown) / (size - 2f * shown) * (spriteSize - 2f * border);
+        }
+
+        private static void FillHpBarFill(Color32[] buf, int w, int h)
+        {
+            const int SS = 4; // supersamples per axis: the sliced track is squeezed unevenly, so no analytic AA
+            const float fw = BarFrameSpec.Width, fh = BarFrameSpec.Height, border = BarFrameSpec.Border;
+            float trackBottom = 1f + BarFrameSpec.TrackEdge;
+            float trackHeight = fh - 2f * trackBottom;
+            float scale = HpBarFillSpec.Scale;
+
+            for (int y = 0; y < h; y++)
+            {
+                float spriteY = SlicedToSprite((y + 0.5f) / scale, HpBarFillSpec.BarHeight, fh, border);
+                float l = BarFillLum(Mathf.Clamp01((spriteY - trackBottom) / trackHeight));
+                for (int x = 0; x < w; x++)
+                {
+                    int inside = 0;
+                    for (int sy = 0; sy < SS; sy++)
+                    {
+                        float fy = SlicedToSprite((y + (sy + 0.5f) / SS) / scale, HpBarFillSpec.BarHeight, fh, border);
+                        for (int sx = 0; sx < SS; sx++)
+                        {
+                            float barX = HpBarFillSpec.InsetX + (x + (sx + 0.5f) / SS) / scale;
+                            float fx = SlicedToSprite(barX, HpBarFillSpec.BarWidth, fw, border);
+                            if (BarFrameSdf(fx, fy, fw, fh) <= -BarFrameSpec.TrackEdge) inside++;
+                        }
+                    }
+                    float alpha = inside / (float)(SS * SS);
+                    buf[y * w + x] = alpha > 0f ? Lum(l, alpha) : default;
+                }
             }
         }
 

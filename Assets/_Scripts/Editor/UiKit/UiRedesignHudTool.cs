@@ -213,7 +213,8 @@ namespace ProjectB.EditorScripts.UiKit
         private static void RestyleHpBar(Transform hp)
         {
             if (hp == null) return;
-            var centre = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(168f, 28f));
+            var size = new Vector2(UiKitGenerator.HpBarFillSpec.BarWidth, UiKitGenerator.HpBarFillSpec.BarHeight);
+            var centre = P(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, size);
             Presets(Rt(hp), centre, centre);
 
             var ui = hp.GetComponent<HpBarUI>();
@@ -229,17 +230,51 @@ namespace ProjectB.EditorScripts.UiKit
                 EditorUtility.SetDirty(bar);
             }
 
-            foreach (string child in new[] { "Ghost", "Fill" })
-            {
-                Transform t = hp.Find(child);
-                if (t != null) Stretch(Rt(t), 4f, 4f, 4f, 4f);
-            }
+            ApplyHpBarFill(hp);
             Transform label = hp.Find("Label");
             if (label != null)
             {
                 GetOrAdd<ThemedText>(label.gameObject).Configure(UiTextStyle.Number, 0.64f);
                 Place(Rt(label), new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(0f, -4f), new Vector2(160f, 34f));
             }
+        }
+
+        /// <summary>
+        /// Fill and ghost of the hero's HP bar take the capsule-shaped <c>kit_hp_fill</c> over the frame's track
+        /// (<see cref="UiKitGenerator.HpBarFillSpec"/>), so the cropped fill never pokes out of the frame. Idempotent.
+        /// </summary>
+        public static void ApplyHpBarFill(Transform hp)
+        {
+            if (hp == null) return;
+            Sprite sprite = UiKitGenerator.LoadFrame("kit_hp_fill");
+            if (sprite == null) Debug.LogError("[UiRedesignHudTool] kit_hp_fill missing: run UiKitGenerator.GenerateFramesOnly.");
+            float inset = UiKitGenerator.HpBarFillSpec.InsetX;
+            foreach (string child in new[] { "Ghost", "Fill" })
+            {
+                Transform t = hp.Find(child);
+                if (t == null) continue;
+                Stretch(Rt(t), inset, 0f, inset, 0f);
+                if (sprite != null && t.TryGetComponent(out Image image))
+                {
+                    image.sprite = sprite;
+                    image.type = Image.Type.Filled;
+                    image.fillMethod = Image.FillMethod.Horizontal;
+                    image.fillOrigin = (int)Image.OriginHorizontal.Left;
+                    EditorUtility.SetDirty(image);
+                }
+                EditorUtility.SetDirty(t.gameObject);
+            }
+        }
+
+        /// <summary>Applies <see cref="ApplyHpBarFill"/> to <c>Gameplay.unity</c> alone and saves it.</summary>
+        public static void ApplyHpBarFillToGameplay()
+        {
+            Scene scene = SceneManager.GetSceneByPath(GAMEPLAY_SCENE);
+            if (!scene.isLoaded) scene = EditorSceneManager.OpenScene(GAMEPLAY_SCENE, OpenSceneMode.Additive);
+            Transform hud = FindSafeAreaHud(scene);
+            ApplyHpBarFill(hud != null ? hud.Find("HpBar") : null);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
         }
 
         // ------------------------------------------------------------------ XP + level bookmark ribbon
