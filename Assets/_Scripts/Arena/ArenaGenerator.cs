@@ -28,6 +28,7 @@ namespace ProjectB.Arena
         private ArenaBorderRenderer _borderRenderer;
         private Material _fallbackFloorMaterial;
         private GroundDetailMap _groundDetails;
+        private FrozenLakeMap _frozenLakes;
         private GraphicsQualityService _graphicsQuality;
         private GroundCellMap _groundCells;
         private Material _fallbackWallMaterial;
@@ -237,12 +238,14 @@ namespace ProjectB.Arena
             // Own RNG from the seed: maps without canals keep their layout.
             Canals = CanalLayout.Generate(_config.Canals, _config.ArenaSize, CurrentSeed);
             _lawnOffset = null;
-            if (_config.ObstacleLawnBias > 0f && _config.ResolveGrassPattern().Enabled)
+            if ((_config.ObstacleLawnBias > 0f || _config.FrozenLakeSpacing > 0f) && _config.ResolveGrassPattern().Enabled)
             {
                 // Own RNG from the seed: maps whose obstacles ignore the lawns keep their layout.
                 var lawnRng = new System.Random(unchecked(CurrentSeed * 43 + 2097));
                 _lawnOffset = new Vector2((float)lawnRng.NextDouble() * 1000f, (float)lawnRng.NextDouble() * 1000f);
             }
+            if (_config.FrozenLakeSpacing > 0f && FloorSource != null && FloorSource.IsKeywordEnabled("_GROUND_ICE"))
+                _frozenLakes = new FrozenLakeMap(_config, CurrentSeed, _lawnOffset.GetValueOrDefault());
 
             Lap("setup");
             GenerateFloor();
@@ -320,6 +323,8 @@ namespace ProjectB.Arena
         {
             _groundDetails?.Release();
             _groundDetails = null;
+            _frozenLakes?.Dispose();
+            _frozenLakes = null;
             ObstacleGrid = null;
             _spawnedBarrels.Clear();
             _spawnedObstacles.Clear();
@@ -361,6 +366,7 @@ namespace ProjectB.Arena
         {
             UnsubscribeFromEvents();
             _groundDetails?.Release();
+            _frozenLakes?.Dispose();
             ReleaseGroundOcclusion();
             if (_fallbackFloorMaterial != null)
             {
@@ -565,6 +571,7 @@ namespace ProjectB.Arena
                 // Avoid safe zone
                 if (x * x + z * z < safeRadiusSq)
                     continue;
+                if (_frozenLakes?.Contains(x, z) == true) continue;
 
                 Vector3 position = new Vector3(x, 0f, z);
                 int prefabIdx = themes.Enabled
@@ -757,6 +764,7 @@ namespace ProjectB.Arena
                 // sqrt: uniform over the disc area.
                 float dist = Mathf.Lerp(minDist, maxDist, Mathf.Sqrt((float)rng.NextDouble()));
                 var position = new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+                if (_frozenLakes?.Contains(position.x, position.z) == true) continue;
                 if (edgeBias > 0f)
                 {
                     float cover = lawns.Acceptance(lawns.Noise(position.x, position.z, _lawnOffset.Value.x,
@@ -936,7 +944,8 @@ namespace ProjectB.Arena
                 grassOnSoil: grassOnSoil,
                 canals: Canals,
                 lawnOffset: _lawnOffset,
-                onPropPlaced: _groundDetails != null ? _groundDetails.AddDecoration : null);
+                onPropPlaced: _groundDetails != null ? _groundDetails.AddDecoration : null,
+                onLake: _frozenLakes != null ? _frozenLakes.Contains : null);
         }
 
         private void GenerateBorderScenery()

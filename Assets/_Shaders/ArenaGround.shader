@@ -50,6 +50,12 @@ Shader "ProjectB/ArenaGround"
         _MossCapShadow ("Moss cap shadow on stone", Range(0, 1)) = 0.38
         [Header(Soil lawns (map 2))]
         [Toggle(_GROUND_SOIL)] _GroundSoil ("Lawns are flat soil instead of mossy stones", Float) = 0
+        [Toggle(_GROUND_ICE)] _GroundIce ("Ice Waste snow and frozen lakes", Float) = 0
+        _IceShade ("Shadow between ice plates", Color) = (0.25, 0.47, 0.63, 1)
+        _IceTop ("Ice plate colour", Color) = (0.45, 0.69, 0.81, 1)
+        _IceCrack ("Frost in cracks", Color) = (0.77, 0.91, 0.97, 1)
+        _IcePlateScale ("Ice plate spacing (m)", Float) = 2.15
+        _IceCrackWidth ("Ice crack half-width (m)", Float) = 0.031
         _SoilDepth ("Soil level below the stone tops (m)", Range(0, 0.1)) = 0.035
         _SoilEdge ("Stones scattered into the lawn edge", Range(0, 1)) = 0.5
         _SoilWallShade ("Groove shade on the side of a stone standing out of the soil", Range(0, 1)) = 0.45
@@ -138,6 +144,12 @@ Shader "ProjectB/ArenaGround"
             half _MossCapBevel;
             half _MossCapShadow;
             float _GroundSoil;
+            float _GroundIce;
+            half4 _IceShade;
+            half4 _IceTop;
+            half4 _IceCrack;
+            float _IcePlateScale;
+            float _IceCrackWidth;
             float _SoilDepth;
             half _SoilEdge;
             half _SoilWallShade;
@@ -197,6 +209,9 @@ Shader "ProjectB/ArenaGround"
         TEXTURE2D(_GroundOcclusion);
         SAMPLER(sampler_GroundOcclusion);
         TEXTURE2D(_GroundDetails);
+        TEXTURE2D(_FrozenLakes);
+        SAMPLER(sampler_FrozenLakes);
+        float4 _FrozenLakeRect;
         SAMPLER(sampler_GroundDetails);
         float4 _GroundDetailRect;
         float _GroundDetailCells; // texels per side of _GroundDetails
@@ -350,6 +365,7 @@ Shader "ProjectB/ArenaGround"
             half mossAmount;
             half isCushion;
             half soil;      // _GROUND_SOIL: the visible point is lawn soil, not stone
+            half ice;       // _GROUND_ICE: frost at the shore (near zero) to clear ice (one)
             half liquid;    // _GROUND_CANALS: the visible point is canal liquid
             half canalWall; // _GROUND_CANALS: on a curb wall, 0 at the floor .. 1 at the liquid (its glow)
             half mossCap;
@@ -867,6 +883,16 @@ Shader "ProjectB/ArenaGround"
             float2 cellOrigin = CellOrigin(surface.cell);
             surface.tileUV = grid - cellOrigin;
             surface.pixelWidth = pixelWidth;
+            #if defined(_GROUND_ICE)
+            float2 lakeUV = (positionWS.xz - _FrozenLakeRect.xy) * _FrozenLakeRect.zw;
+            [branch] if (_FrozenLakeRect.z > 0.0 && all(lakeUV >= 0.0) && all(lakeUV < 1.0))
+                surface.ice = SAMPLE_TEXTURE2D_LOD(_FrozenLakes, sampler_FrozenLakes, lakeUV, 0).r;
+            if (surface.ice > 0.0h)
+            {
+                surface.normalWS = half3(0.0h, 1.0h, 0.0h);
+                return;
+            }
+            #endif
             CellData cellData = LoadCell(surface.cell);
             surface.path = cellData.path;
             surface.normalWS = half3(0.0h, 1.0h, 0.0h);
@@ -1211,6 +1237,68 @@ Shader "ProjectB/ArenaGround"
             return col * GroundOcclusion(surface.positionWS.xz);
         }
 
+        #if defined(_GROUND_ICE)
+        half3 SnowAlbedo(GroundSurface surface)
+        {
+            float2 xz = surface.positionWS.xz;
+            float pixel = max(surface.pixelWidth.x, surface.pixelWidth.y) * max(0.05, _TileSize);
+            half drift = smoothstep(0.24h, 0.80h, ValueNoise(xz / max(0.5, _MudScale) + 19.1));
+            half3 snow = lerp(_GroundPatch.rgb, _GroundLawn.rgb, drift);
+            float grain = max(0.05, _TileSize) * 0.0625;
+            half grainFade = saturate(2.0h - (half)(pixel / grain));
+            if (grainFade > 0.0h)
+                snow = lerp(snow, _SoilGrassSpeck.rgb, GrassSpeck(xz, grain, pixel) * grainFade * 0.64h);
+            return snow * GroundOcclusion(xz);
+        }
+
+        half3 FrozenLakeAlbedo(GroundSurface surface)
+        {
+            float scale = max(0.2, _IcePlateScale);
+            float2 xz = surface.positionWS.xz;
+            // A rotated, jittered Voronoi field gives slabs of unequal size. The two nearest sites determine the
+            // distance to their shared edge. No texture arrays or driver-dependent dynamic indexing.
+            float2 p = float2(dot(xz, float2(0.8944, 0.4472)), dot(xz, float2(-0.4472, 0.8944))) / scale;
+            float2 cell = floor(p);
+            float2 local = frac(p);
+            float nearest = 8.0, second = 8.0;
+            float2 firstSite = 0.0, secondSite = 0.0;
+            [unroll] for (int y = -1; y <= 1; y++)
+            [unroll] for (int x = -1; x <= 1; x++)
+            {
+                float2 offset = float2(x, y);
+                float2 id = cell + offset;
+                float2 site = offset + 0.5 + (float2(Hash12(id + 21.0), Hash12(id - 9.0)) - 0.5) * 0.73;
+                float2 delta = site - local;
+                float d = dot(delta, delta);
+                if (d < nearest)
+                {
+                    second = nearest;
+                    secondSite = firstSite;
+                    nearest = d;
+                    firstSite = site;
+                }
+                else if (d < second)
+                {
+                    second = d;
+                    secondSite = site;
+                }
+            }
+            half cloud = ValueNoise(xz * 0.63 + 31.0);
+            float edge = (second - nearest) * 0.5 * scale / max(0.1, length(secondSite - firstSite));
+            float pixel = max(surface.pixelWidth.x, surface.pixelWidth.y) * max(0.05, _TileSize);
+            float width = max(0.005, _IceCrackWidth);
+            half crackFade = 1.0h - smoothstep(width, width * 5.0, pixel);
+            // Fractures widen through frosty patches and narrow across clearer ice.
+            width *= lerp(0.56, 1.46, cloud);
+            half crack = (1.0h - smoothstep(max(0.0, width - pixel * 0.5), width + pixel * 0.6, edge)) * crackFade;
+            half bevel = 1.0h - smoothstep(width, width * 4.5, edge);
+            half slab = Hash12(cell + firstSite + 36.9);
+            half3 ice = lerp(_IceShade.rgb, _IceTop.rgb, saturate(slab * 0.62h + cloud * 0.45h - bevel * 0.2h));
+            ice = lerp(ice, _IceCrack.rgb, max(crack * 0.89h, (1.0h - surface.ice) * 0.60h));
+            return ice * GroundOcclusion(xz);
+        }
+        #endif
+
         // Grass mosaic lawn (_SoilMosaic, 22.3g1): one flat tone per 1/8 tile voxel out of five, sorted dark to light
         // so that neighbours, which share a slow noise, form small clusters of close tones. The shares hold whatever
         // the clustering. A voxel smaller than two pixels fades to the mean of the tones.
@@ -1462,7 +1550,7 @@ Shader "ProjectB/ArenaGround"
             capColor *= 1.0h - surface.mossFront * 0.22h;
 
             half3 farMossCol = mossCol;
-            #if defined(_GROUND_SOIL) && defined(_GROUND_MOSAIC)
+            #if defined(_GROUND_SOIL) && defined(_GROUND_MOSAIC) && !defined(_GROUND_ICE)
             // Grass mosaic: the moss close to the grass takes the grass tones voxel by voxel and turns into the moss
             // colour a couple of tiles out, so the lawn fades into the moss instead of ending at a light olive cap
             // (author 14.12.2026). Closeness is baked per tile (BakeCells, cells2.a).
@@ -1549,6 +1637,11 @@ Shader "ProjectB/ArenaGround"
             if (!done)
             {
                 #if defined(_GROUND_SOIL)
+                #if defined(_GROUND_ICE)
+                [branch] if (surface.ice > 0.0h) albedo = FrozenLakeAlbedo(surface);
+                else if (surface.soil > 0.5h) albedo = SnowAlbedo(surface);
+                else albedo = StoneAlbedo(surface);
+                #else
                 [branch] if (surface.soil > 0.5h)
                 {
                     #if defined(_GROUND_MOSAIC)
@@ -1558,6 +1651,7 @@ Shader "ProjectB/ArenaGround"
                     #endif
                 }
                 else albedo = StoneAlbedo(surface);
+                #endif
                 albedo = PaintGroundDetails(surface, albedo);
                 #else
                 albedo = StoneAlbedo(surface);
@@ -1581,6 +1675,7 @@ Shader "ProjectB/ArenaGround"
             // _GROUND_FLAT: DEV-menu measurement variant (GraphicsDebugToggles) — same lighting, no procedural surface.
             // _GROUND_BAKED: the surface comes from the GroundSurfaceBake ring texture (lowest graphics levels).
             #pragma multi_compile_local_fragment _ _GROUND_RELIEF _GROUND_GROOVES _GROUND_FLAT _GROUND_BAKED
+            #pragma shader_feature_local_fragment _ _GROUND_ICE
             #pragma shader_feature_local_fragment _ _GROUND_SOIL
             #pragma shader_feature_local_fragment _ _GROUND_MOSAIC
             #pragma shader_feature_local_fragment _ _GROUND_CANALS
@@ -2000,6 +2095,7 @@ Shader "ProjectB/ArenaGround"
             #pragma vertex BakeRectVertex
             #pragma fragment BakeSurfaceFragment
             #pragma multi_compile_local_fragment _ _GROUND_GROOVES
+            #pragma shader_feature_local_fragment _ _GROUND_ICE
             #pragma shader_feature_local_fragment _ _GROUND_SOIL
             #pragma shader_feature_local_fragment _ _GROUND_MOSAIC
             #pragma shader_feature_local_fragment _ _GROUND_CANALS

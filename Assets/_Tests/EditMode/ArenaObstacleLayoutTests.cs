@@ -137,6 +137,22 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void IceWaste_GeneratesDryGroundBetweenWalkableLakesAndClearsItsMask()
+        {
+            ArenaGenerator gen = Generate("ArenaConfig_Ice");
+            int maskId = Shader.PropertyToID("_FrozenLakes");
+            Texture mask = Shader.GetGlobalTexture(maskId);
+            Assert.IsNotNull(mask, "the arena binds its lake shores");
+            Assert.LessOrEqual(mask.width, 2048);
+            Assert.IsTrue(gen.Canals.IsEmpty);
+            Assert.IsFalse(gen.ObstacleGrid.IsBlocked(Vector3.zero));
+            Assert.GreaterOrEqual(gen.SpawnedObstacles.Count, gen.Config.MinObstacles * 3 / 4,
+                "the lake mask must leave room for the arena's props");
+            gen.ClearArena();
+            Assert.IsNull(Shader.GetGlobalTexture(maskId), "the next arena must not inherit the lake mask");
+        }
+
+        [Test]
         public void ThemeField_IsOffWithoutThemes()
         {
             Assert.IsFalse(ObstacleThemeField.Create(null, 3, 32f, 0.1f, Seed).Enabled, "no themes");

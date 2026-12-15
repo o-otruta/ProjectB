@@ -1,0 +1,291 @@
+"""Ice Waste arena voxels. Run after voxel_boss_builder.py in the same namespace."""
+
+import math
+import random
+
+PALETTE = [
+    "#222939", "#354354", "#4d5e72", "#657d92",  # slate and recessed mortar
+    "#748da5", "#9bb4c9", "#c4d7e7", "#e0ebf3",  # snow shadow to crest
+    "#162f35", "#25474b", "#335b57", "#4b7066",  # spruce needles
+    "#282a2d", "#3e3b3c", "#534848",             # bark
+    "#28668c", "#438eae", "#68b8d2", "#b3e5ee",  # crystal facets
+    "#26a8d7", "#65def5", "#d7faff",             # flame
+    "#52656a", "#708589", "#92a6aa",             # frozen grass
+]
+MORTAR, SLATE, SLATE_MID, SLATE_TOP = range(4)
+SNOW_SHADOW, SNOW_EDGE, SNOW, SNOW_TOP = range(4, 8)
+NEEDLES_DARK, NEEDLES, NEEDLES_MID, NEEDLES_TIP = range(8, 12)
+BARK_DARK, BARK, BARK_TOP = range(12, 15)
+ICE_DARK, ICE, ICE_LIGHT, ICE_TIP = range(15, 19)
+FLAME_BLUE, FLAME_CYAN, FLAME_CORE = range(19, 22)
+GRASS_DARK, GRASS, GRASS_TIP = range(22, 25)
+
+
+def model(name, scale=1.0):
+    m = VoxelModel(name, PALETTE)
+    m.export_scale = scale
+    return m, m.add(Part("Main", (0, 0, 0)))
+
+
+def paint_bark(p, seed):
+    def color(pos, voxel):
+        x, y, z = pos
+        if voxel[0] != BARK:
+            return None
+        n = vnoise(x, y, z * 0.25, 2.5, seed)
+        return (BARK_DARK if n < 0.34 else BARK_TOP if n > 0.68 else BARK, False)
+    p.paint(color)
+
+
+def stone(p, x0, x1, y0, y1, z0, z1, seed):
+    """One masonry block. Use broad color patches and a lighter tread."""
+    for z in range(z0, z1 + 1):
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if (x in (x0, x1)) and (y in (y0, y1)) and (z in (z0, z1)):
+                    continue
+                n = vnoise(x, y, z, 4.0, seed)
+                col = (SLATE_TOP if n > 0.35 else SLATE_MID) if z == z1 else (
+                    SLATE if n < 0.61 else SLATE_MID)
+                p.vox[x, y, z] = (col, False)
+
+
+def snow_cap(p, x0, x1, y0, y1, z, seed, depth=2):
+    for y in range(y0, y1 + 1):
+        for x in range(x0, x1 + 1):
+            n = vnoise(x, y, 0, 3.5, seed)
+            edge = min(x - x0, x1 - x, y - y0, y1 - y)
+            if edge == 0 and n < 0.37:
+                continue
+            h = depth + int(n > 0.55) - int(edge == 0)
+            for k in range(max(1, h)):
+                col = SNOW_EDGE if k == 0 and edge <= 1 else SNOW_TOP if n > 0.52 else SNOW
+                p.vox[x, y, z + k] = (col, False)
+
+
+def drift(p, cx, cy, rx, ry, height, seed):
+    for z in range(height):
+        for y in range(cy - ry, cy + ry + 1):
+            for x in range(cx - rx, cx + rx + 1):
+                n = vnoise(x, y, 0, 3.0, seed)
+                radius = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+                if radius + (z / height) ** 1.45 > 0.92 + n * 0.25:
+                    continue
+                col = SNOW_SHADOW if z == 0 and radius > 0.53 else SNOW_EDGE if z == 0 else (
+                    SNOW_TOP if n > 0.60 else SNOW)
+                p.vox[x, y, z] = (col, False)
+
+
+def spruce(name, small):
+    m, p = model(name)
+    trunk_radius = 1 if small else 2
+    p.box(-trunk_radius, trunk_radius, -trunk_radius, trunk_radius, 0, 23 if small else 38, BARK)
+    paint_bark(p, 801 if small else 802)
+    tiers = [(5, 8, 7), (10, 7, 7), (15, 5, 7), (20, 3, 6)] if small else [
+        (7, 13, 10), (13, 11, 10), (20, 9, 10), (27, 7, 9), (33, 4, 9)]
+    for i, (start, radius, height) in enumerate(tiers):
+        phase = i * 0.63 + (0.45 if small else 0)
+        for k in range(height):
+            r = radius * (1 - 0.86 * k / (height - 1))
+            limit = math.ceil(r * 1.21)
+            for y in range(-limit, limit + 1):
+                for x in range(-limit, limit + 1):
+                    angle = math.atan2(y, x) + phase
+                    lobe = 0.89 + 0.13 * math.cos(angle * 5) + 0.08 * math.sin(angle * 3)
+                    d = math.hypot(x, y)
+                    if d > r * lobe:
+                        continue
+                    n = vnoise(x, y, k, 4.0, 830 + i)
+                    if k <= 1 or (k <= 3 and n < 0.42):
+                        col = NEEDLES_DARK if k == 0 else NEEDLES if n < 0.60 else NEEDLES_MID
+                        if d > r * 0.75 and n > 0.57:
+                            col = NEEDLES_TIP
+                    else:
+                        col = SNOW_EDGE if k <= 3 else SNOW_TOP if n > 0.55 else SNOW
+                    p.vox[x, y, start + k] = (col, False)
+    drift(p, -3, 2, 6 if small else 8, 4, 2, 900)
+    drift(p, 4, -3, 4 if small else 6, 4, 2, 903)
+    return m
+
+
+def crystal(p, x, y, h, width, lean_x, lean_y, heading, seed):
+    """Faceted prismatic ice, with a short bevel at the base and a pointed crown."""
+    cs, sn = math.cos(heading), math.sin(heading)
+    for z in range(h):
+        t = z / max(1, h - 1)
+        cx, cy = x + lean_x * t, y + lean_y * t
+        r = max(0.60, width * min(0.7 + 2.8 * t, 1.0, (1.02 - t) / 0.33))
+        for py in range(math.floor(cy - r), math.ceil(cy + r) + 1):
+            for px in range(math.floor(cx - r), math.ceil(cx + r) + 1):
+                dx, dy = px - cx, py - cy
+                u, v = dx * cs + dy * sn, dy * cs - dx * sn
+                if max(abs(u), abs(v)) > r or abs(u) + abs(v) > r * 1.54:
+                    continue
+                n = vnoise(px, py, z, 5.0, seed)
+                col = ICE_DARK if t < 0.22 or u < -0.2 else ICE if v < 0 or t < 0.48 else ICE_LIGHT
+                if t > 0.69 or (u > 0.3 and v > 0.15 and n > 0.63):
+                    col = ICE_TIP if t > 0.85 else ICE_LIGHT
+                p.vox[px, py, z] = (col, col == ICE_TIP and t > 0.94)
+
+
+def crystals(name, large):
+    m, p = model(name, 1.0 if large else 0.5)
+    specs = [(0, 0, 31, 4.7, 2, 1), (-6, 3, 20, 3.6, -6, 3),
+             (5, -4, 16, 3.2, 5, -4), (-4, -7, 12, 2.4, -3, -4),
+             (6, 4, 12, 2.3, 3, 4)] if large else [
+        (0, 0, 13, 2.8, 0, 1), (-4, 0, 9, 2.1, -2, -1),
+        (3, -2, 8, 1.9, 3, -2), (2, 3, 6, 1.5, 2, 2)]
+    for i, spec in enumerate(specs):
+        crystal(p, *spec, 0.20 + i * 0.52, 960 + i)
+    drift(p, 0, 0, 8 if large else 5, 5, 2, 947)
+    for i, (x, y, h) in enumerate([(-10, -1, 3), (8, -6, 4), (4, 8, 3)] if large else [(-6, -4, 3), (7, 5, 3)]):
+        crystal(p, x, y, h, 1, 1, 1, i, 980 + i)
+    return m
+
+
+def icicle(p, x, y, lip, length):
+    for k in range(length):
+        r = 1 if k < length // 3 else 0
+        p.box(x - r, x, y - r, y, lip - k, lip - k, ICE if k < length - 2 else ICE_LIGHT)
+
+
+def wall():
+    m, p = model("IceRuinWall")
+    stone(p, -18, 17, -5, 4, 0, 2, 1000)
+    skyline = [5, 5, 4, 4, 3, 4]
+    for course in range(5):
+        for i in range(7):
+            lo = max(-17, -17 + i * 6 - (3 if course % 2 else 0))
+            hi = min(16, -12 + i * 6 - (3 if course % 2 else 0))
+            if hi < lo or course >= skyline[min(i, len(skyline) - 1)]:
+                continue
+            z = 3 + course * 4
+            p.box(lo, hi, -3, 2, z, z + 3, MORTAR)
+            stone(p, lo, hi - (hi > lo), -4, 3, z + 1, z + 3, 1007 + i + course * 11)
+    for i, (lo, hi, z) in enumerate([(-18, -7, 23), (-6, 4, 19), (5, 9, 15), (10, 17, 19)]):
+        snow_cap(p, lo, hi, -5, 4, z, 1070 + i)
+        icicle(p, lo + 2, -5, z, 6 - i % 3)
+        icicle(p, hi - 1, 4, z, 4 + i % 3)
+    drift(p, -11, -5, 7, 4, 3, 1100)
+    drift(p, 12, 6, 7, 5, 3, 1107)
+    return m
+
+
+def arch():
+    m, p = model("IceArch")
+    for i, cx in enumerate((-12, 12)):
+        stone(p, cx - 5, cx + 5, -5, 4, 0, 2, 1140 + i)
+        for course in range(5):
+            z = 3 + course * 4
+            stone(p, cx - 4, cx + 4, -4, 3, z, z + 2, 1150 + i * 11 + course)
+            p.box(cx - 3, cx + 3, -3, 2, z + 3, z + 3, MORTAR)
+        stone(p, cx - 5, cx + 5, -5, 4, 23, 25, 1170 + i)
+    for i, x in enumerate(range(-13, 15, 6)):
+        stone(p, x, x + 5, -4, 3, 25, 29 if i != 4 else 28, 1180 + i)
+    p.ellipsoid((0, 0, 21), (11.4, 7, 6.0), carve=True)
+    snow_cap(p, -16, 10, -5, 4, 30, 1190)
+    snow_cap(p, 11, 16, -5, 4, 29, 1191)
+    for x, y, h in ((-13, -5, 5), (-8, -5, 3), (12, -5, 7), (4, 4, 4)):
+        icicle(p, x, y, 30, h)
+    drift(p, 14, 2, 6, 5, 2, 1192)
+    return m
+
+
+def gravestone():
+    m, p = model("IceGravestone")
+    stone(p, -5, 5, -4, 3, 0, 1, 1200)
+    stone(p, -4, 4, -2, 2, 2, 10, 1204)
+    stone(p, -3, 3, -2, 2, 11, 12, 1205)
+    stone(p, -2, 2, -2, 2, 13, 13, 1206)
+    snow_cap(p, -3, 3, -3, 3, 14, 1207, 1)
+    for x, z in ((-2, 8), (-1, 8), (0, 8), (1, 8), (0, 7), (0, 6)):
+        p.vox[x, -2, z] = (MORTAR, False)
+    drift(p, 4, 1, 4, 3, 2, 1208)
+    return m
+
+
+def pedestal():
+    m, p = model("IcePedestal")
+    for i, (r, a, b) in enumerate([(6, 0, 1), (5, 2, 3), (3, 4, 8), (5, 9, 10), (6, 11, 13)]):
+        stone(p, -r, r, -r, r, a, b, 1250 + i)
+    p.box(-4, 4, -4, 4, 12, 13, carve=True)
+    p.box(-4, 4, -4, 4, 12, 12, ICE_DARK)
+    for i, (cx, cy, height, lean) in enumerate([(-1, 0, 10, 2), (-3, -2, 6, -2), (2, 1, 7, 2)]):
+        for k in range(height):
+            t = k / max(1, height - 1)
+            x = cx + round(lean * t)
+            y = cy + round(t * 1.4)
+            radius = max(0, round((2.8 - i * 0.5) * (1 - t)))
+            for dy in range(-radius, radius + 1):
+                for dx in range(-radius, radius + 1):
+                    if dx * dx + dy * dy > radius * radius + 0.6:
+                        continue
+                    col = FLAME_BLUE if k < 2 else FLAME_CORE if abs(dx) + abs(dy) < 2 and t < 0.69 else FLAME_CYAN
+                    p.vox[x + dx, y + dy, 13 + k] = (col, True)
+    p.box(1, 2, 2, 2, 24, 24, FLAME_CYAN, glow=True)
+    p.box(-5, -5, -1, -1, 21, 21, FLAME_BLUE, glow=True)
+    return m
+
+
+def rubble():
+    m, p = model("IceRubble", 0.5)
+    for i, (x, y, size, h) in enumerate([(-8, -3, 7, 4), (1, -5, 9, 6), (2, 6, 5, 4), (-7, 6, 4, 2)]):
+        stone(p, x, x + size - 1, y, y + size - 1, 0, h, 1300 + i)
+        if i < 2:
+            snow_cap(p, x + 1, x + size - 2, y, y + size - 2, h + 1, 1310 + i, 1)
+    return m
+
+
+def boulder():
+    m, p = model("IceBoulder")
+    for z in range(10):
+        for y in range(-7, 7):
+            for x in range(-8, 9):
+                n = vnoise(x, y, z, 4.0, 1330)
+                if (x / 8.0) ** 2 + ((y - 1) / 6.4) ** 2 + (z / 9.0) ** 2 > 0.87 + n * 0.31:
+                    continue
+                col = SLATE if n < 0.58 else SLATE_MID
+                if z >= 5:
+                    col = SNOW_EDGE if z <= 6 else SNOW_TOP if n > 0.66 else SNOW
+                p.vox[x, y, z] = (col, False)
+    drift(p, -4, -3, 5, 4, 2, 1334)
+    return m
+
+
+def snow_tuft():
+    m, p = model("IceSnowTuft", 0.5)
+    drift(p, -2, 0, 5, 3, 3, 1350)
+    drift(p, 2, 1, 4, 3, 2, 1352)
+    return m
+
+
+def frozen_grass():
+    m, p = model("IceFrozenGrass", 0.5)
+    drift(p, 0, 0, 4, 3, 2, 1376)
+    rng = random.Random(1370)
+    for x, y in [(-2, -1), (-2, 1), (2, 0), (1, -2), (0, 1), (2, 2)]:
+        h = rng.randint(4, 7)
+        dx = -1 if x < 0 else 1
+        for k in range(h):
+            col = GRASS_DARK if k < 2 else GRASS_TIP if k == h - 1 else GRASS
+            p.vox[x + dx * (k // 3), y, k] = (col, False)
+    return m
+
+
+def build_models(only=None):
+    builders = {
+        "IceSpruce": lambda: spruce("IceSpruce", False),
+        "IceSpruceSmall": lambda: spruce("IceSpruceSmall", True),
+        "IceCrystals": lambda: crystals("IceCrystals", True),
+        "IceCrystalsSmall": lambda: crystals("IceCrystalsSmall", False),
+        "IceRuinWall": wall,
+        "IceArch": arch,
+        "IceGravestone": gravestone,
+        "IcePedestal": pedestal,
+        "IceRubble": rubble,
+        "IceBoulder": boulder,
+        "IceSnowTuft": snow_tuft,
+        "IceFrozenGrass": frozen_grass,
+    }
+    return {name: build() for name, build in builders.items() if only is None or name in only}
+

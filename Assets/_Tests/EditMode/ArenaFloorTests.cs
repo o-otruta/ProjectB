@@ -99,7 +99,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void IceWaste_HasSoilLawnsWithoutCanals_AndBakesWithinTextureLimit()
+        public void IceWaste_HasSteppedSnowAndWalkableLakes_AndBakesWithinTextureLimit()
         {
             MapData ice = LoadMap("Map_IceWaste");
             Assert.IsNotNull(ice, "Map_IceWaste");
@@ -114,11 +114,12 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(1f, floor.GetFloat("_GroundSoil"));
             Assert.IsFalse(floor.IsKeywordEnabled("_GROUND_CANALS"), "ice floor disables canals");
             Assert.AreEqual(0f, floor.GetFloat("_GroundCanals"));
-            Assert.AreEqual(0f, floor.GetFloat("_SoilMosaic"));
-            Assert.IsFalse(floor.IsKeywordEnabled(MosaicKeyword));
-            float soilDepth = floor.GetFloat("_SoilDepth");
-            Assert.Greater(soilDepth, 0.054f);
-            Assert.Less(soilDepth, floor.GetFloat("_GrooveDepth"));
+            Assert.AreEqual(1f, floor.GetFloat("_SoilMosaic"));
+            Assert.IsTrue(floor.IsKeywordEnabled(MosaicKeyword), "snow uses the stepped lawn outline");
+            Assert.IsTrue(floor.IsKeywordEnabled("_GROUND_ICE"));
+            Assert.AreEqual(1f, floor.GetFloat("_GroundIce"));
+            Assert.Greater(ice.arena.FrozenLakeSpacing, 0f);
+            Assert.Less(floor.GetFloat("_SoilDepth"), 0.03f);
 
             float skirt = ice.arena.HasBorderPrefabs() ? Mathf.Max(0f, ice.arena.BorderSkirtWidth) : 0f;
             GroundCellMap map = GroundCellMap.Bake(floor, ice.arena.ArenaSize + skirt * 2f);
@@ -126,7 +127,7 @@ namespace ProjectB.Tests.EditMode
             {
                 Assert.IsNotNull(map, "the ice cell map bakes");
                 Assert.LessOrEqual(map.TexelsPerSide, MaxTexels);
-                Assert.IsNull(Shader.GetGlobalTexture(GrassMaskId), "no grass mosaic, no grass voxel mask");
+                Assert.IsNotNull(Shader.GetGlobalTexture(GrassMaskId), "snow uses the baked voxel mask");
             }
             finally
             {

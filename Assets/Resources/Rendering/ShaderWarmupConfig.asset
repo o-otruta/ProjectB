@@ -96,11 +96,29 @@ MonoBehaviour:
     - _GROUND_SOIL
     later: 0
   - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: BakeSurface
+    keywords:
+    - _GROUND_GROOVES
+    - _GROUND_ICE
+    - _GROUND_MOSAIC
+    - _GROUND_SOIL
+    later: 1
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
     pass: ForwardLit
     keywords:
     - FOG_LINEAR
     - _GROUND_BAKED
     - _GROUND_CANALS
+    - _GROUND_SOIL
+    - _MAIN_LIGHT_SHADOWS
+    later: 1
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_BAKED
+    - _GROUND_ICE
+    - _GROUND_MOSAIC
     - _GROUND_SOIL
     - _MAIN_LIGHT_SHADOWS
     later: 1
@@ -140,6 +158,26 @@ MonoBehaviour:
     - _GROUND_SOIL
     - _MAIN_LIGHT_SHADOWS
     later: 0
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_GROOVES
+    - _GROUND_ICE
+    - _GROUND_MOSAIC
+    - _GROUND_SOIL
+    - _MAIN_LIGHT_SHADOWS
+    later: 1
+  - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
+    pass: ForwardLit
+    keywords:
+    - FOG_LINEAR
+    - _GROUND_ICE
+    - _GROUND_MOSAIC
+    - _GROUND_RELIEF
+    - _GROUND_SOIL
+    - _MAIN_LIGHT_SHADOWS
+    later: 1
   - shader: {fileID: 4800000, guid: fcdcc6a5df6ff784c8f0d476a9f8855d, type: 3}
     pass: ForwardLit
     keywords:

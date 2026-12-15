@@ -6,9 +6,8 @@ using VContainer.Unity;
 namespace ProjectB.Visuals
 {
     /// <summary>
-    /// Sprint 20.6: one ambient particle system (fireflies at night) from the current <see cref="LightingPreset"/>,
-    /// kept centred on the hero. World-space simulation: particles stay put as the emitter moves, so the hero walks
-    /// through them. One instance per run, swapped when the preset changes; 0 B GC per frame.
+    /// One ambient particle system from the current <see cref="LightingPreset"/>, centred on the hero or on the view.
+    /// World-space particles stay put as the emitter moves. The instance is replaced only when the prefab changes.
     /// </summary>
     public sealed class AmbientParticlesService : IStartable, ILateTickable, IDisposable
     {
@@ -17,6 +16,8 @@ namespace ProjectB.Visuals
         private readonly Action<LightingPreset> onPresetChanged;
         private GameObject source;
         private GameObject instance;
+        private Camera view;
+        private bool followCamera;
 
         public GameObject Instance => instance;
 
@@ -43,18 +44,31 @@ namespace ProjectB.Visuals
         public void Apply(LightingPreset preset)
         {
             GameObject prefab = preset != null ? preset.ambientParticles : null;
+            followCamera = preset != null && preset.ambientParticlesFollowCamera;
+            if (followCamera && view == null) view = Camera.main;
             if (prefab == source && (instance != null || prefab == null)) return;
             DestroyInstance();
             source = prefab;
             if (prefab == null) return;
-            Vector3 at = hero != null ? hero.position : Vector3.zero;
-            instance = UnityEngine.Object.Instantiate(prefab, at, Quaternion.identity);
+            instance = UnityEngine.Object.Instantiate(prefab, Anchor(), Quaternion.identity);
             instance.name = prefab.name;
         }
 
         public void LateTick()
         {
-            if (instance != null && hero != null) instance.transform.position = hero.position;
+            if (instance != null) instance.transform.position = Anchor();
+        }
+
+        private Vector3 Anchor()
+        {
+            Vector3 focus = hero != null ? hero.position : Vector3.zero;
+            if (!followCamera) return focus;
+            if (view == null) view = Camera.main;
+            if (view == null) return focus;
+            Transform cameraTransform = view.transform;
+            Vector3 forward = cameraTransform.forward;
+            Vector3 origin = cameraTransform.position;
+            return forward.y < -0.05f ? origin + forward * ((focus.y - origin.y) / forward.y) : focus;
         }
 
         private void DestroyInstance()

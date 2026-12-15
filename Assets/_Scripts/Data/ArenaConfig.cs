@@ -18,6 +18,11 @@ namespace ProjectB.Data
         [Tooltip("Optional flat ground details painted at the bases of generated obstacles.")]
         public GroundDetailConfig GroundDetails;
 
+        [Tooltip("Spacing of walkable frozen lakes. Zero disables them. Needs the _GROUND_ICE floor keyword.")]
+        [Min(0f)] public float FrozenLakeSpacing;
+        [Tooltip("Min and max radius of the long axis of a lake, in metres.")]
+        public Vector2 FrozenLakeRadii = new(4f, 7f);
+
         [Header("Obstacles")]
         [Tooltip("When false (default, 22.12a), spawned arena props and lights use the Props layer and do not block " +
                  "the hero, enemies or shots; only arena walls and bridge rails stay solid on Obstacles. " +

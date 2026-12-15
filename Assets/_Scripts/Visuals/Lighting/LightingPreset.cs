@@ -67,8 +67,10 @@ namespace ProjectB.Visuals
         [Min(0f)] public float bossLightCameraOffset = 2f;
 
         [Header("Ambient particles (20.6)")]
-        [Tooltip("Particle prefab that follows the hero (fireflies at night); null = none. World-space simulation.")]
+        [Tooltip("World-space particle prefab; null = none. Follows the hero unless camera anchored.")]
         public GameObject ambientParticles;
+        [Tooltip("Anchors particles to the camera target plane so coverage follows the camera framing.")]
+        public bool ambientParticlesFollowCamera;
 
         [Header("Grading")]
         [Tooltip("Volume profile layered over ProjectB_PostFX (color adjustments, split toning, bloom tint).")]

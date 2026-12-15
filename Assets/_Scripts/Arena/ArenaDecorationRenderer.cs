@@ -174,7 +174,8 @@ namespace ProjectB.Arena
             bool grassOnSoil = false,
             ProjectB.Data.CanalLayout canals = null,
             Vector2? lawnOffset = null,
-            System.Action<GameObject, Matrix4x4> onPropPlaced = null)
+            System.Action<GameObject, Matrix4x4> onPropPlaced = null,
+            System.Func<float, float, bool> onLake = null)
         {
             Clear();
 
@@ -325,6 +326,7 @@ namespace ProjectB.Arena
                 float randomScale = minScale + (float)r.NextDouble() * (maxScale - minScale);
                 // No grass or props in a canal or on its stone curb (22.5a4).
                 if (canals != null && !canals.IsEmpty && canals.NearCanal(x, z, 0.5f)) return;
+                if (onLake != null && onLake(x, z)) return;
 
                 int cx = Mathf.Clamp(Mathf.FloorToInt((x + halfSize) / chunkSize), 0, gridDim - 1);
                 int cz = Mathf.Clamp(Mathf.FloorToInt((z + halfSize) / chunkSize), 0, gridDim - 1);
