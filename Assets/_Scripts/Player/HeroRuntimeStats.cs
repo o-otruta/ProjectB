@@ -53,6 +53,8 @@ namespace ProjectB.Player
         public float ExecuteThresholdPercent { get; private set; }
         public int MiniBossBonusShards { get; private set; }
         public int BanishCharges { get; private set; }
+        /// <summary>Added to the heart drop chance (0.02 = +2 percentage points), star "Heart Chance".</summary>
+        public float HeartDropChanceBonus { get; private set; }
 
         public float XpMultiplier => HeroPassiveXpMultiplier * TalentXpMultiplier * (1f + runXpBonusPercent / 100f);
 
@@ -193,6 +195,7 @@ namespace ProjectB.Player
                 ExecuteThresholdPercent = 0f;
                 MiniBossBonusShards = 0;
                 BanishCharges = 0;
+                HeartDropChanceBonus = 0f;
                 SetElementalProtection(0f);
             }
             else
@@ -221,6 +224,7 @@ namespace ProjectB.Player
                 ExecuteThresholdPercent = Mathf.Clamp(talentTree.GetTotalEffect(TalentEffectType.ExecuteThresholdPercent), 0f, 50f);
                 MiniBossBonusShards = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.MiniBossBonusShards)));
                 BanishCharges = Mathf.Max(0, Mathf.RoundToInt(talentTree.GetTotalEffect(TalentEffectType.BanishCharges)));
+                HeartDropChanceBonus = Mathf.Max(0f, talentTree.GetTotalEffect(TalentEffectType.HeartDropChancePercent) / 100f);
                 SetElementalProtection(talentTree.GetTotalEffect(TalentEffectType.ElementProtectionPercent) / 100f);
             }
 

@@ -80,7 +80,9 @@ namespace ProjectB.Data
         /// <summary>% added to the offline income rate (22.7a, star "Offline Income").</summary>
         OfflineIncomePercent = 31,
         /// <summary>% added to the coins a claimed quest pays, counted from the base share of the best run (star "Coins for Quests").</summary>
-        QuestCoinsPercent = 32
+        QuestCoinsPercent = 32,
+        /// <summary>Percentage points added to the chance that an enemy drops a healing heart (star "Heart Chance").</summary>
+        HeartDropChancePercent = 33
     }
 
     [Serializable]

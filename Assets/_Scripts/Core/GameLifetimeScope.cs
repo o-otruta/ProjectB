@@ -166,6 +166,8 @@ namespace ProjectB.Core
                 // 22.7d: run events move the endless quests; a finished quest shows a toast in the HUD.
                 builder.RegisterEntryPoint<QuestRunTracker>().AsSelf();
                 builder.RegisterEntryPoint<QuestToastPresenter>().AsSelf();
+                // Enemies drop healing hearts; the star "Heart Chance" raises the chance. Not behind the menu.
+                builder.RegisterEntryPoint<HeartDropService>(Lifetime.Scoped).AsSelf();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 builder.RegisterEntryPoint<RunTelemetry>().AsSelf();
 #endif

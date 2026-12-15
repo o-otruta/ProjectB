@@ -343,7 +343,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsEmpty(n.Validate(), n.Validate());
             }
             Assert.IsNotNull(origin);
-            Assert.AreEqual(38, tree.nodes.Count, "Start + 37 stars (21.7: the 12 synergy stars are gone; 22.4g: + Elemental Protection; 22.7a: + Offline Income; 22.7: + Coins for Quests)");
+            Assert.AreEqual(39, tree.nodes.Count, "Start + 38 stars (21.7: the 12 synergy stars are gone; 22.4g: + Elemental Protection; 22.7a: + Offline Income; 22.7: + Coins for Quests; 15.12.2026: + Heart Chance)");
 
             var children = new Dictionary<string, List<string>>();
             foreach (TalentNodeData n in tree.nodes)
@@ -506,7 +506,44 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(50f, mgr.GetTotalEffect(TalentEffectType.ElementProtectionPercent), 1e-4f, "−50 % at most");
         }
 
-        /// <summary>Totals of the shipped map for the documents (CONTEXT 4.2). 22.4g: 20 → 21 round stars; 22.7a: → 22; 22.7: → 23.</summary>
+        /// <summary>
+        /// Author 15.12.2026: "Heart Chance" — a round Defense star under Healing, 5 levels × +2 % to the 5 % heart drop
+        /// chance (15 % at level 5), priced like Healing; the run reads it through HeroRuntimeStats.
+        /// </summary>
+        [Test]
+        public void HeartChanceStar_IsARoundDefenseStar_UnderHealing_FiveLevelsOfTwoPercent()
+        {
+            TalentTreeData tree = LoadTree();
+            TalentNodeData star = tree.GetById("def_hearts");
+            TalentNodeData healing = tree.GetById("def_healing");
+            Assert.IsNotNull(star, "def_hearts is in the tree");
+            Assert.IsTrue(star.IsLeveled, "Round star bought with coins");
+            Assert.AreEqual(TalentBranch.Defense, star.branch);
+            CollectionAssert.AreEqual(new[] { "def_healing" }, star.prerequisiteIds);
+            Assert.AreEqual(5, star.MaxLevel);
+            Assert.AreEqual(2f, star.GetEffectValue(TalentEffectType.HeartDropChancePercent), 1e-5f, "+2 % a level");
+            Assert.AreEqual(33, (int)TalentEffectType.HeartDropChancePercent, "Enum values are never reused");
+            Assert.AreEqual(healing.coinBaseCost, star.coinBaseCost, "Priced like Healing");
+            Assert.AreEqual(healing.coinCostMultiplier, star.coinCostMultiplier, 1e-6f, "Priced like Healing");
+            Assert.AreEqual("heart_drop", star.icon.name);
+
+            var mgr = Manager(tree, out SaveManager save);
+            save.AddCoins(100000, saveImmediately: false);
+            Assert.AreEqual(TalentUnlockResult.NotConnected, mgr.TryBuy("def_hearts"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("def_hp"));
+            Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("def_healing"));
+            for (int l = 0; l < 5; l++) Assert.AreEqual(TalentUnlockResult.Success, mgr.TryBuy("def_hearts"), $"level {l + 1}");
+            Assert.AreEqual(TalentUnlockResult.MaxLevel, mgr.TryBuy("def_hearts"));
+
+            var stats = new ProjectB.Player.HeroRuntimeStats(null, mgr);
+            Assert.AreEqual(0.10f, stats.HeartDropChanceBonus, 1e-5f);
+            using var bus = new ProjectB.Core.Events.GameEventBus();
+            var service = new ProjectB.LevelUp.HeartDropService(bus, null, Resources.Load<PickupConfig>(PickupConfig.DEFAULT_RESOURCE_PATH), null, stats);
+            Assert.AreEqual(0.15f, service.DropChance, 1e-5f, "5 % + 5 × 2 %");
+            service.Dispose();
+        }
+
+        /// <summary>Totals of the shipped map for the documents (CONTEXT 4.2). 22.4g: 20 → 21 round stars; 22.7a: → 22; 22.7: → 23; Heart Chance: → 24.</summary>
         [Test]
         public void ShippedTree_RoundAndKeyStarTotals()
         {
@@ -526,10 +563,10 @@ namespace ProjectB.Tests.EditMode
                     shards += n.shardCost;
                 }
             }
-            Assert.AreEqual(23, round, "Round stars");
+            Assert.AreEqual(24, round, "Round stars");
             Assert.AreEqual(14, key, "Key stars");
-            Assert.AreEqual(128, levels, "Levels of every round star");
-            Assert.AreEqual(55975, coins, "Coins for every round star level");
+            Assert.AreEqual(133, levels, "Levels of every round star");
+            Assert.AreEqual(57335, coins, "Coins for every round star level");
             Assert.AreEqual(180, shards, "Shards for every key star");
         }
 

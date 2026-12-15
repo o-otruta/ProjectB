@@ -12,6 +12,7 @@ namespace ProjectB.Editor
     /// 22.4g: + Elemental Protection — 36 stars (21 round, 14 key).
     /// 22.7a: + Offline Income — 37 stars (22 round, 14 key); the first star with two effects per level.
     /// 22.7: + Coins for Quests — 38 stars (23 round, 14 key).
+    /// 15.12.2026: + Heart Chance — 39 stars (24 round, 14 key).
     /// Idempotent: re-running with unchanged tables leaves every asset untouched.
     /// Coordinates are mockup units (Origin at 0,0, Y down) and are converted to canvas units (Y up) × <see cref="LAYOUT_SCALE"/>.
     /// </summary>
@@ -99,6 +100,9 @@ namespace ProjectB.Editor
             // 22.4g: the third child of Armor and Healing. Speed and Regeneration fan out to the left, so it goes below
             // Healing, clear of every star, name and the branch title and inside the map's present bounds.
             L("def_elements", TalentBranch.Defense, -115, 270, P("def_armor", "def_healing"), "Elemental Protection", "element_shield", 5, 10, 150, 1.30f, TalentEffectType.ElementProtectionPercent),
+            // 15.12.2026 (author): +2 % heart chance a level (5 % → 15 % at level 5), right of Healing towards Start.
+            // Priced like Healing.
+            L("def_hearts", TalentBranch.Defense, -30, 215, P("def_healing"), "Heart Chance", "heart_drop", 5, 2, 150, 1.30f, TalentEffectType.HeartDropChancePercent),
             L("def_iframes", TalentBranch.Defense, -280, 240, P("def_speed", "def_regen"), "Invulnerability", "shield", 2, 0.05f, 600, 1.50f, TalentEffectType.IFrameSeconds),
             K("def_second_wind", TalentBranch.Defense, -345, 300, P("def_iframes"), "Second Wind", "revive", 12, TalentEffectType.SecondWind, 1),
 

@@ -16,3 +16,9 @@ MonoBehaviour:
   maxActiveCoins: 300
   maxMergedScaleMultiplier: 2
   mergeScaleStep: 0.15
+  heartPrefab: {fileID: 7528441418852020749, guid: 27ef57e78637c414095732b2b3f2f2a7, type: 3}
+  heartDropChance: 0.05
+  heartHealPercent: 0.1
+  maxActiveHearts: 20
+  heartMagnetSpeed: 15
+  heartsWaitAtFullHealth: 1

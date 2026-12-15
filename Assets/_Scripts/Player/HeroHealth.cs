@@ -426,7 +426,13 @@ namespace ProjectB.Player
         }
 
         /// <summary>Heals the hero when resistance to <paramref name="element"/> exceeds 100% (no hit flash, no damage event).</summary>
-        public int HealFromElement(int amount, Element element)
+        public int HealFromElement(int amount, Element element) => HealAndShow(amount, element);
+
+        /// <summary>
+        /// Heals (through the Healing star multiplier) and publishes <see cref="HeroHealedEvent"/>, so the hero shows a
+        /// green "+N" (healing hearts, resistance over 100%). Returns the HP actually restored.
+        /// </summary>
+        public int HealAndShow(int amount, Element element = Element.None)
         {
             if (isDead || amount <= 0) return 0;
             int before = currentHp;

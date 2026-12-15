@@ -114,6 +114,21 @@ namespace ProjectB.EditorScripts.UiKit
                 p.Rect(7, 4, 8, 10, W);
                 p.Rect(5, 6, 10, 7, W);
             });
+            // Two hearts, a big one and a small one behind it: "more hearts drop" (star Heart Chance).
+            yield return Coloured("heart_drop", p =>
+            {
+                // Small heart drawn pixel by pixel: circles this small rasterise into a flag.
+                p.Set(10, 1, RD); p.Set(11, 1, RD); p.Set(13, 1, RD); p.Set(14, 1, RD);
+                p.Rect(10, 2, 14, 2, RD);
+                p.Rect(10, 3, 14, 3, RD);
+                p.Rect(11, 4, 13, 4, RD);
+                p.Set(12, 5, RD);
+                p.Set(10, 2, RL);
+                p.Circle(4.6f, 8, 3.0f, R);
+                p.Circle(9.4f, 8, 3.0f, R);
+                p.Poly(R, V2(1.7f, 8.8f), V2(12.3f, 8.8f), V2(7, 15));
+                p.Set(3, 6, RL); p.Set(4, 6, RL); p.Set(3, 7, RL);
+            });
             yield return Coloured("regen", p =>
             {
                 p.Circle(8, 8, 6.6f, ND);
