@@ -77,7 +77,10 @@ namespace ProjectB.LevelUp
             float current = text.fontSize;
             text.enableAutoSizing = false;
             text.fontSize = size;
-            float width = text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x;
+            // TMP's preferred width counts the label's side margins too: take them off, only the text is measured.
+            Vector4 margin = text.margin;
+            float width = text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x
+                          - margin.x - margin.z;
             text.fontSize = current;
             text.enableAutoSizing = autoSize;
             return width;

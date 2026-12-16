@@ -243,7 +243,10 @@ namespace ProjectB.Tests.EditMode
 
             card.SetHeaderRightReserve(0f);
             Assert.AreEqual(authored, badge.anchoredPosition, "No Banish button: the authored layout");
-            Assert.AreEqual(0f, label.margin.z, 0.01f, "The authored label box already leaves room for the badge");
+            float tabRoom = CardUI.BAND_LABEL_GAP + CardUI.TAB_TEXT_PAD + CardUI.TAB_SLANT;
+            Assert.AreEqual(CardHeaderFit.LeftEdgeFromRight(badge, badgeText) + tabRoom,
+                -label.rectTransform.offsetMax.x + label.margin.z, 0.01f,
+                "The label ends before the badge with room for the tab's padding and slant");
 
             // A long Russian rarity label wraps at the floor instead of shrinking or ending in an ellipsis.
             label.text = "ОБЫЧНАЯ · НОВАЯ АКТИВНАЯ";
@@ -266,6 +269,22 @@ namespace ProjectB.Tests.EditMode
             Assert.LessOrEqual(wordRight, -reserve + 0.01f, "NEW! clears the Banish button");
             Assert.GreaterOrEqual(-label.rectTransform.offsetMax.x + label.margin.z,
                 CardHeaderFit.LeftEdgeFromRight(sticker) - 0.01f, "The rarity label ends before the sticker");
+
+            // The label tab grows with a long label right up to the sticker, never under it (author 17.12.2026).
+            card.SetHeaderRightReserve(0f);
+            var tab = (RectTransform)card.transform.Find("Tag/Tab");
+            var band = (RectTransform)tab.parent;
+            label.text = "EPIC";
+            card.SetHeaderRightReserve(reserve);
+            card.SetHeaderRightReserve(0f);
+            float shortTab = card.HeaderTabWidth;
+            label.text = "LEGENDARY · NEW ACTIVE ABILITY";
+            card.SetHeaderRightReserve(reserve);
+            card.SetHeaderRightReserve(0f);
+            Assert.Greater(card.HeaderTabWidth, shortTab, "A longer label widens the tab");
+            float stickerLeft = band.rect.width - CardHeaderFit.LeftEdgeFromRight(sticker);
+            Assert.LessOrEqual(card.HeaderTabWidth, stickerLeft + 0.01f, "The tab stops before the sticker");
+            Assert.Greater(card.HeaderTabWidth, stickerLeft - 60f, "A long label takes the tab close to the sticker");
         }
 
         [Test]

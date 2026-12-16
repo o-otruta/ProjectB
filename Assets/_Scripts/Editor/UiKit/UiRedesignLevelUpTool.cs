@@ -386,8 +386,9 @@ namespace ProjectB.EditorScripts.UiKit
                 bandText.fontSizeMin = Theme.minTextSize;
                 bandText.fontSizeMax = Theme.captionSize * 1.25f;
                 GetOrAdd<ThemedText>(bandText.gameObject).Configure(UiTextStyle.Caption, 1.25f, true, true);
-                // Two lines at the text floor still fit (21.12): 61 - 3 = 58 units ≥ 2 × 1.2 × 24.
-                Presets(Rt(bandText), Inset(17f, 243f, 0f, 3f), Inset(15f, 189f, 0f, 3f));
+                // Two lines at the text floor still fit (21.12): 61 - 3 = 58 units ≥ 2 × 1.2 × 24. The box reaches the
+                // strip's right end: CardUI ends it before the level badge or the NEW sticker, so the tab can grow to them.
+                Presets(Rt(bandText), Inset(17f, 0f, 0f, 3f), Inset(15f, 0f, 0f, 3f));
             }
 
             // Level badge stays inside the band, right-aligned.

@@ -60,7 +60,8 @@ namespace ProjectB.EditorScripts.UiKit
         /// <see cref="WideStripeFadeStart"/> of the height, then a soft fade to nothing by the card's title. One tile across
         /// (seamless sideways) and the whole height, so the image repeats only sideways.
         /// </summary>
-        public const float WideStripeTile = 100f;
+        /// <remarks>Bands and gaps about 100 px each across a row of the 2720-wide mockup: 140 units sideways.</remarks>
+        public const float WideStripeTile = 140f;
         public const float WideStripeWidth = WideStripeTile * 0.70710678f * 0.5f;
         public const float WideStripeSoftness = 6f;
         public const float WideStripeHeight = 262f;
@@ -108,8 +109,11 @@ namespace ProjectB.EditorScripts.UiKit
         public static readonly Color32 BannerFillHighlight = UiTheme.Hex(0xFAC041);
 
         /// <summary>
-        /// Ribbon wing (the left one; the right is mirrored): a band with a V notch at its outer end, its inner end hidden
-        /// under the plate at <see cref="WingVisible"/>, and a darker fold under the plate's bottom edge.
+        /// Ribbon wing (the left one; the right is mirrored), the tail of a ribbon folded back behind the plate (author's
+        /// sketch 17.12.2026): a band with a V notch at its outer end that runs on under the plate past
+        /// <see cref="WingVisible"/>. Below the plate's bottom edge its inner end shows as the fold — a darker triangle
+        /// between the plate's edge, the wing's inner end and the crease running from the plate's corner down to the
+        /// wing's inner bottom corner. Only the outer silhouette is outlined; the crease is a thin dark line.
         /// </summary>
         public const float WingWidth = 88f;
         public const float WingHeight = 87f;
@@ -117,6 +121,8 @@ namespace ProjectB.EditorScripts.UiKit
         public const float WingNotch = 24f;
         /// <summary>Height of the fold from the wing's bottom: the plate's bottom edge.</summary>
         public const float WingFold = 17f;
+        /// <summary>Width of the dark crease line between the fold and the tail.</summary>
+        public const float WingCrease = 1.6f;
         public const int WingPixelWidth = (int)(WingWidth * Scale);
         public const int WingPixelHeight = (int)(WingHeight * Scale);
         public static readonly Color32 WingFillOuter = UiTheme.Hex(0xF5A231);
@@ -299,39 +305,37 @@ namespace ProjectB.EditorScripts.UiKit
         public static void DrawWing(Color32[] buf, int w, int h)
         {
             float vis = LevelUpScreenSpec.WingVisible, top = h / S, mid = top * 0.5f, fold = LevelUpScreenSpec.WingFold;
-            // Counter-clockwise: the band with its notch, then the fold triangle under the plate's edge.
+            float inner = w / S;
+            // Counter-clockwise: the whole band with its notch; its inner end lies under the plate above the fold.
             var band = new List<Vector2>
             {
-                new Vector2(0f, 0f), new Vector2(vis + 2f, 0f), new Vector2(vis + 2f, top), new Vector2(0f, top),
+                new Vector2(0f, 0f), new Vector2(inner, 0f), new Vector2(inner, top), new Vector2(0f, top),
                 new Vector2(LevelUpScreenSpec.WingNotch, mid)
             };
+            // The fold: from the plate's corner down along the crease to the inner bottom corner, up the inner end, and
+            // on under the plate (hidden there).
             var foldShape = new List<Vector2>
             {
-                new Vector2(vis - 6f, 0f), new Vector2(w / S - 1f, fold), new Vector2(vis - 6f, fold + 6f)
+                new Vector2(vis, fold), new Vector2(inner, 0f), new Vector2(inner, fold + 8f), new Vector2(vis, fold + 8f)
             };
+            Vector2 creaseA = new Vector2(vis, fold), creaseB = new Vector2(inner, 0f);
             Color outline = LevelUpScreenSpec.BannerOutlineColor;
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
                 var p = new Vector2((x + 0.5f) / S, (y + 0.5f) / S);
-                float dBand = PolygonSdf(p, band), dFold = PolygonSdf(p, foldShape);
-                float d = Mathf.Min(dBand, dFold);
-                float alpha = Cover(d);
+                float dBand = PolygonSdf(p, band);
+                float alpha = Cover(dBand);
                 if (alpha <= 0f) { buf[y * w + x] = default; continue; }
-                Color body;
-                if (dFold < dBand)
-                {
-                    body = Color.Lerp(LevelUpScreenSpec.BannerOutlineColor, LevelUpScreenSpec.WingFoldColor,
-                        Cover(dFold + LevelUpScreenSpec.BannerOutline * 0.8f));
-                }
-                else
-                {
-                    Color fill = Color.Lerp(LevelUpScreenSpec.WingFillOuter, LevelUpScreenSpec.WingFillInner,
-                        Mathf.Clamp01(p.x / vis) * 0.85f);
-                    float inRim = Cover(dBand + LevelUpScreenSpec.BannerOutline + LevelUpScreenSpec.BannerRimLight * 0.8f);
-                    body = Color.Lerp(outline, Color.Lerp(LevelUpScreenSpec.WingRimLight, fill, inRim),
-                        Cover(dBand + LevelUpScreenSpec.BannerOutline));
-                }
+                float edge = Cover(dBand + LevelUpScreenSpec.BannerOutline); // 0 on the outline, 1 inside it
+                Color fill = Color.Lerp(LevelUpScreenSpec.WingFillOuter, LevelUpScreenSpec.WingFillInner,
+                    Mathf.Clamp01(p.x / vis) * 0.85f);
+                float inRim = Cover(dBand + LevelUpScreenSpec.BannerOutline + LevelUpScreenSpec.BannerRimLight * 0.8f);
+                Color tail = Color.Lerp(LevelUpScreenSpec.WingRimLight, fill, inRim);
+                Color body = Color.Lerp(tail, LevelUpScreenSpec.WingFoldColor, Cover(PolygonSdf(p, foldShape)));
+                float crease = Cover(SegmentDistance(p, creaseA, creaseB) - LevelUpScreenSpec.WingCrease * 0.5f);
+                body = Color.Lerp(body, outline, crease * 0.85f);
+                body = Color.Lerp(outline, body, edge);
                 body.a = alpha;
                 buf[y * w + x] = body;
             }
@@ -357,6 +361,13 @@ namespace ProjectB.EditorScripts.UiKit
             float cy = Mathf.Abs(py - h * 0.5f) - (h * 0.5f - r);
             float ox = Mathf.Max(cx, 0f), oy = Mathf.Max(cy, 0f);
             return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(cx, cy), 0f) - r;
+        }
+
+        private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Vector2.Dot(ab, ab));
+            return Vector2.Distance(p, a + ab * t);
         }
 
         /// <summary>Exact signed distance to a polygon (negative inside).</summary>

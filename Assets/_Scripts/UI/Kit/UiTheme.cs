@@ -222,11 +222,10 @@ namespace ProjectB.UI
         [Tooltip("Wide diagonal stripes over the body (alpha = strength; 0 — none).")]
         public Color bodyStripes;
         public Color headerFill;
-        [Tooltip("Thin diagonal stripes over the header strip (alpha = strength).")]
+        [Tooltip("Thin diagonal stripes over the header strip (alpha = strength); the strip's bottom line takes the same "
+                 + "colour, and the label tab's rim takes the card's rim (author 17.12.2026).")]
         public Color headerStripes;
-        public Color headerLine;
         public Color tabFill;
-        public Color tabRim;
         public Color tabText;
         [Tooltip("The \"Lv a → b\" text in the header strip.")]
         public Color levelText;
@@ -242,7 +241,7 @@ namespace ProjectB.UI
         public Color pipEmptyRim;
 
         public static LevelUpCardPalette Build(int rim, int glow, float glowAlpha, int bodyTop, int bodyBottom, float bodyStripes,
-            int headerFill, float headerStripes, int headerLine, int tabFill, int tabRim, int tabText, int levelText,
+            int headerFill, float headerStripes, int tabFill, int tabText, int levelText,
             int iconRim, int iconFill, float iconGlow, int badgeFill, int badgeRim, int pipOwned, int pipEmptyFill,
             int pipEmptyRim)
         {
@@ -253,7 +252,7 @@ namespace ProjectB.UI
                 // Stripes in the rim's colour: a white overlay on a dark face reads far too bright in linear space.
                 bodyStripes = UiTheme.Hex(rim, bodyStripes),
                 headerFill = UiTheme.Hex(headerFill), headerStripes = UiTheme.Hex(rim, headerStripes),
-                headerLine = UiTheme.Hex(headerLine), tabFill = UiTheme.Hex(tabFill), tabRim = UiTheme.Hex(tabRim),
+                tabFill = UiTheme.Hex(tabFill),
                 tabText = UiTheme.Hex(tabText), levelText = UiTheme.Hex(levelText),
                 iconRim = UiTheme.Hex(iconRim), iconFill = UiTheme.Hex(iconFill), iconGlow = UiTheme.Hex(iconRim, iconGlow),
                 badgeFill = UiTheme.Hex(badgeFill), badgeRim = UiTheme.Hex(badgeRim),
@@ -776,20 +775,20 @@ namespace ProjectB.UI
             {
                 case CardRarity.Rare:
                     return LevelUpCardPalette.Build(0x5891D9, 0x3D9BFF, 0.15f, 0x223767, 0x272155, 0.07f,
-                        0x1F3D6A, 0.17f, 0x4FBDF1, 0x2A90D0, 0x4ABAEF, 0xFFFFFF, 0xD7ECFF,
-                        0x55ABEC, 0x1D3256, 0.35f, 0x1C406D, 0x539AE0, 0x8CC4F2, 0x1A1E41, 0x475280);
+                        0x1F3D6A, 0.17f, 0x2A90D0, 0xFFFFFF, 0xD7ECFF, 0x55ABEC,
+                        0x1D3256, 0.35f, 0x1C406D, 0x539AE0, 0x8CC4F2, 0x1A1E41, 0x475280);
                 case CardRarity.Epic:
                     return LevelUpCardPalette.Build(0xA672E6, 0xB65CFF, 0.17f, 0x33236A, 0x2A1C55, 0.07f,
-                        0x3A2470, 0.17f, 0xC68CFF, 0x8E4FD6, 0xBD86FF, 0xFFFFFF, 0xEBDCFF,
-                        0xB47BF2, 0x2C1F5C, 0.35f, 0x3A2470, 0xA670E6, 0xC9A4F7, 0x1D1A42, 0x574A86);
+                        0x3A2470, 0.17f, 0x8E4FD6, 0xFFFFFF, 0xEBDCFF, 0xB47BF2,
+                        0x2C1F5C, 0.35f, 0x3A2470, 0xA670E6, 0xC9A4F7, 0x1D1A42, 0x574A86);
                 case CardRarity.Legendary:
                     return LevelUpCardPalette.Build(0xE8B23A, 0xFFCB32, 0.2f, 0x3A2F3A, 0x2A2046, 0.07f,
-                        0x4A3820, 0.17f, 0xFFD66B, 0xD99A26, 0xFFD66B, 0x3A2506, 0xFFE9B0,
-                        0xF2C14E, 0x392C2A, 0.4f, 0x4A3818, 0xE8B23A, 0xF5D27A, 0x221C38, 0x6A5A48);
+                        0x4A3820, 0.17f, 0xD99A26, 0x3A2506, 0xFFE9B0, 0xF2C14E,
+                        0x392C2A, 0.4f, 0x4A3818, 0xE8B23A, 0xF5D27A, 0x221C38, 0x6A5A48);
                 default:
                     return LevelUpCardPalette.Build(0x525E7C, 0x000000, 0f, 0x1E233B, 0x1D2239, 0f,
-                        0x262D47, 0.17f, 0x474E69, 0x45516B, 0x7A86A0, 0xF2F4FA, 0xC9CFDE,
-                        0x8A95AA, 0x252D44, 0.22f, 0x2F364F, 0x7C88A1, 0x919AB7, 0x1A1F39, 0x474F6F);
+                        0x262D47, 0.17f, 0x45516B, 0xF2F4FA, 0xC9CFDE, 0x8A95AA,
+                        0x252D44, 0.22f, 0x2F364F, 0x7C88A1, 0x919AB7, 0x1A1F39, 0x474F6F);
             }
         }
 

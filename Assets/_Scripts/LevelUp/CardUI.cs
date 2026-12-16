@@ -59,7 +59,7 @@ namespace ProjectB.LevelUp
         [SerializeField] private Image[] levelPipRims;
 
         /// <summary>Gap between the rarity label and the level badge / NEW sticker in the band (21.12).</summary>
-        private const float BAND_LABEL_GAP = 6f;
+        public const float BAND_LABEL_GAP = 6f;
         /// <summary>Room between the end of the rarity label and the tab's slanted side, and the slant itself.</summary>
         public const float TAB_TEXT_PAD = 14f;
         public const float TAB_SLANT = 20f;
@@ -246,9 +246,9 @@ namespace ProjectB.LevelUp
             SetColor(bodyStripes, p.bodyStripes);
             SetColor(tagBg, p.headerFill);
             SetColor(headerStripes, p.headerStripes);
-            SetColor(headerLine, p.headerLine);
+            SetColor(headerLine, p.headerStripes); // the line looks like the stripes over the same strip
             SetColor(headerTab, p.tabFill);
-            SetColor(headerTabRim, p.tabRim);
+            SetColor(headerTabRim, p.rim); // one rim colour for the card and its label tab
             if (tagText != null) tagText.color = p.tabText;
             if (levelBadgeBg != null) levelBadgeBg.color = Color.clear;
             if (levelBadgeText != null) levelBadgeText.color = p.levelText;
@@ -264,7 +264,6 @@ namespace ProjectB.LevelUp
             p.rim = UiTheme.Shade(p.rim, 0.55f);
             p.glow = Color.clear;
             p.tabFill = UiTheme.Shade(p.tabFill, 0.55f);
-            p.tabRim = UiTheme.Shade(p.tabRim, 0.55f);
             p.iconRim = UiTheme.Shade(p.iconRim, 0.55f);
             p.iconGlow = Color.clear;
             p.badgeRim = UiTheme.Shade(p.badgeRim, 0.55f);
@@ -330,8 +329,11 @@ namespace ProjectB.LevelUp
                 Bounds bounds = tagText.textBounds;
                 textRight = label.offsetMin.x + (bounds.max.x - label.rect.xMin);
             }
-            float maxWidth = band.rect.width - Mathf.Max(0f, occupiedRight - BAND_LABEL_GAP);
+            // The tab may grow up to the level badge or the NEW sticker (author 17.12.2026).
+            float maxWidth = band.rect.width - (occupiedRight > 0f ? occupiedRight + BAND_LABEL_GAP : 0f);
             float width = Mathf.Clamp(textRight + TAB_TEXT_PAD + TAB_SLANT, TAB_MIN_WIDTH, Mathf.Max(TAB_MIN_WIDTH, maxWidth));
+            // A label too long for one line has taken all the room: its tab does too, right up to the badge or sticker.
+            if (tagText.textWrappingMode != TextWrappingModes.NoWrap) width = Mathf.Max(TAB_MIN_WIDTH, maxWidth);
             if (!Mathf.Approximately(tab.sizeDelta.x, width)) tab.sizeDelta = new Vector2(width, tab.sizeDelta.y);
         }
 
@@ -375,8 +377,11 @@ namespace ProjectB.LevelUp
             }
             if (tagText != null)
             {
+                // The label box reaches the strip's right end; it ends before the badge or the sticker and leaves the tab
+                // room for its padding and slant, so the tab can grow right up to them.
                 float authoredInset = -tagText.rectTransform.offsetMax.x;
-                float extra = occupied > 0f ? Mathf.Max(0f, occupied + BAND_LABEL_GAP - authoredInset) : 0f;
+                float reach = (occupied > 0f ? occupied + BAND_LABEL_GAP : 0f) + TAB_TEXT_PAD + TAB_SLANT;
+                float extra = Mathf.Max(0f, reach - authoredInset);
                 Vector4 margin = tagText.margin;
                 if (!Mathf.Approximately(margin.z, extra))
                 {
