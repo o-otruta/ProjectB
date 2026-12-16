@@ -436,11 +436,13 @@ namespace ProjectB.Tests.EditMode
                 var ui = bossBar.GetComponent<BossHealthBarUI>();
                 Transform panel = bossBar.Find("BarPanel");
                 Assert.AreEqual(panel.gameObject, GetPrivate(ui, "barRoot") as GameObject);
-                Assert.IsNull(panel.GetComponent<Image>(), "no panel behind the bar: the name reads by its shadow");
+                Assert.IsNull(panel.GetComponent<Image>(), "no panel behind the bar: the name reads by its outline");
                 Assert.IsNull(GetPrivate(ui, "hpValueText") as Object, "no HP number on the bar, as on the mockup");
 
                 var name = (TMP_Text)GetPrivate(ui, "bossNameText");
-                Assert.AreEqual(UiTextStyle.H1, name.GetComponent<ThemedText>().Style, "name in the title font with a hard shadow");
+                Assert.AreEqual(UiTextStyle.H1, name.GetComponent<ThemedText>().Style, "name in the title font");
+                Assert.IsTrue(name.GetComponent<ThemedText>().Outlined, "black outline instead of the hard shadow (author 16.12.2026)");
+                Assert.AreEqual(UiTheme.Current.outlinedTitleMaterial, name.fontSharedMaterial);
 
                 Image frame = panel.Find("HpBar/Frame").GetComponent<Image>();
                 Assert.AreEqual(UiTheme.Current.bossHpFrameSprite, frame.sprite, "steel frame with pointed ends");
@@ -504,8 +506,9 @@ namespace ProjectB.Tests.EditMode
                 var trackRr = track.GetComponent<ResponsiveRect>();
                 Assert.IsTrue(trackRr.HasPreset(LayoutMode.Portrait) && trackRr.HasPreset(LayoutMode.Landscape));
                 var mark = (Image)GetPrivate(track, "markTemplate");
-                Assert.Greater(mark.rectTransform.sizeDelta.y, mark.rectTransform.sizeDelta.x * 2f,
-                    "a mini-boss moment is a thin dividing line across the bar, not a dot (author 16.12.2026)");
+                Assert.AreEqual(mark.rectTransform.sizeDelta.x, mark.rectTransform.sizeDelta.y, 0.01f);
+                Assert.AreEqual(45f, mark.rectTransform.localEulerAngles.z, 0.01f,
+                    "a mini-boss moment is a small diamond (author 16.12.2026)");
 
                 Assert.IsNull(hud.Find("AbilityHud/ActiveSlots/LockedChip"), "no '🔒 +N' chip");
                 Assert.IsNull(hud.Find("AbilityHud/PassiveSlots/LockedChip"));

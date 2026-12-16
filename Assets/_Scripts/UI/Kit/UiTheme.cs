@@ -223,6 +223,8 @@ namespace ProjectB.UI
         public Material bodyMaterial;
         public Material cardTitleMaterial;
         public Material heavyFlatMaterial;
+        [Tooltip("Russo One with a black outline, thicker at the bottom: the boss's name over its HP bar (author 16.12.2026). ThemedText.outlined picks it.")]
+        public Material outlinedTitleMaterial;
         public float displaySize = 96f;
         public float h1Size = 64f;
         public float h2Size = 44f;

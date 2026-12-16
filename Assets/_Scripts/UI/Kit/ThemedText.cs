@@ -16,20 +16,24 @@ namespace ProjectB.UI
         [SerializeField] private bool applySize = true;
         [SerializeField, Min(0.1f)] private float sizeScale = 1f;
         [SerializeField] private bool useHeavyFlat;
+        [Tooltip("Russo One styles only: a black outline instead of the drop shadow (UiTheme.outlinedTitleMaterial) — the boss's name.")]
+        [SerializeField] private bool outlined;
 
         public UiTextStyle Style => style;
+        public bool Outlined => outlined;
 
         private void Awake()
         {
             ApplyTheme(UiTheme.Current);
         }
 
-        public void Configure(UiTextStyle textStyle, float scale = 1f, bool setSize = true, bool heavyFlat = false)
+        public void Configure(UiTextStyle textStyle, float scale = 1f, bool setSize = true, bool heavyFlat = false, bool outline = false)
         {
             style = textStyle;
             sizeScale = scale;
             applySize = setSize;
             useHeavyFlat = heavyFlat;
+            outlined = outline;
             ApplyTheme(UiTheme.Current);
         }
 
@@ -68,7 +72,7 @@ namespace ProjectB.UI
             }
             if (font != null && text.font != font) text.font = font;
 
-            Material preset = theme.GetMaterial(style);
+            Material preset = outlined && theme.outlinedTitleMaterial != null ? theme.outlinedTitleMaterial : theme.GetMaterial(style);
             Material targetMat = text.fontSharedMaterial;
             if (flatHeavy)
             {

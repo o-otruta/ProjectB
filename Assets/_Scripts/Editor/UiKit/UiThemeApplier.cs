@@ -170,6 +170,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.bodyMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.BODY_MATERIAL);
             theme.cardTitleMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.CARD_TITLE_MATERIAL);
             theme.heavyFlatMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.HEAVY_FLAT_MATERIAL);
+            theme.outlinedTitleMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.OUTLINED_TITLE_MATERIAL);
             theme.iconSpriteAsset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(UiKitGenerator.SPRITE_ASSET_PATH);
 
             EditorUtility.SetDirty(theme);

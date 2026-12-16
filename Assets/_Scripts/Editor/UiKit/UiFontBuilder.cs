@@ -24,6 +24,7 @@ namespace ProjectB.EditorScripts.UiKit
         public const string BODY_BOLD_ASSET = FONT_DIR + "/Rubik-Bold SDF.asset";
         public const string TITLE_MATERIAL = FONT_DIR + "/RussoOne SDF - Title.mat";
         public const string NUMBER_MATERIAL = FONT_DIR + "/RussoOne SDF - Number.mat";
+        public const string OUTLINED_TITLE_MATERIAL = FONT_DIR + "/RussoOne SDF - OutlinedTitle.mat";
         public const string BODY_MATERIAL = FONT_DIR + "/Rubik-Medium SDF - Body.mat";
         public const string CARD_TITLE_MATERIAL = FONT_DIR + "/Rubik-Bold SDF - CardTitle.mat";
         public const string HEAVY_FLAT_MATERIAL = FONT_DIR + "/Rubik-Bold SDF - HeavyFlat.mat";
@@ -45,15 +46,17 @@ namespace ProjectB.EditorScripts.UiKit
             public float shadowSoftness;
             public float shadowDilate;
             public float shadowAlpha;
+            /// <summary>The underlay takes the outline's colour at full alpha: an outline thicker on one side.</summary>
+            public bool shadowAsOutline;
         }
 
         /// <summary>
         /// Single source of truth for text WEIGHT across the whole UI (like <c>UiKitGenerator.ButtonKitSpec</c> for button
         /// shapes). Edit here and run <c>ProjectB/UI/Rebuild Text Materials</c> (no atlas rebake) — every text using a
         /// <see cref="ProjectB.UI.UiTextStyle"/> picks it up. Fonts per style are mapped in <c>UiTheme.GetFont</c>.
-        /// Rule of thumb: no outlines anywhere — an SDF outline goes mushy at the 9–15 px sizes of a small Web iframe.
-        /// Text over the live arena (logo, titles, HUD numbers, currency) gets a hard drop shadow (zero softness) instead;
-        /// text on panels and buttons is flat.
+        /// Rule of thumb: no outlines — an SDF outline goes mushy at the 9–15 px sizes of a small Web iframe. Text over the
+        /// live arena (logo, titles, HUD numbers, currency) gets a hard drop shadow (zero softness) instead; text on panels
+        /// and buttons is flat. The one exception is <see cref="OutlinedTitle"/> (the boss's name, author 16.12.2026).
         /// </summary>
         public static class TextWeightSpec
         {
@@ -62,6 +65,16 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 dilate = 0.02f, outline = 0f, shadow = true,
                 shadowOffsetY = -0.9f, shadowSoftness = 0f, shadowDilate = 0.1f, shadowAlpha = 0.9f
+            };
+
+            /// <summary>
+            /// Russo One — the boss's name over its HP bar (author 16.12.2026): a black outline instead of the drop shadow,
+            /// about one screen pixel thicker at the bottom (an underlay in the outline's colour, shifted down).
+            /// </summary>
+            public static readonly TextMaterialSpec OutlinedTitle = new TextMaterialSpec
+            {
+                dilate = 0.02f, outline = 0.28f, shadow = true, shadowAsOutline = true,
+                shadowOffsetY = -0.6f, shadowSoftness = 0f, shadowDilate = 0.6f, shadowAlpha = 1f
             };
 
             /// <summary>Russo One — Number: currency readouts and HUD counters (on buttons they render flat).</summary>
@@ -141,7 +154,7 @@ namespace ProjectB.EditorScripts.UiKit
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>Re-applies <see cref="TextWeightSpec"/> to the five TMP material presets without rebaking atlases.</summary>
+        /// <summary>Re-applies <see cref="TextWeightSpec"/> to the six TMP material presets without rebaking atlases.</summary>
         [MenuItem("ProjectB/UI/Rebuild Text Materials")]
         public static void RebuildTextMaterials()
         {
@@ -158,6 +171,7 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 BuildMaterial(display, TITLE_MATERIAL, TextWeightSpec.Title);
                 BuildMaterial(display, NUMBER_MATERIAL, TextWeightSpec.Number);
+                BuildMaterial(display, OUTLINED_TITLE_MATERIAL, TextWeightSpec.OutlinedTitle);
             }
             if (body != null)
             {
@@ -331,7 +345,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             if (spec.shadow)
             {
-                Color shadow = ShadowColor;
+                Color shadow = spec.shadowAsOutline ? OutlineColor : ShadowColor;
                 shadow.a = spec.shadowAlpha;
                 mat.EnableKeyword(ShaderUtilities.Keyword_Underlay);
                 mat.SetColor(ShaderUtilities.ID_UnderlayColor, shadow);

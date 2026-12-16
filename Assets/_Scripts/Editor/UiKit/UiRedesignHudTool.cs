@@ -25,8 +25,8 @@ namespace ProjectB.EditorScripts.UiKit
         public const float BOSS_NODE_SIZE = 48f;
         public const float BOSS_TRACK_HEIGHT = 52f;
         public const float BOSS_BAR_HEIGHT = 16f;
-        /// <summary>Mini-boss dividing line across the bar to the boss (author 16.12.2026: a line instead of a dot).</summary>
-        public const float BOSS_MARK_WIDTH = 4f;
+        /// <summary>Side of the small diamond at a mini-boss moment on the bar to the boss (author 16.12.2026).</summary>
+        public const float BOSS_MARK_SIZE = 11f;
         public const float BOSS_RUNNER_SIZE = 30f;
         public const float BOSS_TRACK_WIDTH_PORTRAIT = 440f;
         public const float BOSS_TRACK_WIDTH_LANDSCAPE = 420f;
@@ -446,10 +446,11 @@ namespace ProjectB.EditorScripts.UiKit
             fill.fillOrigin = (int)Image.OriginHorizontal.Left;
             fill.fillAmount = 0f;
 
-            // A thin line across the bar at each mini-boss moment. Its colours (upcoming / passed) are set by
-            // BossTrackUI, so the line is not theme-bound.
+            // A small diamond (a square turned by 45°) at each mini-boss moment. Its colours (upcoming / passed) are set
+            // by BossTrackUI, so the diamond is not theme-bound.
             var mark = Img(bar.transform, "MiniBossMark", UiSprite.Solid, UiColor.Warning, 1f, false, false);
-            Place(Rt(mark), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_MARK_WIDTH, BOSS_BAR_HEIGHT - 4f));
+            Place(Rt(mark), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_MARK_SIZE, BOSS_MARK_SIZE));
+            Rt(mark).localRotation = Quaternion.Euler(0f, 0f, 45f);
 
             var runner = Img(bar.transform, "Runner", UiSprite.Knob, UiColor.White, 1f, false, true);
             Place(Rt(runner), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_RUNNER_SIZE, BOSS_RUNNER_SIZE));
@@ -653,7 +654,7 @@ namespace ProjectB.EditorScripts.UiKit
         // ------------------------------------------------------------------ boss bar, combo, stack & compass
 
         /// <summary>
-        /// Boss HP bar by the author's mockup (16.12.2026): the boss's name (H1, hard shadow) over a steel bar with pointed
+        /// Boss HP bar by the author's mockup (16.12.2026): the boss's name (H1, black outline) over a steel bar with pointed
         /// ends, no panel and no HP number; the fill is split into <see cref="BossHpBarSpec.Segments"/> segments by dark
         /// lines and takes the boss's own fill at runtime (<see cref="BossHealthBarUI.Show"/>). Idempotent: the bar's
         /// insides are rebuilt, <c>BarPanel</c> stays the shown / hidden root.
@@ -670,7 +671,7 @@ namespace ProjectB.EditorScripts.UiKit
             Transform panel = bossBar.Find("BarPanel");
             if (ui == null || panel == null) return;
 
-            // No panel behind the bar: the name reads over the arena by its hard shadow, like the run timer.
+            // No panel behind the bar: the name reads over the arena by its outline.
             if (panel.TryGetComponent(out ThemedGraphic panelTheme)) Object.DestroyImmediate(panelTheme);
             if (panel.TryGetComponent(out Image panelImage)) Object.DestroyImmediate(panelImage);
             if (panel.TryGetComponent(out CanvasRenderer panelRenderer)) Object.DestroyImmediate(panelRenderer);
@@ -679,7 +680,8 @@ namespace ProjectB.EditorScripts.UiKit
             Transform name = panel.Find("BossNameText");
             if (name != null)
             {
-                GetOrAdd<ThemedText>(name.gameObject).Configure(UiTextStyle.H1, BOSS_NAME_SCALE);
+                // A black outline, thicker at the bottom, instead of the hard shadow (author 16.12.2026).
+                GetOrAdd<ThemedText>(name.gameObject).Configure(UiTextStyle.H1, BOSS_NAME_SCALE, outline: true);
                 GetOrAdd<ThemedGraphic>(name.gameObject).Configure(UiColor.TextPrimary);
                 var tmp = name.GetComponent<TextMeshProUGUI>();
                 tmp.alignment = TextAlignmentOptions.Bottom;

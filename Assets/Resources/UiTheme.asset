@@ -92,6 +92,7 @@ MonoBehaviour:
   bodyMaterial: {fileID: 2100000, guid: 9fafc264980f6f24392350755d09efe2, type: 2}
   cardTitleMaterial: {fileID: 2100000, guid: b657207fb298435429350b7f37ed7c1f, type: 2}
   heavyFlatMaterial: {fileID: 2100000, guid: 09d00c6902200c846a21370ded173adb, type: 2}
+  outlinedTitleMaterial: {fileID: 2100000, guid: 2f9ab5a65bc855c4eaff94c8a8544844, type: 2}
   displaySize: 96
   h1Size: 64
   h2Size: 44

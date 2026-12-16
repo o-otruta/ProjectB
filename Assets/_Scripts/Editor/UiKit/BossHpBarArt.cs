@@ -15,11 +15,12 @@ namespace ProjectB.EditorScripts.UiKit
     {
         public const float BarHeight = 44f;
         /// <summary>Length of each pointed end of the frame.</summary>
-        public const float Tip = 16f;
+        public const float Tip = 12f;
         /// <summary>Dark outer edge of the frame.</summary>
         public const float Outline = 1.5f;
-        /// <summary>The track (and the fill over it) starts this far in from the frame's left and right ends.</summary>
-        public const float TrackInsetX = 14f;
+        /// <summary>The track (and the fill over it) starts this far in from the frame's left and right ends: past the
+        /// pointed end and a steel band, so the fill never reaches into the point (author 16.12.2026).</summary>
+        public const float TrackInsetX = Tip + 6f;
         /// <summary>... and this far in from its top and bottom.</summary>
         public const float TrackInsetY = 9f;
         /// <summary>Dark line between the steel and the track.</summary>
@@ -43,6 +44,9 @@ namespace ProjectB.EditorScripts.UiKit
         /// <summary>Top share of the track lit as a bright band, bottom share in shade.</summary>
         public const float LightBand = 0.30f;
         public const float ShadeBand = 0.15f;
+        /// <summary>Steel of the frame, a vertical gradient from the top to the bottom edge (author's colours 16.12.2026).</summary>
+        public static readonly Color32 SteelTop = UiTheme.Hex(0x7E7782);
+        public static readonly Color32 SteelBottom = UiTheme.Hex(0x524E58);
 
         public const string FrameName = "kit_boss_frame";
         public const string DefaultFillName = "kit_boss_fill";
@@ -65,7 +69,7 @@ namespace ProjectB.EditorScripts.UiKit
     {
         /// <summary>
         /// Fills by map boss (decision 20: Golem — oil, Necromancer — poison, Lich — ice, Demon Lord — fire). Oil takes the
-        /// amber-brown of <c>ElementConfig.tarColor</c> with black blobs, poison the lime of the poison puddles, ice cyan
+        /// amber-brown of <c>ElementConfig.tarColor</c> with glossy light blobs, poison the lime of the poison puddles, ice cyan
         /// with white crystals, fire the mockup's red with lava growing hotter to the right. The default fill (mini-bosses)
         /// is plain <c>UiTheme.warning</c> orange, as their bar was before 15.12.2026.
         /// </summary>
@@ -79,9 +83,11 @@ namespace ProjectB.EditorScripts.UiKit
             },
             new BossFillPalette
             {
+                // Glossy crude oil: amber-brown with light sheen blobs. Dark blobs merged with the segment lines and read
+                // as a bug (author 16.12.2026), so the pattern is only lighter than the base.
                 bossId = "golem", kind = BossFillPalette.PatternKind.OilBlobs,
-                baseColor = Hex(0xB06A22), light = Hex(0xE8A450), shade = Hex(0x7A4216),
-                pattern = Hex(0x2A1A14), patternLight = Hex(0x5A3A26), densityLeft = 0.2f, densityRight = 0.2f
+                baseColor = Hex(0x9A5A1E), light = Hex(0xD9963F), shade = Hex(0x6A3A14),
+                pattern = Hex(0xC27A30), patternLight = Hex(0xFFD48A), densityLeft = 0.16f, densityRight = 0.16f
             },
             new BossFillPalette
             {
@@ -106,9 +112,9 @@ namespace ProjectB.EditorScripts.UiKit
         // ------------------------------------------------------------------ frame
 
         /// <summary>
-        /// Steel frame: dark outer edge, steel band (lit from the top, a bright line under the top edge), dark line around
-        /// a dark track with an inner top shadow. Colours from <see cref="UiTheme"/>: steel is <c>textSecondary</c>
-        /// darkened, the track is <c>surfaceSunken</c>.
+        /// Steel frame: dark outer edge, steel band in a vertical gradient (<see cref="BossHpBarSpec.SteelTop"/> →
+        /// <see cref="BossHpBarSpec.SteelBottom"/>), dark line around a dark track with an inner top shadow. The edge
+        /// and the track take <see cref="UiTheme"/> colours (<c>background</c>, <c>surfaceSunken</c>).
         /// </summary>
         public static void DrawFrame(Color32[] buf, int w, int h)
         {
@@ -116,10 +122,6 @@ namespace ProjectB.EditorScripts.UiKit
             const float s = BossHpBarSpec.Scale;
             float width = w / s, height = h / s;
             Color edge = Mix(theme.background, Color.black, 0.45f);
-            Color steel = Mix(theme.textSecondary, theme.background, 0.25f);
-            Color steelTop = Mix(steel, Color.white, 0.18f);
-            Color steelBottom = Mix(steel, theme.background, 0.45f);
-            Color steelShine = Mix(steel, Color.white, 0.5f);
             Color track = Mix(theme.surfaceSunken, Color.black, 0.15f);
             Color trackShadow = Mix(theme.surfaceSunken, Color.black, 0.45f);
 
@@ -146,9 +148,7 @@ namespace ProjectB.EditorScripts.UiKit
                 }
                 else
                 {
-                    float depth = -outer - BossHpBarSpec.Outline;
-                    bool upper = uy > height * 0.5f;
-                    c = upper ? (depth < 1.2f ? steelShine : steelTop) : (depth < 1.2f ? steelBottom : steel);
+                    c = Color.Lerp(BossHpBarSpec.SteelBottom, BossHpBarSpec.SteelTop, uy / height);
                 }
                 // Anti-aliased silhouette and the dark line around the track.
                 float lineAa = Mathf.Clamp01(0.5f - Mathf.Abs(inTrack) * s);
@@ -223,7 +223,7 @@ namespace ProjectB.EditorScripts.UiKit
                     // Diagonal crystal streaks: a seed block and its neighbour up and to the right.
                     return Hash(bx, by) < density || Hash(bx - 1, by - 1) < density;
                 case BossFillPalette.PatternKind.OilBlobs:
-                    // Dark oil blobs two blocks wide below the bright top band.
+                    // Glossy oil blobs two blocks wide below the bright top band.
                     return by < rows - 1 && Hash(bx / 2, by) < density;
                 default:
                     return false;
