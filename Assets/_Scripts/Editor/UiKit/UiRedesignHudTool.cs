@@ -22,7 +22,13 @@ namespace ProjectB.EditorScripts.UiKit
         public const string TIMER_HUD_NAME = "RunTimerHud";
         public const string LEGACY_TIMER_HUD_NAME = "WaveHud";
         public const string BOSS_TRACK_NAME = "BossTrack";
-        public const float BOSS_NODE_SIZE = 48f;
+        /// <summary>The boss's spiked badge at the end of the bar to the boss (author's mockup 16.12.2026) and its skull.</summary>
+        public const float BOSS_NODE_SIZE = 60f;
+        public const float BOSS_SKULL_SIZE = 30f;
+        /// <summary>Offset of the four dark copies of the skull under it: its dark outline on the mockup.</summary>
+        public const float BOSS_SKULL_OUTLINE = 2.5f;
+        /// <summary>Side of the ping on a mini-boss moment: its ring rings the runner (<see cref="BOSS_RUNNER_SIZE"/>).</summary>
+        public const float BOSS_PING_MARK_SIZE = 56f;
         public const float BOSS_TRACK_HEIGHT = 52f;
         public const float BOSS_BAR_HEIGHT = 16f;
         /// <summary>Side of the small diamond at a mini-boss moment on the bar to the boss (author 16.12.2026).</summary>
@@ -460,16 +466,60 @@ namespace ProjectB.EditorScripts.UiKit
             var runner = Img(bar.transform, "Runner", UiSprite.Knob, UiColor.White, 1f, false, true);
             Place(Rt(runner), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_RUNNER_SIZE, BOSS_RUNNER_SIZE));
 
-            var bossNode = Img(content.transform, "BossNode", UiSprite.Squircle, UiColor.Danger, 1f, false, true);
+            // The boss's badge by the mockup: colours baked into the sprite, drawn untinted.
+            var bossNode = Img(content.transform, "BossNode", UiSprite.BossBadge, UiColor.White, 1f, false, true);
             Place(Rt(bossNode), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(BOSS_NODE_SIZE, BOSS_NODE_SIZE));
-            var skull = Icon(bossNode.transform, "Icon", Theme.iconSkull, 30f, Theme.white);
-            Place(Rt(skull), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(30f, 30f));
+            foreach (Vector2 offset in new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down })
+            {
+                var outline = Icon(bossNode.transform, "IconOutline", Theme.iconSkull, BOSS_SKULL_SIZE, BossBadgeSpec.SkullOutline);
+                Place(Rt(outline), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), offset * BOSS_SKULL_OUTLINE,
+                    new Vector2(BOSS_SKULL_SIZE, BOSS_SKULL_SIZE));
+            }
+            var skull = Icon(bossNode.transform, "Icon", Theme.iconSkull, BOSS_SKULL_SIZE, Theme.white);
+            Place(Rt(skull), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_SKULL_SIZE, BOSS_SKULL_SIZE));
+
+            // The ping runs along a lane laid like the bar but drawn last, over the runner and the boss's badge.
+            GameObject lane = Go("PingLane", content.transform);
+            RectTransform laneRect = Rt(lane);
+            laneRect.anchorMin = barRect.anchorMin;
+            laneRect.anchorMax = barRect.anchorMax;
+            laneRect.pivot = barRect.pivot;
+            laneRect.offsetMin = barRect.offsetMin;
+            laneRect.offsetMax = barRect.offsetMax;
+            BossTrackPingUI ping = BuildBossTrackPing(lane.transform);
 
             var ui = track.AddComponent<BossTrackUI>();
-            ui.EditorSetup(content, fill, Rt(runner), mark);
+            ui.EditorSetup(content, fill, Rt(runner), mark, ping);
             EditorUtility.SetDirty(ui);
 
             ApplyTimerHudLayout(timerHud);
+        }
+
+        /// <summary>
+        /// The ping over the bar to the boss (<see cref="BossTrackPingUI"/>): a glow burst, a fainter echo ring, the
+        /// closing ring and a glint, all centred on a point of the bar and hidden until a boss moment comes.
+        /// </summary>
+        private static BossTrackPingUI BuildBossTrackPing(Transform bar)
+        {
+            GameObject root = Go("Ping", bar);
+            Place(Rt(root), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_NODE_SIZE, BOSS_NODE_SIZE));
+            Image flash = PingLayer(root.transform, "Flash", UiSprite.Glow);
+            Image echo = PingLayer(root.transform, "Echo", UiSprite.BossPing);
+            Image ring = PingLayer(root.transform, "Ring", UiSprite.BossPing);
+            Image twinkle = PingLayer(root.transform, "Twinkle", UiSprite.Twinkle);
+            var ping = root.AddComponent<BossTrackPingUI>();
+            ping.EditorSetup(ring, echo, flash, twinkle, BOSS_PING_MARK_SIZE, BOSS_NODE_SIZE);
+            root.transform.SetAsLastSibling();
+            root.SetActive(false);
+            return ping;
+        }
+
+        private static Image PingLayer(Transform root, string name, UiSprite sprite)
+        {
+            var image = Img(root, name, sprite, UiColor.White, 1f, false, false);
+            Stretch(Rt(image));
+            image.enabled = false;
+            return image;
         }
 
         /// <summary>Presets of the timer HUD, its timer and the bar to the boss below it in both orientations (22.9).</summary>

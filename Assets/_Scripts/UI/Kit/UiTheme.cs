@@ -99,7 +99,10 @@ namespace ProjectB.UI
         HpFill = 28,
         BossHpFrame = 29,
         BossHpFill = 30,
-        BarFillRound = 31
+        BarFillRound = 31,
+        BossBadge = 32,
+        BossPing = 33,
+        Twinkle = 34
     }
 
     [Serializable]
@@ -289,6 +292,12 @@ namespace ProjectB.UI
         public Sprite bossHpFrameSprite;
         [Tooltip("Fill of the boss HP bar for mini-bosses and bosses without their own fill (kit_boss_fill). Map bosses take BossData.hpBarFill.")]
         public Sprite bossHpFillSprite;
+        [Tooltip("The boss's badge at the end of the bar to the boss (kit_boss_badge): red disc, four spikes, glow; colours baked, drawn untinted.")]
+        public Sprite bossBadgeSprite;
+        [Tooltip("The badge's ring without its centre (kit_boss_ping): the ping that closes on a boss moment of the bar to the boss.")]
+        public Sprite bossPingSprite;
+        [Tooltip("White four-point glint (kit_twinkle).")]
+        public Sprite twinkleSprite;
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
@@ -597,6 +606,9 @@ namespace ProjectB.UI
                 case UiSprite.HpFill: return hpFillSprite;
                 case UiSprite.BossHpFrame: return bossHpFrameSprite;
                 case UiSprite.BossHpFill: return bossHpFillSprite;
+                case UiSprite.BossBadge: return bossBadgeSprite;
+                case UiSprite.BossPing: return bossPingSprite;
+                case UiSprite.Twinkle: return twinkleSprite;
                 default: return null;
             }
         }

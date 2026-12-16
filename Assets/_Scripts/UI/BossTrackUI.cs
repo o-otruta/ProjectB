@@ -18,6 +18,7 @@ namespace ProjectB.UI
     /// a run without a boss shows no bar. The fill and the runner move only when the edge crosses a screen pixel, so the
     /// canvas is not rebuilt every frame; nothing allocates per frame. A sliced fill (<c>kit_bar_fill_round</c>) grows by
     /// width, so its round ends stay inside the frame's round ends; a filled image is cut by <see cref="Image.fillAmount"/>.
+    /// Reaching a boss moment plays <see cref="BossTrackPingUI"/> on it.
     /// </summary>
     public class BossTrackUI : MonoBehaviour
     {
@@ -28,6 +29,8 @@ namespace ProjectB.UI
         [SerializeField] private RectTransform runner;
         [Tooltip("Mini-boss diamond on the bar; copies are made for every mini-boss moment of the schedule.")]
         [SerializeField] private Image markTemplate;
+        [Tooltip("Ping that closes on a boss moment when the run reaches it (author 16.12.2026).")]
+        [SerializeField] private BossTrackPingUI ping;
 
         private RunClock clock;
         private MapBossDirector director;
@@ -38,6 +41,7 @@ namespace ProjectB.UI
         private float shownFraction = -1f;
         private int passedMarks = -1;
         private bool visible = true;
+        private bool wasHorde;
 
         /// <summary>The bar is shown (the horde phase of a run with a boss).</summary>
         public bool IsShowing => visible && content != null && content.activeSelf;
@@ -66,6 +70,7 @@ namespace ProjectB.UI
 
         private void LateUpdate()
         {
+            if (ping != null) ping.Tick(Time.deltaTime);
             Refresh();
         }
 
@@ -75,30 +80,32 @@ namespace ProjectB.UI
             return bossSeconds > 0f ? Mathf.Clamp01(seconds / bossSeconds) : 0f;
         }
 
-        /// <summary>One step: hides the bar outside the horde phase, else moves the fill and the runner by whole pixels.</summary>
+        /// <summary>
+        /// One step: hides the bar outside the horde phase, else moves the fill and the runner by whole pixels. Reaching a
+        /// mini-boss moment pings its mark; the boss's arrival pings the badge, and the bar steps aside once that ping is
+        /// over. A bar that first shows past a moment (a restored run) does not ping it.
+        /// </summary>
         public void Refresh()
         {
             float bossSeconds = director != null ? director.BossSeconds : -1f;
-            bool show = clock != null && director != null && bossSeconds > 0f && director.Phase == RunPhase.Horde;
+            bool hasBoss = clock != null && director != null && bossSeconds > 0f;
+            bool horde = hasBoss && director.Phase == RunPhase.Horde;
+            if (wasHorde && hasBoss && director.Phase == RunPhase.Boss && visible && ping != null)
+            {
+                ShowFraction(1f);
+                ping.Play(1f, true);
+            }
+            wasHorde = horde;
+            bool show = horde || (hasBoss && ping != null && ping.IsPlayingBoss);
             SetVisible(show);
-            if (!show) return;
+            if (!horde) return;
 
             RunScheduleConfig schedule = director.Schedule;
             if (bossSeconds != laidOutForBossSeconds || schedule != laidOutForSchedule) LayOutMarks(schedule, bossSeconds);
 
             float seconds = clock.Seconds;
             float steps = FillSteps();
-            float fraction = Mathf.Round(Progress(seconds, bossSeconds) * steps) / steps;
-            if (fraction != shownFraction)
-            {
-                shownFraction = fraction;
-                if (fill != null) ShowFill(fraction);
-                if (runner != null)
-                {
-                    runner.anchorMin = new Vector2(fraction, runner.anchorMin.y);
-                    runner.anchorMax = new Vector2(fraction, runner.anchorMax.y);
-                }
-            }
+            ShowFraction(Mathf.Round(Progress(seconds, bossSeconds) * steps) / steps);
 
             int passed = 0;
             for (int i = 0; i < markSeconds.Count; i++)
@@ -107,12 +114,25 @@ namespace ProjectB.UI
             }
             if (passed != passedMarks)
             {
+                if (passedMarks >= 0 && passed > passedMarks && ping != null) ping.Play(GetMarkFraction(passed - 1), false);
                 passedMarks = passed;
                 UiTheme theme = UiTheme.Current;
                 for (int i = 0; i < marks.Count; i++)
                 {
                     if (marks[i] != null) marks[i].color = i < passed ? theme.background : theme.warning;
                 }
+            }
+        }
+
+        private void ShowFraction(float fraction)
+        {
+            if (fraction == shownFraction) return;
+            shownFraction = fraction;
+            if (fill != null) ShowFill(fraction);
+            if (runner != null)
+            {
+                runner.anchorMin = new Vector2(fraction, runner.anchorMin.y);
+                runner.anchorMax = new Vector2(fraction, runner.anchorMax.y);
             }
         }
 
@@ -142,6 +162,7 @@ namespace ProjectB.UI
             if (visible == show) return;
             visible = show;
             if (content != null) content.SetActive(show);
+            if (!show && ping != null) ping.Stop();
             if (show)
             {
                 shownFraction = -1f;
@@ -184,16 +205,18 @@ namespace ProjectB.UI
                 rect.anchorMax = new Vector2(x, rect.anchorMax.y);
             }
             if (runner != null) runner.SetAsLastSibling();
+            if (ping != null && runner != null && ping.transform.parent == runner.parent) ping.transform.SetAsLastSibling();
             passedMarks = -1;
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(GameObject trackContent, Image trackFill, RectTransform trackRunner, Image mark)
+        public void EditorSetup(GameObject trackContent, Image trackFill, RectTransform trackRunner, Image mark, BossTrackPingUI trackPing = null)
         {
             content = trackContent;
             fill = trackFill;
             runner = trackRunner;
             markTemplate = mark;
+            ping = trackPing;
         }
 #endif
     }

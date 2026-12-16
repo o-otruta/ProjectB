@@ -68,6 +68,9 @@ namespace ProjectB.EditorScripts.UiKit
             theme.barFrameSprite = UiKitGenerator.LoadFrame("kit_bar_frame");
             theme.barFillSprite = UiKitGenerator.LoadFrame("kit_bar_fill");
             theme.barFillRoundSprite = UiKitGenerator.LoadFrame("kit_bar_fill_round");
+            theme.bossBadgeSprite = UiKitGenerator.LoadFrame(BossBadgeSpec.BadgeName);
+            theme.bossPingSprite = UiKitGenerator.LoadFrame(BossBadgeSpec.PingName);
+            theme.twinkleSprite = UiKitGenerator.LoadFrame(BossBadgeSpec.TwinkleName);
             theme.solidSprite = UiKitGenerator.LoadFrame("kit_solid");
             theme.glowSprite = UiKitGenerator.LoadFrame("kit_glow");
             theme.outlineSprite = UiKitGenerator.LoadFrame("kit_outline");

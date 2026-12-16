@@ -251,6 +251,10 @@ namespace ProjectB.EditorScripts.UiKit
                 border = new Vector4(BossHpBarSpec.SliceBorder * BossHpBarSpec.Scale, 0f, BossHpBarSpec.SliceBorder * BossHpBarSpec.Scale, 0f)
             },
             BossFill(BossHpBarSpec.DefaultFillName),
+            // The boss's badge at the end of the bar to the boss and its ping ring (author's mockup 16.12.2026).
+            new FrameSpec { name = BossBadgeSpec.BadgeName, width = BossBadgeSpec.Size, height = BossBadgeSpec.Size, border = Vector4.zero },
+            new FrameSpec { name = BossBadgeSpec.PingName, width = BossBadgeSpec.Size, height = BossBadgeSpec.Size, border = Vector4.zero },
+            new FrameSpec { name = BossBadgeSpec.TwinkleName, width = BossBadgeSpec.TwinkleSize, height = BossBadgeSpec.TwinkleSize, border = Vector4.zero },
             BossFill(BossHpBarSpec.FillName("golem")),
             BossFill(BossHpBarSpec.FillName("necromancer")),
             BossFill(BossHpBarSpec.FillName("frost_lich")),
@@ -547,6 +551,9 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_soft_plate": FillSoftPlate(buf, w, h, SoftPlateSpec.Fade); break;
                 case "kit_level_ribbon": FillBookmarkRibbon(buf, w, h); break;
                 case BossHpBarSpec.FrameName: BossHpBarArt.DrawFrame(buf, w, h); break;
+                case BossBadgeSpec.BadgeName: BossTrackArt.DrawBadge(buf, w, h, false); break;
+                case BossBadgeSpec.PingName: BossTrackArt.DrawBadge(buf, w, h, true); break;
+                case BossBadgeSpec.TwinkleName: BossTrackArt.DrawTwinkle(buf, w, h); break;
                 default:
                     foreach (BossFillPalette palette in BossHpBarArt.Palettes)
                     {
