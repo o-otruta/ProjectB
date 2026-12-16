@@ -539,23 +539,6 @@ namespace ProjectB.EditorScripts.UiKit
                 EditorUtility.SetDirty(pill.gameObject);
             }
 
-            Transform dmgSection = FindDescendantByName(gameOverRoot, "DamageBreakdownSection");
-            if (dmgSection != null)
-            {
-                Transform scroll = dmgSection.Find("ScrollView");
-                if (scroll != null)
-                {
-                    Stretch(Rt(scroll), 0f, 34f, 0f, 56f);
-                    EditorUtility.SetDirty(scroll);
-                }
-                Transform container = FindDescendantByName(dmgSection, "Container");
-                if (container != null && container.TryGetComponent(out VerticalLayoutGroup dvl))
-                {
-                    dvl.padding = Pad(16, 16, 4, 6);
-                    EditorUtility.SetDirty(dvl);
-                }
-            }
-
             Transform achSection = FindDescendantByName(gameOverRoot, "RunAchievementsSection");
             if (achSection != null)
             {
@@ -577,7 +560,6 @@ namespace ProjectB.EditorScripts.UiKit
 
             if (gameOverRoot.TryGetComponent(out GameOverUI goUi))
             {
-                SetFloat(goUi, "breakdownHeaderHeight", 86f);
                 SetFloat(goUi, "countUpDuration", 0.90f);
                 SetFloat(goUi, "countStaggerDelay", 0.07f);
                 SetFloat(goUi, "countPulseAmplitude", 0.24f);

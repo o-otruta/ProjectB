@@ -379,8 +379,8 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(gameOverUi, "Gameplay.unity must have GameOverUI");
 
                 var goSo = new SerializedObject(gameOverUi);
-                Assert.IsNotNull(goSo.FindProperty("damageBreakdownSection").objectReferenceValue);
-                Assert.IsNotNull(goSo.FindProperty("damageBreakdownContainer").objectReferenceValue);
+                Assert.IsNotNull(goSo.FindProperty("damageBreakdown").objectReferenceValue);
+                Assert.IsNotNull(goSo.FindProperty("breakdownBody").objectReferenceValue);
                 Assert.IsNotNull(goSo.FindProperty("abilityCatalog").objectReferenceValue);
             }
             finally

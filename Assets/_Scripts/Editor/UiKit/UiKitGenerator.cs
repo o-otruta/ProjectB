@@ -306,6 +306,36 @@ namespace ProjectB.EditorScripts.UiKit
                 border = Vector4.one * (RunStatsSpec.RowSlice * RunStatsSpec.Scale)
             },
             new FrameSpec { name = RunStatsSpec.MedalName, width = RunStatsSpec.MedalPixelSize, height = RunStatsSpec.MedalPixelSize, border = Vector4.zero },
+            new FrameSpec
+            {
+                name = BreakdownSpec.PanelName, width = BreakdownSpec.PanelPixelSize, height = BreakdownSpec.PanelPixelSize,
+                border = Vector4.one * (BreakdownSpec.PanelSlice * BreakdownSpec.Scale)
+            },
+            new FrameSpec
+            {
+                name = BreakdownSpec.RimName, width = BreakdownSpec.PanelPixelSize, height = BreakdownSpec.PanelPixelSize,
+                border = Vector4.one * (BreakdownSpec.PanelSlice * BreakdownSpec.Scale)
+            },
+            new FrameSpec
+            {
+                name = BreakdownSpec.HalftoneName, width = BreakdownSpec.HalftonePixelWidth, height = BreakdownSpec.HalftonePixelHeight,
+                border = new Vector4(BreakdownSpec.HalftoneSide * BreakdownSpec.HalftoneScale, 0f, BreakdownSpec.HalftoneSide * BreakdownSpec.HalftoneScale, 0f)
+            },
+            new FrameSpec
+            {
+                name = BreakdownSpec.BarName, width = BreakdownSpec.BarPixelWidth, height = BreakdownSpec.BarPixelHeight,
+                border = new Vector4(BreakdownSpec.BarCap * BreakdownSpec.Scale, 0f, BreakdownSpec.BarCap * BreakdownSpec.Scale, 0f)
+            },
+            new FrameSpec
+            {
+                name = BreakdownSpec.BarRimName, width = BreakdownSpec.BarPixelWidth, height = BreakdownSpec.BarPixelHeight,
+                border = new Vector4(BreakdownSpec.BarCap * BreakdownSpec.Scale, 0f, BreakdownSpec.BarCap * BreakdownSpec.Scale, 0f)
+            },
+            new FrameSpec
+            {
+                name = BreakdownSpec.BarGlowName, width = BreakdownSpec.GlowPixelWidth, height = BreakdownSpec.GlowPixelHeight,
+                border = new Vector4(BreakdownSpec.GlowCap * BreakdownSpec.Scale, 0f, BreakdownSpec.GlowCap * BreakdownSpec.Scale, 0f)
+            },
             BossFill(BossHpBarSpec.FillName("golem")),
             BossFill(BossHpBarSpec.FillName("necromancer")),
             BossFill(BossHpBarSpec.FillName("frost_lich")),
@@ -621,6 +651,12 @@ namespace ProjectB.EditorScripts.UiKit
                 case RunStatsSpec.TabName: RunStatsArt.DrawTab(buf, w, h); break;
                 case RunStatsSpec.RowName: RunStatsArt.DrawRow(buf, w, h); break;
                 case RunStatsSpec.MedalName: RunStatsArt.DrawMedal(buf, w, h); break;
+                case BreakdownSpec.PanelName: BreakdownArt.DrawPanel(buf, w, h); break;
+                case BreakdownSpec.RimName: BreakdownArt.DrawRim(buf, w, h); break;
+                case BreakdownSpec.HalftoneName: BreakdownArt.DrawHalftone(buf, w, h); break;
+                case BreakdownSpec.BarName: BreakdownArt.DrawBar(buf, w, h); break;
+                case BreakdownSpec.BarRimName: BreakdownArt.DrawBarRim(buf, w, h); break;
+                case BreakdownSpec.BarGlowName: BreakdownArt.DrawBarGlow(buf, w, h); break;
                 default:
                     foreach (BossFillPalette palette in BossHpBarArt.Palettes)
                     {

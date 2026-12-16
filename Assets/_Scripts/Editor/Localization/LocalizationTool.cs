@@ -83,7 +83,7 @@ namespace ProjectB.EditorScripts
             ["Canvas/GameOverPanel/Content/Layout/Columns/LeftColumn/RunStats/Body/Content/CoinsRow/Caption"] = "ui.pause.coins_caption",
             ["Canvas/GameOverPanel/Content/Layout/Columns/LeftColumn/RunStats/Body/Content/ShardsRow/Caption"] = "ui.gameover.shards_caption",
             ["Canvas/GameOverPanel/Content/Layout/Columns/LeftColumn/RunStats/Body/Content/Achievements/Header/Title"] = "ui.gameover.achievements_header",
-            ["Canvas/GameOverPanel/Content/Layout/DamageBreakdownSection/Header"] = "ui.gameover.breakdown_header",
+            ["Canvas/GameOverPanel/Content/Layout/Columns/RightColumn/DamageBreakdownSection/Header/Title"] = "ui.gameover.breakdown_header",
             ["Canvas/GameOverPanel/Content/Layout/AdButtons/ReviveButton/Text"] = "ui.gameover.revive",
             ["Canvas/GameOverPanel/Content/Layout/NavButtons/RestartButton/Content/Text"] = "ui.gameover.restart",
             ["Canvas/GameOverPanel/Content/Layout/NavButtons/MenuButton/Text"] = "ui.gameover.menu",

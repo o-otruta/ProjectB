@@ -11,6 +11,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 using Object = UnityEngine.Object;
 
 namespace ProjectB.Tests.EditMode
@@ -132,22 +133,23 @@ namespace ProjectB.Tests.EditMode
         [Test]
         public void GameOverRows_DamageBreakdownAndUnlockedAchievements_UseTheFloor()
         {
-            MethodInfo breakdown = typeof(GameOverUI).GetMethod("CreateBreakdownRow", BindingFlags.Static | BindingFlags.NonPublic);
-            Assert.IsNotNull(breakdown);
-
             var entry = new DamageSourceEntry { SourceId = "fireball", TotalDamage = 48200, Share = 0.41f, Dps = 7400f };
-            var row = Track((GameObject)breakdown.Invoke(null, new object[] { entry, "Thermal Shock", null, Color.red, null, Color.white }));
+            var row = Track(DamageBreakdownList.CreateRow(entry, "Thermal Shock", null, Color.red, Color.white));
             var texts = row.GetComponentsInChildren<TMP_Text>(true);
             Assert.GreaterOrEqual(texts.Length, 4, "Initials, name, share and stats");
             foreach (TMP_Text text in texts) AssertReadable(text, row.name);
-            // TMP drops a line taller than its box in Ellipsis mode, so each box must hold a full line.
-            foreach (string line in new[] { "Content/Name", "Content/Share", "Content/Stats" })
+            // TMP drops a line taller than its box in Ellipsis mode, so the line must hold a full line of text.
+            float lineHeight = row.transform.Find("Main/Line").GetComponent<LayoutElement>().minHeight;
+            foreach (string line in new[] { "Main/Line/Name", "Main/Line/Share", "Main/Line/Stats" })
             {
                 var text = row.transform.Find(line).GetComponent<TMP_Text>();
-                Assert.GreaterOrEqual(text.rectTransform.rect.height, text.fontSize * 1.2f, line + " box holds a full line");
+                Assert.GreaterOrEqual(lineHeight, text.fontSize * 1.2f, line + " fits its line");
+                // One size, aligned by line metrics: a name with descenders sits level with the numbers (author 16.12.2026).
+                Assert.AreEqual(row.transform.Find("Main/Line/Name").GetComponent<TMP_Text>().fontSize, text.fontSize, line + " size");
+                Assert.AreEqual(VerticalAlignmentOptions.Middle, text.verticalAlignment, line + " alignment");
             }
-            Assert.AreEqual("41%", row.transform.Find("Content/Share").GetComponent<TMP_Text>().text);
-            StringAssert.Contains("48.2K", row.transform.Find("Content/Stats").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("41%", row.transform.Find("Main/Line/Share").GetComponent<TMP_Text>().text);
+            StringAssert.Contains("48.2K", row.transform.Find("Main/Line/Stats").GetComponent<TMP_Text>().text);
 
             var data = ScriptableObject.CreateInstance<AchievementData>();
             created.Add(data);

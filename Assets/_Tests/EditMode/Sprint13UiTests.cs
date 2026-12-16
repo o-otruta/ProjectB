@@ -637,7 +637,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNull(GetPrivate(pause, "musicSlider"), "Pause no longer duplicates the volume sliders");
 
                 GameOverUI gameOver = FindInScene<GameOverUI>(scene)[0];
-                foreach (string field in new[] { "titleText", "runTimeText", "runTimeBadge", "newBestBadge", "coinsLabel", "shardsLabel", "breakdownLayout", "killsValueText", "levelValueText", "levelChipIcon", "levelChipCaption" })
+                foreach (string field in new[] { "titleText", "runTimeText", "runTimeBadge", "newBestBadge", "coinsLabel", "shardsLabel", "damageBreakdown", "breakdownBody", "killsValueText", "levelValueText", "levelChipIcon", "levelChipCaption" })
                 {
                     Assert.IsNotNull(GetPrivate(gameOver, field), $"GameOverUI.{field}");
                 }
@@ -647,17 +647,6 @@ namespace ProjectB.Tests.EditMode
                     Assert.IsNotNull(GetPrivate(settings, "languageRow"), "Settings reserves the language row (Sprint 12.3)");
                 }
             });
-        }
-
-        [Test]
-        public void GameOver_BreakdownHeight_GrowsWithRowsUpToTheScrollMaximum()
-        {
-            Assert.AreEqual(0f, GameOverUI.CalculateBreakdownHeight(0, 72f, 430f));
-            float one = GameOverUI.CalculateBreakdownHeight(1, 72f, 430f);
-            float three = GameOverUI.CalculateBreakdownHeight(3, 72f, 430f);
-            Assert.Greater(one, 72f);
-            Assert.Greater(three, one);
-            Assert.AreEqual(430f, GameOverUI.CalculateBreakdownHeight(12, 72f, 430f), "after the maximum the list scrolls");
         }
 
         [Test]
@@ -705,9 +694,20 @@ namespace ProjectB.Tests.EditMode
                     Assert.IsTrue((bool)GetPrivate(cl, "pulseWhileCounting"), $"{rowName} pulses while counting up");
                 }
 
-                Transform dmgScroll = panel.Find("Content/Layout/Columns/RightColumn/DamageBreakdownSection/ScrollView");
-                Assert.IsNotNull(dmgScroll);
-                Assert.GreaterOrEqual(((RectTransform)dmgScroll).offsetMin.y, 33f, "DamageBreakdown ScrollView clears kit_card bottom ledge");
+                // Damage breakdown by the mockup (16.12.2026): halftone sides, a rim tinted corner to corner, a scrolling body.
+                Transform breakdown = panel.Find("Content/Layout/Columns/RightColumn/DamageBreakdownSection");
+                Assert.IsNotNull(breakdown, "DamageBreakdownSection");
+                Assert.AreEqual(Image.Type.Tiled, breakdown.Find("Halftone").GetComponent<Image>().type, "halftone repeats down the panel");
+                var rimGradient = breakdown.Find("Rim").GetComponent<UiCornerGradient>();
+                Assert.IsNotNull(rimGradient, "the rim runs corner to corner");
+                Assert.AreEqual(UiColor.BreakdownRimLight, rimGradient.TopLeft);
+                Assert.AreEqual(UiColor.BreakdownRimDark, rimGradient.TopRight);
+                Assert.AreEqual("ui.gameover.breakdown_header", breakdown.Find("Header/Title").GetComponent<LocalizedText>().Key);
+                Assert.AreSame(breakdown.Find("Header/Reactions").GetComponent<TMP_Text>(),
+                    GetPrivate(breakdown.GetComponent<DamageBreakdownList>(), "summaryText"), "the reactions count sits in the header");
+                Assert.AreSame(breakdown.GetComponent<DamageBreakdownList>(), GetPrivate(gameOver, "damageBreakdown"));
+                Assert.AreSame(breakdown.Find("Body").GetComponent<AdaptiveScrollHeight>(), GetPrivate(gameOver, "breakdownBody"));
+                Assert.AreSame(breakdown.Find("Body/Content"), (Transform)GetPrivate(breakdown.GetComponent<DamageBreakdownList>(), "container"));
 
                 // Achievements unlocked this run are the panel's last section, not a card of their own.
                 Assert.IsNull(panel.Find("Content/Layout/Columns/LeftColumn/RunAchievementsSection"), "no separate achievements card");

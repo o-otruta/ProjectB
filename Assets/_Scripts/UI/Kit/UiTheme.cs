@@ -42,7 +42,12 @@ namespace ProjectB.UI
         StatRowCombo = 31,
         StatRowCoins = 32,
         StatRowShards = 33,
-        StatRowAchievement = 34
+        StatRowAchievement = 34,
+        BreakdownRimLight = 35,
+        BreakdownRimDark = 36,
+        ShareBarDark = 37,
+        ShareBarLight = 38,
+        ShareBarRim = 39
     }
 
     /// <summary>
@@ -126,7 +131,13 @@ namespace ProjectB.UI
         Stripes = 47,
         StatsTab = 48,
         StatRow = 49,
-        Medal = 50
+        Medal = 50,
+        BreakdownPanel = 51,
+        BreakdownRim = 52,
+        Halftone = 53,
+        ShareBar = 54,
+        ShareBarRim = 55,
+        ShareBarGlow = 56
     }
 
     [Serializable]
@@ -224,6 +235,17 @@ namespace ProjectB.UI
         public Color statRowShards = Hex(0x3C6670);
         [Tooltip("Rows of the achievements unlocked this run, at the bottom of the RUN STATS panel.")]
         public Color statRowAchievement = Hex(0x56487E);
+
+        [Header("Game Over damage breakdown (author's colours 16.12.2026)")]
+        [Tooltip("Panel rim, corner to corner: top-left and bottom-right.")]
+        public Color breakdownRimLight = Hex(0x7F6F5A);
+        [Tooltip("Panel rim, corner to corner: top-right and bottom-left.")]
+        public Color breakdownRimDark = Hex(0x504A5F);
+        [Tooltip("Share bar fill, left (dark) to right (light).")]
+        public Color shareBarDark = Hex(0xD28C31);
+        public Color shareBarLight = Hex(0xFCE37D);
+        [Tooltip("Rim round the share bar's fill.")]
+        public Color shareBarRim = Hex(0xFCE37D);
 
         [Header("Constellation branches (Sprint 21.6)")]
         public Color branchAttack = Hex(0xFF8A4C);
@@ -369,6 +391,18 @@ namespace ProjectB.UI
         public Sprite statRowSprite;
         [Tooltip("Smooth medal for the RUN STATS title (kit_icon_medal); colours baked.")]
         public Sprite medalSprite;
+        [Tooltip("Game Over DAMAGE BREAKDOWN panel fill (kit_breakdown_panel); colour baked, 9-sliced.")]
+        public Sprite breakdownPanelSprite;
+        [Tooltip("Its rim (kit_breakdown_rim), white: UiCornerGradient tints it corner to corner.")]
+        public Sprite breakdownRimSprite;
+        [Tooltip("Halftone dots shrinking from both sides to the middle (kit_halftone); its side borders hold the dots, Image.Type.Tiled repeats them down.")]
+        public Sprite halftoneSprite;
+        [Tooltip("Share bar capsule (kit_share_bar), white: the track and the gradient fill.")]
+        public Sprite shareBarSprite;
+        [Tooltip("Rim of the share bar's fill (kit_share_rim), white.")]
+        public Sprite shareBarRimSprite;
+        [Tooltip("Soft warm glow round the share bar's fill (kit_share_glow); colour baked.")]
+        public Sprite shareBarGlowSprite;
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
@@ -506,6 +540,11 @@ namespace ProjectB.UI
                 case UiColor.StatRowCoins: return statRowCoins;
                 case UiColor.StatRowShards: return statRowShards;
                 case UiColor.StatRowAchievement: return statRowAchievement;
+                case UiColor.BreakdownRimLight: return breakdownRimLight;
+                case UiColor.BreakdownRimDark: return breakdownRimDark;
+                case UiColor.ShareBarDark: return shareBarDark;
+                case UiColor.ShareBarLight: return shareBarLight;
+                case UiColor.ShareBarRim: return shareBarRim;
                 default: return Color.magenta;
             }
         }
@@ -704,6 +743,12 @@ namespace ProjectB.UI
                 case UiSprite.StatsTab: return statsTabSprite;
                 case UiSprite.StatRow: return statRowSprite;
                 case UiSprite.Medal: return medalSprite;
+                case UiSprite.BreakdownPanel: return breakdownPanelSprite;
+                case UiSprite.BreakdownRim: return breakdownRimSprite;
+                case UiSprite.Halftone: return halftoneSprite;
+                case UiSprite.ShareBar: return shareBarSprite;
+                case UiSprite.ShareBarRim: return shareBarRimSprite;
+                case UiSprite.ShareBarGlow: return shareBarGlowSprite;
                 default: return null;
             }
         }

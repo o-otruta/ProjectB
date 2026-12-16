@@ -118,7 +118,8 @@ namespace ProjectB.EditorScripts.UiKit
 
             // Body: the rows and the achievements scroll as one block under the fixed band, as tall as they are up to a
             // cap per layout mode (short in landscape).
-            Transform rows = Body(panel.transform, out AdaptiveScrollHeight body);
+            Transform rows = ScrollBody(panel.transform, RunStatsSpec.BandHeight + TOP_GAP, BOTTOM_PAD,
+                PORTRAIT_BODY_MAX, LANDSCAPE_BODY_MAX, out AdaptiveScrollHeight body);
 
             TMP_Text kills = Row(rows, "KillsRow", UiColor.StatRowKills, theme.iconSkull, "ui.pause.kills_caption", "KILLS", out _, out _, out _);
             TMP_Text level = Row(rows, "LevelRow", UiColor.StatRowLevel, theme.iconStar, "ui.gameover.level_caption", "LEVEL",
@@ -179,7 +180,7 @@ namespace ProjectB.EditorScripts.UiKit
         /// Rubik Bold without the H2 preset's soft shadow: at 800×450 the shadow smears round the letters like an
         /// outline (author 16.12.2026).
         /// </summary>
-        private static void Flat(TMP_Text text, float scale)
+        internal static void Flat(TMP_Text text, float scale)
         {
             text.GetComponent<ThemedText>().Configure(UiTextStyle.H2, scale, true, heavyFlat: true);
         }
@@ -224,10 +225,12 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary>
-        /// The panel's scrolling body: a clipped viewport sized by <see cref="AdaptiveScrollHeight"/>, the content column
-        /// in it, and a slim scroll bar at the panel's right edge that shows only when the content is taller.
+        /// A panel's scrolling body: a clipped viewport sized by <see cref="AdaptiveScrollHeight"/>, the content column
+        /// in it, and a slim scroll bar at the panel's right edge (from <paramref name="barTop"/> under the panel's top to
+        /// <paramref name="barBottom"/> above its bottom) that shows only when the content is taller.
         /// </summary>
-        private static Transform Body(Transform panel, out AdaptiveScrollHeight fit)
+        internal static Transform ScrollBody(Transform panel, float barTop, float barBottom, float portraitMax, float landscapeMax,
+            out AdaptiveScrollHeight fit)
         {
             GameObject view = Go("Body", panel, typeof(RectMask2D), typeof(Image));
             Image hit = view.GetComponent<Image>();
@@ -263,8 +266,8 @@ namespace ProjectB.EditorScripts.UiKit
             barRt.anchorMin = new Vector2(1f, 0f);
             barRt.anchorMax = new Vector2(1f, 1f);
             barRt.pivot = new Vector2(1f, 0.5f);
-            barRt.offsetMin = new Vector2(-SCROLLBAR_INSET - SCROLLBAR_WIDTH, BOTTOM_PAD);
-            barRt.offsetMax = new Vector2(-SCROLLBAR_INSET, -(RunStatsSpec.BandHeight + TOP_GAP));
+            barRt.offsetMin = new Vector2(-SCROLLBAR_INSET - SCROLLBAR_WIDTH, barBottom);
+            barRt.offsetMax = new Vector2(-SCROLLBAR_INSET, -barTop);
             GameObject area = Go("SlidingArea", bar.transform);
             Stretch(Rt(area));
             Image handle = Img(area.transform, "Handle", UiSprite.Solid, UiColor.TextSecondary, 0.45f);
@@ -281,8 +284,8 @@ namespace ProjectB.EditorScripts.UiKit
             fit = view.AddComponent<AdaptiveScrollHeight>();
             Set(fit, "content", contentRt);
             Set(fit, "scroll", scroll);
-            SetFloat(fit, "portraitMaxHeight", PORTRAIT_BODY_MAX);
-            SetFloat(fit, "landscapeMaxHeight", LANDSCAPE_BODY_MAX);
+            SetFloat(fit, "portraitMaxHeight", portraitMax);
+            SetFloat(fit, "landscapeMaxHeight", landscapeMax);
             return content.transform;
         }
 
@@ -299,7 +302,7 @@ namespace ProjectB.EditorScripts.UiKit
 
         private static string Loc(string key, string fallback) => ProjectB.Core.Loc.Get(key, fallback);
 
-        private static LocalizedText Localize(TMP_Text text, string key)
+        internal static LocalizedText Localize(TMP_Text text, string key)
         {
             LocalizedText localized = text.gameObject.AddComponent<LocalizedText>();
             var so = new SerializedObject(localized);

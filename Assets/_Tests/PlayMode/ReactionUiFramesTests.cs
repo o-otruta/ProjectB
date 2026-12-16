@@ -192,7 +192,7 @@ namespace ProjectB.Tests.PlayMode
             pause.OnResumeClicked();
             yield return WaitRealtime(0.4f);
 
-            // Game Over: reaction and status rows on top of the breakdown, "Reactions: N · New reactions: N".
+            // Game Over: reaction and status rows, "Reactions: N · N new" in the breakdown header.
             stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Explosion), 48200);
             stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.Wildfire), 31400);
             stats.RecordDamage(ReactionIds.DamageSourceId(ReactionId.ThermalShock), 22800);

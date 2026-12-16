@@ -19,12 +19,6 @@ namespace ProjectB.UI
 {
     public class GameOverUI : MonoBehaviour
     {
-        /// <summary>Two text lines at the readability floor (name + share, damage + DPS) above the share bar (plan 21.12).</summary>
-        private const float BREAKDOWN_ROW_HEIGHT = 104f;
-        private const float BREAKDOWN_SHARE_WIDTH = 76f;
-        private const float BREAKDOWN_ROW_SPACING = 6f;
-        private const float REACTION_SUMMARY_HEIGHT = 50f;
-
         internal enum StatFormat : byte
         {
             Grouped = 0,
@@ -60,9 +54,10 @@ namespace ProjectB.UI
         [SerializeField] private TextMeshProUGUI statsText;
 
         [Header("Damage Breakdown Section")]
-        [SerializeField] private GameObject damageBreakdownSection;
-        [SerializeField] private Transform damageBreakdownContainer;
-        [SerializeField, Min(1)] private int maxBreakdownRows = 12;
+        [Tooltip("The DAMAGE BREAKDOWN panel's rows (author's mockup 16.12.2026).")]
+        [SerializeField] private DamageBreakdownList damageBreakdown;
+        [Tooltip("Its scrolling body: as tall as the rows up to a cap per layout mode.")]
+        [SerializeField] private AdaptiveScrollHeight breakdownBody;
         [SerializeField] private AbilityCatalog abilityCatalog;
         [SerializeField] private HeroCatalog heroCatalog;
 
@@ -102,10 +97,6 @@ namespace ProjectB.UI
         [SerializeField] private CurrencyLabel coinsLabel;
         [SerializeField] private CurrencyLabel shardsLabel;
         [SerializeField] private GameObject shardsChip;
-        [Tooltip("LayoutElement of the breakdown section: height follows the row count up to the max, then scrolls.")]
-        [SerializeField] private LayoutElement breakdownLayout;
-        [SerializeField] private float breakdownHeaderHeight = 86f;
-        [SerializeField] private float breakdownMaxHeight = 420f;
         [SerializeField] private CanvasGroup panelGroup;
         [SerializeField] private RectTransform debriefBefore;
         [Tooltip("\"Boss in 2:10\" on a death at most this many seconds before the boss's arrival.")]
@@ -134,7 +125,6 @@ namespace ProjectB.UI
         private TalentTreeManager talentTree;
         private DeathTipCatalog deathTipCatalog;
         private ReactionDiscovery reactionDiscovery;
-        private TextMeshProUGUI reactionSummary;
         private GameOverDebrief debrief;
         private VictoryPresenter victory;
         private bool isVictoryScreen;
@@ -147,13 +137,11 @@ namespace ProjectB.UI
         private readonly char[] numberBuffer = new char[64];
         private readonly StatCounter[] statCounters = new StatCounter[4];
         private int activeCounterCount;
-        private readonly List<GameObject> spawnedBreakdownRows = new List<GameObject>();
         private readonly List<DamageSourceEntry> breakdownBuffer = new List<DamageSourceEntry>(16);
 
         public bool IsCounting => activeCounterCount > 0;
-        /// <summary>"Reactions: 37 · New reactions: 2" on top of the damage breakdown (empty without reactions).</summary>
-        public string ReactionSummaryText =>
-            reactionSummary != null && reactionSummary.gameObject.activeSelf ? reactionSummary.text : string.Empty;
+        /// <summary>"Reactions: 37 · 2 new" in the damage breakdown header (empty without reactions).</summary>
+        public string ReactionSummaryText => damageBreakdown != null ? damageBreakdown.SummaryText : string.Empty;
         public bool IsFirstRunGameOver => isFirstRunGameOver;
         /// <summary>22.1e: the screen shows a won run (the map's boss killed).</summary>
         public bool IsVictoryScreen => isVictoryScreen;
@@ -459,6 +447,7 @@ namespace ProjectB.UI
             RefreshVictory();
             RefreshAdButtons();
             if (runStatsBody != null) runStatsBody.Refit(toTop: true);
+            if (breakdownBody != null) breakdownBody.Refit(toTop: true);
             ApplyFirstRunNavigation();
             FocusPrimaryAction();
         }
@@ -742,370 +731,33 @@ namespace ProjectB.UI
             return true;
         }
 
-        /// <summary>Breakdown section height for <paramref name="rows"/> rows, clamped to the scroll maximum.</summary>
-        public static float CalculateBreakdownHeight(int rows, float headerHeight, float maxHeight)
-        {
-            if (rows <= 0) return 0f;
-            float content = headerHeight + rows * BREAKDOWN_ROW_HEIGHT + Mathf.Max(0, rows - 1) * BREAKDOWN_ROW_SPACING + 16f;
-            return Mathf.Min(content, maxHeight);
-        }
-
         public void PopulateDamageBreakdown()
         {
-            for (int i = 0; i < spawnedBreakdownRows.Count; i++)
-            {
-                if (spawnedBreakdownRows[i] != null) Destroy(spawnedBreakdownRows[i]);
-            }
-            spawnedBreakdownRows.Clear();
-
             breakdownBuffer.Clear();
             if (runStatistics != null && runStatistics.TotalDamageDealt > 0)
             {
-                runStatistics.GetTopDamageSources(breakdownBuffer, maxBreakdownRows);
+                runStatistics.GetTopDamageSources(breakdownBuffer, damageBreakdown != null ? damageBreakdown.MaxRows : 12);
             }
+            if (damageBreakdown == null) return;
 
-            bool hasData = breakdownBuffer.Count > 0;
-            if (damageBreakdownSection != null)
-            {
-                damageBreakdownSection.SetActive(hasData);
-            }
-
-            string summary = hasData ? FormatReactionSummary(runStatistics != null ? runStatistics.TotalReactions : 0,
-                reactionDiscovery != null ? reactionDiscovery.NewThisRun : 0) : null;
-            bool showSummary = !string.IsNullOrEmpty(summary);
-            if (breakdownLayout != null)
-            {
-                float h = CalculateBreakdownHeight(breakdownBuffer.Count, breakdownHeaderHeight, breakdownMaxHeight);
-                if (showSummary) h = Mathf.Min(h + REACTION_SUMMARY_HEIGHT + BREAKDOWN_ROW_SPACING, breakdownMaxHeight);
-                breakdownLayout.preferredHeight = h;
-                breakdownLayout.minHeight = Mathf.Min(h, breakdownHeaderHeight + BREAKDOWN_ROW_HEIGHT);
-            }
-
-            if (reactionSummary != null) reactionSummary.gameObject.SetActive(false);
-            if (!hasData || damageBreakdownContainer == null) return;
-
-            TMP_FontAsset sharedFont = UiTheme.Current.bodyFont != null
-                ? UiTheme.Current.bodyFont
-                : (statsText != null ? statsText.font : null);
+            string summary = breakdownBuffer.Count > 0
+                ? FormatReactionSummary(runStatistics != null ? runStatistics.TotalReactions : 0,
+                    reactionDiscovery != null ? reactionDiscovery.NewThisRun : 0)
+                : null;
             HeroData hero = selectedHeroService != null ? selectedHeroService.GetSelectedHero() : null;
-
-            for (int i = 0; i < breakdownBuffer.Count; i++)
-            {
-                DamageSourceEntry entry = breakdownBuffer[i];
-                ResolveSourceMetadata(
-                    entry.SourceId,
-                    hero,
-                    abilityCatalog,
-                    out string displayName,
-                    out Sprite icon,
-                    out Color barColor,
-                    out Color iconTint);
-
-                GameObject row = CreateBreakdownRow(entry, displayName, icon, barColor, sharedFont, iconTint);
-                row.transform.SetParent(damageBreakdownContainer, false);
-                spawnedBreakdownRows.Add(row);
-            }
-
-            if (showSummary)
-            {
-                EnsureReactionSummary();
-                reactionSummary.text = summary;
-                reactionSummary.gameObject.SetActive(true);
-                // First row: the list scrolls, and the summary must be seen without scrolling.
-                reactionSummary.transform.SetAsFirstSibling();
-            }
-
-            ResetScrollToTop(damageBreakdownContainer);
-        }
-
-        private static void ResetScrollToTop(Transform content)
-        {
-            var scrollRect = content != null ? content.GetComponentInParent<ScrollRect>(true) : null;
-            if (scrollRect == null) return;
-
-            LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)content);
-            scrollRect.StopMovement();
-            scrollRect.verticalNormalizedPosition = 1f;
+            damageBreakdown.Show(breakdownBuffer, hero, abilityCatalog, summary);
         }
 
         /// <summary>
-        /// Sprint 21.7e: "Reactions: 37", plus "New reactions: 2" when the run discovered some. Null without reactions.
+        /// Sprint 21.7e: "Reactions: 37", plus "2 new" when the run discovered some. Null without reactions.
         /// </summary>
         public static string FormatReactionSummary(int totalReactions, int newReactions)
         {
             if (totalReactions <= 0) return null;
             string total = Loc.Format("ui.gameover.reactions", totalReactions);
             return newReactions > 0
-                ? total + "   ·   " + Loc.Format("ui.gameover.new_reactions", newReactions)
+                ? total + "  ·  " + Loc.Format("ui.gameover.new_reactions", newReactions)
                 : total;
-        }
-
-        private void EnsureReactionSummary()
-        {
-            if (reactionSummary != null) return;
-            var go = new GameObject("ReactionSummary", typeof(RectTransform), typeof(LayoutElement));
-            go.layer = damageBreakdownContainer.gameObject.layer;
-            go.transform.SetParent(damageBreakdownContainer, false);
-            var layout = go.GetComponent<LayoutElement>();
-            layout.minHeight = REACTION_SUMMARY_HEIGHT;
-            layout.preferredHeight = REACTION_SUMMARY_HEIGHT;
-            reactionSummary = go.AddComponent<TextMeshProUGUI>();
-            go.AddComponent<ThemedText>().Configure(UiTextStyle.Body, setSize: false);
-            reactionSummary.fontSize = 30f;
-            reactionSummary.color = UiTheme.Current.textSecondary;
-            reactionSummary.alignment = TextAlignmentOptions.Center;
-            reactionSummary.textWrappingMode = TextWrappingModes.NoWrap;
-            reactionSummary.overflowMode = TextOverflowModes.Ellipsis;
-            reactionSummary.raycastTarget = false;
-        }
-
-        public static void ResolveSourceMetadata(
-            string sourceId,
-            HeroData hero,
-            AbilityCatalog abCatalog,
-            out string displayName,
-            out Sprite icon,
-            out Color barColor,
-            out Color iconTint)
-        {
-            icon = null;
-            iconTint = Color.white;
-
-            // Sprint 21.7e: reactions and statuses get their own rows, coloured like their element.
-            ReactionId reaction = ReactionIds.FromDamageSourceId(sourceId);
-            if (reaction != ReactionId.None)
-            {
-                ReactionLook look = ReactionConfig.Default.GetLook(reaction);
-                displayName = ReactionHints.Name(reaction);
-                icon = ElementConfig.Default.GetGlyphIcon(look.first);
-                barColor = look.color;
-                iconTint = look.color;
-                return;
-            }
-
-            string statusKey = StatusDamageIds.NameKey(sourceId);
-            if (statusKey != null)
-            {
-                Element element = StatusDamageIds.ElementOf(sourceId);
-                displayName = Loc.Get(statusKey, sourceId);
-                icon = ElementConfig.Default.GetElementIcon(element);
-                barColor = ElementConfig.Default.GetElementColor(element);
-                iconTint = barColor;
-                return;
-            }
-
-            if (sourceId == DamageSourceIds.Weapon)
-            {
-                displayName = hero != null && !string.IsNullOrEmpty(hero.heroName)
-                    ? Loc.Format("ui.gameover.hero_weapon", Loc.Name(hero))
-                    : Loc.Get("ui.gameover.base_weapon", "Base Weapon");
-                icon = hero != null ? hero.icon : null;
-                barColor = UiTheme.Current.gold;
-                return;
-            }
-
-            if (sourceId == DamageSourceIds.Ultimate)
-            {
-                displayName = hero != null && !string.IsNullOrEmpty(hero.ultimateName)
-                    ? Loc.Format("ui.gameover.ult_prefix", Loc.UltimateName(hero))
-                    : Loc.Get("ui.gameover.ultimate", "Ultimate");
-                icon = hero != null ? (hero.ultimateIcon != null ? hero.ultimateIcon : hero.icon) : null;
-                barColor = UiTheme.Current.rarityEpic;
-                return;
-            }
-
-            if (sourceId == DamageSourceIds.Barrel)
-            {
-                displayName = Loc.Get("ui.gameover.barrel", "Explosive Barrel");
-                barColor = UiTheme.Current.warning;
-                return;
-            }
-
-            if (abCatalog != null && abCatalog.abilities != null)
-            {
-                for (int i = 0; i < abCatalog.abilities.Count; i++)
-                {
-                    AbilityData ab = abCatalog.abilities[i];
-                    if (ab != null && ab.id == sourceId)
-                    {
-                        displayName = Loc.Name(ab);
-                        icon = ab.icon;
-                        barColor = AbilityHudSlotUI.GetRarityColor(ab.rarity);
-                        return;
-                    }
-                }
-            }
-
-            displayName = RewardDisplayFormatter.ResolveAbilityName(sourceId, abCatalog);
-            barColor = UiTheme.Current.xpFill;
-        }
-
-        private static GameObject CreateBreakdownRow(
-            DamageSourceEntry entry,
-            string displayName,
-            Sprite icon,
-            Color barColor,
-            TMP_FontAsset sharedFont,
-            Color iconTint)
-        {
-            var row = new GameObject($"DmgRow_{entry.SourceId}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            UiTheme theme = UiTheme.Current;
-            var le = row.GetComponent<LayoutElement>();
-            le.minHeight = BREAKDOWN_ROW_HEIGHT;
-            le.preferredHeight = BREAKDOWN_ROW_HEIGHT;
-            ((RectTransform)row.transform).sizeDelta = new Vector2(0f, BREAKDOWN_ROW_HEIGHT);
-
-            var bg = row.GetComponent<Image>();
-            bg.sprite = theme.rowSprite;
-            bg.type = theme.rowSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            bg.color = theme.surfaceRaised;
-            bg.raycastTarget = false;
-
-            // Left Icon Box
-            var iconBoxGo = new GameObject("IconBox", typeof(RectTransform), typeof(Image));
-            iconBoxGo.transform.SetParent(row.transform, false);
-            var iconBoxRt = (RectTransform)iconBoxGo.transform;
-            iconBoxRt.anchorMin = new Vector2(0f, 0.5f);
-            iconBoxRt.anchorMax = new Vector2(0f, 0.5f);
-            iconBoxRt.pivot = new Vector2(0f, 0.5f);
-            iconBoxRt.anchoredPosition = new Vector2(14f, 10f);
-            iconBoxRt.sizeDelta = new Vector2(40f, 40f);
-            var iconBoxImg = iconBoxGo.GetComponent<Image>();
-            Sprite boxSprite = theme.squircleSprite != null ? theme.squircleSprite : theme.cardSprite;
-            iconBoxImg.sprite = boxSprite;
-            iconBoxImg.type = boxSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            iconBoxImg.color = theme.surfaceSunken;
-            iconBoxImg.raycastTarget = false;
-
-            if (icon != null)
-            {
-                var iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-                iconGo.transform.SetParent(iconBoxGo.transform, false);
-                var iconRt = (RectTransform)iconGo.transform;
-                iconRt.anchorMin = Vector2.zero;
-                iconRt.anchorMax = Vector2.one;
-                iconRt.offsetMin = new Vector2(3f, 3f);
-                iconRt.offsetMax = new Vector2(-3f, -3f);
-                var iconImg = iconGo.GetComponent<Image>();
-                iconImg.sprite = icon;
-                iconImg.color = iconTint;
-                iconImg.preserveAspect = true;
-                iconImg.raycastTarget = false;
-            }
-            else
-            {
-                var initGo = new GameObject("Initials", typeof(RectTransform), typeof(TextMeshProUGUI));
-                initGo.transform.SetParent(iconBoxGo.transform, false);
-                var initRt = (RectTransform)initGo.transform;
-                initRt.anchorMin = Vector2.zero;
-                initRt.anchorMax = Vector2.one;
-                initRt.offsetMin = Vector2.zero;
-                initRt.offsetMax = Vector2.zero;
-                var initTmp = initGo.GetComponent<TextMeshProUGUI>();
-                if (sharedFont != null) initTmp.font = sharedFont;
-                initTmp.text = AbilityHudSlotUI.GetInitials(displayName);
-                initTmp.fontSize = theme.minTextSize;
-                initTmp.fontStyle = FontStyles.Bold;
-                initTmp.alignment = TextAlignmentOptions.Center;
-                initTmp.color = barColor;
-                initTmp.raycastTarget = false;
-            }
-
-            // Right content area (clears kit_row 27.5px bottom ledge & 7.5px top border)
-            var contentGo = new GameObject("Content", typeof(RectTransform));
-            contentGo.transform.SetParent(row.transform, false);
-            var contentRt = (RectTransform)contentGo.transform;
-            contentRt.anchorMin = Vector2.zero;
-            contentRt.anchorMax = Vector2.one;
-            contentRt.offsetMin = new Vector2(66f, 29f);
-            contentRt.offsetMax = new Vector2(-16f, -9f);
-
-            float textSize = theme.minTextSize;
-
-            // Line 1: name (left) and share of the run's damage (right).
-            var nameGo = new GameObject("Name", typeof(RectTransform), typeof(TextMeshProUGUI));
-            nameGo.transform.SetParent(contentGo.transform, false);
-            var nameRt = (RectTransform)nameGo.transform;
-            // Text boxes are a full line tall and may overlap: TMP drops a line that does not fit its box (Ellipsis).
-            nameRt.anchorMin = new Vector2(0f, 0.52f);
-            nameRt.anchorMax = new Vector2(1f, 1f);
-            nameRt.offsetMin = Vector2.zero;
-            nameRt.offsetMax = new Vector2(-BREAKDOWN_SHARE_WIDTH, 0f);
-            var nameTmp = nameGo.GetComponent<TextMeshProUGUI>();
-            if (sharedFont != null) nameTmp.font = sharedFont;
-            nameTmp.text = displayName;
-            nameTmp.fontSize = textSize;
-            nameTmp.fontStyle = FontStyles.Bold;
-            nameTmp.alignment = TextAlignmentOptions.MidlineLeft;
-            nameTmp.color = theme.textPrimary;
-            nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
-            nameTmp.overflowMode = TextOverflowModes.Ellipsis;
-            nameTmp.raycastTarget = false;
-
-            int pct = Mathf.RoundToInt(entry.Share * 100f);
-            var shareGo = new GameObject("Share", typeof(RectTransform), typeof(TextMeshProUGUI));
-            shareGo.transform.SetParent(contentGo.transform, false);
-            var shareRt = (RectTransform)shareGo.transform;
-            shareRt.anchorMin = new Vector2(1f, 0.52f);
-            shareRt.anchorMax = new Vector2(1f, 1f);
-            shareRt.pivot = new Vector2(1f, 0.5f);
-            shareRt.offsetMin = new Vector2(-BREAKDOWN_SHARE_WIDTH, 0f);
-            shareRt.offsetMax = Vector2.zero;
-            var shareTmp = shareGo.GetComponent<TextMeshProUGUI>();
-            if (sharedFont != null) shareTmp.font = sharedFont;
-            shareTmp.text = $"{pct}%";
-            shareTmp.fontSize = textSize;
-            shareTmp.fontStyle = FontStyles.Bold;
-            shareTmp.alignment = TextAlignmentOptions.MidlineRight;
-            shareTmp.color = theme.textPrimary;
-            shareTmp.textWrappingMode = TextWrappingModes.NoWrap;
-            shareTmp.raycastTarget = false;
-
-            // Line 2: total damage and DPS.
-            var statsGo = new GameObject("Stats", typeof(RectTransform), typeof(TextMeshProUGUI));
-            statsGo.transform.SetParent(contentGo.transform, false);
-            var statsRt = (RectTransform)statsGo.transform;
-            statsRt.anchorMin = new Vector2(0f, 0.14f);
-            statsRt.anchorMax = new Vector2(1f, 0.6f);
-            statsRt.offsetMin = Vector2.zero;
-            statsRt.offsetMax = Vector2.zero;
-            var statsTmp = statsGo.GetComponent<TextMeshProUGUI>();
-            if (sharedFont != null) statsTmp.font = sharedFont;
-            string dmgStr = RewardDisplayFormatter.FormatCompactNumber(entry.TotalDamage);
-            string dpsStr = RewardDisplayFormatter.FormatCompactNumber(Mathf.RoundToInt(entry.Dps));
-            string dpsUnit = Loc.Get("ui.unit.per_second", "/s");
-            statsTmp.text = $"{dmgStr}  •  {dpsStr}{dpsUnit}";
-            statsTmp.fontSize = textSize;
-            statsTmp.alignment = TextAlignmentOptions.MidlineLeft;
-            statsTmp.color = theme.textSecondary;
-            statsTmp.textWrappingMode = TextWrappingModes.NoWrap;
-            statsTmp.overflowMode = TextOverflowModes.Ellipsis;
-            statsTmp.raycastTarget = false;
-
-            // Bottom Share Bar
-            var barBgGo = new GameObject("BarBg", typeof(RectTransform), typeof(Image));
-            barBgGo.transform.SetParent(contentGo.transform, false);
-            var barBgRt = (RectTransform)barBgGo.transform;
-            barBgRt.anchorMin = new Vector2(0f, 0f);
-            barBgRt.anchorMax = new Vector2(1f, 0.12f);
-            barBgRt.offsetMin = Vector2.zero;
-            barBgRt.offsetMax = Vector2.zero;
-            var barBgImg = barBgGo.GetComponent<Image>();
-            barBgImg.color = theme.surfaceSunken;
-            barBgImg.raycastTarget = false;
-
-            var barFillGo = new GameObject("BarFill", typeof(RectTransform), typeof(Image));
-            barFillGo.transform.SetParent(barBgGo.transform, false);
-            var barFillRt = (RectTransform)barFillGo.transform;
-            barFillRt.anchorMin = Vector2.zero;
-            barFillRt.anchorMax = new Vector2(Mathf.Clamp01(entry.Share), 1f);
-            barFillRt.offsetMin = Vector2.zero;
-            barFillRt.offsetMax = Vector2.zero;
-            var barFillImg = barFillGo.GetComponent<Image>();
-            barFillImg.color = barColor;
-            barFillImg.raycastTarget = false;
-
-            return row;
         }
 
         /// <summary>22.1e: the victory block (boss, fight time, reward) right before the debrief, shown only after a victory.</summary>

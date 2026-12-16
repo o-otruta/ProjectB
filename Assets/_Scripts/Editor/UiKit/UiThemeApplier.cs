@@ -87,6 +87,12 @@ namespace ProjectB.EditorScripts.UiKit
             theme.statsTabSprite = UiKitGenerator.LoadFrame(RunStatsSpec.TabName);
             theme.statRowSprite = UiKitGenerator.LoadFrame(RunStatsSpec.RowName);
             theme.medalSprite = UiKitGenerator.LoadFrame(RunStatsSpec.MedalName);
+            theme.breakdownPanelSprite = UiKitGenerator.LoadFrame(BreakdownSpec.PanelName);
+            theme.breakdownRimSprite = UiKitGenerator.LoadFrame(BreakdownSpec.RimName);
+            theme.halftoneSprite = UiKitGenerator.LoadFrame(BreakdownSpec.HalftoneName);
+            theme.shareBarSprite = UiKitGenerator.LoadFrame(BreakdownSpec.BarName);
+            theme.shareBarRimSprite = UiKitGenerator.LoadFrame(BreakdownSpec.BarRimName);
+            theme.shareBarGlowSprite = UiKitGenerator.LoadFrame(BreakdownSpec.BarGlowName);
             theme.solidSprite = UiKitGenerator.LoadFrame("kit_solid");
             theme.glowSprite = UiKitGenerator.LoadFrame("kit_glow");
             theme.outlineSprite = UiKitGenerator.LoadFrame("kit_outline");
@@ -129,6 +135,11 @@ namespace ProjectB.EditorScripts.UiKit
             theme.statRowCoins = UiTheme.Hex(0x6F6452);
             theme.statRowShards = UiTheme.Hex(0x3C6670);
             theme.statRowAchievement = UiTheme.Hex(0x56487E);
+            theme.breakdownRimLight = UiTheme.Hex(0x7F6F5A);
+            theme.breakdownRimDark = UiTheme.Hex(0x504A5F);
+            theme.shareBarDark = UiTheme.Hex(0xD28C31);
+            theme.shareBarLight = UiTheme.Hex(0xFCE37D);
+            theme.shareBarRim = UiTheme.Hex(0xFCE37D);
             theme.accent = UiTheme.Hex(0x7C5CFF);
             theme.success = UiTheme.Hex(0x2EB86B);
             theme.danger = UiTheme.Hex(0xE84563);

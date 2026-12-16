@@ -927,7 +927,7 @@
   "ui.constellation.bonuses": "Бонуси",
   "ui.constellation.bonuses_title": "Активні бонуси",
   "ui.constellation.bonuses_empty": "Купуйте зірки, щоб отримувати бонуси в кожному забігу.",
-  "ui.gameover.new_reactions": "Нових реакцій: {0}",
+  "ui.gameover.new_reactions": "{0} нових",
   "ui.gameover.reactions": "Реакцій: {0}",
   "ui.levelup.banish_counter": "Вигнання: {0}",
   "ui.reaction.amount_once": "{0}: {1} шкоди",

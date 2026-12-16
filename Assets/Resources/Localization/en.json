@@ -927,7 +927,7 @@
   "ui.constellation.bonuses": "Bonuses",
   "ui.constellation.bonuses_title": "Active bonuses",
   "ui.constellation.bonuses_empty": "Buy stars to get bonuses in every run.",
-  "ui.gameover.new_reactions": "New reactions: {0}",
+  "ui.gameover.new_reactions": "{0} new",
   "ui.gameover.reactions": "Reactions: {0}",
   "ui.levelup.banish_counter": "Banish: {0}",
   "ui.reaction.amount_once": "{0}: {1} damage",

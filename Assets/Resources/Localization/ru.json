@@ -927,7 +927,7 @@
   "ui.constellation.bonuses": "Бонусы",
   "ui.constellation.bonuses_title": "Активные бонусы",
   "ui.constellation.bonuses_empty": "Покупайте звёзды, чтобы получать бонусы в каждом забеге.",
-  "ui.gameover.new_reactions": "Новых реакций: {0}",
+  "ui.gameover.new_reactions": "{0} новых",
   "ui.gameover.reactions": "Реакций: {0}",
   "ui.levelup.banish_counter": "Изгнание: {0}",
   "ui.reaction.amount_once": "{0}: {1} урона",

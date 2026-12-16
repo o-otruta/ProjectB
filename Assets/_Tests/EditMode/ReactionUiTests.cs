@@ -890,20 +890,20 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual("Reactions: 7", GameOverUI.FormatReactionSummary(7, 0));
             string withNew = GameOverUI.FormatReactionSummary(7, 2);
             StringAssert.StartsWith("Reactions: 7", withNew);
-            StringAssert.EndsWith("New reactions: 2", withNew);
+            StringAssert.EndsWith("2 new", withNew);
 
             ReactionLook explosion = ReactionConfig.Default.GetLook(ReactionId.Explosion);
-            GameOverUI.ResolveSourceMetadata(ReactionIds.DamageSourceId(ReactionId.Explosion), null, null,
+            DamageBreakdownList.ResolveSourceMetadata(ReactionIds.DamageSourceId(ReactionId.Explosion), null, null,
                 out string name, out Sprite icon, out Color bar, out Color tint);
             Assert.AreEqual("Explosion", name);
             Assert.IsNotNull(icon);
             Assert.AreEqual(explosion.color, bar);
             Assert.AreEqual(explosion.color, tint);
 
-            GameOverUI.ResolveSourceMetadata(StatusDamageIds.Burning, null, null, out name, out icon, out bar, out tint);
+            DamageBreakdownList.ResolveSourceMetadata(StatusDamageIds.Burning, null, null, out name, out icon, out bar, out tint);
             Assert.AreEqual("Burning", name);
             Assert.AreSame(ElementConfig.Default.GetElementIcon(Element.Fire), icon);
-            GameOverUI.ResolveSourceMetadata(StatusDamageIds.Poisoned, null, null, out name, out icon, out bar, out tint);
+            DamageBreakdownList.ResolveSourceMetadata(StatusDamageIds.Poisoned, null, null, out name, out icon, out bar, out tint);
             Assert.AreEqual("Poison", name);
         }
 
