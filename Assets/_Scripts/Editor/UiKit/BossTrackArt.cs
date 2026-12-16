@@ -44,8 +44,83 @@ namespace ProjectB.EditorScripts.UiKit
         public const int TwinkleSize = 64;
     }
 
+    /// <summary>
+    /// The bar to the boss (author 16.12.2026): like the boss HP bar's track, a black outline around a dark track in two
+    /// shades (<see cref="BossHpBarSpec.TrackTop"/> over <see cref="BossHpBarSpec.TrackBottom"/>), no shading or shadows,
+    /// with rounded ends (<see cref="Radius"/>). The fill (<see cref="FillName"/>) is the track's shape inside the outline,
+    /// rounded the same way, and grows by width, so its ends never stick out of the frame. Both are drawn at
+    /// <see cref="Scale"/> px per unit and 9-sliced across (the Images take <c>pixelsPerUnitMultiplier = Scale</c>).
+    /// </summary>
+    public static class BossTrackBarSpec
+    {
+        public const float Height = 16f;
+        public const float Outline = BossHpBarSpec.TrackLine;
+        /// <summary>Corner radius of the frame; half the height makes round ends.</summary>
+        public const float Radius = Height * 0.5f;
+        public const int Scale = 2;
+        public const int SliceBorderPixels = (int)(Radius * Scale) + 1;
+        public const int PixelWidth = SliceBorderPixels * 2 + 2;
+        public const int PixelHeight = (int)(Height * Scale);
+        public const string FrameName = "kit_track_frame";
+
+        /// <summary>The fill: the frame's track, <see cref="Outline"/> in from every edge.</summary>
+        public const float FillHeight = Height - 2f * Outline;
+        public const float FillRadius = Radius - Outline;
+        public const int FillSliceBorderPixels = (int)(FillRadius * Scale + 0.999f) + 1;
+        public const int FillPixelWidth = FillSliceBorderPixels * 2 + 2;
+        public const int FillPixelHeight = (int)(FillHeight * Scale);
+        public const string FillName = "kit_track_fill";
+    }
+
     public static class BossTrackArt
     {
+        /// <summary>The bar to the boss: black outline, track in two shades with a sharp step at 3/5 of its height.</summary>
+        public static void DrawTrackFrame(Color32[] buf, int w, int h)
+        {
+            const float s = BossTrackBarSpec.Scale;
+            const float o = BossTrackBarSpec.Outline;
+            float width = w / s, height = h / s;
+            float step = o + (height - 2f * o) * (1f - BossHpBarSpec.TrackTopShare);
+            Color outline = BossHpBarSpec.OutlineColor;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float ux = (x + 0.5f) / s, uy = (y + 0.5f) / s;
+                float d = RoundedRectSdf(ux, uy, width, height, BossTrackBarSpec.Radius) * s;
+                Color track = uy >= step ? (Color)BossHpBarSpec.TrackTop : BossHpBarSpec.TrackBottom;
+                Color c = Color.Lerp(outline, track, Mathf.Clamp01(0.5f - (d + o * s)));
+                c.a = Mathf.Clamp01(0.5f - d);
+                buf[y * w + x] = c;
+            }
+        }
+
+        /// <summary>The fill, white to be tinted: the frame's track shape, lighter in its top 30% like <c>kit_bar_fill</c>.</summary>
+        public static void DrawTrackFill(Color32[] buf, int w, int h)
+        {
+            const float s = BossTrackBarSpec.Scale;
+            float width = w / s, height = h / s;
+            for (int y = 0; y < h; y++)
+            {
+                float l = UiKitGenerator.BarFillLum((y + 0.5f) / h);
+                for (int x = 0; x < w; x++)
+                {
+                    float d = RoundedRectSdf((x + 0.5f) / s, (y + 0.5f) / s, width, height, BossTrackBarSpec.FillRadius) * s;
+                    byte v = (byte)Mathf.RoundToInt(l * 255f);
+                    buf[y * w + x] = new Color32(v, v, v, (byte)Mathf.RoundToInt(Mathf.Clamp01(0.5f - d) * 255f));
+                }
+            }
+        }
+
+        /// <summary>Signed distance (units) to a rect from (0, 0) to (<paramref name="w"/>, <paramref name="h"/>) with
+        /// corners of radius <paramref name="r"/>.</summary>
+        private static float RoundedRectSdf(float x, float y, float w, float h, float r)
+        {
+            float qx = Mathf.Abs(x - w * 0.5f) - (w * 0.5f - r);
+            float qy = Mathf.Abs(y - h * 0.5f) - (h * 0.5f - r);
+            float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
+            return outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - r;
+        }
+
         private enum Region { None, Hole, Disc, Rim, Spike }
 
         /// <summary>The badge (<paramref name="hollow"/> = false) or the ping ring (true, no centre).</summary>

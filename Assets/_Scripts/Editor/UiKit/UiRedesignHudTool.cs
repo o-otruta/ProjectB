@@ -22,18 +22,21 @@ namespace ProjectB.EditorScripts.UiKit
         public const string TIMER_HUD_NAME = "RunTimerHud";
         public const string LEGACY_TIMER_HUD_NAME = "WaveHud";
         public const string BOSS_TRACK_NAME = "BossTrack";
-        /// <summary>The boss's spiked badge at the end of the bar to the boss (author's mockup 16.12.2026) and its skull.</summary>
-        public const float BOSS_NODE_SIZE = 60f;
-        public const float BOSS_SKULL_SIZE = 30f;
+        /// <summary>The boss badge that lands on a reached boss moment of the bar to the boss (author's mockup 16.12.2026),
+        /// and its skull.</summary>
+        public const float BOSS_BADGE_SIZE = 52f;
+        public const float BOSS_SKULL_SIZE = 26f;
         /// <summary>Offset of the four dark copies of the skull under it: its dark outline on the mockup.</summary>
-        public const float BOSS_SKULL_OUTLINE = 2.5f;
-        /// <summary>Side of the ping on a mini-boss moment: its ring rings the runner (<see cref="BOSS_RUNNER_SIZE"/>).</summary>
-        public const float BOSS_PING_MARK_SIZE = 56f;
+        public const float BOSS_SKULL_OUTLINE = 2f;
         public const float BOSS_TRACK_HEIGHT = 52f;
-        public const float BOSS_BAR_HEIGHT = 16f;
+        public const float BOSS_BAR_HEIGHT = BossTrackBarSpec.Height;
         /// <summary>Side of the small diamond at a mini-boss moment on the bar to the boss (author 16.12.2026).</summary>
         public const float BOSS_MARK_SIZE = 11f;
-        public const float BOSS_RUNNER_SIZE = 30f;
+        /// <summary>The skull always shown at the boss's moment, the end of the bar to the boss (author 16.12.2026).</summary>
+        public const float BOSS_END_SKULL_SIZE = 24f;
+        /// <summary>The diamond on the badge landed on a mini-boss moment, and its dark outline.</summary>
+        public const float BOSS_BADGE_DIAMOND_SIZE = 15f;
+        public const float BOSS_BADGE_DIAMOND_OUTLINE = 2f;
         public const float BOSS_TRACK_WIDTH_PORTRAIT = 440f;
         public const float BOSS_TRACK_WIDTH_LANDSCAPE = 420f;
         /// <summary>Offset below timer HUD top for BossTrack centered beneath the timer (22.9).</summary>
@@ -437,24 +440,27 @@ namespace ProjectB.EditorScripts.UiKit
             GameObject content = Go("Content", track.transform);
             Stretch(Rt(content));
 
-            var bar = Img(content.transform, "Bar", UiSprite.BarFrame, UiColor.SurfaceSunken, 0.9f, false, true);
+            // The bar is outlined black around a dark two-shade track, like the boss HP bar's track, with no shading or
+            // shadows, and keeps its round ends (author 16.12.2026). It ends half a badge before the right edge, so the
+            // boss's badge fits.
+            var bar = Img(content.transform, "Bar", UiSprite.TrackFrame, UiColor.White, 1f, false, true);
+            bar.material = null;
+            bar.pixelsPerUnitMultiplier = BossTrackBarSpec.Scale;
             RectTransform barRect = Rt(bar);
             barRect.anchorMin = new Vector2(0f, 0.5f);
             barRect.anchorMax = new Vector2(1f, 0.5f);
             barRect.pivot = new Vector2(0.5f, 0.5f);
             barRect.offsetMin = new Vector2(0f, -BOSS_BAR_HEIGHT * 0.5f);
-            barRect.offsetMax = new Vector2(-BOSS_NODE_SIZE * 0.5f, BOSS_BAR_HEIGHT * 0.5f);
-            // The sprite's 9-slice border is half its height: scaled to the bar's height, the ends are half circles
-            // instead of pointed half ellipses.
-            float roundEnds = bar.sprite != null ? bar.sprite.rect.height / BOSS_BAR_HEIGHT : 1f;
-            bar.pixelsPerUnitMultiplier = roundEnds;
+            barRect.offsetMax = new Vector2(-BOSS_BADGE_SIZE * 0.5f, BOSS_BAR_HEIGHT * 0.5f);
 
-            // The fill is the frame's track with its round ends, sliced like the frame on a rect of the frame's height, and
-            // grows by width (BossTrackUI): a filled rectangle stuck out of the round left end (author 16.12.2026).
-            var fill = Img(bar.transform, "Fill", UiSprite.BarFillRound, UiColor.Gold, 1f, false, true);
-            Stretch(Rt(fill));
+            // The fill is the track's shape inside the outline, round ends included, and grows by width (BossTrackUI), so
+            // neither end sticks out of the frame. Flat like the boss HP fills: tinted gold, no surface material.
+            var fill = Img(bar.transform, "Fill", UiSprite.TrackFill, UiColor.Gold, 1f, false, true);
+            fill.material = null;
+            fill.pixelsPerUnitMultiplier = BossTrackBarSpec.Scale;
+            const float o = BossTrackBarSpec.Outline;
+            Stretch(Rt(fill), o, o, o, o);
             Rt(fill).anchorMax = new Vector2(0f, 1f);
-            fill.pixelsPerUnitMultiplier = roundEnds;
             fill.enabled = false;
 
             // A small diamond (a square turned by 45°) at each mini-boss moment. Its colours (upcoming / passed) are set
@@ -463,22 +469,13 @@ namespace ProjectB.EditorScripts.UiKit
             Place(Rt(mark), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_MARK_SIZE, BOSS_MARK_SIZE));
             Rt(mark).localRotation = Quaternion.Euler(0f, 0f, 45f);
 
-            var runner = Img(bar.transform, "Runner", UiSprite.Knob, UiColor.White, 1f, false, true);
-            Place(Rt(runner), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_RUNNER_SIZE, BOSS_RUNNER_SIZE));
+            // The skull at the boss's moment, always shown: white with a black outline like the bar's (author 16.12.2026).
+            GameObject bossMark = Go("BossMark", bar.transform);
+            Place(Rt(bossMark), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(BOSS_END_SKULL_SIZE, BOSS_END_SKULL_SIZE));
+            AddSkull(bossMark.transform, BOSS_END_SKULL_SIZE, BossHpBarSpec.OutlineColor);
 
-            // The boss's badge by the mockup: colours baked into the sprite, drawn untinted.
-            var bossNode = Img(content.transform, "BossNode", UiSprite.BossBadge, UiColor.White, 1f, false, true);
-            Place(Rt(bossNode), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), Vector2.zero, new Vector2(BOSS_NODE_SIZE, BOSS_NODE_SIZE));
-            foreach (Vector2 offset in new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down })
-            {
-                var outline = Icon(bossNode.transform, "IconOutline", Theme.iconSkull, BOSS_SKULL_SIZE, BossBadgeSpec.SkullOutline);
-                Place(Rt(outline), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), offset * BOSS_SKULL_OUTLINE,
-                    new Vector2(BOSS_SKULL_SIZE, BOSS_SKULL_SIZE));
-            }
-            var skull = Icon(bossNode.transform, "Icon", Theme.iconSkull, BOSS_SKULL_SIZE, Theme.white);
-            Place(Rt(skull), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_SKULL_SIZE, BOSS_SKULL_SIZE));
-
-            // The ping runs along a lane laid like the bar but drawn last, over the runner and the boss's badge.
+            // The badge lands along a lane laid like the bar but drawn last, over the fill and the diamonds.
             GameObject lane = Go("PingLane", content.transform);
             RectTransform laneRect = Rt(lane);
             laneRect.anchorMin = barRect.anchorMin;
@@ -489,29 +486,61 @@ namespace ProjectB.EditorScripts.UiKit
             BossTrackPingUI ping = BuildBossTrackPing(lane.transform);
 
             var ui = track.AddComponent<BossTrackUI>();
-            ui.EditorSetup(content, fill, Rt(runner), mark, ping);
+            ui.EditorSetup(content, fill, mark, Rt(bossMark), ping);
             EditorUtility.SetDirty(ui);
 
             ApplyTimerHudLayout(timerHud);
         }
 
         /// <summary>
-        /// The ping over the bar to the boss (<see cref="BossTrackPingUI"/>): a glow burst, a fainter echo ring, the
-        /// closing ring and a glint, all centred on a point of the bar and hidden until a boss moment comes.
+        /// The boss badge over the bar to the boss (<see cref="BossTrackPingUI"/>): a glow burst, a fainter echo ring, the
+        /// badge with its icon (the skull on the boss's moment, a diamond on a mini-boss's), the closing ring and a glint,
+        /// all centred on a point of the bar and hidden until a boss moment comes.
         /// </summary>
-        private static BossTrackPingUI BuildBossTrackPing(Transform bar)
+        private static BossTrackPingUI BuildBossTrackPing(Transform lane)
         {
-            GameObject root = Go("Ping", bar);
-            Place(Rt(root), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_NODE_SIZE, BOSS_NODE_SIZE));
+            GameObject root = Go("Ping", lane);
+            Place(Rt(root), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_BADGE_SIZE, BOSS_BADGE_SIZE));
             Image flash = PingLayer(root.transform, "Flash", UiSprite.Glow);
             Image echo = PingLayer(root.transform, "Echo", UiSprite.BossPing);
+            Image badge = PingLayer(root.transform, "Badge", UiSprite.BossBadge);
+            badge.gameObject.AddComponent<CanvasGroup>();
+            GameObject skull = Go("Skull", badge.transform);
+            Place(Rt(skull), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_SKULL_SIZE, BOSS_SKULL_SIZE));
+            AddSkull(skull.transform, BOSS_SKULL_SIZE, BossBadgeSpec.SkullOutline);
+            skull.SetActive(false);
+            // A mini-boss has no skull, only the diamond: white with a dark outline, like the skull (author 16.12.2026).
+            GameObject diamond = Go("Diamond", badge.transform);
+            Place(Rt(diamond), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero,
+                new Vector2(BOSS_BADGE_DIAMOND_SIZE, BOSS_BADGE_DIAMOND_SIZE));
+            Rt(diamond).localRotation = Quaternion.Euler(0f, 0f, 45f);
+            var diamondOutline = Img(diamond.transform, "Outline", UiSprite.Solid, UiColor.White, 1f, false, false);
+            Stretch(Rt(diamondOutline), -BOSS_BADGE_DIAMOND_OUTLINE, -BOSS_BADGE_DIAMOND_OUTLINE, -BOSS_BADGE_DIAMOND_OUTLINE,
+                -BOSS_BADGE_DIAMOND_OUTLINE);
+            diamondOutline.color = BossBadgeSpec.SkullOutline;
+            var diamondFace = Img(diamond.transform, "Icon", UiSprite.Solid, UiColor.White, 1f, false, false);
+            Stretch(Rt(diamondFace));
+            diamondFace.color = Theme.white;
+            diamond.SetActive(false);
             Image ring = PingLayer(root.transform, "Ring", UiSprite.BossPing);
             Image twinkle = PingLayer(root.transform, "Twinkle", UiSprite.Twinkle);
             var ping = root.AddComponent<BossTrackPingUI>();
-            ping.EditorSetup(ring, echo, flash, twinkle, BOSS_PING_MARK_SIZE, BOSS_NODE_SIZE);
+            ping.EditorSetup(badge, skull, diamond, ring, echo, flash, twinkle);
             root.transform.SetAsLastSibling();
             root.SetActive(false);
             return ping;
+        }
+
+        /// <summary>A white skull with an outline of <paramref name="outlineColor"/>: four shifted copies under it.</summary>
+        private static void AddSkull(Transform parent, float size, Color outlineColor)
+        {
+            foreach (Vector2 offset in new[] { Vector2.left, Vector2.right, Vector2.up, Vector2.down })
+            {
+                var outline = Icon(parent, "IconOutline", Theme.iconSkull, size, outlineColor);
+                Place(Rt(outline), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), offset * BOSS_SKULL_OUTLINE, new Vector2(size, size));
+            }
+            var icon = Icon(parent, "Icon", Theme.iconSkull, size, Theme.white);
+            Place(Rt(icon), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size, size));
         }
 
         private static Image PingLayer(Transform root, string name, UiSprite sprite)

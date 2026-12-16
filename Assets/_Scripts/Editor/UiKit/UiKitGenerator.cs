@@ -239,9 +239,6 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_slot_frame", width = 80, height = 80, border = new Vector4(26, 26, 26, 26) },
             new FrameSpec { name = "kit_bar_frame", width = 64, height = 40, border = new Vector4(20, 20, 20, 20) },
             new FrameSpec { name = "kit_bar_fill", width = 16, height = 32, border = Vector4.zero },
-            // The inside of kit_bar_frame with its round ends, sliced like it: a fill that grows by width stays inside
-            // the frame's round ends (the bar to the boss, author 16.12.2026).
-            new FrameSpec { name = "kit_bar_fill_round", width = 64, height = 40, border = new Vector4(20, 20, 20, 20) },
             new FrameSpec { name = "kit_hp_frame", width = HpBarSpec.FramePixelWidth, height = HpBarSpec.PixelHeight, border = Vector4.zero },
             new FrameSpec { name = "kit_hp_fill", width = HpBarSpec.FillPixelWidth, height = HpBarSpec.PixelHeight, border = Vector4.zero },
             // Boss HP bar at the top of the screen (author's mockup 16.12.2026): steel frame and a fill per map boss.
@@ -255,6 +252,16 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = BossBadgeSpec.BadgeName, width = BossBadgeSpec.Size, height = BossBadgeSpec.Size, border = Vector4.zero },
             new FrameSpec { name = BossBadgeSpec.PingName, width = BossBadgeSpec.Size, height = BossBadgeSpec.Size, border = Vector4.zero },
             new FrameSpec { name = BossBadgeSpec.TwinkleName, width = BossBadgeSpec.TwinkleSize, height = BossBadgeSpec.TwinkleSize, border = Vector4.zero },
+            new FrameSpec
+            {
+                name = BossTrackBarSpec.FrameName, width = BossTrackBarSpec.PixelWidth, height = BossTrackBarSpec.PixelHeight,
+                border = new Vector4(BossTrackBarSpec.SliceBorderPixels, 0f, BossTrackBarSpec.SliceBorderPixels, 0f)
+            },
+            new FrameSpec
+            {
+                name = BossTrackBarSpec.FillName, width = BossTrackBarSpec.FillPixelWidth, height = BossTrackBarSpec.FillPixelHeight,
+                border = new Vector4(BossTrackBarSpec.FillSliceBorderPixels, 0f, BossTrackBarSpec.FillSliceBorderPixels, 0f)
+            },
             BossFill(BossHpBarSpec.FillName("golem")),
             BossFill(BossHpBarSpec.FillName("necromancer")),
             BossFill(BossHpBarSpec.FillName("frost_lich")),
@@ -523,7 +530,6 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_slot_frame": FillRing(buf, w, h, 20f, 5.5f); break;
                 case "kit_bar_frame": FillBarFrame(buf, w, h); break;
                 case "kit_bar_fill": FillBarFill(buf, w, h); break;
-                case "kit_bar_fill_round": FillBarFillRound(buf, w, h); break;
                 case "kit_hp_frame": FillHpBarFrame(buf, w, h); break;
                 case "kit_hp_fill": FillHpBarFill(buf, w, h); break;
                 case "kit_solid": Fill(buf, new Color32(255, 255, 255, 255)); break;
@@ -554,6 +560,8 @@ namespace ProjectB.EditorScripts.UiKit
                 case BossBadgeSpec.BadgeName: BossTrackArt.DrawBadge(buf, w, h, false); break;
                 case BossBadgeSpec.PingName: BossTrackArt.DrawBadge(buf, w, h, true); break;
                 case BossBadgeSpec.TwinkleName: BossTrackArt.DrawTwinkle(buf, w, h); break;
+                case BossTrackBarSpec.FrameName: BossTrackArt.DrawTrackFrame(buf, w, h); break;
+                case BossTrackBarSpec.FillName: BossTrackArt.DrawTrackFill(buf, w, h); break;
                 default:
                     foreach (BossFillPalette palette in BossHpBarArt.Palettes)
                     {
@@ -1120,7 +1128,7 @@ namespace ProjectB.EditorScripts.UiKit
             RoundedRectSdf(px - 1f, py - 1f, w - 2f, h - 2f, h * 0.5f - 1f);
 
         /// <summary>Fill shading of every bar: flat face with a bright top band; <paramref name="t"/> is 0 at the bottom.</summary>
-        private static float BarFillLum(float t) => t >= 0.70f ? 0.95f : Mathf.Lerp(0.72f, 0.77f, t / 0.70f);
+        internal static float BarFillLum(float t) => t >= 0.70f ? 0.95f : Mathf.Lerp(0.72f, 0.77f, t / 0.70f);
 
         private static void FillBarFill(Color32[] buf, int w, int h)
         {
@@ -1128,28 +1136,6 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 float l = BarFillLum((float)y / (h - 1));
                 for (int x = 0; x < w; x++) buf[y * w + x] = Lum(l, 1f);
-            }
-        }
-
-        /// <summary>Width of kit_bar_frame's dark outline in its own pixels; inside it lies the track.</summary>
-        private const float BarFrameOutline = 5.5f;
-
-        /// <summary>
-        /// kit_bar_frame's track (everything inside its outline) shaded as <c>kit_bar_fill</c>. The sprite has the frame's
-        /// size and 9-slice border, so on a rect of the frame's height it covers exactly the frame's track, round ends
-        /// included.
-        /// </summary>
-        private static void FillBarFillRound(Color32[] buf, int w, int h)
-        {
-            float bottom = 1f + BarFrameOutline, top = h - 1f - BarFrameOutline;
-            for (int y = 0; y < h; y++)
-            {
-                float l = BarFillLum(Mathf.Clamp01((y + 0.5f - bottom) / (top - bottom)));
-                for (int x = 0; x < w; x++)
-                {
-                    float alpha = Mathf.Clamp01(-BarFrameOutline - BarFrameSdf(x + 0.5f, y + 0.5f, w, h));
-                    buf[y * w + x] = alpha > 0f ? Lum(l, alpha) : default;
-                }
             }
         }
 

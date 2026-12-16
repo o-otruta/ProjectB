@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -10,56 +11,97 @@ using ProjectB.Enemies;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// The bar to the map's boss under the run timer (plan 22.1f, replaces the wave track): it runs from 0:00 to the boss's
-    /// arrival (<see cref="MapBossDirector.BossSeconds"/>), a runner shows the run time (<see cref="RunClock"/>), small
-    /// diamonds stand at the schedule's mini-boss moments (<see cref="RunScheduleConfig.miniBossSeconds"/>; author
-    /// 16.12.2026) and the skull at the end is the boss. A diamond still ahead is <see cref="UiTheme.warning"/> on the
-    /// empty track; a passed one is dark on the gold fill. Outside the horde phase (the boss fight, the victory) the bar steps aside for the boss's HP bar;
-    /// a run without a boss shows no bar. The fill and the runner move only when the edge crosses a screen pixel, so the
-    /// canvas is not rebuilt every frame; nothing allocates per frame. A sliced fill (<c>kit_bar_fill_round</c>) grows by
-    /// width, so its round ends stay inside the frame's round ends; a filled image is cut by <see cref="Image.fillAmount"/>.
-    /// Reaching a boss moment plays <see cref="BossTrackPingUI"/> on it.
+    /// The bar to the map's boss under the run timer (plan 22.1f, replaces the wave track): a gold fill runs from 0:00 to
+    /// the boss's arrival (<see cref="MapBossDirector.BossSeconds"/>) with the run time (<see cref="RunClock"/>). Small
+    /// diamonds stand at the mini-boss moments (<see cref="RunScheduleConfig.miniBossSeconds"/>) and the skull at the
+    /// boss's, the end of the bar (author 16.12.2026). A diamond still ahead is <see cref="UiTheme.warning"/> on the empty
+    /// track; a passed one is dark on the fill. Reaching a moment lands the boss badge there (<see cref="BossTrackPingUI"/>:
+    /// the skull on the boss, a diamond on a mini-boss), and the badge stays while a boss or mini-boss is alive
+    /// (<see cref="BossSpawnedEvent"/> / <see cref="BossDefeatedEvent"/>). The bar stays up through the boss fight, with
+    /// the boss's HP bar under it, and goes after the victory; a run without a boss shows no bar. The fill has the track's
+    /// round ends and grows by width; it moves only when its edge crosses a screen pixel, so the canvas is not rebuilt
+    /// every frame; nothing allocates per frame.
     /// </summary>
     public class BossTrackUI : MonoBehaviour
     {
-        [Tooltip("Everything the bar draws; hidden outside the horde phase.")]
+        [Tooltip("Everything the bar draws; hidden without a boss and after the victory.")]
         [SerializeField] private GameObject content;
-        [Tooltip("Fill from 0:00 to the boss: a sliced image stretched over the bar and grown by width, or a horizontal filled image.")]
+        [Tooltip("Sliced fill with the track's round ends, inside the bar's outline; its width runs from 0:00 to the boss.")]
         [SerializeField] private Image fill;
-        [SerializeField] private RectTransform runner;
-        [Tooltip("Mini-boss diamond on the bar; copies are made for every mini-boss moment of the schedule.")]
+        [Tooltip("Diamond at a mini-boss moment; copies are made for every moment of the schedule.")]
         [SerializeField] private Image markTemplate;
-        [Tooltip("Ping that closes on a boss moment when the run reaches it (author 16.12.2026).")]
+        [Tooltip("The skull at the boss's moment, the end of the bar; always shown (author 16.12.2026).")]
+        [SerializeField] private RectTransform bossMark;
+        [Tooltip("The boss badge that lands on a moment when the run reaches it (author 16.12.2026).")]
         [SerializeField] private BossTrackPingUI ping;
 
         private RunClock clock;
         private MapBossDirector director;
-        private readonly List<Image> marks = new List<Image>(4);
-        private readonly List<float> markSeconds = new List<float>(4);
+        private GameEventBus eventBus;
+        private Action<BossSpawnedEvent> onBossSpawned;
+        private Action<BossDefeatedEvent> onBossDefeated;
+        private Action<RunEndedEvent> onRunEnded;
+        private readonly List<Image> marks = new List<Image>(5);
+        private readonly List<float> markSeconds = new List<float>(5);
+        private readonly List<float> markFractions = new List<float>(5);
         private float laidOutForBossSeconds = float.NaN;
         private RunScheduleConfig laidOutForSchedule;
         private float shownFraction = -1f;
         private int passedMarks = -1;
+        private float landedFraction = -1f;
+        private int aliveBosses;
+        private int seenJumpCount = -1;
         private bool visible = true;
-        private bool wasHorde;
 
-        /// <summary>The bar is shown (the horde phase of a run with a boss).</summary>
+        /// <summary>The bar is shown (a run with a boss, until the victory).</summary>
         public bool IsShowing => visible && content != null && content.activeSelf;
-        /// <summary>Where the runner stands, 0..1 of the way to the boss (in whole screen pixels).</summary>
-        public float RunnerFraction => shownFraction < 0f ? 0f : shownFraction;
+        /// <summary>Where the fill ends, 0..1 of the way to the boss (in whole screen pixels).</summary>
+        public float FillFraction => shownFraction < 0f ? 0f : shownFraction;
+        /// <summary>Boss moments on the bar: the mini-bosses in time order (diamonds), then the boss (the skull).</summary>
         public int MarkCount => markSeconds.Count;
         public float GetMarkSeconds(int index) => markSeconds[index];
-        public float GetMarkFraction(int index) => marks[index].rectTransform.anchorMin.x;
+        public float GetMarkFraction(int index) => markFractions[index];
         public bool IsMarkPassed(int index) => index < passedMarks;
+        /// <summary>Bosses and mini-bosses alive now, as the event bus told.</summary>
+        public int AliveBosses => aliveBosses;
 
         [Inject]
-        public void Construct(RunClock clock, MapBossDirector director)
+        public void Construct(RunClock clock, MapBossDirector director, GameEventBus eventBus = null)
         {
             this.clock = clock;
             this.director = director;
+            Unsubscribe();
+            this.eventBus = eventBus;
+            if (eventBus != null)
+            {
+                onBossSpawned ??= HandleBossSpawned;
+                onBossDefeated ??= HandleBossDefeated;
+                onRunEnded ??= HandleRunEnded;
+                eventBus.Subscribe(onBossSpawned);
+                eventBus.Subscribe(onBossDefeated);
+                eventBus.Subscribe(onRunEnded);
+            }
             laidOutForBossSeconds = float.NaN;
             Refresh();
         }
+
+        private void OnDestroy()
+        {
+            Unsubscribe();
+        }
+
+        private void Unsubscribe()
+        {
+            if (eventBus == null) return;
+            eventBus.Unsubscribe(onBossSpawned);
+            eventBus.Unsubscribe(onBossDefeated);
+            eventBus.Unsubscribe(onRunEnded);
+            eventBus = null;
+        }
+
+        private void HandleBossSpawned(BossSpawnedEvent _) => aliveBosses++;
+        private void HandleBossDefeated(BossDefeatedEvent _) => aliveBosses = Mathf.Max(0, aliveBosses - 1);
+        private void HandleRunEnded(RunEndedEvent _) => aliveBosses = 0;
 
         private void OnEnable()
         {
@@ -81,31 +123,35 @@ namespace ProjectB.UI
         }
 
         /// <summary>
-        /// One step: hides the bar outside the horde phase, else moves the fill and the runner by whole pixels. Reaching a
-        /// mini-boss moment pings its mark; the boss's arrival pings the badge, and the bar steps aside once that ping is
-        /// over. A bar that first shows past a moment (a restored run) does not ping it.
+        /// One step: hides the bar without a boss and after the victory, else moves the fill by whole pixels, lands the
+        /// badge on a moment just reached and keeps it while a boss lives. A bar that first shows past a moment (a restored
+        /// run) does not land on it, unless a boss is alive there.
         /// </summary>
         public void Refresh()
         {
             float bossSeconds = director != null ? director.BossSeconds : -1f;
-            bool hasBoss = clock != null && director != null && bossSeconds > 0f;
-            bool horde = hasBoss && director.Phase == RunPhase.Horde;
-            if (wasHorde && hasBoss && director.Phase == RunPhase.Boss && visible && ping != null)
-            {
-                ShowFraction(1f);
-                ping.Play(1f, true);
-            }
-            wasHorde = horde;
-            bool show = horde || (hasBoss && ping != null && ping.IsPlayingBoss);
+            bool show = clock != null && director != null && bossSeconds > 0f && director.Phase != RunPhase.Victory;
             SetVisible(show);
-            if (!horde) return;
+            if (!show) return;
+
+            // A clock jump clears the arena without deaths: nobody is alive any more.
+            if (clock.JumpCount != seenJumpCount)
+            {
+                seenJumpCount = clock.JumpCount;
+                aliveBosses = 0;
+            }
 
             RunScheduleConfig schedule = director.Schedule;
             if (bossSeconds != laidOutForBossSeconds || schedule != laidOutForSchedule) LayOutMarks(schedule, bossSeconds);
 
             float seconds = clock.Seconds;
             float steps = FillSteps();
-            ShowFraction(Mathf.Round(Progress(seconds, bossSeconds) * steps) / steps);
+            float fraction = Mathf.Round(Progress(seconds, bossSeconds) * steps) / steps;
+            if (fraction != shownFraction)
+            {
+                shownFraction = fraction;
+                ShowFill(fraction);
+            }
 
             int passed = 0;
             for (int i = 0; i < markSeconds.Count; i++)
@@ -114,44 +160,42 @@ namespace ProjectB.UI
             }
             if (passed != passedMarks)
             {
-                if (passedMarks >= 0 && passed > passedMarks && ping != null) ping.Play(GetMarkFraction(passed - 1), false);
+                bool reached = passedMarks >= 0 && passed > passedMarks;
                 passedMarks = passed;
+                landedFraction = passed > 0 ? GetMarkFraction(passed - 1) : -1f;
+                if (reached && ping != null && landedFraction >= 0f) ping.Play(landedFraction, LandedOnBoss);
                 UiTheme theme = UiTheme.Current;
                 for (int i = 0; i < marks.Count; i++)
                 {
                     if (marks[i] != null) marks[i].color = i < passed ? theme.background : theme.warning;
                 }
             }
-        }
 
-        private void ShowFraction(float fraction)
-        {
-            if (fraction == shownFraction) return;
-            shownFraction = fraction;
-            if (fill != null) ShowFill(fraction);
-            if (runner != null)
+            if (ping != null)
             {
-                runner.anchorMin = new Vector2(fraction, runner.anchorMin.y);
-                runner.anchorMax = new Vector2(fraction, runner.anchorMax.y);
+                bool alive = aliveBosses > 0;
+                ping.SetHeld(alive);
+                // A boss alive without its badge (it came after the badge faded, or the run was restored): land it now.
+                if (alive && !ping.IsPlaying && landedFraction >= 0f) ping.Play(landedFraction, LandedOnBoss);
             }
         }
 
+        /// <summary>The last moment reached is the boss's (the last mark).</summary>
+        private bool LandedOnBoss => passedMarks > 0 && passedMarks == markSeconds.Count;
+
+        /// <summary>How many screen pixels the fill's edge travels along the bar.</summary>
         private float FillSteps()
         {
             if (fill == null) return 1000f;
-            if (fill.type == Image.Type.Filled) return UiFill.PixelSteps(fill);
             var bar = fill.rectTransform.parent as RectTransform;
             return UiFill.PixelSteps(bar != null ? bar.rect.width : fill.rectTransform.rect.width, fill.canvas);
         }
 
+        /// <summary>Stretches the fill from the bar's start to <paramref name="fraction"/> of it (its round right end
+        /// reaches the mark there); an empty bar hides it.</summary>
         private void ShowFill(float fraction)
         {
-            if (fill.type == Image.Type.Filled)
-            {
-                fill.fillAmount = fraction;
-                return;
-            }
-            // The fill's rect runs from the bar's start to the runner, which hides its round right end.
+            if (fill == null) return;
             RectTransform rect = fill.rectTransform;
             rect.anchorMax = new Vector2(fraction, rect.anchorMax.y);
             fill.enabled = fraction > 0f;
@@ -170,7 +214,8 @@ namespace ProjectB.UI
             }
         }
 
-        /// <summary>Puts a mark at every mini-boss moment before the boss. Runs once per schedule, not per frame.</summary>
+        /// <summary>Puts a diamond at every mini-boss moment before the boss and the skull at the boss. Runs once per
+        /// schedule.</summary>
         private void LayOutMarks(RunScheduleConfig schedule, float bossSeconds)
         {
             laidOutForBossSeconds = bossSeconds;
@@ -185,10 +230,20 @@ namespace ProjectB.UI
                 }
             }
             markSeconds.Sort();
+            markSeconds.Add(bossSeconds);
+            markFractions.Clear();
+            for (int i = 0; i < markSeconds.Count; i++) markFractions.Add(Progress(markSeconds[i], bossSeconds));
+            if (bossMark != null)
+            {
+                bossMark.anchorMin = new Vector2(1f, bossMark.anchorMin.y);
+                bossMark.anchorMax = new Vector2(1f, bossMark.anchorMax.y);
+            }
 
+            passedMarks = -1;
             if (markTemplate == null) return;
+            int diamonds = markSeconds.Count - 1;
             if (marks.Count == 0) marks.Add(markTemplate);
-            while (marks.Count < markSeconds.Count)
+            while (marks.Count < diamonds)
             {
                 Image copy = Instantiate(markTemplate, markTemplate.transform.parent);
                 copy.name = markTemplate.name;
@@ -196,26 +251,24 @@ namespace ProjectB.UI
             }
             for (int i = 0; i < marks.Count; i++)
             {
-                bool used = i < markSeconds.Count;
+                bool used = i < diamonds;
                 marks[i].gameObject.SetActive(used);
                 if (!used) continue;
-                float x = Progress(markSeconds[i], bossSeconds);
+                float x = markFractions[i];
                 RectTransform rect = marks[i].rectTransform;
                 rect.anchorMin = new Vector2(x, rect.anchorMin.y);
                 rect.anchorMax = new Vector2(x, rect.anchorMax.y);
             }
-            if (runner != null) runner.SetAsLastSibling();
-            if (ping != null && runner != null && ping.transform.parent == runner.parent) ping.transform.SetAsLastSibling();
-            passedMarks = -1;
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(GameObject trackContent, Image trackFill, RectTransform trackRunner, Image mark, BossTrackPingUI trackPing = null)
+        public void EditorSetup(GameObject trackContent, Image trackFill, Image mark, RectTransform skull = null,
+            BossTrackPingUI trackPing = null)
         {
             content = trackContent;
             fill = trackFill;
-            runner = trackRunner;
             markTemplate = mark;
+            bossMark = skull;
             ping = trackPing;
         }
 #endif

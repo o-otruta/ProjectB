@@ -4,15 +4,23 @@ using UnityEngine.UI;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// The ping on the bar to the boss when the run reaches a boss moment (author 16.12.2026), like an RTS map alert:
-    /// the boss badge's spiked ring appears several times larger, spins in and closes on the moment's mark (two waves),
-    /// flashes and glints on impact, then pulses on the mark for a moment and fades. On the boss's own moment it closes
-    /// on the badge at the end of the bar. <see cref="BossTrackUI"/> decides when and drives it with <see cref="Tick"/>,
-    /// so it never runs on its own while the bar is hidden. Timings are in seconds of game time: a paused game freezes
-    /// it. Nothing allocates per frame.
+    /// The boss badge on the bar to the boss (author 16.12.2026). When the run reaches a boss moment it lands there like
+    /// an RTS map alert: the badge's spiked ring appears several times larger, spins in and closes on the moment's mark
+    /// (two waves), flashes and glints on impact, and the badge (red disc, the skull on the boss's moment, a diamond on a
+    /// mini-boss's) stays on the mark while the boss is alive (<see cref="SetHeld"/>); once nobody holds it, it fades out. <see cref="BossTrackUI"/> decides when
+    /// and drives it with <see cref="Tick"/>, so it never runs on its own while the bar is hidden. Timings are seconds of
+    /// game time: a paused game freezes it. Nothing allocates per frame.
     /// </summary>
     public class BossTrackPingUI : MonoBehaviour
     {
+        [Tooltip("The badge left on the mark while the boss lives: red disc and spikes.")]
+        [SerializeField] private Image badge;
+        [Tooltip("Fades the badge together with its icon.")]
+        [SerializeField] private CanvasGroup badgeGroup;
+        [Tooltip("The badge's icon on the boss's moment: the skull (author 16.12.2026).")]
+        [SerializeField] private GameObject bossIcon;
+        [Tooltip("The badge's icon on a mini-boss's moment: a diamond, no skull (author 16.12.2026).")]
+        [SerializeField] private GameObject miniBossIcon;
         [SerializeField] private Image ring;
         [Tooltip("The second, later wave of the closing ring.")]
         [SerializeField] private Image echo;
@@ -20,81 +28,110 @@ namespace ProjectB.UI
         [SerializeField] private Image flash;
         [SerializeField] private Image twinkle;
 
-        [Header("Size")]
-        [Tooltip("Side of the ping on a mini-boss moment: its ring rings the runner.")]
-        [SerializeField, Min(1f)] private float markSize = 56f;
-        [Tooltip("Side of the ping on the boss's moment: the badge's side, so the ring closes exactly on it.")]
-        [SerializeField, Min(1f)] private float bossSize = 60f;
-
         [Header("Timing (s)")]
         [SerializeField, Min(0.05f)] private float closeTime = 0.5f;
         [SerializeField, Min(0f)] private float echoDelay = 0.14f;
         [SerializeField, Min(0.05f)] private float punchTime = 0.3f;
         [SerializeField, Min(0.05f)] private float flashTime = 0.4f;
-        [SerializeField, Min(0.05f)] private float fadeTime = 0.45f;
-        [SerializeField, Min(0.1f)] private float duration = 2.2f;
+        [Tooltip("The ring fades over this long at the end of the landing; the badge over this long once released.")]
+        [SerializeField, Min(0.05f)] private float fadeTime = 0.4f;
+        [Tooltip("Length of the landing: the ring closes, punches, pulses and fades; the badge stays.")]
+        [SerializeField, Min(0.1f)] private float duration = 1.6f;
 
         [Header("Motion")]
         [Tooltip("How many times larger the ring appears before it closes.")]
-        [SerializeField, Min(1f)] private float startScale = 3.2f;
-        [SerializeField, Min(1f)] private float echoStartScale = 2.4f;
+        [SerializeField, Min(1f)] private float startScale = 4.5f;
+        [SerializeField, Min(1f)] private float echoStartScale = 3.3f;
         [Tooltip("Turn of the ring while it closes, degrees.")]
-        [SerializeField] private float spin = 120f;
+        [SerializeField] private float spin = 140f;
         [SerializeField, Range(0f, 1f)] private float punch = 0.22f;
+        [Tooltip("The badge pops in this much larger on impact and settles.")]
+        [SerializeField, Range(0f, 1f)] private float badgePop = 0.3f;
         [SerializeField, Range(0f, 0.3f)] private float pulse = 0.06f;
         [SerializeField, Min(0f)] private float pulseHz = 2.2f;
         [SerializeField, Min(0f)] private float flashScale = 2.2f;
         [SerializeField, Min(0f)] private float twinkleScale = 2f;
 
         private float elapsed = -1f;
-        private bool isBoss;
+        private float released = -1f;
+        private bool held;
+        private bool boss;
 
+        /// <summary>The ping lands or its badge is on the bar.</summary>
         public bool IsPlaying => elapsed >= 0f;
-        /// <summary>The ping plays on the boss's own moment: the bar stays up until it is over.</summary>
-        public bool IsPlayingBoss => IsPlaying && isBoss;
+        /// <summary>The landing is over and the badge stays on the mark (a boss is alive).</summary>
+        public bool IsHolding => IsPlaying && elapsed >= duration && released < 0f;
+        public bool IsBadgeShown => badge != null && badge.enabled;
+        /// <summary>The badge shows the skull (the boss's moment), not the diamond (a mini-boss's).</summary>
+        public bool IsSkullShown => bossIcon != null && bossIcon.activeSelf;
+        public bool IsDiamondShown => miniBossIcon != null && miniBossIcon.activeSelf;
+        public float Fraction => ((RectTransform)transform).anchorMin.x;
         public float Duration => duration;
+        public float FadeTime => fadeTime;
 
-        /// <summary>Starts the ping at <paramref name="fraction"/> of the bar (0 = 0:00, 1 = the boss's badge).</summary>
-        public void Play(float fraction, bool boss)
+        /// <summary>
+        /// Lands the badge at <paramref name="fraction"/> of the bar (0 = 0:00, 1 = the boss's moment), with the skull on
+        /// the boss's moment (<paramref name="bossMoment"/>) and the diamond on a mini-boss's.
+        /// </summary>
+        public void Play(float fraction, bool bossMoment)
         {
+            boss = bossMoment;
+            if (badge != null && badge.enabled) ShowBadge(true);
             var root = (RectTransform)transform;
             root.anchorMin = new Vector2(fraction, root.anchorMin.y);
             root.anchorMax = new Vector2(fraction, root.anchorMax.y);
-            float size = boss ? bossSize : markSize;
-            root.sizeDelta = new Vector2(size, size);
-            isBoss = boss;
             elapsed = 0f;
+            released = -1f;
             if (flash != null)
             {
                 UiTheme theme = UiTheme.Current;
                 if (theme != null) flash.color = Color.Lerp(theme.danger, theme.white, 0.4f);
             }
             gameObject.SetActive(true);
-            Apply(0f);
+            Apply();
+        }
+
+        /// <summary>Whether a boss is alive: the badge stays on the mark while held and fades out once released.</summary>
+        public void SetHeld(bool value)
+        {
+            held = value;
         }
 
         public void Stop()
         {
             elapsed = -1f;
-            isBoss = false;
+            released = -1f;
             gameObject.SetActive(false);
         }
 
         public void Tick(float deltaTime)
         {
             if (elapsed < 0f) return;
-            elapsed += deltaTime;
-            if (elapsed >= duration)
+            if (elapsed < duration)
             {
-                Stop();
-                return;
+                elapsed = Mathf.Min(duration, elapsed + deltaTime);
             }
-            Apply(elapsed);
+            else if (held)
+            {
+                if (released < 0f) return;
+                released = -1f; // held again while fading (a new boss on the same mark)
+            }
+            else
+            {
+                released = released < 0f ? deltaTime : released + deltaTime;
+                if (released >= fadeTime)
+                {
+                    Stop();
+                    return;
+                }
+            }
+            Apply();
         }
 
-        private void Apply(float t)
+        private void Apply()
         {
-            // The main ring: closes with growing speed while spinning in, punches on impact, pulses, fades.
+            float t = elapsed;
+            // The ring: closes with growing speed while spinning in, punches on impact, pulses, fades.
             float scale, alpha, angle = 0f;
             if (t < closeTime)
             {
@@ -129,7 +166,7 @@ namespace ProjectB.UI
                 Set(echo, 1f, 0f, 0f);
             }
 
-            // Impact: a glow burst and a glint.
+            // Impact: a glow burst and a glint; the badge pops in and stays.
             float ti = t - closeTime;
             if (ti >= 0f && ti < flashTime)
             {
@@ -143,13 +180,27 @@ namespace ProjectB.UI
                 Set(flash, 1f, 0f, 0f);
                 Set(twinkle, 1f, 0f, 0f);
             }
+
+            float badgeScale = ti < 0f ? 0f : 1f + badgePop * Mathf.Clamp01(1f - ti / punchTime);
+            float badgeAlpha = ti < 0f ? 0f : released < 0f ? 1f : Mathf.Clamp01(1f - released / fadeTime);
+            SetBadge(badgeScale, badgeAlpha);
+        }
+
+        private void SetBadge(float scale, float alpha)
+        {
+            if (badge == null) return;
+            bool visible = alpha > 0.001f && scale > 0.001f;
+            if (badge.enabled != visible) ShowBadge(visible);
+            if (!visible) return;
+            badge.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            if (badgeGroup != null && badgeGroup.alpha != alpha) badgeGroup.alpha = alpha;
         }
 
         private static void Set(Image image, float scale, float alpha, float angle)
         {
             if (image == null) return;
             bool visible = alpha > 0.001f && scale > 0.001f;
-            if (image.enabled != visible) image.enabled = visible;
+            if (image.enabled != visible) SetShown(image, visible);
             if (!visible) return;
             Transform t = image.rectTransform;
             t.localScale = new Vector3(scale, scale, 1f);
@@ -162,15 +213,31 @@ namespace ProjectB.UI
             }
         }
 
-#if UNITY_EDITOR
-        public void EditorSetup(Image pingRing, Image pingEcho, Image pingFlash, Image pingTwinkle, float sizeOnMark, float sizeOnBoss)
+        private static void SetShown(Image image, bool visible)
         {
+            image.enabled = visible;
+        }
+
+        /// <summary>Shows or hides the badge with its icon: the skull on the boss's moment, else the diamond.</summary>
+        private void ShowBadge(bool visible)
+        {
+            badge.enabled = visible;
+            if (bossIcon != null && bossIcon.activeSelf != (visible && boss)) bossIcon.SetActive(visible && boss);
+            if (miniBossIcon != null && miniBossIcon.activeSelf != (visible && !boss)) miniBossIcon.SetActive(visible && !boss);
+        }
+
+#if UNITY_EDITOR
+        public void EditorSetup(Image pingBadge, GameObject skull, GameObject diamond, Image pingRing, Image pingEcho,
+            Image pingFlash, Image pingTwinkle)
+        {
+            badge = pingBadge;
+            bossIcon = skull;
+            miniBossIcon = diamond;
+            badgeGroup = pingBadge != null ? pingBadge.GetComponent<CanvasGroup>() : null;
             ring = pingRing;
             echo = pingEcho;
             flash = pingFlash;
             twinkle = pingTwinkle;
-            markSize = sizeOnMark;
-            bossSize = sizeOnBoss;
         }
 #endif
     }

@@ -53,12 +53,13 @@ namespace ProjectB.Tests.EditMode
             public Image Fill;
             public GameObject Content;
             public BossTrackPingUI Ping;
+            public GameEventBus Bus;
         }
 
-        /// <summary>A bar 400 units wide on a 1× canvas: the runner moves in 400 pixel steps.</summary>
+        /// <summary>A bar 400 units wide on a 1× canvas: the fill moves in 400 pixel steps.</summary>
         private TrackRig CreateTrack(float bossSeconds, params float[] miniBossSeconds)
         {
-            var rig = new TrackRig { Clock = new RunClock() };
+            var rig = new TrackRig { Clock = new RunClock(), Bus = new GameEventBus() };
             rig.Schedule = ScriptableObject.CreateInstance<RunScheduleConfig>();
             created.Add(rig.Schedule);
             rig.Schedule.boss = RunScheduleProvider.LoadDefault().boss;
@@ -80,20 +81,29 @@ namespace ProjectB.Tests.EditMode
             rig.Fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             rig.Fill.transform.SetParent(bar.transform, false);
             Stretch(rig.Fill.rectTransform);
-            rig.Fill.type = Image.Type.Filled;
-            rig.Fill.fillMethod = Image.FillMethod.Horizontal;
+            rig.Fill.type = Image.Type.Sliced;
             var mark = new GameObject("MiniBossMark", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             mark.transform.SetParent(bar.transform, false);
-            var runner = new GameObject("Runner", typeof(RectTransform), typeof(Image));
-            runner.transform.SetParent(bar.transform, false);
+            var bossMark = new GameObject("BossMark", typeof(RectTransform));
+            bossMark.transform.SetParent(bar.transform, false);
             var ping = new GameObject("Ping", typeof(RectTransform));
-            ping.transform.SetParent(bar.transform, false);
+            ping.transform.SetParent(rig.Content.transform, false);
             rig.Ping = ping.AddComponent<BossTrackPingUI>();
+            var badge = new GameObject("Badge", typeof(RectTransform), typeof(Image), typeof(CanvasGroup)).GetComponent<Image>();
+            badge.transform.SetParent(ping.transform, false);
+            badge.enabled = false;
+            var skull = new GameObject("Skull", typeof(RectTransform));
+            skull.transform.SetParent(badge.transform, false);
+            skull.SetActive(false);
+            var diamond = new GameObject("Diamond", typeof(RectTransform));
+            diamond.transform.SetParent(badge.transform, false);
+            diamond.SetActive(false);
+            rig.Ping.EditorSetup(badge, skull, diamond, null, null, null, null);
             ping.SetActive(false);
 
             rig.Track = root.AddComponent<BossTrackUI>();
-            rig.Track.EditorSetup(rig.Content, rig.Fill, (RectTransform)runner.transform, mark, rig.Ping);
-            rig.Track.Construct(rig.Clock, rig.Director);
+            rig.Track.EditorSetup(rig.Content, rig.Fill, mark, (RectTransform)bossMark.transform, rig.Ping);
+            rig.Track.Construct(rig.Clock, rig.Director, rig.Bus);
             return rig;
         }
 
@@ -110,31 +120,42 @@ namespace ProjectB.Tests.EditMode
             typeof(MapBossDirector).GetField("phase", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(director, phase);
         }
 
+        /// <summary>Runs the ping's landing to its end.</summary>
+        private static void FinishLanding(TrackRig rig)
+        {
+            rig.Ping.Tick(rig.Ping.Duration);
+            rig.Track.Refresh();
+        }
+
         [Test]
-        public void BossTrack_MarksComeFromTheSchedule_AndTheRunnerFollowsTheRunTime()
+        public void BossTrack_MarksComeFromTheSchedule_AndTheFillFollowsTheRunTime()
         {
             TrackRig rig = CreateTrack(600f, 450f, 150f, 300f, 700f);
 
-            Assert.IsTrue(rig.Track.IsShowing, "the horde phase of a run with a boss shows the bar");
-            Assert.AreEqual(3, rig.Track.MarkCount, "a mark for every mini-boss moment before the boss; 11:40 is after it");
+            Assert.IsTrue(rig.Track.IsShowing, "a run with a boss shows the bar");
+            Assert.AreEqual(4, rig.Track.MarkCount, "a mark for every mini-boss moment before the boss and the boss's; 11:40 is after it");
             Assert.AreEqual(150f, rig.Track.GetMarkSeconds(0), "marks in time order");
             Assert.AreEqual(0.25f, rig.Track.GetMarkFraction(0), 1e-4f);
             Assert.AreEqual(0.5f, rig.Track.GetMarkFraction(1), 1e-4f);
             Assert.AreEqual(0.75f, rig.Track.GetMarkFraction(2), 1e-4f);
-            Assert.AreEqual(0f, rig.Track.RunnerFraction, 1e-4f, "0:00 stands at the start");
+            Assert.AreEqual(600f, rig.Track.GetMarkSeconds(3), "the boss's moment ends the bar (author 16.12.2026)");
+            Assert.AreEqual(1f, rig.Track.GetMarkFraction(3), 1e-4f);
+            Assert.AreEqual(0f, rig.Track.FillFraction, 1e-4f, "0:00 stands at the start");
+            Assert.IsFalse(rig.Fill.enabled, "an empty bar shows no fill");
 
             rig.Clock.JumpTo(300f);
             rig.Track.Refresh();
-            Assert.AreEqual(0.5f, rig.Track.RunnerFraction, 1f / 400f, "the runner shows the run time");
-            Assert.AreEqual(rig.Track.RunnerFraction, rig.Fill.fillAmount, 1e-5f, "the fill ends under the runner");
+            Assert.AreEqual(0.5f, rig.Track.FillFraction, 1f / 400f, "the fill shows the run time");
+            Assert.AreEqual(rig.Track.FillFraction, rig.Fill.rectTransform.anchorMax.x, 1e-5f, "the fill grows by width");
+            Assert.IsTrue(rig.Fill.enabled);
             Assert.IsTrue(rig.Track.IsMarkPassed(0));
             Assert.IsTrue(rig.Track.IsMarkPassed(1), "a mini-boss moment reached is passed");
             Assert.IsFalse(rig.Track.IsMarkPassed(2));
 
             rig.Clock.JumpTo(1000f);
             rig.Track.Refresh();
-            Assert.AreEqual(1f, rig.Track.RunnerFraction, 1e-4f, "past the boss's moment the runner waits at the skull");
-            Assert.IsTrue(rig.Track.IsShowing, "until the fight starts");
+            Assert.AreEqual(1f, rig.Track.FillFraction, 1e-4f, "past the boss's moment the bar is full");
+            Assert.IsTrue(rig.Track.IsMarkPassed(3));
 
             Assert.AreEqual(0.25f, BossTrackUI.Progress(150f, 600f), 1e-5f);
             Assert.AreEqual(1f, BossTrackUI.Progress(900f, 600f), 1e-5f);
@@ -142,10 +163,10 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void BossTrack_ReachingAMiniBossMoment_PingsItsMark_ThenThePingEnds()
+        public void BossTrack_ReachingAMoment_LandsTheBadge_WhichStaysWhileTheBossLives()
         {
             TrackRig rig = CreateTrack(600f, 150f, 300f);
-            Assert.IsFalse(rig.Ping.IsPlaying, "nothing to ping at 0:00");
+            Assert.IsFalse(rig.Ping.IsPlaying, "nothing to land at 0:00");
 
             rig.Clock.JumpTo(149f);
             rig.Track.Refresh();
@@ -153,25 +174,52 @@ namespace ProjectB.Tests.EditMode
 
             rig.Clock.JumpTo(151f);
             rig.Track.Refresh();
-            Assert.IsTrue(rig.Ping.IsPlaying, "reaching a mini-boss moment pings it (author 16.12.2026)");
-            Assert.IsFalse(rig.Ping.IsPlayingBoss);
+            Assert.IsTrue(rig.Ping.IsPlaying, "reaching a mini-boss moment lands the badge there (author 16.12.2026)");
             Assert.IsTrue(rig.Ping.gameObject.activeSelf);
-            Assert.AreEqual(rig.Track.GetMarkFraction(0), ((RectTransform)rig.Ping.transform).anchorMin.x, 1e-5f, "on the mark");
+            Assert.AreEqual(rig.Track.GetMarkFraction(0), rig.Ping.Fraction, 1e-5f, "on the mark");
 
-            rig.Ping.Tick(rig.Ping.Duration * 0.5f);
-            Assert.IsTrue(rig.Ping.IsPlaying);
-            rig.Ping.Tick(rig.Ping.Duration);
-            Assert.IsFalse(rig.Ping.IsPlaying, "the ping fades out on its own");
+            rig.Bus.Publish(new BossSpawnedEvent("miniboss_slime", "Slime", 100, 100, isMiniBoss: true));
+            Assert.AreEqual(1, rig.Track.AliveBosses);
+            FinishLanding(rig);
+            rig.Ping.Tick(5f);
+            rig.Track.Refresh();
+            Assert.IsTrue(rig.Ping.IsHolding, "the badge stays while the mini-boss lives");
+            Assert.IsTrue(rig.Ping.IsBadgeShown);
+            Assert.IsTrue(rig.Ping.IsDiamondShown, "a mini-boss's badge shows the diamond");
+            Assert.IsFalse(rig.Ping.IsSkullShown, "the skull is only the boss's (author 16.12.2026)");
+
+            rig.Bus.Publish(new BossDefeatedEvent("miniboss_slime", true));
+            rig.Track.Refresh();
+            Assert.AreEqual(0, rig.Track.AliveBosses);
+            rig.Ping.Tick(rig.Ping.FadeTime * 0.5f);
+            Assert.IsTrue(rig.Ping.IsPlaying, "then it fades out");
+            rig.Ping.Tick(rig.Ping.FadeTime);
+            Assert.IsFalse(rig.Ping.IsPlaying);
             Assert.IsFalse(rig.Ping.gameObject.activeSelf);
         }
 
         [Test]
-        public void BossTrack_ABarThatFirstShowsPastAMoment_DoesNotPingIt()
+        public void BossTrack_WithoutALiveBoss_TheBadgeFadesAfterLanding_AndLandsAgainWhenTheBossComes()
+        {
+            TrackRig rig = CreateTrack(600f, 150f);
+            rig.Clock.JumpTo(151f);
+            rig.Track.Refresh();
+            FinishLanding(rig);
+            rig.Ping.Tick(rig.Ping.FadeTime);
+            rig.Track.Refresh();
+            Assert.IsFalse(rig.Ping.IsPlaying, "no boss alive: the badge does not stay");
+
+            rig.Bus.Publish(new BossSpawnedEvent("miniboss_slime", "Slime", 100, 100, isMiniBoss: true));
+            rig.Track.Refresh();
+            Assert.IsTrue(rig.Ping.IsPlaying, "a mini-boss that came late lands its badge on the reached moment");
+            Assert.AreEqual(rig.Track.GetMarkFraction(0), rig.Ping.Fraction, 1e-5f);
+        }
+
+        [Test]
+        public void BossTrack_ABarThatFirstShowsPastAMoment_DoesNotLandOnIt()
         {
             TrackRig rig = CreateTrack(600f, 150f, 300f);
-            SetPhase(rig.Director, RunPhase.Boss);
-            rig.Track.Refresh();
-            rig.Ping.Tick(rig.Ping.Duration); // the boss's ping is over
+            SetPhase(rig.Director, RunPhase.Victory);
             rig.Track.Refresh();
             Assert.IsFalse(rig.Track.IsShowing);
 
@@ -179,33 +227,54 @@ namespace ProjectB.Tests.EditMode
             SetPhase(rig.Director, RunPhase.Horde);
             rig.Track.Refresh();
             Assert.IsTrue(rig.Track.IsShowing);
-            Assert.IsFalse(rig.Ping.IsPlaying, "a restored run does not ping moments it is already past");
+            Assert.IsFalse(rig.Ping.IsPlaying, "a restored run does not land on moments it is already past");
         }
 
         [Test]
-        public void BossTrack_TheBossArrival_PingsTheBadge_AndTheBarStepsAsideAfterThePing()
+        public void BossTrack_TheBossArrival_LandsTheBadgeAtTheEnd_AndTheBarStaysThroughTheFight()
         {
             TrackRig rig = CreateTrack(600f, 150f);
             rig.Clock.JumpTo(599f);
             rig.Track.Refresh();
-            rig.Ping.Tick(rig.Ping.Duration); // the mark's ping is over
+            FinishLanding(rig);
+            rig.Ping.Tick(rig.Ping.FadeTime);
 
+            rig.Clock.Tick(2f, GameState.Playing);
             SetPhase(rig.Director, RunPhase.Boss);
+            rig.Bus.Publish(new BossSpawnedEvent("golem", "Golem", 1000, 1000, isMiniBoss: false));
             rig.Track.Refresh();
-            Assert.IsTrue(rig.Ping.IsPlayingBoss, "the boss's arrival pings its badge");
-            Assert.AreEqual(1f, ((RectTransform)rig.Ping.transform).anchorMin.x, 1e-5f);
-            Assert.AreEqual(1f, rig.Track.RunnerFraction, 1e-5f, "the bar is full");
-            Assert.IsTrue(rig.Track.IsShowing, "the bar stays up while the ping plays");
+            Assert.IsTrue(rig.Ping.IsPlaying, "the boss's moment lands the badge");
+            Assert.AreEqual(1f, rig.Ping.Fraction, 1e-5f, "at the end of the bar");
+            Assert.AreEqual(1f, rig.Track.FillFraction, 1e-5f, "the bar is full");
 
-            rig.Ping.Tick(rig.Ping.Duration * 0.5f);
+            FinishLanding(rig);
+            rig.Ping.Tick(30f);
             rig.Track.Refresh();
-            Assert.IsTrue(rig.Track.IsShowing);
+            Assert.IsTrue(rig.Track.IsShowing, "the bar stays up in the boss fight, the HP bar under it");
+            Assert.IsTrue(rig.Ping.IsHolding, "the badge stays while the boss lives");
+            Assert.IsTrue(rig.Ping.IsSkullShown, "the boss's badge shows the skull");
+            Assert.IsFalse(rig.Ping.IsDiamondShown);
 
-            rig.Ping.Tick(rig.Ping.Duration);
+            rig.Bus.Publish(new BossDefeatedEvent("golem", false));
+            SetPhase(rig.Director, RunPhase.Victory);
             rig.Track.Refresh();
-            Assert.IsFalse(rig.Track.IsShowing, "then it steps aside for the boss's HP bar");
+            Assert.IsFalse(rig.Track.IsShowing, "no bar after the victory");
+            Assert.IsFalse(rig.Ping.IsPlaying);
+        }
+
+        [Test]
+        public void BossTrack_AClockJump_ClearsTheLiveBosses()
+        {
+            TrackRig rig = CreateTrack(600f, 150f);
+            rig.Clock.JumpTo(151f);
             rig.Track.Refresh();
-            Assert.IsFalse(rig.Ping.IsPlaying, "the boss is pinged once");
+            rig.Bus.Publish(new BossSpawnedEvent("miniboss_slime", "Slime", 100, 100, isMiniBoss: true));
+            rig.Track.Refresh();
+            Assert.AreEqual(1, rig.Track.AliveBosses);
+
+            rig.Clock.JumpTo(200f);
+            rig.Track.Refresh();
+            Assert.AreEqual(0, rig.Track.AliveBosses, "a jump clears the arena without deaths");
         }
 
         [Test]
@@ -214,52 +283,36 @@ namespace ProjectB.Tests.EditMode
             TrackRig rig = CreateTrack(600f, 150f);
             rig.Clock.JumpTo(151f);
             rig.Track.Refresh();
+            rig.Bus.Publish(new BossSpawnedEvent("miniboss_slime", "Slime", 100, 100, isMiniBoss: true));
             Assert.IsTrue(rig.Ping.IsPlaying);
             rig.Ping.Tick(0.01f); // warm-up
 
             Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
             GcAllocs.Begin();
-            for (int i = 0; i < 100; i++) rig.Ping.Tick(rig.Ping.Duration / 120f);
+            for (int i = 0; i < 100; i++)
+            {
+                rig.Ping.Tick(rig.Ping.Duration / 60f);
+                rig.Track.Refresh();
+            }
             int allocations = GcAllocs.End();
-            Assert.AreEqual(0, allocations, $"a frame of the ping allocated {allocations} times");
+            Assert.AreEqual(0, allocations, $"a frame of the landing and the held badge allocated {allocations} times");
+            Assert.IsTrue(rig.Ping.IsHolding);
         }
 
         [Test]
-        public void BossTrack_SlicedFill_GrowsByWidthToTheRunner()
-        {
-            TrackRig rig = CreateTrack(600f, 450f, 150f, 300f);
-            rig.Fill.type = Image.Type.Sliced;
-            rig.Fill.rectTransform.anchorMax = new Vector2(0f, 1f);
-
-            rig.Clock.JumpTo(300f);
-            rig.Track.Refresh();
-            Assert.AreEqual(0.5f, rig.Track.RunnerFraction, 1f / 400f);
-            Assert.AreEqual(rig.Track.RunnerFraction, rig.Fill.rectTransform.anchorMax.x, 1e-5f, "the fill ends under the runner");
-            Assert.AreEqual(1f, rig.Fill.rectTransform.anchorMax.y);
-            Assert.IsTrue(rig.Fill.enabled);
-
-            rig.Clock.JumpTo(0f);
-            rig.Track.Refresh();
-            Assert.AreEqual(0f, rig.Fill.rectTransform.anchorMax.x, 1e-5f);
-            Assert.IsFalse(rig.Fill.enabled, "an empty bar draws no fill");
-        }
-
-        [Test]
-        public void BossTrack_StepsAsideInTheBossFight_AndWithoutABoss()
+        public void BossTrack_HidesWithoutABoss_AndAfterTheVictory()
         {
             TrackRig rig = CreateTrack(600f, 240f);
             Assert.IsTrue(rig.Track.IsShowing);
 
             SetPhase(rig.Director, RunPhase.Boss);
             rig.Track.Refresh();
-            rig.Ping.Tick(rig.Ping.Duration); // after the boss's ping
-            rig.Track.Refresh();
-            Assert.IsFalse(rig.Track.IsShowing, "the boss's HP bar takes the place in the fight");
-            Assert.IsFalse(rig.Content.activeSelf);
+            Assert.IsTrue(rig.Track.IsShowing, "the boss fight keeps the bar (author 16.12.2026)");
 
             SetPhase(rig.Director, RunPhase.Victory);
             rig.Track.Refresh();
             Assert.IsFalse(rig.Track.IsShowing, "no bar after the victory");
+            Assert.IsFalse(rig.Content.activeSelf);
 
             SetPhase(rig.Director, RunPhase.Horde);
             rig.Track.Refresh();
@@ -282,16 +335,16 @@ namespace ProjectB.Tests.EditMode
 
             Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
             int fillChanges = 0;
-            float lastFill = rig.Fill.fillAmount;
+            float lastFill = rig.Fill.rectTransform.anchorMax.x;
             GcAllocs.Begin();
             for (int i = 0; i < 1200; i++)
             {
                 rig.Clock.Tick(0.25f, GameState.Playing);
                 rig.Track.Refresh();
-                if (rig.Fill.fillAmount != lastFill)
+                if (rig.Fill.rectTransform.anchorMax.x != lastFill)
                 {
                     fillChanges++;
-                    lastFill = rig.Fill.fillAmount;
+                    lastFill = rig.Fill.rectTransform.anchorMax.x;
                 }
             }
             int allocations = GcAllocs.End();
@@ -605,36 +658,44 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNull(hud.Find("RunTimerHud/WaveTrack"), "no wave track");
                 var track = hud.Find("RunTimerHud/BossTrack").GetComponent<BossTrackUI>();
                 Assert.IsNotNull(track, "the bar to the boss replaces the wave track");
-                foreach (string field in new[] { "content", "fill", "runner", "markTemplate" })
+                foreach (string field in new[] { "content", "fill", "markTemplate", "bossMark", "ping" })
                 {
                     Assert.IsNotNull(GetPrivate(track, field) as Object, $"BossTrackUI.{field}");
                 }
-                // The fill is the frame's track with round ends, sliced like the frame, and grows by width: a filled
-                // rectangle stuck out of the frame's round left end (author 16.12.2026).
+                // Like the boss HP bar's track: black outline around a dark track with round ends, no shading or shadows;
+                // the fill has the track's round ends inside the outline and grows by width (author 16.12.2026). No
+                // runner circle at the fill's end.
                 var trackFill = (Image)GetPrivate(track, "fill");
                 var trackBar = trackFill.transform.parent.GetComponent<Image>();
-                Assert.AreSame(UiTheme.Current.barFillRoundSprite, trackFill.sprite);
+                Assert.AreSame(UiTheme.Current.trackFrameSprite, trackBar.sprite);
+                Assert.IsNull(trackBar.material == trackBar.defaultMaterial ? null : trackBar.material, "no surface material on the frame");
+                Assert.IsNull(trackFill.material == trackFill.defaultMaterial ? null : trackFill.material, "no surface material on the fill");
+                Assert.AreSame(UiTheme.Current.trackFillSprite, trackFill.sprite);
                 Assert.AreEqual(Image.Type.Sliced, trackFill.type);
-                Assert.AreEqual(trackBar.sprite.rect.size, trackFill.sprite.rect.size, "the fill sprite matches the frame's");
-                Assert.AreEqual(trackBar.sprite.border, trackFill.sprite.border);
-                Assert.AreEqual(trackBar.pixelsPerUnitMultiplier, trackFill.pixelsPerUnitMultiplier, 1e-4f);
-                Assert.AreEqual(trackBar.sprite.rect.height * 0.5f / trackBar.pixelsPerUnitMultiplier,
-                    trackBar.rectTransform.rect.height * 0.5f, 0.01f, "the ends are half circles");
-                Assert.AreEqual(Vector2.zero, trackFill.rectTransform.anchorMin);
-                Assert.AreEqual(Vector2.zero, trackFill.rectTransform.offsetMin, "the fill starts at the frame's start");
-                Assert.AreEqual(Vector2.zero, trackFill.rectTransform.offsetMax);
-                Assert.IsNotNull(hud.Find("RunTimerHud/BossTrack/Content/BossNode/Icon"), "the boss's skull ends the bar");
-                Assert.AreSame(UiTheme.Current.bossBadgeSprite, hud.Find("RunTimerHud/BossTrack/Content/BossNode").GetComponent<Image>().sprite,
-                    "the boss's spiked badge by the mockup (author 16.12.2026)");
-                var trackPing = GetPrivate(track, "ping") as BossTrackPingUI;
-                Assert.IsNotNull(trackPing, "the bar pings boss moments");
-                Assert.IsFalse(trackPing.gameObject.activeSelf, "the ping waits hidden");
+                Assert.AreEqual(Image.Type.Sliced, trackBar.type);
+                Assert.AreEqual(0f, trackFill.rectTransform.anchorMax.x, "the fill starts empty");
+                Assert.AreEqual(new Vector2(ProjectB.EditorScripts.UiKit.BossTrackBarSpec.Outline, ProjectB.EditorScripts.UiKit.BossTrackBarSpec.Outline), trackFill.rectTransform.offsetMin);
+                Assert.AreEqual(-new Vector2(ProjectB.EditorScripts.UiKit.BossTrackBarSpec.Outline, ProjectB.EditorScripts.UiKit.BossTrackBarSpec.Outline), trackFill.rectTransform.offsetMax);
+                Assert.IsNull(trackBar.transform.Find("Runner"), "no circle at the fill's end");
+                Assert.IsNull(hud.Find("RunTimerHud/BossTrack/Content/BossNode"), "no badge on the boss's moment until it comes");
+                var bossMark = (RectTransform)GetPrivate(track, "bossMark");
+                Assert.AreEqual(1f, bossMark.anchorMin.x, "the skull stands at the boss's moment, the end of the bar");
+                Assert.IsNotNull(bossMark.Find("Icon"), "the boss's moment is the skull, always shown (author 16.12.2026)");
+                var trackPing = (BossTrackPingUI)GetPrivate(track, "ping");
+                Assert.IsFalse(trackPing.gameObject.activeSelf, "the badge waits hidden");
                 Transform lane = trackPing.transform.parent;
-                Assert.AreEqual(lane.parent.childCount - 1, lane.GetSiblingIndex(), "the ping draws over the runner and the badge");
-                foreach (string layer in new[] { "ring", "echo", "flash", "twinkle" })
+                Assert.AreEqual(lane.parent.childCount - 1, lane.GetSiblingIndex(), "the badge draws over the fill and the diamonds");
+                foreach (string layer in new[] { "badge", "ring", "echo", "flash", "twinkle" })
                 {
                     Assert.IsNotNull(GetPrivate(trackPing, layer) as Image, $"BossTrackPingUI.{layer}");
                 }
+                var bossBadge = (Image)GetPrivate(trackPing, "badge");
+                Assert.AreSame(UiTheme.Current.bossBadgeSprite, bossBadge.sprite, "the boss's spiked badge by the mockup");
+                Assert.IsNotNull(bossBadge.transform.Find("Skull/Icon"), "with the skull on the boss");
+                Assert.IsNotNull(bossBadge.transform.Find("Diamond/Icon"), "with the diamond on a mini-boss");
+                Assert.AreSame(bossBadge.transform.Find("Skull").gameObject, GetPrivate(trackPing, "bossIcon"));
+                Assert.AreSame(bossBadge.transform.Find("Diamond").gameObject, GetPrivate(trackPing, "miniBossIcon"));
+                Assert.IsNotNull(GetPrivate(trackPing, "badgeGroup") as CanvasGroup);
                 var trackRr = track.GetComponent<ResponsiveRect>();
                 Assert.IsTrue(trackRr.HasPreset(LayoutMode.Portrait) && trackRr.HasPreset(LayoutMode.Landscape));
                 var mark = (Image)GetPrivate(track, "markTemplate");
