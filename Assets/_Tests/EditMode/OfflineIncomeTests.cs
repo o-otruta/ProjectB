@@ -17,8 +17,8 @@ namespace ProjectB.Tests.EditMode
 {
     /// <summary>
     /// Plan 22.7a: coins earned while the player is away. The rate is a share of the best run's coins with a floor, the
-    /// pile is capped by hours, the "Offline Income" star adds hours and rate, and the time is counted between leaving
-    /// and coming back — never while the player is here, never backwards.
+    /// pile is capped by hours, the "Offline Income" star adds hours and rate, and only a closed game earns: the time is
+    /// counted on start from the last moment the game was open — never for a hidden or unfocused tab, never backwards.
     /// </summary>
     public class OfflineIncomeTests
     {
@@ -81,7 +81,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(10f, shipped.offlineRatePercentPerHour, 1e-4f, "10 % of the best run per hour (author 13.12.2026)");
             Assert.AreEqual(50, shipped.offlineMinCoinsPerHour);
             Assert.AreEqual(2f, shipped.offlineBaseCapHours, 1e-4f, "2 h without the star");
-            Assert.AreEqual(5f, shipped.offlineMinAwayMinutes, 1e-4f);
+            Assert.AreEqual(30f, shipped.offlineMinAwayMinutes, 1e-4f, "30 min (author 16.12.2026)");
         }
 
         [Test]
@@ -148,8 +148,8 @@ namespace ProjectB.Tests.EditMode
             save.Data.bestRunCoins = 2400;
             OfflineIncomeService service = Service();
 
-            LastSeen(4.0 / 60.0);
-            Assert.AreEqual(0, service.CountAbsence(), "4 min is below the 5 min minimum");
+            LastSeen(29.0 / 60.0);
+            Assert.AreEqual(0, service.CountAbsence(), "29 min is below the 30 min minimum");
 
             save.Data.lastSeenUtc = 0;
             Assert.AreEqual(0, service.CountAbsence(), "First launch: there is no last visit");
@@ -218,49 +218,67 @@ namespace ProjectB.Tests.EditMode
         // ---------------------------------------------------------------- Presence
 
         [Test]
-        public void WhilePresent_EverySaveStampsNow_WhileAway_SavesKeepTheLeavingTime()
+        public void EverySave_AndEveryTabChange_StampTheGameAsOpen()
         {
             save.Data.bestRunCoins = 2400;
             var presence = new AppPresenceService(followApplicationFocus: false);
             disposables.Add(presence);
             OfflineIncomeService service = Service(presence);
             service.Initialize();
-            long started = clock.UtcUnixSeconds();
-            Assert.AreEqual(started, save.Data.lastSeenUtc);
+            Assert.AreEqual(clock.UtcUnixSeconds(), save.Data.lastSeenUtc);
 
             clock.Advance(0.5);
             save.Save();
             Assert.AreEqual(clock.UtcUnixSeconds(), save.Data.lastSeenUtc, "Playing: the stamp follows every save");
 
+            clock.Advance(0.25);
             presence.SetPresent(false);
-            long left = clock.UtcUnixSeconds();
-            Assert.AreEqual(left, save.Data.lastSeenUtc, "Leaving stamps the time");
+            Assert.AreEqual(clock.UtcUnixSeconds(), save.Data.lastSeenUtc, "Hiding the tab stamps and writes: the page may be closing");
 
-            clock.Advance(1);
+            clock.Advance(0.25);
             save.Save();
-            Assert.AreEqual(left, save.Data.lastSeenUtc, "A save in a hidden tab does not hide the absence");
-
-            presence.SetPresent(true);
-            Assert.AreEqual(240, service.PendingCoins, "Coming back counts the hour away");
-            Assert.AreEqual(clock.UtcUnixSeconds(), save.Data.lastSeenUtc);
+            Assert.AreEqual(clock.UtcUnixSeconds(), save.Data.lastSeenUtc, "A save in a hidden tab stamps too: the game is still open");
         }
 
         [Test]
-        public void Initialize_CountsTheAbsenceSinceTheLastSession_AndDisposeUnsubscribes()
+        public void HiddenOrUnfocusedTab_EarnsNothing_OnlyAClosedGameDoes()
         {
             save.Data.bestRunCoins = 2400;
-            LastSeen(1);
             var presence = new AppPresenceService(followApplicationFocus: false);
             disposables.Add(presence);
             OfflineIncomeService service = Service(presence);
             service.Initialize();
-            Assert.AreEqual(240, service.PendingCoins, "The window opens on the hub after a launch");
+
+            presence.SetPresent(false);
+            clock.Advance(1.5);
+            presence.SetPresent(true);
+            Assert.AreEqual(0, service.PendingCoins, "1.5 h in another window with the game open is not an absence");
+            Assert.AreEqual(clock.UtcUnixSeconds(), save.Data.lastSeenUtc, "Coming back stamps the game as open");
+
+            // The page closes; the next launch an hour later counts the hour.
+            presence.SetPresent(false);
+            service.Dispose();
+            clock.Advance(1);
+            OfflineIncomeService relaunched = Service(presence);
+            relaunched.Initialize();
+            Assert.AreEqual(240, relaunched.PendingCoins, "The window opens on the hub after a launch");
+        }
+
+        [Test]
+        public void Dispose_Unsubscribes()
+        {
+            save.Data.bestRunCoins = 2400;
+            var presence = new AppPresenceService(followApplicationFocus: false);
+            disposables.Add(presence);
+            OfflineIncomeService service = Service(presence);
+            service.Initialize();
+            long stamped = save.Data.lastSeenUtc;
 
             service.Dispose();
-            presence.SetPresent(false);
             clock.Advance(1);
-            presence.SetPresent(true);
-            Assert.AreEqual(240, service.PendingCoins, "A disposed service no longer counts");
+            save.Save();
+            presence.SetPresent(false);
+            Assert.AreEqual(stamped, save.Data.lastSeenUtc, "A disposed service no longer stamps");
         }
 
         // ---------------------------------------------------------------- Star

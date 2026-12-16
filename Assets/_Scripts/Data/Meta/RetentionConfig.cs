@@ -96,7 +96,7 @@ namespace ProjectB.Data
         [Tooltip("Hours the income piles up for without the star; the star adds its hours on top.")]
         [Min(0.1f)] public float offlineBaseCapHours = 2f;
         [Tooltip("Shorter absences earn nothing and open no window.")]
-        [Min(0f)] public float offlineMinAwayMinutes = 5f;
+        [Min(0f)] public float offlineMinAwayMinutes = 30f;
 
         [Header("Playtime gifts (22.7b)")]
         [Tooltip("Gifts for time in the game today, in order of minutes. Everything counts — menu, run, pause — while the tab is visible and focused; the day resets at local midnight.")]

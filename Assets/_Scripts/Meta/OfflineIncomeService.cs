@@ -12,8 +12,9 @@ namespace ProjectB.Meta
     /// <see cref="RetentionConfig.offlineMinCoinsPerHour"/>); the income piles up for a few hours at most, and the
     /// "Offline Income" star adds hours and rate. The pending income lives in the save until the hub window credits it,
     /// so nothing burns when the game closes before the player claims.
-    /// The last moment the player was here (<see cref="SaveData.lastSeenUtc"/>) is stamped when they leave and on every
-    /// save while they are present; the absence is counted on start and on every return to the tab.
+    /// Only a closed game earns (author 16.12.2026): the absence is counted once, when the game starts, from the last
+    /// moment it was open (<see cref="SaveData.lastSeenUtc"/>). That moment is stamped on every save and whenever the tab
+    /// is hidden or shown — the page may be closing, and time in a hidden or unfocused tab is not an absence.
     /// </summary>
     public sealed class OfflineIncomeService : IInitializable, IDisposable
     {
@@ -71,7 +72,7 @@ namespace ProjectB.Meta
             if (initialized) return;
             initialized = true;
             CountAbsence();
-            if (saveManager != null) saveManager.Saving += StampWhilePresent;
+            if (saveManager != null) saveManager.Saving += StampOnSave;
             if (presence != null) presence.PresenceChanged += HandlePresenceChanged;
         }
 
@@ -79,18 +80,18 @@ namespace ProjectB.Meta
         {
             if (!initialized) return;
             initialized = false;
-            if (saveManager != null) saveManager.Saving -= StampWhilePresent;
+            if (saveManager != null) saveManager.Saving -= StampOnSave;
             if (presence != null) presence.PresenceChanged -= HandlePresenceChanged;
         }
 
-        private void HandlePresenceChanged(bool present)
-        {
-            if (present) CountAbsence();
-            else MarkLeft();
-        }
+        /// <summary>
+        /// The tab was hidden or shown: write "the game is open now". Hiding may be the page closing; showing after a long
+        /// hidden spell keeps that spell out of the next launch's count if the page then closes without a save.
+        /// </summary>
+        private void HandlePresenceChanged(bool present) => MarkOpenNow();
 
-        /// <summary>The player left: remember when, and write it now — the page may be closing.</summary>
-        public void MarkLeft()
+        /// <summary>Stamps the game as open at this moment and writes it now.</summary>
+        public void MarkOpenNow()
         {
             if (Data == null) return;
             Data.lastSeenUtc = clock.UtcUnixSeconds();
@@ -98,9 +99,9 @@ namespace ProjectB.Meta
         }
 
         /// <summary>
-        /// Counts the time since the player was last here and adds the income to the pending pile (up to the cap).
-        /// Returns the coins added. Absences shorter than the minimum, a clock set back and a player without a best run
-        /// earn nothing; the stamp moves to now in every case.
+        /// Counts the time since the game was last open and adds the income to the pending pile (up to the cap). Called on
+        /// start. Returns the coins added. Absences shorter than the minimum, a clock set back and a player without a best
+        /// run earn nothing; the stamp moves to now in every case.
         /// </summary>
         public int CountAbsence()
         {
@@ -151,9 +152,8 @@ namespace ProjectB.Meta
             return CountAbsence();
         }
 
-        private void StampWhilePresent(SaveData data)
+        private void StampOnSave(SaveData data)
         {
-            if (presence != null && !presence.IsPresent) return;
             data.lastSeenUtc = clock.UtcUnixSeconds();
         }
 

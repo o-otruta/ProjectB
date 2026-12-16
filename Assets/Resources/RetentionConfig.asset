@@ -15,7 +15,7 @@ MonoBehaviour:
   offlineRatePercentPerHour: 10
   offlineMinCoinsPerHour: 50
   offlineBaseCapHours: 2
-  offlineMinAwayMinutes: 5
+  offlineMinAwayMinutes: 30
   playtimeGifts:
   - minutes: 2
     coinPercentOfBest: 15
