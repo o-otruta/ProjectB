@@ -9,11 +9,12 @@ using ProjectB.Data.Enemies;
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// The run's single stream of events and mutators (plan 22.1d1): each event slot of the run schedule starts either
-    /// an event from the map's pool or a mutator, never both at once, through <see cref="RunEventService"/>.
-    /// A slot waits while another event or mutator runs, in the map's boss fight, while the wave flow is frozen and
-    /// during the first run's FTUE windows; the queue does not grow — a newer slot drops a waiting one, and so does a
-    /// clock jump (DEV menu, staged scenes, a new run): the waiting slot belongs to the time the clock left.
+    /// Starts the run's events (plan 22.1d1, one kind since 22.13): at each event slot of <see cref="RunTimeline"/> —
+    /// one in each window between two bosses — it picks an event of the map's pool by weight, not the last one when
+    /// another fits, and starts it through <see cref="RunEventService"/>. A slot waits while another event runs, in the
+    /// map's boss fight, while the spawn flow is frozen and during the first run's FTUE windows; the queue does not grow —
+    /// a newer slot drops a waiting one, and so does a clock jump (DEV menu, staged scenes, a new run): the waiting slot
+    /// belongs to the time the clock left. The boss fight ends a running event.
     /// Picks draw from the timeline's seeded stream: one run seed with the same play gives the same events at the same
     /// moments. Zero-GC per tick.
     /// </summary>
@@ -26,8 +27,8 @@ namespace ProjectB.Enemies
         private readonly EnemyScaling injectedScaling;
         private readonly MapBossDirector bossDirector;
         private readonly Action<RunBeatEvent> cachedOnBeat;
-        private readonly RunEventType[] eventBuffer = new RunEventType[8];
-        private readonly List<RunMutatorData> mutatorBuffer = new List<RunMutatorData>(8);
+        private readonly List<RunEventData> pickBuffer = new List<RunEventData>(8);
+        private readonly List<float> weightBuffer = new List<float>(8);
         private int seenJumpCount;
         private bool isSubscribed;
 
@@ -53,7 +54,7 @@ namespace ProjectB.Enemies
         /// <summary>Index of the slot waiting to start, or -1.</summary>
         public int PendingSlot { get; private set; } = -1;
 
-        /// <summary>Slots that started an event or a mutator this run.</summary>
+        /// <summary>Slots that started an event this run.</summary>
         public int StartedCount { get; private set; }
 
         /// <summary>Slots dropped this run: a newer slot came while they waited, or nothing in the pool fit.</summary>
@@ -78,10 +79,10 @@ namespace ProjectB.Enemies
             if (events == null) return;
             DropPendingOnClockJump();
 
-            // A mutator does not run into the boss fight.
-            if (events.IsMutatorActive && IsBossPhase)
+            // No event runs into the boss fight.
+            if (events.IsEventActive && IsBossPhase)
             {
-                events.EndCurrentMutator(completed: true);
+                events.FinishCurrentEvent();
             }
 
             if (PendingSlot >= 0) TryStartPending();
@@ -107,31 +108,9 @@ namespace ProjectB.Enemies
         {
             if (!IsStreamFree()) return;
 
-            int slotIndex = PendingSlot;
             PendingSlot = -1;
-            RunScheduleConfig schedule = timeline.Schedule;
-            if (schedule.eventSlots == null || slotIndex >= schedule.eventSlots.Length)
-            {
-                DroppedCount++;
-                return;
-            }
-
-            float now = timeline.Clock.Seconds;
-            bool started;
-            RunEventSlot slot = schedule.eventSlots[slotIndex];
-            if (slot.kind == RunEventSlotKind.Mutator)
-            {
-                RunMutatorData mutator = PickMutator(now);
-                started = mutator != null && events.StartMutator(mutator);
-            }
-            else
-            {
-                RunEventType type = slot.reservedEvent != RunEventType.None
-                    ? PickReservedEvent(schedule, now, slot.reservedEvent) : PickEvent(schedule, now);
-                started = type != RunEventType.None && events.StartEvent(type);
-            }
-
-            if (started) StartedCount++;
+            RunEventData picked = PickEvent(timeline.Schedule, timeline.Clock.Seconds);
+            if (picked != null && events.StartEvent(picked)) StartedCount++;
             else DroppedCount++;
         }
 
@@ -139,7 +118,7 @@ namespace ProjectB.Enemies
         {
             if (events == null || enemySpawner == null || timeline == null) return false;
             if (enemySpawner.IsHeroDead || enemySpawner.IsAttractMode || enemySpawner.IsSpawnFrozen) return false;
-            if (events.IsEventActive || events.IsMutatorActive) return false;
+            if (events.IsEventActive) return false;
             if (IsBossPhase) return false;
             EnemyScaling scaling = injectedScaling ?? enemySpawner.Scaling;
             return !scaling.IsFtueWindow(enemySpawner.IsFtueRun);
@@ -148,74 +127,41 @@ namespace ProjectB.Enemies
         // In the boss fight and after the victory (22.1e).
         private bool IsBossPhase => bossDirector != null && bossDirector.HoldsRunMoments;
 
-        /// <summary>An event of the pool open at <paramref name="now"/>, not the last one when another fits.</summary>
-        private RunEventType PickEvent(RunScheduleConfig schedule, float now)
+        /// <summary>An event of the pool open at <paramref name="now"/> by weight, not the last one when another fits.</summary>
+        private RunEventData PickEvent(RunScheduleConfig schedule, float now)
         {
-            EnemyRulesConfig cfg = events.Config;
-            if (cfg == null || schedule.eventPool == null) return RunEventType.None;
+            if (events.Config == null || !events.Config.eventsEnabled || schedule == null || schedule.eventPool == null)
+                return null;
 
-            int count = CollectEvents(schedule, cfg, now, events.LastTriggeredEventType);
-            if (count == 0) count = CollectEvents(schedule, cfg, now, RunEventType.None);
-            return count > 0 ? eventBuffer[timeline.Random.Range(0, count)] : RunEventType.None;
-        }
+            float total = Collect(schedule.eventPool, now, events.LastTriggeredEventType);
+            if (pickBuffer.Count == 0) total = Collect(schedule.eventPool, now, RunEventType.None);
+            if (pickBuffer.Count == 0) return null;
 
-        private RunEventType PickReservedEvent(RunScheduleConfig schedule, float now, RunEventType type)
-        {
-            if (events.Config?.eventsEnabled != true || schedule.eventPool == null || !events.CanStartEvent(type))
-                return RunEventType.None;
-            foreach (RunEventPoolEntry entry in schedule.eventPool)
-                if (entry.type == type && now >= entry.fromSeconds) return type;
-            return RunEventType.None;
-        }
-
-        private int CollectEvents(RunScheduleConfig schedule, EnemyRulesConfig cfg, float now, RunEventType skip)
-        {
-            int count = 0;
-            for (int i = 0; i < schedule.eventPool.Length && count < eventBuffer.Length; i++)
-            {
-                RunEventPoolEntry entry = schedule.eventPool[i];
-                if (entry.reservedOnly || entry.type == RunEventType.None || entry.type == skip || now < entry.fromSeconds) continue;
-                if (!cfg.eventsEnabled || !events.CanStartEvent(entry.type)) continue;
-                eventBuffer[count++] = entry.type;
-            }
-            return count;
-        }
-
-        /// <summary>A mutator open at <paramref name="now"/> by weight, not the last one when another fits.</summary>
-        private RunMutatorData PickMutator(float now)
-        {
-            EnemyRulesConfig cfg = events.Config;
-            if (cfg == null || !cfg.mutatorsEnabled || cfg.mutators == null) return null;
-
-            CollectMutators(cfg, now, events.LastTriggeredMutatorType);
-            if (mutatorBuffer.Count == 0) CollectMutators(cfg, now, RunMutatorType.None);
-            if (mutatorBuffer.Count == 0) return null;
-
-            float totalWeight = 0f;
-            for (int i = 0; i < mutatorBuffer.Count; i++)
-            {
-                totalWeight += Math.Max(0.01f, mutatorBuffer[i].selectionWeight);
-            }
-
-            float roll = timeline.Random.Value * totalWeight;
+            float roll = timeline.Random.Value * total;
             float acc = 0f;
-            for (int i = 0; i < mutatorBuffer.Count; i++)
+            for (int i = 0; i < pickBuffer.Count; i++)
             {
-                acc += Math.Max(0.01f, mutatorBuffer[i].selectionWeight);
-                if (roll < acc) return mutatorBuffer[i];
+                acc += weightBuffer[i];
+                if (roll < acc) return pickBuffer[i];
             }
-            return mutatorBuffer[mutatorBuffer.Count - 1];
+            return pickBuffer[pickBuffer.Count - 1];
         }
 
-        private void CollectMutators(EnemyRulesConfig cfg, float now, RunMutatorType skip)
+        private float Collect(RunEventPoolEntry[] pool, float now, RunEventType skip)
         {
-            mutatorBuffer.Clear();
-            for (int i = 0; i < cfg.mutators.Count; i++)
+            pickBuffer.Clear();
+            weightBuffer.Clear();
+            float total = 0f;
+            for (int i = 0; i < pool.Length; i++)
             {
-                RunMutatorData candidate = cfg.mutators[i];
-                if (candidate == null || !candidate.IsEligibleAt(now) || candidate.mutatorType == skip) continue;
-                mutatorBuffer.Add(candidate);
+                RunEventPoolEntry entry = pool[i];
+                if (entry == null || !entry.IsOpenAt(now) || entry.data.type == skip) continue;
+                if (!events.CanStartEvent(entry.data)) continue;
+                pickBuffer.Add(entry.data);
+                weightBuffer.Add(entry.weight);
+                total += entry.weight;
             }
+            return total;
         }
     }
 }

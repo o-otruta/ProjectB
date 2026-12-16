@@ -144,7 +144,7 @@ namespace ProjectB.Tests.EditMode
         // ---------- Mini-boss shards ----------
 
         [Test]
-        public void MiniBossBonusShards_AddedBeforeMutatorMultiplier()
+        public void MiniBossBonusShards_AddedBeforeEventMultiplier()
         {
             var bus = new GameEventBus();
             var runStats = new RunStatistics();
@@ -157,7 +157,7 @@ namespace ProjectB.Tests.EditMode
             bus.Publish(new EnemyDiedEvent(Vector3.zero, null, false, wasMiniBoss: true));
             Assert.AreEqual(2, runStats.BossShardsEarned, "1 base + 1 bonus");
 
-            mods.MutatorMiniBossShardMultiplier = 2;
+            mods.EventMiniBossShardMultiplier = 2;
             bus.Publish(new EnemyDiedEvent(Vector3.zero, null, false, wasMiniBoss: true));
             Assert.AreEqual(6, runStats.BossShardsEarned, "(1 + 1) × 2 = 4 more");
         }

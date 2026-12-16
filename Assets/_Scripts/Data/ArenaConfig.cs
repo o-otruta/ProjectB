@@ -192,7 +192,7 @@ namespace ProjectB.Data
         [Tooltip("Bias placing flowers, mushrooms and small ruins inside/near lawns (0 = uniform, 1 = strong lawn preference).")]
         [Range(0f, 1f)] public float PropLawnBias = 0.82f;
 
-        [Header("Dynamic Arena Respawn (moments: RunScheduleConfig.livingArenaSeconds)")]
+        [Header("Dynamic Arena Respawn (after each mini-boss: LivingArenaService)")]
         [Min(0)]
         public int DynamicRespawnMinBarrels = 2;
 

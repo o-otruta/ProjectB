@@ -12,7 +12,7 @@ namespace ProjectB.Enemies
     /// with the schedule's own HP and damage multipliers instead of the horde's curve. It leads the run's phase
     /// <see cref="RunPhase.Horde"/> → <see cref="RunPhase.Boss"/> and publishes <see cref="RunPhaseChangedEvent"/>.
     /// In the boss phase the horde keeps <see cref="RunScheduleConfig.bossFodderShare"/> of the alive target (fodder only)
-    /// and no mini-boss, event or mutator starts. When the boss dies from damage the run is won (22.1e): the phase becomes
+    /// and no mini-boss or event starts. When the boss dies from damage the run is won (22.1e): the phase becomes
     /// <see cref="RunPhase.Victory"/> and <see cref="RunVictoryEvent"/> goes out once (<c>RunVictoryService</c> ends the
     /// run). A victory waits for Playing (a LevelUp or a pause in the same frame) and loses to the hero's death. A boss
     /// gone without dying (DEV clock jump, scene unload) is no victory: the phase returns to the horde.
@@ -57,7 +57,7 @@ namespace ProjectB.Enemies
         public bool IsBossPhase => phase == RunPhase.Boss;
         /// <summary>The map's boss was killed: the run is won (22.1e).</summary>
         public bool IsVictory => phase == RunPhase.Victory;
-        /// <summary>No mini-boss, event or mutator starts: in the boss fight and after the victory.</summary>
+        /// <summary>No mini-boss or event starts: in the boss fight and after the victory.</summary>
         public bool HoldsRunMoments => phase != RunPhase.Horde;
         public RunScheduleConfig Schedule => provider.Schedule;
 

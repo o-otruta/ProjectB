@@ -21,7 +21,7 @@ MonoBehaviour:
   descriptionKey: ach.all_wave_events.desc
   icon: {fileID: 21300000, guid: 2e985263a352cc64d82987e06d0a3865, type: 3}
   conditionType: 22
-  targetValue: 3
+  targetValue: 4
   targetId: 
   conditionParam: 0
   runConstraint:
@@ -29,7 +29,6 @@ MonoBehaviour:
     maxActiveAbilities: -1
     maxPassiveAbilities: -1
     noRerolls: 0
-    maxRunSeconds: 0
   rewardType: 3
   rewardValue: 1600
   rewardId: 

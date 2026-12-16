@@ -514,30 +514,14 @@ namespace ProjectB.Meta
         public void OnRunEventCompleted(RunEventType eventType)
         {
             if (eventType == RunEventType.None) return;
-            string name = RunEventName(eventType);
+            string name = eventType.ToString();
             AddProgressByType(AchievementConditionType.RunEventsCompleted, 1, name);
             AddSetMemberByType(AchievementConditionType.UniqueRunEvents, name);
-        }
-
-        public void OnMutatorSurvived(RunMutatorType mutatorType)
-        {
-            AddSetMemberByType(AchievementConditionType.UniqueMutators, mutatorType.ToString());
         }
 
         public void OnSecondWindTriggered()
         {
             AddProgressByType(AchievementConditionType.SecondWindTriggers, 1);
-        }
-
-        private static string RunEventName(RunEventType type)
-        {
-            switch (type)
-            {
-                case RunEventType.GoldGoblin: return "GoldGoblin";
-                case RunEventType.BloodMoon: return "BloodMoon";
-                case RunEventType.EliteAmbush: return "EliteAmbush";
-                default: return type.ToString();
-            }
         }
     }
 }

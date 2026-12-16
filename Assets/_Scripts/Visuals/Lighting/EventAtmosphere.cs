@@ -6,7 +6,7 @@ namespace ProjectB.Visuals
 {
     /// <summary>
     /// The look of run events over the lighting preset (22.1h2, split out of the event service): Blood Moon tints the
-    /// key light red, a fog mutator draws its fog and light tint. Both blend in and out over the preset's base, which
+    /// key light red, a fog event draws its fog and light tint. Both blend in and out over the preset's base, which
     /// <see cref="LightingPresetService"/> hands over (<see cref="SetBase"/>) or which is read from the light and
     /// <see cref="RenderSettings"/> the first time it is needed. Plain state, driven by
     /// <see cref="ProjectB.Enemies.RunEventService"/>; zero GC allocations per tick.
@@ -30,13 +30,13 @@ namespace ProjectB.Visuals
         private float baseFogStartDistance;
         private float baseFogEndDistance;
         private float baseFogDensity;
-        private RunMutatorData fogMutator;
+        private RunEventData fogEvent;
 
-        /// <summary>0 without fog, 1 with the fog mutator's fog fully in.</summary>
+        /// <summary>0 without fog, 1 with the fog event's fog fully in.</summary>
         public float FogBlend => fogBlend;
 
         /// <summary>Alpha of the full-screen fog vignette for the fog now on screen.</summary>
-        public float FogOverlayTargetAlpha => fogMutator != null ? Mathf.Clamp01(fogMutator.fogOverlayAlpha) * fogBlend : 0f;
+        public float FogOverlayTargetAlpha => fogEvent != null ? Mathf.Clamp01(fogEvent.fogOverlayAlpha) * fogBlend : 0f;
 
         public float SnowEmissionScale => hailLook != null ? Mathf.Lerp(1f, hailLook.snowMultiplier, hailBlend) : 1f;
         public float BloodMoonBlend => bloodMoonBlend;
@@ -66,17 +66,16 @@ namespace ProjectB.Visuals
             baseLightIntensity = light.intensity;
         }
 
-        /// <summary>A fog mutator started: its fog blends over the fog of this moment.</summary>
-        public void BeginFog(Light light, RunMutatorData mutator)
+        /// <summary>A fog event started: its fog blends over the fog of this moment.</summary>
+        public void BeginFog(Light light, RunEventData fog)
         {
             CaptureLightBase(light);
             CaptureFogBase();
-            fogMutator = mutator;
+            fogEvent = fog;
         }
 
-        /// <summary>Blends fog and light toward what the running event and mutator ask for.</summary>
-        public void Tick(float deltaTime, Light light, bool bloodMoon, RunMutatorData mutator,
-            HailConfig hail = null)
+        /// <summary>Blends fog and light toward what the running event asks for (null: none runs).</summary>
+        public void Tick(float deltaTime, Light light, RunEventData active, HailConfig hail = null)
         {
             if (hail != null) hailLook = hail;
             if (hailLook != null)
@@ -84,8 +83,8 @@ namespace ProjectB.Visuals
                 hailBlend = Mathf.MoveTowards(hailBlend, hail != null ? 1f : 0f, deltaTime * 2.5f);
                 if (hailBlend <= 0f && hail == null) hailLook = null;
             }
-            UpdateFog(deltaTime, mutator);
-            UpdateLight(deltaTime, light, bloodMoon);
+            UpdateFog(deltaTime, active);
+            UpdateLight(deltaTime, light, active != null && active.enableBloodMoonLight);
         }
 
         /// <summary>Puts the preset's light and fog back at once (run end, teardown).</summary>
@@ -116,10 +115,10 @@ namespace ProjectB.Visuals
             Color targetColor = baseLightColor;
             float targetIntensity = baseLightIntensity;
 
-            if (fogBlend > 0.001f && fogMutator != null)
+            if (fogBlend > 0.001f && fogEvent != null)
             {
-                targetColor = Color.Lerp(targetColor, fogMutator.directionalLightTint, fogBlend);
-                targetIntensity = Mathf.Lerp(targetIntensity, baseLightIntensity * fogMutator.directionalLightIntensityScale, fogBlend);
+                targetColor = Color.Lerp(targetColor, fogEvent.directionalLightTint, fogBlend);
+                targetIntensity = Mathf.Lerp(targetIntensity, baseLightIntensity * fogEvent.directionalLightIntensityScale, fogBlend);
             }
 
             if (bloodMoonBlend > 0.001f)
@@ -151,13 +150,13 @@ namespace ProjectB.Visuals
             baseFogDensity = RenderSettings.fogDensity;
         }
 
-        private void UpdateFog(float deltaTime, RunMutatorData mutator)
+        private void UpdateFog(float deltaTime, RunEventData active)
         {
-            bool wantFog = mutator != null && mutator.enableFogVisuals;
+            bool wantFog = active != null && active.enableFogVisuals;
             if (wantFog)
             {
                 CaptureFogBase();
-                fogMutator = mutator;
+                fogEvent = active;
             }
 
             float target = wantFog ? 1f : 0f;
@@ -172,21 +171,21 @@ namespace ProjectB.Visuals
 
             fogBlend = Mathf.MoveTowards(fogBlend, target, deltaTime * 2.0f);
 
-            if (fogBlend > 0.001f && fogMutator != null)
+            if (fogBlend > 0.001f && fogEvent != null)
             {
                 RenderSettings.fog = true;
                 RenderSettings.fogMode = FogMode.Linear;
-                // Mutator fog distances are hero-relative; add how far the lens backed the camera off (19.7.4).
+                // Event fog distances are hero-relative; add how far the lens backed the camera off (19.7.4).
                 float fogBias = CurrentFogBias();
-                float defaultStart = Mathf.Max(fogMutator.fogEndDistance * 2.5f, 45f) + fogBias;
-                float defaultEnd = Mathf.Max(fogMutator.fogEndDistance * 3.5f, 75f) + fogBias;
+                float defaultStart = Mathf.Max(fogEvent.fogEndDistance * 2.5f, 45f) + fogBias;
+                float defaultEnd = Mathf.Max(fogEvent.fogEndDistance * 3.5f, 75f) + fogBias;
                 bool hasVisibleBaseFog = hasFogBase && baseFogEnabled && baseFogEndDistance + fogBias < 200f;
-                Color baseColor = hasVisibleBaseFog ? baseFogColor : fogMutator.fogColor;
+                Color baseColor = hasVisibleBaseFog ? baseFogColor : fogEvent.fogColor;
                 float baseStart = hasVisibleBaseFog ? baseFogStartDistance + fogBias : defaultStart;
                 float baseEnd = hasVisibleBaseFog ? baseFogEndDistance + fogBias : defaultEnd;
-                RenderSettings.fogColor = Color.Lerp(baseColor, fogMutator.fogColor, fogBlend);
-                RenderSettings.fogStartDistance = Mathf.Lerp(baseStart, Mathf.Max(1f, fogMutator.fogStartDistance) + fogBias, fogBlend);
-                RenderSettings.fogEndDistance = Mathf.Lerp(baseEnd, Mathf.Max(fogMutator.fogStartDistance + 1f, fogMutator.fogEndDistance) + fogBias, fogBlend);
+                RenderSettings.fogColor = Color.Lerp(baseColor, fogEvent.fogColor, fogBlend);
+                RenderSettings.fogStartDistance = Mathf.Lerp(baseStart, Mathf.Max(1f, fogEvent.fogStartDistance) + fogBias, fogBlend);
+                RenderSettings.fogEndDistance = Mathf.Lerp(baseEnd, Mathf.Max(fogEvent.fogStartDistance + 1f, fogEvent.fogEndDistance) + fogBias, fogBlend);
             }
             else if (!wantFog && fogBlend <= 0.001f)
             {
@@ -197,7 +196,7 @@ namespace ProjectB.Visuals
         private void RestoreFog()
         {
             fogBlend = 0f;
-            fogMutator = null;
+            fogEvent = null;
             if (!hasFogBase) return;
             RenderSettings.fog = baseFogEnabled;
             RenderSettings.fogMode = baseFogMode;

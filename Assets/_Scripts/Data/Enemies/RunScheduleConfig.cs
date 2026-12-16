@@ -45,45 +45,29 @@ namespace ProjectB.Data.Enemies
         public int targetAlive;
     }
 
-    /// <summary>What a slot of the event stream starts (22.1d1): an event from the pool or a mutator.</summary>
-    public enum RunEventSlotKind
-    {
-        Event = 0,
-        Mutator = 1
-    }
-
-    /// <summary>One slot of the run's single stream of events and mutators.</summary>
+    /// <summary>An event of the map's pool: how likely it is and the run second from which it may start.</summary>
     [Serializable]
-    public struct RunEventSlot
+    public class RunEventPoolEntry
     {
-        [Min(0f)]
-        [Tooltip("Run second of the slot before the jitter")]
-        public float seconds;
-
-        public RunEventSlotKind kind;
-        [Tooltip("A reserved event from the pool. Its slot keeps the authored time without jitter.")]
-        public RunEventType reservedEvent;
-    }
-
-    /// <summary>An event of the map's pool and the run second from which a slot may pick it.</summary>
-    [Serializable]
-    public struct RunEventPoolEntry
-    {
-        public RunEventType type;
-        [Tooltip("Only reserved slots may start this event.")]
-        public bool reservedOnly;
+        public RunEventData data;
 
         [Min(0f)]
-        [Tooltip("Run second from which an event slot may pick this event")]
+        [Tooltip("Relative weighted probability among the events open at that moment")]
+        public float weight = 1f;
+
+        [Min(0f)]
+        [Tooltip("Run second from which this event may start")]
         public float fromSeconds;
+
+        public bool IsOpenAt(float seconds) =>
+            data != null && data.type != RunEventType.None && weight > 0f && seconds >= fromSeconds;
     }
 
     /// <summary>
     /// The schedule of one map's run by run time (plan 22.1c): who can spawn when, and how enemy HP, damage, drops and
     /// elite chance grow with the minutes. Curves are keyed in minutes of run time (<c>RunClock</c>).
-    /// Since 22.1d1 it also holds the run's moments: mini-bosses, the stream of events and mutators and the living
-    /// arena (<c>RunTimeline</c> fires them). Since 22.1d2 the map's boss comes at <see cref="bossTimeSeconds"/>
-    /// (<c>MapBossDirector</c>).
+    /// Since 22.1d1 it also holds the run's moments: mini-bosses and the run events (<c>RunTimeline</c> fires them).
+    /// Since 22.1d2 the map's boss comes at <see cref="bossTimeSeconds"/> (<c>MapBossDirector</c>).
     /// </summary>
     [CreateAssetMenu(fileName = "RunSchedule", menuName = "ProjectB/Data/Enemies/RunSchedule")]
     public class RunScheduleConfig : ScriptableObject
@@ -157,21 +141,61 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Run seconds a mini-boss arrives at. None arrive in the boss fight.")]
         public float[] miniBossSeconds = Array.Empty<float>();
 
-        [Header("Event Stream")]
-        [Tooltip("One stream of events and mutators: each slot starts an event or a mutator, never both at once. " +
-                 "A slot waits while another event or mutator runs; a newer slot drops a waiting one. None start in the boss fight.")]
-        public RunEventSlot[] eventSlots = Array.Empty<RunEventSlot>();
-
-        [Min(0f)]
-        [Tooltip("Each slot moves by a seeded random offset in ±this many seconds")]
-        public float eventSlotJitterSeconds = 10f;
-
-        [Tooltip("Events an event slot picks from (never the same one twice in a row when another fits)")]
+        [Header("Run Events")]
+        [Tooltip("Events the run picks from: one event between each two bosses in a row (mini-bosses and the map's boss), " +
+                 "never the same one twice in a row when another fits. None start in the boss fight.")]
         public RunEventPoolEntry[] eventPool = Array.Empty<RunEventPoolEntry>();
 
-        [Header("Living Arena")]
-        [Tooltip("Run seconds new barrels and a Challenge Shrine appear near the hero (no banner)")]
-        public float[] livingArenaSeconds = Array.Empty<float>();
+        [Min(0f)]
+        [Tooltip("An event starts no sooner than this many seconds after a boss's moment")]
+        public float eventClearAfterBossSeconds = 30f;
+
+        [Min(0f)]
+        [Tooltip("An event starts no later than this many seconds before the next boss's moment")]
+        public float eventClearBeforeBossSeconds = 60f;
+
+        /// <summary>True when the pool can start an event of <paramref name="type"/>.</summary>
+        public bool HasEvent(RunEventType type) => FindEvent(type) != null;
+
+        /// <summary>The pool's event of <paramref name="type"/>, or null.</summary>
+        public RunEventData FindEvent(RunEventType type)
+        {
+            if (type == RunEventType.None || eventPool == null) return null;
+            for (int i = 0; i < eventPool.Length; i++)
+            {
+                RunEventData data = eventPool[i]?.data;
+                if (data != null && data.type == type) return data;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// The windows of the run's events (22.13): one between each two bosses in a row — the mini-bosses and the map's
+        /// boss — from <see cref="eventClearAfterBossSeconds"/> after the first to <see cref="eventClearBeforeBossSeconds"/>
+        /// before the second (x = from, y = to). Windows that come out empty are skipped. Allocates: once per run.
+        /// </summary>
+        public Vector2[] BuildEventWindows()
+        {
+            var bosses = new List<float>((miniBossSeconds?.Length ?? 0) + 1);
+            if (miniBossSeconds != null)
+            {
+                for (int i = 0; i < miniBossSeconds.Length; i++)
+                {
+                    if (miniBossSeconds[i] < bossTimeSeconds) bosses.Add(Mathf.Max(0f, miniBossSeconds[i]));
+                }
+            }
+            bosses.Add(bossTimeSeconds);
+            bosses.Sort();
+
+            var windows = new List<Vector2>(bosses.Count);
+            for (int i = 1; i < bosses.Count; i++)
+            {
+                float from = bosses[i - 1] + eventClearAfterBossSeconds;
+                float to = bosses[i] - eventClearBeforeBossSeconds;
+                if (to >= from) windows.Add(new Vector2(from, to));
+            }
+            return windows.ToArray();
+        }
 
         public float EvaluateHp(float seconds) => Evaluate(hpByMinute, seconds, 1f, 0.1f);
         public float EvaluateDamage(float seconds) => Evaluate(damageByMinute, seconds, 1f, 0.1f);

@@ -5,8 +5,8 @@ namespace ProjectB.Data.Enemies
 {
     /// <summary>
     /// Rules for enemies beyond the map's schedule (22.1h3, was EnemyRulesConfig): elite archetypes, mini-boss and boss
-    /// rewards, Boss Shards, Vacuum Magnet drops, the leash and anti-kite, the cap of living enemies, run events and
-    /// mutators. When and how often an enemy spawns is the run schedule (<see cref="RunScheduleConfig"/>).
+    /// rewards, Boss Shards, Vacuum Magnet drops, the leash and anti-kite, the cap of living enemies, the switch of
+    /// run events and the Gold Goblin. When and how often an enemy spawns is the run schedule (<see cref="RunScheduleConfig"/>).
     /// </summary>
     [CreateAssetMenu(fileName = "EnemyRulesConfig", menuName = "ProjectB/Data/Enemies/EnemyRulesConfig")]
     public class EnemyRulesConfig : ScriptableObject
@@ -136,43 +136,11 @@ namespace ProjectB.Data.Enemies
         [Tooltip("Глобальный лимит одновременно живых врагов на арене (орда, события, призывы).")]
         public int maxActiveEnemies = 300;
 
-        [Header("Run Events (Sprint 10; slots: RunScheduleConfig.eventSlots)")]
-        [Tooltip("Включить события из пула карты (Gold Goblin, Blood Moon, Elite Ambush)")]
+        [Header("Run Events (data: RunEventData; pool and moments: RunScheduleConfig.eventPool)")]
+        [Tooltip("Let the run schedule start events from the map's pool")]
         public bool eventsEnabled = true;
 
         [Tooltip("Данные убегающего лут-гоблина для события Gold Goblin")]
         public FleeingLootEnemyData goldGoblinData;
-
-        public float goldGoblinDuration = 18f;
-
-        public float bloodMoonDuration = 20f;
-        public float bloodMoonEnemySpeedMultiplier = 1.2f;
-        public float bloodMoonXpMultiplier = 2f;
-        public float bloodMoonCoinMultiplier = 2f;
-
-        public float eliteAmbushRadius = 12f;
-        public int eliteAmbushCoinReward = 50;
-        public int eliteAmbushCoinBurstCount = 10;
-
-        [Header("Run Mutators (Sprint 16.3)")]
-        [Tooltip("Let mutator slots of the run schedule start mutators (Fog, Elite Surge, Glass Horde)")]
-        public bool mutatorsEnabled = true;
-
-        [Tooltip("The mutators a mutator slot picks from")]
-        public List<RunMutatorData> mutators = new List<RunMutatorData>();
-
-        public RunMutatorData FindMutatorByType(RunMutatorType type)
-        {
-            if (type == RunMutatorType.None || mutators == null) return null;
-            for (int i = 0; i < mutators.Count; i++)
-            {
-                RunMutatorData m = mutators[i];
-                if (m != null && m.mutatorType == type)
-                {
-                    return m;
-                }
-            }
-            return null;
-        }
     }
 }

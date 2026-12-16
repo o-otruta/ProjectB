@@ -60,7 +60,7 @@ namespace ProjectB.Tests.EditMode
         public void Catalog_Has50Plus_WithEveryCategory_LocalizationKeysAndIcons()
         {
             var all = manager.GetAllAchievements();
-            Assert.AreEqual(57, all.Count);
+            Assert.AreEqual(56, all.Count);
 
             var categories = new HashSet<AchievementCategory>();
             var ids = new HashSet<string>();
@@ -217,8 +217,10 @@ namespace ProjectB.Tests.EditMode
             manager.OnRunEventCompleted(RunEventType.BloodMoon);
             Assert.AreEqual(2, Progress("all_wave_events"));
             Assert.AreEqual(2, Progress("gold_goblin_5"), "Other events don't count as goblins");
-            manager.OnRunEventCompleted(RunEventType.EliteAmbush);
-            Assert.IsTrue(Completed("all_wave_events"), "All 3 events complete Eventful");
+            manager.OnRunEventCompleted(RunEventType.Fog);
+            Assert.AreEqual(3, Progress("all_wave_events"), "Fog is an event too (22.13)");
+            manager.OnRunEventCompleted(RunEventType.EliteSurge);
+            Assert.IsTrue(Completed("all_wave_events"), "4 different events complete Eventful");
 
             manager.OnReactionTriggered("steam", 1);
             manager.OnReactionTriggered("steam", 1);
@@ -229,13 +231,13 @@ namespace ProjectB.Tests.EditMode
             var storage = new InMemorySaveStorage();
             using var saveA = new SaveManager(storage);
             var mgrA = new AchievementManager(saveA);
-            mgrA.OnMutatorSurvived(RunMutatorType.Fog);
+            mgrA.OnRunEventCompleted(RunEventType.Fog);
             saveA.Save();
             using var saveB = new SaveManager(storage);
             var mgrB = new AchievementManager(saveB);
-            mgrB.OnMutatorSurvived(RunMutatorType.Fog);
-            saveB.Data.achievementProgress.TryGetValue("all_mutators", out int mutators);
-            Assert.AreEqual(1, mutators);
+            mgrB.OnRunEventCompleted(RunEventType.Fog);
+            saveB.Data.achievementProgress.TryGetValue("all_wave_events", out int events);
+            Assert.AreEqual(1, events);
         }
 
         [Test]

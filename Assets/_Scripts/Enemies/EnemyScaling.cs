@@ -7,7 +7,7 @@ namespace ProjectB.Enemies
 {
     /// <summary>
     /// Enemy multipliers at a moment of the run (plan 22.1c): HP, damage, coins, XP, coin chance and elite chance from
-    /// the run schedule's curves, with the first run's FTUE windows and the active run mutator.
+    /// the run schedule's curves, with the first run's FTUE windows and the running event.
     /// The moment is the run clock; the attract fight pins it to its staged moment. Zero-GC.
     /// </summary>
     public sealed class EnemyScaling
@@ -48,12 +48,12 @@ namespace ProjectB.Enemies
 
         public bool IsFtueWindow(bool isFtueRun) => TryGetFtueWindow(isFtueRun, out _);
 
-        public void GetDifficulty(bool isFtueRun, out float hpMultiplier, out float damageMultiplier, bool applyMutatorHp = true)
+        public void GetDifficulty(bool isFtueRun, out float hpMultiplier, out float damageMultiplier, bool applyEventHp = true)
         {
-            GetDifficultyAt(Seconds, isFtueRun, out hpMultiplier, out damageMultiplier, applyMutatorHp);
+            GetDifficultyAt(Seconds, isFtueRun, out hpMultiplier, out damageMultiplier, applyEventHp);
         }
 
-        public void GetDifficultyAt(float seconds, bool isFtueRun, out float hpMultiplier, out float damageMultiplier, bool applyMutatorHp = true)
+        public void GetDifficultyAt(float seconds, bool isFtueRun, out float hpMultiplier, out float damageMultiplier, bool applyEventHp = true)
         {
             RunScheduleConfig schedule = provider.Schedule;
             hpMultiplier = schedule.EvaluateHp(seconds);
@@ -65,18 +65,18 @@ namespace ProjectB.Enemies
                 damageMultiplier = Mathf.Max(0.1f, damageMultiplier * Mathf.Max(0.1f, ftue.damageMultiplier));
             }
 
-            if (applyMutatorHp && modifiers != null)
+            if (applyEventHp && modifiers != null)
             {
-                hpMultiplier = Mathf.Max(0.1f, hpMultiplier * modifiers.MutatorEnemyHpMultiplier);
+                hpMultiplier = Mathf.Max(0.1f, hpMultiplier * modifiers.EventEnemyHpMultiplier);
             }
         }
 
-        /// <summary>Chance a spawned enemy becomes an elite now (none in an FTUE window), with the mutator's multiplier.</summary>
+        /// <summary>Chance a spawned enemy becomes an elite now (none in an FTUE window), with the running event's multiplier.</summary>
         public float GetEliteChance(bool isFtueRun)
         {
             float seconds = Seconds;
             if (TryGetFtueWindowAt(seconds, isFtueRun, out _)) return 0f;
-            float mult = modifiers != null ? modifiers.MutatorEliteChanceMultiplier : 1f;
+            float mult = modifiers != null ? modifiers.EventEliteChanceMultiplier : 1f;
             return Mathf.Clamp01(provider.Schedule.EvaluateEliteChance(seconds) * mult);
         }
 

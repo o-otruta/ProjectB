@@ -155,6 +155,8 @@ namespace ProjectB.Core
                 builder.RegisterEntryPoint<RunTimeline>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<MiniBossSpawner>(Lifetime.Scoped).AsSelf();
                 builder.RegisterEntryPoint<RunEventScheduler>(Lifetime.Scoped).AsSelf();
+                // 22.13: a dead mini-boss brings new barrels and a shrine; a cleared shrine drops a magnet.
+                builder.RegisterEntryPoint<LivingArenaService>(Lifetime.Scoped).AsSelf();
                 // LevelUp, pause and the Game Over panel let the Web shader warmup's later part run (21.17).
                 builder.RegisterEntryPoint<GameplayQuietMoments>(Lifetime.Scoped);
                 builder.RegisterEntryPoint<BossEncounter>(Lifetime.Scoped).AsSelf();
@@ -215,7 +217,7 @@ namespace ProjectB.Core
                 // The hero's status badges by the health bar and the quiet glow of a damaging status (22.4d).
                 builder.RegisterComponentInHierarchy<HeroStatusHudUI>();
                 builder.RegisterComponentInHierarchy<HeroStatusGlowUI>();
-                builder.RegisterComponentInHierarchy<MutatorFogOverlayUI>();
+                builder.RegisterComponentInHierarchy<EventFogOverlayUI>();
                 builder.RegisterComponentInHierarchy<DebugCheatMenu>();
                 builder.RegisterComponentInHierarchy<AchievementPopupUI>();
                 builder.RegisterComponentInHierarchy<PauseMenuUI>();

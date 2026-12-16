@@ -604,7 +604,6 @@ namespace ProjectB.Core.Benchmark
 
             if (runEvents != null && heroHealth != null)
             {
-                if (runEvents.IsMutatorActive) runEvents.EndCurrentMutator(false);
                 if (runEvents.IsEventActive) runEvents.EndCurrentEvent(false, heroHealth.transform.position);
             }
 

@@ -1,55 +1,46 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using VContainer;
-using ProjectB.Arena;
 using ProjectB.Core;
 using ProjectB.Core.Events;
 using ProjectB.Data.Enemies;
-using ProjectB.LevelUp;
+using ProjectB.Arena;
 using ProjectB.Player;
 using ProjectB.Visuals;
 
 namespace ProjectB.Enemies
 {
     /// <summary>
-    /// Runs the run's events (Gold Goblin, Blood Moon, Elite Ambush) and mutators (Fog, Elite Surge, Glass Horde) once
-    /// started: their state, enemies, rewards and modifiers. They start from the run schedule's event stream
-    /// (<see cref="RunEventScheduler"/>, which picks what and when) or the DEV menu; a mutator lasts its combat seconds.
-    /// Their look over the lighting preset — Blood Moon light, mutator fog — is <see cref="EventAtmosphere"/>.
-    /// Zero GC allocations during Update.
+    /// Runs the run's events once started (22.13: events and mutators are one kind of thing, <see cref="RunEventData"/>):
+    /// one at a time, for its combat seconds, with its multipliers on the horde and the rewards. Gold Goblin and Hail
+    /// also put their actor on the arena. Events start from the run schedule (<see cref="RunEventScheduler"/>, which
+    /// picks what and when) or the DEV menu. Their look over the lighting preset — Blood Moon light, fog — is
+    /// <see cref="EventAtmosphere"/>. Zero GC allocations during Update.
     /// </summary>
     public class RunEventService : MonoBehaviour
     {
+        public const string EVENTS_RESOURCE_FOLDER = "RunEvents";
+
         [SerializeField] private EnemyRulesConfig overrideConfig;
         [SerializeField] private Light arenaDirectionalLight;
 
         private EnemySpawner enemySpawner;
         private HeroHealth heroHealth;
-        private HeroEconomy heroEconomy;
-        private CoinManager coinManager;
-        private VacuumMagnetSpawner vacuumMagnetSpawner;
         private GameEventBus eventBus;
         private GameManager gameManager;
         private EnemyRuntimeModifiers enemyRuntimeModifiers;
+        private RunLaunchContext launchContext;
+        private RunScheduleProvider scheduleProvider;
+        private RunEventData[] catalog;
 
-        private readonly List<EnemyBase> ambushElites = new List<EnemyBase>(4);
         private Action<EnemyBase> cachedGoblinDiedHandler;
-        private Action<EnemyBase> cachedAmbushEliteDiedHandler;
 
-        private RunEventType activeEventType = RunEventType.None;
+        private RunEventData activeEvent;
         private RunEventType lastTriggeredEventType = RunEventType.None;
         private float eventDuration;
         private float remainingTime;
-        private int ambushTotalElites;
-        private float nextAmbushPruneTime;
         private FleeingLootEnemy activeGoldGoblin;
         private bool isSubscribed;
-
-        private RunMutatorData activeMutator;
-        private RunMutatorType lastTriggeredMutatorType = RunMutatorType.None;
-        private float mutatorRemainingSeconds;
-        private float mutatorDurationSeconds;
 
         private bool hasSearchedForLight;
         private EventAtmosphere atmosphere = new();
@@ -58,62 +49,37 @@ namespace ProjectB.Enemies
         private HailEvent hail;
         private int seenJumpCount;
 
-        public RunEventType ActiveEventType => activeEventType;
-        public bool IsEventActive => activeEventType != RunEventType.None;
-        public bool IsBloodMoonActive => activeEventType == RunEventType.BloodMoon;
+        public RunEventData ActiveEvent => activeEvent;
+        public RunEventType ActiveEventType => activeEvent != null ? activeEvent.type : RunEventType.None;
+        public bool IsEventActive => activeEvent != null;
         public float EventDuration => eventDuration;
         public float RemainingTime => remainingTime;
         public float NormalizedRemainingTime => eventDuration > 0.001f ? Mathf.Clamp01(remainingTime / eventDuration) : 1f;
         public RunEventType LastTriggeredEventType => lastTriggeredEventType;
-        public int AmbushTotalElites => ambushTotalElites;
-        public int AmbushRemainingElites => ambushElites.Count;
         public FleeingLootEnemy ActiveGoldGoblin => activeGoldGoblin;
         public Light ArenaDirectionalLight => arenaDirectionalLight;
 
-        /// <summary>Blood Moon light and mutator fog over the lighting preset.</summary>
+        /// <summary>Blood Moon light and event fog over the lighting preset.</summary>
         public EventAtmosphere Atmosphere => atmosphere;
 
-        public RunMutatorData ActiveMutator => activeMutator;
-        public RunMutatorType ActiveMutatorType => activeMutator != null ? activeMutator.mutatorType : RunMutatorType.None;
-        public bool IsMutatorActive => activeMutator != null && activeMutator.mutatorType != RunMutatorType.None;
-        public RunMutatorType LastTriggeredMutatorType => lastTriggeredMutatorType;
-        public float MutatorRemainingSeconds => mutatorRemainingSeconds;
-        public float MutatorDurationSeconds => mutatorDurationSeconds;
-        public float NormalizedMutatorRemaining => mutatorDurationSeconds > 0.001f ? Mathf.Clamp01(mutatorRemainingSeconds / mutatorDurationSeconds) : 0f;
-        public float ActiveMutatorXpMultiplier => activeMutator != null ? Mathf.Max(0.1f, activeMutator.xpMultiplier) : 1f;
-        public float ActiveMutatorCoinMultiplier => activeMutator != null ? Mathf.Max(0.1f, activeMutator.coinMultiplier) : 1f;
-        public float ActiveXpMultiplier => (IsBloodMoonActive ? BloodMoonXpMultiplier : 1f) * ActiveMutatorXpMultiplier;
-        public float ActiveCoinMultiplier => (IsBloodMoonActive ? BloodMoonCoinMultiplier : 1f) * ActiveMutatorCoinMultiplier;
+        /// <summary>XP of kills is multiplied by this while the event runs.</summary>
+        public float ActiveXpMultiplier => activeEvent != null ? Mathf.Max(0.1f, activeEvent.xpMultiplier) : 1f;
 
-        public float BloodMoonXpMultiplier
-        {
-            get
-            {
-                EnemyRulesConfig cfg = ActiveConfig;
-                return cfg != null ? Mathf.Max(1f, cfg.bloodMoonXpMultiplier) : 2f;
-            }
-        }
-
-        public float BloodMoonCoinMultiplier
-        {
-            get
-            {
-                EnemyRulesConfig cfg = ActiveConfig;
-                return cfg != null ? Mathf.Max(1f, cfg.bloodMoonCoinMultiplier) : 2f;
-            }
-        }
+        /// <summary>Coins of kills are multiplied by this while the event runs.</summary>
+        public float ActiveCoinMultiplier => activeEvent != null ? Mathf.Max(0.1f, activeEvent.coinMultiplier) : 1f;
 
         private EnemyRulesConfig ActiveConfig => overrideConfig != null ? overrideConfig : (enemySpawner != null ? enemySpawner.Config : null);
 
-        /// <summary>The enemy rules this service runs on (its override or the wave manager's).</summary>
+        /// <summary>The enemy rules this service runs on (its override or the spawner's).</summary>
         public EnemyRulesConfig Config => ActiveConfig;
+
+        /// <summary>The map's events (its run schedule's pool); empty without a schedule.</summary>
+        public RunEventPoolEntry[] Pool => scheduleProvider?.Schedule?.eventPool ?? Array.Empty<RunEventPoolEntry>();
 
         [Inject]
         public void Construct(
             EnemySpawner enemySpawner,
             HeroHealth heroHealth,
-            HeroEconomy heroEconomy = null,
-            CoinManager coinManager = null,
             VacuumMagnetSpawner vacuumMagnetSpawner = null,
             GameEventBus eventBus = null,
             GameManager gameManager = null,
@@ -121,18 +87,17 @@ namespace ProjectB.Enemies
             RunLaunchContext launchContext = null,
             RunClock runClock = null,
             HailEvent hail = null,
-            EventAtmosphere atmosphere = null)
+            EventAtmosphere atmosphere = null,
+            RunScheduleProvider scheduleProvider = null)
         {
             this.enemySpawner = enemySpawner;
             this.heroHealth = heroHealth;
-            this.heroEconomy = heroEconomy;
-            this.coinManager = coinManager;
-            this.vacuumMagnetSpawner = vacuumMagnetSpawner;
             this.eventBus = eventBus;
             this.gameManager = gameManager;
             this.launchContext = launchContext;
             this.runClock = runClock;
             this.hail = hail;
+            this.scheduleProvider = scheduleProvider;
             if (atmosphere != null) this.atmosphere = atmosphere;
             seenJumpCount = runClock != null ? runClock.JumpCount : 0;
             this.enemyRuntimeModifiers = enemyRuntimeModifiers ?? enemySpawner?.RuntimeModifiers;
@@ -163,13 +128,7 @@ namespace ProjectB.Enemies
         private void Awake()
         {
             cachedGoblinDiedHandler = HandleGoldGoblinDied;
-            cachedAmbushEliteDiedHandler = HandleAmbushEliteDied;
-            EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
-            if (mods != null)
-            {
-                mods.EventSpeedMultiplier = 1f;
-                mods.ResetMutatorModifiers();
-            }
+            ResolveEnemyModifiers()?.ResetEventModifiers();
         }
 
         private void Start()
@@ -186,19 +145,14 @@ namespace ProjectB.Enemies
         private void OnDisable()
         {
             Unsubscribe();
-            if (activeEventType == RunEventType.Hail) EndCurrentEvent(completed: false, Vector3.zero);
+            if (ActiveEventType == RunEventType.Hail) EndCurrentEvent(completed: false, Vector3.zero);
         }
 
         private void OnDestroy()
         {
-            EndCurrentMutator(completed: false);
+            EndCurrentEvent(completed: false, Vector3.zero);
             Unsubscribe();
-            EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
-            if (mods != null)
-            {
-                mods.EventSpeedMultiplier = 1f;
-                mods.ResetMutatorModifiers();
-            }
+            ResolveEnemyModifiers()?.ResetEventModifiers();
             atmosphere.RestoreImmediate(arenaDirectionalLight);
             CleanupTrackedEntities();
         }
@@ -209,8 +163,6 @@ namespace ProjectB.Enemies
             eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
             isSubscribed = true;
         }
-
-        private RunLaunchContext launchContext;
 
         private void Unsubscribe()
         {
@@ -232,184 +184,122 @@ namespace ProjectB.Enemies
             if (deltaTime < 0f) return;
             EndOnClockJump();
 
-            atmosphere.Tick(deltaTime, arenaDirectionalLight, activeEventType == RunEventType.BloodMoon, activeMutator,
-                activeEventType == RunEventType.Hail ? hail.Atmosphere : null);
+            atmosphere.Tick(deltaTime, arenaDirectionalLight, activeEvent,
+                ActiveEventType == RunEventType.Hail ? hail.Atmosphere : null);
 
-            if (activeMutator != null)
+            if (activeEvent == null || eventDuration <= 0f) return;
+
+            remainingTime -= deltaTime;
+            if (remainingTime <= 0f)
             {
-                mutatorRemainingSeconds -= deltaTime;
-                if (mutatorRemainingSeconds <= 0f)
-                {
-                    EndCurrentMutator(completed: true);
-                }
-            }
-
-            if (activeEventType == RunEventType.None) return;
-
-            if (activeEventType == RunEventType.EliteAmbush)
-            {
-                nextAmbushPruneTime -= deltaTime;
-                if (nextAmbushPruneTime <= 0f)
-                {
-                    nextAmbushPruneTime = 0.25f;
-                    PruneDeadAmbushElites();
-                }
-                return;
-            }
-
-            if (eventDuration > 0f)
-            {
-                remainingTime -= deltaTime;
-                if (remainingTime <= 0f)
-                {
-                    remainingTime = 0f;
-                    HandleTimedEventExpired();
-                }
+                remainingTime = 0f;
+                FinishCurrentEvent();
             }
         }
 
         /// <summary>
-        /// A clock jump (DEV menu, staged scenes) clears the arena: the event and the mutator of the moment the clock
-        /// left end unfinished, with no reward, and the light and the fog come back at once. Elites of an ambush
-        /// returned to the pool are not a cleared ambush. An event or a mutator started after the jump belongs to the
-        /// new moment.
+        /// A clock jump (DEV menu, staged scenes) clears the arena: the event of the moment the clock left ends
+        /// unfinished, with no reward, and the light and the fog come back at once. An event started after the jump
+        /// belongs to the new moment.
         /// </summary>
         private void EndOnClockJump()
         {
             if (runClock == null || runClock.JumpCount == seenJumpCount) return;
             seenJumpCount = runClock.JumpCount;
-            if (activeEventType == RunEventType.None && activeMutator == null) return;
+            if (activeEvent == null) return;
             EndCurrentEvent(completed: false, Vector3.zero);
-            EndCurrentMutator(completed: false);
             atmosphere.RestoreImmediate(arenaDirectionalLight);
         }
 
-        public bool StartMutator(RunMutatorType type)
+        /// <summary>The map's event of <paramref name="type"/>, else the shared one from Resources (DEV, tests), or null.</summary>
+        public RunEventData FindEvent(RunEventType type)
         {
-            if (type == RunMutatorType.None) return false;
-            EnemyRulesConfig cfg = ActiveConfig;
-            RunMutatorData mutator = cfg != null ? cfg.FindMutatorByType(type) : null;
-            return StartMutator(mutator);
+            if (type == RunEventType.None) return null;
+            RunEventData data = scheduleProvider?.Schedule != null ? scheduleProvider.Schedule.FindEvent(type) : null;
+            if (data != null) return data;
+
+            catalog ??= Resources.LoadAll<RunEventData>(EVENTS_RESOURCE_FOLDER);
+            for (int i = 0; i < catalog.Length; i++)
+            {
+                if (catalog[i] != null && catalog[i].type == type) return catalog[i];
+            }
+            return null;
         }
 
-        public bool StartMutator(RunMutatorData mutator)
+        /// <summary>True when <paramref name="type"/> can start now (its data and its actor exist).</summary>
+        public bool CanStartEvent(RunEventType type) => CanStartEvent(FindEvent(type));
+
+        public bool CanStartEvent(RunEventData data)
         {
-            if (mutator == null || mutator.mutatorType == RunMutatorType.None) return false;
-            // A start in the frame of a jump first ends what the jump left behind.
-            EndOnClockJump();
-
-            if (activeEventType != RunEventType.None)
+            if (data == null) return false;
+            return data.type switch
             {
-                EndCurrentEvent(completed: false, Vector3.zero);
-            }
-            if (activeMutator != null)
-            {
-                EndCurrentMutator(completed: false);
-            }
-
-            activeMutator = mutator;
-            lastTriggeredMutatorType = mutator.mutatorType;
-            mutatorDurationSeconds = Mathf.Max(1f, mutator.durationSeconds);
-            mutatorRemainingSeconds = mutatorDurationSeconds;
-
-            EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
-            if (mods != null)
-            {
-                mods.MutatorEnemyHpMultiplier = mutator.enemyHpMultiplier;
-                mods.MutatorEnemyCountMultiplier = mutator.enemyCountMultiplier;
-                mods.MutatorEliteChanceMultiplier = mutator.eliteChanceMultiplier;
-                mods.MutatorXpMultiplier = mutator.xpMultiplier;
-                mods.MutatorCoinMultiplier = mutator.coinMultiplier;
-                mods.MutatorMiniBossShardMultiplier = mutator.miniBossShardMultiplier;
-            }
-
-            if (mutator.enableFogVisuals)
-            {
-                atmosphere.BeginFog(arenaDirectionalLight, mutator);
-            }
-
-            string title = !string.IsNullOrEmpty(mutator.titleKey)
-                ? Loc.Get(mutator.titleKey, mutator.titleFallback)
-                : mutator.titleFallback;
-            string subtitle = !string.IsNullOrEmpty(mutator.subtitleKey)
-                ? Loc.Get(mutator.subtitleKey, mutator.subtitleFallback)
-                : mutator.subtitleFallback;
-
-            eventBus?.Publish(new RunMutatorStartedEvent(
-                mutator.mutatorType,
-                title,
-                subtitle,
-                mutatorDurationSeconds));
-            return true;
-        }
-
-        public void EndCurrentMutator(bool completed)
-        {
-            if (activeMutator == null) return;
-
-            RunMutatorType endedType = activeMutator.mutatorType;
-            activeMutator = null;
-            mutatorRemainingSeconds = 0f;
-            mutatorDurationSeconds = 0f;
-
-            ResolveEnemyModifiers()?.ResetMutatorModifiers();
-            eventBus?.Publish(new RunMutatorEndedEvent(endedType, completed));
-        }
-
-        /// <summary>True when <paramref name="type"/> can start with the current config (its enemy data exists).</summary>
-        public bool CanStartEvent(RunEventType type) => IsEventAvailable(ActiveConfig, type);
-
-        private bool IsEventAvailable(EnemyRulesConfig cfg, RunEventType type)
-        {
-            if (cfg == null) return false;
-            return type switch
-            {
-                RunEventType.GoldGoblin => cfg.goldGoblinData != null,
-                RunEventType.BloodMoon => true,
+                RunEventType.None => false,
+                RunEventType.GoldGoblin => ActiveConfig != null && ActiveConfig.goldGoblinData != null && enemySpawner != null,
                 RunEventType.Hail => hail != null && hail.IsAvailable,
-                RunEventType.EliteAmbush => enemySpawner != null && enemySpawner.Scaling.Roster.Count > 0,
-                _ => false
+                _ => true
             };
         }
 
-        public bool StartEvent(RunEventType type)
+        public bool StartEvent(RunEventType type) => StartEvent(FindEvent(type));
+
+        public bool StartEvent(RunEventData data)
         {
-            if (type == RunEventType.None || (type == RunEventType.Hail && !CanStartEvent(type))) return false;
-            EnemyRulesConfig cfg = ActiveConfig;
-            if (cfg == null) return false;
+            if (!CanStartEvent(data)) return false;
             // A start in the frame of a jump first ends what the jump left behind.
             EndOnClockJump();
+            EndCurrentEvent(completed: false, Vector3.zero);
 
-            if (activeEventType != RunEventType.None)
-            {
-                EndCurrentEvent(completed: false, Vector3.zero);
-            }
-            if (activeMutator != null)
-            {
-                EndCurrentMutator(completed: false);
-            }
-
-            switch (type)
+            float duration = Mathf.Max(1f, data.durationSeconds);
+            switch (data.type)
             {
                 case RunEventType.GoldGoblin:
-                    return StartGoldGoblin(cfg);
-                case RunEventType.BloodMoon:
-                    return StartBloodMoon(cfg);
-                case RunEventType.EliteAmbush:
-                    return StartEliteAmbush(cfg);
+                    if (!SpawnGoldGoblin(ActiveConfig)) return false;
+                    break;
                 case RunEventType.Hail:
                     if (!hail.Start()) return false;
-                    BeginEventState(type, hail.Duration, Loc.Get("event.hail.title", "Hail"),
-                        Loc.FormatInt("event.hail.subtitle", Mathf.RoundToInt(hail.Duration)));
-                    return true;
-                default:
-                    return false;
+                    duration = Mathf.Max(1f, hail.Duration);
+                    break;
             }
+
+            activeEvent = data;
+            lastTriggeredEventType = data.type;
+            eventDuration = duration;
+            remainingTime = duration;
+            ApplyModifiers(data);
+
+            if (data.enableBloodMoonLight) atmosphere.CaptureLightBase(arenaDirectionalLight);
+            if (data.enableFogVisuals) atmosphere.BeginFog(arenaDirectionalLight, data);
+
+            string title = Loc.Resolve(data.titleKey, data.titleFallback);
+            if (string.IsNullOrEmpty(title)) title = Loc.Get("event.default_title", "EVENT");
+            string subtitle = Loc.Resolve(data.subtitleKey, data.subtitleFallback);
+            if (subtitle.IndexOf("{0}", StringComparison.Ordinal) >= 0)
+            {
+                int seconds = Mathf.RoundToInt(duration);
+                subtitle = !string.IsNullOrEmpty(data.subtitleKey)
+                    ? Loc.FormatInt(data.subtitleKey, seconds)
+                    : string.Format(subtitle, seconds);
+            }
+
+            eventBus?.Publish(new RunEventStartedEvent(data.type, title, subtitle, duration));
+            return true;
         }
 
-        private bool StartGoldGoblin(EnemyRulesConfig cfg)
+        private void ApplyModifiers(RunEventData data)
         {
-            if (cfg.goldGoblinData == null || enemySpawner == null) return false;
+            EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
+            if (mods == null) return;
+            mods.EventSpeedMultiplier = data.enemySpeedMultiplier;
+            mods.EventEnemyHpMultiplier = data.enemyHpMultiplier;
+            mods.EventEnemyCountMultiplier = data.enemyCountMultiplier;
+            mods.EventEliteChanceMultiplier = data.eliteChanceMultiplier;
+            mods.EventMiniBossShardMultiplier = data.miniBossShardMultiplier;
+        }
+
+        private bool SpawnGoldGoblin(EnemyRulesConfig cfg)
+        {
+            if (cfg == null || cfg.goldGoblinData == null || enemySpawner == null) return false;
 
             Vector3 center = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
             Vector3 spawnPos = enemySpawner.HasCameraSpawnBounds
@@ -422,90 +312,18 @@ namespace ProjectB.Enemies
             if (cachedGoblinDiedHandler == null) cachedGoblinDiedHandler = HandleGoldGoblinDied;
             activeGoldGoblin.OnDied -= cachedGoblinDiedHandler;
             activeGoldGoblin.OnDied += cachedGoblinDiedHandler;
-
-            BeginEventState(
-                RunEventType.GoldGoblin,
-                cfg.goldGoblinDuration,
-                Loc.Get("event.gold_goblin.title", "GOLD GOBLIN!"),
-                Loc.Get("event.gold_goblin.subtitle", "SLAY IT BEFORE IT ESCAPES!"));
             return true;
         }
 
-        private bool StartBloodMoon(EnemyRulesConfig cfg)
+        /// <summary>
+        /// The event's time is up (or the boss fight cut it): it ends completed, except a Gold Goblin still alive —
+        /// it escapes and the event ends without its reward.
+        /// </summary>
+        public void FinishCurrentEvent()
         {
-            atmosphere.CaptureLightBase(arenaDirectionalLight);
-            EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
-            if (mods != null) mods.EventSpeedMultiplier = Mathf.Max(1f, cfg.bloodMoonEnemySpeedMultiplier);
-            BeginEventState(
-                RunEventType.BloodMoon,
-                cfg.bloodMoonDuration,
-                Loc.Get("event.blood_moon.title", "BLOOD MOON!"),
-                Loc.Get("event.blood_moon.subtitle", "x2 XP & COINS  •  +20% ENEMY SPEED"));
-            return true;
-        }
+            if (activeEvent == null) return;
 
-        private bool StartEliteAmbush(EnemyRulesConfig cfg)
-        {
-            if (enemySpawner == null) return false;
-
-            CleanupTrackedEntities();
-            Vector3 center = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            center.y = 0f;
-            float radius = Mathf.Max(5f, cfg.eliteAmbushRadius);
-            float baseAngle = enemySpawner.SpawnRng.Range(0f, Mathf.PI * 2f);
-
-            if (cachedAmbushEliteDiedHandler == null) cachedAmbushEliteDiedHandler = HandleAmbushEliteDied;
-
-            for (int i = 0; i < 3; i++)
-            {
-                float angle = baseAngle + (Mathf.PI * 2f / 3f) * i;
-                Vector3 dir = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
-                float offscreenRadius = enemySpawner.HasCameraSpawnBounds
-                    ? enemySpawner.GetOffscreenSpawnDistance(dir, extraMargin: 1.5f)
-                    : 0f;
-                float effectiveRadius = Mathf.Max(radius, offscreenRadius);
-                Vector3 desired = center + dir * effectiveRadius;
-                Vector3 safePos = enemySpawner.GetValidPositionNear(desired, 0f, 1.5f);
-                EliteArchetype archetype = i switch
-                {
-                    0 => EliteArchetype.Berserker,
-                    1 => EliteArchetype.Juggernaut,
-                    _ => EliteArchetype.HasteAura
-                };
-
-                EnemyBase elite = enemySpawner.SpawnChallengeElite(safePos, archetype);
-                if (elite != null && !elite.IsDead)
-                {
-                    elite.OnDied -= cachedAmbushEliteDiedHandler;
-                    elite.OnDied += cachedAmbushEliteDiedHandler;
-                    ambushElites.Add(elite);
-                }
-            }
-
-            if (ambushElites.Count == 0) return false;
-
-            ambushTotalElites = ambushElites.Count;
-            nextAmbushPruneTime = 0.25f;
-            BeginEventState(
-                RunEventType.EliteAmbush,
-                0f,
-                Loc.Get("event.elite_ambush.title", "ELITE AMBUSH!"),
-                Loc.Get("event.elite_ambush.subtitle", "DEFEAT 3 ELITES FOR MAGNET & COINS!"));
-            return true;
-        }
-
-        private void BeginEventState(RunEventType type, float duration, string title, string subtitle)
-        {
-            activeEventType = type;
-            lastTriggeredEventType = type;
-            eventDuration = Mathf.Max(0f, duration);
-            remainingTime = eventDuration;
-            eventBus?.Publish(new RunEventStartedEvent(type, title, subtitle, eventDuration));
-        }
-
-        private void HandleTimedEventExpired()
-        {
-            if (activeEventType == RunEventType.GoldGoblin)
+            if (activeEvent.type == RunEventType.GoldGoblin)
             {
                 if (activeGoldGoblin != null && !activeGoldGoblin.IsDead)
                 {
@@ -526,7 +344,7 @@ namespace ProjectB.Enemies
 
         private void HandleGoldGoblinDied(EnemyBase enemy)
         {
-            if (enemy != activeGoldGoblin || activeEventType != RunEventType.GoldGoblin) return;
+            if (enemy != activeGoldGoblin || ActiveEventType != RunEventType.GoldGoblin) return;
 
             if (cachedGoblinDiedHandler != null)
             {
@@ -537,101 +355,17 @@ namespace ProjectB.Enemies
             EndCurrentEvent(completed: true, rewardPos);
         }
 
-        private void HandleAmbushEliteDied(EnemyBase enemy)
-        {
-            if (enemy != null)
-            {
-                if (cachedAmbushEliteDiedHandler != null)
-                {
-                    enemy.OnDied -= cachedAmbushEliteDiedHandler;
-                }
-                ambushElites.Remove(enemy);
-            }
-
-            if (activeEventType != RunEventType.EliteAmbush) return;
-
-            if (ambushElites.Count <= 0)
-            {
-                Vector3 rewardPos = enemy != null ? enemy.transform.position : (heroHealth != null ? heroHealth.transform.position : Vector3.zero);
-                GrantEliteAmbushReward(rewardPos);
-                EndCurrentEvent(completed: true, rewardPos);
-            }
-        }
-
-        private void PruneDeadAmbushElites()
-        {
-            if (activeEventType != RunEventType.EliteAmbush) return;
-
-            Vector3 lastKnownPos = heroHealth != null ? heroHealth.transform.position : Vector3.zero;
-            bool removed = false;
-            for (int i = ambushElites.Count - 1; i >= 0; i--)
-            {
-                EnemyBase elite = ambushElites[i];
-                if (elite == null || elite.IsDead || !elite.gameObject.activeInHierarchy)
-                {
-                    if (elite != null)
-                    {
-                        lastKnownPos = elite.transform.position;
-                        if (cachedAmbushEliteDiedHandler != null) elite.OnDied -= cachedAmbushEliteDiedHandler;
-                    }
-                    ambushElites.RemoveAt(i);
-                    removed = true;
-                }
-            }
-
-            if (removed && ambushElites.Count <= 0)
-            {
-                GrantEliteAmbushReward(lastKnownPos);
-                EndCurrentEvent(completed: true, lastKnownPos);
-            }
-        }
-
-        private void GrantEliteAmbushReward(Vector3 rewardPos)
-        {
-            EnemyRulesConfig cfg = ActiveConfig;
-            int totalCoins = cfg != null ? Mathf.Max(0, cfg.eliteAmbushCoinReward) : 50;
-            int burstCount = cfg != null ? Mathf.Max(1, cfg.eliteAmbushCoinBurstCount) : 10;
-
-            if (totalCoins > 0)
-            {
-                if (coinManager != null)
-                {
-                    coinManager.EnsureInitialized();
-                    int perPickup = Mathf.Max(1, totalCoins / burstCount);
-                    int remainder = totalCoins - perPickup * burstCount;
-                    for (int i = 0; i < burstCount; i++)
-                    {
-                        int amount = perPickup + (i < remainder ? 1 : 0);
-                        Vector2 scatter = UnityEngine.Random.insideUnitCircle * 1.6f;
-                        coinManager.SpawnCoin(rewardPos + new Vector3(scatter.x, 0f, scatter.y), amount);
-                    }
-                }
-                else
-                {
-                    heroEconomy?.AddCoin(totalCoins);
-                }
-            }
-
-            vacuumMagnetSpawner?.SpawnVacuumMagnet(rewardPos);
-        }
-
         public void EndCurrentEvent(bool completed, Vector3 rewardPosition)
         {
-            if (activeEventType == RunEventType.None) return;
+            if (activeEvent == null) return;
 
-            RunEventType endedType = activeEventType;
-            activeEventType = RunEventType.None;
+            RunEventType endedType = activeEvent.type;
+            activeEvent = null;
             eventDuration = 0f;
             remainingTime = 0f;
-            ambushTotalElites = 0;
 
-            if (endedType == RunEventType.Hail) hail.Stop();
-
-            if (endedType == RunEventType.BloodMoon)
-            {
-                EnemyRuntimeModifiers mods = ResolveEnemyModifiers();
-                if (mods != null) mods.EventSpeedMultiplier = 1f;
-            }
+            if (endedType == RunEventType.Hail) hail?.Stop();
+            ResolveEnemyModifiers()?.ResetEventModifiers();
 
             CleanupTrackedEntities();
             eventBus?.Publish(new RunEventEndedEvent(endedType, completed, rewardPosition));
@@ -640,7 +374,6 @@ namespace ProjectB.Enemies
         private void OnRunEnded(RunEndedEvent _)
         {
             EndCurrentEvent(completed: false, Vector3.zero);
-            EndCurrentMutator(completed: false);
             atmosphere.RestoreImmediate(arenaDirectionalLight);
         }
 
@@ -651,15 +384,6 @@ namespace ProjectB.Enemies
                 if (cachedGoblinDiedHandler != null) activeGoldGoblin.OnDied -= cachedGoblinDiedHandler;
                 activeGoldGoblin = null;
             }
-
-            for (int i = 0; i < ambushElites.Count; i++)
-            {
-                if (ambushElites[i] != null && cachedAmbushEliteDiedHandler != null)
-                {
-                    ambushElites[i].OnDied -= cachedAmbushEliteDiedHandler;
-                }
-            }
-            ambushElites.Clear();
         }
 
         private void ResolveDirectionalLight()

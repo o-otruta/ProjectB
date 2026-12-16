@@ -63,6 +63,7 @@ MonoBehaviour:
     debutSeconds: 705
     endSeconds: 0
     spawnWeight: 0.8
+  formations: []
   hpByMinute:
     serializedVersion: 2
     m_Curve:
@@ -1225,30 +1226,21 @@ MonoBehaviour:
     damageMultiplier: 0.9
     targetAlive: 10
   miniBossSeconds:
-  - 240
-  - 480
-  - 720
-  eventSlots:
-  - seconds: 90
-    kind: 0
-  - seconds: 200
-    kind: 0
-  - seconds: 350
-    kind: 0
-  - seconds: 555
-    kind: 1
-  - seconds: 660
-    kind: 0
-  - seconds: 800
-    kind: 1
-  eventSlotJitterSeconds: 10
-  eventPool:
-  - type: 2
-    fromSeconds: 60
-  - type: 3
-    fromSeconds: 60
-  - type: 4
-    fromSeconds: 300
-  livingArenaSeconds:
+  - 60
   - 300
   - 600
+  eventPool:
+  - data: {fileID: 11400000, guid: d93a33de4eba9b34bbb845c9c1dd9075, type: 2}
+    weight: 1
+    fromSeconds: 0
+  - data: {fileID: 11400000, guid: 22de0285c38ba484fb4b0fa70dde13f0, type: 2}
+    weight: 1
+    fromSeconds: 0
+  - data: {fileID: 11400000, guid: 9cbbac016adb78e4b830b8731fc99106, type: 2}
+    weight: 1
+    fromSeconds: 0
+  - data: {fileID: 11400000, guid: 8af9f0bba59529341ac857ffc9c77b4c, type: 2}
+    weight: 1
+    fromSeconds: 330
+  eventClearAfterBossSeconds: 30
+  eventClearBeforeBossSeconds: 60

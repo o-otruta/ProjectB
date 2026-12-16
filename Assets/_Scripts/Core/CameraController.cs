@@ -86,7 +86,7 @@ namespace ProjectB.Core
                 return (DistanceScale * CameraDistanceScale - 1f) * offset.magnitude;
             }
         }
-        /// <summary>The gameplay camera, for systems outside the run scope (fog of lighting presets and mutators).</summary>
+        /// <summary>The gameplay camera, for systems outside the run scope (fog of lighting presets and events).</summary>
         public static CameraController Active { get; private set; }
         /// <summary>The Camera this controller drives (null before it is cached).</summary>
         public Camera ViewCamera => cam;

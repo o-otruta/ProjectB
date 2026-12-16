@@ -77,8 +77,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 0
       value: 1.25
-      inSlope: 0.15000000625
-      outSlope: 0.15000000625
+      inSlope: 0.15
+      outSlope: 0.15
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -86,7 +86,7 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 1
       value: 1.4
-      inSlope: 0.15000000625
+      inSlope: 0.15
       outSlope: 0.1625
       tangentMode: 0
       weightedMode: 0
@@ -114,7 +114,7 @@ MonoBehaviour:
       time: 7
       value: 2.3625
       inSlope: 0.1625
-      outSlope: 0.1687500625
+      outSlope: 0.16875006
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -122,8 +122,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 9
       value: 2.7
-      inSlope: 0.1687500625
-      outSlope: 0.187499975
+      inSlope: 0.16875006
+      outSlope: 0.18749997
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -131,7 +131,7 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 11
       value: 3.075
-      inSlope: 0.187499975
+      inSlope: 0.18749997
       outSlope: 0.21249995
       tangentMode: 0
       weightedMode: 0
@@ -141,7 +141,7 @@ MonoBehaviour:
       time: 13
       value: 3.5
       inSlope: 0.21249995
-      outSlope: 0.2250000875
+      outSlope: 0.22500008
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -149,7 +149,7 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 15
       value: 3.95
-      inSlope: 0.2250000875
+      inSlope: 0.22500008
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -174,7 +174,7 @@ MonoBehaviour:
       time: 1
       value: 1.284
       inSlope: 0.08400006
-      outSlope: 0.089999988
+      outSlope: 0.08999999
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -182,8 +182,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 3
       value: 1.464
-      inSlope: 0.089999988
-      outSlope: 0.083999988
+      inSlope: 0.08999999
+      outSlope: 0.08399999
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -191,8 +191,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 5
       value: 1.632
-      inSlope: 0.083999988
-      outSlope: 0.089999988
+      inSlope: 0.08399999
+      outSlope: 0.08999999
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -200,8 +200,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 7
       value: 1.812
-      inSlope: 0.089999988
-      outSlope: 0.089999988
+      inSlope: 0.08999999
+      outSlope: 0.08999999
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -209,8 +209,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 9
       value: 1.992
-      inSlope: 0.089999988
-      outSlope: 0.102000048
+      inSlope: 0.08999999
+      outSlope: 0.10200005
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -218,8 +218,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 11
       value: 2.196
-      inSlope: 0.102000048
-      outSlope: 0.1079999688
+      inSlope: 0.10200005
+      outSlope: 0.107999966
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -227,8 +227,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 13
       value: 2.412
-      inSlope: 0.1079999688
-      outSlope: 0.114000036
+      inSlope: 0.107999966
+      outSlope: 0.11400004
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -236,7 +236,7 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 15
       value: 2.64
-      inSlope: 0.114000036
+      inSlope: 0.11400004
       outSlope: 0
       tangentMode: 0
       weightedMode: 0
@@ -1233,30 +1233,21 @@ MonoBehaviour:
     damageMultiplier: 0.9
     targetAlive: 10
   miniBossSeconds:
-  - 240
-  - 480
-  - 720
-  eventSlots:
-  - seconds: 90
-    kind: 0
-  - seconds: 200
-    kind: 0
-  - seconds: 350
-    kind: 0
-  - seconds: 555
-    kind: 1
-  - seconds: 660
-    kind: 0
-  - seconds: 800
-    kind: 1
-  eventSlotJitterSeconds: 10
-  eventPool:
-  - type: 2
-    fromSeconds: 60
-  - type: 3
-    fromSeconds: 60
-  - type: 4
-    fromSeconds: 300
-  livingArenaSeconds:
+  - 60
   - 300
   - 600
+  eventPool:
+  - data: {fileID: 11400000, guid: d93a33de4eba9b34bbb845c9c1dd9075, type: 2}
+    weight: 1
+    fromSeconds: 0
+  - data: {fileID: 11400000, guid: 22de0285c38ba484fb4b0fa70dde13f0, type: 2}
+    weight: 1
+    fromSeconds: 0
+  - data: {fileID: 11400000, guid: 9cbbac016adb78e4b830b8731fc99106, type: 2}
+    weight: 1
+    fromSeconds: 0
+  - data: {fileID: 11400000, guid: 8af9f0bba59529341ac857ffc9c77b4c, type: 2}
+    weight: 1
+    fromSeconds: 330
+  eventClearAfterBossSeconds: 30
+  eventClearBeforeBossSeconds: 60

@@ -67,7 +67,7 @@ namespace ProjectB.Core
         }
 
         /// <summary>
-        /// Linear fog is set hero-relative (preset / mutator distance + <see cref="FogDistanceBias"/>) when it is applied;
+        /// Linear fog is set hero-relative (preset / event distance + <see cref="FogDistanceBias"/>) when it is applied;
         /// as the camera dollies the difference is added here so the fog band stays put around the hero.
         /// </summary>
         private void TrackFogBias()

@@ -235,26 +235,26 @@ namespace ProjectB.Enemies
             }
 
             float share = bossDirector != null ? bossDirector.HordeTargetShare : 1f;
-            float mutatorMult = enemySpawner != null && enemySpawner.RuntimeModifiers != null
-                ? enemySpawner.RuntimeModifiers.MutatorEnemyCountMultiplier
+            float eventCountMult = enemySpawner != null && enemySpawner.RuntimeModifiers != null
+                ? enemySpawner.RuntimeModifiers.EventEnemyCountMultiplier
                 : 1f;
 
             // The first run's FTUE windows keep their own small crowd (22.1c: by run time, not by wave).
             if (enemySpawner != null
                 && Scaling.TryGetFtueWindowAt(playTimeMinutes * 60f, enemySpawner.IsFtueRun, out RunFtueWindow ftue))
             {
-                float ftueTarget = Mathf.Max(1, ftue.targetAlive) * Mathf.Max(0.1f, mutatorMult);
+                float ftueTarget = Mathf.Max(1, ftue.targetAlive) * Mathf.Max(0.1f, eventCountMult);
                 return Mathf.Clamp(ftueTarget, 0f, Mathf.Max(1, maxActive));
             }
 
             if (densityConfig != null)
             {
-                return densityConfig.EvaluateEffectiveTargetAlive(playTimeMinutes, share, mutatorMult, maxActive);
+                return densityConfig.EvaluateEffectiveTargetAlive(playTimeMinutes, share, eventCountMult, maxActive);
             }
 
             float fallbackTarget = Mathf.Clamp(12f + playTimeMinutes * 24f, 12f, 230f);
             fallbackTarget *= share;
-            fallbackTarget *= Mathf.Max(0.1f, mutatorMult);
+            fallbackTarget *= Mathf.Max(0.1f, eventCountMult);
             return Mathf.Clamp(fallbackTarget, 0f, Mathf.Max(1, maxActive));
         }
 

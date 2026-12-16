@@ -60,8 +60,7 @@ namespace ProjectB.Enemies
             interval = Mathf.Max(0.05f, config.interval);
             warning = Mathf.Max(0.05f, config.warning);
             pending = new Strike[Mathf.CeilToInt(warning / interval) + 1];
-            RunEventPoolEntry[] pool = schedule?.Schedule.eventPool;
-            scheduledOnMap = pool != null && Array.Exists(pool, entry => entry.type == RunEventType.Hail);
+            scheduledOnMap = schedule?.Schedule != null && schedule.Schedule.HasEvent(RunEventType.Hail);
         }
 
         public bool IsActive { get; private set; }

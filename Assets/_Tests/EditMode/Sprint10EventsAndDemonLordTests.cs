@@ -331,7 +331,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void RunEventService_RunsAllThreeEvents()
+        public void RunEventService_RunsGoldGoblinBloodMoonEliteSurgeAndFog()
         {
             EnemyRulesConfig realConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             EnemyRulesConfig cfg = Track(Object.Instantiate(realConfig));
@@ -367,7 +367,7 @@ namespace ProjectB.Tests.EditMode
             emSo.FindProperty("overrideConfig").objectReferenceValue = cfg;
             emSo.FindProperty("arenaDirectionalLight").objectReferenceValue = dirLight;
             emSo.ApplyModifiedPropertiesWithoutUndo();
-            em.Construct(wm, heroHealth, heroEconomy, coinManager, vacuumSpawner, bus, null);
+            em.Construct(wm, heroHealth, vacuumSpawner, bus);
 
             deathHandler = new EnemyDeathHandler(xpManager, coinManager, stats, achManager, bus, wm, vacuumSpawner, null, em);
             deathHandler.Start();
@@ -403,7 +403,7 @@ namespace ProjectB.Tests.EditMode
 
                 // Timeout escape test
                 Assert.IsTrue(em.StartEvent(RunEventType.GoldGoblin));
-                em.TickEvent(cfg.goldGoblinDuration + 0.5f);
+                em.TickEvent(em.FindEvent(RunEventType.GoldGoblin).durationSeconds + 0.5f);
                 Assert.IsFalse(em.IsEventActive);
                 Assert.IsNull(em.ActiveGoldGoblin);
                 Assert.IsFalse(lastEnded.Completed);
@@ -453,35 +453,23 @@ namespace ProjectB.Tests.EditMode
                 em.TickEvent(2.0f);
                 Assert.AreEqual(Color.white.g, dirLight.color.g, 0.02f);
 
-                // C. Elite Ambush: 3 elites (Berserker, Juggernaut, HasteAura) & magnet+coins on final kill
-                Assert.IsTrue(em.StartEvent(RunEventType.EliteAmbush));
-                Assert.AreEqual(3, em.AmbushRemainingElites);
-                int ambushTypesMask = 0;
-                var elitesCopy = new List<EnemyBase>(wm.Registry.Enemies);
-                foreach (EnemyBase e in elitesCopy)
-                {
-                    if (e != null && e.IsElite)
-                    {
-                        ambushTypesMask |= 1 << (int)e.EliteType;
-                    }
-                }
-                int expectedMask = (1 << (int)EliteArchetype.Berserker)
-                    | (1 << (int)EliteArchetype.Juggernaut)
-                    | (1 << (int)EliteArchetype.HasteAura);
-                Assert.AreEqual(expectedMask, ambushTypesMask, "Elite Ambush should spawn all 3 distinct elite archetypes");
-
-                int magnetsBeforeAmbush = Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length;
-                foreach (EnemyBase e in elitesCopy)
-                {
-                    if (e != null && !e.IsDead)
-                    {
-                        e.TakeDamageFrom(999999, false, e.transform.position, isAoE: true);
-                    }
-                }
-                em.TickEvent(0.3f);
+                // C. Elite Surge (22.13: a mutator is an event): x2 elite chance and mini-boss shards while it runs.
+                Assert.IsTrue(em.StartEvent(RunEventType.EliteSurge));
+                Assert.AreEqual(2f, wm.RuntimeModifiers.EventEliteChanceMultiplier, 1e-4f);
+                Assert.AreEqual(2, wm.RuntimeModifiers.EventMiniBossShardMultiplier);
+                em.TickEvent(em.FindEvent(RunEventType.EliteSurge).durationSeconds + 0.1f);
                 Assert.IsFalse(em.IsEventActive);
-                Assert.IsTrue(lastEnded.Completed);
-                Assert.AreEqual(magnetsBeforeAmbush + 1, Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length);
+                Assert.IsTrue(lastEnded.Completed, "a timed event lived through is completed");
+                Assert.AreEqual(1f, wm.RuntimeModifiers.EventEliteChanceMultiplier, 1e-4f);
+                Assert.AreEqual(1, wm.RuntimeModifiers.EventMiniBossShardMultiplier);
+
+                // D. Fog: +50 % XP and its fog over the arena.
+                Assert.IsTrue(em.StartEvent(RunEventType.Fog));
+                Assert.AreEqual(1.5f, em.ActiveXpMultiplier, 1e-4f);
+                em.TickEvent(1f);
+                Assert.Greater(em.Atmosphere.FogBlend, 0f, "Fog draws its fog");
+                em.EndCurrentEvent(completed: false, Vector3.zero);
+                Assert.AreEqual(1f, em.ActiveXpMultiplier, 1e-4f);
                 Assert.GreaterOrEqual(startedCount, 4);
                 Assert.GreaterOrEqual(endedCount, 4);
             }
@@ -493,7 +481,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void RunEventService_ClockJump_EndsTheEventAndTheMutatorUnfinished_WithoutReward()
+        public void RunEventService_ClockJump_EndsTheEventUnfinished_WithoutReward()
         {
             EnemyRulesConfig realConfig = AssetDatabase.LoadAssetAtPath<EnemyRulesConfig>("Assets/_ScriptableObjects/EnemyRulesConfig.asset");
             EnemyRulesConfig cfg = Track(Object.Instantiate(realConfig));
@@ -519,14 +507,11 @@ namespace ProjectB.Tests.EditMode
             eventsSo.FindProperty("overrideConfig").objectReferenceValue = cfg;
             eventsSo.FindProperty("arenaDirectionalLight").objectReferenceValue = dirLight;
             eventsSo.ApplyModifiedPropertiesWithoutUndo();
-            events.Construct(spawner, heroHealth, heroEconomy, coinManager, vacuumSpawner, bus, runClock: clock);
+            events.Construct(spawner, heroHealth, vacuumSpawner, bus, runClock: clock);
 
             var ended = new List<RunEventEndedEvent>();
-            var mutatorsEnded = new List<RunMutatorEndedEvent>();
             System.Action<RunEventEndedEvent> onEnded = ended.Add;
-            System.Action<RunMutatorEndedEvent> onMutatorEnded = mutatorsEnded.Add;
             bus.Subscribe(onEnded);
-            bus.Subscribe(onMutatorEnded);
 
             // EnemySpawner.JumpToTime: the arena goes back to the pool (no deaths), then the clock moves.
             void Jump(float seconds)
@@ -537,19 +522,16 @@ namespace ProjectB.Tests.EditMode
 
             try
             {
-                // Elite Ambush: elites returned to the pool are not a cleared ambush.
-                Assert.IsTrue(events.StartEvent(RunEventType.EliteAmbush));
-                Assert.AreEqual(3, events.AmbushRemainingElites);
+                // Gold Goblin: a goblin returned to the pool is not a kill.
+                Assert.IsTrue(events.StartEvent(RunEventType.GoldGoblin));
                 int magnets = Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length;
-                int coins = Object.FindObjectsByType<CoinPickup>(FindObjectsInactive.Exclude).Length;
                 Jump(285f);
                 events.TickEvent(0.3f);
                 Assert.IsFalse(events.IsEventActive);
                 Assert.AreEqual(1, ended.Count);
-                Assert.AreEqual(RunEventType.EliteAmbush, ended[0].EventType);
-                Assert.IsFalse(ended[0].Completed, "The jump ends the ambush unfinished");
+                Assert.AreEqual(RunEventType.GoldGoblin, ended[0].EventType);
+                Assert.IsFalse(ended[0].Completed, "The jump ends the event unfinished");
                 Assert.AreEqual(magnets, Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length, "No magnet");
-                Assert.AreEqual(coins, Object.FindObjectsByType<CoinPickup>(FindObjectsInactive.Exclude).Length, "No coins");
 
                 // Blood Moon: its speed and its red light end with the jump, at once.
                 Assert.IsTrue(events.StartEvent(RunEventType.BloodMoon));
@@ -557,28 +539,28 @@ namespace ProjectB.Tests.EditMode
                 Assert.Greater(dirLight.color.r, dirLight.color.g, "Blood Moon reddens the light");
                 Jump(400f);
                 events.TickEvent(0.01f);
-                Assert.IsFalse(events.IsBloodMoonActive);
+                Assert.IsFalse(events.ActiveEventType == RunEventType.BloodMoon);
                 Assert.IsFalse(ended[ended.Count - 1].Completed);
                 Assert.AreEqual(1f, spawner.RuntimeModifiers.EventSpeedMultiplier, 0.001f);
                 Assert.AreEqual(Color.white.g, dirLight.color.g, 0.02f, "The light comes back at once");
 
-                // A mutator ends unfinished too; one started after the jump belongs to the new moment.
-                Assert.IsTrue(events.StartMutator(RunMutatorType.Fog));
+                // Fog ends unfinished too, and its fog goes; one started after the jump belongs to the new moment.
+                Assert.IsTrue(events.StartEvent(RunEventType.Fog));
                 Jump(500f);
                 events.TickEvent(0.01f);
-                Assert.IsFalse(events.IsMutatorActive);
-                Assert.AreEqual(1, mutatorsEnded.Count);
-                Assert.IsFalse(mutatorsEnded[0].Completed);
+                Assert.IsFalse(events.IsEventActive);
+                Assert.AreEqual(RunEventType.Fog, ended[ended.Count - 1].EventType);
+                Assert.IsFalse(ended[ended.Count - 1].Completed);
+                Assert.AreEqual(0f, events.Atmosphere.FogBlend, 1e-4f);
 
                 Jump(600f);
                 Assert.IsTrue(events.StartEvent(RunEventType.BloodMoon));
                 events.TickEvent(0.01f);
-                Assert.IsTrue(events.IsBloodMoonActive, "An event started after the jump keeps going");
+                Assert.IsTrue(events.ActiveEventType == RunEventType.BloodMoon, "An event started after the jump keeps going");
             }
             finally
             {
                 bus.Unsubscribe(onEnded);
-                bus.Unsubscribe(onMutatorEnded);
                 events.EndCurrentEvent(completed: false, Vector3.zero);
                 projPool.Dispose();
             }
@@ -809,7 +791,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void LivingArena_PreventsObstacleOverlap_BuildsPropInstances_AndRespawnsNearHeroEvery12Waves()
+        public void LivingArena_PreventsObstacleOverlap_BuildsPropInstances_AndRespawnsNearHeroAfterAMiniBoss()
         {
             ArenaConfig realConfig = AssetDatabase.LoadAssetAtPath<ArenaConfig>("Assets/_ScriptableObjects/ArenaConfig.asset");
             Assert.IsNotNull(realConfig);
@@ -870,28 +852,44 @@ namespace ProjectB.Tests.EditMode
             Assert.GreaterOrEqual(gen.DecorationRenderer.PropInstanceCount, 1400);
             Assert.LessOrEqual(gen.DecorationRenderer.PropInstanceCount, 1500);
 
-            // 3. Living arena (22.1d1): barrels & shrine respawn at the schedule's moments around the hero
+            // 3. Living arena (22.13): barrels & shrine respawn around the hero when a mini-boss dies
             Vector3 heroPos = new Vector3(15f, 0f, -15f);
             heroGo.transform.position = heroPos;
             int barrelsBefore = gen.SpawnedBarrels.Count;
             ChallengeShrine initialShrine = gen.ActiveShrine;
+            var (_, _, magnets) = CreatePickupManagers(heroHealth, heroEconomy, heroExp, bus, null);
+            var living = new LivingArenaService(bus, gen, magnets, heroHealth);
+            living.Initialize();
 
-            // Mark initial shrine completed so the living-arena moment spawns a fresh one; other moments do nothing
+            // Mark initial shrine completed so the living arena spawns a fresh one; other deaths do nothing
             if (initialShrine != null)
             {
                 typeof(ChallengeShrine).GetProperty("State")?.SetValue(initialShrine, ShrineState.Completed);
             }
 
-            bus.Publish(new RunBeatEvent(RunBeatKind.MiniBoss, 0, 240f));
-            bus.Publish(new RunBeatEvent(RunBeatKind.EventSlot, 0, 70f));
-            Assert.AreEqual(barrelsBefore, gen.SpawnedBarrels.Count, "Only a living-arena moment respawns barrels");
+            var mob = Track(ScriptableObject.CreateInstance<EnemyData>());
+            bus.Publish(new EnemyDiedEvent(Vector3.zero, mob, wasElite: true));
+            bus.Publish(new EnemyDiedEvent(Vector3.zero, mob, wasElite: false, wasMiniBoss: true, wasSummoned: true));
+            bus.Publish(new EnemyDiedEvent(Vector3.zero, mob, wasElite: false, wasMiniBoss: true, wasBoss: true));
+            Assert.AreEqual(barrelsBefore, gen.SpawnedBarrels.Count, "Only a mini-boss's death respawns barrels");
+            Assert.AreEqual(0, living.RespawnCount);
 
-            bus.Publish(new RunBeatEvent(RunBeatKind.LivingArena, 0, 300f));
+            bus.Publish(new EnemyDiedEvent(new Vector3(40f, 0f, 40f), mob, wasElite: false, wasMiniBoss: true));
+            Assert.AreEqual(1, living.RespawnCount);
             int barrelsAdded = gen.SpawnedBarrels.Count - barrelsBefore;
             Assert.GreaterOrEqual(barrelsAdded, cfg.DynamicRespawnMinBarrels);
             Assert.LessOrEqual(barrelsAdded, cfg.DynamicRespawnMaxBarrels);
             Assert.IsNotNull(gen.ActiveShrine);
-            Assert.AreNotSame(initialShrine, gen.ActiveShrine, "The living-arena moment should spawn a fresh ChallengeShrine near the hero");
+            Assert.AreNotSame(initialShrine, gen.ActiveShrine, "The living arena should spawn a fresh ChallengeShrine near the hero");
+
+            // A cleared shrine drops a Vacuum Magnet at the shrine.
+            int magnetsBefore = Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length;
+            bus.Publish(new ChallengeShrineEvent(ShrineEventType.Progress, heroPos, 2, 6, 0));
+            Assert.AreEqual(magnetsBefore, Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length);
+            bus.Publish(new ChallengeShrineEvent(ShrineEventType.Completed, heroPos, 0, 6, 100));
+            Assert.AreEqual(magnetsBefore + 1, Object.FindObjectsByType<VacuumMagnetPickup>(FindObjectsInactive.Exclude).Length,
+                "the shrine's reward has a magnet");
+            living.Dispose();
 
             for (int i = barrelsBefore; i < gen.SpawnedBarrels.Count; i++)
             {

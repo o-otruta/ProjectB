@@ -43,27 +43,17 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void IceWasteReservesTheTwoHailSlots_AndTheirTimesDoNotJitter()
+        public void OnlyTheIceWasteHasHail_AndItIsLikelierThere()
         {
             var ice = Resources.Load<RunScheduleConfig>("RunSchedules/RunSchedule_Ice");
-            var clock = new RunClock();
-            var bus = new GameEventBus();
-            var timeline = new RunTimeline(new RunScheduleProvider(ice), clock, bus);
-            var times = new List<float>();
-            bus.Subscribe<RunBeatEvent>(beat =>
+            RunEventPoolEntry hail = System.Array.Find(ice.eventPool, e => e.data != null && e.data.type == RunEventType.Hail);
+            Assert.IsNotNull(hail, "hail is the waste's event");
+            foreach (RunEventPoolEntry e in ice.eventPool)
             {
-                if (beat.Kind == RunBeatKind.EventSlot && ice.eventSlots[beat.Index].reservedEvent == RunEventType.Hail)
-                    times.Add(beat.Seconds);
-            });
-            timeline.Reseed(424242);
-            clock.Tick(850f, GameState.Playing);
-            timeline.Advance();
-            CollectionAssert.AreEqual(new[] { 330f, 660f }, times);
-            Assert.That(System.Array.FindAll(ice.eventPool, entry => entry.type == RunEventType.Hail && entry.reservedOnly),
-                Has.Length.EqualTo(1));
+                if (e != hail) Assert.Greater(hail.weight, e.weight, "hail comes more often than the other events");
+            }
             foreach (string other in new[] { "RunSchedule_Forest", "RunSchedule_Swamp" })
-                Assert.IsFalse(System.Array.Exists(Resources.Load<RunScheduleConfig>("RunSchedules/" + other).eventPool,
-                    entry => entry.type == RunEventType.Hail));
+                Assert.IsFalse(Resources.Load<RunScheduleConfig>("RunSchedules/" + other).HasEvent(RunEventType.Hail));
         }
 
         private static (EnemyRulesConfig wave, DensityCurveConfig density) LoadWaveData()
@@ -324,35 +314,30 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void ForestEventStream_SixSlots_FourEventsAndTwoMutators_ThreeEventsInThePool()
+        public void ForestEvents_OneBetweenEachTwoBosses_FromOnePool()
         {
             RunScheduleConfig s = LoadForest();
-            float[] seconds = { 90f, 200f, 350f, 555f, 660f, 800f };
-            RunEventSlotKind[] kinds =
-            {
-                RunEventSlotKind.Event, RunEventSlotKind.Event, RunEventSlotKind.Event,
-                RunEventSlotKind.Mutator, RunEventSlotKind.Event, RunEventSlotKind.Mutator
-            };
-            Assert.AreEqual(seconds.Length, s.eventSlots.Length);
-            for (int i = 0; i < seconds.Length; i++)
-            {
-                Assert.AreEqual(seconds[i], s.eventSlots[i].seconds, 1e-3f, $"slot {i + 1}");
-                Assert.AreEqual(kinds[i], s.eventSlots[i].kind, $"slot {i + 1}");
-            }
-            Assert.AreEqual(10f, s.eventSlotJitterSeconds, 1e-4f);
+            Assert.AreEqual(30f, s.eventClearAfterBossSeconds, 1e-4f);
+            Assert.AreEqual(60f, s.eventClearBeforeBossSeconds, 1e-4f);
+            CollectionAssert.AreEqual(
+                new[] { new Vector2(90f, 240f), new Vector2(330f, 540f), new Vector2(630f, 840f) }, s.BuildEventWindows());
 
-            Assert.AreEqual(3, s.eventPool.Length, "Gold Goblin, Blood Moon, Elite Ambush");
-            AssertPool(s, RunEventType.GoldGoblin, 60f);
-            AssertPool(s, RunEventType.BloodMoon, 60f);
-            AssertPool(s, RunEventType.EliteAmbush, 300f);
+            Assert.AreEqual(4, s.eventPool.Length, "Gold Goblin, Blood Moon, Fog, Elite Surge");
+            AssertPool(s, RunEventType.GoldGoblin, 0f);
+            AssertPool(s, RunEventType.BloodMoon, 0f);
+            AssertPool(s, RunEventType.Fog, 0f);
+            // Elites come from 5:00 on (eliteChanceByMinute): Elite Surge has nothing to double before that.
+            AssertPool(s, RunEventType.EliteSurge, 330f);
+            Assert.AreEqual(0f, s.EvaluateEliteChance(300f), 1e-4f);
         }
 
         private static void AssertPool(RunScheduleConfig s, RunEventType type, float fromSeconds)
         {
             foreach (RunEventPoolEntry e in s.eventPool)
             {
-                if (e.type != type) continue;
+                if (e.data == null || e.data.type != type) continue;
                 Assert.AreEqual(fromSeconds, e.fromSeconds, 1e-3f, type.ToString());
+                Assert.AreEqual(1f, e.weight, 1e-4f, type.ToString());
                 return;
             }
             Assert.Fail($"{type} missing from the event pool");
@@ -459,7 +444,7 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void Scaling_AppliesTheMutator_AndThePinnedMoment()
+        public void Scaling_FollowsTheCurves_AndThePinnedMoment()
         {
             RunScheduleConfig s = LoadForest();
             var modifiers = new EnemyRuntimeModifiers();

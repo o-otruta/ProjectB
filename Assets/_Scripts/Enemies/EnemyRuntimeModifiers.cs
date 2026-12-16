@@ -10,12 +10,10 @@ namespace ProjectB.Enemies
     {
         private float eventSpeedMultiplier = 1f;
         private float bossDamageTakenMultiplier = 1f;
-        private float mutatorEnemyHpMultiplier = 1f;
-        private float mutatorEnemyCountMultiplier = 1f;
-        private float mutatorEliteChanceMultiplier = 1f;
-        private float mutatorXpMultiplier = 1f;
-        private float mutatorCoinMultiplier = 1f;
-        private int mutatorMiniBossShardMultiplier = 1;
+        private float eventEnemyHpMultiplier = 1f;
+        private float eventEnemyCountMultiplier = 1f;
+        private float eventEliteChanceMultiplier = 1f;
+        private int eventMiniBossShardMultiplier = 1;
         private float executeThreshold;
 
         public float EventSpeedMultiplier
@@ -40,58 +38,46 @@ namespace ProjectB.Enemies
             set => executeThreshold = Mathf.Clamp(value, 0f, 0.5f);
         }
 
-        public float MutatorEnemyHpMultiplier
+        /// <summary>The running event's enemy HP multiplier (22.13).</summary>
+        public float EventEnemyHpMultiplier
         {
-            get => mutatorEnemyHpMultiplier;
-            set => mutatorEnemyHpMultiplier = Mathf.Max(0.1f, value);
+            get => eventEnemyHpMultiplier;
+            set => eventEnemyHpMultiplier = Mathf.Max(0.1f, value);
         }
 
-        public float MutatorEnemyCountMultiplier
+        public float EventEnemyCountMultiplier
         {
-            get => mutatorEnemyCountMultiplier;
-            set => mutatorEnemyCountMultiplier = Mathf.Max(0.1f, value);
+            get => eventEnemyCountMultiplier;
+            set => eventEnemyCountMultiplier = Mathf.Max(0.1f, value);
         }
 
-        public float MutatorEliteChanceMultiplier
+        public float EventEliteChanceMultiplier
         {
-            get => mutatorEliteChanceMultiplier;
-            set => mutatorEliteChanceMultiplier = Mathf.Max(0f, value);
+            get => eventEliteChanceMultiplier;
+            set => eventEliteChanceMultiplier = Mathf.Max(0f, value);
         }
 
-        public float MutatorXpMultiplier
+        public int EventMiniBossShardMultiplier
         {
-            get => mutatorXpMultiplier;
-            set => mutatorXpMultiplier = Mathf.Max(0.1f, value);
+            get => eventMiniBossShardMultiplier;
+            set => eventMiniBossShardMultiplier = Mathf.Max(1, value);
         }
 
-        public float MutatorCoinMultiplier
+        /// <summary>The running event's multipliers back to 1 (the event ended).</summary>
+        public void ResetEventModifiers()
         {
-            get => mutatorCoinMultiplier;
-            set => mutatorCoinMultiplier = Mathf.Max(0.1f, value);
-        }
-
-        public int MutatorMiniBossShardMultiplier
-        {
-            get => mutatorMiniBossShardMultiplier;
-            set => mutatorMiniBossShardMultiplier = Mathf.Max(1, value);
-        }
-
-        public void ResetMutatorModifiers()
-        {
-            mutatorEnemyHpMultiplier = 1f;
-            mutatorEnemyCountMultiplier = 1f;
-            mutatorEliteChanceMultiplier = 1f;
-            mutatorXpMultiplier = 1f;
-            mutatorCoinMultiplier = 1f;
-            mutatorMiniBossShardMultiplier = 1;
+            eventSpeedMultiplier = 1f;
+            eventEnemyHpMultiplier = 1f;
+            eventEnemyCountMultiplier = 1f;
+            eventEliteChanceMultiplier = 1f;
+            eventMiniBossShardMultiplier = 1;
         }
 
         public void Reset()
         {
-            eventSpeedMultiplier = 1f;
             bossDamageTakenMultiplier = 1f;
             executeThreshold = 0f;
-            ResetMutatorModifiers();
+            ResetEventModifiers();
         }
     }
 }

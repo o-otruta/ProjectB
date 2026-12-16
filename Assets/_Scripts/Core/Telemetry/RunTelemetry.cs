@@ -125,7 +125,6 @@ namespace ProjectB.Core.Telemetry
         private readonly Action<XpCollectedEvent> onXpCollected;
         private readonly Action<HeroLeveledUpEvent> onHeroLeveledUp;
         private readonly Action<RunEventStartedEvent> onRunEventStarted;
-        private readonly Action<RunMutatorStartedEvent> onRunMutatorStarted;
         private readonly Action<CardOfferShownEvent> onCardOfferShown;
         private readonly Action<CardSelectedEvent> onCardSelected;
         private readonly Action<RunEndedEvent> onRunEnded;
@@ -161,7 +160,6 @@ namespace ProjectB.Core.Telemetry
         private long damageTakenInRun;
         private int levelUpsInSegment;
         private int segmentEventBitmask;
-        private int segmentMutatorBitmask;
 
         // The map's boss: the first big boss of the run (Stone Golem while waves still exist, plan 22.1b).
         private bool bossReached;
@@ -217,7 +215,6 @@ namespace ProjectB.Core.Telemetry
             onXpCollected = HandleXpCollected;
             onHeroLeveledUp = HandleHeroLeveledUp;
             onRunEventStarted = HandleRunEventStarted;
-            onRunMutatorStarted = HandleRunMutatorStarted;
             onCardOfferShown = HandleCardOfferShown;
             onCardSelected = HandleCardSelected;
             onRunEnded = HandleRunEnded;
@@ -383,7 +380,6 @@ namespace ProjectB.Core.Telemetry
             eventBus.Subscribe(onXpCollected);
             eventBus.Subscribe(onHeroLeveledUp);
             eventBus.Subscribe(onRunEventStarted);
-            eventBus.Subscribe(onRunMutatorStarted);
             eventBus.Subscribe(onCardOfferShown);
             eventBus.Subscribe(onCardSelected);
             eventBus.Subscribe(onRunEnded);
@@ -400,7 +396,6 @@ namespace ProjectB.Core.Telemetry
             eventBus.Unsubscribe(onXpCollected);
             eventBus.Unsubscribe(onHeroLeveledUp);
             eventBus.Unsubscribe(onRunEventStarted);
-            eventBus.Unsubscribe(onRunMutatorStarted);
             eventBus.Unsubscribe(onCardOfferShown);
             eventBus.Unsubscribe(onCardSelected);
             eventBus.Unsubscribe(onRunEnded);
@@ -488,16 +483,6 @@ namespace ProjectB.Core.Telemetry
             if (bit > 0 && bit < 31)
             {
                 segmentEventBitmask |= (1 << bit);
-            }
-        }
-
-        private void HandleRunMutatorStarted(RunMutatorStartedEvent evt)
-        {
-            if (!RunTelemetrySession.IsEnabled) return;
-            int bit = (int)evt.MutatorType;
-            if (bit > 0 && bit < 31)
-            {
-                segmentMutatorBitmask |= (1 << bit);
             }
         }
 
@@ -617,7 +602,6 @@ namespace ProjectB.Core.Telemetry
             densitySampler.ResetSegment();
             reactionSampler.ResetSegment();
             segmentEventBitmask = 0;
-            segmentMutatorBitmask = 0;
         }
 
         private void FlushPendingCardRecords()
@@ -678,7 +662,7 @@ namespace ProjectB.Core.Telemetry
             int maxHp = heroHealth != null ? heroHealth.MaxHp : 0;
             int heroLevel = heroExperience != null ? heroExperience.CurrentLevel : 1;
 
-            string eventMutatorStr = FormatSegmentEventAndMutator();
+            string eventsStr = FormatSegmentEvents();
             string top5Str = FormatSegmentTop5DamageSources(segmentDuration);
             string abilitiesStr = FormatCurrentAbilities();
 
@@ -702,7 +686,7 @@ namespace ProjectB.Core.Telemetry
             CsvUtility.AppendInt(lineSb, levelUpsInSegment);
             CsvUtility.AppendInt(lineSb, coins);
             CsvUtility.AppendInt(lineSb, shards);
-            CsvUtility.AppendCell(lineSb, eventMutatorStr);
+            CsvUtility.AppendCell(lineSb, eventsStr);
             CsvUtility.AppendCell(lineSb, top5Str);
             CsvUtility.AppendCell(lineSb, abilitiesStr);
             densitySampler.GetSegmentStats(out int aliveP50, out int aliveP90, out int aliveMax, out float surroundPct);
@@ -940,7 +924,7 @@ namespace ProjectB.Core.Telemetry
             else CsvUtility.AppendCell(sb, string.Empty, isLast);
         }
 
-        private string FormatSegmentEventAndMutator()
+        private string FormatSegmentEvents()
         {
             if (runEvents != null)
             {
@@ -948,11 +932,6 @@ namespace ProjectB.Core.Telemetry
                 {
                     int b = (int)runEvents.ActiveEventType;
                     if (b > 0 && b < 31) segmentEventBitmask |= (1 << b);
-                }
-                if (runEvents.IsMutatorActive)
-                {
-                    int b = (int)runEvents.ActiveMutatorType;
-                    if (b > 0 && b < 31) segmentMutatorBitmask |= (1 << b);
                 }
             }
 
@@ -963,14 +942,6 @@ namespace ProjectB.Core.Telemetry
                 {
                     if (subFieldSb.Length > 0) subFieldSb.Append('|');
                     subFieldSb.Append("Event:").Append(((RunEventType)bit).ToString());
-                }
-            }
-            for (int bit = 1; bit < 31; bit++)
-            {
-                if ((segmentMutatorBitmask & (1 << bit)) != 0)
-                {
-                    if (subFieldSb.Length > 0) subFieldSb.Append('|');
-                    subFieldSb.Append("Mutator:").Append(((RunMutatorType)bit).ToString());
                 }
             }
 

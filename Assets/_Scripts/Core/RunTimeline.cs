@@ -1,6 +1,7 @@
 using System;
 using VContainer;
 using VContainer.Unity;
+using UnityEngine;
 using ProjectB.Arena;
 using ProjectB.Core.Events;
 using ProjectB.Data.Enemies;
@@ -17,15 +18,16 @@ namespace ProjectB.Core
     }
 
     /// <summary>
-    /// The run's scheduled moments by run time (plan 22.1d1): mini-bosses, the slots of the event stream and the
-    /// living arena of <see cref="RunScheduleConfig"/>. The moments are sorted once into an array of structs; each tick
-    /// compares the run clock only with the next one and publishes <see cref="RunBeatEvent"/> for every moment the
-    /// played seconds crossed, in order, once. The action is done by the subscriber of that kind
-    /// (<see cref="MiniBossSpawner"/>, <see cref="RunEventScheduler"/>, <c>ArenaGenerator</c>).
+    /// The run's scheduled moments by run time (plan 22.1d1): the mini-bosses of <see cref="RunScheduleConfig"/> and
+    /// one event slot in each window between two bosses (22.13, <see cref="RunScheduleConfig.BuildEventWindows"/>).
+    /// The moments are sorted once into an array of structs; each tick compares the run clock only with the next one and
+    /// publishes <see cref="RunBeatEvent"/> for every moment the played seconds crossed, in order, once. The action is
+    /// done by the subscriber of that kind (<see cref="MiniBossSpawner"/>, <see cref="RunEventScheduler"/>).
     /// A clock jump (<see cref="RunClock.JumpCount"/>: DEV menu, staged scenes, a new run) does not fire the moments it
     /// skipped: they count as passed.
-    /// The slot jitter and the event stream's picks draw from <see cref="Random"/>, a <see cref="SpawnRandom"/> seeded
-    /// from the run seed apart from the spawn stream. Zero-GC per tick.
+    /// An event slot's second is drawn inside its window and the event stream's picks are drawn from
+    /// <see cref="Random"/>, a <see cref="SpawnRandom"/> seeded from the run seed apart from the spawn stream.
+    /// Zero-GC per tick.
     /// </summary>
     public sealed class RunTimeline : IInitializable, ITickable
     {
@@ -39,6 +41,7 @@ namespace ProjectB.Core
         private readonly SpawnRandom random = new SpawnRandom();
 
         private RunBeat[] beats = Array.Empty<RunBeat>();
+        private Vector2[] eventWindows = Array.Empty<Vector2>();
         private int beatCount;
         private int nextIndex;
         private bool isInitialized;
@@ -58,7 +61,7 @@ namespace ProjectB.Core
         public RunScheduleConfig Schedule => provider.Schedule;
         public RunClock Clock => clock;
 
-        /// <summary>The timeline's seeded stream: slot jitter and the event stream's picks.</summary>
+        /// <summary>The timeline's seeded stream: event slot seconds and the event stream's picks.</summary>
         public SpawnRandom Random => random;
 
         public int BeatCount => beatCount;
@@ -75,18 +78,30 @@ namespace ProjectB.Core
 
             RunScheduleConfig schedule = provider.Schedule;
             int miniBosses = schedule.miniBossSeconds != null ? schedule.miniBossSeconds.Length : 0;
-            int slots = schedule.eventSlots != null ? schedule.eventSlots.Length : 0;
-            int arena = schedule.livingArenaSeconds != null ? schedule.livingArenaSeconds.Length : 0;
-            beats = new RunBeat[miniBosses + slots + arena];
+            eventWindows = schedule.BuildEventWindows();
+            beats = new RunBeat[miniBosses + eventWindows.Length];
             beatCount = 0;
             for (int i = 0; i < miniBosses; i++) Add(RunBeatKind.MiniBoss, i, schedule.miniBossSeconds[i]);
-            for (int i = 0; i < slots; i++) Add(RunBeatKind.EventSlot, i, schedule.eventSlots[i].seconds);
-            for (int i = 0; i < arena; i++) Add(RunBeatKind.LivingArena, i, schedule.livingArenaSeconds[i]);
+            // Until the run is seeded a slot stands at the start of its window.
+            for (int i = 0; i < eventWindows.Length; i++) Add(RunBeatKind.EventSlot, i, eventWindows[i].x);
             Sort();
         }
 
+        /// <summary>The window of event slot <paramref name="index"/> (x = from, y = to, run seconds).</summary>
+        public Vector2 GetEventWindow(int index) => eventWindows[index];
+
+        public int EventWindowCount
+        {
+            get
+            {
+                if (!isInitialized) Initialize();
+                return eventWindows.Length;
+            }
+        }
+
         /// <summary>
-        /// Seeds the stream and applies the slot jitter (tests; the game seeds from the arena on the first played tick).
+        /// Seeds the stream and draws each event slot's second inside its window (tests; the game seeds from the arena on
+        /// the first played tick).
         /// </summary>
         public void Reseed(int runSeed)
         {
@@ -94,15 +109,11 @@ namespace ProjectB.Core
             random.Reseed(SpawnRandom.DeriveSeed(runSeed) ^ TimelineSalt);
             isSeeded = true;
 
-            RunScheduleConfig schedule = provider.Schedule;
-            float jitter = Math.Max(0f, schedule.eventSlotJitterSeconds);
             for (int i = 0; i < beatCount; i++)
             {
                 if (beats[i].Kind != RunBeatKind.EventSlot) continue;
-                RunEventSlot slot = schedule.eventSlots[beats[i].Index];
-                float offset = jitter > 0f && slot.reservedEvent == RunEventType.None
-                    ? random.Range(-jitter, jitter) : 0f;
-                beats[i].Seconds = Math.Max(0f, slot.seconds + offset);
+                Vector2 window = eventWindows[beats[i].Index];
+                beats[i].Seconds = window.y > window.x ? random.Range(window.x, window.y) : window.x;
             }
             Sort();
             // Moments up to the last processed second stay passed; the rest fire as the clock crosses them.

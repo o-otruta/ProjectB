@@ -7,7 +7,7 @@ using ProjectB.Data.Enemies;
 
 namespace ProjectB.UI.DevMenu
 {
-    /// <summary>Run flow: time jumps and bosses, test mode, clearing the map, speed, run events, mutators, run end.</summary>
+    /// <summary>Run flow: time jumps and bosses, test mode, clearing the map, speed, the map's run events, run end.</summary>
     public sealed class DevRunTab : IDevMenuTab
     {
         private readonly DevMenuContext c;
@@ -46,17 +46,15 @@ namespace ProjectB.UI.DevMenu
             b.Note("Test mode stops spawning and clears the map; spawn enemies by hand in the Spawn tab (other maps' bosses too).");
 
             b.Section("Run events");
-            Event(b, "Gold Goblin", RunEventType.GoldGoblin, DevMenuStyle.Gold);
-            Event(b, "Blood Moon", RunEventType.BloodMoon, DevMenuStyle.Danger);
-            Event(b, "Elite Ambush", RunEventType.EliteAmbush, DevMenuStyle.Magic);
-            if (c.Events?.CanStartEvent(RunEventType.Hail) == true || c.Events?.ActiveEventType == RunEventType.Hail)
-                Event(b, "Hail", RunEventType.Hail, DevMenuStyle.Action);
-
-            b.Section("Mutators");
-            Mutator(b, "Fog", RunMutatorType.Fog, DevMenuStyle.Action);
-            Mutator(b, "Elite Surge", RunMutatorType.EliteSurge, DevMenuStyle.Magic);
-            Mutator(b, "Glass Horde", RunMutatorType.GlassHorde, DevMenuStyle.Warn);
-            b.Button("End mutator", () => c.Events?.EndCurrentMutator(false), DevMenuStyle.Neutral);
+            RunEventPoolEntry[] pool = c.Events != null ? c.Events.Pool : null;
+            if (pool != null)
+            {
+                foreach (RunEventPoolEntry entry in pool)
+                {
+                    if (entry?.data != null) Event(b, entry.data);
+                }
+            }
+            b.Button("End event", () => c.Events?.EndCurrentEvent(false, UnityEngine.Vector3.zero), DevMenuStyle.Neutral);
             b.Note("The Spawn tab lists this map's formations.");
 
             b.Section("Run end and data");
@@ -105,19 +103,20 @@ namespace ProjectB.UI.DevMenu
             c.Clock.JumpTo(UnityEngine.Mathf.Max(0f, schedule.bossTimeSeconds - 0.05f));
         }
 
-        private void Event(DevMenuBuilder b, string label, RunEventType type, UnityEngine.Color color) =>
-            b.Button(label, () =>
+        private void Event(DevMenuBuilder b, RunEventData data) =>
+            b.Button(data.titleFallback, () =>
             {
-                c.Events?.StartEvent(type);
+                c.Events?.StartEvent(data);
                 c.CloseMenu();
-            }, color);
+            }, StyleOf(data.type));
 
-        private void Mutator(DevMenuBuilder b, string label, RunMutatorType type, UnityEngine.Color color) =>
-            b.Button(label, () =>
-            {
-                c.Events?.StartMutator(type);
-                c.CloseMenu();
-            }, color);
+        private static UnityEngine.Color StyleOf(RunEventType type) => type switch
+        {
+            RunEventType.GoldGoblin => DevMenuStyle.Gold,
+            RunEventType.BloodMoon => DevMenuStyle.Danger,
+            RunEventType.EliteSurge => DevMenuStyle.Magic,
+            _ => DevMenuStyle.Action
+        };
     }
 }
 #endif

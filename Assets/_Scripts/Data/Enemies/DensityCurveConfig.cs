@@ -86,16 +86,16 @@ namespace ProjectB.Data.Enemies
 
         /// <summary>
         /// Alive target at <paramref name="playTimeMinutes"/>: the population curve times <paramref name="shareOfTarget"/>
-        /// (the boss fight keeps the run schedule's <c>bossFodderShare</c>) and the mutator's count multiplier, capped.
+        /// (the boss fight keeps the run schedule's <c>bossFodderShare</c>) and the running event's count multiplier, capped.
         /// </summary>
         public float EvaluateEffectiveTargetAlive(
             float playTimeMinutes,
             float shareOfTarget,
-            float mutatorCountMultiplier,
+            float eventCountMultiplier,
             int maxActiveEnemies)
         {
             float target = EvaluateTargetAlive(playTimeMinutes) * Mathf.Clamp01(shareOfTarget);
-            target *= Mathf.Max(0.1f, mutatorCountMultiplier);
+            target *= Mathf.Max(0.1f, eventCountMultiplier);
             return Mathf.Clamp(target, 0f, Mathf.Max(1, maxActiveEnemies));
         }
 

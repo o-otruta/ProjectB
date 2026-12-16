@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc74d8db94f51fc44aa22a66c7e20a6c, type: 3}
+  m_Name: Event_BloodMoon
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.RunEventData
+  eventId: blood_moon
+  type: 3
+  titleFallback: BLOOD MOON!
+  subtitleFallback: "x2 XP & COINS  \u2022  +20% ENEMY SPEED"
+  titleKey: event.blood_moon.title
+  subtitleKey: event.blood_moon.subtitle
+  durationSeconds: 25
+  enemySpeedMultiplier: 1.2
+  enemyHpMultiplier: 1
+  enemyCountMultiplier: 1
+  eliteChanceMultiplier: 1
+  xpMultiplier: 2
+  coinMultiplier: 2
+  miniBossShardMultiplier: 1
+  enableBloodMoonLight: 1
+  enableFogVisuals: 0
+  fogColor: {r: 0.1, g: 0.13, b: 0.22, a: 1}
+  fogStartDistance: 12
+  fogEndDistance: 26
+  fogOverlayAlpha: 0.88
+  directionalLightTint: {r: 0.68, g: 0.78, b: 0.96, a: 1}
+  directionalLightIntensityScale: 0.68

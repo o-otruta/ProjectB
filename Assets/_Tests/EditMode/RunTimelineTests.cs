@@ -13,9 +13,9 @@ using ProjectB.Player;
 namespace ProjectB.Tests.EditMode
 {
     /// <summary>
-    /// 22.1d1: the run's moments by run time — <see cref="RunTimeline"/> fires mini-bosses, event slots and the living
-    /// arena once and in order, a clock jump skips them, <see cref="RunEventScheduler"/> runs one stream of events and
-    /// mutators, <see cref="MiniBossSpawner"/> spawns the scheduled mini-bosses.
+    /// 22.1d1, 22.13: the run's moments by run time — <see cref="RunTimeline"/> fires the mini-bosses and one event slot in
+    /// each window between two bosses once and in order, a clock jump skips them, <see cref="RunEventScheduler"/> starts
+    /// one event at a time, <see cref="MiniBossSpawner"/> spawns the scheduled mini-bosses.
     /// </summary>
     public class RunTimelineTests
     {
@@ -51,25 +51,32 @@ namespace ProjectB.Tests.EditMode
             return obj;
         }
 
-        private RunScheduleConfig CreateSchedule(float jitter = 0f)
+        private RunEventData CreateEvent(RunEventType type, float duration)
+        {
+            var data = Track(ScriptableObject.CreateInstance<RunEventData>());
+            data.type = type;
+            data.eventId = type.ToString();
+            data.titleFallback = type.ToString();
+            data.durationSeconds = duration;
+            return data;
+        }
+
+        /// <summary>
+        /// Mini-bosses at 100, 300 and 500 s, the map's boss at 700 s. Point windows put the event slots exactly at
+        /// 130, 330 and 530 s; wide ones let them move inside [130, 270], [330, 470], [530, 670].
+        /// </summary>
+        private RunScheduleConfig CreateSchedule(bool wideWindows = false)
         {
             var schedule = Track(ScriptableObject.CreateInstance<RunScheduleConfig>());
-            schedule.miniBossSeconds = new[] { 240f, 480f, 720f };
-            schedule.eventSlots = new[]
-            {
-                new RunEventSlot { seconds = 70f, kind = RunEventSlotKind.Event },
-                new RunEventSlot { seconds = 150f, kind = RunEventSlotKind.Event },
-                new RunEventSlot { seconds = 555f, kind = RunEventSlotKind.Mutator },
-                new RunEventSlot { seconds = 635f, kind = RunEventSlotKind.Event },
-            };
-            schedule.eventSlotJitterSeconds = jitter;
-            schedule.livingArenaSeconds = new[] { 300f, 600f };
+            schedule.miniBossSeconds = new[] { 100f, 300f, 500f };
+            schedule.bossTimeSeconds = 700f;
+            schedule.eventClearAfterBossSeconds = 30f;
+            schedule.eventClearBeforeBossSeconds = wideWindows ? 30f : 170f;
             schedule.eventPool = new[]
             {
-                new RunEventPoolEntry { type = RunEventType.GoldGoblin, fromSeconds = 0f },
-                new RunEventPoolEntry { type = RunEventType.BloodMoon, fromSeconds = 0f },
-                // Elite Ambush lasts until its elites die: only the last event slot may pick it.
-                new RunEventPoolEntry { type = RunEventType.EliteAmbush, fromSeconds = 330f },
+                new RunEventPoolEntry { data = CreateEvent(RunEventType.GoldGoblin, 22f), weight = 1f },
+                new RunEventPoolEntry { data = CreateEvent(RunEventType.BloodMoon, 25f), weight = 1f },
+                new RunEventPoolEntry { data = CreateEvent(RunEventType.Fog, 18f), weight = 1f },
             };
             return schedule;
         }
@@ -82,6 +89,23 @@ namespace ProjectB.Tests.EditMode
         }
 
         // ---- Timeline ----
+
+        [Test]
+        public void EventWindows_LieBetweenBosses_AndEmptyOnesAreSkipped()
+        {
+            var schedule = Track(ScriptableObject.CreateInstance<RunScheduleConfig>());
+            schedule.miniBossSeconds = new[] { 600f, 60f, 300f };
+            schedule.bossTimeSeconds = 900f;
+            Vector2[] windows = schedule.BuildEventWindows();
+            CollectionAssert.AreEqual(
+                new[] { new Vector2(90f, 240f), new Vector2(330f, 540f), new Vector2(630f, 840f) }, windows,
+                "one window between each two bosses: 30 s after one, 60 s before the next");
+
+            schedule.miniBossSeconds = new[] { 100f, 150f, 950f };
+            windows = schedule.BuildEventWindows();
+            Assert.AreEqual(1, windows.Length, "100 → 150 is too short; a mini-boss after the map's boss does not count");
+            Assert.AreEqual(new Vector2(180f, 840f), windows[0]);
+        }
 
         [TestCase(0.016f)]
         [TestCase(0.5f)]
@@ -102,16 +126,14 @@ namespace ProjectB.Tests.EditMode
                 timeline.Advance();
             }
 
-            Assert.AreEqual(9, beats.Count, "3 mini-bosses + 4 slots + 2 living-arena moments, each once");
-            float[] expected = { 70f, 150f, 240f, 300f, 480f, 555f, 600f, 635f, 720f };
+            Assert.AreEqual(6, beats.Count, "3 mini-bosses + 3 event slots, each once");
+            float[] expected = { 100f, 130f, 300f, 330f, 500f, 530f };
             for (int i = 0; i < expected.Length; i++)
             {
                 Assert.AreEqual(expected[i], beats[i].Seconds, 1e-3f, $"beat {i} out of order");
+                Assert.AreEqual(i % 2 == 0 ? RunBeatKind.MiniBoss : RunBeatKind.EventSlot, beats[i].Kind);
+                Assert.AreEqual(i / 2, beats[i].Index, "a slot carries its window's index");
             }
-            Assert.AreEqual(RunBeatKind.MiniBoss, beats[2].Kind);
-            Assert.AreEqual(RunBeatKind.LivingArena, beats[3].Kind);
-            Assert.AreEqual(RunBeatKind.EventSlot, beats[5].Kind);
-            Assert.AreEqual(2, beats[5].Index, "the mutator slot keeps its schedule index");
         }
 
         [Test]
@@ -125,39 +147,46 @@ namespace ProjectB.Tests.EditMode
 
             clock.Tick(10f, GameState.Playing);
             timeline.Advance();
-            clock.JumpTo(500f); // DEV +1 min / wave jump / staged scene
+            clock.JumpTo(320f); // DEV +1 min / staged scene
             timeline.Advance();
             Assert.AreEqual(0, beats.Count, "moments before the jump target count as passed");
 
             clock.Tick(60f, GameState.Playing);
             timeline.Advance();
             Assert.AreEqual(1, beats.Count);
-            Assert.AreEqual(555f, beats[0].Seconds, 1e-3f, "only the moments after the jump fire");
+            Assert.AreEqual(330f, beats[0].Seconds, 1e-3f, "only the moments after the jump fire");
 
             // A new run on the same clock (Reset) starts the moments again.
             clock.Reset();
             timeline.Advance();
-            clock.Tick(80f, GameState.Playing);
+            clock.Tick(140f, GameState.Playing);
             timeline.Advance();
-            Assert.AreEqual(2, beats.Count);
-            Assert.AreEqual(70f, beats[1].Seconds, 1e-3f);
+            Assert.AreEqual(3, beats.Count);
+            Assert.AreEqual(100f, beats[1].Seconds, 1e-3f);
+            Assert.AreEqual(130f, beats[2].Seconds, 1e-3f);
         }
 
         [Test]
-        public void SlotJitter_IsSeeded_AndStaysWithinTheSchedule()
+        public void EventSlots_AreSeeded_AndStayInTheirWindows()
         {
-            RunScheduleConfig schedule = CreateSchedule(jitter: 10f);
+            RunScheduleConfig schedule = CreateSchedule(wideWindows: true);
             float[] SlotTimes(int seed)
             {
                 var timeline = new RunTimeline(new RunScheduleProvider(schedule), new RunClock(), new GameEventBus());
                 timeline.Reseed(seed);
-                var times = new float[schedule.eventSlots.Length];
+                Assert.AreEqual(3, timeline.EventWindowCount);
+                var times = new float[timeline.EventWindowCount];
                 for (int i = 0; i < timeline.BeatCount; i++)
                 {
                     RunBeat beat = timeline.GetBeat(i);
-                    if (beat.Kind == RunBeatKind.EventSlot) times[beat.Index] = beat.Seconds;
-                    else Assert.AreEqual(beat.Kind == RunBeatKind.MiniBoss ? schedule.miniBossSeconds[beat.Index] : schedule.livingArenaSeconds[beat.Index], beat.Seconds, 1e-4f, "only slots jitter");
-                    if (i > 0) Assert.LessOrEqual(timeline.GetBeat(i - 1).Seconds, beat.Seconds, "sorted after the jitter");
+                    if (beat.Kind == RunBeatKind.EventSlot)
+                    {
+                        times[beat.Index] = beat.Seconds;
+                        Vector2 window = timeline.GetEventWindow(beat.Index);
+                        Assert.That(beat.Seconds, Is.InRange(window.x, window.y), "a slot stays inside its window");
+                    }
+                    else Assert.AreEqual(schedule.miniBossSeconds[beat.Index], beat.Seconds, 1e-4f, "mini-bosses keep their moment");
+                    if (i > 0) Assert.LessOrEqual(timeline.GetBeat(i - 1).Seconds, beat.Seconds, "sorted after the draw");
                 }
                 return times;
             }
@@ -167,10 +196,6 @@ namespace ProjectB.Tests.EditMode
             float[] c = SlotTimes(1001);
             CollectionAssert.AreEqual(a, b, "one seed — one set of slot moments");
             CollectionAssert.AreNotEqual(a, c, "another seed moves the slots");
-            for (int i = 0; i < a.Length; i++)
-            {
-                Assert.LessOrEqual(Mathf.Abs(a[i] - schedule.eventSlots[i].seconds), 10f + 1e-4f);
-            }
         }
 
         [Test]
@@ -178,14 +203,14 @@ namespace ProjectB.Tests.EditMode
         {
             var bus = new GameEventBus();
             var clock = new RunClock();
-            var timeline = new RunTimeline(new RunScheduleProvider(CreateSchedule(jitter: 10f)), clock, bus);
+            var timeline = new RunTimeline(new RunScheduleProvider(CreateSchedule(wideWindows: true)), clock, bus);
             timeline.Initialize();
             int fired = 0;
             System.Action<RunBeatEvent> onBeat = _ => fired++;
             bus.Subscribe(onBeat);
 
             clock.Tick(0.01f, GameState.Playing);
-            timeline.Advance(); // first played tick seeds and jitters (once)
+            timeline.Advance(); // first played tick seeds and draws the slots (once)
             Assert.IsTrue(GcAllocs.CanCount(), "The GC.Alloc recorder must see allocations");
             GcAllocs.Begin();
             for (int i = 0; i < 2000; i++)
@@ -194,7 +219,7 @@ namespace ProjectB.Tests.EditMode
                 timeline.Advance();
             }
             int allocated = GcAllocs.End();
-            Assert.AreEqual(9, fired, "every moment fired inside the measured loop");
+            Assert.AreEqual(6, fired, "every moment fired inside the measured loop");
             Assert.AreEqual(0, allocated, $"RunTimeline tick must be Zero-GC (allocated {allocated} times)");
         }
 
@@ -246,15 +271,6 @@ namespace ProjectB.Tests.EditMode
             cfg.spawnRadiusMax = 15f;
             cfg.goldGoblinData = AssetDatabase.LoadAssetAtPath<FleeingLootEnemyData>("Assets/_ScriptableObjects/Enemies/GoldGoblinData.asset");
             Assert.IsNotNull(cfg.goldGoblinData);
-            var fog = Track(ScriptableObject.CreateInstance<RunMutatorData>());
-            fog.mutatorType = RunMutatorType.Fog;
-            fog.durationSeconds = 18f;
-            fog.minSeconds = 0f;
-            var glass = Track(ScriptableObject.CreateInstance<RunMutatorData>());
-            glass.mutatorType = RunMutatorType.GlassHorde;
-            glass.durationSeconds = 18f;
-            glass.minSeconds = 0f;
-            cfg.mutators = new List<RunMutatorData> { fog, glass };
             if (schedule.enemies == null || schedule.enemies.Length == 0)
             {
                 schedule.enemies = new[] { new RunEnemyEntry { enemy = mob, debutSeconds = 0f, spawnWeight = 1f } };
@@ -270,7 +286,8 @@ namespace ProjectB.Tests.EditMode
 
             var eventsGo = Track(new GameObject("TimelineEvents", typeof(RunEventService)));
             rig.Events = eventsGo.GetComponent<RunEventService>();
-            rig.Events.Construct(rig.Waves, rig.Hero, null, null, null, rig.Bus, null, rig.Waves.RuntimeModifiers);
+            rig.Events.Construct(rig.Waves, rig.Hero, eventBus: rig.Bus, enemyRuntimeModifiers: rig.Waves.RuntimeModifiers,
+                scheduleProvider: new RunScheduleProvider(schedule));
 
             // The wave manager's standalone scaling runs on its director's clock: the timeline shares it.
             rig.Timeline = new RunTimeline(new RunScheduleProvider(schedule), rig.Waves.Director.Clock, rig.Bus);
@@ -307,12 +324,13 @@ namespace ProjectB.Tests.EditMode
             var started = new List<RunEventType>();
             rig.Bus.Subscribe<RunEventStartedEvent>(e => started.Add(e.EventType));
 
-            // The boss fight from 1:00 holds the stream and the mini-boss: the 150 s slot and the 240 s mini-boss wait.
-            while (rig.Clock.Seconds < 60f) rig.Step(0.5f);
+            // The boss fight from 1:50 holds the stream and the mini-boss: the 130 s slot and the 300 s mini-boss wait.
+            while (rig.Clock.Seconds < 110f) rig.Step(0.5f);
+            Assert.AreEqual(1, rig.MiniBosses.SpawnedCount, "the 100 s mini-boss came");
             StartBossFight(rig, schedule);
-            while (rig.Clock.Seconds < 245f) rig.Step(0.5f);
-            Assert.AreEqual(1, rig.Scheduler.PendingSlot, "the 150 s slot waits");
-            Assert.AreEqual(1, rig.MiniBosses.PendingCount, "the 240 s mini-boss waits");
+            while (rig.Clock.Seconds < 305f) rig.Step(0.5f);
+            Assert.AreEqual(0, rig.Scheduler.PendingSlot, "the 130 s slot waits");
+            Assert.AreEqual(1, rig.MiniBosses.PendingCount, "the 300 s mini-boss waits");
             Assert.AreEqual(0, started.Count);
 
             // DEV "time 0:30" (EnemySpawner.JumpToTime): the arena is cleared, the clock goes back.
@@ -322,54 +340,56 @@ namespace ProjectB.Tests.EditMode
             rig.Step(0.1f);
             Assert.AreEqual(-1, rig.Scheduler.PendingSlot, "the waiting slot stays with the time the clock left");
             Assert.AreEqual(0, rig.MiniBosses.PendingCount, "so does the waiting mini-boss");
-            while (rig.Clock.Seconds < 60f) rig.Step(0.5f);
-            Assert.AreEqual(0, rig.MiniBosses.SpawnedCount, "no mini-boss at 0:30");
+            while (rig.Clock.Seconds < 95f) rig.Step(0.5f);
+            Assert.AreEqual(1, rig.MiniBosses.SpawnedCount, "no mini-boss at 0:30");
             Assert.AreEqual(0, started.Count, "no event at 0:30");
 
             // The moments come again as the clock crosses them, once.
-            while (rig.Clock.Seconds < 75f) rig.Step(0.5f);
-            Assert.AreEqual(1, started.Count, "the 70 s slot starts its event");
-            while (rig.Clock.Seconds < 250f) rig.Step(0.5f);
-            Assert.AreEqual(1, rig.MiniBosses.SpawnedCount, "the 240 s mini-boss comes once");
+            while (rig.Clock.Seconds < 135f) rig.Step(0.5f);
+            Assert.AreEqual(2, rig.MiniBosses.SpawnedCount, "the 100 s mini-boss comes again");
+            Assert.AreEqual(1, started.Count, "the 130 s slot starts its event");
+            while (rig.Clock.Seconds < 310f) rig.Step(0.5f);
+            Assert.AreEqual(3, rig.MiniBosses.SpawnedCount, "the 300 s mini-boss comes once");
         }
 
         [Test]
-        public void Slot_WaitsForTheRunningEventMutatorAndBoss_AndTheQueueDoesNotGrow()
+        public void Slot_WaitsForTheRunningEventAndBoss_AndTheQueueDoesNotGrow()
         {
             RunScheduleConfig schedule = CreateSchedule();
             Rig rig = CreateRig(schedule, seed: 5);
             var started = new List<RunEventType>();
             rig.Bus.Subscribe<RunEventStartedEvent>(e => started.Add(e.EventType));
 
-            // A DEV mutator runs when the 70 s slot comes: the slot waits, no event joins the mutator.
-            rig.Clock.JumpTo(60f);
+            // A DEV Fog runs when the 130 s slot comes: the slot waits, no second event joins it.
+            rig.Clock.JumpTo(120f);
             rig.Timeline.Advance();
-            Assert.IsTrue(rig.Events.StartMutator(RunMutatorType.Fog));
+            Assert.IsTrue(rig.Events.StartEvent(RunEventType.Fog));
             rig.Step(10.5f);
-            Assert.AreEqual(0, rig.Scheduler.PendingSlot, "the 70 s slot waits");
-            Assert.AreEqual(0, started.Count, "an event never runs with a mutator");
-            Assert.IsTrue(rig.Events.IsMutatorActive);
+            Assert.AreEqual(0, rig.Scheduler.PendingSlot, "the 130 s slot waits");
+            Assert.AreEqual(1, started.Count, "one event at a time");
+            Assert.AreEqual(RunEventType.Fog, rig.Events.ActiveEventType);
 
-            // The mutator ends after its 18 s: the waiting slot starts its event on the next step.
+            // Fog ends after its 18 s: the waiting slot starts its event on the next step.
             rig.Step(8f);
             rig.Step(0.1f);
-            Assert.IsFalse(rig.Events.IsMutatorActive);
-            Assert.AreEqual(1, started.Count);
+            Assert.AreEqual(2, started.Count);
+            Assert.IsTrue(rig.Events.IsEventActive);
             Assert.AreEqual(-1, rig.Scheduler.PendingSlot);
 
-            // While the boss is alive the next slot waits, and a newer slot drops it instead of queueing.
-            rig.Events.EndCurrentEvent(false, Vector3.zero);
+            // The boss fight ends the running event; while the boss is alive the next slot waits, and a newer slot
+            // drops it instead of queueing.
             StartBossFight(rig, schedule);
-            while (rig.Clock.Seconds < 640f) rig.Step(0.5f);
-            Assert.AreEqual(3, rig.Scheduler.PendingSlot, "only the newest slot (635 s) waits");
-            Assert.AreEqual(2, rig.Scheduler.DroppedCount, "150 s and 555 s were dropped, not queued");
-            Assert.AreEqual(1, started.Count, "nothing starts during the boss fight");
-            Assert.IsFalse(rig.Events.IsMutatorActive);
+            rig.Step(0.1f);
+            Assert.IsFalse(rig.Events.IsEventActive, "no event runs into the boss fight");
+            while (rig.Clock.Seconds < 540f) rig.Step(0.5f);
+            Assert.AreEqual(2, rig.Scheduler.PendingSlot, "only the newest slot (530 s) waits");
+            Assert.AreEqual(1, rig.Scheduler.DroppedCount, "330 s was dropped, not queued");
+            Assert.AreEqual(2, started.Count, "nothing starts during the boss fight");
 
             EndBossFight(rig);
             rig.Step(0.5f);
-            Assert.AreEqual(2, started.Count, "the boss is dead: the waiting slot starts");
-            Assert.AreEqual(2, rig.Scheduler.StartedCount);
+            Assert.AreEqual(3, started.Count, "the boss is dead: the waiting slot starts");
+            Assert.AreEqual(2, rig.Scheduler.StartedCount, "the scheduler started two; the first was the DEV menu's");
         }
 
         [Test]
@@ -377,8 +397,10 @@ namespace ProjectB.Tests.EditMode
         {
             RunScheduleConfig schedule = CreateSchedule();
             schedule.ftueWindows = new[] { new RunFtueWindow { endSeconds = 32.5f, hpMultiplier = 1f, damageMultiplier = 1f, targetAlive = 6 } };
-            schedule.eventSlots = new[] { new RunEventSlot { seconds = 10f, kind = RunEventSlotKind.Event } };
-            schedule.miniBossSeconds = new[] { 20f };
+            // Mini-bosses at 5 and 20 s with a slot at 10 s between them.
+            schedule.miniBossSeconds = new[] { 5f, 20f };
+            schedule.eventClearAfterBossSeconds = 5f;
+            schedule.eventClearBeforeBossSeconds = 10f;
             Rig rig = CreateRig(schedule, seed: 3, ftueRun: true);
 
             while (rig.Clock.Seconds < 30f) rig.Step(0.5f);
@@ -387,55 +409,43 @@ namespace ProjectB.Tests.EditMode
 
             while (rig.Clock.Seconds < 34f) rig.Step(0.5f);
             Assert.IsTrue(rig.Events.IsEventActive, "the slot starts once the window is over");
-            Assert.AreEqual(1, rig.MiniBosses.SpawnedCount);
+            Assert.AreEqual(2, rig.MiniBosses.SpawnedCount, "both waiting mini-bosses come");
         }
 
         private static List<string> PlayStream(RunTimelineTests owner, int seed)
         {
-            Rig rig = owner.CreateRig(owner.CreateSchedule(jitter: 10f), seed);
+            Rig rig = owner.CreateRig(owner.CreateSchedule(wideWindows: true), seed);
             var log = new List<string>();
             rig.Bus.Subscribe<RunEventStartedEvent>(e => log.Add($"{e.EventType}@{rig.Clock.Seconds:F1}"));
-            rig.Bus.Subscribe<RunMutatorStartedEvent>(e => log.Add($"{e.MutatorType}@{rig.Clock.Seconds:F1}"));
-            while (rig.Clock.Seconds < 900f)
-            {
-                rig.Step(0.25f);
-                Assert.IsFalse(rig.Events.IsEventActive && rig.Events.IsMutatorActive, "event and mutator never run together");
-            }
+            while (rig.Clock.Seconds < 700f) rig.Step(0.25f);
             return log;
         }
 
         [Test]
-        public void OneSeed_GivesTheSameEventsAndMutatorsAtTheSameMoments()
+        public void OneSeed_GivesTheSameEventsAtTheSameMoments()
         {
             List<string> a = PlayStream(this, 1000);
             List<string> b = PlayStream(this, 1000);
             List<string> c = PlayStream(this, 4242);
-            Assert.AreEqual(4, a.Count, $"every slot started: {string.Join(", ", a)}");
+            Assert.AreEqual(3, a.Count, $"one event in each window: {string.Join(", ", a)}");
             CollectionAssert.AreEqual(a, b, "one seed — the same stream");
             CollectionAssert.AreNotEqual(a, c, "another seed — another stream");
-            Assert.IsTrue(a[2].StartsWith("Fog") || a[2].StartsWith("GlassHorde"), $"slot 3 starts a mutator: {a[2]}");
-            for (int i = 0; i < a.Count; i++)
+            for (int i = 1; i < a.Count; i++)
             {
-                if (i != 2) Assert.IsFalse(a[i].StartsWith("Fog") || a[i].StartsWith("GlassHorde"), $"slot {i} starts an event: {a[i]}");
-                if (i > 0) Assert.AreNotEqual(a[i - 1].Split('@')[0], a[i].Split('@')[0], "never the same event twice in a row");
+                Assert.AreNotEqual(a[i - 1].Split('@')[0], a[i].Split('@')[0], "never the same event twice in a row");
             }
         }
 
         [Test]
-        public void ForestSchedule_SpawnsExactlyThreeMiniBosses_AtTheirMoments()
+        public void ForestSchedule_ThreeMiniBossesAndOneEventBetweenEachTwoBosses()
         {
             RunScheduleConfig forest = RunScheduleProvider.LoadDefault();
             Assert.IsNotNull(forest);
-            CollectionAssert.AreEqual(new[] { 240f, 480f, 720f }, forest.miniBossSeconds, "3 mini-bosses: 4:00, 8:00, 12:00");
-            Assert.AreEqual(6, forest.eventSlots.Length);
-            int mutatorSlots = 0;
-            for (int i = 0; i < forest.eventSlots.Length; i++)
-            {
-                if (forest.eventSlots[i].kind == RunEventSlotKind.Mutator) mutatorSlots++;
-            }
-            Assert.AreEqual(2, mutatorSlots, "4 events and 2 mutators in one stream");
-            Assert.AreEqual(3, forest.eventPool.Length, "Gold Goblin, Blood Moon and Elite Ambush (22.3b)");
-            CollectionAssert.AreEqual(new[] { 300f, 600f }, forest.livingArenaSeconds);
+            CollectionAssert.AreEqual(new[] { 60f, 300f, 600f }, forest.miniBossSeconds, "3 mini-bosses: 1:00, 5:00, 10:00");
+            Assert.AreEqual(3, forest.BuildEventWindows().Length, "one event between each two bosses");
+            CollectionAssert.AreEquivalent(
+                new[] { RunEventType.GoldGoblin, RunEventType.BloodMoon, RunEventType.Fog, RunEventType.EliteSurge },
+                System.Array.ConvertAll(forest.eventPool, e => e.data.type), "the forest's events (22.13)");
 
             Rig rig = CreateRig(forest, seed: 11);
             var spawnTimes = new List<float>();

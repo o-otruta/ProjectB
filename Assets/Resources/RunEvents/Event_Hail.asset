@@ -10,23 +10,23 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bc74d8db94f51fc44aa22a66c7e20a6c, type: 3}
-  m_Name: Mutator_EliteSurge
-  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.WaveMutatorData
-  mutatorId: elite_surge
-  mutatorType: 2
-  titleFallback: ELITE SURGE!
-  subtitleFallback: "x2 ELITE CHANCE  \u2022  x2 MINI-BOSS SHARDS"
-  titleKey: mutator.elite_surge.title
-  subtitleKey: mutator.elite_surge.subtitle
-  minSeconds: 537.55
-  selectionWeight: 1
-  durationSeconds: 18
+  m_Name: Event_Hail
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.RunEventData
+  eventId: hail
+  type: 6
+  titleFallback: Hail
+  subtitleFallback: '{0} seconds of hail. Move out of the red circles.'
+  titleKey: event.hail.title
+  subtitleKey: event.hail.subtitle
+  durationSeconds: 20
+  enemySpeedMultiplier: 1
   enemyHpMultiplier: 1
   enemyCountMultiplier: 1
-  eliteChanceMultiplier: 2
+  eliteChanceMultiplier: 1
   xpMultiplier: 1
   coinMultiplier: 1
-  miniBossShardMultiplier: 2
+  miniBossShardMultiplier: 1
+  enableBloodMoonLight: 0
   enableFogVisuals: 0
   fogColor: {r: 0.1, g: 0.13, b: 0.22, a: 1}
   fogStartDistance: 12

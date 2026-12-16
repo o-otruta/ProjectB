@@ -163,10 +163,8 @@ namespace ProjectB.Tests.EditMode
 
             var bus = new GameEventBus();
             var cfg = Track(ScriptableObject.CreateInstance<EnemyRulesConfig>());
-            var fogMutator = AssetDatabase.LoadAssetAtPath<RunMutatorData>("Assets/_ScriptableObjects/WaveMutators/Mutator_Fog.asset");
-            Assert.IsNotNull(fogMutator);
-            cfg.mutatorsEnabled = true;
-            cfg.mutators = new List<RunMutatorData> { fogMutator };
+            var fogEvent = AssetDatabase.LoadAssetAtPath<RunEventData>("Assets/Resources/RunEvents/Event_Fog.asset");
+            Assert.IsNotNull(fogEvent);
 
             var waveGo = Track(new GameObject("FogWarmupWaveMgr", typeof(EnemySpawner)));
             var waveMgr = waveGo.GetComponent<EnemySpawner>();
@@ -175,14 +173,14 @@ namespace ProjectB.Tests.EditMode
             var evtGo = Track(new GameObject("FogWarmupEventMgr", typeof(RunEventService)));
             var evtMgr = evtGo.AddComponent<RunEventService>();
             SetPrivateField(evtMgr, "overrideConfig", cfg);
-            evtMgr.Construct(waveMgr, null, null, null, null, bus, null, new EnemyRuntimeModifiers());
+            evtMgr.Construct(waveMgr, null, eventBus: bus, enemyRuntimeModifiers: new EnemyRuntimeModifiers());
 
-            Assert.IsTrue(evtMgr.StartMutator(RunMutatorType.Fog));
+            Assert.IsTrue(evtMgr.StartEvent(fogEvent));
             evtMgr.TickEvent(0.25f); // fogBlend = 0.5
             Assert.AreEqual(0.5f, evtMgr.Atmosphere.FogBlend, 0.001f);
             Assert.Less(RenderSettings.fogStartDistance, 60f, "Fog start must blend from clamped near-range, not 500m");
 
-            evtMgr.EndCurrentMutator(completed: true);
+            evtMgr.EndCurrentEvent(completed: true, Vector3.zero);
             evtMgr.TickEvent(1.0f);
             Assert.IsTrue(RenderSettings.fog);
             Assert.AreEqual(500f, RenderSettings.fogStartDistance, 0.1f);

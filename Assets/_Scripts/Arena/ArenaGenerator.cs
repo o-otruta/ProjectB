@@ -60,7 +60,6 @@ namespace ProjectB.Arena
         private Texture2D _groundOcclusion;
         private Texture2D _canalTexture;
         private Transform _interactablesContainer;
-        private bool _isSubscribed;
 
         private static int? s_nextRunSeedOverride;
 
@@ -123,8 +122,6 @@ namespace ProjectB.Arena
             {
                 _config = _map.arena;
             }
-
-            SubscribeToEvents();
         }
 
         private RunLaunchContext _launchContext;
@@ -163,33 +160,10 @@ namespace ProjectB.Arena
                     : _attractConfig != null ? _attractConfig.attractArenaConfig : null;
                 if (attractArena != null) _config = attractArena;
             }
-            SubscribeToEvents();
             if (_generateOnStart)
             {
                 GenerateArena();
             }
-        }
-
-        private void SubscribeToEvents()
-        {
-            if (_isSubscribed || _eventBus == null) return;
-            _eventBus.Subscribe<RunBeatEvent>(OnRunBeat);
-            _isSubscribed = true;
-        }
-
-        private void UnsubscribeFromEvents()
-        {
-            if (!_isSubscribed || _eventBus == null) return;
-            _eventBus.Unsubscribe<RunBeatEvent>(OnRunBeat);
-            _isSubscribed = false;
-        }
-
-        /// <summary>Living arena (22.1d1): new barrels and a Challenge Shrine at the run schedule's moments, no banner.</summary>
-        private void OnRunBeat(RunBeatEvent evt)
-        {
-            if (evt.Kind != RunBeatKind.LivingArena || _config == null) return;
-            if (_heroHealth != null && _heroHealth.IsDead) return;
-            RespawnInteractablesNearHero(null, out _);
         }
 
         public void GenerateArena(int? overrideSeed = null)
@@ -377,7 +351,6 @@ namespace ProjectB.Arena
 
         private void OnDestroy()
         {
-            UnsubscribeFromEvents();
             _groundDetails?.Release();
             _frozenLakes?.Dispose();
             ReleaseGroundOcclusion();

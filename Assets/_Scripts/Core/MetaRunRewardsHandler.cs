@@ -104,7 +104,7 @@ namespace ProjectB.Core
                 int shardMult = Mathf.Max(1, evt.ShardMultiplier);
                 if (enemyRuntimeModifiers != null)
                 {
-                    shardMult = Mathf.Max(shardMult, enemyRuntimeModifiers.MutatorMiniBossShardMultiplier);
+                    shardMult = Mathf.Max(shardMult, enemyRuntimeModifiers.EventMiniBossShardMultiplier);
                 }
                 int bonus = runtimeStats != null ? runtimeStats.MiniBossBonusShards : 0;
                 GrantShards((MiniBossShards + bonus) * shardMult, evt.Position);

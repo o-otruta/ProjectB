@@ -868,10 +868,10 @@ namespace ProjectB.Enemies
             return GetValidPositionNear(center, legacyMin, legacyMax);
         }
 
-        // Enemy HP and damage by run time (22.1c): the run schedule's curves, FTUE windows and the mutator.
-        private void GetDifficultyMultipliers(out float hpMult, out float dmgMult, bool applyMutatorHp = true)
+        // Enemy HP and damage by run time (22.1c): the run schedule's curves, FTUE windows and the running event.
+        private void GetDifficultyMultipliers(out float hpMult, out float dmgMult, bool applyEventHp = true)
         {
-            Scaling.GetDifficulty(isFtueRun, out hpMult, out dmgMult, applyMutatorHp);
+            Scaling.GetDifficulty(isFtueRun, out hpMult, out dmgMult, applyEventHp);
         }
 
         private DensityCurveConfig ResolveDensityConfig()
@@ -1131,7 +1131,7 @@ namespace ProjectB.Enemies
                 enemyRules.miniBossHpMultiplier,
                 enemyRules.miniBossDamageMultiplier,
                 enemyRules.miniBossScale);
-            enemy.SetShardRewardMultiplier(ResolveEnemyModifiers().MutatorMiniBossShardMultiplier);
+            enemy.SetShardRewardMultiplier(ResolveEnemyModifiers().EventMiniBossShardMultiplier);
             return enemy;
         }
 
@@ -1173,7 +1173,7 @@ namespace ProjectB.Enemies
             }
             else
             {
-                GetDifficultyMultipliers(out hpMultiplier, out damageMultiplier, applyMutatorHp: false);
+                GetDifficultyMultipliers(out hpMultiplier, out damageMultiplier, applyEventHp: false);
             }
             enemy.SetRuntimeModifiers(ResolveEnemyModifiers());
 

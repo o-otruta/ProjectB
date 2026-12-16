@@ -58,16 +58,3 @@ MonoBehaviour:
   maxActiveEnemies: 300
   eventsEnabled: 1
   goldGoblinData: {fileID: 11400000, guid: 76c735530ed44a647a527eb9ee34f91a, type: 2}
-  goldGoblinDuration: 22
-  bloodMoonDuration: 25
-  bloodMoonEnemySpeedMultiplier: 1.2
-  bloodMoonXpMultiplier: 2
-  bloodMoonCoinMultiplier: 2
-  eliteAmbushRadius: 13
-  eliteAmbushCoinReward: 50
-  eliteAmbushCoinBurstCount: 10
-  mutatorsEnabled: 1
-  mutators:
-  - {fileID: 11400000, guid: 9cbbac016adb78e4b830b8731fc99106, type: 2}
-  - {fileID: 11400000, guid: 8af9f0bba59529341ac857ffc9c77b4c, type: 2}
-  - {fileID: 11400000, guid: 799bafb326bbb3a4ca399e32ae525177, type: 2}

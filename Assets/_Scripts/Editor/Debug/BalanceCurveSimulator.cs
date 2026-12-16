@@ -762,17 +762,51 @@ namespace ProjectB.EditorScripts
             return count;
         }
 
-        /// <summary>Event-stream slots (events and mutators) whose nominal moment lies in [from, to).</summary>
+        /// <summary>Event windows (22.13: one between each two bosses) whose middle lies in [from, to).</summary>
         private static int CountEventSlots(RunScheduleConfig schedule, float from, float to)
         {
-            if (schedule == null || schedule.eventSlots == null) return 0;
+            if (schedule == null) return 0;
             int count = 0;
-            for (int i = 0; i < schedule.eventSlots.Length; i++)
+            foreach (Vector2 window in schedule.BuildEventWindows())
             {
-                float t = schedule.eventSlots[i].seconds;
+                float t = (window.x + window.y) * 0.5f;
                 if (t >= from && t < to) count++;
             }
             return count;
+        }
+
+        /// <summary>
+        /// Coins and XP one event of the map's pool adds on average (weighted): its coin and XP multipliers over its
+        /// seconds of this wave's income, and the Gold Goblin's own drop.
+        /// </summary>
+        private static void AverageEventReward(RunScheduleConfig schedule, EnemyRulesConfig config, float waveCoins,
+            float waveXp, float waveDuration, out float coins, out float xp)
+        {
+            coins = 0f;
+            xp = 0f;
+            if (schedule == null || schedule.eventPool == null) return;
+            float totalWeight = 0f;
+            foreach (RunEventPoolEntry entry in schedule.eventPool)
+            {
+                if (entry?.data == null || entry.weight <= 0f) continue;
+                RunEventData data = entry.data;
+                float share = Mathf.Clamp01(data.durationSeconds / Mathf.Max(1f, waveDuration));
+                float c = waveCoins * share * Mathf.Max(0f, data.coinMultiplier - 1f);
+                float x = waveXp * share * Mathf.Max(0f, data.xpMultiplier - 1f);
+                if (data.type == RunEventType.GoldGoblin)
+                {
+                    c += config.goldGoblinData != null
+                        ? (config.goldGoblinData.deathCoinMin + config.goldGoblinData.deathCoinMax) * 0.4f
+                        : 45f;
+                    x += 8f;
+                }
+                coins += c * entry.weight;
+                xp += x * entry.weight;
+                totalWeight += entry.weight;
+            }
+            if (totalWeight <= 0f) return;
+            coins /= totalWeight;
+            xp /= totalWeight;
         }
 
         private struct WaveSimRow
@@ -1093,26 +1127,17 @@ namespace ProjectB.EditorScripts
 
                     if (includeEvents && config.eventsEnabled && eventSlots > 0)
                     {
-                        // Three events since 22.3b (the bat ring and the goblin corridor are formations, in the kills).
-                        float goblinCoins = config.goldGoblinData != null
-                            ? (config.goldGoblinData.deathCoinMin + config.goldGoblinData.deathCoinMax) * 0.4f
-                            : 45f;
-                        float bloodMoonExtraCoins = waveCoins * Mathf.Max(0f, config.bloodMoonCoinMultiplier - 1f);
-                        float ambushCoins = config.eliteAmbushCoinReward;
-
-                        float avgEventCoins = (goblinCoins + bloodMoonExtraCoins + ambushCoins) / 3f;
-                        float avgEventXp = (8f + waveXp * Mathf.Max(0f, config.bloodMoonXpMultiplier - 1f) + 12f) / 3f;
-
-                        // Mutator slots are counted as events: their XP / coin bonus is of the same order.
+                        AverageEventReward(schedule, config, waveCoins, waveXp, waveDuration,
+                            out float avgEventCoins, out float avgEventXp);
                         waveCoins += avgEventCoins * eventSlots;
                         waveXp += avgEventXp * eventSlots;
                     }
 
-                    if (shrineClearRate > 0f
-                        && CountMoments(schedule.livingArenaSeconds, arrivalSeconds, arrivalSeconds + waveDuration) > 0)
+                    // Living arena (22.13): a Challenge Shrine comes after each mini-boss.
+                    if (shrineClearRate > 0f && miniBosses > 0)
                     {
-                        waveCoins += 100f * shrineClearRate;
-                        cumShards += config.shrineShardReward * shrineClearRate;
+                        waveCoins += 100f * shrineClearRate * miniBosses;
+                        cumShards += config.shrineShardReward * shrineClearRate * miniBosses;
                     }
                 }
 

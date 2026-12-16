@@ -329,7 +329,7 @@ namespace ProjectB.Tests.EditMode
             Assert.AreEqual(64f, bannerRt.sizeDelta.y, 0.01f);
             Assert.IsFalse(subGo.activeSelf);
 
-            bus.Publish(new RunEventStartedEvent(RunEventType.EliteAmbush, "ELITE AMBUSH!", "SURVIVE", 18f));
+            bus.Publish(new RunEventStartedEvent(RunEventType.EliteSurge, "ELITE SURGE!", "x2 ELITE CHANCE", 18f));
             Assert.IsFalse(banner.IsCompact);
             Assert.IsTrue(subGo.activeSelf);
             Assert.AreEqual(420f, bannerRt.sizeDelta.x, 0.01f);

@@ -7,7 +7,7 @@ namespace ProjectB.Visuals
     /// so new materials never trigger async cyan placeholder flashes or mid-run hitches.
     /// Skipped on WebGL: the browser compiles and links every variant synchronously (ANGLE → D3D on Windows),
     /// so warming the whole collection freezes the page for tens of seconds. There variants compile on first draw;
-    /// Gameplay keeps distant FOG_LINEAR always on, so the Fog mutator does not introduce new variants mid-run.
+    /// Gameplay keeps distant FOG_LINEAR always on, so the Fog event does not introduce new variants mid-run.
     /// Not registered in GraphicsSettings Preloaded Shaders: Unity would warm it synchronously at player startup.
     /// </summary>
     public static class GameplayShaderWarmup

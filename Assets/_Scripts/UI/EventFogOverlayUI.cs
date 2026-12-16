@@ -6,10 +6,10 @@ using ProjectB.Enemies;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Full-screen radial fog vignette shown during the Fog mutator.
+    /// Full-screen radial fog vignette shown during the Fog event.
     /// Zero GC allocations in Update; disables the Image component when alpha is zero.
     /// </summary>
-    public class MutatorFogOverlayUI : MonoBehaviour
+    public class EventFogOverlayUI : MonoBehaviour
     {
         [SerializeField] private Image fogImage;
 

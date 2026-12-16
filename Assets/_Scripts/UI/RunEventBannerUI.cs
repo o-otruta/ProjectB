@@ -12,7 +12,7 @@ using ProjectB.Enemies;
 namespace ProjectB.UI
 {
     /// <summary>
-    /// Two-phase HUD banner announcing active run events and mutators (Sprint 20):
+    /// Two-phase HUD banner announcing the active run event (Sprint 20; one kind since 22.13):
     /// shows an expanded announcement card for <see cref="announceDuration"/> seconds, then collapses in-place
     /// into a compact status chip (both Portrait and Landscape) so it stays legible without blocking the arena.
     /// Zero GC allocations during Update.
@@ -20,14 +20,6 @@ namespace ProjectB.UI
     public class RunEventBannerUI : MonoBehaviour, ILayoutModeConsumer
     {
         private readonly string[] cachedSecondsLabels = new string[61];
-        private readonly string[] cachedAmbushLabels =
-        {
-            "CLEARED!",
-            "1/3 LEFT",
-            "2/3 LEFT",
-            "3/3 LEFT"
-        };
-
 
         [SerializeField] private GameObject bannerRoot;
         [SerializeField] private Image backgroundImage;
@@ -50,10 +42,8 @@ namespace ProjectB.UI
         private GameEventBus eventBus;
         private bool isSubscribed;
         private RunEventType activeType = RunEventType.None;
-        private RunMutatorType activeMutatorType = RunMutatorType.None;
         private float punchScale = 1f;
         private int lastDisplayedSeconds = -1;
-        private int lastDisplayedRemainingElites = -1;
         private Action cachedLanguageChanged;
         private LayoutMode currentLayoutMode = LayoutMode.Portrait;
         private LayoutModeBinding layoutBinding;
@@ -83,17 +73,12 @@ namespace ProjectB.UI
             {
                 cachedSecondsLabels[i] = $"{i}{secUnit}";
             }
-            cachedAmbushLabels[0] = Loc.Get("event.ambush.cleared", "CLEARED!");
-            cachedAmbushLabels[1] = Loc.Format("event.ambush.left", 1);
-            cachedAmbushLabels[2] = Loc.Format("event.ambush.left", 2);
-            cachedAmbushLabels[3] = Loc.Format("event.ambush.left", 3);
         }
 
         private void HandleLanguageChanged()
         {
             RefreshLocalizedLabels();
             lastDisplayedSeconds = -1;
-            lastDisplayedRemainingElites = -1;
         }
 
         [Inject]
@@ -168,8 +153,6 @@ namespace ProjectB.UI
             {
                 eventBus.Subscribe<RunEventStartedEvent>(OnRunEventStarted);
                 eventBus.Subscribe<RunEventEndedEvent>(OnRunEventEnded);
-                eventBus.Subscribe<RunMutatorStartedEvent>(OnRunMutatorStarted);
-                eventBus.Subscribe<RunMutatorEndedEvent>(OnRunMutatorEnded);
                 eventBus.Subscribe<RunEndedEvent>(OnRunEnded);
                 isSubscribed = true;
             }
@@ -185,8 +168,6 @@ namespace ProjectB.UI
             {
                 eventBus.Unsubscribe<RunEventStartedEvent>(OnRunEventStarted);
                 eventBus.Unsubscribe<RunEventEndedEvent>(OnRunEventEnded);
-                eventBus.Unsubscribe<RunMutatorStartedEvent>(OnRunMutatorStarted);
-                eventBus.Unsubscribe<RunMutatorEndedEvent>(OnRunMutatorEnded);
                 eventBus.Unsubscribe<RunEndedEvent>(OnRunEnded);
                 isSubscribed = false;
             }
@@ -194,10 +175,8 @@ namespace ProjectB.UI
 
         private void OnRunEventStarted(RunEventStartedEvent evt)
         {
-            activeMutatorType = RunMutatorType.None;
             activeType = evt.EventType;
             lastDisplayedSeconds = -1;
-            lastDisplayedRemainingElites = -1;
             punchScale = currentLayoutMode == LayoutMode.Landscape ? 1.07f : 1.12f;
             isCompact = false;
             announceRemaining = announceDuration;
@@ -241,73 +220,7 @@ namespace ProjectB.UI
 
         private void OnRunEventEnded(RunEventEndedEvent _)
         {
-            if (activeMutatorType == RunMutatorType.None)
-            {
-                Hide();
-            }
-            else
-            {
-                activeType = RunEventType.None;
-                lastDisplayedSeconds = -1;
-                lastDisplayedRemainingElites = -1;
-            }
-        }
-
-        private void OnRunMutatorStarted(RunMutatorStartedEvent evt)
-        {
-            activeType = RunEventType.None;
-            activeMutatorType = evt.MutatorType;
-            lastDisplayedSeconds = -1;
-            lastDisplayedRemainingElites = -1;
-            punchScale = currentLayoutMode == LayoutMode.Landscape ? 1.07f : 1.12f;
-            isCompact = false;
-            announceRemaining = announceDuration;
-            collapseBlend = 0f;
-            layoutDirty = false;
-
-            if (bannerRoot != null)
-            {
-                bannerRoot.SetActive(true);
-                bannerRoot.transform.localScale = new Vector3(punchScale, punchScale, 1f);
-            }
-
-            ApplyVisualPhase(compact: false, snap: true);
-
-            Color accent = GetMutatorAccentColor(evt.MutatorType);
-            if (borderOutline != null) borderOutline.effectColor = accent;
-            if (backgroundImage != null)
-            {
-                UiTheme theme = UiTheme.Current;
-                backgroundImage.color = UiTheme.WithAlpha(theme.surfaceRaised, 0.94f);
-            }
-            if (titleText != null)
-            {
-                titleText.text = string.IsNullOrEmpty(evt.Title) ? Loc.Get("event.default_title", "EVENT") : evt.Title;
-                titleText.color = accent;
-            }
-            if (subtitleText != null)
-            {
-                subtitleText.text = evt.Subtitle ?? string.Empty;
-            }
-            if (progressFillImage != null)
-            {
-                progressFillImage.color = accent;
-                progressFillImage.fillAmount = 1f;
-            }
-
-            RefreshStatusText();
-        }
-
-        private void OnRunMutatorEnded(RunMutatorEndedEvent _)
-        {
-            if (activeType == RunEventType.None)
-            {
-                Hide();
-            }
-            else
-            {
-                activeMutatorType = RunMutatorType.None;
-                }
+            Hide();
         }
 
         private void OnRunEnded(RunEndedEvent _)
@@ -322,7 +235,7 @@ namespace ProjectB.UI
 
         public void TickBanner(float gameplayDeltaTime, float unscaledDeltaTime)
         {
-            if ((activeType == RunEventType.None && activeMutatorType == RunMutatorType.None) || bannerRoot == null || !bannerRoot.activeSelf) return;
+            if (activeType == RunEventType.None || bannerRoot == null || !bannerRoot.activeSelf) return;
 
             if (layoutDirty)
             {
@@ -529,38 +442,6 @@ namespace ProjectB.UI
         {
             if (runEvents == null) return;
 
-            if (activeMutatorType != RunMutatorType.None)
-            {
-                // A mutator lasts combat seconds since 22.1d1: the same countdown as a timed event.
-                int mutatorSecs = Mathf.Max(0, Mathf.CeilToInt(runEvents.MutatorRemainingSeconds));
-                if (statusText != null && mutatorSecs != lastDisplayedSeconds)
-                {
-                    lastDisplayedSeconds = mutatorSecs;
-                    statusText.text = GetCachedSecondsLabel(mutatorSecs);
-                }
-                if (progressFillImage != null)
-                {
-                    UiFill.SetPixelStep(progressFillImage, runEvents.NormalizedMutatorRemaining);
-                }
-                return;
-            }
-
-            if (activeType == RunEventType.EliteAmbush)
-            {
-                int remaining = Mathf.Clamp(runEvents.AmbushRemainingElites, 0, cachedAmbushLabels.Length - 1);
-                int total = Mathf.Max(1, runEvents.AmbushTotalElites);
-                if (statusText != null && remaining != lastDisplayedRemainingElites)
-                {
-                    lastDisplayedRemainingElites = remaining;
-                    statusText.text = cachedAmbushLabels[remaining];
-                }
-                if (progressFillImage != null)
-                {
-                    progressFillImage.fillAmount = Mathf.Clamp01((float)remaining / total);
-                }
-                return;
-            }
-
             int secs = Mathf.Max(0, Mathf.CeilToInt(runEvents.RemainingTime));
             if (statusText != null && secs != lastDisplayedSeconds)
             {
@@ -577,9 +458,7 @@ namespace ProjectB.UI
         public void Hide()
         {
             activeType = RunEventType.None;
-            activeMutatorType = RunMutatorType.None;
             lastDisplayedSeconds = -1;
-            lastDisplayedRemainingElites = -1;
             punchScale = 1f;
             isCompact = false;
             announceRemaining = 0f;
@@ -592,18 +471,6 @@ namespace ProjectB.UI
             }
         }
 
-        public static Color GetMutatorAccentColor(RunMutatorType type)
-        {
-            UiTheme theme = UiTheme.Current;
-            return type switch
-            {
-                RunMutatorType.Fog => theme.passiveSlot,
-                RunMutatorType.EliteSurge => theme.rarityEpic,
-                RunMutatorType.GlassHorde => theme.warning,
-                _ => theme.textPrimary
-            };
-        }
-
         public static Color GetEventAccentColor(RunEventType type)
         {
             UiTheme theme = UiTheme.Current;
@@ -611,8 +478,9 @@ namespace ProjectB.UI
             {
                 RunEventType.GoldGoblin => theme.gold,
                 RunEventType.BloodMoon => theme.danger,
-                RunEventType.EliteAmbush => theme.rarityEpic,
                 RunEventType.Hail => theme.ad,
+                RunEventType.Fog => theme.passiveSlot,
+                RunEventType.EliteSurge => theme.rarityEpic,
                 _ => theme.textPrimary
             };
         }

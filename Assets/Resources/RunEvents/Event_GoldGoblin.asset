@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc74d8db94f51fc44aa22a66c7e20a6c, type: 3}
+  m_Name: Event_GoldGoblin
+  m_EditorClassIdentifier: ProjectB.Data::ProjectB.Data.Enemies.RunEventData
+  eventId: gold_goblin
+  type: 2
+  titleFallback: GOLD GOBLIN!
+  subtitleFallback: SLAY IT BEFORE IT ESCAPES!
+  titleKey: event.gold_goblin.title
+  subtitleKey: event.gold_goblin.subtitle
+  durationSeconds: 22
+  enemySpeedMultiplier: 1
+  enemyHpMultiplier: 1
+  enemyCountMultiplier: 1
+  eliteChanceMultiplier: 1
+  xpMultiplier: 1
+  coinMultiplier: 1
+  miniBossShardMultiplier: 1
+  enableBloodMoonLight: 0
+  enableFogVisuals: 0
+  fogColor: {r: 0.1, g: 0.13, b: 0.22, a: 1}
+  fogStartDistance: 12
+  fogEndDistance: 26
+  fogOverlayAlpha: 0.88
+  directionalLightTint: {r: 0.68, g: 0.78, b: 0.96, a: 1}
+  directionalLightIntensityScale: 0.68

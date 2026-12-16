@@ -53,8 +53,7 @@ namespace ProjectB.Data
         RunEventsCompleted = 21,
         /// <summary>Distinct run event types completed (set).</summary>
         UniqueRunEvents = 22,
-        /// <summary>Distinct run mutators survived (set).</summary>
-        UniqueMutators = 23,
+        // 23 (UniqueMutators) retired in 22.13: mutators are run events (UniqueRunEvents); do not reuse.
         /// <summary>Lifetime Second Wind triggers.</summary>
         SecondWindTriggers = 24,
         /// <summary>Distinct heroes that survived <c>conditionParam</c> seconds in a single run (set).</summary>
