@@ -637,7 +637,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNull(GetPrivate(pause, "musicSlider"), "Pause no longer duplicates the volume sliders");
 
                 GameOverUI gameOver = FindInScene<GameOverUI>(scene)[0];
-                foreach (string field in new[] { "titleText", "runTimeText", "newBestBadge", "coinsLabel", "shardsLabel", "breakdownLayout", "killsValueText", "levelValueText", "levelChipIcon", "levelChipCaption" })
+                foreach (string field in new[] { "titleText", "runTimeText", "runTimeBadge", "newBestBadge", "coinsLabel", "shardsLabel", "breakdownLayout", "killsValueText", "levelValueText", "levelChipIcon", "levelChipCaption" })
                 {
                     Assert.IsNotNull(GetPrivate(gameOver, field), $"GameOverUI.{field}");
                 }
@@ -678,9 +678,17 @@ namespace ProjectB.Tests.EditMode
                     Assert.GreaterOrEqual(le.preferredHeight, 166f, $"{chipName} needs height for padded content");
                 }
 
-                Transform newBest = panel.Find("Content/Layout/BestRow/NewBestBadge");
-                Assert.IsNotNull(newBest);
-                Assert.GreaterOrEqual(newBest.GetComponent<HorizontalLayoutGroup>().padding.bottom, 20, "NewBestBadge clears kit_pill bottom ledge");
+                // Run time badge by the mockup (16.12.2026): the time pill and the gold NEW BEST pill beside it.
+                Transform badge = panel.Find("Content/Layout/TimeBadge");
+                Assert.IsNotNull(badge, "TimeBadge");
+                Assert.IsNotNull(badge.Find("TimePill/RunTimeText"), "the run time sits on the time pill");
+                Transform bestPill = badge.Find("BestPill");
+                Assert.IsNotNull(bestPill, "NEW BEST pill");
+                Assert.AreSame(bestPill.gameObject, GetPrivate(gameOver, "newBestBadge"));
+                Assert.IsNotNull(bestPill.GetComponent<ShineSweepUI>(), "the NEW BEST pill shines");
+                Assert.IsNotNull(bestPill.Find("ShineMask").GetComponent<Mask>(), "the streak stays inside the pill");
+                Assert.AreEqual("ui.gameover.new_best", bestPill.Find("Text").GetComponent<LocalizedText>().Key);
+                Assert.IsNull(panel.Find("Content/Layout/BestRow"), "NEW BEST has no row of its own");
 
                 foreach (string pillName in new[] { "CoinsReward", "ShardsReward" })
                 {
@@ -918,6 +926,7 @@ namespace ProjectB.Tests.EditMode
             Assert.IsFalse(ui.IsCounting, "EditMode Show snaps without leaving active counters");
             Assert.AreEqual("1\u00A0234", kills.text);
             Assert.AreEqual(Loc.Format("ui.gameover.time_upper", "02:05"), wave.text, "22.1f: the run time under the title");
+
             Assert.AreEqual("1", time.text, "22.1f: the middle tile shows the hero's level (1 without the hero)");
             Assert.AreEqual("x18", combo.text);
             Assert.AreEqual(Vector3.one, kills.transform.localScale);

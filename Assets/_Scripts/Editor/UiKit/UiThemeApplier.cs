@@ -72,6 +72,15 @@ namespace ProjectB.EditorScripts.UiKit
             theme.bossBadgeSprite = UiKitGenerator.LoadFrame(BossBadgeSpec.BadgeName);
             theme.bossPingSprite = UiKitGenerator.LoadFrame(BossBadgeSpec.PingName);
             theme.twinkleSprite = UiKitGenerator.LoadFrame(BossBadgeSpec.TwinkleName);
+            theme.timePillSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.TimePillName);
+            theme.bestPillSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.BestPillName);
+            theme.bestShineSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.ShineName);
+            theme.bestGlowSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.GlowName);
+            theme.bestRimLightSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.RimLightName);
+            theme.stopwatchSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.StopwatchName);
+            theme.badgeStarSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.StarName);
+            theme.tipOrnamentSprite = UiKitGenerator.LoadFrame(TipOrnamentSpec.OrnamentName);
+            theme.infoSprite = UiKitGenerator.LoadFrame(TipOrnamentSpec.InfoName);
             theme.solidSprite = UiKitGenerator.LoadFrame("kit_solid");
             theme.glowSprite = UiKitGenerator.LoadFrame("kit_glow");
             theme.outlineSprite = UiKitGenerator.LoadFrame("kit_outline");
@@ -106,6 +115,8 @@ namespace ProjectB.EditorScripts.UiKit
             theme.outline = UiTheme.Hex(0x52509A);
             theme.overlay = new Color(0.03f, 0.03f, 0.08f, 0.80f);
             theme.textDark = UiTheme.Hex(0x1F1606);
+            theme.badgeTimeText = UiTheme.Hex(0xF3CB85);
+            theme.badgeGoldText = UiTheme.Hex(0x75480F);
             theme.accent = UiTheme.Hex(0x7C5CFF);
             theme.success = UiTheme.Hex(0x2EB86B);
             theme.danger = UiTheme.Hex(0xE84563);

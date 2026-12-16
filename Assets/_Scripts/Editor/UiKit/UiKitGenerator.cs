@@ -262,6 +262,28 @@ namespace ProjectB.EditorScripts.UiKit
                 name = BossTrackBarSpec.FillName, width = BossTrackBarSpec.FillPixelWidth, height = BossTrackBarSpec.FillPixelHeight,
                 border = new Vector4(BossTrackBarSpec.FillSliceBorderPixels, 0f, BossTrackBarSpec.FillSliceBorderPixels, 0f)
             },
+            // Game Over: the run time pill, the NEW BEST pill with its shine and icons, the death tip's ornament (author's mockups 16.12.2026).
+            new FrameSpec
+            {
+                name = TimeBadgeSpec.TimePillName, width = TimeBadgeSpec.PillPixelWidth, height = TimeBadgeSpec.PillPixelHeight,
+                border = new Vector4(TimeBadgeSpec.PillSlice * TimeBadgeSpec.Scale, 0f, TimeBadgeSpec.PillSlice * TimeBadgeSpec.Scale, 0f)
+            },
+            new FrameSpec
+            {
+                name = TimeBadgeSpec.BestPillName, width = TimeBadgeSpec.PillPixelWidth, height = TimeBadgeSpec.PillPixelHeight,
+                border = new Vector4(TimeBadgeSpec.PillSlice * TimeBadgeSpec.Scale, 0f, TimeBadgeSpec.PillSlice * TimeBadgeSpec.Scale, 0f)
+            },
+            new FrameSpec { name = TimeBadgeSpec.GlowName, width = TimeBadgeSpec.OverlayPixelWidth, height = 4, border = Vector4.zero },
+            new FrameSpec { name = TimeBadgeSpec.RimLightName, width = TimeBadgeSpec.OverlayPixelWidth, height = TimeBadgeSpec.PillPixelHeight, border = Vector4.zero },
+            new FrameSpec { name = TimeBadgeSpec.ShineName, width = TimeBadgeSpec.ShinePixelWidth, height = TimeBadgeSpec.ShinePixelHeight, border = Vector4.zero },
+            new FrameSpec { name = TimeBadgeSpec.StopwatchName, width = TimeBadgeSpec.IconPixelSize, height = TimeBadgeSpec.IconPixelSize, border = Vector4.zero },
+            new FrameSpec { name = TimeBadgeSpec.StarName, width = TimeBadgeSpec.IconPixelSize, height = TimeBadgeSpec.IconPixelSize, border = Vector4.zero },
+            new FrameSpec
+            {
+                name = TipOrnamentSpec.OrnamentName, width = TipOrnamentSpec.PixelWidth, height = TipOrnamentSpec.PixelHeight,
+                border = new Vector4(TipOrnamentSpec.SliceLeft * TipOrnamentSpec.Scale, 0f, TipOrnamentSpec.Fade * TipOrnamentSpec.Scale, 0f)
+            },
+            new FrameSpec { name = TipOrnamentSpec.InfoName, width = TipOrnamentSpec.InfoPixelSize, height = TipOrnamentSpec.InfoPixelSize, border = Vector4.zero },
             BossFill(BossHpBarSpec.FillName("golem")),
             BossFill(BossHpBarSpec.FillName("necromancer")),
             BossFill(BossHpBarSpec.FillName("frost_lich")),
@@ -562,6 +584,15 @@ namespace ProjectB.EditorScripts.UiKit
                 case BossBadgeSpec.TwinkleName: BossTrackArt.DrawTwinkle(buf, w, h); break;
                 case BossTrackBarSpec.FrameName: BossTrackArt.DrawTrackFrame(buf, w, h); break;
                 case BossTrackBarSpec.FillName: BossTrackArt.DrawTrackFill(buf, w, h); break;
+                case TimeBadgeSpec.TimePillName: GameOverBadgeArt.DrawTimePill(buf, w, h); break;
+                case TimeBadgeSpec.BestPillName: GameOverBadgeArt.DrawBestPill(buf, w, h); break;
+                case TimeBadgeSpec.ShineName: GameOverBadgeArt.DrawShine(buf, w, h); break;
+                case TimeBadgeSpec.GlowName: GameOverBadgeArt.DrawGlow(buf, w, h); break;
+                case TimeBadgeSpec.RimLightName: GameOverBadgeArt.DrawRimLight(buf, w, h); break;
+                case TimeBadgeSpec.StopwatchName: GameOverBadgeArt.DrawStopwatch(buf, w, h); break;
+                case TimeBadgeSpec.StarName: GameOverBadgeArt.DrawStar(buf, w, h); break;
+                case TipOrnamentSpec.OrnamentName: GameOverBadgeArt.DrawOrnament(buf, w, h); break;
+                case TipOrnamentSpec.InfoName: GameOverBadgeArt.DrawInfo(buf, w, h); break;
                 default:
                     foreach (BossFillPalette palette in BossHpBarArt.Palettes)
                     {

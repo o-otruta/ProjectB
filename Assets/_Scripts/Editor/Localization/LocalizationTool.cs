@@ -75,7 +75,7 @@ namespace ProjectB.EditorScripts
             ["Canvas/SettingsPopup/PopupPanel/Window/Rows/SfxVolumeRow/Header/Label"] = "ui.settings.sound",
             ["Canvas/SettingsPopup/PopupPanel/Window/Rows/LanguageRow/Header/Label"] = "ui.settings.language",
             ["Canvas/SettingsPopup/PopupPanel/Window/DoneButton/Text"] = "ui.settings.done",
-            ["Canvas/GameOverPanel/Content/Layout/BestRow/NewBestBadge/Text"] = "ui.gameover.new_best",
+            ["Canvas/GameOverPanel/Content/Layout/TimeBadge/BestPill/Text"] = "ui.gameover.new_best",
             ["Canvas/GameOverPanel/Content/Layout/StatChips/KillsChip/Caption"] = "ui.pause.kills_caption",
             ["Canvas/GameOverPanel/Content/Layout/StatChips/LevelChip/Caption"] = "ui.gameover.level_caption",
             ["Canvas/GameOverPanel/Content/Layout/StatChips/ComboChip/Caption"] = "ui.gameover.best_combo",

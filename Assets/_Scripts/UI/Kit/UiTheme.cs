@@ -34,7 +34,9 @@ namespace ProjectB.UI
         Ghost = 23,
         SurfaceSunken = 24,
         White = 25,
-        TextDark = 26
+        TextDark = 26,
+        BadgeTimeText = 27,
+        BadgeGoldText = 28
     }
 
     /// <summary>
@@ -103,7 +105,16 @@ namespace ProjectB.UI
         BossBadge = 32,
         BossPing = 33,
         Twinkle = 34,
-        TrackFill = 35
+        TrackFill = 35,
+        TimePill = 36,
+        BestPill = 37,
+        TipOrnament = 38,
+        Info = 39,
+        BestShine = 40,
+        Stopwatch = 41,
+        BadgeStar = 42,
+        BestGlow = 43,
+        BestRimLight = 44
     }
 
     [Serializable]
@@ -186,6 +197,12 @@ namespace ProjectB.UI
         public Color overdriveTier1 = Hex(0xFFCB32);
         public Color overdriveTier2 = Hex(0x5CF4FF);
         public Color overdriveTier3 = Hex(0xFF6AE6);
+
+        [Header("Game Over run time badge (author's colours 16.12.2026)")]
+        [Tooltip("Text and stopwatch on the dark time pill.")]
+        public Color badgeTimeText = Hex(0xF3CB85);
+        [Tooltip("Text on the gold NEW BEST pill.")]
+        public Color badgeGoldText = Hex(0x75480F);
 
         [Header("Constellation branches (Sprint 21.6)")]
         public Color branchAttack = Hex(0xFF8A4C);
@@ -301,6 +318,24 @@ namespace ProjectB.UI
         public Sprite bossPingSprite;
         [Tooltip("White four-point glint (kit_twinkle).")]
         public Sprite twinkleSprite;
+        [Tooltip("Game Over run time pill (kit_time_pill): #272A44 fill, #5D5E82 rim; colours baked, 9-sliced.")]
+        public Sprite timePillSprite;
+        [Tooltip("Game Over NEW BEST pill (kit_best_pill): #DD973D fill, #F2CE71 rim; colours baked, 9-sliced. Glow and rim colours lie over it.")]
+        public Sprite bestPillSprite;
+        [Tooltip("Glow across the NEW BEST pill (kit_best_glow): #FEEFA4 in the middle fading to nothing at the ends, stretched.")]
+        public Sprite bestGlowSprite;
+        [Tooltip("Top and bottom rim colours of the NEW BEST pill (kit_best_rim): bands over the middle of its long edges, stretched.")]
+        public Sprite bestRimLightSprite;
+        [Tooltip("Light streak that sweeps across the NEW BEST pill (kit_best_shine), white.")]
+        public Sprite bestShineSprite;
+        [Tooltip("Smooth stopwatch outline (kit_icon_stopwatch), white: the run time pill's icon.")]
+        public Sprite stopwatchSprite;
+        [Tooltip("Smooth star, light rim round a gold fill (kit_icon_star), colours baked: the NEW BEST pill's icon.")]
+        public Sprite badgeStarSprite;
+        [Tooltip("Right half of the death tip's ornament (kit_tip_ornament): double chevron and a fading line; white, 9-sliced, mirrored for the left half.")]
+        public Sprite tipOrnamentSprite;
+        [Tooltip("Ring with an \"i\" (kit_info), white: the death tip's icon.")]
+        public Sprite infoSprite;
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
@@ -430,6 +465,8 @@ namespace ProjectB.UI
                 case UiColor.Ghost: return ghost;
                 case UiColor.White: return white;
                 case UiColor.TextDark: return textDark;
+                case UiColor.BadgeTimeText: return badgeTimeText;
+                case UiColor.BadgeGoldText: return badgeGoldText;
                 default: return Color.magenta;
             }
         }
@@ -613,6 +650,15 @@ namespace ProjectB.UI
                 case UiSprite.BossBadge: return bossBadgeSprite;
                 case UiSprite.BossPing: return bossPingSprite;
                 case UiSprite.Twinkle: return twinkleSprite;
+                case UiSprite.TimePill: return timePillSprite;
+                case UiSprite.BestPill: return bestPillSprite;
+                case UiSprite.BestShine: return bestShineSprite;
+                case UiSprite.BestGlow: return bestGlowSprite;
+                case UiSprite.BestRimLight: return bestRimLightSprite;
+                case UiSprite.Stopwatch: return stopwatchSprite;
+                case UiSprite.BadgeStar: return badgeStarSprite;
+                case UiSprite.TipOrnament: return tipOrnamentSprite;
+                case UiSprite.Info: return infoSprite;
                 default: return null;
             }
         }

@@ -82,8 +82,11 @@ namespace ProjectB.UI
 
         [Header("Sprint 13: redesigned layout")]
         [SerializeField] private TMP_Text titleText;
+        [Tooltip("The gold NEW BEST pill next to the run time pill.")]
         [SerializeField] private GameObject newBestBadge;
         [SerializeField] private GameObject newBestRow;
+        [Tooltip("Run time badge under the title (mockup 16.12.2026): the pill with \"TIME 07:33\" and the NEW BEST pill; hidden with the time line.")]
+        [SerializeField] private GameObject runTimeBadge;
         [SerializeField] private TMP_Text killsValueText;
         [Tooltip("22.1f: the middle stat tile shows the hero's level (it showed the run time, now on the line under the title).")]
         [FormerlySerializedAs("timeValueText")]
@@ -344,10 +347,12 @@ namespace ProjectB.UI
             int runSeconds = Mathf.FloorToInt(playSeconds);
             bool timeLine = runTimeText != null && !runTimeInTile;
             if (runTimeText != null) runTimeText.gameObject.SetActive(timeLine);
+            if (runTimeBadge != null) runTimeBadge.SetActive(timeLine);
             if (timeLine)
             {
                 string template = Loc.Get("ui.gameover.time_upper", "TIME {0}");
                 SplitFormatTemplate(template, out string timePrefix, out string timeSuffix);
+                if (runTimeBadge != null) FixWidthToFinalValue(runTimeText, timePrefix, runSeconds, timeSuffix);
                 StartCounter(0, runTimeText, StatFormat.ClockTemplate, runSeconds, 0.05f, countUpDuration * 0.88f,
                     countPulseAmplitude * 0.85f, timePrefix, timeSuffix);
             }
@@ -697,6 +702,21 @@ namespace ProjectB.UI
                     break;
             }
             c.text.SetCharArray(numberBuffer, 0, len);
+        }
+
+        /// <summary>
+        /// The time pill follows its text's width: the width of the final value is held for the whole count-up, so the
+        /// pill and the NEW BEST pill next to it do not twitch while the digits roll.
+        /// </summary>
+        private void FixWidthToFinalValue(TMP_Text text, string prefix, int seconds, string suffix)
+        {
+            if (text == null || !text.TryGetComponent(out LayoutElement element)) return;
+            int len = UiFormat.WriteString(numberBuffer, 0, prefix);
+            len = UiFormat.WriteClock(numberBuffer, len, seconds);
+            len = UiFormat.WriteString(numberBuffer, len, suffix);
+            text.SetCharArray(numberBuffer, 0, len);
+            element.preferredWidth = -1f;
+            element.preferredWidth = Mathf.Ceil(text.GetPreferredValues(text.text, 10000f, 1000f).x) + 2f;
         }
 
         private static bool SplitFormatTemplate(string template, out string prefix, out string suffix)
