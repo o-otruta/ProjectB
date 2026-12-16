@@ -359,6 +359,7 @@ namespace ProjectB.EditorScripts.UiKit
             LevelUpSliced(LevelUpScreenSpec.FaceName, LevelUpScreenSpec.CardPixelSize, LevelUpScreenSpec.CardSlice),
             LevelUpSliced(LevelUpScreenSpec.RimName, LevelUpScreenSpec.CardPixelSize, LevelUpScreenSpec.CardSlice),
             LevelUpSliced(LevelUpScreenSpec.IconRimName, LevelUpScreenSpec.IconPixelSize, LevelUpScreenSpec.IconSlice),
+            LevelUpSliced(LevelUpScreenSpec.GlowName, LevelUpScreenSpec.GlowPixelSize, LevelUpScreenSpec.GlowSlice),
             LevelUpSliced(LevelUpScreenSpec.SmallFaceName, LevelUpScreenSpec.SmallPixelSize, LevelUpScreenSpec.SmallSlice),
             LevelUpSliced(LevelUpScreenSpec.SmallRimName, LevelUpScreenSpec.SmallPixelSize, LevelUpScreenSpec.SmallSlice),
             new FrameSpec
@@ -726,6 +727,7 @@ namespace ProjectB.EditorScripts.UiKit
                 case LevelUpScreenSpec.SparkleName: LevelUpScreenArt.DrawSparkle(buf, w, h); break;
                 case LevelUpScreenSpec.BannerName: LevelUpScreenArt.DrawBanner(buf, w, h); break;
                 case LevelUpScreenSpec.WingName: LevelUpScreenArt.DrawWing(buf, w, h); break;
+                case LevelUpScreenSpec.GlowName: LevelUpScreenArt.DrawGlow(buf, w, h); break;
                 case BreakdownSpec.PanelName: BreakdownArt.DrawPanel(buf, w, h); break;
                 case BreakdownSpec.RimName: BreakdownArt.DrawRim(buf, w, h); break;
                 case BreakdownSpec.HalftoneName: BreakdownArt.DrawHalftone(buf, w, h); break;

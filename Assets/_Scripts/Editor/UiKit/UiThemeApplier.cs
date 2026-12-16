@@ -107,6 +107,8 @@ namespace ProjectB.EditorScripts.UiKit
             theme.levelUpWideStripesSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.WideStripesName);
             theme.levelUpThinStripesSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.ThinStripesName);
             theme.levelUpIconRimSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.IconRimName);
+            theme.levelUpGlowSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.GlowName);
+            theme.levelUpGlowReach = LevelUpScreenSpec.GlowReach;
             theme.levelUpSmallFaceSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.SmallFaceName);
             theme.levelUpSmallRimSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.SmallRimName);
             theme.levelUpSparkleSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.SparkleName);

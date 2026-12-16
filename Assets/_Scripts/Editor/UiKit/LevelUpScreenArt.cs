@@ -75,6 +75,17 @@ namespace ProjectB.EditorScripts.UiKit
         public const float ThinStripeSoftness = 1.5f;
         public const int ThinStripePixelSize = (int)(ThinStripeTile * Scale);
 
+        /// <summary>
+        /// Soft rarity glow round the card and its icon frame (author 17.12.2026: no visible edge): it reaches
+        /// <see cref="GlowReach"/> out of the shape and fades as (1 − t)^<see cref="GlowFalloff"/>, so it thins out with
+        /// no slope left at its end. White, empty inside the shape, 9-sliced; CardUI colours it by rarity.
+        /// </summary>
+        public const float GlowReach = 60f;
+        public const float GlowFalloff = 3f;
+        public const float GlowRadius = CardRadius;
+        public const float GlowSlice = GlowReach + GlowRadius + 1f;
+        public const int GlowPixelSize = (int)((GlowSlice * 2f + 4f) * Scale);
+
         /// <summary>Icon frame: a thin bright ring (about 8 px on the mockup) round a dark inside.</summary>
         public const float IconRadius = 20f;
         public const float IconRim = 5f;
@@ -143,6 +154,7 @@ namespace ProjectB.EditorScripts.UiKit
         public const string SparkleName = "kit_lu_sparkle";
         public const string BannerName = "kit_lu_banner";
         public const string WingName = "kit_lu_banner_wing";
+        public const string GlowName = "kit_lu_glow";
     }
 
     public static class LevelUpScreenArt
@@ -158,6 +170,19 @@ namespace ProjectB.EditorScripts.UiKit
                 float d = RoundedRectSdf(px, py, w / S, h / S, radius);
                 return Cover(d) * (1f - Cover(d + width));
             });
+
+        /// <summary>White glow round a rounded-rect hole, fading out over <see cref="LevelUpScreenSpec.GlowReach"/>.</summary>
+        public static void DrawGlow(Color32[] buf, int w, int h)
+        {
+            const float reach = LevelUpScreenSpec.GlowReach;
+            float faceW = w / S - reach * 2f, faceH = h / S - reach * 2f;
+            Fill(buf, w, h, (px, py) =>
+            {
+                float d = RoundedRectSdf(px - reach, py - reach, faceW, faceH, LevelUpScreenSpec.GlowRadius);
+                float t = Mathf.Clamp01(d / reach);
+                return Mathf.Pow(1f - t, LevelUpScreenSpec.GlowFalloff) * Cover(-d);
+            });
+        }
 
         /// <summary>White strip with rounded top corners and a flat bottom (it runs on past the texture's bottom).</summary>
         public static void DrawHeader(Color32[] buf, int w, int h)
@@ -312,13 +337,15 @@ namespace ProjectB.EditorScripts.UiKit
                 new Vector2(0f, 0f), new Vector2(inner, 0f), new Vector2(inner, top), new Vector2(0f, top),
                 new Vector2(LevelUpScreenSpec.WingNotch, mid)
             };
-            // The fold: from the plate's corner down along the crease to the inner bottom corner, up the inner end, and
-            // on under the plate (hidden there).
+            // The fold: from under the plate, where its straight bottom edge starts past the rounded corner (so the
+            // triangle joins the plate, author 17.12.2026), down along the crease to the inner bottom corner, up the
+            // inner end, and on under the plate (hidden there).
+            var apex = new Vector2(vis + LevelUpScreenSpec.BannerRadius, fold + LevelUpScreenSpec.BannerOutline);
             var foldShape = new List<Vector2>
             {
-                new Vector2(vis, fold), new Vector2(inner, 0f), new Vector2(inner, fold + 8f), new Vector2(vis, fold + 8f)
+                apex, new Vector2(inner, 0f), new Vector2(inner, fold + 8f), new Vector2(apex.x, fold + 8f)
             };
-            Vector2 creaseA = new Vector2(vis, fold), creaseB = new Vector2(inner, 0f);
+            Vector2 creaseA = apex, creaseB = new Vector2(inner, 0f);
             Color outline = LevelUpScreenSpec.BannerOutlineColor;
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)

@@ -289,8 +289,9 @@ namespace ProjectB.EditorScripts.UiKit
             Transform card = ui.transform;
             const float hh = LevelUpScreenSpec.HeaderHeight, rimW = LevelUpScreenSpec.CardRim;
 
-            // Rarity glow round the rim: the gradient button's soft glow, empty inside the face (CardUI colours it).
-            Vector4 reach = Theme.gradientButtonGlowReach; // left, bottom, right, top
+            // Rarity glow round the rim: a long soft glow with no visible edge, empty inside the face (CardUI colours it).
+            float glowReach = Theme.levelUpGlowReach;
+            var reach = new Vector4(glowReach, glowReach, glowReach, glowReach); // left, bottom, right, top
             Transform glow = card.Find("Glow");
             if (glow != null)
             {
@@ -580,9 +581,9 @@ namespace ProjectB.EditorScripts.UiKit
         private static void GlowImage(Image image)
         {
             if (image == null) return;
-            image.sprite = Theme.gradientButtonGlowSprite;
+            image.sprite = Theme.levelUpGlowSprite;
             image.type = Image.Type.Sliced;
-            image.pixelsPerUnitMultiplier = Theme.gradientButtonSpriteScale;
+            image.pixelsPerUnitMultiplier = Theme.levelUpSpriteScale;
             image.material = null;
             image.raycastTarget = false;
         }

@@ -587,6 +587,10 @@ namespace ProjectB.UI
         public Sprite levelUpWideStripesSprite;
         [Tooltip("Thin diagonal stripes of the card's header strip (kit_lu_thin_stripes), a seamless tile.")]
         public Sprite levelUpThinStripesSprite;
+        [Tooltip("Soft rarity glow round a card and its icon frame (kit_lu_glow), white, empty inside; 9-sliced.")]
+        public Sprite levelUpGlowSprite;
+        [Tooltip("How far kit_lu_glow reaches out of the shape it surrounds, in reference units.")]
+        public float levelUpGlowReach = 60f;
         [Tooltip("Thin bright ring of the card's icon frame (kit_lu_icon_rim).")]
         public Sprite levelUpIconRimSprite;
         [Tooltip("Small rounded square (kit_lu_small_face) and its rim (kit_lu_small_rim): key / element badges, level pips.")]

@@ -333,6 +333,8 @@ MonoBehaviour:
   levelUpTabRimSprite: {fileID: 21300000, guid: dd76e5904d1d0574bb18d513e673d120, type: 3}
   levelUpWideStripesSprite: {fileID: 21300000, guid: a253135317b30e14e86305a5ccdc049c, type: 3}
   levelUpThinStripesSprite: {fileID: 21300000, guid: ffa8a074587d10f49b052ac108255326, type: 3}
+  levelUpGlowSprite: {fileID: 21300000, guid: 5f0e8916ad47acc458583f36dda4629a, type: 3}
+  levelUpGlowReach: 60
   levelUpIconRimSprite: {fileID: 21300000, guid: 3637b81256f94564dae0a6428b35f3b6, type: 3}
   levelUpSmallFaceSprite: {fileID: 21300000, guid: c8176b5a793ca9042b37b8d58cbe52e5, type: 3}
   levelUpSmallRimSprite: {fileID: 21300000, guid: 74031723c0f86d64290a098c163a346d, type: 3}
