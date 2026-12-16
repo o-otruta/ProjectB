@@ -67,8 +67,10 @@ namespace ProjectB.UI
         [SerializeField] private HeroCatalog heroCatalog;
 
         [Header("Run Achievements Section")]
-        [SerializeField] private GameObject achievementsSection;
-        [SerializeField] private Transform achievementsContainer;
+        [Tooltip("Achievements unlocked this run: the last section of the RUN STATS panel.")]
+        [SerializeField] private RunAchievementsList runAchievements;
+        [Tooltip("The RUN STATS body: as tall as its rows, up to a cap per layout mode, then it scrolls.")]
+        [SerializeField] private AdaptiveScrollHeight runStatsBody;
 
         [Header("Ad Buttons")]
         [SerializeField] private GameObject adButtonsRow;
@@ -145,7 +147,6 @@ namespace ProjectB.UI
         private readonly char[] numberBuffer = new char[64];
         private readonly StatCounter[] statCounters = new StatCounter[4];
         private int activeCounterCount;
-        private readonly List<GameObject> spawnedAchievementRows = new List<GameObject>();
         private readonly List<GameObject> spawnedBreakdownRows = new List<GameObject>();
         private readonly List<DamageSourceEntry> breakdownBuffer = new List<DamageSourceEntry>(16);
 
@@ -457,6 +458,7 @@ namespace ProjectB.UI
             }
             RefreshVictory();
             RefreshAdButtons();
+            if (runStatsBody != null) runStatsBody.Refit(toTop: true);
             ApplyFirstRunNavigation();
             FocusPrimaryAction();
         }
@@ -1172,75 +1174,8 @@ namespace ProjectB.UI
 
         private void PopulateRunAchievements()
         {
-            for (int i = 0; i < spawnedAchievementRows.Count; i++)
-            {
-                if (spawnedAchievementRows[i] != null) Destroy(spawnedAchievementRows[i]);
-            }
-            spawnedAchievementRows.Clear();
-
-            bool hasUnlocks = achievementManager != null
-                && achievementManager.unlockedThisRun != null
-                && achievementManager.unlockedThisRun.Count > 0;
-
-            if (achievementsSection != null)
-            {
-                achievementsSection.SetActive(hasUnlocks);
-            }
-
-            if (!hasUnlocks || achievementsContainer == null) return;
-
-            var unlocks = achievementManager.unlockedThisRun;
-            for (int i = 0; i < unlocks.Count; i++)
-            {
-                var ach = unlocks[i];
-                if (ach == null) continue;
-
-                GameObject row = CreateAchievementRow(ach, abilityCatalog, heroCatalog);
-                row.transform.SetParent(achievementsContainer, false);
-                spawnedAchievementRows.Add(row);
-            }
-        }
-
-        private static GameObject CreateAchievementRow(
-            AchievementData ach,
-            AbilityCatalog abilityCatalog = null,
-            HeroCatalog heroCatalog = null)
-        {
-            var row = new GameObject($"Unlocked_{ach.id}", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            var le = row.GetComponent<LayoutElement>();
-            le.minHeight = 72f;
-            le.preferredHeight = 72f;
-
-            UiTheme theme = UiTheme.Current;
-            var bg = row.GetComponent<Image>();
-            bg.sprite = theme.rowSprite;
-            bg.type = theme.rowSprite != null ? Image.Type.Sliced : Image.Type.Simple;
-            bg.color = UiTheme.Shade(theme.gold, 0.32f);
-            bg.raycastTarget = false;
-
-            var txtGo = new GameObject("Text", typeof(RectTransform), typeof(TextMeshProUGUI));
-            txtGo.transform.SetParent(row.transform, false);
-            var rt = txtGo.GetComponent<RectTransform>();
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(18f, 28f);
-            rt.offsetMax = new Vector2(-18f, -8f);
-
-            var tmp = txtGo.GetComponent<TextMeshProUGUI>();
-            string rewardStr = FormatReward(ach, abilityCatalog, heroCatalog);
-            string achTitle = Loc.Title(ach);
-            tmp.text = string.IsNullOrEmpty(rewardStr)
-                ? $"<b>{achTitle}</b>"
-                : $"<b>{achTitle}</b>  <color=#{ColorUtility.ToHtmlStringRGB(theme.gold)}>({rewardStr})</color>";
-            tmp.fontSize = theme.minTextSize;
-            tmp.alignment = TextAlignmentOptions.MidlineLeft;
-            tmp.color = theme.textPrimary;
-            if (theme.bodyFont != null) tmp.font = theme.bodyFont;
-            tmp.textWrappingMode = TextWrappingModes.NoWrap;
-            tmp.overflowMode = TextOverflowModes.Ellipsis;
-            tmp.raycastTarget = false;
-
-            return row;
+            if (runAchievements == null) return;
+            runAchievements.Show(achievementManager != null ? achievementManager.unlockedThisRun : null, abilityCatalog, heroCatalog);
         }
 
         public static string FormatReward(

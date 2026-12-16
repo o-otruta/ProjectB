@@ -116,15 +116,16 @@ namespace ProjectB.UI
             SetText(nearMiss, null);
         }
 
-        /// <summary>Goal line: the cheapest open round star of the Constellation (Sprint 21.6).</summary>
+        /// <summary>
+        /// Goal line: how many coins are missing for the cheapest open round star of the Constellation (Sprint 21.6).
+        /// Once it is affordable the line is gone: no "Available to buy" (author 16.12.2026).
+        /// </summary>
         public void SetGoal(TalentTreeManager talentTree, int coins)
         {
             int cost = -1;
             TalentNodeData upgrade = talentTree?.GetCheapestLeveled(out cost);
             bool showProgress = upgrade != null && coins < cost;
-            SetText(goal, upgrade == null ? null : showProgress
-                ? Loc.Format("ui.gameover.goal_coins", cost - coins, Loc.Name(upgrade))
-                : Loc.Format("ui.gameover.goal_ready", Loc.Name(upgrade)));
+            SetText(goal, showProgress ? Loc.Format("ui.gameover.goal_coins", cost - coins, Loc.Name(upgrade)) : null);
             progress.transform.parent.gameObject.SetActive(showProgress);
             if (showProgress)
             {

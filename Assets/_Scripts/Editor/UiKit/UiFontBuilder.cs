@@ -48,6 +48,11 @@ namespace ProjectB.EditorScripts.UiKit
             public float shadowAlpha;
             /// <summary>The underlay takes the outline's colour at full alpha: an outline thicker on one side.</summary>
             public bool shadowAsOutline;
+            /// <summary>
+            /// TMP <c>_Sharpness</c>: narrows the edge's anti-aliasing. At 0 the half-covered pixels round a letter read
+            /// as a dark rim on 10–15 px text (800×450), like an outline (author 16.12.2026); 1 halves that band.
+            /// </summary>
+            public float sharpness;
         }
 
         /// <summary>
@@ -97,14 +102,14 @@ namespace ProjectB.EditorScripts.UiKit
                 shadowOffsetY = -0.7f, shadowSoftness = 0.35f, shadowDilate = 0.1f, shadowAlpha = 0.55f
             };
 
-            /// <summary>Rubik Bold — button labels and badges: flat, the font's own Bold weight.</summary>
-            public static readonly TextMaterialSpec ButtonFlat = new TextMaterialSpec { dilate = 0f };
+            /// <summary>Rubik Bold — button labels, badges and numbers on panels: flat, the font's own Bold weight, crisp edges.</summary>
+            public static readonly TextMaterialSpec ButtonFlat = new TextMaterialSpec { dilate = 0f, sharpness = 1f };
 
             /// <summary>
             /// Rubik Medium — Body / Caption / Micro: plain, thinned towards Regular weight (negative dilate) so long
             /// descriptions read light; still legible at 15 px in the 907×510 iframe.
             /// </summary>
-            public static readonly TextMaterialSpec Body = new TextMaterialSpec { dilate = -0.1f };
+            public static readonly TextMaterialSpec Body = new TextMaterialSpec { dilate = -0.1f, sharpness = 1f };
         }
 
         public static uint[] BuildCharacterSet()
@@ -336,6 +341,7 @@ namespace ProjectB.EditorScripts.UiKit
             mat.shader = font.material.shader;
             mat.SetTexture(ShaderUtilities.ID_MainTex, font.atlasTexture);
             mat.SetFloat(ShaderUtilities.ID_FaceDilate, dilate);
+            mat.SetFloat(ShaderUtilities.ID_Sharpness, spec.sharpness);
 
             if (outline > 0f)
             {

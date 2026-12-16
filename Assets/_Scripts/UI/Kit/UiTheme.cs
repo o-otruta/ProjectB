@@ -36,7 +36,13 @@ namespace ProjectB.UI
         White = 25,
         TextDark = 26,
         BadgeTimeText = 27,
-        BadgeGoldText = 28
+        BadgeGoldText = 28,
+        StatRowKills = 29,
+        StatRowLevel = 30,
+        StatRowCombo = 31,
+        StatRowCoins = 32,
+        StatRowShards = 33,
+        StatRowAchievement = 34
     }
 
     /// <summary>
@@ -114,7 +120,13 @@ namespace ProjectB.UI
         Stopwatch = 41,
         BadgeStar = 42,
         BestGlow = 43,
-        BestRimLight = 44
+        BestRimLight = 44,
+        StatsPanel = 45,
+        StatsBandMask = 46,
+        Stripes = 47,
+        StatsTab = 48,
+        StatRow = 49,
+        Medal = 50
     }
 
     [Serializable]
@@ -203,6 +215,15 @@ namespace ProjectB.UI
         public Color badgeTimeText = Hex(0xF3CB85);
         [Tooltip("Text on the gold NEW BEST pill.")]
         public Color badgeGoldText = Hex(0x75480F);
+
+        [Header("Game Over run stats rows (author's mockup 16.12.2026): rim colour; the fill is 0.72 of it")]
+        public Color statRowKills = Hex(0x4B4A73);
+        public Color statRowLevel = Hex(0x405574);
+        public Color statRowCombo = Hex(0x583E4C);
+        public Color statRowCoins = Hex(0x6F6452);
+        public Color statRowShards = Hex(0x3C6670);
+        [Tooltip("Rows of the achievements unlocked this run, at the bottom of the RUN STATS panel.")]
+        public Color statRowAchievement = Hex(0x56487E);
 
         [Header("Constellation branches (Sprint 21.6)")]
         public Color branchAttack = Hex(0xFF8A4C);
@@ -336,6 +357,18 @@ namespace ProjectB.UI
         public Sprite tipOrnamentSprite;
         [Tooltip("Ring with an \"i\" (kit_info), white: the death tip's icon.")]
         public Sprite infoSprite;
+        [Tooltip("Game Over RUN STATS panel (kit_stats_panel): rim, striped band with a line under it, dark body; colours baked, 9-sliced.")]
+        public Sprite statsPanelSprite;
+        [Tooltip("Mask of the RUN STATS band (kit_stats_band_mask): the panel's inner shape with rounded top corners, white.")]
+        public Sprite statsBandMaskSprite;
+        [Tooltip("Faint diagonal stripes (kit_stripes), a seamless tile for Image.Type.Tiled.")]
+        public Sprite stripesSprite;
+        [Tooltip("The RUN STATS title tab (kit_stats_tab): slanted sides, rounded bottom corners, shadow under it; colours baked.")]
+        public Sprite statsTabSprite;
+        [Tooltip("A RUN STATS row (kit_stat_row): white rim round a grey fill, tinted by the row's colour.")]
+        public Sprite statRowSprite;
+        [Tooltip("Smooth medal for the RUN STATS title (kit_icon_medal); colours baked.")]
+        public Sprite medalSprite;
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
@@ -467,6 +500,12 @@ namespace ProjectB.UI
                 case UiColor.TextDark: return textDark;
                 case UiColor.BadgeTimeText: return badgeTimeText;
                 case UiColor.BadgeGoldText: return badgeGoldText;
+                case UiColor.StatRowKills: return statRowKills;
+                case UiColor.StatRowLevel: return statRowLevel;
+                case UiColor.StatRowCombo: return statRowCombo;
+                case UiColor.StatRowCoins: return statRowCoins;
+                case UiColor.StatRowShards: return statRowShards;
+                case UiColor.StatRowAchievement: return statRowAchievement;
                 default: return Color.magenta;
             }
         }
@@ -659,6 +698,12 @@ namespace ProjectB.UI
                 case UiSprite.BadgeStar: return badgeStarSprite;
                 case UiSprite.TipOrnament: return tipOrnamentSprite;
                 case UiSprite.Info: return infoSprite;
+                case UiSprite.StatsPanel: return statsPanelSprite;
+                case UiSprite.StatsBandMask: return statsBandMaskSprite;
+                case UiSprite.Stripes: return stripesSprite;
+                case UiSprite.StatsTab: return statsTabSprite;
+                case UiSprite.StatRow: return statRowSprite;
+                case UiSprite.Medal: return medalSprite;
                 default: return null;
             }
         }

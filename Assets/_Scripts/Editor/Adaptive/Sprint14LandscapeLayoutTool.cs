@@ -418,7 +418,7 @@ namespace ProjectB.EditorScripts
             Transform left = EnsureVerticalColumn(cols, "LeftColumn", 14f, 0.95f);
             Transform right = EnsureVerticalColumn(cols, "RightColumn", 14f, 1.05f);
 
-            ReparentIfDirectChild(layout, left, "StatChips", "Rewards", "RunAchievementsSection");
+            ReparentIfDirectChild(layout, left, "StatChips", "Rewards", UiKit.GameOverRunStatsTool.PANEL_NAME);
             ReparentIfDirectChild(layout, right, "DamageBreakdownSection");
 
             // Keep order: Title (0), WaveText (1), BestRow (2), Columns (3), AdButtons (4), NavButtons (5)

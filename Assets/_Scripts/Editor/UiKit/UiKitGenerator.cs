@@ -284,6 +284,28 @@ namespace ProjectB.EditorScripts.UiKit
                 border = new Vector4(TipOrnamentSpec.SliceLeft * TipOrnamentSpec.Scale, 0f, TipOrnamentSpec.Fade * TipOrnamentSpec.Scale, 0f)
             },
             new FrameSpec { name = TipOrnamentSpec.InfoName, width = TipOrnamentSpec.InfoPixelSize, height = TipOrnamentSpec.InfoPixelSize, border = Vector4.zero },
+            new FrameSpec
+            {
+                name = RunStatsSpec.PanelName, width = RunStatsSpec.PanelPixelWidth, height = RunStatsSpec.PanelPixelHeight,
+                border = new Vector4(RunStatsSpec.PanelSide, RunStatsSpec.PanelSide, RunStatsSpec.PanelSide, RunStatsSpec.PanelTop) * RunStatsSpec.Scale
+            },
+            new FrameSpec
+            {
+                name = RunStatsSpec.MaskName, width = RunStatsSpec.MaskPixelWidth, height = RunStatsSpec.MaskPixelHeight,
+                border = new Vector4(RunStatsSpec.MaskSlice, 0f, RunStatsSpec.MaskSlice, RunStatsSpec.MaskSlice) * RunStatsSpec.Scale
+            },
+            new FrameSpec { name = RunStatsSpec.StripesName, width = RunStatsSpec.StripePixelSize, height = RunStatsSpec.StripePixelSize, border = Vector4.zero },
+            new FrameSpec
+            {
+                name = RunStatsSpec.TabName, width = RunStatsSpec.TabPixelWidth, height = RunStatsSpec.TabPixelHeight,
+                border = new Vector4(RunStatsSpec.TabSide * RunStatsSpec.Scale, 0f, RunStatsSpec.TabSide * RunStatsSpec.Scale, 0f)
+            },
+            new FrameSpec
+            {
+                name = RunStatsSpec.RowName, width = RunStatsSpec.RowPixelSize, height = RunStatsSpec.RowPixelSize,
+                border = Vector4.one * (RunStatsSpec.RowSlice * RunStatsSpec.Scale)
+            },
+            new FrameSpec { name = RunStatsSpec.MedalName, width = RunStatsSpec.MedalPixelSize, height = RunStatsSpec.MedalPixelSize, border = Vector4.zero },
             BossFill(BossHpBarSpec.FillName("golem")),
             BossFill(BossHpBarSpec.FillName("necromancer")),
             BossFill(BossHpBarSpec.FillName("frost_lich")),
@@ -593,6 +615,12 @@ namespace ProjectB.EditorScripts.UiKit
                 case TimeBadgeSpec.StarName: GameOverBadgeArt.DrawStar(buf, w, h); break;
                 case TipOrnamentSpec.OrnamentName: GameOverBadgeArt.DrawOrnament(buf, w, h); break;
                 case TipOrnamentSpec.InfoName: GameOverBadgeArt.DrawInfo(buf, w, h); break;
+                case RunStatsSpec.PanelName: RunStatsArt.DrawPanel(buf, w, h); break;
+                case RunStatsSpec.MaskName: RunStatsArt.DrawBandMask(buf, w, h); break;
+                case RunStatsSpec.StripesName: RunStatsArt.DrawStripes(buf, w, h); break;
+                case RunStatsSpec.TabName: RunStatsArt.DrawTab(buf, w, h); break;
+                case RunStatsSpec.RowName: RunStatsArt.DrawRow(buf, w, h); break;
+                case RunStatsSpec.MedalName: RunStatsArt.DrawMedal(buf, w, h); break;
                 default:
                     foreach (BossFillPalette palette in BossHpBarArt.Palettes)
                     {

@@ -1578,7 +1578,7 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(goAdaptive);
                 Assert.AreEqual(LayoutAxis.Vertical, goAdaptive.GetSettings(LayoutMode.Portrait).axis);
                 Assert.AreEqual(LayoutAxis.Horizontal, goAdaptive.GetSettings(LayoutMode.Landscape).axis);
-                Assert.IsNotNull(goCols.Find("LeftColumn/StatChips"));
+                Assert.IsNotNull(goCols.Find("LeftColumn/RunStats"));
                 Assert.IsNotNull(goCols.Find("RightColumn/DamageBreakdownSection"));
             }
             finally

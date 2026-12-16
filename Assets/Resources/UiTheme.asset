@@ -44,6 +44,12 @@ MonoBehaviour:
   overdriveTier3: {r: 1, g: 0.41568628, b: 0.9019608, a: 1}
   badgeTimeText: {r: 0.9529412, g: 0.79607844, b: 0.52156866, a: 1}
   badgeGoldText: {r: 0.45882353, g: 0.28235295, b: 0.05882353, a: 1}
+  statRowKills: {r: 0.29411766, g: 0.2901961, b: 0.4509804, a: 1}
+  statRowLevel: {r: 0.2509804, g: 0.33333334, b: 0.45490196, a: 1}
+  statRowCombo: {r: 0.34509805, g: 0.24313726, b: 0.29803923, a: 1}
+  statRowCoins: {r: 0.43529412, g: 0.39215687, b: 0.32156864, a: 1}
+  statRowShards: {r: 0.23529412, g: 0.4, b: 0.4392157, a: 1}
+  statRowAchievement: {r: 0.3372549, g: 0.28235295, b: 0.49411765, a: 1}
   branchAttack: {r: 1, g: 0.5411765, b: 0.29803923, a: 1}
   branchDefense: {r: 0.30980393, g: 0.81960785, b: 0.77254903, a: 1}
   branchLoot: {r: 0.9607843, g: 0.77254903, b: 0.25882354, a: 1}
@@ -154,6 +160,12 @@ MonoBehaviour:
   badgeStarSprite: {fileID: 21300000, guid: 790dd01de6a0890418b9c57c90616dfe, type: 3}
   tipOrnamentSprite: {fileID: 21300000, guid: abec08d08cde85d4ba61a485f50530da, type: 3}
   infoSprite: {fileID: 21300000, guid: e9e40b9fc5415144c85aa859d67de0ed, type: 3}
+  statsPanelSprite: {fileID: 21300000, guid: 3ebe0d9ef38bd364ab2d3009bf768447, type: 3}
+  statsBandMaskSprite: {fileID: 21300000, guid: 5a29ecec5532e0a46b315cb9498cb64c, type: 3}
+  stripesSprite: {fileID: 21300000, guid: ed2ca1e995495954e9fb49bebac95c9f, type: 3}
+  statsTabSprite: {fileID: 21300000, guid: e60be798cc639a341a90d46a122dfb05, type: 3}
+  statRowSprite: {fileID: 21300000, guid: a98e7d4aac5f370458c20db969886f90, type: 3}
+  medalSprite: {fileID: 21300000, guid: 2bcdd7ac5527a4a4b8ded045412daafa, type: 3}
   logoSprite: {fileID: 21300000, guid: ffb1f5948582a6942b345ae86a7858b6, type: 3}
   softPlateSprite: {fileID: 21300000, guid: ab026b03afcfa2c4bb9372bbc1b7ac64, type: 3}
   levelRibbonSprite: {fileID: 21300000, guid: ed568662d913e414eb3939bb949c789d, type: 3}

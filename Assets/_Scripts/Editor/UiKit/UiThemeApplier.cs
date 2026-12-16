@@ -81,6 +81,12 @@ namespace ProjectB.EditorScripts.UiKit
             theme.badgeStarSprite = UiKitGenerator.LoadFrame(TimeBadgeSpec.StarName);
             theme.tipOrnamentSprite = UiKitGenerator.LoadFrame(TipOrnamentSpec.OrnamentName);
             theme.infoSprite = UiKitGenerator.LoadFrame(TipOrnamentSpec.InfoName);
+            theme.statsPanelSprite = UiKitGenerator.LoadFrame(RunStatsSpec.PanelName);
+            theme.statsBandMaskSprite = UiKitGenerator.LoadFrame(RunStatsSpec.MaskName);
+            theme.stripesSprite = UiKitGenerator.LoadFrame(RunStatsSpec.StripesName);
+            theme.statsTabSprite = UiKitGenerator.LoadFrame(RunStatsSpec.TabName);
+            theme.statRowSprite = UiKitGenerator.LoadFrame(RunStatsSpec.RowName);
+            theme.medalSprite = UiKitGenerator.LoadFrame(RunStatsSpec.MedalName);
             theme.solidSprite = UiKitGenerator.LoadFrame("kit_solid");
             theme.glowSprite = UiKitGenerator.LoadFrame("kit_glow");
             theme.outlineSprite = UiKitGenerator.LoadFrame("kit_outline");
@@ -117,6 +123,12 @@ namespace ProjectB.EditorScripts.UiKit
             theme.textDark = UiTheme.Hex(0x1F1606);
             theme.badgeTimeText = UiTheme.Hex(0xF3CB85);
             theme.badgeGoldText = UiTheme.Hex(0x75480F);
+            theme.statRowKills = UiTheme.Hex(0x4B4A73);
+            theme.statRowLevel = UiTheme.Hex(0x405574);
+            theme.statRowCombo = UiTheme.Hex(0x583E4C);
+            theme.statRowCoins = UiTheme.Hex(0x6F6452);
+            theme.statRowShards = UiTheme.Hex(0x3C6670);
+            theme.statRowAchievement = UiTheme.Hex(0x56487E);
             theme.accent = UiTheme.Hex(0x7C5CFF);
             theme.success = UiTheme.Hex(0x2EB86B);
             theme.danger = UiTheme.Hex(0xE84563);

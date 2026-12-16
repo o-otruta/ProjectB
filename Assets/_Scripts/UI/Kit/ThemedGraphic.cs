@@ -49,7 +49,8 @@ namespace ProjectB.UI
                 if (s != null)
                 {
                     if (image.sprite != s) image.sprite = s;
-                    if (image.type != Image.Type.Filled)
+                    // Filled and Tiled are chosen on purpose (a fill bar, a seamless pattern); the sprite's borders pick the rest.
+                    if (image.type != Image.Type.Filled && image.type != Image.Type.Tiled)
                     {
                         bool preferSimple = GetComponent<UiVerticalGradient>() != null;
                         Image.Type targetType = (!preferSimple && s.border.sqrMagnitude > 0f)

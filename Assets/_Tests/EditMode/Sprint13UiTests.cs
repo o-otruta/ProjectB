@@ -668,15 +668,22 @@ namespace ProjectB.Tests.EditMode
                 GameOverUI gameOver = FindInScene<GameOverUI>(scene)[0];
                 Transform panel = gameOver.transform;
 
-                foreach (string chipName in new[] { "KillsChip", "LevelChip", "ComboChip" })
+                // Run stats panel by the mockup (16.12.2026): a tinted row per stat under a titled tab.
+                Transform stats = panel.Find("Content/Layout/Columns/LeftColumn/RunStats");
+                Assert.IsNotNull(stats, "RunStats panel");
+                Assert.IsNull(panel.Find("Content/Layout/Columns/LeftColumn/StatChips"), "the stat cards are gone");
+                Assert.IsNull(panel.Find("Content/Layout/Columns/LeftColumn/Rewards"), "the reward pills are gone");
+                Assert.AreEqual("ui.gameover.run_stats", stats.Find("Tab/Title").GetComponent<LocalizedText>().Key);
+                Assert.IsNotNull(stats.Find("BandMask").GetComponent<Mask>(), "the stripes stay inside the panel");
+                foreach (string rowName in new[] { "KillsRow", "LevelRow", "ComboRow", "CoinsRow", "ShardsRow" })
                 {
-                    Transform chip = panel.Find($"Content/Layout/Columns/LeftColumn/StatChips/{chipName}");
-                    Assert.IsNotNull(chip, chipName);
-                    var vlg = chip.GetComponent<VerticalLayoutGroup>();
-                    var le = chip.GetComponent<LayoutElement>();
-                    Assert.GreaterOrEqual(vlg.padding.bottom, 34, $"{chipName} padding must clear kit_card 33px bottom ledge");
-                    Assert.GreaterOrEqual(le.preferredHeight, 166f, $"{chipName} needs height for padded content");
+                    Transform row = stats.Find("Body/Content/" + rowName);
+                    Assert.IsNotNull(row, rowName);
+                    Assert.IsNotNull(row.Find("Caption").GetComponent<LocalizedText>(), $"{rowName} caption is localized");
                 }
+                Assert.AreSame(stats.Find("Body/Content/KillsRow/Value").GetComponent<TMP_Text>(), GetPrivate(gameOver, "killsValueText"));
+                Assert.AreSame(stats.Find("Body/Content/ComboRow").gameObject, GetPrivate(gameOver, "comboChip"));
+                Assert.AreSame(stats.Find("Body/Content/ShardsRow").gameObject, GetPrivate(gameOver, "shardsChip"));
 
                 // Run time badge by the mockup (16.12.2026): the time pill and the gold NEW BEST pill beside it.
                 Transform badge = panel.Find("Content/Layout/TimeBadge");
@@ -690,23 +697,33 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual("ui.gameover.new_best", bestPill.Find("Text").GetComponent<LocalizedText>().Key);
                 Assert.IsNull(panel.Find("Content/Layout/BestRow"), "NEW BEST has no row of its own");
 
-                foreach (string pillName in new[] { "CoinsReward", "ShardsReward" })
+                foreach (string rowName in new[] { "CoinsRow", "ShardsRow" })
                 {
-                    Transform pill = panel.Find($"Content/Layout/Columns/LeftColumn/Rewards/{pillName}");
-                    Assert.IsNotNull(pill, pillName);
-                    Assert.GreaterOrEqual(pill.GetComponent<HorizontalLayoutGroup>().padding.bottom, 20, $"{pillName} clears kit_pill bottom ledge");
-                    Assert.LessOrEqual(pill.Find("Icon").GetComponent<LayoutElement>().preferredHeight, 56f, $"{pillName} icon fits inside pill face");
-                    var cl = pill.GetComponent<CurrencyLabel>();
-                    Assert.IsNotNull(cl);
-                    Assert.IsTrue((bool)GetPrivate(cl, "pulseWhileCounting"), $"{pillName} pulses while counting up");
+                    var cl = stats.Find("Body/Content/" + rowName).GetComponent<CurrencyLabel>();
+                    Assert.IsNotNull(cl, rowName);
+                    Assert.AreSame(cl, GetPrivate(gameOver, rowName == "CoinsRow" ? "coinsLabel" : "shardsLabel"));
+                    Assert.IsTrue((bool)GetPrivate(cl, "pulseWhileCounting"), $"{rowName} pulses while counting up");
                 }
 
                 Transform dmgScroll = panel.Find("Content/Layout/Columns/RightColumn/DamageBreakdownSection/ScrollView");
-                Transform achScroll = panel.Find("Content/Layout/Columns/LeftColumn/RunAchievementsSection/ScrollView");
                 Assert.IsNotNull(dmgScroll);
-                Assert.IsNotNull(achScroll);
                 Assert.GreaterOrEqual(((RectTransform)dmgScroll).offsetMin.y, 33f, "DamageBreakdown ScrollView clears kit_card bottom ledge");
-                Assert.GreaterOrEqual(((RectTransform)achScroll).offsetMin.y, 33f, "RunAchievements ScrollView clears kit_card bottom ledge");
+
+                // Achievements unlocked this run are the panel's last section, not a card of their own.
+                Assert.IsNull(panel.Find("Content/Layout/Columns/LeftColumn/RunAchievementsSection"), "no separate achievements card");
+                var body = stats.Find("Body").GetComponent<AdaptiveScrollHeight>();
+                Assert.IsNotNull(body, "rows and achievements scroll as one block");
+                Assert.AreSame(body, GetPrivate(gameOver, "runStatsBody"));
+                Assert.IsNotNull(stats.Find("Body").GetComponent<ScrollRect>().verticalScrollbar, "the body has a scroll bar");
+                Transform achievements = stats.Find("Body/Content/Achievements");
+                Assert.IsNotNull(achievements, "achievements section in the RUN STATS panel");
+                Assert.AreSame(achievements.GetComponent<RunAchievementsList>(), GetPrivate(gameOver, "runAchievements"));
+                Assert.AreEqual("ui.gameover.achievements_header", achievements.Find("Header/Title").GetComponent<LocalizedText>().Key);
+                Assert.IsFalse(achievements.gameObject.activeSelf, "hidden until the run unlocks one");
+                foreach (string flat in new[] { "Tab/Title", "Body/Content/KillsRow/Value", "Body/Content/CoinsRow/Value" })
+                {
+                    Assert.IsTrue((bool)GetPrivate(stats.Find(flat).GetComponent<ThemedText>(), "useHeavyFlat"), $"{flat} is flat, without a shadow");
+                }
 
                 foreach (string relPath in new[]
                 {

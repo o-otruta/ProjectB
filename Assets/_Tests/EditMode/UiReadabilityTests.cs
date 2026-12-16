@@ -133,9 +133,7 @@ namespace ProjectB.Tests.EditMode
         public void GameOverRows_DamageBreakdownAndUnlockedAchievements_UseTheFloor()
         {
             MethodInfo breakdown = typeof(GameOverUI).GetMethod("CreateBreakdownRow", BindingFlags.Static | BindingFlags.NonPublic);
-            MethodInfo achievement = typeof(GameOverUI).GetMethod("CreateAchievementRow", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.IsNotNull(breakdown);
-            Assert.IsNotNull(achievement);
 
             var entry = new DamageSourceEntry { SourceId = "fireball", TotalDamage = 48200, Share = 0.41f, Dps = 7400f };
             var row = Track((GameObject)breakdown.Invoke(null, new object[] { entry, "Thermal Shock", null, Color.red, null, Color.white }));
@@ -155,7 +153,7 @@ namespace ProjectB.Tests.EditMode
             created.Add(data);
             data.id = "test_readable";
             data.title = "A very long achievement title that will not fit";
-            var achRow = Track((GameObject)achievement.Invoke(null, new object[] { data, null, null }));
+            var achRow = Track(RunAchievementsList.CreateRow(data, null, null));
             foreach (TMP_Text text in achRow.GetComponentsInChildren<TMP_Text>(true)) AssertReadable(text, achRow.name);
         }
 
