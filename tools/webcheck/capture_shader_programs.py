@@ -88,7 +88,7 @@ async def capture(args):
             await page.add_init_script(CAPTURE_JS)
             await page.add_init_script(lt.HOOK.replace('SALT', 'null'))
             await page.goto(args.url, wait_until='commit')
-            boot = lt.summarize(await lt.wait_loaded(page, settle_s=1))
+            boot = lt.summarize(await lt.wait_loaded(page.evaluate, settle_s=1))
             hidden, warmup = boot['loader_hidden_ms'], boot['warmup']
             # Play like check_webgl.py: a slow circle, a card on every LevelUp, the ultimate now and then.
             keys = ['w', 'd', 's', 'a']
