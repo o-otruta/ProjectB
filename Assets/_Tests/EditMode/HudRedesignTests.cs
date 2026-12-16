@@ -606,6 +606,16 @@ namespace ProjectB.Tests.EditMode
                 Assert.AreEqual(UiTextStyle.H1, name.GetComponent<ThemedText>().Style, "name in the title font");
                 Assert.IsTrue(name.GetComponent<ThemedText>().Outlined, "black outline instead of the hard shadow (author 16.12.2026)");
                 Assert.AreEqual(UiTheme.Current.outlinedTitleMaterial, name.fontSharedMaterial);
+                // The outline is the dark underlay, not TMP's SDF outline: under a screen pixel wide (800×450) the shader
+                // fades an SDF outline into the white face, and the name got a light grey halo (author 16.12.2026).
+                Material outlined = UiTheme.Current.outlinedTitleMaterial;
+                Assert.IsFalse(outlined.IsKeywordEnabled(ShaderUtilities.Keyword_Outline), "no SDF outline on the boss's name");
+                Assert.IsTrue(outlined.IsKeywordEnabled(ShaderUtilities.Keyword_Underlay), "the outline is the underlay");
+                Color underlay = outlined.GetColor(ShaderUtilities.ID_UnderlayColor);
+                Assert.AreEqual(1f, underlay.a, 1e-4f, "an opaque outline");
+                Assert.Less(underlay.grayscale, 0.1f, "a dark outline");
+                Assert.AreEqual(0f, outlined.GetFloat(ShaderUtilities.ID_UnderlaySoftness), 1e-4f, "hard-edged");
+                Assert.Less(outlined.GetFloat(ShaderUtilities.ID_UnderlayOffsetY), 0f, "thicker at the bottom");
 
                 Image frame = panel.Find("HpBar/Frame").GetComponent<Image>();
                 Assert.AreEqual(UiTheme.Current.bossHpFrameSprite, frame.sprite, "steel frame with pointed ends");

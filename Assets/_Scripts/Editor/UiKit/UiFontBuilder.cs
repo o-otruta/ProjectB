@@ -56,7 +56,8 @@ namespace ProjectB.EditorScripts.UiKit
         /// <see cref="ProjectB.UI.UiTextStyle"/> picks it up. Fonts per style are mapped in <c>UiTheme.GetFont</c>.
         /// Rule of thumb: no outlines — an SDF outline goes mushy at the 9–15 px sizes of a small Web iframe. Text over the
         /// live arena (logo, titles, HUD numbers, currency) gets a hard drop shadow (zero softness) instead; text on panels
-        /// and buttons is flat. The one exception is <see cref="OutlinedTitle"/> (the boss's name, author 16.12.2026).
+        /// and buttons is flat. The one exception is <see cref="OutlinedTitle"/> (the boss's name, author 16.12.2026), and
+        /// even it is drawn by the underlay, not the SDF outline.
         /// </summary>
         public static class TextWeightSpec
         {
@@ -69,14 +70,17 @@ namespace ProjectB.EditorScripts.UiKit
 
             /// <summary>
             /// Russo One — the boss's name over its HP bar (author 16.12.2026): a black outline instead of the drop shadow,
-            /// about one screen pixel thicker at the bottom (an underlay in the outline's colour, shifted down). Heavier
-            /// letters than <see cref="Title"/> (author 16.12.2026): the outline eats half its width into the face, the
-            /// dilate gives it back; the underlay grows with it to stay outside the outline.
+            /// thicker at the bottom. The outline is the underlay, dilated in the outline's colour and shifted down, not
+            /// the SDF outline: TMP's shader fades an outline thinner than a screen pixel into the face colour
+            /// (<c>lerp(face, outline, sqrt(min(1, width)))</c>), so at 800×450 (letters ≈ 14 px) the old 0.28 outline
+            /// came out light grey and smeared over 2–3 px. The underlay sits under the face and keeps its colour at any
+            /// size (author 16.12.2026). Its width is capped by the atlas padding (12 at 72 pt): dilate 1 is about all
+            /// there is past the face. Letters as heavy as the outlined face was (dilate 0.22 minus half of 0.28).
             /// </summary>
             public static readonly TextMaterialSpec OutlinedTitle = new TextMaterialSpec
             {
-                dilate = 0.22f, outline = 0.28f, shadow = true, shadowAsOutline = true,
-                shadowOffsetY = -0.6f, shadowSoftness = 0f, shadowDilate = 0.8f, shadowAlpha = 1f
+                dilate = 0.08f, outline = 0f, shadow = true, shadowAsOutline = true,
+                shadowOffsetY = -0.3f, shadowSoftness = 0f, shadowDilate = 1f, shadowAlpha = 1f
             };
 
             /// <summary>Russo One — Number: currency readouts and HUD counters (on buttons they render flat).</summary>
