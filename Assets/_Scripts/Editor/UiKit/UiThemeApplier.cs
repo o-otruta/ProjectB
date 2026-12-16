@@ -84,6 +84,9 @@ namespace ProjectB.EditorScripts.UiKit
             theme.discSprite = UiKitGenerator.LoadFrame("kit_disc");
             theme.hpFrameSprite = UiKitGenerator.LoadFrame("kit_hp_frame");
             theme.hpFillSprite = UiKitGenerator.LoadFrame("kit_hp_fill");
+            theme.bossHpFrameSprite = UiKitGenerator.LoadFrame(BossHpBarSpec.FrameName);
+            theme.bossHpFillSprite = UiKitGenerator.LoadFrame(BossHpBarSpec.DefaultFillName);
+            AssignBossHpFills();
             theme.logoSprite = LogoAsset.Ensure();
             theme.softPlateSprite = UiKitGenerator.LoadFrame("kit_soft_plate");
             theme.levelRibbonSprite = UiKitGenerator.LoadFrame("kit_level_ribbon");
@@ -175,6 +178,23 @@ namespace ProjectB.EditorScripts.UiKit
             AssetDatabase.SaveAssets();
             UiTheme.ResetCache();
             return theme;
+        }
+
+        /// <summary>
+        /// Every map boss takes its own HP bar fill <c>kit_boss_fill_&lt;bossId&gt;</c> (<see cref="BossHpBarSpec"/>); a boss
+        /// without a generated fill keeps the field empty and falls back to <c>UiTheme.bossHpFillSprite</c>.
+        /// </summary>
+        public static void AssignBossHpFills()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:BossData"))
+            {
+                var boss = AssetDatabase.LoadAssetAtPath<ProjectB.Data.Enemies.BossData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (boss == null || string.IsNullOrEmpty(boss.bossId)) continue;
+                Sprite fill = UiKitGenerator.LoadFrame(BossHpBarSpec.FillName(boss.bossId));
+                if (boss.hpBarFill == fill) continue;
+                boss.hpBarFill = fill;
+                EditorUtility.SetDirty(boss);
+            }
         }
 
         /// <summary>Body font becomes the TMP default (runtime-created texts), the icon sheet the default sprite asset.</summary>

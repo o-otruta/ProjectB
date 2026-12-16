@@ -15,6 +15,8 @@ namespace ProjectB.Data.Enemies
         [Range(0f, 1f)]
         [Tooltip("Multiplier applied to external pull forces like Black Hole (0 = immune, 1 = full pull)")]
         public float pullResistance = 0.15f;
+        [Tooltip("Fill of the HP bar at the top of the screen (kit_boss_fill_<bossId>, UiKitGenerator). Empty = the mini-boss fill from UiTheme.")]
+        public Sprite hpBarFill;
 
         [Header("Summoning")]
         public EnemyData minionData;

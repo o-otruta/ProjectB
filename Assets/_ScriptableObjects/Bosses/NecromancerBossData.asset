@@ -16,6 +16,7 @@ MonoBehaviour:
   speed: 2.6
   contactDamage: 15
   damageCooldown: 1
+  attackTimingJitter: 1
   contactRadius: 2.2
   biteSlowFactor: 0.85
   biteSlowDuration: 0.4
@@ -27,14 +28,16 @@ MonoBehaviour:
   modelPrefab: {fileID: 8326442926150290279, guid: ce3884d45f6b4b8499ce8e6f8031d4b5, type: 3}
   castRealShadow: 1
   deathColor: {r: 0.16470633, g: 0.08235317, b: 0.26666716, a: 1}
-  deathAccentColor: {r: 0.31, g: 1, b: 0.4, a: 1}
   deathMark: 0
+  attackMotionScale: 1
   icon: {fileID: 21300000, guid: 9e05ed58434790743bee1bbdd34f97c4, type: 3}
   bossId: necromancer
   bossDisplayName: Necromancer
   nameKey: boss.necromancer.name
   isMiniBoss: 0
+  deathAccentColor: {r: 0.31, g: 1, b: 0.4, a: 1}
   pullResistance: 0.2
+  hpBarFill: {fileID: 21300000, guid: 39bea45d03e8e3c47b7b5b68d9f7e9bf, type: 3}
   minionData: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
   summonCount: 3
   summonCooldown: 10
@@ -64,8 +67,8 @@ MonoBehaviour:
   rubbleSlowFactor: 0.6
   stopDistance: 9.9
   teleportCooldown: 7
-  teleportMinDistance: 7.9
   teleportBlockedRetry: 1
+  teleportMinDistance: 7.9
   teleportMaxDistance: 12.9
   volleyWeaponData: {fileID: 11400000, guid: 2005def9ca4c9c7469ea71d2a18e9138, type: 2}
   volleyProjectileCount: 5
@@ -90,11 +93,15 @@ MonoBehaviour:
   blizzardSlowFactor: 0.65
   demonEnrageHpThreshold: 0.5
   demonEnrageSpeedMultiplier: 1.35
+  demonEnrageScaleMultiplier: 1.08
+  demonEnrageGrowDuration: 0.6
   demonChargeCooldown: 5.5
   demonChargeTriggerRange: 10
   demonChargeWindupDuration: 0.425
   demonChargeSpeed: 13
   demonChargeDistance: 11
+  chargeCastBodyFraction: 0.8
+  chargeStopPadding: 0.35
   demonChargeHitRadius: 1.45
   demonChargeDamage: 32
   demonFireballCooldown: 4.5
@@ -104,5 +111,10 @@ MonoBehaviour:
   demonMeteorCooldown: 6.5
   demonMeteorCount: 5
   demonMeteorRadius: 2.6
+  demonMeteorSpreadMin: 3.6
+  demonMeteorSpreadMax: 7.2
   demonMeteorTelegraphDuration: 1.05
   demonMeteorDamage: 38
+  demonFirePuddleDuration: 3
+  demonMeteorPuddleFactor: 0.8
+  demonChargePuddleRadius: 2

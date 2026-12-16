@@ -16,6 +16,7 @@ MonoBehaviour:
   speed: 2.85
   contactDamage: 26
   damageCooldown: 0.85
+  attackTimingJitter: 1
   contactRadius: 2.45
   biteSlowFactor: 0.85
   biteSlowDuration: 0.4
@@ -27,14 +28,16 @@ MonoBehaviour:
   modelPrefab: {fileID: 5060843028107403187, guid: c13e3352d678bb246ad3749e1e4d6863, type: 3}
   castRealShadow: 1
   deathColor: {r: 0.39999327, g: 0.05882331, b: 0.078431144, a: 1}
-  deathAccentColor: {r: 1, g: 0.29, b: 0.045, a: 1}
   deathMark: 0
+  attackMotionScale: 1
   icon: {fileID: 21300000, guid: ffe3a6b64df14244187b017c145ad95d, type: 3}
   bossId: demon_lord
   bossDisplayName: Demon Lord
   nameKey: boss.demon_lord.name
   isMiniBoss: 0
+  deathAccentColor: {r: 1, g: 0.29, b: 0.045, a: 1}
   pullResistance: 0.1
+  hpBarFill: {fileID: 21300000, guid: 8f3e7cbc9220f4443b62824065743607, type: 3}
   minionData: {fileID: 11400000, guid: 7fb952e41c892fc48948add9031aba41, type: 2}
   summonCount: 3
   summonCooldown: 12
@@ -64,6 +67,7 @@ MonoBehaviour:
   rubbleSlowFactor: 0.6
   stopDistance: 9
   teleportCooldown: 7
+  teleportBlockedRetry: 1
   teleportMinDistance: 7
   teleportMaxDistance: 12
   volleyWeaponData: {fileID: 0}
@@ -111,3 +115,6 @@ MonoBehaviour:
   demonMeteorSpreadMax: 7.2
   demonMeteorTelegraphDuration: 1.05
   demonMeteorDamage: 38
+  demonFirePuddleDuration: 3
+  demonMeteorPuddleFactor: 0.8
+  demonChargePuddleRadius: 2

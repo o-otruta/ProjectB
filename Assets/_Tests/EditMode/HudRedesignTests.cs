@@ -340,6 +340,123 @@ namespace ProjectB.Tests.EditMode
             AssertColor(theme.GetOverdriveColor(0, rarity), border.color);
         }
 
+        /// <summary>A boss bar like the scene's: BarPanel root, name, ProgressBarUI with a filled image.</summary>
+        private BossHealthBarUI CreateBossBar(GameEventBus bus)
+        {
+            var root = new GameObject("BossHealthBar", typeof(RectTransform));
+            created.Add(root);
+            root.SetActive(false);
+            var panel = new GameObject("BarPanel", typeof(RectTransform));
+            panel.transform.SetParent(root.transform, false);
+            var name = new GameObject("BossNameText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            name.transform.SetParent(panel.transform, false);
+            var hpBar = new GameObject("HpBar", typeof(RectTransform));
+            hpBar.transform.SetParent(panel.transform, false);
+            var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            fill.transform.SetParent(hpBar.transform, false);
+            fill.type = Image.Type.Filled;
+            var progress = hpBar.AddComponent<ProgressBarUI>();
+            progress.EditorSetup(fill, null, null, ProgressLabelFormat.None, UiColor.White);
+
+            var ui = root.AddComponent<BossHealthBarUI>();
+            var so = new SerializedObject(ui);
+            so.FindProperty("barRoot").objectReferenceValue = panel;
+            so.FindProperty("bossNameText").objectReferenceValue = name.GetComponent<TextMeshProUGUI>();
+            so.FindProperty("progressBar").objectReferenceValue = progress;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            root.SetActive(true);
+            ui.Construct(bus);
+            // Edit mode runs no Start: subscribe the way the scene does (idempotent).
+            typeof(BossHealthBarUI).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(ui, null);
+            ui.Hide();
+            return ui;
+        }
+
+        [Test]
+        public void BossHealthBar_MiniBossesHaveTheBarAgain_TheMapBossKeepsItWithItsOwnFill()
+        {
+            var bus = new GameEventBus();
+            BossHealthBarUI bar = CreateBossBar(bus);
+            Sprite defaultFill = UiTheme.Current.bossHpFillSprite;
+            Assert.IsNotNull(defaultFill, "UiTheme.bossHpFillSprite (kit_boss_fill): run GenerateFramesOnly and EnsureThemeAsset");
+
+            bus.Publish(new BossSpawnedEvent("miniboss_orc", "Mini-boss: Orc", 500, 500, isMiniBoss: true));
+            Assert.IsTrue(bar.IsShowing, "mini-bosses have the HP bar again (author 16.12.2026)");
+            Assert.AreEqual(defaultFill, bar.ActiveFill, "a mini-boss takes the default fill");
+
+            var golemFill = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, 4, 4), Vector2.zero);
+            created.Add(golemFill);
+            bar.Show("golem", "Stone Golem", 900, 1000, isMiniBoss: false, fill: golemFill);
+            Assert.IsTrue(bar.IsShowingMapBoss);
+            Assert.AreEqual(golemFill, bar.ActiveFill, "the map boss takes its own fill");
+            Assert.AreEqual(UiTheme.Current.white, bar.GetComponentInChildren<ProgressBarUI>(true).FillImage.color,
+                "a boss fill carries its own colours: the image is not tinted");
+
+            bus.Publish(new BossSpawnedEvent("miniboss_bat", "Mini-boss: Bat", 300, 300, isMiniBoss: true));
+            Assert.AreEqual("golem", bar.ActiveBossId, "a mini-boss never takes the bar from the map boss");
+
+            bus.Publish(new BossDefeatedEvent("miniboss_orc", true));
+            Assert.IsTrue(bar.IsShowing, "a leftover mini-boss dying does not hide the map boss's bar");
+            bus.Publish(new BossDefeatedEvent("golem", false));
+            Assert.IsFalse(bar.IsShowing);
+        }
+
+        [Test]
+        public void BossData_EveryMapBossHasItsOwnHpBarFill()
+        {
+            var fills = new HashSet<Sprite>();
+            foreach (string guid in AssetDatabase.FindAssets("t:BossData"))
+            {
+                var boss = AssetDatabase.LoadAssetAtPath<BossData>(AssetDatabase.GUIDToAssetPath(guid));
+                if (boss.isMiniBoss) continue;
+                Assert.IsNotNull(boss.hpBarFill, $"{boss.name}: hpBarFill (UiThemeApplier.AssignBossHpFills)");
+                Assert.IsTrue(fills.Add(boss.hpBarFill), $"{boss.name}: the fill is unique to the boss");
+                Assert.AreNotEqual(UiTheme.Current.bossHpFillSprite, boss.hpBarFill, $"{boss.name}: not the mini-boss fill");
+            }
+            Assert.GreaterOrEqual(fills.Count, 4, "four map bosses, four fills");
+        }
+
+        [Test]
+        public void GameplayHud_BossHpBar_FollowsTheMockup_SteelFrameSegmentsNoPanelNoNumber()
+        {
+            Scene loaded = SceneManager.GetSceneByPath(GameplayPath);
+            bool openedHere = !loaded.isLoaded;
+            Scene scene = openedHere ? EditorSceneManager.OpenScene(GameplayPath, OpenSceneMode.Additive) : loaded;
+            try
+            {
+                Transform bossBar = null;
+                foreach (GameObject root in scene.GetRootGameObjects())
+                {
+                    foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+                    {
+                        if (t.name == "BossHealthBar") bossBar = t;
+                    }
+                }
+                Assert.IsNotNull(bossBar);
+                var ui = bossBar.GetComponent<BossHealthBarUI>();
+                Transform panel = bossBar.Find("BarPanel");
+                Assert.AreEqual(panel.gameObject, GetPrivate(ui, "barRoot") as GameObject);
+                Assert.IsNull(panel.GetComponent<Image>(), "no panel behind the bar: the name reads by its shadow");
+                Assert.IsNull(GetPrivate(ui, "hpValueText") as Object, "no HP number on the bar, as on the mockup");
+
+                var name = (TMP_Text)GetPrivate(ui, "bossNameText");
+                Assert.AreEqual(UiTextStyle.H1, name.GetComponent<ThemedText>().Style, "name in the title font with a hard shadow");
+
+                Image frame = panel.Find("HpBar/Frame").GetComponent<Image>();
+                Assert.AreEqual(UiTheme.Current.bossHpFrameSprite, frame.sprite, "steel frame with pointed ends");
+                Assert.AreEqual(Image.Type.Sliced, frame.type);
+                Assert.AreEqual(5, panel.Find("HpBar/Segments").childCount, "six segments split by five lines");
+
+                var progress = (ProgressBarUI)GetPrivate(ui, "progressBar");
+                Assert.AreEqual(Image.Type.Filled, progress.FillImage.type);
+                Assert.AreEqual(UiColor.White, GetPrivate(progress, "fillColor"), "the fill sprite carries its colours");
+            }
+            finally
+            {
+                if (openedHere) EditorSceneManager.CloseScene(scene, true);
+            }
+        }
+
         [Test]
         public void GameplayHud_HpUnderHero_XpLevelTag_WaveTrack_NoLockedChips()
         {
@@ -386,6 +503,9 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(hud.Find("RunTimerHud/BossTrack/Content/BossNode/Icon"), "the boss's skull ends the bar");
                 var trackRr = track.GetComponent<ResponsiveRect>();
                 Assert.IsTrue(trackRr.HasPreset(LayoutMode.Portrait) && trackRr.HasPreset(LayoutMode.Landscape));
+                var mark = (Image)GetPrivate(track, "markTemplate");
+                Assert.Greater(mark.rectTransform.sizeDelta.y, mark.rectTransform.sizeDelta.x * 2f,
+                    "a mini-boss moment is a thin dividing line across the bar, not a dot (author 16.12.2026)");
 
                 Assert.IsNull(hud.Find("AbilityHud/ActiveSlots/LockedChip"), "no '🔒 +N' chip");
                 Assert.IsNull(hud.Find("AbilityHud/PassiveSlots/LockedChip"));

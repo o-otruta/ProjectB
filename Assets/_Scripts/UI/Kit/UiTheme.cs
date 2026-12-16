@@ -96,7 +96,9 @@ namespace ProjectB.UI
         LevelRibbon = 25,
         Disc = 26,
         HpFrame = 27,
-        HpFill = 28
+        HpFill = 28,
+        BossHpFrame = 29,
+        BossHpFill = 30
     }
 
     [Serializable]
@@ -278,6 +280,10 @@ namespace ProjectB.UI
         public Sprite hpFrameSprite;
         [Tooltip("Fill of the HP bar under the hero (kit_hp_fill): the frame's track, cropped by HP.")]
         public Sprite hpFillSprite;
+        [Tooltip("Steel frame of the boss HP bar at the top of the screen (kit_boss_frame): pointed ends, dark track, 9-sliced.")]
+        public Sprite bossHpFrameSprite;
+        [Tooltip("Fill of the boss HP bar for mini-bosses and bosses without their own fill (kit_boss_fill). Map bosses take BossData.hpBarFill.")]
+        public Sprite bossHpFillSprite;
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
@@ -583,6 +589,8 @@ namespace ProjectB.UI
                 case UiSprite.Disc: return discSprite;
                 case UiSprite.HpFrame: return hpFrameSprite;
                 case UiSprite.HpFill: return hpFillSprite;
+                case UiSprite.BossHpFrame: return bossHpFrameSprite;
+                case UiSprite.BossHpFill: return bossHpFillSprite;
                 default: return null;
             }
         }

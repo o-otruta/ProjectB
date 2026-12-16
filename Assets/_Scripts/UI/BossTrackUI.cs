@@ -11,9 +11,10 @@ namespace ProjectB.UI
 {
     /// <summary>
     /// The bar to the map's boss under the run timer (plan 22.1f, replaces the wave track): it runs from 0:00 to the boss's
-    /// arrival (<see cref="MapBossDirector.BossSeconds"/>), a runner shows the run time (<see cref="RunClock"/>), marks
-    /// stand at the schedule's mini-boss moments (<see cref="RunScheduleConfig.miniBossSeconds"/>) and the skull at the
-    /// end is the boss. Outside the horde phase (the boss fight, the victory) the bar steps aside for the boss's HP bar;
+    /// arrival (<see cref="MapBossDirector.BossSeconds"/>), a runner shows the run time (<see cref="RunClock"/>), thin
+    /// dividing lines stand at the schedule's mini-boss moments (<see cref="RunScheduleConfig.miniBossSeconds"/>; author
+    /// 16.12.2026: lines instead of dots) and the skull at the end is the boss. A line still ahead is
+    /// <see cref="UiTheme.warning"/> on the empty track; a passed one is dark across the gold fill. Outside the horde phase (the boss fight, the victory) the bar steps aside for the boss's HP bar;
     /// a run without a boss shows no bar. The fill and the runner move only when the edge crosses a screen pixel, so the
     /// canvas is not rebuilt every frame; nothing allocates per frame.
     /// </summary>
@@ -24,7 +25,7 @@ namespace ProjectB.UI
         [Tooltip("Horizontal filled image from 0:00 to the boss.")]
         [SerializeField] private Image fill;
         [SerializeField] private RectTransform runner;
-        [Tooltip("Mini-boss mark; copies are made for every mini-boss moment of the schedule.")]
+        [Tooltip("Mini-boss dividing line across the bar; copies are made for every mini-boss moment of the schedule.")]
         [SerializeField] private Image markTemplate;
 
         private RunClock clock;
@@ -109,7 +110,7 @@ namespace ProjectB.UI
                 UiTheme theme = UiTheme.Current;
                 for (int i = 0; i < marks.Count; i++)
                 {
-                    if (marks[i] != null) marks[i].color = i < passed ? theme.textDisabled : theme.warning;
+                    if (marks[i] != null) marks[i].color = i < passed ? theme.background : theme.warning;
                 }
             }
         }

@@ -241,6 +241,17 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = "kit_bar_fill", width = 16, height = 32, border = Vector4.zero },
             new FrameSpec { name = "kit_hp_frame", width = HpBarSpec.FramePixelWidth, height = HpBarSpec.PixelHeight, border = Vector4.zero },
             new FrameSpec { name = "kit_hp_fill", width = HpBarSpec.FillPixelWidth, height = HpBarSpec.PixelHeight, border = Vector4.zero },
+            // Boss HP bar at the top of the screen (author's mockup 16.12.2026): steel frame and a fill per map boss.
+            new FrameSpec
+            {
+                name = BossHpBarSpec.FrameName, width = BossHpBarSpec.FramePixelWidth, height = BossHpBarSpec.FramePixelHeight,
+                border = new Vector4(BossHpBarSpec.SliceBorder * BossHpBarSpec.Scale, 0f, BossHpBarSpec.SliceBorder * BossHpBarSpec.Scale, 0f)
+            },
+            BossFill(BossHpBarSpec.DefaultFillName),
+            BossFill(BossHpBarSpec.FillName("golem")),
+            BossFill(BossHpBarSpec.FillName("necromancer")),
+            BossFill(BossHpBarSpec.FillName("frost_lich")),
+            BossFill(BossHpBarSpec.FillName("demon_lord")),
             new FrameSpec { name = "kit_solid", width = 8, height = 8, border = new Vector4(2, 2, 2, 2) },
             new FrameSpec { name = "kit_glow", width = 128, height = 128, border = Vector4.zero },
             new FrameSpec { name = "kit_outline", width = 96, height = 96, border = new Vector4(32, 32, 32, 32) },
@@ -270,6 +281,11 @@ namespace ProjectB.EditorScripts.UiKit
                 name = "kit_level_ribbon", width = BookmarkRibbonSpec.Width, height = BookmarkRibbonSpec.Height,
                 border = Vector4.zero
             }
+        };
+
+        private static FrameSpec BossFill(string name) => new FrameSpec
+        {
+            name = name, width = BossHpBarSpec.FillPixelWidth, height = BossHpBarSpec.FillPixelHeight, border = Vector4.zero
         };
 
         /// <summary>Writes and imports one frame of <see cref="Frames"/> (the folder-packed atlas picks it up).</summary>
@@ -526,6 +542,14 @@ namespace ProjectB.EditorScripts.UiKit
                 case "kit_grad_bottom": FillScrimGradientBottom(buf, w, h); break;
                 case "kit_soft_plate": FillSoftPlate(buf, w, h, SoftPlateSpec.Fade); break;
                 case "kit_level_ribbon": FillBookmarkRibbon(buf, w, h); break;
+                case BossHpBarSpec.FrameName: BossHpBarArt.DrawFrame(buf, w, h); break;
+                default:
+                    foreach (BossFillPalette palette in BossHpBarArt.Palettes)
+                    {
+                        string fillName = palette.bossId == null ? BossHpBarSpec.DefaultFillName : BossHpBarSpec.FillName(palette.bossId);
+                        if (fillName == spec.name) BossHpBarArt.DrawFill(buf, w, h, palette);
+                    }
+                    break;
             }
             return buf;
         }

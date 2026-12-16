@@ -183,21 +183,16 @@ namespace ProjectB.UI
         {
             if (landscapeTimerRef != null && transform is RectTransform hud)
             {
-                if (bossVisible)
-                {
-                    float timerBottom = HudTopBounds.MeasureBottomFromTop(hud, landscapeTimerRef);
-                    if (timerBottom > 0f) return -(timerBottom + bossUnderTimerGap);
-                }
-                else if (bossTrackRef != null && bossTrackContent != null && bossTrackContent.activeInHierarchy)
+                // The boss bar sits right under the timer, or under the bar to the boss while it shows (a mini-boss
+                // in the horde phase; in the map boss's fight the track steps aside).
+                float gap = bossVisible ? bossUnderTimerGap : dynamicTopGap;
+                if (IsTrackShowing)
                 {
                     float trackBottom = HudTopBounds.MeasureBottomFromTop(hud, bossTrackRef);
-                    if (trackBottom > 0f) return -(trackBottom + dynamicTopGap);
+                    if (trackBottom > 0f) return -(trackBottom + gap);
                 }
-                else
-                {
-                    float timerBottom = HudTopBounds.MeasureBottomFromTop(hud, landscapeTimerRef);
-                    if (timerBottom > 0f) return -(timerBottom + dynamicTopGap);
-                }
+                float timerBottom = HudTopBounds.MeasureBottomFromTop(hud, landscapeTimerRef);
+                if (timerBottom > 0f) return -(timerBottom + gap);
             }
             return landscapeTopOffset;
         }
@@ -219,17 +214,18 @@ namespace ProjectB.UI
                 float topRowBottom = HudTopBounds.MeasureActiveBottom(hud, portraitTopBarRefs);
                 if (topRowBottom > 0f)
                 {
-                    if (bossVisible) return -(topRowBottom + portraitBossTopGap);
-                    if (bossTrackRef != null && bossTrackContent != null && bossTrackContent.activeInHierarchy)
+                    if (IsTrackShowing)
                     {
                         float trackBottom = HudTopBounds.MeasureBottomFromTop(hud, bossTrackRef);
                         if (trackBottom > topRowBottom) topRowBottom = trackBottom;
                     }
-                    return -(topRowBottom + dynamicTopGap);
+                    return -(topRowBottom + (bossVisible ? portraitBossTopGap : dynamicTopGap));
                 }
             }
             return topOffset;
         }
+
+        private bool IsTrackShowing => bossTrackRef != null && bossTrackContent != null && bossTrackContent.activeInHierarchy;
 
         private static void MoveY(RectTransform rt, float targetY, float t)
         {

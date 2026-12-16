@@ -25,7 +25,8 @@ namespace ProjectB.EditorScripts.UiKit
         public const float BOSS_NODE_SIZE = 48f;
         public const float BOSS_TRACK_HEIGHT = 52f;
         public const float BOSS_BAR_HEIGHT = 16f;
-        public const float BOSS_MARK_SIZE = 22f;
+        /// <summary>Mini-boss dividing line across the bar to the boss (author 16.12.2026: a line instead of a dot).</summary>
+        public const float BOSS_MARK_WIDTH = 4f;
         public const float BOSS_RUNNER_SIZE = 30f;
         public const float BOSS_TRACK_WIDTH_PORTRAIT = 440f;
         public const float BOSS_TRACK_WIDTH_LANDSCAPE = 420f;
@@ -56,10 +57,15 @@ namespace ProjectB.EditorScripts.UiKit
         public const float TIMER_SCALE = 1.65f;
         public const float BOSS_BAR_TOP_Y_PORTRAIT = -126f;
         public const float BOSS_BAR_WIDTH_PORTRAIT = 880f;
-        public const float BOSS_BAR_HEIGHT_PORTRAIT = 110f;
+        public const float BOSS_NAME_HEIGHT_PORTRAIT = 48f;
         public const float BOSS_BAR_TOP_Y_LANDSCAPE = -90f;
         public const float BOSS_BAR_WIDTH_LANDSCAPE = 600f;
-        public const float BOSS_BAR_HEIGHT_LANDSCAPE = 82f;
+        public const float BOSS_NAME_HEIGHT_LANDSCAPE = 40f;
+        public const float BOSS_NAME_GAP = 2f;
+        /// <summary>Boss name above the bar: H1 (Russo One, hard shadow) at 64 × 0.62 ≈ 40 units.</summary>
+        public const float BOSS_NAME_SCALE = 0.62f;
+        public const float BOSS_BAR_HEIGHT_PORTRAIT = BOSS_NAME_HEIGHT_PORTRAIT + BOSS_NAME_GAP + BossHpBarSpec.BarHeight;
+        public const float BOSS_BAR_HEIGHT_LANDSCAPE = BOSS_NAME_HEIGHT_LANDSCAPE + BOSS_NAME_GAP + BossHpBarSpec.BarHeight;
         public const float COMBO_WIDTH_PORTRAIT = 260f;
         public const float COMBO_HEIGHT_PORTRAIT = 112f;
         public const float COMBO_WIDTH_LANDSCAPE = 226f;
@@ -129,7 +135,7 @@ namespace ProjectB.EditorScripts.UiKit
             RestyleXpBar(hud.Find("XpBar"));
             BuildBossTrack(FindTimerHud(hud));
             CompactTopRow(hud);
-            RestyleBossHealthBar(hud.Find("BossHealthBar"));
+            BuildBossHealthBar(hud.Find("BossHealthBar"));
             RestyleCombo(hud.Find("ComboHud"));
             AlignLandscapeAbilityHud(hud.Find("AbilityHud"));
             ConfigureTopStack(hud);
@@ -440,9 +446,10 @@ namespace ProjectB.EditorScripts.UiKit
             fill.fillOrigin = (int)Image.OriginHorizontal.Left;
             fill.fillAmount = 0f;
 
-            // Colours of the marks (upcoming / passed) are set by BossTrackUI, so the mark is not theme-bound.
-            var mark = Img(bar.transform, "MiniBossMark", UiSprite.Circle, UiColor.Warning, 1f, false, false);
-            Place(Rt(mark), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_MARK_SIZE, BOSS_MARK_SIZE));
+            // A thin line across the bar at each mini-boss moment. Its colours (upcoming / passed) are set by
+            // BossTrackUI, so the line is not theme-bound.
+            var mark = Img(bar.transform, "MiniBossMark", UiSprite.Solid, UiColor.Warning, 1f, false, false);
+            Place(Rt(mark), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_MARK_WIDTH, BOSS_BAR_HEIGHT - 4f));
 
             var runner = Img(bar.transform, "Runner", UiSprite.Knob, UiColor.White, 1f, false, true);
             Place(Rt(runner), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BOSS_RUNNER_SIZE, BOSS_RUNNER_SIZE));
@@ -645,13 +652,106 @@ namespace ProjectB.EditorScripts.UiKit
 
         // ------------------------------------------------------------------ boss bar, combo, stack & compass
 
-        private static void RestyleBossHealthBar(Transform bossBar)
+        /// <summary>
+        /// Boss HP bar by the author's mockup (16.12.2026): the boss's name (H1, hard shadow) over a steel bar with pointed
+        /// ends, no panel and no HP number; the fill is split into <see cref="BossHpBarSpec.Segments"/> segments by dark
+        /// lines and takes the boss's own fill at runtime (<see cref="BossHealthBarUI.Show"/>). Idempotent: the bar's
+        /// insides are rebuilt, <c>BarPanel</c> stays the shown / hidden root.
+        /// </summary>
+        public static void BuildBossHealthBar(Transform bossBar)
         {
             if (bossBar == null) return;
             Presets(Rt(bossBar),
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, BOSS_BAR_TOP_Y_PORTRAIT), new Vector2(BOSS_BAR_WIDTH_PORTRAIT, BOSS_BAR_HEIGHT_PORTRAIT)),
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, BOSS_BAR_TOP_Y_LANDSCAPE), new Vector2(BOSS_BAR_WIDTH_LANDSCAPE, BOSS_BAR_HEIGHT_LANDSCAPE)));
             EditorUtility.SetDirty(bossBar.gameObject);
+
+            var ui = bossBar.GetComponent<BossHealthBarUI>();
+            Transform panel = bossBar.Find("BarPanel");
+            if (ui == null || panel == null) return;
+
+            // No panel behind the bar: the name reads over the arena by its hard shadow, like the run timer.
+            if (panel.TryGetComponent(out ThemedGraphic panelTheme)) Object.DestroyImmediate(panelTheme);
+            if (panel.TryGetComponent(out Image panelImage)) Object.DestroyImmediate(panelImage);
+            if (panel.TryGetComponent(out CanvasRenderer panelRenderer)) Object.DestroyImmediate(panelRenderer);
+            Stretch(Rt(panel));
+
+            Transform name = panel.Find("BossNameText");
+            if (name != null)
+            {
+                GetOrAdd<ThemedText>(name.gameObject).Configure(UiTextStyle.H1, BOSS_NAME_SCALE);
+                GetOrAdd<ThemedGraphic>(name.gameObject).Configure(UiColor.TextPrimary);
+                var tmp = name.GetComponent<TextMeshProUGUI>();
+                tmp.alignment = TextAlignmentOptions.Bottom;
+                tmp.textWrappingMode = TextWrappingModes.NoWrap;
+                tmp.overflowMode = TextOverflowModes.Ellipsis;
+                tmp.enableAutoSizing = true;
+                tmp.fontSizeMin = Theme.minTextSize;
+                tmp.fontSizeMax = Theme.h1Size * BOSS_NAME_SCALE;
+                EditorUtility.SetDirty(tmp);
+                Presets(Rt(name),
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, BOSS_NAME_HEIGHT_PORTRAIT)),
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, BOSS_NAME_HEIGHT_LANDSCAPE)));
+            }
+
+            Transform oldBar = panel.Find("HpBar");
+            if (oldBar != null) Object.DestroyImmediate(oldBar.gameObject);
+            GameObject hpBar = Go("HpBar", panel);
+            RectTransform hpRect = Rt(hpBar);
+            hpRect.anchorMin = new Vector2(0f, 0f);
+            hpRect.anchorMax = new Vector2(1f, 0f);
+            hpRect.pivot = new Vector2(0.5f, 0f);
+            hpRect.anchoredPosition = Vector2.zero;
+            hpRect.sizeDelta = new Vector2(0f, BossHpBarSpec.BarHeight);
+
+            var frame = Img(hpBar.transform, "Frame", UiSprite.BossHpFrame, UiColor.White);
+            frame.pixelsPerUnitMultiplier = BossHpBarSpec.Scale;
+            Stretch(Rt(frame));
+
+            const float ix = BossHpBarSpec.TrackInsetX, iy = BossHpBarSpec.TrackInsetY;
+            // Damage trail: flat bright cream, so it reads against every fill (kit_bar_fill shading made it muddy beige).
+            var ghost = Img(hpBar.transform, "Ghost", UiSprite.Solid, UiColor.Ghost, 0.85f, false, false);
+            ghost.material = null;
+            Stretch(Rt(ghost), ix, iy, ix, iy);
+            MakeHorizontalFill(ghost);
+
+            // The fill's sprite and colour come from the boss at runtime; the default fill stands in the scene.
+            var fill = Img(hpBar.transform, "Fill", UiSprite.BossHpFill, UiColor.White, 1f, false, false);
+            fill.material = null;
+            Stretch(Rt(fill), ix, iy, ix, iy);
+            MakeHorizontalFill(fill);
+
+            GameObject segments = Go("Segments", hpBar.transform);
+            Stretch(Rt(segments), ix, iy, ix, iy);
+            for (int i = 1; i < BossHpBarSpec.Segments; i++)
+            {
+                var divider = Img(segments.transform, "Divider", UiSprite.Solid, UiColor.Background, 0.9f);
+                float x = (float)i / BossHpBarSpec.Segments;
+                RectTransform d = Rt(divider);
+                d.anchorMin = new Vector2(x, 0f);
+                d.anchorMax = new Vector2(x, 1f);
+                d.pivot = new Vector2(0.5f, 0.5f);
+                d.anchoredPosition = Vector2.zero;
+                d.sizeDelta = new Vector2(BossHpBarSpec.DividerWidth, 0f);
+            }
+
+            var progress = hpBar.AddComponent<ProgressBarUI>();
+            progress.EditorSetup(fill, ghost, null, ProgressLabelFormat.None, UiColor.White);
+            EditorUtility.SetDirty(progress);
+
+            Set(ui, "barRoot", panel.gameObject);
+            Set(ui, "bossNameText", name != null ? name.GetComponent<TextMeshProUGUI>() : null);
+            Set(ui, "hpValueText", null);
+            Set(ui, "progressBar", progress);
+            EditorUtility.SetDirty(ui);
+        }
+
+        private static void MakeHorizontalFill(Image image)
+        {
+            image.type = Image.Type.Filled;
+            image.fillMethod = Image.FillMethod.Horizontal;
+            image.fillOrigin = (int)Image.OriginHorizontal.Left;
+            image.fillAmount = 1f;
         }
 
         private static void RestyleCombo(Transform comboHud)

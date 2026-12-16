@@ -23,6 +23,7 @@ namespace ProjectB.UI
 
         private GameEventBus eventBus;
         private string activeBossId;
+        private bool activeIsMiniBoss;
         private bool isSubscribed;
         private int lastDisplayedCur = int.MinValue;
         private int lastDisplayedMax = int.MinValue;
@@ -268,34 +269,50 @@ namespace ProjectB.UI
 
         private void OnBossSpawned(BossSpawnedEvent evt)
         {
-            // Only the map boss gets the HUD bar: mini-bosses fight without one (author 15.12.2026).
-            if (evt.IsMiniBoss) return;
+            Sprite fill = evt.Boss != null && evt.Boss.BossData != null ? evt.Boss.BossData.hpBarFill : null;
+            Show(evt.BossId, evt.DisplayName, evt.CurrentHp, evt.MaxHp, evt.IsMiniBoss, fill);
+        }
 
-            activeBossId = evt.BossId;
-            lastBossHp = evt.CurrentHp;
+        /// <summary>The map boss's bar is shown with its own fill; mini-bosses (author 16.12.2026: the bar is back) take
+        /// <see cref="UiTheme.bossHpFillSprite"/>. A mini-boss never takes the bar from the map boss.</summary>
+        public void Show(string bossId, string displayName, int currentHp, int maxHp, bool isMiniBoss, Sprite fill = null)
+        {
+            if (isMiniBoss && IsShowingMapBoss) return;
+
+            activeBossId = bossId;
+            activeIsMiniBoss = isMiniBoss;
+            lastBossHp = currentHp;
             summarySum = 0;
             summaryIdleTime = 0f;
 
             if (barRoot != null) barRoot.SetActive(true);
             if (bossNameText != null)
             {
-                bossNameText.text = string.IsNullOrEmpty(evt.DisplayName)
+                bossNameText.text = string.IsNullOrEmpty(displayName)
                     ? Loc.Get("ui.hud.boss_upper", "BOSS")
-                    : evt.DisplayName.ToUpperInvariant();
+                    : displayName.ToUpperInvariant();
             }
 
-            if (fillImage != null)
-            {
-                fillImage.color = UiTheme.Current.danger;
-            }
+            Sprite fillSprite = fill != null ? fill : UiTheme.Current.bossHpFillSprite;
             if (progressBar != null)
             {
-                progressBar.SetFillColor(UiColor.Danger);
-                progressBar.SetValue(evt.CurrentHp, Mathf.Max(1, evt.MaxHp), instant: true);
+                // The fills carry their own colours: the image stays white.
+                if (progressBar.FillImage != null && fillSprite != null) progressBar.FillImage.sprite = fillSprite;
+                progressBar.SetFillColor(fillSprite != null ? UiColor.White : (isMiniBoss ? UiColor.Warning : UiColor.Danger));
+                progressBar.SetValue(currentHp, Mathf.Max(1, maxHp), instant: true);
+            }
+            else if (fillImage != null)
+            {
+                fillImage.color = isMiniBoss ? UiTheme.Current.warning : UiTheme.Current.danger;
             }
 
-            UpdateBar(evt.CurrentHp, evt.MaxHp);
+            UpdateBar(currentHp, maxHp);
         }
+
+        public bool IsShowing => barRoot != null && barRoot.activeSelf;
+        public bool IsShowingMapBoss => IsShowing && !activeIsMiniBoss;
+        public string ActiveBossId => activeBossId;
+        public Sprite ActiveFill => progressBar != null && progressBar.FillImage != null ? progressBar.FillImage.sprite : null;
 
         private void OnBossHealthChanged(BossHealthChangedEvent evt)
         {
@@ -351,6 +368,7 @@ namespace ProjectB.UI
         public void Hide()
         {
             activeBossId = null;
+            activeIsMiniBoss = false;
             lastBossHp = -1;
             summarySum = 0;
             if (damageSummaryText != null) damageSummaryText.enabled = false;

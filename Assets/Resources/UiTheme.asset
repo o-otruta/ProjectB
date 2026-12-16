@@ -135,6 +135,8 @@ MonoBehaviour:
   discSprite: {fileID: 21300000, guid: a6fa3e0939212d44fb395c404205018b, type: 3}
   hpFrameSprite: {fileID: 21300000, guid: 4589984cb66495c478c1cf423045ca2a, type: 3}
   hpFillSprite: {fileID: 21300000, guid: f4638b4690315b942a8445b1c2bac224, type: 3}
+  bossHpFrameSprite: {fileID: 21300000, guid: 43394d28d869d234796fa837e3636f2a, type: 3}
+  bossHpFillSprite: {fileID: 21300000, guid: 1d9cfbd15b8b1e1429c1823fde5babda, type: 3}
   logoSprite: {fileID: 21300000, guid: ffb1f5948582a6942b345ae86a7858b6, type: 3}
   softPlateSprite: {fileID: 21300000, guid: ab026b03afcfa2c4bb9372bbc1b7ac64, type: 3}
   levelRibbonSprite: {fileID: 21300000, guid: ed568662d913e414eb3939bb949c789d, type: 3}

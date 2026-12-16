@@ -198,6 +198,8 @@ namespace ProjectB.Tests.EditMode
             GameObject comboContent = null;
             GameObject bannerContent = null;
             GameObject achPanel = null;
+            GameObject trackContent = null;
+            bool trackWasActive = true;
             try
             {
                 foreach (GameObject root in scene.GetRootGameObjects())
@@ -236,11 +238,24 @@ namespace ProjectB.Tests.EditMode
                 Assert.IsNotNull(achCg);
                 Assert.IsFalse(achCg.blocksRaycasts, "Achievement toast must not block input in Landscape");
 
+                // The map boss's fight: the bar to the boss steps aside.
+                trackContent = hud.Find("RunTimerHud/BossTrack/Content").gameObject;
+                trackWasActive = trackContent.activeSelf;
+                trackContent.SetActive(false);
                 stack.Relayout(snap: true);
 
                 // Center-top BossHealthBar stays above Y = -180 (hero is at Y = -540).
                 float bossBottom = bossBar.anchoredPosition.y - bossBar.sizeDelta.y;
                 Assert.GreaterOrEqual(bossBottom, -180f, $"BossHealthBar bottom ({bossBottom}) must stay well above hero (-540)");
+
+                // A mini-boss in the horde phase: its bar goes under the bar to the boss (author 16.12.2026).
+                trackContent.SetActive(true);
+                stack.Relayout(snap: true);
+                var trackRect = (RectTransform)hud.Find("RunTimerHud/BossTrack");
+                float trackBottom = HudTopBounds.MeasureBottomFromTop((RectTransform)hud, trackRect);
+                Assert.LessOrEqual(bossBar.anchoredPosition.y, -trackBottom, "the mini-boss bar must not cover the bar to the boss");
+                bossBottom = bossBar.anchoredPosition.y - bossBar.sizeDelta.y;
+                Assert.GreaterOrEqual(bossBottom, -260f, $"mini-boss bar bottom ({bossBottom}) stays in the top band");
 
                 // Right-rail widgets stay on the right edge (X > 1400 in 1920x1080) and above UltimateButton.
                 foreach (var rightSlot in new[] { combo, banner, ach })
@@ -265,6 +280,7 @@ namespace ProjectB.Tests.EditMode
                     if (comboContent != null) comboContent.SetActive(false);
                     if (bannerContent != null) bannerContent.SetActive(false);
                     if (achPanel != null) achPanel.SetActive(false);
+                    if (trackContent != null) trackContent.SetActive(trackWasActive);
                     foreach (GameObject root in scene.GetRootGameObjects())
                     {
                         foreach (var mb in root.GetComponentsInChildren<MonoBehaviour>(true))
@@ -274,6 +290,39 @@ namespace ProjectB.Tests.EditMode
                     }
                 }
             }
+        }
+
+        [Test]
+        public void Stack_BossBar_GoesUnderTheBarToTheBoss_WhileItShows()
+        {
+            var root = new GameObject("Hud", typeof(RectTransform));
+            created.Add(root);
+            var hud = (RectTransform)root.transform;
+            hud.sizeDelta = new Vector2(1080f, 1920f);
+
+            var timer = MakeEntry(root.transform, "Timer", 70f);
+            timer.slot.anchoredPosition = new Vector2(0f, -18f);
+            var track = MakeEntry(root.transform, "Track", 52f);
+            track.slot.anchoredPosition = new Vector2(0f, -88f);
+            var boss = MakeEntry(root.transform, "Boss", 94f);
+
+            var stack = root.AddComponent<HudTopStack>();
+            stack.EditorSetup(new[] { new HudTopStack.Entry { slot = boss.slot, content = boss.content } }, null, -250f, 14f);
+            stack.EditorSetupTopBand(new[] { timer.slot }, timer.slot, track.slot, track.content, null);
+            boss.content.SetActive(true);
+
+            // The map boss's fight: no track, the bar sits right under the timer (bottom at 88).
+            stack.ApplyLayoutMode(LayoutMode.Portrait);
+            Assert.Greater(boss.slot.anchoredPosition.y, -100f);
+            stack.ApplyLayoutMode(LayoutMode.Landscape);
+            Assert.Greater(boss.slot.anchoredPosition.y, -100f);
+
+            // A mini-boss in the horde phase: the track shows (bottom at 140), the bar goes below it.
+            track.content.SetActive(true);
+            stack.ApplyLayoutMode(LayoutMode.Portrait);
+            Assert.LessOrEqual(boss.slot.anchoredPosition.y, -140f);
+            stack.ApplyLayoutMode(LayoutMode.Landscape);
+            Assert.LessOrEqual(boss.slot.anchoredPosition.y, -140f);
         }
 
         [Test]
