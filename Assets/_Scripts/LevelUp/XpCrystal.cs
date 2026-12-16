@@ -45,7 +45,8 @@ namespace ProjectB.LevelUp
             enabled = false; // Отключаем Update пока кристалл лежит на земле
         }
 
-        public void AddMergedAmount(int additionalAmount, float scaleMultiplier)
+        /// <param name="merges">How many drops the added XP stands for (a folded crystal brings its own merges).</param>
+        public void AddMergedAmount(int additionalAmount, float scaleMultiplier, int merges = 1)
         {
             if (additionalAmount <= 0) return;
 
@@ -56,7 +57,7 @@ namespace ProjectB.LevelUp
             }
 
             xpAmount += additionalAmount;
-            mergeCount++;
+            mergeCount += Mathf.Max(1, merges);
             sizeMultiplier = Mathf.Max(1f, scaleMultiplier);
             transform.localScale = baseScale * sizeMultiplier;
         }

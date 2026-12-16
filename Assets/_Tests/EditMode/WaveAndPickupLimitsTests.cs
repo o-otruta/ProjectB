@@ -163,8 +163,17 @@ namespace ProjectB.Tests.EditMode
             }
         }
 
+        private static XpCrystal CrystalAtX(XpManager xpMgr, float x)
+        {
+            foreach (XpCrystal c in xpMgr.ActiveCrystals)
+            {
+                if (Mathf.Abs(c.transform.position.x - x) < 0.001f) return c;
+            }
+            return null;
+        }
+
         [Test]
-        public void XpManager_ExceedingLimit_MergesIntoNearestCrystal_PreservesTotalXp_AndResetsScaleOnReuse()
+        public void XpManager_ExceedingLimit_DropLandsAtTheKill_FarthestCrystalFoldsIntoItsNeighbour_AndResetsScaleOnReuse()
         {
             var smallCfg = Track(ScriptableObject.CreateInstance<PickupConfig>());
             smallCfg.maxActiveXpCrystals = 10;
@@ -181,6 +190,7 @@ namespace ProjectB.Tests.EditMode
             xpMgr.SetConfig(smallCfg);
             xpMgr.EnsureInitialized();
 
+            // The hero stands at the origin; nine crystals lie up to 40 m away and one was left behind at 100 m.
             for (int i = 0; i < 9; i++)
             {
                 xpMgr.SpawnXp(new Vector3(i * 5f, 0f, 0f), 10);
@@ -188,42 +198,44 @@ namespace ProjectB.Tests.EditMode
             xpMgr.SpawnXp(new Vector3(100f, 0f, 0f), 10);
             Assert.AreEqual(10, xpMgr.ActiveCount);
 
-            XpCrystal targetCrystal = null;
-            foreach (XpCrystal c in xpMgr.ActiveCrystals)
-            {
-                if (Mathf.Approximately(c.transform.position.x, 100f))
-                {
-                    targetCrystal = c;
-                    break;
-                }
-            }
-            Assert.IsNotNull(targetCrystal);
-            float baseScaleX = targetCrystal.transform.localScale.x;
+            XpCrystal leftBehind = CrystalAtX(xpMgr, 100f);
+            XpCrystal neighbour = CrystalAtX(xpMgr, 40f);
+            Assert.IsNotNull(leftBehind);
+            Assert.IsNotNull(neighbour);
+            float baseScaleX = neighbour.transform.localScale.x;
 
-            // Spawn 5 more near (100, 0, 0) -> all merge into targetCrystal
-            for (int i = 0; i < 5; i++)
-            {
-                xpMgr.SpawnXp(new Vector3(100.5f, 0f, 0.2f * i), 4);
-            }
+            // A kill next to the hero at the cap: the drop appears there, the 100 m crystal folds into the 40 m one.
+            xpMgr.SpawnXp(new Vector3(2f, 0f, 1f), 4);
 
             Assert.AreEqual(10, xpMgr.ActiveCount, "Active crystals must not exceed configured limit");
-            Assert.AreEqual(5, targetCrystal.MergeCount);
-            Assert.AreEqual(30, targetCrystal.XpAmount);
-            Assert.Greater(targetCrystal.transform.localScale.x, baseScaleX, "Merged crystal must grow visually");
+            Assert.IsNull(CrystalAtX(xpMgr, 100f), "The crystal farthest from the hero frees its slot");
+            XpCrystal drop = CrystalAtX(xpMgr, 2f);
+            Assert.IsNotNull(drop, "The drop lands where the enemy died");
+            Assert.AreEqual(4, drop.XpAmount);
+            Assert.AreEqual(0, drop.MergeCount, "A reused crystal starts unmerged");
+            Assert.AreEqual(20, neighbour.XpAmount, "The folded XP stays in the neighbour, where the hero left it");
+            Assert.AreEqual(1, neighbour.MergeCount);
+            Assert.Greater(neighbour.transform.localScale.x, baseScaleX, "Merged crystal must grow visually");
 
             int totalXp = 0;
             foreach (XpCrystal c in xpMgr.ActiveCrystals) totalXp += c.XpAmount;
-            Assert.AreEqual(120, totalXp);
+            Assert.AreEqual(104, totalXp, "No XP is lost");
+
+            // Every crystal already flies to the hero: nothing to fold, the drop merges into the nearest as before.
+            xpMgr.MagnetizeAll();
+            xpMgr.SpawnXp(new Vector3(2f, 0f, 1.2f), 3);
+            Assert.AreEqual(10, xpMgr.ActiveCount);
+            Assert.AreEqual(7, drop.XpAmount);
 
             // Returning merged crystal to pool and reusing it resets scale and merge count
             MethodInfo returnMethod = typeof(XpCrystal).GetMethod("ReturnToPool", BindingFlags.Instance | BindingFlags.NonPublic);
-            returnMethod.Invoke(targetCrystal, null);
+            returnMethod.Invoke(neighbour, null);
             Assert.AreEqual(9, xpMgr.ActiveCount);
 
             xpMgr.SpawnXp(new Vector3(50f, 0f, 0f), 7);
             Assert.AreEqual(10, xpMgr.ActiveCount);
-            Assert.AreEqual(0, targetCrystal.MergeCount);
-            Assert.AreEqual(baseScaleX, targetCrystal.transform.localScale.x, 0.001f);
+            Assert.AreEqual(0, neighbour.MergeCount);
+            Assert.AreEqual(baseScaleX, neighbour.transform.localScale.x, 0.001f);
 
             // Default Resources/PickupConfig test (350 drops -> 300 active, total XP preserved)
             var xpGo2 = Track(new GameObject("DefaultLimitXpManager", typeof(XpManager)));

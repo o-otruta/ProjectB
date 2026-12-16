@@ -155,7 +155,11 @@ namespace ProjectB.LevelUp
 
             position.y = 0.25f;
 
-            if (activeCrystals.Count >= MaxActiveCrystals && TryMergeIntoNearestCrystal(position, amount))
+            // At the cap the drop still lands where the enemy died: the crystal left farthest from the hero folds into
+            // its neighbour to free a slot. Merging the drop itself into the crystal nearest the death spot sent the XP
+            // of a fight across the arena once the hero had swept the area clean (author 16.12.2026: "XP stops dropping").
+            if (activeCrystals.Count >= MaxActiveCrystals && !TryFoldFarthestCrystal()
+                && TryMergeIntoNearestCrystal(position, amount))
             {
                 return;
             }
@@ -191,6 +195,66 @@ namespace ProjectB.LevelUp
             }
             activeCrystals.RemoveAt(lastIdx);
             c.ActiveListIndex = -1;
+        }
+
+        /// <summary>
+        /// Frees one slot under the cap: the grounded crystal farthest from the hero hands its XP to the nearest other
+        /// grounded crystal and goes back to the pool, so no XP is lost and it stays where the hero left it. False when
+        /// fewer than two crystals lie on the ground (the rest are already flying to the hero).
+        /// </summary>
+        private bool TryFoldFarthestCrystal()
+        {
+            if (heroTarget == null || xpPool == null) return false;
+
+            Vector3 hero = heroTarget.position;
+            XpCrystal farthest = null;
+            float farthestDistSq = -1f;
+            int count = activeCrystals.Count;
+            for (int i = 0; i < count; i++)
+            {
+                XpCrystal crystal = activeCrystals[i];
+                if (crystal == null || crystal.IsMagnetized) continue;
+                Vector3 pos = crystal.CachedPosition;
+                float dx = pos.x - hero.x;
+                float dz = pos.z - hero.z;
+                float distSq = dx * dx + dz * dz;
+                if (distSq > farthestDistSq)
+                {
+                    farthestDistSq = distSq;
+                    farthest = crystal;
+                }
+            }
+            if (farthest == null) return false;
+
+            XpCrystal neighbour = null;
+            float neighbourDistSq = float.MaxValue;
+            Vector3 from = farthest.CachedPosition;
+            for (int i = 0; i < count; i++)
+            {
+                XpCrystal crystal = activeCrystals[i];
+                if (crystal == null || crystal == farthest || crystal.IsMagnetized) continue;
+                Vector3 pos = crystal.CachedPosition;
+                float dx = pos.x - from.x;
+                float dz = pos.z - from.z;
+                float distSq = dx * dx + dz * dz;
+                if (distSq < neighbourDistSq)
+                {
+                    neighbourDistSq = distSq;
+                    neighbour = crystal;
+                }
+            }
+            if (neighbour == null) return false;
+
+            if (farthest.XpAmount > 0)
+            {
+                int merges = neighbour.MergeCount + farthest.MergeCount + 1;
+                float scaleMult = pickupConfig != null
+                    ? pickupConfig.EvaluateMergedScaleMultiplier(merges)
+                    : PickupConfig.EvaluateDefaultMergedScaleMultiplier(merges);
+                neighbour.AddMergedAmount(farthest.XpAmount, scaleMult, farthest.MergeCount + 1);
+            }
+            xpPool.Release(farthest);
+            return true;
         }
 
         private bool TryMergeIntoNearestCrystal(Vector3 position, int amount)
