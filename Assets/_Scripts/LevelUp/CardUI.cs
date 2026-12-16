@@ -46,8 +46,25 @@ namespace ProjectB.LevelUp
         [SerializeField] private Image iconInnerImage;
         [SerializeField] private Image activePipGlow;
 
+        [Header("LevelUp by the author's mockup (16.12.2026): colours from UiTheme.GetLevelUpCard")]
+        [Tooltip("Top-to-bottom tint of the body (Background).")]
+        [SerializeField] private UiVerticalTint bodyTint;
+        [SerializeField] private Image bodyStripes;
+        [SerializeField] private Image headerStripes;
+        [SerializeField] private Image headerLine;
+        [Tooltip("The tab under the rarity label; its width follows the label.")]
+        [SerializeField] private Image headerTab;
+        [SerializeField] private Image headerTabRim;
+        [SerializeField] private Image iconGlow;
+        [SerializeField] private Image[] levelPipRims;
+
         /// <summary>Gap between the rarity label and the level badge / NEW sticker in the band (21.12).</summary>
         private const float BAND_LABEL_GAP = 6f;
+        /// <summary>Room between the end of the rarity label and the tab's slanted side, and the slant itself.</summary>
+        public const float TAB_TEXT_PAD = 14f;
+        public const float TAB_SLANT = 20f;
+        /// <summary>Narrowest tab: its two sliced ends (LevelUpScreenSpec.TabLeftSlice + TabRightSlice).</summary>
+        private const float TAB_MIN_WIDTH = 51f;
 
         private static readonly string[] RarityKeys = { "ui.rarity.common", "ui.rarity.rare", "ui.rarity.epic", "ui.rarity.legendary" };
         private static readonly string[] RarityFallbacks = { "Common", "Rare", "Epic", "Legendary" };
@@ -68,6 +85,9 @@ namespace ProjectB.LevelUp
         private float shineTime;
         private float headerRightReserve;
         private bool bandFitDirty;
+        private LevelUpCardPalette palette;
+        private bool hasPalette;
+        private float headerOccupiedRight;
 
         public bool IsInteractable => isInteractable;
         public CardData CurrentData => currentData;
@@ -117,7 +137,7 @@ namespace ProjectB.LevelUp
             if (descriptionText != null)
             {
                 string desc = descriptionOverride ?? CardSelectionUI.FormatCardDescription(data, null, 0f);
-                currentDescription = rarityBand ? HighlightNumbers(desc, ColorUtility.ToHtmlStringRGB(theme.success)) : desc;
+                currentDescription = rarityBand ? HighlightNumbers(desc, ColorUtility.ToHtmlStringRGB(theme.levelUpNumber)) : desc;
                 descriptionText.text = currentDescription;
             }
             if (elementBadge != null) ReactionHints.SetBadge(elementBadge, null);
@@ -173,53 +193,9 @@ namespace ProjectB.LevelUp
             Color rarityColor = theme.GetRarityColor(data.rarity);
             if (!isInteractable) rarityColor = UiTheme.Shade(rarityColor, 0.5f);
 
-            if (frameImage != null)
-            {
-                // Sprint 13 layout: rarity in the frame and glow, neutral card body.
-                // Redesign v2: the band carries the rarity; Epic/Legendary get full rarity ring, Rare gets a subtle tint.
-                if (rarityBand)
-                {
-                    frameImage.color = data.rarity >= CardRarity.Epic ? rarityColor : Color.clear;
-                }
-                else
-                {
-                    frameImage.color = rarityColor;
-                }
-                if (bgImage != null) bgImage.color = isInteractable ? (rarityBand ? theme.surface : theme.surfaceRaised) : theme.surfaceSunken;
-            }
-            else if (bgImage != null)
-            {
-                // Legacy layout (no frame): tint the whole card.
-                bgImage.color = isInteractable ? rarityColor : UiTheme.WithAlpha(UiTheme.Shade(rarityColor, 0.9f), 0.7f);
-            }
-
-            if (glowImage != null)
-            {
-                if (rarityBand)
-                {
-                    glowImage.color = data.rarity == CardRarity.Legendary
-                        ? UiTheme.WithAlpha(rarityColor, 0.68f)
-                        : (data.rarity == CardRarity.Epic ? UiTheme.WithAlpha(rarityColor, 0.45f) : Color.clear);
-                }
-                else
-                {
-                    glowImage.color = UiTheme.WithAlpha(rarityColor, data.rarity >= CardRarity.Epic ? 0.55f : 0.28f);
-                }
-            }
-            if (iconFrameImage != null) iconFrameImage.color = rarityColor;
-            if (iconInnerImage != null)
-            {
-                iconInnerImage.color = rarityBand && data.rarity == CardRarity.Legendary
-                    ? UiTheme.Hex(0x3A2C0E)
-                    : theme.surfaceSunken;
-            }
             if (rarityBand)
             {
-                // Solid rarity band with dark text; the level badge sits inside it without its own pill.
-                if (tagBg != null) tagBg.color = rarityColor;
-                if (tagText != null) tagText.color = theme.background;
-                if (levelBadgeBg != null) levelBadgeBg.color = Color.clear;
-                if (levelBadgeText != null) levelBadgeText.color = theme.background;
+                ApplyPalette(theme, data);
                 bool isNew = data is AbilityCardData || (data is WeaponUpgradeCardData && hasLevelBadge && !showLevelBadge);
                 if (newTag != null) newTag.SetActive(isNew);
                 if (newTagText != null && isNew) newTagText.text = Loc.Get("ui.card.new", "NEW!");
@@ -227,6 +203,20 @@ namespace ProjectB.LevelUp
             }
             else
             {
+                if (frameImage != null)
+                {
+                    // Sprint 13 layout: rarity in the frame and glow, neutral card body.
+                    frameImage.color = rarityColor;
+                    if (bgImage != null) bgImage.color = isInteractable ? theme.surfaceRaised : theme.surfaceSunken;
+                }
+                else if (bgImage != null)
+                {
+                    // Legacy layout (no frame): tint the whole card.
+                    bgImage.color = isInteractable ? rarityColor : UiTheme.WithAlpha(UiTheme.Shade(rarityColor, 0.9f), 0.7f);
+                }
+                if (glowImage != null) glowImage.color = UiTheme.WithAlpha(rarityColor, data.rarity >= CardRarity.Epic ? 0.55f : 0.28f);
+                if (iconFrameImage != null) iconFrameImage.color = rarityColor;
+                if (iconInnerImage != null) iconInnerImage.color = theme.surfaceSunken;
                 if (tagBg != null) tagBg.color = UiTheme.WithAlpha(rarityColor, 0.25f);
                 if (tagText != null) tagText.color = rarityColor;
             }
@@ -236,6 +226,117 @@ namespace ProjectB.LevelUp
             shineTime = 0f;
             ApplyHeaderLayout();
         }
+
+        /// <summary>
+        /// Colours of the card by its rarity (author's mockup 16.12.2026): rim and glow, the body's gradient and stripes,
+        /// the header strip, its tab and line, the icon frame, the key badge. A card behind an ad is dimmed.
+        /// </summary>
+        private void ApplyPalette(UiTheme theme, CardData data)
+        {
+            palette = theme.GetLevelUpCard(data.rarity);
+            if (!isInteractable) palette = Dim(palette);
+            hasPalette = true;
+            LevelUpCardPalette p = palette;
+
+            if (frameImage != null) frameImage.color = p.rim;
+            if (glowImage != null) glowImage.color = p.glow;
+            if (bgImage != null) bgImage.color = Color.white;
+            if (bodyTint != null) bodyTint.Configure(p.bodyTop, p.bodyBottom);
+            else if (bgImage != null) bgImage.color = p.bodyTop;
+            SetColor(bodyStripes, p.bodyStripes);
+            SetColor(tagBg, p.headerFill);
+            SetColor(headerStripes, p.headerStripes);
+            SetColor(headerLine, p.headerLine);
+            SetColor(headerTab, p.tabFill);
+            SetColor(headerTabRim, p.tabRim);
+            if (tagText != null) tagText.color = p.tabText;
+            if (levelBadgeBg != null) levelBadgeBg.color = Color.clear;
+            if (levelBadgeText != null) levelBadgeText.color = p.levelText;
+            SetColor(iconFrameImage, p.iconRim);
+            SetColor(iconInnerImage, p.iconFill);
+            SetColor(iconGlow, p.iconGlow);
+            if (keyHintBadge != null) keyHintBadge.SetTint(p.badgeFill, p.badgeRim, theme.textPrimary);
+            ApplyElementBadgeColors();
+        }
+
+        private static LevelUpCardPalette Dim(LevelUpCardPalette p)
+        {
+            p.rim = UiTheme.Shade(p.rim, 0.55f);
+            p.glow = Color.clear;
+            p.tabFill = UiTheme.Shade(p.tabFill, 0.55f);
+            p.tabRim = UiTheme.Shade(p.tabRim, 0.55f);
+            p.iconRim = UiTheme.Shade(p.iconRim, 0.55f);
+            p.iconGlow = Color.clear;
+            p.badgeRim = UiTheme.Shade(p.badgeRim, 0.55f);
+            return p;
+        }
+
+        private static void SetColor(Graphic graphic, Color color)
+        {
+            if (graphic != null) graphic.color = color;
+        }
+
+        /// <summary>The element badge in the icon frame's corner: the card's badge colours, a rim like the key badge.</summary>
+        private void ApplyElementBadgeColors()
+        {
+            if (!rarityBand || elementBadge == null) return;
+            Transform disc = elementBadge.transform.parent;
+            if (disc.TryGetComponent(out Image discImage)) discImage.color = palette.badgeFill;
+            Transform rim = disc.Find("Rim");
+            if (rim != null && rim.TryGetComponent(out Image rimImage)) rimImage.color = palette.badgeRim;
+        }
+
+        /// <summary>Restyles the round element badge as a rounded square with a rim (once, on creation).</summary>
+        private static void StyleElementBadge(Image badge, UiTheme theme)
+        {
+            Transform disc = badge.transform.parent;
+            if (disc.Find("Rim") != null || theme.levelUpSmallFaceSprite == null) return;
+            if (disc.TryGetComponent(out Image discImage))
+            {
+                discImage.sprite = theme.levelUpSmallFaceSprite;
+                discImage.type = Image.Type.Sliced;
+                discImage.pixelsPerUnitMultiplier = theme.levelUpSpriteScale;
+            }
+            var rimGo = new GameObject("Rim", typeof(RectTransform));
+            rimGo.layer = disc.gameObject.layer;
+            var rect = (RectTransform)rimGo.transform;
+            rect.SetParent(disc, false);
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            var rimImage = rimGo.AddComponent<Image>();
+            rimImage.sprite = theme.levelUpSmallRimSprite;
+            rimImage.type = Image.Type.Sliced;
+            rimImage.pixelsPerUnitMultiplier = theme.levelUpSpriteScale;
+            rimImage.raycastTarget = false;
+        }
+
+        /// <summary>
+        /// The tab under the rarity label reaches from the card's left edge to just past the label's last letter, then
+        /// leans away; it never runs under the level badge / NEW sticker on the right.
+        /// </summary>
+        private void FitHeaderTab(float occupiedRight)
+        {
+            if (headerTab == null || tagText == null) return;
+            var tab = headerTab.rectTransform;
+            var band = tab.parent as RectTransform;
+            if (band == null) return;
+            RectTransform label = tagText.rectTransform;
+            float textRight = 0f;
+            if (!string.IsNullOrEmpty(tagText.text))
+            {
+                tagText.ForceMeshUpdate();
+                Bounds bounds = tagText.textBounds;
+                textRight = label.offsetMin.x + (bounds.max.x - label.rect.xMin);
+            }
+            float maxWidth = band.rect.width - Mathf.Max(0f, occupiedRight - BAND_LABEL_GAP);
+            float width = Mathf.Clamp(textRight + TAB_TEXT_PAD + TAB_SLANT, TAB_MIN_WIDTH, Mathf.Max(TAB_MIN_WIDTH, maxWidth));
+            if (!Mathf.Approximately(tab.sizeDelta.x, width)) tab.sizeDelta = new Vector2(width, tab.sizeDelta.y);
+        }
+
+        /// <summary>Width of the label tab (tests).</summary>
+        public float HeaderTabWidth => headerTab != null ? headerTab.rectTransform.sizeDelta.x : 0f;
 
         /// <summary>
         /// Plan 21.12: width at the right end of the rarity band covered by an overlay (the Banish button), measured from
@@ -283,6 +384,7 @@ namespace ProjectB.LevelUp
                     tagText.margin = margin;
                 }
             }
+            headerOccupiedRight = occupied;
             FitBandLabel();
         }
 
@@ -300,6 +402,7 @@ namespace ProjectB.LevelUp
                 ? TextWrappingModes.Normal
                 : TextWrappingModes.NoWrap;
             if (tagText.textWrappingMode != mode) tagText.textWrappingMode = mode;
+            FitHeaderTab(headerOccupiedRight);
         }
 
         private void OnRectTransformDimensionsChange()
@@ -331,14 +434,17 @@ namespace ProjectB.LevelUp
             {
                 RectTransform host = iconFrameImage != null ? iconFrameImage.rectTransform
                     : iconImage != null ? iconImage.rectTransform.parent as RectTransform : null;
-                if (host != null)
+                if (host != null && elementBadge == null)
                 {
-                    float size = Mathf.Clamp(host.rect.height * 0.36f, 30f, 52f);
-                    ReactionHints.EnsureBadge(host, ref elementBadge, size, new Vector2(1f, 0f),
-                        new Vector2(size * 0.22f, -size * 0.22f));
+                    // Mockup 16.12.2026: a rounded square about a quarter of the frame, on its bottom-right corner.
+                    float size = rarityBand ? Mathf.Clamp(host.rect.height * 0.27f, 36f, 48f) : Mathf.Clamp(host.rect.height * 0.36f, 30f, 52f);
+                    float offset = rarityBand ? size * 0.12f : size * 0.22f;
+                    ReactionHints.EnsureBadge(host, ref elementBadge, size, new Vector2(1f, 0f), new Vector2(offset, -offset));
+                    if (rarityBand && elementBadge != null) StyleElementBadge(elementBadge, UiTheme.Current);
                 }
             }
             if (elementBadge != null) ReactionHints.SetBadge(elementBadge, ability, dimmed: !isInteractable);
+            ApplyElementBadgeColors();
 
             currentReactionLine = reactionLine ?? string.Empty;
             if (descriptionText == null) return;
@@ -385,8 +491,9 @@ namespace ProjectB.LevelUp
             if (levelPips == null) return;
             UiTheme theme = UiTheme.Current;
             bool show = rarityBand && cap > 0 && cap <= levelPips.Length;
-            float pipW = cap > 5 ? 32f : 52f;
-            float pipH = cap > 5 ? 18f : 24f;
+            if (!hasPalette) palette = theme.levelUpCommon;
+            float pipW = cap > 5 ? PIP_SMALL_WIDTH : PIP_WIDTH;
+            float pipH = cap > 5 ? PIP_SMALL_HEIGHT : PIP_HEIGHT;
             for (int i = 0; i < levelPips.Length; i++)
             {
                 Image pip = levelPips[i];
@@ -395,20 +502,25 @@ namespace ProjectB.LevelUp
                 pip.gameObject.SetActive(visible);
                 if (!visible) continue;
                 pip.rectTransform.sizeDelta = new Vector2(pipW, pipH);
-                // Owned levels gold, the level this card grants bright white (slightly taller), future levels dark recessed.
+                Image rim = levelPipRims != null && i < levelPipRims.Length ? levelPipRims[i] : null;
+                // Owned levels in the card's light colour, the level this card grants bright white (slightly taller),
+                // future levels dark with a rim (author's mockup 16.12.2026).
                 if (i < current)
                 {
-                    pip.color = theme.gold;
+                    pip.color = palette.pipOwned;
+                    SetColor(rim, UiTheme.Shade(palette.pipOwned, 0.6f));
                     pip.rectTransform.localScale = Vector3.one;
                 }
                 else if (i < next)
                 {
                     pip.color = theme.white;
+                    SetColor(rim, Color.Lerp(theme.white, palette.iconRim, 0.35f));
                     pip.rectTransform.localScale = new Vector3(1.06f, 1.12f, 1f);
                 }
                 else
                 {
-                    pip.color = UiTheme.WithAlpha(theme.surfaceSunken, 0.9f);
+                    pip.color = palette.pipEmptyFill;
+                    SetColor(rim, palette.pipEmptyRim);
                     pip.rectTransform.localScale = Vector3.one;
                 }
             }
@@ -426,6 +538,12 @@ namespace ProjectB.LevelUp
                 }
             }
         }
+
+        /// <summary>Level pips: wide for a cap of 5, small rounded squares for more (author's mockup 16.12.2026).</summary>
+        public const float PIP_WIDTH = 50f;
+        public const float PIP_HEIGHT = 22f;
+        public const float PIP_SMALL_WIDTH = 28f;
+        public const float PIP_SMALL_HEIGHT = 22f;
 
         public int VisibleLevelPips
         {

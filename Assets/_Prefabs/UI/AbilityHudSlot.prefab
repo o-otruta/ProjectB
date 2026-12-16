@@ -379,6 +379,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 1
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!1 &6405236658925465940
 GameObject:
   m_ObjectHideFlags: 0
@@ -832,3 +834,5 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 1
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0

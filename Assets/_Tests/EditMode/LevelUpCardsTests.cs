@@ -141,7 +141,7 @@ namespace ProjectB.Tests.EditMode
 
             card.SetLevelProgress(2, 3, 5);
             Assert.AreEqual(5, card.VisibleLevelPips, "one pip per level up to the cap");
-            Assert.AreEqual(theme.gold, pips[0].color, "owned level: gold");
+            Assert.AreEqual(theme.levelUpCommon.pipOwned, pips[0].color, "owned level: the card's light pip colour");
             Assert.AreEqual(theme.white, pips[2].color, "granted level: bright white");
             Assert.Less(pips[4].color.r, 0.2f, "future level: dark recessed");
 

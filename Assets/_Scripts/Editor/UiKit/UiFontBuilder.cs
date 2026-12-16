@@ -25,6 +25,7 @@ namespace ProjectB.EditorScripts.UiKit
         public const string TITLE_MATERIAL = FONT_DIR + "/RussoOne SDF - Title.mat";
         public const string NUMBER_MATERIAL = FONT_DIR + "/RussoOne SDF - Number.mat";
         public const string OUTLINED_TITLE_MATERIAL = FONT_DIR + "/RussoOne SDF - OutlinedTitle.mat";
+        public const string BANNER_TITLE_MATERIAL = FONT_DIR + "/RussoOne SDF - BannerTitle.mat";
         public const string BODY_MATERIAL = FONT_DIR + "/Rubik-Medium SDF - Body.mat";
         public const string CARD_TITLE_MATERIAL = FONT_DIR + "/Rubik-Bold SDF - CardTitle.mat";
         public const string HEAVY_FLAT_MATERIAL = FONT_DIR + "/Rubik-Bold SDF - HeavyFlat.mat";
@@ -48,6 +49,9 @@ namespace ProjectB.EditorScripts.UiKit
             public float shadowAlpha;
             /// <summary>The underlay takes the outline's colour at full alpha: an outline thicker on one side.</summary>
             public bool shadowAsOutline;
+            /// <summary>With <see cref="shadowAsOutline"/>: the outline's colour instead of the dark navy one.</summary>
+            public bool customOutlineColor;
+            public Color outlineColor;
             /// <summary>
             /// TMP <c>_Sharpness</c>: narrows the edge's anti-aliasing. At 0 the half-covered pixels round a letter read
             /// as a dark rim on 10–15 px text (800×450), like an outline (author 16.12.2026); 1 halves that band.
@@ -61,8 +65,9 @@ namespace ProjectB.EditorScripts.UiKit
         /// <see cref="ProjectB.UI.UiTextStyle"/> picks it up. Fonts per style are mapped in <c>UiTheme.GetFont</c>.
         /// Rule of thumb: no outlines — an SDF outline goes mushy at the 9–15 px sizes of a small Web iframe. Text over the
         /// live arena (logo, titles, HUD numbers, currency) gets a hard drop shadow (zero softness) instead; text on panels
-        /// and buttons is flat. The one exception is <see cref="OutlinedTitle"/> (the boss's name, author 16.12.2026), and
-        /// even it is drawn by the underlay, not the SDF outline.
+        /// and buttons is flat. The exceptions are <see cref="OutlinedTitle"/> (the boss's name, author 16.12.2026) and
+        /// <see cref="BannerTitle"/> (the LEVEL UP! title, author's mockup 16.12.2026), both drawn by the underlay, not the
+        /// SDF outline.
         /// </summary>
         public static class TextWeightSpec
         {
@@ -86,6 +91,18 @@ namespace ProjectB.EditorScripts.UiKit
             {
                 dilate = 0.08f, outline = 0f, shadow = true, shadowAsOutline = true,
                 shadowOffsetY = -0.3f, shadowSoftness = 0f, shadowDilate = 1f, shadowAlpha = 1f
+            };
+
+            /// <summary>
+            /// Russo One — the LEVEL UP! title on its gold plate (author's mockup 16.12.2026): a thick brown outline,
+            /// thicker at the bottom, drawn by the underlay like <see cref="OutlinedTitle"/>. The letters are large (about
+            /// 37 px at 800×450), so the outline stays solid there; the gold face is a vertex gradient set on the text.
+            /// </summary>
+            public static readonly TextMaterialSpec BannerTitle = new TextMaterialSpec
+            {
+                dilate = 0.05f, outline = 0f, shadow = true, shadowAsOutline = true,
+                customOutlineColor = true, outlineColor = new Color32(0x5A, 0x2E, 0x0C, 0xFF),
+                shadowOffsetY = -0.45f, shadowSoftness = 0f, shadowDilate = 0.85f, shadowAlpha = 1f
             };
 
             /// <summary>Russo One — Number: currency readouts and HUD counters (on buttons they render flat).</summary>
@@ -165,7 +182,7 @@ namespace ProjectB.EditorScripts.UiKit
             AssetDatabase.SaveAssets();
         }
 
-        /// <summary>Re-applies <see cref="TextWeightSpec"/> to the six TMP material presets without rebaking atlases.</summary>
+        /// <summary>Re-applies <see cref="TextWeightSpec"/> to the seven TMP material presets without rebaking atlases.</summary>
         [MenuItem("ProjectB/UI/Rebuild Text Materials")]
         public static void RebuildTextMaterials()
         {
@@ -183,6 +200,7 @@ namespace ProjectB.EditorScripts.UiKit
                 BuildMaterial(display, TITLE_MATERIAL, TextWeightSpec.Title);
                 BuildMaterial(display, NUMBER_MATERIAL, TextWeightSpec.Number);
                 BuildMaterial(display, OUTLINED_TITLE_MATERIAL, TextWeightSpec.OutlinedTitle);
+                BuildMaterial(display, BANNER_TITLE_MATERIAL, TextWeightSpec.BannerTitle);
             }
             if (body != null)
             {
@@ -357,7 +375,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             if (spec.shadow)
             {
-                Color shadow = spec.shadowAsOutline ? OutlineColor : ShadowColor;
+                Color shadow = spec.shadowAsOutline ? (spec.customOutlineColor ? spec.outlineColor : OutlineColor) : ShadowColor;
                 shadow.a = spec.shadowAlpha;
                 mat.EnableKeyword(ShaderUtilities.Keyword_Underlay);
                 mat.SetColor(ShaderUtilities.ID_UnderlayColor, shadow);

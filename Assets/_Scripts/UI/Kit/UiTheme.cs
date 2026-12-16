@@ -48,7 +48,12 @@ namespace ProjectB.UI
         ShareBarDark = 37,
         ShareBarLight = 38,
         ShareBarRim = 39,
-        GoldButtonText = 45
+        GoldButtonText = 45,
+        LevelUpPillFill = 46,
+        LevelUpPillRim = 47,
+        LevelUpTitleOutline = 48,
+        LevelUpFreeRim = 49,
+        LevelUpFreeText = 50
     }
 
     /// <summary>
@@ -156,7 +161,12 @@ namespace ProjectB.UI
         GradientButtonGlow = 59,
         RestartIcon = 60,
         GradientButtonCircleFace = 61,
-        GradientButtonCircleRim = 62
+        GradientButtonCircleRim = 62,
+        LevelUpFace = 63,
+        LevelUpRim = 64,
+        LevelUpSparkle = 65,
+        LevelUpBanner = 66,
+        LevelUpBannerWing = 67
     }
 
     [Serializable]
@@ -193,6 +203,62 @@ namespace ProjectB.UI
         }
 
         public bool HasGlow => glow.a > 0f;
+    }
+
+    /// <summary>
+    /// Colours of one rarity's LevelUp card by the author's mockup (16.12.2026): rim, body gradient, header strip and its
+    /// label tab, icon frame, the key / element badges and the level pips. <c>CardUI</c> tints the white
+    /// <c>kit_lu_*</c> sprites with them.
+    /// </summary>
+    [Serializable]
+    public struct LevelUpCardPalette
+    {
+        [Tooltip("The card's rim; the soft glow round the card takes glow.")]
+        public Color rim;
+        public Color glow;
+        public Color bodyTop;
+        public Color bodyBottom;
+        [Tooltip("Wide diagonal stripes over the body (alpha = strength; 0 — none).")]
+        public Color bodyStripes;
+        public Color headerFill;
+        [Tooltip("Thin diagonal stripes over the header strip (alpha = strength).")]
+        public Color headerStripes;
+        public Color headerLine;
+        public Color tabFill;
+        public Color tabRim;
+        public Color tabText;
+        [Tooltip("The \"Lv a → b\" text in the header strip.")]
+        public Color levelText;
+        public Color iconRim;
+        public Color iconFill;
+        [Tooltip("Soft glow round the icon frame (alpha = strength).")]
+        public Color iconGlow;
+        public Color badgeFill;
+        public Color badgeRim;
+        [Tooltip("Levels the ability already has.")]
+        public Color pipOwned;
+        public Color pipEmptyFill;
+        public Color pipEmptyRim;
+
+        public static LevelUpCardPalette Build(int rim, int glow, float glowAlpha, int bodyTop, int bodyBottom, float bodyStripes,
+            int headerFill, float headerStripes, int headerLine, int tabFill, int tabRim, int tabText, int levelText,
+            int iconRim, int iconFill, float iconGlow, int badgeFill, int badgeRim, int pipOwned, int pipEmptyFill,
+            int pipEmptyRim)
+        {
+            return new LevelUpCardPalette
+            {
+                rim = UiTheme.Hex(rim), glow = UiTheme.Hex(glow, glowAlpha),
+                bodyTop = UiTheme.Hex(bodyTop), bodyBottom = UiTheme.Hex(bodyBottom),
+                // Stripes in the rim's colour: a white overlay on a dark face reads far too bright in linear space.
+                bodyStripes = UiTheme.Hex(rim, bodyStripes),
+                headerFill = UiTheme.Hex(headerFill), headerStripes = UiTheme.Hex(rim, headerStripes),
+                headerLine = UiTheme.Hex(headerLine), tabFill = UiTheme.Hex(tabFill), tabRim = UiTheme.Hex(tabRim),
+                tabText = UiTheme.Hex(tabText), levelText = UiTheme.Hex(levelText),
+                iconRim = UiTheme.Hex(iconRim), iconFill = UiTheme.Hex(iconFill), iconGlow = UiTheme.Hex(iconRim, iconGlow),
+                badgeFill = UiTheme.Hex(badgeFill), badgeRim = UiTheme.Hex(badgeRim),
+                pipOwned = UiTheme.Hex(pipOwned), pipEmptyFill = UiTheme.Hex(pipEmptyFill), pipEmptyRim = UiTheme.Hex(pipEmptyRim)
+            };
+        }
     }
 
     /// <summary>
@@ -257,6 +323,30 @@ namespace ProjectB.UI
         public Color rarityRare = Hex(0x3D9BFF);
         public Color rarityEpic = Hex(0xB65CFF);
         public Color rarityLegendary = Hex(0xFFCB32);
+
+        [Header("LevelUp screen (author's mockup 16.12.2026)")]
+        public LevelUpCardPalette levelUpCommon = DefaultLevelUpCard(CardRarity.Common);
+        public LevelUpCardPalette levelUpRare = DefaultLevelUpCard(CardRarity.Rare);
+        public LevelUpCardPalette levelUpEpic = DefaultLevelUpCard(CardRarity.Epic);
+        public LevelUpCardPalette levelUpLegendary = DefaultLevelUpCard(CardRarity.Legendary);
+        [Tooltip("Numbers in a card's description.")]
+        public Color levelUpNumber = Hex(0xF2C96A);
+        [Tooltip("The LEVEL UP! letters: gold, lighter at the top; their brown outline is levelUpTitleOutline (BannerTitle material).")]
+        public Color levelUpTitleTop = Hex(0xFFE58A);
+        public Color levelUpTitleBottom = Hex(0xF5AA36);
+        public Color levelUpTitleOutline = Hex(0x5A2E0C);
+        [Tooltip("Dark pills of the screen: the subtitle, the auto-pick toggle, the build strip.")]
+        public Color levelUpPillFill = Hex(0x23263D);
+        public Color levelUpPillRim = Hex(0x4C5075);
+        [Tooltip("The reroll button's FREE pill: green, lighter at the top, a darker rim, dark text.")]
+        public Color levelUpFreeTop = Hex(0x8BE85E);
+        public Color levelUpFreeBottom = Hex(0x52C241);
+        public Color levelUpFreeRim = Hex(0x2F8A1F);
+        public Color levelUpFreeText = Hex(0x164A0C);
+        [Tooltip("Key badge on the gold reroll button.")]
+        public Color levelUpRerollKeyFill = Hex(0x845716);
+        public Color levelUpRerollKeyRim = Hex(0x6B4310);
+        public Color levelUpRerollKeyText = Hex(0xFCE9B4);
 
         [Header("Gameplay HUD")]
         public Color activeSlot = Hex(0xFF9640);
@@ -482,6 +572,33 @@ namespace ProjectB.UI
         public float gradientButtonSpriteScale = 2f;
         [Tooltip("How far the glow reaches out of the button, reference units: left, bottom, right, top (GradientButtonSpec).")]
         public Vector4 gradientButtonGlowReach = new Vector4(28f, 33f, 28f, 23f);
+        [Tooltip("LevelUp card body (kit_lu_face), white rounded rect, 9-sliced at LevelUpScreenSpec.Scale.")]
+        public Sprite levelUpFaceSprite;
+        [Tooltip("LevelUp card rim (kit_lu_rim), white ring along the face's edge.")]
+        public Sprite levelUpRimSprite;
+        [Tooltip("Card header strip (kit_lu_header), white, rounded top corners.")]
+        public Sprite levelUpHeaderSprite;
+        [Tooltip("Card label tab (kit_lu_tab) and its rim (kit_lu_tab_rim), white: the top-left corner, a slanted right side.")]
+        public Sprite levelUpTabSprite;
+        public Sprite levelUpTabRimSprite;
+        [Tooltip("Wide diagonal stripes of rare and better cards (kit_lu_wide_stripes), a seamless tile.")]
+        public Sprite levelUpWideStripesSprite;
+        [Tooltip("Thin diagonal stripes of the card's header strip (kit_lu_thin_stripes), a seamless tile.")]
+        public Sprite levelUpThinStripesSprite;
+        [Tooltip("Thin bright ring of the card's icon frame (kit_lu_icon_rim).")]
+        public Sprite levelUpIconRimSprite;
+        [Tooltip("Small rounded square (kit_lu_small_face) and its rim (kit_lu_small_rim): key / element badges, level pips.")]
+        public Sprite levelUpSmallFaceSprite;
+        public Sprite levelUpSmallRimSprite;
+        [Tooltip("Four-point sparkle (kit_lu_sparkle), white.")]
+        public Sprite levelUpSparkleSprite;
+        [Tooltip("LEVEL UP! plate (kit_lu_banner) and its ribbon wing (kit_lu_banner_wing); colours baked.")]
+        public Sprite levelUpBannerSprite;
+        public Sprite levelUpBannerWingSprite;
+        [Tooltip("Texture pixels per reference unit of the kit_lu_* sprites (LevelUpScreenSpec.Scale).")]
+        public float levelUpSpriteScale = 2f;
+        [Tooltip("Russo One with a brown outline under the face: the LEVEL UP! title (author's mockup 16.12.2026).")]
+        public Material bannerTitleMaterial;
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
@@ -625,7 +742,50 @@ namespace ProjectB.UI
                 case UiColor.ShareBarLight: return shareBarLight;
                 case UiColor.ShareBarRim: return shareBarRim;
                 case UiColor.GoldButtonText: return goldButtonText;
+                case UiColor.LevelUpPillFill: return levelUpPillFill;
+                case UiColor.LevelUpPillRim: return levelUpPillRim;
+                case UiColor.LevelUpTitleOutline: return levelUpTitleOutline;
+                case UiColor.LevelUpFreeRim: return levelUpFreeRim;
+                case UiColor.LevelUpFreeText: return levelUpFreeText;
                 default: return Color.magenta;
+            }
+        }
+
+        public LevelUpCardPalette GetLevelUpCard(CardRarity rarity)
+        {
+            switch (rarity)
+            {
+                case CardRarity.Rare: return levelUpRare;
+                case CardRarity.Epic: return levelUpEpic;
+                case CardRarity.Legendary: return levelUpLegendary;
+                default: return levelUpCommon;
+            }
+        }
+
+        /// <summary>
+        /// Starting card colours. Common and Rare are picked from the author's mockup (16.12.2026); Epic and Legendary
+        /// follow the Rare card in the rarity's hue (the mockup has none).
+        /// </summary>
+        public static LevelUpCardPalette DefaultLevelUpCard(CardRarity rarity)
+        {
+            switch (rarity)
+            {
+                case CardRarity.Rare:
+                    return LevelUpCardPalette.Build(0x5891D9, 0x3D9BFF, 0.42f, 0x223767, 0x272155, 0.07f,
+                        0x1F3D6A, 0.17f, 0x4FBDF1, 0x2A90D0, 0x4ABAEF, 0xFFFFFF, 0xD7ECFF,
+                        0x55ABEC, 0x1D3256, 0.35f, 0x1C406D, 0x539AE0, 0x8CC4F2, 0x1A1E41, 0x475280);
+                case CardRarity.Epic:
+                    return LevelUpCardPalette.Build(0xA672E6, 0xB65CFF, 0.45f, 0x33236A, 0x2A1C55, 0.07f,
+                        0x3A2470, 0.17f, 0xC68CFF, 0x8E4FD6, 0xBD86FF, 0xFFFFFF, 0xEBDCFF,
+                        0xB47BF2, 0x2C1F5C, 0.35f, 0x3A2470, 0xA670E6, 0xC9A4F7, 0x1D1A42, 0x574A86);
+                case CardRarity.Legendary:
+                    return LevelUpCardPalette.Build(0xE8B23A, 0xFFCB32, 0.55f, 0x3A2F3A, 0x2A2046, 0.07f,
+                        0x4A3820, 0.17f, 0xFFD66B, 0xD99A26, 0xFFD66B, 0x3A2506, 0xFFE9B0,
+                        0xF2C14E, 0x392C2A, 0.4f, 0x4A3818, 0xE8B23A, 0xF5D27A, 0x221C38, 0x6A5A48);
+                default:
+                    return LevelUpCardPalette.Build(0x525E7C, 0x000000, 0f, 0x1E233B, 0x1D2239, 0f,
+                        0x262D47, 0.17f, 0x474E69, 0x45516B, 0x7A86A0, 0xF2F4FA, 0xC9CFDE,
+                        0x8A95AA, 0x252D44, 0.22f, 0x2F364F, 0x7C88A1, 0x919AB7, 0x1A1F39, 0x474F6F);
             }
         }
 
@@ -883,6 +1043,11 @@ namespace ProjectB.UI
                 case UiSprite.RestartIcon: return restartIconSprite;
                 case UiSprite.GradientButtonCircleFace: return gradientButtonCircleFaceSprite;
                 case UiSprite.GradientButtonCircleRim: return gradientButtonCircleRimSprite;
+                case UiSprite.LevelUpFace: return levelUpFaceSprite;
+                case UiSprite.LevelUpRim: return levelUpRimSprite;
+                case UiSprite.LevelUpSparkle: return levelUpSparkleSprite;
+                case UiSprite.LevelUpBanner: return levelUpBannerSprite;
+                case UiSprite.LevelUpBannerWing: return levelUpBannerWingSprite;
                 default: return null;
             }
         }

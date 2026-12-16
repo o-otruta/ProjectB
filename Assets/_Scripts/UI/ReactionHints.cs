@@ -175,7 +175,8 @@ namespace ProjectB.UI
             string muted = MutedHex;
             StringBuilder sb = Builder;
             sb.Clear();
-            sb.Append("<color=#").Append(muted).Append('>').Append(Loc.Get("ui.card.reactions", "Reactions:"))
+            sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(UiTheme.Current.textSecondary)).Append('>')
+                .Append(Loc.Get("ui.card.reactions", "Reactions:"))
                 .Append("</color>");
             for (int i = 0; i < merged; i++)
             {

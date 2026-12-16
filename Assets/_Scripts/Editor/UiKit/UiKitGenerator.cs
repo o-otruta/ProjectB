@@ -356,6 +356,35 @@ namespace ProjectB.EditorScripts.UiKit
             new FrameSpec { name = GradientButtonSpec.CircleFaceName, width = GradientButtonSpec.CirclePixelSize, height = GradientButtonSpec.CirclePixelSize, border = Vector4.zero },
             new FrameSpec { name = GradientButtonSpec.CircleRimName, width = GradientButtonSpec.CirclePixelSize, height = GradientButtonSpec.CirclePixelSize, border = Vector4.zero },
             new FrameSpec { name = RestartIconSpec.Name, width = RestartIconSpec.PixelSize, height = RestartIconSpec.PixelSize, border = Vector4.zero },
+            LevelUpSliced(LevelUpScreenSpec.FaceName, LevelUpScreenSpec.CardPixelSize, LevelUpScreenSpec.CardSlice),
+            LevelUpSliced(LevelUpScreenSpec.RimName, LevelUpScreenSpec.CardPixelSize, LevelUpScreenSpec.CardSlice),
+            LevelUpSliced(LevelUpScreenSpec.IconRimName, LevelUpScreenSpec.IconPixelSize, LevelUpScreenSpec.IconSlice),
+            LevelUpSliced(LevelUpScreenSpec.SmallFaceName, LevelUpScreenSpec.SmallPixelSize, LevelUpScreenSpec.SmallSlice),
+            LevelUpSliced(LevelUpScreenSpec.SmallRimName, LevelUpScreenSpec.SmallPixelSize, LevelUpScreenSpec.SmallSlice),
+            new FrameSpec
+            {
+                name = LevelUpScreenSpec.HeaderName, width = LevelUpScreenSpec.HeaderPixelWidth, height = LevelUpScreenSpec.HeaderPixelHeight,
+                border = new Vector4(LevelUpScreenSpec.HeaderSlice, 0f, LevelUpScreenSpec.HeaderSlice, LevelUpScreenSpec.HeaderSlice) * LevelUpScreenSpec.Scale
+            },
+            LevelUpTab(LevelUpScreenSpec.TabName),
+            LevelUpTab(LevelUpScreenSpec.TabRimName),
+            new FrameSpec
+            {
+                name = LevelUpScreenSpec.WideStripesName, width = LevelUpScreenSpec.WideStripePixelSize,
+                height = LevelUpScreenSpec.WideStripePixelSize, border = Vector4.zero
+            },
+            new FrameSpec
+            {
+                name = LevelUpScreenSpec.ThinStripesName, width = LevelUpScreenSpec.ThinStripePixelSize,
+                height = LevelUpScreenSpec.ThinStripePixelSize, border = Vector4.zero
+            },
+            new FrameSpec { name = LevelUpScreenSpec.SparkleName, width = LevelUpScreenSpec.SparklePixelSize, height = LevelUpScreenSpec.SparklePixelSize, border = Vector4.zero },
+            new FrameSpec
+            {
+                name = LevelUpScreenSpec.BannerName, width = LevelUpScreenSpec.BannerPixelWidth, height = LevelUpScreenSpec.BannerPixelHeight,
+                border = new Vector4(LevelUpScreenSpec.BannerSlice, 0f, LevelUpScreenSpec.BannerSlice, 0f) * LevelUpScreenSpec.Scale
+            },
+            new FrameSpec { name = LevelUpScreenSpec.WingName, width = LevelUpScreenSpec.WingPixelWidth, height = LevelUpScreenSpec.WingPixelHeight, border = Vector4.zero },
             BossFill(BossHpBarSpec.FillName("golem")),
             BossFill(BossHpBarSpec.FillName("necromancer")),
             BossFill(BossHpBarSpec.FillName("frost_lich")),
@@ -394,6 +423,19 @@ namespace ProjectB.EditorScripts.UiKit
         private static FrameSpec BossFill(string name) => new FrameSpec
         {
             name = name, width = BossHpBarSpec.FillPixelWidth, height = BossHpBarSpec.FillPixelHeight, border = Vector4.zero
+        };
+
+        /// <summary>A square LevelUp sprite 9-sliced at <paramref name="slice"/> units on every side.</summary>
+        private static FrameSpec LevelUpSliced(string name, int pixelSize, float slice) => new FrameSpec
+        {
+            name = name, width = pixelSize, height = pixelSize, border = Vector4.one * (slice * LevelUpScreenSpec.Scale)
+        };
+
+        /// <summary>The card's label tab (fill or rim): sliced across only, drawn at its full height.</summary>
+        private static FrameSpec LevelUpTab(string name) => new FrameSpec
+        {
+            name = name, width = LevelUpScreenSpec.TabPixelWidth, height = LevelUpScreenSpec.TabPixelHeight,
+            border = new Vector4(LevelUpScreenSpec.TabLeftSlice, 0f, LevelUpScreenSpec.TabRightSlice, 0f) * LevelUpScreenSpec.Scale
         };
 
         /// <summary>Writes and imports one frame of <see cref="Frames"/> (the folder-packed atlas picks it up).</summary>
@@ -671,6 +713,19 @@ namespace ProjectB.EditorScripts.UiKit
                 case RunStatsSpec.TabName: RunStatsArt.DrawTab(buf, w, h); break;
                 case RunStatsSpec.RowName: RunStatsArt.DrawRow(buf, w, h); break;
                 case RunStatsSpec.MedalName: RunStatsArt.DrawMedal(buf, w, h); break;
+                case LevelUpScreenSpec.FaceName: LevelUpScreenArt.DrawFace(buf, w, h, LevelUpScreenSpec.CardRadius); break;
+                case LevelUpScreenSpec.RimName: LevelUpScreenArt.DrawRing(buf, w, h, LevelUpScreenSpec.CardRadius, LevelUpScreenSpec.CardRim); break;
+                case LevelUpScreenSpec.IconRimName: LevelUpScreenArt.DrawRing(buf, w, h, LevelUpScreenSpec.IconRadius, LevelUpScreenSpec.IconRim); break;
+                case LevelUpScreenSpec.SmallFaceName: LevelUpScreenArt.DrawFace(buf, w, h, LevelUpScreenSpec.SmallRadius); break;
+                case LevelUpScreenSpec.SmallRimName: LevelUpScreenArt.DrawRing(buf, w, h, LevelUpScreenSpec.SmallRadius, LevelUpScreenSpec.SmallRim); break;
+                case LevelUpScreenSpec.HeaderName: LevelUpScreenArt.DrawHeader(buf, w, h); break;
+                case LevelUpScreenSpec.TabName: LevelUpScreenArt.DrawTab(buf, w, h); break;
+                case LevelUpScreenSpec.TabRimName: LevelUpScreenArt.DrawTabRim(buf, w, h); break;
+                case LevelUpScreenSpec.WideStripesName: LevelUpScreenArt.DrawWideStripes(buf, w, h); break;
+                case LevelUpScreenSpec.ThinStripesName: LevelUpScreenArt.DrawThinStripes(buf, w, h); break;
+                case LevelUpScreenSpec.SparkleName: LevelUpScreenArt.DrawSparkle(buf, w, h); break;
+                case LevelUpScreenSpec.BannerName: LevelUpScreenArt.DrawBanner(buf, w, h); break;
+                case LevelUpScreenSpec.WingName: LevelUpScreenArt.DrawWing(buf, w, h); break;
                 case BreakdownSpec.PanelName: BreakdownArt.DrawPanel(buf, w, h); break;
                 case BreakdownSpec.RimName: BreakdownArt.DrawRim(buf, w, h); break;
                 case BreakdownSpec.HalftoneName: BreakdownArt.DrawHalftone(buf, w, h); break;

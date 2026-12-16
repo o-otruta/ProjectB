@@ -12,18 +12,19 @@ using static ProjectB.EditorScripts.UiKit.UiBuilder;
 namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
-    /// UI redesign (variant A), step 2 — LevelUp cards and the "Your build" strip. Restyles the existing card hierarchy
-    /// in <c>Gameplay.unity</c> in place (the scene stays the source of truth): the Tag chip becomes a full-width rarity
-    /// band holding "RARITY · CATEGORY", level pips and the "Lv a → b" badge; a "NEW!" sticker; icon / title / text
-    /// re-laid below the band; the build strip above the cards. Idempotent — safe to run again.
+    /// The LevelUp screen in <c>Gameplay.unity</c>, restyled in place (the scene stays the source of truth) by the author's
+    /// mockup (16.12.2026): cards with a thin rim, a header strip with a slanted label tab ("RARITY · CATEGORY") and the
+    /// "Lv a → b" badge, a thin-rimmed icon frame with key and element badges at its corners, rimmed level pips, a glossy
+    /// gold LEVEL UP! plate with ribbon wings and sparkles, the subtitle in a dark pill, the "Your build" strip and the
+    /// gold reroll button with a green FREE pill. Sprites — <see cref="LevelUpScreenSpec"/>, colours —
+    /// <see cref="UiTheme.GetLevelUpCard"/> (applied by <c>CardUI</c> at run time). Idempotent — safe to run again.
     /// </summary>
     public static class UiRedesignLevelUpTool
     {
         public const string GAMEPLAY_SCENE = "Assets/_Scenes/Gameplay.unity";
         public const string HUD_SLOT_PREFAB = "Assets/_Prefabs/UI/AbilityHudSlot.prefab";
         public const int PIP_COUNT = 10;
-        public const float PIP_WIDTH = 52f;
-        public const float PIP_HEIGHT = 24f;
+        public const float PIP_HEIGHT = CardUI.PIP_HEIGHT;
         public const float BUILD_SLOT_SIZE = 72f;
         /// <summary>Portrait card body centre relative to the card centre: slightly lower than the 72 px rarity band.</summary>
         public const float BODY_CENTER_Y = -26f;
@@ -38,14 +39,10 @@ namespace ProjectB.EditorScripts.UiKit
         /// </summary>
         public const float DESCRIPTION_PORTRAIT_HEIGHT = 118f;
         public const float DESCRIPTION_LANDSCAPE_BOTTOM = 28f;
-        /// <summary>
-        /// Rounder cards without touching the shared kit: a lower sprite PPU multiplier scales the 9-slice corners
-        /// (kit_card r20 → ~33 px, header r18 → ~31 px, rarity ring r22 → ~32 px) and thickens the outline a bit.
-        /// </summary>
-        public const float CARD_CORNER_PPU = 1f;
-        public const float HEADER_CORNER_PPU = 1f;
-        public const float FRAME_CORNER_PPU = 1f;
         public const float NEW_TAG_TILT = 3f;
+        private const float S = LevelUpScreenSpec.Scale;
+        /// <summary>Pixels of the corner radius in kit_lu_face: an image's multiplier = this / the radius it should have.</summary>
+        private const float FACE_RADIUS_PX = LevelUpScreenSpec.CardRadius * LevelUpScreenSpec.Scale;
 
         [MenuItem("ProjectB/UI/Redesign/Apply Level-Up Cards + Build Strip")]
         public static void ApplyMenu()
@@ -116,16 +113,36 @@ namespace ProjectB.EditorScripts.UiKit
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -84f), new Vector2(860f, 118f)),
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(820f, 94f)));
 
-            var leftWing = Img(banner, "LeftWing", UiSprite.RibbonTail, UiColor.Warning, 1f, false, true);
-            Place(Rt(leftWing), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(86f, -12f), new Vector2(100f, 80f));
-            Rt(leftWing).localScale = new Vector3(-1f, 1f, 1f);
+            // Ribbon wings behind the plate (mockup 16.12.2026): the visible end, the fold under the plate's bottom edge.
+            const float wingX = 76f - LevelUpScreenSpec.WingVisible;
+            const float wingTop = -(LevelUpScreenSpec.BannerHeight + LevelUpScreenSpec.WingFold - LevelUpScreenSpec.WingHeight);
+            var wingSize = new Vector2(LevelUpScreenSpec.WingWidth, LevelUpScreenSpec.WingHeight);
+            var leftWing = Img(banner, "LeftWing", UiSprite.LevelUpBannerWing, UiColor.White, 1f, false, true);
+            Place(Rt(leftWing), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(wingX, wingTop), wingSize);
+            var rightWing = Img(banner, "RightWing", UiSprite.LevelUpBannerWing, UiColor.White, 1f, false, true);
+            Place(Rt(rightWing), new Vector2(1f, 1f), new Vector2(0f, 1f), new Vector2(-wingX, wingTop), wingSize);
+            Rt(rightWing).localScale = new Vector3(-1f, 1f, 1f);
 
-            var rightWing = Img(banner, "RightWing", UiSprite.RibbonTail, UiColor.Warning, 1f, false, true);
-            Place(Rt(rightWing), new Vector2(1f, 0.5f), new Vector2(0f, 0.5f), new Vector2(-86f, -12f), new Vector2(100f, 80f));
-            Rt(rightWing).localScale = Vector3.one;
-
-            var plate = Img(banner, "CenterPlate", UiSprite.Button, UiColor.Gold, 1f, false, true);
+            var plate = Img(banner, "CenterPlate", UiSprite.LevelUpBanner, UiColor.White, 1f, false, true);
+            plate.pixelsPerUnitMultiplier = S;
             Stretch(Rt(plate), 76f, 0f, 76f, 0f);
+
+            // Sparkles on and round the plate (positions from the mockup, relative to the plate's centre).
+            (Vector2 pos, float size, UiColor col, float alpha)[] sparkles =
+            {
+                (new Vector2(-408f, -11f), 34f, UiColor.Gold, 1f),
+                (new Vector2(-285f, 17f), 22f, UiColor.White, 0.9f),
+                (new Vector2(304f, 46f), 32f, UiColor.White, 0.95f),
+                (new Vector2(282f, -6f), 18f, UiColor.White, 0.8f),
+                (new Vector2(424f, 27f), 26f, UiColor.Gold, 1f),
+                (new Vector2(401f, -9f), 16f, UiColor.Gold, 0.7f)
+            };
+            for (int i = 0; i < sparkles.Length; i++)
+            {
+                var sp = Img(banner, $"Sparkle_{i}", UiSprite.LevelUpSparkle, sparkles[i].col, sparkles[i].alpha, false, true);
+                Place(Rt(sp), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), sparkles[i].pos, Vector2.one * sparkles[i].size);
+                sp.gameObject.AddComponent<PulseUI>().EditorSetup(0.18f, 2.2f + i * 0.37f);
+            }
 
             // Celebratory confetti around the banner: squares and thin strips, gently animated (ConfettiDriftUI).
             (Vector2 pos, Vector2 size, float rot, UiColor col)[] confetti =
@@ -153,8 +170,13 @@ namespace ProjectB.EditorScripts.UiKit
 
             GetOrAdd<ThemedGraphic>(title.gameObject).Configure(UiColor.White);
             GetOrAdd<ThemedText>(title.gameObject).Configure(UiTextStyle.H1, 1.04f);
+            GetOrAdd<ThemedText>(title.gameObject).SetBannerOutline(true);
             if (title.TryGetComponent(out TMP_Text titleTmp))
             {
+                // Gold letters, lighter at the top, over the brown outline of the BannerTitle material.
+                titleTmp.enableVertexGradient = true;
+                titleTmp.colorGradient = new VertexGradient(Theme.levelUpTitleTop, Theme.levelUpTitleTop,
+                    Theme.levelUpTitleBottom, Theme.levelUpTitleBottom);
                 titleTmp.textWrappingMode = TextWrappingModes.NoWrap;
                 titleTmp.enableAutoSizing = true;
                 titleTmp.fontSizeMin = 30f;
@@ -166,32 +188,84 @@ namespace ProjectB.EditorScripts.UiKit
             title.SetSiblingIndex(banner.GetSiblingIndex() + 1);
         }
 
+        /// <summary>
+        /// "Level N · choose an upgrade" in a dark pill that fits the text (mockup 16.12.2026), with a purple diamond and a
+        /// gold sparkle left of it and a gold sparkle right of it.
+        /// </summary>
         private static void RestyleSubtitle(Transform content)
         {
-            Transform level = content.Find("LevelText");
-            if (level == null) return;
-
-            GetOrAdd<ThemedGraphic>(level.gameObject).Configure(UiColor.TextPrimary);
-            GetOrAdd<ThemedText>(level.gameObject).Configure(UiTextStyle.Body, 0.96f);
-            Presets(Rt(level),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -206f), new Vector2(760f, 44f)),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -126f), new Vector2(760f, 40f)));
-
             Transform oldDecor = content.Find("SubtitleDecor");
             if (oldDecor != null) Object.DestroyImmediate(oldDecor.gameObject);
-            var decor = Go("SubtitleDecor", content).transform;
-            decor.SetSiblingIndex(level.GetSiblingIndex());
-            Presets(Rt(decor),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -206f), new Vector2(620f, 44f)),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -126f), new Vector2(620f, 40f)));
+            Transform pillT = content.Find("SubtitlePill");
+            Transform level = pillT != null ? pillT.Find("LevelText") : content.Find("LevelText");
+            if (level == null) return;
+            int index = pillT != null ? pillT.GetSiblingIndex() : level.GetSiblingIndex();
+            level.SetParent(content, false);
+            if (pillT != null) Object.DestroyImmediate(pillT.gameObject);
 
-            var dL = Img(decor, "DiamondL", UiSprite.Solid, UiColor.Accent, 1f, false, true);
-            Place(Rt(dL), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(18f, 0f), new Vector2(16f, 16f));
-            Rt(dL).localRotation = Quaternion.Euler(0f, 0f, 45f);
+            var pill = RimmedPill(content, "SubtitlePill", 26f, 3f, UiColor.LevelUpPillFill, UiColor.LevelUpPillRim);
+            pill.SetSiblingIndex(index);
+            Presets(pill,
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(0f, 56f)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -121f), new Vector2(0f, 52f)));
+            var layout = GetOrAdd<HorizontalLayoutGroup>(pill.gameObject);
+            layout.padding = new RectOffset(34, 34, 2, 4);
+            layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = true;
+            GetOrAdd<ContentSizeFitter>(pill.gameObject).horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
 
-            var dR = Img(decor, "DiamondR", UiSprite.Solid, UiColor.Gold, 1f, false, true);
-            Place(Rt(dR), new Vector2(1f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-18f, 0f), new Vector2(16f, 16f));
-            Rt(dR).localRotation = Quaternion.Euler(0f, 0f, 45f);
+            if (level.TryGetComponent(out ResponsiveRect levelRect)) Object.DestroyImmediate(levelRect);
+            level.SetParent(pill, false);
+            GetOrAdd<ThemedGraphic>(level.gameObject).Configure(UiColor.TextPrimary);
+            GetOrAdd<ThemedText>(level.gameObject).Configure(UiTextStyle.Body, 0.96f);
+            if (level.TryGetComponent(out TMP_Text levelTmp))
+            {
+                levelTmp.enableAutoSizing = false;
+                levelTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                levelTmp.alignment = TextAlignmentOptions.Center;
+            }
+
+            var diamond = Img(pill, "DiamondL", UiSprite.Solid, UiColor.Accent, 1f, false, true);
+            LE(diamond.gameObject, ignore: true);
+            Place(Rt(diamond), new Vector2(0f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-64f, 0f), new Vector2(16f, 16f));
+            Rt(diamond).localRotation = Quaternion.Euler(0f, 0f, 45f);
+            SubtitleSparkle(pill, "SparkleL", new Vector2(0f, 0.5f), new Vector2(-30f, 0f), 2.6f);
+            SubtitleSparkle(pill, "SparkleR", new Vector2(1f, 0.5f), new Vector2(30f, 0f), 3.1f);
+        }
+
+        private static void SubtitleSparkle(Transform pill, string name, Vector2 anchor, Vector2 pos, float speed)
+        {
+            var sp = Img(pill, name, UiSprite.LevelUpSparkle, UiColor.Gold, 1f, false, true);
+            LE(sp.gameObject, ignore: true);
+            Place(Rt(sp), anchor, new Vector2(0.5f, 0.5f), pos, new Vector2(30f, 30f));
+            sp.gameObject.AddComponent<PulseUI>().EditorSetup(0.15f, speed);
+        }
+
+        /// <summary>
+        /// A dark rounded pill with a thin rim: the rim's colour fills the shape and the fill sits <paramref name="rim"/>
+        /// inside it, so any radius and rim width come from the one kit_lu_face sprite.
+        /// </summary>
+        private static RectTransform RimmedPill(Transform parent, string name, float radius, float rim, UiColor fill, UiColor rimColor)
+        {
+            var outer = Img(parent, name, UiSprite.LevelUpFace, rimColor, 1f, false, true);
+            outer.pixelsPerUnitMultiplier = FACE_RADIUS_PX / radius;
+            AddPillFill(outer.transform, radius, rim, fill);
+            return Rt(outer);
+        }
+
+        private static Image AddPillFill(Transform outer, float radius, float rim, UiColor fill)
+        {
+            Transform old = outer.Find("Fill");
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+            var inner = Img(outer, "Fill", UiSprite.LevelUpFace, fill, 1f, false, true);
+            inner.pixelsPerUnitMultiplier = FACE_RADIUS_PX / Mathf.Max(1f, radius - rim);
+            LE(inner.gameObject, ignore: true);
+            Stretch(Rt(inner), rim, rim, rim, rim);
+            inner.transform.SetAsFirstSibling();
+            return inner;
         }
 
         private static void RelayoutCardsContainer(Transform content)
@@ -211,28 +285,38 @@ namespace ProjectB.EditorScripts.UiKit
         private static void RestyleCard(CardUI ui)
         {
             Transform card = ui.transform;
+            const float hh = LevelUpScreenSpec.HeaderHeight, rimW = LevelUpScreenSpec.CardRim;
 
-            // Glow behind body, ShineMask right on top of body (behind text/icon/band).
+            // Rarity glow round the rim: the gradient button's soft glow, empty inside the face (CardUI colours it).
+            Vector4 reach = Theme.gradientButtonGlowReach; // left, bottom, right, top
             Transform glow = card.Find("Glow");
             if (glow != null)
             {
-                glow.SetSiblingIndex(0);
-                Stretch(Rt(glow), -65f, -65f, -65f, -65f);
+                GlowImage(glow.GetComponent<Image>());
+                Stretch(Rt(glow), -reach.x, -reach.y, -reach.z, -reach.w);
             }
 
+            // Body: one white face tinted top to bottom; CardUI picks the colours by rarity.
             Transform bg = card.Find("Background");
+            UiVerticalTint bodyTint = null;
             if (bg != null)
             {
-                bg.SetSiblingIndex(1);
-                GetOrAdd<ThemedGraphic>(bg.gameObject).Configure(UiColor.Surface, 1f, UiSprite.Card);
-                bg.GetComponent<Image>().pixelsPerUnitMultiplier = CARD_CORNER_PPU;
+                if (bg.TryGetComponent(out ThemedGraphic themed)) Object.DestroyImmediate(themed);
+                var bgImg = bg.GetComponent<Image>();
+                KitImage(bgImg, Theme.levelUpFaceSprite);
+                bgImg.color = Color.white;
+                Stretch(Rt(bg));
+                bodyTint = GetOrAdd<UiVerticalTint>(bg.gameObject);
             }
+            Image bodyStripes = Child(card, "BodyStripes");
+            KitImage(bodyStripes, Theme.levelUpWideStripesSprite, Image.Type.Tiled);
+            bodyStripes.color = Color.clear;
+            Presets(Rt(bodyStripes), Inset(8f, 8f, hh, 8f), Inset(8f, 8f, hh, 8f));
 
             Transform shineMask = card.Find("ShineMask");
             if (shineMask != null)
             {
-                shineMask.SetSiblingIndex(2);
-                Stretch(Rt(shineMask), 14f, 18f, 14f, 68f);
+                Stretch(Rt(shineMask), 14f, 18f, 14f, hh + 2f);
                 Transform shine = shineMask.Find("Shine");
                 if (shine != null)
                 {
@@ -247,27 +331,39 @@ namespace ProjectB.EditorScripts.UiKit
                 }
             }
 
-            // Outer rarity ring sits behind Background so it wraps outside the dark outline without cutting the shadow.
+            // Card rim: a thin ring drawn over the header strip.
             Transform frame = card.Find("Frame");
             if (frame != null)
             {
-                frame.SetSiblingIndex(1);
-                Stretch(Rt(frame), -2f, 9f, -2f, -4f);
-                var frameImg = frame.GetComponent<Image>();
-                frameImg.pixelsPerUnitMultiplier = FRAME_CORNER_PPU;
-                frameImg.material = null;
+                Presets(Rt(frame), Inset(0f, 0f, 0f, 0f), Inset(0f, 0f, 0f, 0f));
+                KitImage(frame.GetComponent<Image>(), Theme.levelUpRimSprite);
             }
 
-            // Flush top rarity header band.
+            // Header strip inside the rim: thin stripes, a line along its bottom, the label tab, the label and the level.
             Transform band = card.Find("Tag");
             if (band == null) return;
-            var bandImage = band.GetComponent<Image>();
-            bandImage.sprite = Theme.cardHeaderSprite != null ? Theme.cardHeaderSprite : Theme.rowSprite;
-            bandImage.type = Image.Type.Sliced;
-            bandImage.pixelsPerUnitMultiplier = HEADER_CORNER_PPU;
-            bandImage.material = Theme.surfaceMaterial;
-            var bandPreset = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), Vector2.zero, new Vector2(0f, 72f));
+            KitImage(band.GetComponent<Image>(), Theme.levelUpHeaderSprite);
+            var bandPreset = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -rimW),
+                new Vector2(-rimW * 2f, hh - rimW));
             Presets(Rt(band), bandPreset, bandPreset);
+
+            Image headerStripes = Child(band, "Stripes");
+            KitImage(headerStripes, Theme.levelUpThinStripesSprite, Image.Type.Tiled);
+            headerStripes.color = Color.clear;
+            Stretch(Rt(headerStripes), 0f, LevelUpScreenSpec.HeaderLine, LevelUpScreenSpec.HeaderRadius, 0f);
+
+            Image headerLine = Child(band, "Line");
+            headerLine.sprite = Theme.solidSprite;
+            headerLine.type = Image.Type.Simple;
+            headerLine.material = null;
+            Band(Rt(headerLine), false, 0f, LevelUpScreenSpec.HeaderLine);
+
+            Image tab = Child(band, "Tab");
+            KitImage(tab, Theme.levelUpTabSprite);
+            Place(Rt(tab), new Vector2(0f, 1f), new Vector2(0f, 1f), Vector2.zero, new Vector2(240f, LevelUpScreenSpec.TabHeight));
+            Image tabRim = Child(tab.transform, "Rim");
+            KitImage(tabRim, Theme.levelUpTabRimSprite);
+            Stretch(Rt(tabRim));
 
             Transform bandTextT = band.Find("Text");
             var bandText = bandTextT != null ? bandTextT.GetComponent<TextMeshProUGUI>() : null;
@@ -281,7 +377,7 @@ namespace ProjectB.EditorScripts.UiKit
                 bandText.fontSizeMin = Theme.minTextSize;
                 bandText.fontSizeMax = Theme.captionSize * 1.25f;
                 GetOrAdd<ThemedText>(bandText.gameObject).Configure(UiTextStyle.Caption, 1.25f, true, true);
-                Presets(Rt(bandText), Inset(28f, 246f, 0f, 4f), Inset(18f, 192f, 0f, 4f));
+                Presets(Rt(bandText), Inset(17f, 243f, 0f, 4f), Inset(15f, 189f, 0f, 4f));
             }
 
             // Level badge stays inside the band, right-aligned.
@@ -289,8 +385,8 @@ namespace ProjectB.EditorScripts.UiKit
             if (badge != null)
             {
                 badge.SetParent(band, false);
-                var badgePortrait = P(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-24f, 0f), new Vector2(210f, -4f));
-                var badgeLandscape = P(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-18f, 0f), new Vector2(162f, -4f));
+                var badgePortrait = P(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-21f, 0f), new Vector2(210f, -4f));
+                var badgeLandscape = P(new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-15f, 0f), new Vector2(162f, -4f));
                 Presets(Rt(badge), badgePortrait, badgeLandscape);
                 var badgeText = badge.GetComponentInChildren<TextMeshProUGUI>(true);
                 if (badgeText != null)
@@ -304,59 +400,68 @@ namespace ProjectB.EditorScripts.UiKit
                     Stretch(Rt(badgeText), 0f, 2f, 0f, 0f);
                 }
             }
+            string[] bandOrder = { "Stripes", "Line", "Tab", "Text", "LevelBadge" };
+            for (int i = 0; i < bandOrder.Length; i++)
+            {
+                Transform child = band.Find(bandOrder[i]);
+                if (child != null) child.SetSiblingIndex(i);
+            }
 
-            // Remove old band-nested pips if present, build new segment pips below the title.
             Transform oldBandPips = band.Find("Pips");
             if (oldBandPips != null) Object.DestroyImmediate(oldBandPips.gameObject);
-            Image[] pips = BuildPips(card, out Image pipGlow);
+            Image[] pips = BuildPips(card, out Image pipGlow, out Image[] pipRims);
 
             GameObject newTag = BuildNewTag(card, out TextMeshProUGUI newTagText);
 
-            // Clean icon container (squircle border + recessed flat inner backing).
+            // Icon frame: a thin bright ring round a dark inside and a soft glow round it (CardUI colours them).
+            Image iconGlow = Child(card, "IconGlow");
+            GlowImage(iconGlow);
+            iconGlow.color = Color.clear;
             Transform iconFrame = card.Find("IconFrame");
             Image innerImg = null;
             if (iconFrame != null)
             {
-                var frameImg = iconFrame.GetComponent<Image>();
-                if (frameImg != null)
-                {
-                    frameImg.sprite = Theme.squircleSprite != null ? Theme.squircleSprite : Theme.outlineSprite;
-                    frameImg.type = Image.Type.Sliced;
-                    frameImg.material = Theme.surfaceMaterial;
-                }
-                // Portrait: the body (icon + text column) is centred in the area below the 64 px band.
-                Presets(Rt(iconFrame),
-                    P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, BODY_CENTER_Y), new Vector2(174f, 174f)),
-                    P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(170f, 170f)));
+                KitImage(iconFrame.GetComponent<Image>(), Theme.levelUpIconRimSprite);
+                // Portrait: the body (icon + text column) is centred in the area below the band.
+                var framePortrait = P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(24f, BODY_CENTER_Y), new Vector2(174f, 174f));
+                var frameLandscape = P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(170f, 170f));
+                Presets(Rt(iconFrame), framePortrait, frameLandscape);
+                var glowSize = new Vector2(reach.x + reach.z, reach.y + reach.w);
+                var glowPortrait = framePortrait;
+                glowPortrait.anchoredPosition += new Vector2(-reach.x, (reach.w - reach.y) * 0.5f);
+                glowPortrait.sizeDelta += glowSize;
+                var glowLandscape = frameLandscape;
+                glowLandscape.anchoredPosition += new Vector2(0f, reach.w);
+                glowLandscape.sizeDelta += glowSize;
+                Presets(Rt(iconGlow), glowPortrait, glowLandscape);
 
                 Transform inner = iconFrame.Find("Inner");
                 if (inner != null)
                 {
                     innerImg = inner.GetComponent<Image>();
-                    if (innerImg != null)
-                    {
-                        innerImg.sprite = Theme.rowSprite != null ? Theme.rowSprite : Theme.cardSprite;
-                        innerImg.type = Image.Type.Sliced;
-                        innerImg.material = null;
-                    }
-                    Stretch(Rt(inner), 10f, 16f, 10f, 10f);
+                    KitImage(innerImg, Theme.levelUpFaceSprite);
+                    const float innerInset = LevelUpScreenSpec.IconRim - 1f;
+                    innerImg.pixelsPerUnitMultiplier = FACE_RADIUS_PX / (LevelUpScreenSpec.IconRadius - innerInset);
+                    Stretch(Rt(inner), innerInset, innerInset, innerInset, innerInset);
+                    inner.SetAsFirstSibling();
                 }
                 Transform icon = iconFrame.Find("Icon");
                 if (icon != null)
                 {
-                    Place(Rt(icon), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, 3f), new Vector2(120f, 120f));
+                    Place(Rt(icon), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(118f, 118f));
                 }
             }
 
+            // Key badge: a small rimmed square over the frame's top-left corner.
             Transform keyHint = card.Find("KeyHintHost");
             if (keyHint != null)
             {
                 Presets(Rt(keyHint),
-                    P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(12f, BODY_TOP_Y + 12f), new Vector2(44f, 32f)),
-                    P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 1f), new Vector2(-95f, -84f), new Vector2(44f, 32f)));
+                    P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(11f, BODY_TOP_Y + 13f), new Vector2(44f, 32f)),
+                    P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, 1f), new Vector2(-98f, -79f), new Vector2(44f, 32f)));
+                AddKeyHintRim(keyHint);
             }
 
-            // Card name: balanced bold rounded display title (48 px max at 1080 px width).
             Transform title = card.Find("Title");
             if (title != null)
             {
@@ -370,33 +475,28 @@ namespace ProjectB.EditorScripts.UiKit
                 GetOrAdd<ThemedText>(title.gameObject).Configure(UiTextStyle.H2, TITLE_SCALE);
                 Presets(Rt(title),
                     P(new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 1f), new Vector2(220f, BODY_TOP_Y + 4f), new Vector2(-242f, TITLE_HEIGHT)),
-                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -268f), new Vector2(-44f, 58f)));
+                    P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -270f), new Vector2(-44f, 58f)));
             }
 
             Transform desc = card.Find("Description");
             if (desc != null)
             {
                 GetOrAdd<ThemedText>(desc.gameObject).Configure(UiTextStyle.Body, 0.94f);
-                GetOrAdd<ThemedGraphic>(desc.gameObject).Configure(UiColor.TextPrimary, 0.88f);
+                GetOrAdd<ThemedGraphic>(desc.gameObject).Configure(UiColor.TextPrimary, 1f);
                 Presets(Rt(desc),
                     P(new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, 1f), new Vector2(220f, BODY_TOP_Y - 94f),
                         new Vector2(-242f, DESCRIPTION_PORTRAIT_HEIGHT)),
-                    Inset(28f, 28f, 368f, DESCRIPTION_LANDSCAPE_BOTTOM));
+                    Inset(28f, 28f, 372f, DESCRIPTION_LANDSCAPE_BOTTOM));
             }
 
-            // Dimmed body overlay below the header band; hide the overlapping Lock icon.
             Transform lockOverlay = card.Find("LockOverlay");
             if (lockOverlay != null)
             {
-                // Same rounded silhouette as the card so no square corners poke out of the bigger radius.
                 Stretch(Rt(lockOverlay), 0f, 0f, 0f, 0f);
                 var lockImg = lockOverlay.GetComponent<Image>();
                 if (lockImg != null)
                 {
-                    lockImg.sprite = Theme.cardSprite;
-                    lockImg.type = Image.Type.Sliced;
-                    lockImg.pixelsPerUnitMultiplier = CARD_CORNER_PPU;
-                    lockImg.material = null;
+                    KitImage(lockImg, Theme.levelUpFaceSprite);
                     lockImg.color = UiTheme.WithAlpha(Theme.surfaceSunken, 0.52f);
                 }
                 Transform lockIcon = lockOverlay.Find("Lock");
@@ -406,7 +506,6 @@ namespace ProjectB.EditorScripts.UiKit
             Transform ad = card.Find("AdPlaceholder");
             if (ad != null)
             {
-                ad.SetAsLastSibling();
                 var adImg = ad.GetComponent<Image>();
                 if (adImg != null)
                 {
@@ -426,11 +525,11 @@ namespace ProjectB.EditorScripts.UiKit
                     P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 26f), new Vector2(236f, 78f)));
             }
 
-            // Explicit draw order so Frame wraps outside Background, and Tag, NewTag, AdPlaceholder stay crisp on top.
+            // Draw order: body and its stripes, icon, texts, the header strip, the rim over it, then the stickers.
             string[] order =
             {
-                "Glow", "Frame", "Background", "ShineMask", "IconFrame", "Title", "Pips",
-                "Description", "LockOverlay", "Tag", "KeyHintHost", "NewTag", "AdPlaceholder"
+                "Glow", "Background", "BodyStripes", "ShineMask", "IconGlow", "IconFrame", "Title", "Pips",
+                "Description", "LockOverlay", "Tag", "Frame", "KeyHintHost", "NewTag", "AdPlaceholder"
             };
             int siblingIdx = 0;
             foreach (string childName in order)
@@ -441,15 +540,68 @@ namespace ProjectB.EditorScripts.UiKit
 
             SetBool(ui, "rarityBand", true);
             SetArray(ui, "levelPips", pips);
+            SetArray(ui, "levelPipRims", pipRims);
             Set(ui, "activePipGlow", pipGlow);
             Set(ui, "newTag", newTag);
             Set(ui, "newTagText", newTagText);
             Set(ui, "iconInnerImage", innerImg);
+            Set(ui, "bodyTint", bodyTint);
+            Set(ui, "bodyStripes", bodyStripes);
+            Set(ui, "headerStripes", headerStripes);
+            Set(ui, "headerLine", headerLine);
+            Set(ui, "headerTab", tab);
+            Set(ui, "headerTabRim", tabRim);
+            Set(ui, "iconGlow", iconGlow);
             EditorUtility.SetDirty(ui);
         }
 
-        /// <summary>Row of chunky bordered rectangular segment pips placed on the card directly under the title.</summary>
-        private static Image[] BuildPips(Transform card, out Image pipGlow)
+        /// <summary>A kit_lu_* image: sliced (or tiled) at the spec's texture scale, without the surface material.</summary>
+        private static void KitImage(Image image, Sprite sprite, Image.Type type = Image.Type.Sliced)
+        {
+            if (image == null) return;
+            image.sprite = sprite;
+            image.type = type;
+            image.pixelsPerUnitMultiplier = S;
+            image.material = null;
+            image.raycastTarget = false;
+        }
+
+        private static void GlowImage(Image image)
+        {
+            if (image == null) return;
+            image.sprite = Theme.gradientButtonGlowSprite;
+            image.type = Image.Type.Sliced;
+            image.pixelsPerUnitMultiplier = Theme.gradientButtonSpriteScale;
+            image.material = null;
+            image.raycastTarget = false;
+        }
+
+        /// <summary>The image child <paramref name="name"/> of <paramref name="parent"/>, created once.</summary>
+        private static Image Child(Transform parent, string name)
+        {
+            Transform t = parent.Find(name);
+            if (t == null) t = Go(name, parent, typeof(Image)).transform;
+            var image = GetOrAdd<Image>(t.gameObject);
+            image.raycastTarget = false;
+            return image;
+        }
+
+        /// <summary>A key badge becomes a small rounded square with a rim; KeyHintBadgeUI.SetTint colours it.</summary>
+        private static void AddKeyHintRim(Transform keyHint)
+        {
+            var hint = keyHint.GetComponent<KeyHintBadgeUI>();
+            Transform pill = keyHint.Find("Badge");
+            if (hint == null || pill == null) return;
+            Image rim = Child(pill, "Rim");
+            rim.transform.SetAsFirstSibling();
+            Stretch(Rt(rim));
+            Set(hint, "rimImage", rim);
+            hint.ApplyTheme();
+            EditorUtility.SetDirty(hint);
+        }
+
+        /// <summary>Row of rimmed rounded pips placed on the card directly under the title.</summary>
+        private static Image[] BuildPips(Transform card, out Image pipGlow, out Image[] rims)
         {
             Transform old = card.Find("Pips");
             if (old != null) Object.DestroyImmediate(old.gameObject);
@@ -465,21 +617,25 @@ namespace ProjectB.EditorScripts.UiKit
             row.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             Presets(Rt(row),
                 P(new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 1f), new Vector2(220f, BODY_TOP_Y - 60f), new Vector2(0f, PIP_HEIGHT)),
-                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -334f), new Vector2(0f, PIP_HEIGHT)));
+                P(new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(28f, -336f), new Vector2(0f, PIP_HEIGHT)));
 
-            pipGlow = Img(row.transform, "PipGlow", UiSprite.Glow, UiColor.Gold, 0.75f, false, false);
+            pipGlow = Img(row.transform, "PipGlow", UiSprite.Glow, UiColor.White, 0.55f, false, false);
             LE(pipGlow.gameObject, ignore: true);
-            Place(Rt(pipGlow), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(76f, 44f));
+            Place(Rt(pipGlow), new Vector2(0f, 1f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(80f, 46f));
             pipGlow.gameObject.SetActive(false);
 
             var pips = new Image[PIP_COUNT];
+            rims = new Image[PIP_COUNT];
             for (int i = 0; i < PIP_COUNT; i++)
             {
-                var pip = Img(row.transform, $"Pip_{i + 1}", UiSprite.Pip, UiColor.White, 1f, false, false);
-                pip.type = Image.Type.Sliced;
-                if (Theme.surfaceMaterial != null) pip.material = Theme.surfaceMaterial;
-                Rt(pip).sizeDelta = new Vector2(PIP_WIDTH, PIP_HEIGHT);
+                var pip = Go($"Pip_{i + 1}", row.transform, typeof(Image)).GetComponent<Image>();
+                KitImage(pip, Theme.levelUpSmallFaceSprite);
+                Rt(pip).sizeDelta = new Vector2(CardUI.PIP_WIDTH, CardUI.PIP_HEIGHT);
+                Image rim = Child(pip.transform, "Rim");
+                KitImage(rim, Theme.levelUpSmallRimSprite);
+                Stretch(Rt(rim));
                 pips[i] = pip;
+                rims[i] = rim;
             }
             return pips;
         }
@@ -489,8 +645,14 @@ namespace ProjectB.EditorScripts.UiKit
             Transform old = card.Find("NewTag");
             if (old != null) Object.DestroyImmediate(old.gameObject);
 
-            // Sticker sitting neatly inside the right end of the rarity band.
-            var tag = Img(card, "NewTag", UiSprite.Pill, UiColor.Danger, 1f, false, true);
+            // Red capsule with a lighter rim and a soft red glow, in the right end of the header strip (mockup 16.12.2026).
+            var tag = Img(card, "NewTag", UiSprite.LevelUpFace, UiColor.Danger, 1f, false, true);
+            tag.pixelsPerUnitMultiplier = S;
+            var tagGlow = Img(tag.transform, "Glow", UiSprite.Glow, UiColor.Danger, 0.45f, false, true);
+            Stretch(Rt(tagGlow), -26f, -26f, -26f, -26f);
+            var tagRim = Img(tag.transform, "Rim", UiSprite.LevelUpRim, UiColor.White, 0.38f, false, true);
+            tagRim.pixelsPerUnitMultiplier = S;
+            Stretch(Rt(tagRim));
             var tagPortrait = P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-104f, -36f), new Vector2(156f, 44f));
             var tagLandscape = P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-88f, -36f), new Vector2(140f, 42f));
             Presets(Rt(tag), tagPortrait, tagLandscape);
@@ -514,7 +676,10 @@ namespace ProjectB.EditorScripts.UiKit
             Transform old = content.Find("BuildBar");
             if (old != null) Object.DestroyImmediate(old.gameObject);
 
-            var bar = Img(content, "BuildBar", UiSprite.Card, UiColor.Surface, 0.98f, false, true);
+            // Dark panel with a thin lighter rim (mockup 16.12.2026): the rim's colour fills the shape, the fill sits inside.
+            var bar = Img(content, "BuildBar", UiSprite.LevelUpFace, UiColor.LevelUpPillRim, 1f, false, true);
+            bar.pixelsPerUnitMultiplier = FACE_RADIUS_PX / 18f;
+            AddPillFill(bar.transform, 18f, 3f, UiColor.LevelUpPillFill);
             Presets(Rt(bar),
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -264f), new Vector2(0f, 114f)),
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-210f, 34f), new Vector2(0f, 114f)));
@@ -596,26 +761,36 @@ namespace ProjectB.EditorScripts.UiKit
             var hl = HL(row, 16f, Pad(0), TextAnchor.MiddleCenter, true, true, false, false);
             hl.childAlignment = TextAnchor.MiddleCenter;
 
-            var icon = Icon(row.transform, "Icon", Theme.iconReroll, 44f, Theme.white);
-            LE(icon.gameObject, prefW: 44f, prefH: 44f);
+            var icon = Icon(row.transform, "Icon", Theme.restartIconSprite, 46f, Theme.goldButtonText);
+            LE(icon.gameObject, prefW: 46f, prefH: 46f);
 
-            var label = Txt(row.transform, "Text", "Reroll cards", UiTextStyle.Button, UiColor.White, TextAlignmentOptions.Center, false, 0.85f);
+            var label = Txt(row.transform, "Text", "Reroll cards", UiTextStyle.Button, UiColor.GoldButtonText, TextAlignmentOptions.Center, false, 0.9f);
             label.textWrappingMode = TextWrappingModes.NoWrap;
 
-            var badge = Img(row.transform, "FreeBadge", UiSprite.Pill, UiColor.XpFill, 1f, false, true);
-            HL(badge.gameObject, 0f, Pad(22, 22, 4, 10), TextAnchor.MiddleCenter, true, true, false, false);
+            // Green FREE pill: lighter at the top, a darker green rim, dark green text (mockup 16.12.2026).
+            var badge = Img(row.transform, "FreeBadge", UiSprite.LevelUpFace, UiColor.LevelUpFreeRim, 1f, false, true);
+            badge.pixelsPerUnitMultiplier = FACE_RADIUS_PX / 25f;
+            var badgeFill = AddPillFill(badge.transform, 25f, 3f, UiColor.White);
+            if (badgeFill.TryGetComponent(out ThemedGraphic fillThemed)) Object.DestroyImmediate(fillThemed);
+            badgeFill.color = Color.white;
+            GetOrAdd<UiVerticalTint>(badgeFill.gameObject).Configure(Theme.levelUpFreeTop, Theme.levelUpFreeBottom);
+            HL(badge.gameObject, 0f, Pad(22, 22, 4, 6), TextAnchor.MiddleCenter, true, true, false, false);
             LE(badge.gameObject, prefH: 50f);
-            var badgeText = Txt(badge.transform, "Text", "FREE", UiTextStyle.Micro, UiColor.TextDark, TextAlignmentOptions.Center, true, 1.05f);
-            GetOrAdd<ThemedText>(badgeText.gameObject).Configure(UiTextStyle.Micro, 1.05f, true, true);
+            var badgeText = Txt(badge.transform, "Text", "FREE", UiTextStyle.Button, UiColor.LevelUpFreeText, TextAlignmentOptions.Center, true, 0.72f);
             badgeText.textWrappingMode = TextWrappingModes.NoWrap;
 
             Transform hint = reroll.Find("KeyHintHost");
-            if (hint != null) hint.SetAsLastSibling();
+            if (hint != null)
+            {
+                hint.SetAsLastSibling();
+                AddKeyHintRim(hint);
+            }
 
+            // The reroll is gold, as on the mockup: the screen's one main action besides the cards.
             var tb = reroll.GetComponent<ThemedButton>();
             if (tb != null)
             {
-                tb.EditorSetup(ButtonStyle.Secondary, reroll.GetComponent<Image>(), label, icon, ButtonSound.None);
+                tb.EditorSetup(ButtonStyle.Primary, reroll.GetComponent<Image>(), label, icon, ButtonSound.None);
             }
 
             Set(selection, "rerollButtonText", label);

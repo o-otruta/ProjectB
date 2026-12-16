@@ -180,6 +180,12 @@ namespace ProjectB.LevelUp
             {
                 rerollButton.onClick.AddListener(OnRerollClicked);
             }
+            if (rerollKeyHint != null)
+            {
+                // Brown key badge on the gold reroll button (mockup 16.12.2026).
+                UiTheme theme = UiTheme.Current;
+                rerollKeyHint.SetTint(theme.levelUpRerollKeyFill, theme.levelUpRerollKeyRim, theme.levelUpRerollKeyText);
+            }
             Hide();
         }
 
@@ -381,7 +387,7 @@ namespace ProjectB.LevelUp
             bool available = pickLimitSource != null && pickLimitSource.AutoPickAvailable && selectionPanel != null;
             if (autoPickToggle == null && available)
             {
-                autoPickToggle = new AutoPickToggleUI(selectionPanel.transform, EnableAutoPick);
+                autoPickToggle = new AutoPickToggleUI(selectionPanel.transform, EnableAutoPick, pill: true);
                 var rect = autoPickToggle.Rect;
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1, 0);
                 rect.anchoredPosition = new Vector2(-26, 220);

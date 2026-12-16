@@ -155,6 +155,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 0.9375
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!114 &7766286392767300275
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -330,6 +332,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 0.9375
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!114 &4537415536866174434
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -601,6 +605,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 0.8181818
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!114 &563184559391568590
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -775,6 +781,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 1.25
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!1 &2970006657744813254
 GameObject:
   m_ObjectHideFlags: 0
@@ -929,6 +937,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 1
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!1 &2997062794634826301
 GameObject:
   m_ObjectHideFlags: 0
@@ -1171,6 +1181,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 1.25
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!1 &5721700068338971609
 GameObject:
   m_ObjectHideFlags: 0
@@ -2107,6 +2119,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 1.25
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!1 &7404138935502807240
 GameObject:
   m_ObjectHideFlags: 0
@@ -2261,6 +2275,8 @@ MonoBehaviour:
   applySize: 1
   sizeScale: 1.4166666
   useHeavyFlat: 0
+  outlined: 0
+  bannerOutline: 0
 --- !u!1 &8056009503127629620
 GameObject:
   m_ObjectHideFlags: 0

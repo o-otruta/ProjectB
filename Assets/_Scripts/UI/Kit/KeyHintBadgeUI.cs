@@ -19,14 +19,20 @@ namespace ProjectB.UI
         [SerializeField] private Image backgroundImage;
         [SerializeField] private TMP_Text keyText;
         [SerializeField] private string keyLabel;
+        [Tooltip("Optional rim over the badge (LevelUp cards and reroll, author's mockup 16.12.2026): the badge becomes a small rounded square with a rim, coloured by SetTint.")]
+        [SerializeField] private Image rimImage;
 
         /// <summary>Horizontal / vertical padding around the key name, reference units.</summary>
         public const float PAD_X = 10f;
         public const float PAD_Y = 6f;
+        /// <summary>Extra room round the key name inside a rimmed badge.</summary>
+        public const float RIM_PAD = 3f;
 
         private InputModeService inputModeService;
         private Action<InputMode> cachedInputModeHandler;
         private bool externallyAllowed = true;
+        private bool hasTint;
+        private Color tintFill, tintRim, tintText;
 
         public string KeyLabel => keyLabel;
         public bool IsHintVisible
@@ -130,6 +136,24 @@ namespace ProjectB.UI
             }
         }
 
+        /// <summary>Colours of a badge with a rim (the card's rarity, the gold reroll button); kept over theme applies.</summary>
+        public void SetTint(Color fill, Color rim, Color text)
+        {
+            hasTint = true;
+            tintFill = fill;
+            tintRim = rim;
+            tintText = text;
+            ApplyTint();
+        }
+
+        private void ApplyTint()
+        {
+            if (!hasTint) return;
+            if (backgroundImage != null) backgroundImage.color = tintFill;
+            if (rimImage != null) rimImage.color = tintRim;
+            if (keyText != null) keyText.color = tintText;
+        }
+
         public void ApplyTheme()
         {
             UiTheme theme = UiTheme.Current;
@@ -137,13 +161,23 @@ namespace ProjectB.UI
 
             if (backgroundImage != null)
             {
-                if (theme.pillSprite != null)
+                Sprite face = rimImage != null && theme.levelUpSmallFaceSprite != null ? theme.levelUpSmallFaceSprite : theme.pillSprite;
+                if (face != null)
                 {
-                    backgroundImage.sprite = theme.pillSprite;
+                    backgroundImage.sprite = face;
                     backgroundImage.type = Image.Type.Sliced;
+                    backgroundImage.pixelsPerUnitMultiplier = rimImage != null ? theme.levelUpSpriteScale : 1f;
                 }
                 backgroundImage.color = UiTheme.WithAlpha(theme.surfaceSunken, 0.92f);
                 backgroundImage.raycastTarget = false;
+            }
+            if (rimImage != null)
+            {
+                rimImage.sprite = theme.levelUpSmallRimSprite;
+                rimImage.type = Image.Type.Sliced;
+                rimImage.pixelsPerUnitMultiplier = theme.levelUpSpriteScale;
+                rimImage.color = theme.outline;
+                rimImage.raycastTarget = false;
             }
 
             if (keyText != null)
@@ -157,6 +191,7 @@ namespace ProjectB.UI
                 keyText.textWrappingMode = TextWrappingModes.NoWrap;
                 keyText.alignment = TextAlignmentOptions.Center;
             }
+            ApplyTint();
             FitToLabel();
         }
 
@@ -178,7 +213,7 @@ namespace ProjectB.UI
             if (host == null || pill == host || pill.parent != host) return;
 
             string label = string.IsNullOrEmpty(keyLabel) ? keyText.text : keyLabel;
-            float height = keyText.fontSize + PAD_Y * 2f;
+            float height = keyText.fontSize + PAD_Y * 2f + (rimImage != null ? RIM_PAD * 2f : 0f);
             float width = Mathf.Max(height, keyText.GetPreferredValues(label ?? string.Empty).x + PAD_X * 2f);
             Vector2 corner = host.pivot;
             pill.anchorMin = corner;
@@ -222,12 +257,13 @@ namespace ProjectB.UI
         }
 
 #if UNITY_EDITOR
-        public void EditorSetup(GameObject root, Image bg, TMP_Text text, string label)
+        public void EditorSetup(GameObject root, Image bg, TMP_Text text, string label, Image rim = null)
         {
             visualRoot = root;
             backgroundImage = bg;
             keyText = text;
             keyLabel = label;
+            if (rim != null) rimImage = rim;
             ApplyTheme();
             SyncLabel();
             if (visualRoot != null) visualRoot.SetActive(false);

@@ -18,6 +18,8 @@ namespace ProjectB.UI
         [SerializeField] private bool useHeavyFlat;
         [Tooltip("Russo One styles only: a black outline instead of the drop shadow (UiTheme.outlinedTitleMaterial) — the boss's name.")]
         [SerializeField] private bool outlined;
+        [Tooltip("Russo One styles only: a thick brown outline (UiTheme.bannerTitleMaterial) — the LEVEL UP! title on its gold plate.")]
+        [SerializeField] private bool bannerOutline;
 
         public UiTextStyle Style => style;
         public bool Outlined => outlined;
@@ -34,6 +36,13 @@ namespace ProjectB.UI
             applySize = setSize;
             useHeavyFlat = heavyFlat;
             outlined = outline;
+            ApplyTheme(UiTheme.Current);
+        }
+
+        /// <summary>The LEVEL UP! title: Russo One with a brown outline drawn by the underlay (BannerTitle preset).</summary>
+        public void SetBannerOutline(bool value)
+        {
+            bannerOutline = value;
             ApplyTheme(UiTheme.Current);
         }
 
@@ -72,7 +81,9 @@ namespace ProjectB.UI
             }
             if (font != null && text.font != font) text.font = font;
 
-            Material preset = outlined && theme.outlinedTitleMaterial != null ? theme.outlinedTitleMaterial : theme.GetMaterial(style);
+            Material preset = bannerOutline && theme.bannerTitleMaterial != null ? theme.bannerTitleMaterial
+                : outlined && theme.outlinedTitleMaterial != null ? theme.outlinedTitleMaterial
+                : theme.GetMaterial(style);
             Material targetMat = text.fontSharedMaterial;
             if (flatHeavy)
             {

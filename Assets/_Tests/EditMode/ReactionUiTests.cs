@@ -442,7 +442,9 @@ namespace ProjectB.Tests.EditMode
             // Frost: water → Freeze and frost → Freeze merge into one entry with both icons.
             var frost = Ability<IceAuraAbilityData>(AbilityType.Active, Element.Frost);
             string line = ReactionHints.BuildCompactLine(frost, -1, 0);
-            StringAssert.StartsWith("<color=#" + muted + ">Reactions:</color>", line);
+            // The label is in the secondary text colour, like the author's mockup (16.12.2026); muted are the reactions.
+            StringAssert.StartsWith("<color=#" + ColorUtility.ToHtmlStringRGB(UiTheme.Current.textSecondary)
+                                    + ">Reactions:</color>", line);
             Assert.AreEqual(1, Regex.Matches(line, " Freeze</color>").Count, "Freeze is listed once");
             StringAssert.Contains(Sprite(ElementGlyph.Water), line);
             StringAssert.Contains("/" + Sprite(ElementGlyph.Frost), line, "Second partner of the same reaction");

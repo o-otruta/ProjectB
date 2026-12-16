@@ -1,0 +1,345 @@
+using System.Collections.Generic;
+using UnityEngine;
+using ProjectB.UI;
+
+namespace ProjectB.EditorScripts.UiKit
+{
+    /// <summary>
+    /// The LevelUp screen by the author's mockup (16.12.2026). Cards: a flat body (<c>kit_lu_face</c>) with a thin rim on
+    /// top (<c>kit_lu_rim</c>), a header strip with rounded top corners (<c>kit_lu_header</c>) and a tab for the
+    /// "RARITY · CATEGORY" label (<c>kit_lu_tab</c> / <c>kit_lu_tab_rim</c>: the card's top-left corner, a slanted right
+    /// side), wide diagonal stripes over rare and better bodies (<c>kit_lu_wide_stripes</c>, tiled), a thin-rimmed icon
+    /// frame (<c>kit_lu_icon_rim</c>), small rounded squares for the key / element badges and level pips
+    /// (<c>kit_lu_small_face</c> / <c>kit_lu_small_rim</c>). Header: a glossy gold plate (<c>kit_lu_banner</c>) with ribbon
+    /// wings (<c>kit_lu_banner_wing</c>) and four-point sparkles (<c>kit_lu_sparkle</c>). Every sprite but the banner's is
+    /// white and tinted by <c>CardUI</c> from <see cref="UiTheme"/> (<see cref="LevelUpCardPalette"/>). Numbers are
+    /// reference units measured on the mockup (1920 wide); textures are drawn at <see cref="Scale"/> px per unit, so the
+    /// images take <c>pixelsPerUnitMultiplier = Scale</c>. Change here, then run
+    /// <c>UiKitGenerator.GenerateFramesOnly</c>, <c>UiThemeApplier.EnsureThemeAsset</c> and
+    /// <c>UiRedesignLevelUpTool.ApplyMenu</c>.
+    /// </summary>
+    public static class LevelUpScreenSpec
+    {
+        public const int Scale = 2;
+
+        /// <summary>Card corner radius (about 32 px on the 2720-wide mockup) and its rim.</summary>
+        public const float CardRadius = 22f;
+        public const float CardRim = 3f;
+        public const float CardSlice = CardRadius + 1f;
+        public const int CardPixelSize = (int)((CardSlice * 2f + 4f) * Scale);
+
+        /// <summary>Header strip: from the card's outer top edge to the bottom of its line.</summary>
+        public const float HeaderHeight = 66f;
+        public const float HeaderLine = 3f;
+        /// <summary>The strip sits inside the card's rim, so its corners follow the rim's inner edge.</summary>
+        public const float HeaderRadius = CardRadius - CardRim;
+        public const float HeaderSlice = HeaderRadius + 1f;
+        public const int HeaderPixelWidth = (int)((HeaderSlice * 2f + 4f) * Scale);
+        public const int HeaderPixelHeight = (int)((HeaderSlice + 4f) * Scale);
+
+        /// <summary>
+        /// Label tab: the strip's height (its bottom rim lies on the strip's line), the strip's top-left corner, a right
+        /// side leaning "/" by <see cref="TabSlant"/>, small rounded corners on the right. Sliced across, never stretched
+        /// down: its image is exactly <see cref="TabHeight"/> high.
+        /// </summary>
+        public const float TabHeight = HeaderHeight - CardRim;
+        public const float TabSlant = 20f;
+        public const float TabRightRadius = 6f;
+        public const float TabRim = 3f;
+        public const float TabLeftSlice = HeaderRadius + 2f;
+        public const float TabRightSlice = TabSlant + TabRightRadius + 4f;
+        public const int TabPixelWidth = (int)((TabLeftSlice + TabRightSlice + 4f) * Scale);
+        public const int TabPixelHeight = (int)(TabHeight * Scale);
+
+        /// <summary>Wide "/" stripes of rare and better bodies: one light band per seamless tile, soft edges.</summary>
+        public const float WideStripeTile = 100f;
+        public const float WideStripeWidth = 44f;
+        public const float WideStripeSoftness = 6f;
+        public const int WideStripePixelSize = (int)(WideStripeTile * Scale);
+
+        /// <summary>Thin "/" stripes of the header strip: about 13 units apart across the band on the mockup.</summary>
+        public const float ThinStripeTile = 18f;
+        public const float ThinStripeWidth = 6.4f;
+        public const float ThinStripeSoftness = 1.5f;
+        public const int ThinStripePixelSize = (int)(ThinStripeTile * Scale);
+
+        /// <summary>Icon frame: a thin bright ring (about 8 px on the mockup) round a dark inside.</summary>
+        public const float IconRadius = 20f;
+        public const float IconRim = 5f;
+        public const float IconSlice = IconRadius + 1f;
+        public const int IconPixelSize = (int)((IconSlice * 2f + 4f) * Scale);
+
+        /// <summary>Small rounded squares: the key and element badges on the icon frame, the level pips.</summary>
+        public const float SmallRadius = 9f;
+        public const float SmallRim = 3f;
+        public const float SmallSlice = SmallRadius + 1f;
+        public const int SmallPixelSize = (int)((SmallSlice * 2f + 4f) * Scale);
+
+        /// <summary>Four-point sparkle with concave sides and a soft halo.</summary>
+        public const int SparklePixelSize = 96;
+
+        /// <summary>
+        /// Banner plate, colours baked: a dark brown outline, a light rim inside it, a gold fill a little lighter in the
+        /// upper middle. Sliced across; its image is exactly <see cref="BannerHeight"/> high.
+        /// </summary>
+        public const float BannerHeight = 94f;
+        public const float BannerRadius = 12f;
+        public const float BannerOutline = 3.5f;
+        public const float BannerRimLight = 3f;
+        public const float BannerSlice = BannerRadius + 4f;
+        public const int BannerPixelWidth = (int)((BannerSlice * 2f + 4f) * Scale);
+        public const int BannerPixelHeight = (int)(BannerHeight * Scale);
+        public static readonly Color32 BannerOutlineColor = UiTheme.Hex(0x6E3A12);
+        public static readonly Color32 BannerRimTop = UiTheme.Hex(0xFFDC77);
+        public static readonly Color32 BannerRimBottom = UiTheme.Hex(0xFFCA51);
+        public static readonly Color32 BannerFillTop = UiTheme.Hex(0xF6B434);
+        public static readonly Color32 BannerFillBottom = UiTheme.Hex(0xF4A333);
+        public static readonly Color32 BannerFillHighlight = UiTheme.Hex(0xFAC041);
+
+        /// <summary>
+        /// Ribbon wing (the left one; the right is mirrored): a band with a V notch at its outer end, its inner end hidden
+        /// under the plate at <see cref="WingVisible"/>, and a darker fold under the plate's bottom edge.
+        /// </summary>
+        public const float WingWidth = 88f;
+        public const float WingHeight = 87f;
+        public const float WingVisible = 49f;
+        public const float WingNotch = 24f;
+        /// <summary>Height of the fold from the wing's bottom: the plate's bottom edge.</summary>
+        public const float WingFold = 17f;
+        public const int WingPixelWidth = (int)(WingWidth * Scale);
+        public const int WingPixelHeight = (int)(WingHeight * Scale);
+        public static readonly Color32 WingFillOuter = UiTheme.Hex(0xF5A231);
+        public static readonly Color32 WingFillInner = UiTheme.Hex(0xDA7726);
+        public static readonly Color32 WingRimLight = UiTheme.Hex(0xFBC948);
+        public static readonly Color32 WingFoldColor = UiTheme.Hex(0xB65C1D);
+
+        public const string FaceName = "kit_lu_face";
+        public const string RimName = "kit_lu_rim";
+        public const string HeaderName = "kit_lu_header";
+        public const string TabName = "kit_lu_tab";
+        public const string TabRimName = "kit_lu_tab_rim";
+        public const string WideStripesName = "kit_lu_wide_stripes";
+        public const string ThinStripesName = "kit_lu_thin_stripes";
+        public const string IconRimName = "kit_lu_icon_rim";
+        public const string SmallFaceName = "kit_lu_small_face";
+        public const string SmallRimName = "kit_lu_small_rim";
+        public const string SparkleName = "kit_lu_sparkle";
+        public const string BannerName = "kit_lu_banner";
+        public const string WingName = "kit_lu_banner_wing";
+    }
+
+    public static class LevelUpScreenArt
+    {
+        private const float S = LevelUpScreenSpec.Scale;
+
+        public static void DrawFace(Color32[] buf, int w, int h, float radius) =>
+            Fill(buf, w, h, (px, py) => Cover(RoundedRectSdf(px, py, w / S, h / S, radius)));
+
+        public static void DrawRing(Color32[] buf, int w, int h, float radius, float width) =>
+            Fill(buf, w, h, (px, py) =>
+            {
+                float d = RoundedRectSdf(px, py, w / S, h / S, radius);
+                return Cover(d) * (1f - Cover(d + width));
+            });
+
+        /// <summary>White strip with rounded top corners and a flat bottom (it runs on past the texture's bottom).</summary>
+        public static void DrawHeader(Color32[] buf, int w, int h)
+        {
+            float r = LevelUpScreenSpec.HeaderRadius, height = h / S;
+            Fill(buf, w, h, (px, py) => Cover(RoundedRectSdf(px, py + r * 2f, w / S, height + r * 2f, r)));
+        }
+
+        public static void DrawTab(Color32[] buf, int w, int h) => Fill(buf, w, h, (px, py) => Cover(TabSdf(px, py, w / S, h / S)));
+
+        public static void DrawTabRim(Color32[] buf, int w, int h) => Fill(buf, w, h, (px, py) =>
+        {
+            float d = TabSdf(px, py, w / S, h / S);
+            return Cover(d) * (1f - Cover(d + LevelUpScreenSpec.TabRim));
+        });
+
+        /// <summary>
+        /// The tab's shape: the rectangle of the texture with the right side leaning "/" (bottom-right corner
+        /// <see cref="LevelUpScreenSpec.TabSlant"/> further left than the top-right one), right corners rounded by
+        /// <see cref="LevelUpScreenSpec.TabRightRadius"/>, the top-left corner by the strip's radius, the bottom-left square.
+        /// </summary>
+        private static float TabSdf(float px, float py, float width, float height)
+        {
+            float r = LevelUpScreenSpec.TabRightRadius;
+            var shape = new List<Vector2>
+            {
+                new Vector2(-200f, 0f),
+                new Vector2(width - LevelUpScreenSpec.TabSlant, 0f),
+                new Vector2(width, height),
+                new Vector2(-200f, height)
+            };
+            float d = PolygonSdf(new Vector2(px, py), Shrink(shape, r)) - r;
+            float tl = LevelUpScreenSpec.HeaderRadius;
+            if (px < tl && py > height - tl)
+            {
+                float dc = Vector2.Distance(new Vector2(px, py), new Vector2(tl, height - tl)) - tl;
+                d = Mathf.Max(d, dc);
+            }
+            return d;
+        }
+
+        public static void DrawWideStripes(Color32[] buf, int w, int h) =>
+            DrawStripes(buf, w, h, LevelUpScreenSpec.WideStripeTile, LevelUpScreenSpec.WideStripeWidth,
+                LevelUpScreenSpec.WideStripeSoftness);
+
+        public static void DrawThinStripes(Color32[] buf, int w, int h) =>
+            DrawStripes(buf, w, h, LevelUpScreenSpec.ThinStripeTile, LevelUpScreenSpec.ThinStripeWidth,
+                LevelUpScreenSpec.ThinStripeSoftness);
+
+        /// <summary>One white "/" band per seamless tile, <paramref name="width"/> across, soft edges.</summary>
+        private static void DrawStripes(Color32[] buf, int w, int h, float tile, float width, float softness)
+        {
+            Fill(buf, w, h, (px, py) =>
+            {
+                float u = Mathf.Repeat(px - py, tile);
+                float dist = Mathf.Abs(u - tile * 0.5f) * 0.70710678f; // across the band
+                float half = width * 0.5f;
+                return 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((dist - half + softness * 0.5f) / softness));
+            });
+        }
+
+        /// <summary>Four-point star with concave sides (|x|^p + |y|^p ≤ 1) and a soft halo, white.</summary>
+        public static void DrawSparkle(Color32[] buf, int w, int h)
+        {
+            const float p = 0.55f;
+            float half = w * 0.5f;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                float nx = Mathf.Abs((x + 0.5f - half) / half) * 1.05f, ny = Mathf.Abs((y + 0.5f - half) / half) * 1.05f;
+                float f = Mathf.Pow(nx, p) + Mathf.Pow(ny, p);
+                float star = Mathf.Clamp01((1f - f) * 18f + 0.5f);
+                float halo = 0.35f * Mathf.Exp(-(nx * nx + ny * ny) / 0.06f);
+                buf[y * w + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(star + halo * (1f - star)));
+            }
+        }
+
+        public static void DrawBanner(Color32[] buf, int w, int h)
+        {
+            float width = w / S, height = h / S;
+            Color outline = LevelUpScreenSpec.BannerOutlineColor;
+            for (int y = 0; y < h; y++)
+            {
+                float py = (y + 0.5f) / S;
+                float t = py / height; // 0 bottom, 1 top
+                Color fill = Color.Lerp(LevelUpScreenSpec.BannerFillBottom, LevelUpScreenSpec.BannerFillTop, t);
+                float glow = Mathf.Exp(-(t - 0.62f) * (t - 0.62f) / 0.018f);
+                fill = Color.Lerp(fill, LevelUpScreenSpec.BannerFillHighlight, glow * 0.8f);
+                Color rim = Color.Lerp(LevelUpScreenSpec.BannerRimBottom, LevelUpScreenSpec.BannerRimTop, t);
+                for (int x = 0; x < w; x++)
+                {
+                    float d = RoundedRectSdf((x + 0.5f) / S, py, width, height, LevelUpScreenSpec.BannerRadius);
+                    float alpha = Cover(d);
+                    if (alpha <= 0f) { buf[y * w + x] = default; continue; }
+                    float inOutline = Cover(d + LevelUpScreenSpec.BannerOutline);
+                    float inRim = Cover(d + LevelUpScreenSpec.BannerOutline + LevelUpScreenSpec.BannerRimLight);
+                    Color c = Color.Lerp(outline, Color.Lerp(rim, fill, inRim), inOutline);
+                    c.a = alpha;
+                    buf[y * w + x] = c;
+                }
+            }
+        }
+
+        public static void DrawWing(Color32[] buf, int w, int h)
+        {
+            float vis = LevelUpScreenSpec.WingVisible, top = h / S, mid = top * 0.5f, fold = LevelUpScreenSpec.WingFold;
+            // Counter-clockwise: the band with its notch, then the fold triangle under the plate's edge.
+            var band = new List<Vector2>
+            {
+                new Vector2(0f, 0f), new Vector2(vis + 2f, 0f), new Vector2(vis + 2f, top), new Vector2(0f, top),
+                new Vector2(LevelUpScreenSpec.WingNotch, mid)
+            };
+            var foldShape = new List<Vector2>
+            {
+                new Vector2(vis - 6f, 0f), new Vector2(w / S - 1f, fold), new Vector2(vis - 6f, fold + 6f)
+            };
+            Color outline = LevelUpScreenSpec.BannerOutlineColor;
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                var p = new Vector2((x + 0.5f) / S, (y + 0.5f) / S);
+                float dBand = PolygonSdf(p, band), dFold = PolygonSdf(p, foldShape);
+                float d = Mathf.Min(dBand, dFold);
+                float alpha = Cover(d);
+                if (alpha <= 0f) { buf[y * w + x] = default; continue; }
+                Color body;
+                if (dFold < dBand)
+                {
+                    body = Color.Lerp(LevelUpScreenSpec.BannerOutlineColor, LevelUpScreenSpec.WingFoldColor,
+                        Cover(dFold + LevelUpScreenSpec.BannerOutline * 0.8f));
+                }
+                else
+                {
+                    Color fill = Color.Lerp(LevelUpScreenSpec.WingFillOuter, LevelUpScreenSpec.WingFillInner,
+                        Mathf.Clamp01(p.x / vis) * 0.85f);
+                    float inRim = Cover(dBand + LevelUpScreenSpec.BannerOutline + LevelUpScreenSpec.BannerRimLight * 0.8f);
+                    body = Color.Lerp(outline, Color.Lerp(LevelUpScreenSpec.WingRimLight, fill, inRim),
+                        Cover(dBand + LevelUpScreenSpec.BannerOutline));
+                }
+                body.a = alpha;
+                buf[y * w + x] = body;
+            }
+        }
+
+        // ------------------------------------------------------------------ helpers
+
+        private delegate float Shape(float px, float py);
+
+        private static void Fill(Color32[] buf, int w, int h, Shape alpha)
+        {
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+                buf[y * w + x] = new Color(1f, 1f, 1f, Mathf.Clamp01(alpha((x + 0.5f) / S, (y + 0.5f) / S)));
+        }
+
+        /// <summary>Pixel coverage of a shape from its signed distance in units (one-pixel anti-aliased edge).</summary>
+        private static float Cover(float d) => Mathf.Clamp01(0.5f - d * S);
+
+        private static float RoundedRectSdf(float px, float py, float w, float h, float r)
+        {
+            float cx = Mathf.Abs(px - w * 0.5f) - (w * 0.5f - r);
+            float cy = Mathf.Abs(py - h * 0.5f) - (h * 0.5f - r);
+            float ox = Mathf.Max(cx, 0f), oy = Mathf.Max(cy, 0f);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(cx, cy), 0f) - r;
+        }
+
+        /// <summary>Exact signed distance to a polygon (negative inside).</summary>
+        private static float PolygonSdf(Vector2 p, List<Vector2> v)
+        {
+            float d = Vector2.Dot(p - v[0], p - v[0]);
+            float s = 1f;
+            for (int i = 0, j = v.Count - 1; i < v.Count; j = i, i++)
+            {
+                Vector2 e = v[j] - v[i];
+                Vector2 wv = p - v[i];
+                Vector2 b = wv - e * Mathf.Clamp01(Vector2.Dot(wv, e) / Vector2.Dot(e, e));
+                d = Mathf.Min(d, Vector2.Dot(b, b));
+                bool c1 = p.y >= v[i].y, c2 = p.y < v[j].y, c3 = e.x * wv.y > e.y * wv.x;
+                if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+            }
+            return s * Mathf.Sqrt(d);
+        }
+
+        /// <summary>A convex polygon (counter-clockwise) with every edge moved inwards by <paramref name="r"/>.</summary>
+        private static List<Vector2> Shrink(List<Vector2> v, float r)
+        {
+            int n = v.Count;
+            var result = new List<Vector2>(n);
+            for (int i = 0; i < n; i++)
+            {
+                Vector2 a0 = v[(i - 1 + n) % n], a1 = v[i], b1 = v[(i + 1) % n];
+                Vector2 da = (a1 - a0).normalized, db = (b1 - a1).normalized;
+                Vector2 na = new Vector2(-da.y, da.x), nb = new Vector2(-db.y, db.x);
+                Vector2 pa = a0 + na * r, pb = a1 + nb * r;
+                float cross = da.x * db.y - da.y * db.x;
+                float t = ((pb.x - pa.x) * db.y - (pb.y - pa.y) * db.x) / cross;
+                result.Add(pa + da * t);
+            }
+            return result;
+        }
+    }
+}

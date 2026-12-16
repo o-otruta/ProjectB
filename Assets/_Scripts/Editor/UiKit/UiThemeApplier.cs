@@ -99,6 +99,20 @@ namespace ProjectB.EditorScripts.UiKit
             theme.gradientButtonCircleFaceSprite = UiKitGenerator.LoadFrame(GradientButtonSpec.CircleFaceName);
             theme.gradientButtonCircleRimSprite = UiKitGenerator.LoadFrame(GradientButtonSpec.CircleRimName);
             theme.restartIconSprite = UiKitGenerator.LoadFrame(RestartIconSpec.Name);
+            theme.levelUpFaceSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.FaceName);
+            theme.levelUpRimSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.RimName);
+            theme.levelUpHeaderSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.HeaderName);
+            theme.levelUpTabSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.TabName);
+            theme.levelUpTabRimSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.TabRimName);
+            theme.levelUpWideStripesSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.WideStripesName);
+            theme.levelUpThinStripesSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.ThinStripesName);
+            theme.levelUpIconRimSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.IconRimName);
+            theme.levelUpSmallFaceSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.SmallFaceName);
+            theme.levelUpSmallRimSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.SmallRimName);
+            theme.levelUpSparkleSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.SparkleName);
+            theme.levelUpBannerSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.BannerName);
+            theme.levelUpBannerWingSprite = UiKitGenerator.LoadFrame(LevelUpScreenSpec.WingName);
+            theme.levelUpSpriteScale = LevelUpScreenSpec.Scale;
             theme.solidSprite = UiKitGenerator.LoadFrame("kit_solid");
             theme.glowSprite = UiKitGenerator.LoadFrame("kit_glow");
             theme.outlineSprite = UiKitGenerator.LoadFrame("kit_outline");
@@ -135,6 +149,11 @@ namespace ProjectB.EditorScripts.UiKit
             theme.textDark = UiTheme.Hex(0x1F1606);
             theme.badgeTimeText = UiTheme.Hex(0xF3CB85);
             theme.badgeGoldText = UiTheme.Hex(0x75480F);
+            // LevelUp screen (author's mockup 16.12.2026): the starting colours live in UiTheme.DefaultLevelUpCard.
+            theme.levelUpCommon = UiTheme.DefaultLevelUpCard(ProjectB.LevelUp.CardRarity.Common);
+            theme.levelUpRare = UiTheme.DefaultLevelUpCard(ProjectB.LevelUp.CardRarity.Rare);
+            theme.levelUpEpic = UiTheme.DefaultLevelUpCard(ProjectB.LevelUp.CardRarity.Epic);
+            theme.levelUpLegendary = UiTheme.DefaultLevelUpCard(ProjectB.LevelUp.CardRarity.Legendary);
             theme.statRowKills = UiTheme.Hex(0x4B4A73);
             theme.statRowLevel = UiTheme.Hex(0x405574);
             theme.statRowCombo = UiTheme.Hex(0x583E4C);
@@ -227,6 +246,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.cardTitleMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.CARD_TITLE_MATERIAL);
             theme.heavyFlatMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.HEAVY_FLAT_MATERIAL);
             theme.outlinedTitleMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.OUTLINED_TITLE_MATERIAL);
+            theme.bannerTitleMaterial = AssetDatabase.LoadAssetAtPath<Material>(UiFontBuilder.BANNER_TITLE_MATERIAL);
             theme.iconSpriteAsset = AssetDatabase.LoadAssetAtPath<TMP_SpriteAsset>(UiKitGenerator.SPRITE_ASSET_PATH);
 
             EditorUtility.SetDirty(theme);
