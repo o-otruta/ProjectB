@@ -93,6 +93,12 @@ namespace ProjectB.EditorScripts.UiKit
             theme.shareBarSprite = UiKitGenerator.LoadFrame(BreakdownSpec.BarName);
             theme.shareBarRimSprite = UiKitGenerator.LoadFrame(BreakdownSpec.BarRimName);
             theme.shareBarGlowSprite = UiKitGenerator.LoadFrame(BreakdownSpec.BarGlowName);
+            theme.gradientButtonFaceSprite = UiKitGenerator.LoadFrame(GradientButtonSpec.FaceName);
+            theme.gradientButtonRimSprite = UiKitGenerator.LoadFrame(GradientButtonSpec.RimName);
+            theme.gradientButtonGlowSprite = UiKitGenerator.LoadFrame(GradientButtonSpec.GlowName);
+            theme.gradientButtonCircleFaceSprite = UiKitGenerator.LoadFrame(GradientButtonSpec.CircleFaceName);
+            theme.gradientButtonCircleRimSprite = UiKitGenerator.LoadFrame(GradientButtonSpec.CircleRimName);
+            theme.restartIconSprite = UiKitGenerator.LoadFrame(RestartIconSpec.Name);
             theme.solidSprite = UiKitGenerator.LoadFrame("kit_solid");
             theme.glowSprite = UiKitGenerator.LoadFrame("kit_glow");
             theme.outlineSprite = UiKitGenerator.LoadFrame("kit_outline");
@@ -140,6 +146,17 @@ namespace ProjectB.EditorScripts.UiKit
             theme.shareBarDark = UiTheme.Hex(0xD28C31);
             theme.shareBarLight = UiTheme.Hex(0xFCE37D);
             theme.shareBarRim = UiTheme.Hex(0xFCE37D);
+            theme.goldButtonText = UiTheme.Hex(0x543205);
+            theme.primaryGradientButton = UiTheme.DefaultGradientButton(ButtonStyle.Primary);
+            theme.secondaryGradientButton = UiTheme.DefaultGradientButton(ButtonStyle.Secondary);
+            theme.dangerGradientButton = UiTheme.DefaultGradientButton(ButtonStyle.Danger);
+            theme.adGradientButton = UiTheme.DefaultGradientButton(ButtonStyle.Ad);
+            theme.iconGradientButton = UiTheme.DefaultGradientButton(ButtonStyle.Icon);
+            theme.successGradientButton = UiTheme.DefaultGradientButton(ButtonStyle.Success);
+            theme.accentGradientButton = UiTheme.DefaultGradientButton(ButtonStyle.Accent);
+            theme.gradientButtonSpriteScale = GradientButtonSpec.Scale;
+            theme.gradientButtonGlowReach = new Vector4(GradientButtonSpec.Glow, GradientButtonSpec.GlowBottom,
+                GradientButtonSpec.Glow, GradientButtonSpec.GlowTop);
             theme.accent = UiTheme.Hex(0x7C5CFF);
             theme.success = UiTheme.Hex(0x2EB86B);
             theme.danger = UiTheme.Hex(0xE84563);

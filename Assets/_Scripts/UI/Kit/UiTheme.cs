@@ -47,7 +47,8 @@ namespace ProjectB.UI
         BreakdownRimDark = 36,
         ShareBarDark = 37,
         ShareBarLight = 38,
-        ShareBarRim = 39
+        ShareBarRim = 39,
+        GoldButtonText = 45
     }
 
     /// <summary>
@@ -76,6 +77,18 @@ namespace ProjectB.UI
         Icon = 4,
         Success = 5,
         Accent = 6
+    }
+
+    /// <summary>
+    /// How a <see cref="ThemedButton"/> draws its face. <see cref="Gradient"/> — the flat face, rim and glow of the
+    /// author's mockup (16.12.2026, <see cref="GradientButtonSkin"/>); <see cref="Toy"/> — the kit sprite with a 3D lip
+    /// and its shader. A button's <see cref="Default"/> takes <see cref="UiTheme.defaultButtonLook"/>.
+    /// </summary>
+    public enum ButtonLook
+    {
+        Default = 0,
+        Gradient = 1,
+        Toy = 2
     }
 
     /// <summary>Which 9-slice / icon sprite of the kit a component wants.</summary>
@@ -137,7 +150,13 @@ namespace ProjectB.UI
         Halftone = 53,
         ShareBar = 54,
         ShareBarRim = 55,
-        ShareBarGlow = 56
+        ShareBarGlow = 56,
+        GradientButtonFace = 57,
+        GradientButtonRim = 58,
+        GradientButtonGlow = 59,
+        RestartIcon = 60,
+        GradientButtonCircleFace = 61,
+        GradientButtonCircleRim = 62
     }
 
     [Serializable]
@@ -145,6 +164,35 @@ namespace ProjectB.UI
     {
         public UiColor face;
         public UiColor label;
+    }
+
+    /// <summary>
+    /// Colours of a <see cref="ButtonStyle"/> in the gradient look (<see cref="GradientButtonSkin"/>, author's mockup
+    /// 16.12.2026): face and rim run top to bottom, the rim a couple of tones lighter than the face; the glow colour
+    /// carries its own alpha (0 — no glow).
+    /// </summary>
+    [Serializable]
+    public struct GradientButtonColors
+    {
+        public Color faceTop;
+        public Color faceBottom;
+        public Color rimTop;
+        public Color rimBottom;
+        public Color glow;
+        public UiColor label;
+
+        public GradientButtonColors(int faceTop, int faceBottom, int rimTop, int rimBottom, UiColor label,
+            int glow = 0, float glowAlpha = 0f)
+        {
+            this.faceTop = UiTheme.Hex(faceTop);
+            this.faceBottom = UiTheme.Hex(faceBottom);
+            this.rimTop = UiTheme.Hex(rimTop);
+            this.rimBottom = UiTheme.Hex(rimBottom);
+            this.glow = UiTheme.Hex(glow, glowAlpha);
+            this.label = label;
+        }
+
+        public bool HasGlow => glow.a > 0f;
     }
 
     /// <summary>
@@ -247,6 +295,9 @@ namespace ProjectB.UI
         [Tooltip("Rim round the share bar's fill.")]
         public Color shareBarRim = Hex(0xFCE37D);
 
+        [Tooltip("Dark brown label of the gold gradient button (author's mockup 16.12.2026).")]
+        public Color goldButtonText = Hex(0x543205);
+
         [Header("Constellation branches (Sprint 21.6)")]
         public Color branchAttack = Hex(0xFF8A4C);
         public Color branchDefense = Hex(0x4FD1C5);
@@ -264,6 +315,18 @@ namespace ProjectB.UI
         public ButtonStyleColors successButton = new ButtonStyleColors { face = UiColor.Success, label = UiColor.White };
         [Tooltip("Accent = active segmented toggle selection (language, damage numbers, shake, menu bg).")]
         public ButtonStyleColors accentButton = new ButtonStyleColors { face = UiColor.Accent, label = UiColor.White };
+
+        [Header("Button look (author's mockup 16.12.2026)")]
+        [Tooltip("Look of every ThemedButton left at ButtonLook.Default. Toy brings the old 3D-lip buttons back everywhere; a button can override it.")]
+        public ButtonLook defaultButtonLook = ButtonLook.Gradient;
+        [Tooltip("Gradient look colours per style, each in the tone of the style's toy face. Primary — the author's gold.")]
+        public GradientButtonColors primaryGradientButton = DefaultGradientButton(ButtonStyle.Primary);
+        public GradientButtonColors secondaryGradientButton = DefaultGradientButton(ButtonStyle.Secondary);
+        public GradientButtonColors dangerGradientButton = DefaultGradientButton(ButtonStyle.Danger);
+        public GradientButtonColors adGradientButton = DefaultGradientButton(ButtonStyle.Ad);
+        public GradientButtonColors iconGradientButton = DefaultGradientButton(ButtonStyle.Icon);
+        public GradientButtonColors successGradientButton = DefaultGradientButton(ButtonStyle.Success);
+        public GradientButtonColors accentGradientButton = DefaultGradientButton(ButtonStyle.Accent);
         [Range(0.8f, 1f)] public float pressScale = 0.94f;
         public Color disabledTint = new Color(0.55f, 0.55f, 0.62f, 0.85f);
         public Color hoverTint = new Color(0.94f, 0.95f, 1f, 1f);
@@ -403,6 +466,22 @@ namespace ProjectB.UI
         public Sprite shareBarRimSprite;
         [Tooltip("Soft warm glow round the share bar's fill (kit_share_glow); colour baked.")]
         public Sprite shareBarGlowSprite;
+        [Tooltip("Gradient button face (kit_gbutton_face), white rounded rect: tinted top to bottom by UiCornerGradient; 9-sliced.")]
+        public Sprite gradientButtonFaceSprite;
+        [Tooltip("Gradient button rim (kit_gbutton_rim), white ring along the face's edge; 9-sliced.")]
+        public Sprite gradientButtonRimSprite;
+        [Tooltip("Soft glow round a gradient button (kit_gbutton_glow), white, empty inside the face; 9-sliced.")]
+        public Sprite gradientButtonGlowSprite;
+        [Tooltip("Smooth clockwise arrow (kit_icon_restart), white: the RESTART icon, tinted with the label.")]
+        public Sprite restartIconSprite;
+        [Tooltip("Round gradient button face (kit_gbutton_circle_face), white disc: round icon buttons in the gradient look.")]
+        public Sprite gradientButtonCircleFaceSprite;
+        [Tooltip("Rim of the round gradient button (kit_gbutton_circle_rim), white ring.")]
+        public Sprite gradientButtonCircleRimSprite;
+        [Tooltip("Texture pixels per reference unit of the sliced kit_gbutton_* sprites (GradientButtonSpec.Scale).")]
+        public float gradientButtonSpriteScale = 2f;
+        [Tooltip("How far the glow reaches out of the button, reference units: left, bottom, right, top (GradientButtonSpec).")]
+        public Vector4 gradientButtonGlowReach = new Vector4(28f, 33f, 28f, 23f);
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
@@ -545,6 +624,7 @@ namespace ProjectB.UI
                 case UiColor.ShareBarDark: return shareBarDark;
                 case UiColor.ShareBarLight: return shareBarLight;
                 case UiColor.ShareBarRim: return shareBarRim;
+                case UiColor.GoldButtonText: return goldButtonText;
                 default: return Color.magenta;
             }
         }
@@ -593,6 +673,54 @@ namespace ProjectB.UI
                 case ButtonStyle.Accent: return accentButton;
                 default: return primaryButton;
             }
+        }
+
+        /// <summary>Gradient-look colours of <paramref name="style"/> (<see cref="GradientButtonSkin"/>).</summary>
+        public GradientButtonColors GetGradientButton(ButtonStyle style)
+        {
+            switch (style)
+            {
+                case ButtonStyle.Secondary: return secondaryGradientButton;
+                case ButtonStyle.Danger: return dangerGradientButton;
+                case ButtonStyle.Ad: return adGradientButton;
+                case ButtonStyle.Icon: return iconGradientButton;
+                case ButtonStyle.Success: return successGradientButton;
+                case ButtonStyle.Accent: return accentGradientButton;
+                default: return primaryGradientButton;
+            }
+        }
+
+        /// <summary>
+        /// Starting gradient colours of <paramref name="style"/>: Primary — the author's gold (16.12.2026), Secondary and
+        /// Icon — the mockup's MENU indigo, the rest lifted from their toy face colours (face a little lighter on top,
+        /// rim a couple of tones lighter than the face). Glow only round Primary — the one main action of a screen.
+        /// </summary>
+        public static GradientButtonColors DefaultGradientButton(ButtonStyle style)
+        {
+            switch (style)
+            {
+                case ButtonStyle.Secondary:
+                case ButtonStyle.Icon:
+                    return new GradientButtonColors(0x4E3D8D, 0x352961, 0x6F60B0, 0x4F4282, UiColor.TextPrimary);
+                case ButtonStyle.Danger:
+                    return new GradientButtonColors(0xE75570, 0xCD3D58, 0xFF8299, 0xE75872, UiColor.White);
+                case ButtonStyle.Ad:
+                    return new GradientButtonColors(0x3FA5F3, 0x268CD9, 0x6CC0FF, 0x43A7F3, UiColor.White);
+                case ButtonStyle.Success:
+                    return new GradientButtonColors(0x3CB973, 0x28A05D, 0x66D898, 0x3FB975, UiColor.White);
+                case ButtonStyle.Accent:
+                    return new GradientButtonColors(0x886BFC, 0x6E52E3, 0xA38DFF, 0x8A6EFC, UiColor.White);
+                default:
+                    return new GradientButtonColors(0xF2C848, 0xE09C2A, 0xFCDD7E, 0xF3BB4E, UiColor.GoldButtonText,
+                        0xE89530, 0.08f);
+            }
+        }
+
+        /// <summary>Look a button draws with: its own, or the theme's when it is left at <see cref="ButtonLook.Default"/>.</summary>
+        public ButtonLook ResolveButtonLook(ButtonLook look)
+        {
+            if (look != ButtonLook.Default) return look;
+            return defaultButtonLook == ButtonLook.Toy ? ButtonLook.Toy : ButtonLook.Gradient;
         }
 
         /// <summary>Height / label / icon size of a button size token (<see cref="UiButtonSize.Custom"/> → height 0).</summary>
@@ -749,6 +877,12 @@ namespace ProjectB.UI
                 case UiSprite.ShareBar: return shareBarSprite;
                 case UiSprite.ShareBarRim: return shareBarRimSprite;
                 case UiSprite.ShareBarGlow: return shareBarGlowSprite;
+                case UiSprite.GradientButtonFace: return gradientButtonFaceSprite;
+                case UiSprite.GradientButtonRim: return gradientButtonRimSprite;
+                case UiSprite.GradientButtonGlow: return gradientButtonGlowSprite;
+                case UiSprite.RestartIcon: return restartIconSprite;
+                case UiSprite.GradientButtonCircleFace: return gradientButtonCircleFaceSprite;
+                case UiSprite.GradientButtonCircleRim: return gradientButtonCircleRimSprite;
                 default: return null;
             }
         }

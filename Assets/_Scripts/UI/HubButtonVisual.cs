@@ -11,7 +11,9 @@ namespace ProjectB.UI
     /// Theme-driven responsive visual state adapter for hub elements that change shell visibility between
     /// Portrait and Landscape (<c>ConstellationButton</c> ghosting at rest in Landscape).
     /// The currency readout is frameless in both orientations and no longer uses this component.
-    /// Zero literal colors — everything reads from <see cref="UiTheme"/>.
+    /// Zero literal colors — everything reads from <see cref="UiTheme"/>. On a button in the gradient look
+    /// (<see cref="GradientButtonSkin"/>) the skin owns the face colour and material: this keeps only the face's alpha and
+    /// centres the layout vertically.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class HubButtonVisual : MonoBehaviour,
@@ -145,14 +147,19 @@ namespace ProjectB.UI
                 RectOffset pad = layoutGroup.padding;
                 pad.left = Mathf.RoundToInt(ls.padding.x);
                 pad.right = Mathf.RoundToInt(ls.padding.y);
-                pad.top = Mathf.RoundToInt(ls.padding.z);
-                pad.bottom = Mathf.RoundToInt(ls.padding.w);
+                int top = Mathf.RoundToInt(ls.padding.z);
+                int bottom = Mathf.RoundToInt(ls.padding.w);
+                if (IsGradient) GradientButtonSkin.CenterVertically(ref top, ref bottom);
+                pad.top = top;
+                pad.bottom = bottom;
                 layoutGroup.spacing = ls.spacing;
                 layoutGroup.childAlignment = ls.alignment;
                 LayoutRebuilder.MarkLayoutForRebuild((RectTransform)layoutGroup.transform);
             }
             ApplyVisualsImmediate();
         }
+
+        private bool IsGradient => TryGetComponent(out GradientButtonSkin skin) && skin.IsApplied;
 
         private void BeginTransition()
         {
@@ -181,7 +188,7 @@ namespace ProjectB.UI
         private Color GetTargetFaceColor()
         {
             UiTheme theme = UiTheme.Current;
-            Color baseColor = theme != null ? theme.GetColor(faceColor) : Color.white;
+            Color baseColor = theme != null && !IsGradient ? theme.GetColor(faceColor) : Color.white;
 
             if (mode == VisualMode.Solid)
             {
@@ -212,7 +219,7 @@ namespace ProjectB.UI
             if (faceImage == null) return;
             UiTheme theme = UiTheme.Current;
             if (theme == null) return;
-            Material desired = alpha >= 0.85f ? theme.GetSurfaceMaterial(surfaceSprite) : null;
+            Material desired = alpha >= 0.85f && !IsGradient ? theme.GetSurfaceMaterial(surfaceSprite) : null;
             if (faceImage.material != desired)
             {
                 faceImage.material = desired;

@@ -729,15 +729,30 @@ namespace ProjectB.Tests.EditMode
                 {
                     "Content/Layout/AdButtons/ReviveButton/Text",
                     "Content/Layout/AdButtons/DoubleCoinsButton/Text",
-                    "Content/Layout/NavButtons/MenuButton/Text",
-                    "Content/Layout/NavButtons/RestartButton/Content"
+                    "Content/Layout/NavButtons/MenuButton/Text"
                 })
                 {
+                    // Gradient look (author's mockup 16.12.2026): a flat face, no lip to clear — the label is centred.
                     var rt = panel.Find(relPath) as RectTransform;
                     Assert.IsNotNull(rt, relPath);
-                    Assert.GreaterOrEqual(rt.offsetMin.y, 36f, $"{relPath} clears kit_button 38px bottom ledge");
-                    Assert.LessOrEqual(rt.offsetMax.y, -6f, $"{relPath} clears kit_button top border");
+                    Assert.IsTrue(rt.parent.GetComponent<GradientButtonSkin>().IsApplied, $"{relPath}: gradient look");
+                    Assert.AreEqual(rt.offsetMin.y, -rt.offsetMax.y, 0.01f, $"{relPath} is centred");
                 }
+
+                // RESTART in the gradient look by the mockup (16.12.2026): flat face, rim and glow, the label in the middle.
+                Transform restart = panel.Find("Content/Layout/NavButtons/RestartButton");
+                var skin = restart.GetComponent<GradientButtonSkin>();
+                Assert.IsNotNull(skin, "RESTART has the gradient look");
+                Assert.IsTrue(skin.IsApplied);
+                Assert.AreSame(UiTheme.Current.gradientButtonFaceSprite, restart.GetComponent<Image>().sprite, "flat face, not the toy kit_button");
+                GradientButtonColors gold = UiTheme.Current.GetGradientButton(ButtonStyle.Primary);
+                Assert.AreEqual(gold.faceTop, skin.FaceTint.Top);
+                Assert.AreEqual(gold.faceBottom, skin.FaceTint.Bottom);
+                Assert.AreSame(restart.GetChild(0).GetComponent<Image>(), skin.Glow, "the glow lies under the rim and the label");
+                Assert.AreSame(restart.GetChild(1).GetComponent<Image>(), skin.Rim);
+                var restartContent = (RectTransform)restart.Find("Content");
+                Assert.AreEqual(restartContent.offsetMin.y, -restartContent.offsetMax.y, 0.01f, "no lip to clear: the label is centred");
+                Assert.AreSame(UiTheme.Current.restartIconSprite, restartContent.Find("Icon").GetComponent<Image>().sprite, "smooth arrow, not the pixel icon");
             });
         }
 

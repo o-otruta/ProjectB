@@ -336,6 +336,26 @@ namespace ProjectB.EditorScripts.UiKit
                 name = BreakdownSpec.BarGlowName, width = BreakdownSpec.GlowPixelWidth, height = BreakdownSpec.GlowPixelHeight,
                 border = new Vector4(BreakdownSpec.GlowCap * BreakdownSpec.Scale, 0f, BreakdownSpec.GlowCap * BreakdownSpec.Scale, 0f)
             },
+            // Gradient button by the author's mockup (16.12.2026): face, rim and glow, white, tinted per style.
+            new FrameSpec
+            {
+                name = GradientButtonSpec.FaceName, width = GradientButtonSpec.PixelSize, height = GradientButtonSpec.PixelSize,
+                border = Vector4.one * (GradientButtonSpec.Slice * GradientButtonSpec.Scale)
+            },
+            new FrameSpec
+            {
+                name = GradientButtonSpec.RimName, width = GradientButtonSpec.PixelSize, height = GradientButtonSpec.PixelSize,
+                border = Vector4.one * (GradientButtonSpec.Slice * GradientButtonSpec.Scale)
+            },
+            new FrameSpec
+            {
+                name = GradientButtonSpec.GlowName, width = GradientButtonSpec.GlowPixelWidth, height = GradientButtonSpec.GlowPixelHeight,
+                border = new Vector4(GradientButtonSpec.GlowSideSlice, GradientButtonSpec.GlowBottomSlice,
+                    GradientButtonSpec.GlowSideSlice, GradientButtonSpec.GlowTopSlice) * GradientButtonSpec.Scale
+            },
+            new FrameSpec { name = GradientButtonSpec.CircleFaceName, width = GradientButtonSpec.CirclePixelSize, height = GradientButtonSpec.CirclePixelSize, border = Vector4.zero },
+            new FrameSpec { name = GradientButtonSpec.CircleRimName, width = GradientButtonSpec.CirclePixelSize, height = GradientButtonSpec.CirclePixelSize, border = Vector4.zero },
+            new FrameSpec { name = RestartIconSpec.Name, width = RestartIconSpec.PixelSize, height = RestartIconSpec.PixelSize, border = Vector4.zero },
             BossFill(BossHpBarSpec.FillName("golem")),
             BossFill(BossHpBarSpec.FillName("necromancer")),
             BossFill(BossHpBarSpec.FillName("frost_lich")),
@@ -657,6 +677,12 @@ namespace ProjectB.EditorScripts.UiKit
                 case BreakdownSpec.BarName: BreakdownArt.DrawBar(buf, w, h); break;
                 case BreakdownSpec.BarRimName: BreakdownArt.DrawBarRim(buf, w, h); break;
                 case BreakdownSpec.BarGlowName: BreakdownArt.DrawBarGlow(buf, w, h); break;
+                case GradientButtonSpec.FaceName: GradientButtonArt.DrawFace(buf, w, h); break;
+                case GradientButtonSpec.RimName: GradientButtonArt.DrawRim(buf, w, h); break;
+                case GradientButtonSpec.GlowName: GradientButtonArt.DrawGlow(buf, w, h); break;
+                case GradientButtonSpec.CircleFaceName: GradientButtonArt.DrawCircle(buf, w, h, rim: false); break;
+                case GradientButtonSpec.CircleRimName: GradientButtonArt.DrawCircle(buf, w, h, rim: true); break;
+                case RestartIconSpec.Name: RestartIconArt.Draw(buf, w, h); break;
                 default:
                     foreach (BossFillPalette palette in BossHpBarArt.Palettes)
                     {

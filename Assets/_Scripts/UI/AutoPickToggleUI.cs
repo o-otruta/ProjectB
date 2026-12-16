@@ -48,7 +48,8 @@ namespace ProjectB.UI
             label.raycastTarget = false;
             label.rectTransform.anchorMin = Vector2.zero;
             label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.offsetMin = new Vector2(14, 11);
+            // Toy kit_button face (the old look, kept here by the author 16.12.2026): the label clears its bottom lip.
+            label.rectTransform.offsetMin = new Vector2(14, 23);
             label.rectTransform.offsetMax = new Vector2(-14, -4);
         }
 

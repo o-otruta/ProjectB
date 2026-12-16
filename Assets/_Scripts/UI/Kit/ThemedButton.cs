@@ -20,6 +20,9 @@ namespace ProjectB.UI
     /// and an error buzz + shake when a disabled button is tapped (e.g. not enough coins). Works on top of a regular <see cref="Button"/>.
     /// Focus ring follows web <c>:focus-visible</c>: it is drawn only for keyboard / gamepad focus
     /// (<see cref="InputModeService.FocusVisible"/>), never on mouse hover or after a click; colour — <see cref="UiTheme.focusRing"/>.
+    /// Look (<see cref="ButtonLook"/>): the gradient look of the author's mockup (16.12.2026) — a
+    /// <see cref="GradientButtonSkin"/>, added on the first theme pass — or the toy kit sprite with its 3D lip. A button
+    /// left at <see cref="ButtonLook.Default"/> follows <see cref="UiTheme.defaultButtonLook"/>.
     /// </summary>
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Button))]
@@ -28,6 +31,8 @@ namespace ProjectB.UI
         ISelectHandler, IDeselectHandler, ISubmitHandler
     {
         [SerializeField] private ButtonStyle style = ButtonStyle.Primary;
+        [Tooltip("Gradient (author's mockup 16.12.2026) or Toy (3D lip). Default follows UiTheme.defaultButtonLook.")]
+        [SerializeField] private ButtonLook look = ButtonLook.Default;
         [Tooltip("Height / label / icon size from UiTheme. Custom keeps the hand-set size.")]
         [SerializeField] private UiButtonSize size = UiButtonSize.Custom;
         [SerializeField] private Image faceImage;
@@ -42,6 +47,7 @@ namespace ProjectB.UI
         [SerializeField] private bool showFocusRing = true;
 
         private Button button;
+        private GradientButtonSkin gradientSkin;
         private RectTransform rectTransform;
         private InputModeService inputModeService;
         private InputConfig inputConfig;
@@ -57,6 +63,9 @@ namespace ProjectB.UI
         private InputModeService focusVisibleSource;
 
         public ButtonStyle Style => style;
+        public ButtonLook Look => look;
+        /// <summary>True while the face is drawn in the gradient look.</summary>
+        public bool IsGradient => (gradientSkin != null || TryGetComponent(out gradientSkin)) && gradientSkin.IsApplied;
         public UiButtonSize Size => size;
         public Button Button => button != null ? button : (button = GetComponent<Button>());
         public TMP_Text Label => label;
@@ -182,6 +191,13 @@ namespace ProjectB.UI
             ApplyTheme(UiTheme.Current);
         }
 
+        /// <summary>Own look of this button; <see cref="ButtonLook.Default"/> follows the theme.</summary>
+        public void SetLook(ButtonLook newLook)
+        {
+            look = newLook;
+            ApplyTheme(UiTheme.Current);
+        }
+
         /// <summary>Runtime icon binding (buttons built in code); the icon is tinted with the label colour.</summary>
         public void SetIcon(Image iconImage)
         {
@@ -256,7 +272,9 @@ namespace ProjectB.UI
             ApplySize(theme);
 
             ButtonStyleColors colors = theme.GetButtonStyle(style);
-            if (faceImage != null)
+            UiColor labelToken = colors.label;
+            bool skinned = ApplyLook(theme, ref labelToken);
+            if (faceImage != null && !skinned)
             {
                 faceImage.color = theme.GetColor(colors.face);
                 if (!keepCustomSprite)
@@ -275,7 +293,7 @@ namespace ProjectB.UI
                 }
             }
 
-            Color labelColor = theme.GetColor(colors.label);
+            Color labelColor = theme.GetColor(labelToken);
             if (label != null)
             {
                 if (label.TryGetComponent(out ThemedText themedLabel))
@@ -307,8 +325,27 @@ namespace ProjectB.UI
             ApplyInteractableVisuals(button == null || button.interactable);
         }
 
+        /// <summary>Gradient look through the skin (added here on first use); the toy look restores what the skin changed.</summary>
+        private bool ApplyLook(UiTheme theme, ref UiColor labelToken)
+        {
+            if (gradientSkin == null) TryGetComponent(out gradientSkin);
+            if (theme.ResolveButtonLook(look) == ButtonLook.Gradient && faceImage != null)
+            {
+                if (gradientSkin == null) gradientSkin = gameObject.AddComponent<GradientButtonSkin>();
+                if (gradientSkin.Apply(theme, style, faceImage, keepCustomSprite, out UiColor gradientLabel))
+                {
+                    labelToken = gradientLabel;
+                    return true;
+                }
+                return false;
+            }
+            if (gradientSkin != null) gradientSkin.Restore(faceImage);
+            return false;
+        }
+
         private void ApplyInteractableVisuals(bool interactable)
         {
+            if (gradientSkin != null) gradientSkin.SetInteractable(interactable);
             if (label != null)
             {
                 Color c = label.color;
@@ -428,7 +465,8 @@ namespace ProjectB.UI
 
             UiTheme theme = UiTheme.Current;
             bool isCircle = style == ButtonStyle.Icon && !keepCustomSprite
-                && (faceImage == null || faceImage.sprite == null || (theme != null && faceImage.sprite == theme.circleSprite));
+                && (faceImage == null || faceImage.sprite == null || (theme != null
+                    && (faceImage.sprite == theme.circleSprite || faceImage.sprite == theme.gradientButtonCircleFaceSprite)));
             Sprite ringSprite = theme != null
                 ? (isCircle ? (theme.ringThinSprite ?? theme.outlineSprite) : (theme.outlineSprite ?? theme.ringThinSprite))
                 : null;
@@ -514,8 +552,9 @@ namespace ProjectB.UI
             ButtonStyle newStyle, Image face, TMP_Text text, Image iconImage,
             ButtonSound buttonSound = ButtonSound.Click, bool customSprite = false,
             Image focusRing = null, bool shouldTintIcon = true,
-            float customHoverScale = -1f, bool enableFocusRing = true)
+            float customHoverScale = -1f, bool enableFocusRing = true, ButtonLook? buttonLook = null)
         {
+            if (buttonLook.HasValue) look = buttonLook.Value;
             keepCustomSprite = customSprite;
             tintIcon = shouldTintIcon;
             showFocusRing = enableFocusRing;

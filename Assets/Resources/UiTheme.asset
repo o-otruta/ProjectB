@@ -55,6 +55,7 @@ MonoBehaviour:
   shareBarDark: {r: 0.8235294, g: 0.54901963, b: 0.19215687, a: 1}
   shareBarLight: {r: 0.9882353, g: 0.8901961, b: 0.49019608, a: 1}
   shareBarRim: {r: 0.9882353, g: 0.8901961, b: 0.49019608, a: 1}
+  goldButtonText: {r: 0.32941177, g: 0.19607843, b: 0.019607844, a: 1}
   branchAttack: {r: 1, g: 0.5411765, b: 0.29803923, a: 1}
   branchDefense: {r: 0.30980393, g: 0.81960785, b: 0.77254903, a: 1}
   branchLoot: {r: 0.9607843, g: 0.77254903, b: 0.25882354, a: 1}
@@ -79,6 +80,56 @@ MonoBehaviour:
     label: 25
   accentButton:
     face: 7
+    label: 25
+  defaultButtonLook: 1
+  primaryGradientButton:
+    faceTop: {r: 0.9490196, g: 0.78431374, b: 0.28235295, a: 1}
+    faceBottom: {r: 0.8784314, g: 0.6117647, b: 0.16470589, a: 1}
+    rimTop: {r: 0.9882353, g: 0.8666667, b: 0.49411765, a: 1}
+    rimBottom: {r: 0.9529412, g: 0.73333335, b: 0.30588236, a: 1}
+    glow: {r: 0.9098039, g: 0.58431375, b: 0.1882353, a: 0.08}
+    label: 45
+  secondaryGradientButton:
+    faceTop: {r: 0.30588236, g: 0.23921569, b: 0.5529412, a: 1}
+    faceBottom: {r: 0.20784314, g: 0.16078432, b: 0.38039216, a: 1}
+    rimTop: {r: 0.43529412, g: 0.3764706, b: 0.6901961, a: 1}
+    rimBottom: {r: 0.30980393, g: 0.25882354, b: 0.50980395, a: 1}
+    glow: {r: 0, g: 0, b: 0, a: 0}
+    label: 4
+  dangerGradientButton:
+    faceTop: {r: 0.90588236, g: 0.33333334, b: 0.4392157, a: 1}
+    faceBottom: {r: 0.8039216, g: 0.23921569, b: 0.34509805, a: 1}
+    rimTop: {r: 1, g: 0.50980395, b: 0.6, a: 1}
+    rimBottom: {r: 0.90588236, g: 0.34509805, b: 0.44705883, a: 1}
+    glow: {r: 0, g: 0, b: 0, a: 0}
+    label: 25
+  adGradientButton:
+    faceTop: {r: 0.24705882, g: 0.64705884, b: 0.9529412, a: 1}
+    faceBottom: {r: 0.14901961, g: 0.54901963, b: 0.8509804, a: 1}
+    rimTop: {r: 0.42352942, g: 0.7529412, b: 1, a: 1}
+    rimBottom: {r: 0.2627451, g: 0.654902, b: 0.9529412, a: 1}
+    glow: {r: 0, g: 0, b: 0, a: 0}
+    label: 25
+  iconGradientButton:
+    faceTop: {r: 0.30588236, g: 0.23921569, b: 0.5529412, a: 1}
+    faceBottom: {r: 0.20784314, g: 0.16078432, b: 0.38039216, a: 1}
+    rimTop: {r: 0.43529412, g: 0.3764706, b: 0.6901961, a: 1}
+    rimBottom: {r: 0.30980393, g: 0.25882354, b: 0.50980395, a: 1}
+    glow: {r: 0, g: 0, b: 0, a: 0}
+    label: 4
+  successGradientButton:
+    faceTop: {r: 0.23529412, g: 0.7254902, b: 0.4509804, a: 1}
+    faceBottom: {r: 0.15686275, g: 0.627451, b: 0.3647059, a: 1}
+    rimTop: {r: 0.4, g: 0.84705883, b: 0.59607846, a: 1}
+    rimBottom: {r: 0.24705882, g: 0.7254902, b: 0.45882353, a: 1}
+    glow: {r: 0, g: 0, b: 0, a: 0}
+    label: 25
+  accentGradientButton:
+    faceTop: {r: 0.53333336, g: 0.41960785, b: 0.9882353, a: 1}
+    faceBottom: {r: 0.43137255, g: 0.32156864, b: 0.8901961, a: 1}
+    rimTop: {r: 0.6392157, g: 0.5529412, b: 1, a: 1}
+    rimBottom: {r: 0.5411765, g: 0.43137255, b: 0.9882353, a: 1}
+    glow: {r: 0, g: 0, b: 0, a: 0}
     label: 25
   pressScale: 0.94
   disabledTint: {r: 0.55, g: 0.55, b: 0.62, a: 0.85}
@@ -177,6 +228,14 @@ MonoBehaviour:
   shareBarSprite: {fileID: 21300000, guid: d5df834f02aefb44c8a6f206943a4571, type: 3}
   shareBarRimSprite: {fileID: 21300000, guid: c53c4240d19fb11489736efdb30ba4dd, type: 3}
   shareBarGlowSprite: {fileID: 21300000, guid: 6beffefc1c74ae04cb54f912ea593337, type: 3}
+  gradientButtonFaceSprite: {fileID: 21300000, guid: 61da7304d5dbf964cbb18be7adcd2722, type: 3}
+  gradientButtonRimSprite: {fileID: 21300000, guid: 4207af8909e33a84d85dce92051c3542, type: 3}
+  gradientButtonGlowSprite: {fileID: 21300000, guid: 9049f56b1988ea942a051aae3b334a59, type: 3}
+  restartIconSprite: {fileID: 21300000, guid: 590c3cba0f4f2724588e624630a0a768, type: 3}
+  gradientButtonCircleFaceSprite: {fileID: 21300000, guid: 40766e7fbed37aa45a5af95feac0933c, type: 3}
+  gradientButtonCircleRimSprite: {fileID: 21300000, guid: 235ad479a0039664ba3331d4ab0f83e4, type: 3}
+  gradientButtonSpriteScale: 2
+  gradientButtonGlowReach: {x: 28, y: 33, z: 28, w: 23}
   logoSprite: {fileID: 21300000, guid: ffb1f5948582a6942b345ae86a7858b6, type: 3}
   softPlateSprite: {fileID: 21300000, guid: ab026b03afcfa2c4bb9372bbc1b7ac64, type: 3}
   levelRibbonSprite: {fileID: 21300000, guid: ed568662d913e414eb3939bb949c789d, type: 3}
