@@ -109,6 +109,11 @@
 
 ## Журнал решений
 
+### 16.12.2026 — между советом и панелями Game Over ничего нет
+
+- Автор попросил убрать всё, что появлялось между строкой совета `—« (i) … »—` и панелями «ИТОГИ ЗАБЕГА» / «DAMAGE BREAKDOWN»: строку «почти» («До рекорда 0:45», «До босса 2:10», «Голем — осталось 23 % здоровья») и цель на апгрейд «Ещё N монет до «…»» с полоской. Под временем остаются только причина смерти и совет; после победы — строки `VictoryPresenter`.
+- Удалены `GameOverUI.GetNearMissText`, `GameOverDebrief.SetGoal` и полоска прогресса, зависимости `GameOverUI` от `EnemySpawner`, `MapBossDirector` и `TalentTreeManager` и ключи `ui.gameover.to_record`, `to_boss`, `boss_remaining`, `goal_coins` (956 ключей).
+
 ### 16.12.2026 — панель «DAMAGE BREAKDOWN» на Game Over по макету автора
 
 - Панель — тёмная (`kit_breakdown_panel`), обводка — белое кольцо `kit_breakdown_rim` толщиной 5 единиц (около 2 px при 800×450), которое `UiCornerGradient` красит от угла к углу цветами автора: слева сверху и справа снизу #7F6F5A, справа сверху и слева снизу #504A5F (`UiTheme.breakdownRimLight/Dark`).

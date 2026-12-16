@@ -68,42 +68,14 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
-        public void LivingBossTakesPriorityOverTheTimeLines()
+        public void NothingBetweenTheTipAndThePanels()
         {
-            Assert.AreEqual(Loc.Format("ui.gameover.boss_remaining", "Golem", 22),
-                GameOverUI.GetNearMissText("Golem", 0.22f, 905f, 900f, 950f));
-        }
-
-        [TestCase(770f, 900f, "2:10")]
-        [TestCase(720f, 900f, "3:00")]
-        [TestCase(719f, 900f, null)]
-        [TestCase(899.5f, 900f, "0:01")]
-        [TestCase(910f, 900f, null)]
-        public void BossLine_AppearsWithinThreeMinutesOfTheBoss(float run, float boss, string left)
-        {
-            string expected = left != null ? Loc.Format("ui.gameover.to_boss", left) : null;
-            Assert.AreEqual(expected, GameOverUI.GetNearMissText(null, 0f, run, boss, 0f));
-        }
-
-        [TestCase(417f, 462f, "0:45")]
-        [TestCase(403f, 462f, "0:59")]
-        [TestCase(402f, 462f, null)]
-        [TestCase(462f, 462f, null)]
-        [TestCase(500f, 462f, null)]
-        [TestCase(30f, 0f, null)]
-        public void RecordLine_AppearsWhenLessThanAMinuteShort(float run, float record, string left)
-        {
-            string expected = left != null ? Loc.Format("ui.gameover.to_record", left) : null;
-            Assert.AreEqual(expected, GameOverUI.GetNearMissText("Defeated boss", 0f, run, -1f, record));
-        }
-
-        [Test]
-        public void BossLine_GoesBeforeTheRecordLine()
-        {
-            Assert.AreEqual(Loc.Format("ui.gameover.to_boss", "1:40"),
-                GameOverUI.GetNearMissText(null, 0f, 800f, 900f, 830f));
-            Assert.AreEqual(Loc.Format("ui.gameover.to_record", "0:30"),
-                GameOverUI.GetNearMissText(null, 0f, 300f, 900f, 330f), "far from the boss, near the record");
+            // No "almost" line and no upgrade goal under the tip (author 16.12.2026): their texts are gone.
+            foreach (string key in new[] { "ui.gameover.to_record", "ui.gameover.to_boss", "ui.gameover.boss_remaining", "ui.gameover.goal_coins" })
+            {
+                Assert.AreEqual("missing", Loc.Get(key, "missing"), key);
+            }
+            Assert.IsNull(typeof(GameOverUI).GetMethod("GetNearMissText"), "no near-miss line");
         }
 
         [Test]

@@ -99,10 +99,6 @@ namespace ProjectB.UI
         [SerializeField] private GameObject shardsChip;
         [SerializeField] private CanvasGroup panelGroup;
         [SerializeField] private RectTransform debriefBefore;
-        [Tooltip("\"Boss in 2:10\" on a death at most this many seconds before the boss's arrival.")]
-        [SerializeField, Min(0f)] private float nearBossSeconds = 180f;
-        [Tooltip("\"To your record: 0:45\" when the run ended less than this many seconds short of the record.")]
-        [SerializeField, Min(0f)] private float nearRecordSeconds = 60f;
 
         [Header("Count-Up Animation")]
         [SerializeField, Min(0f)] private float countUpDuration = 0.90f;
@@ -119,10 +115,7 @@ namespace ProjectB.UI
         private SaveManager saveManager;
         private InputModeService inputModeService;
         private HeroHealth heroHealth;
-        private EnemySpawner enemySpawner;
         private HeroExperience heroExperience;
-        private MapBossDirector bossDirector;
-        private TalentTreeManager talentTree;
         private DeathTipCatalog deathTipCatalog;
         private ReactionDiscovery reactionDiscovery;
         private GameOverDebrief debrief;
@@ -150,36 +143,6 @@ namespace ProjectB.UI
         public bool IsFirstRunStepActive => firstRunDim != null && firstRunDim.IsVisible;
         public FtueFocusDim FirstRunDim => firstRunDim;
 
-        /// <summary>
-        /// The "almost" line of a death (22.1f), first match wins: the living boss's health left ("Stone Golem — 23% HP
-        /// left"); the time to the boss's arrival when it was at most <paramref name="nearBoss"/> seconds away ("Boss in
-        /// 2:10"); the time to the record when it was less than <paramref name="nearRecord"/> seconds short ("To your
-        /// record: 0:45"). Null otherwise. <paramref name="bossSeconds"/> &lt;= 0: the run has no boss;
-        /// <paramref name="recordSeconds"/> &lt;= 0: there is no record yet.
-        /// </summary>
-        public static string GetNearMissText(string bossName, float remaining, float runSeconds, float bossSeconds,
-            float recordSeconds, float nearBoss = 180f, float nearRecord = 60f)
-        {
-            if (!string.IsNullOrEmpty(bossName) && remaining > 0f)
-                return Loc.Format("ui.gameover.boss_remaining", bossName, Mathf.CeilToInt(Mathf.Clamp01(remaining) * 100f));
-
-            int run = Mathf.FloorToInt(Mathf.Max(0f, runSeconds));
-            if (bossSeconds > 0f)
-            {
-                int toBoss = Mathf.CeilToInt(bossSeconds) - run;
-                if (toBoss > 0 && toBoss <= nearBoss)
-                    return Loc.Format("ui.gameover.to_boss", VictoryPresenter.FormatClock(toBoss));
-            }
-
-            if (recordSeconds > 0f)
-            {
-                int toRecord = Mathf.FloorToInt(recordSeconds) - run;
-                if (toRecord > 0 && toRecord < nearRecord)
-                    return Loc.Format("ui.gameover.to_record", VictoryPresenter.FormatClock(toRecord));
-            }
-            return null;
-        }
-
         /// <summary>A new time record (22.1f): the run lasted longer, in whole seconds, than the record before it.</summary>
         public static bool IsNewTimeRecord(float runSeconds, float recordBefore)
         {
@@ -196,12 +159,9 @@ namespace ProjectB.UI
             SaveManager saveManager = null,
             InputModeService inputModeService = null,
             HeroHealth heroHealth = null,
-            EnemySpawner enemySpawner = null,
-            TalentTreeManager talentTree = null,
             DeathTipCatalog deathTipCatalog = null,
             ReactionDiscovery reactionDiscovery = null,
-            HeroExperience heroExperience = null,
-            MapBossDirector bossDirector = null)
+            HeroExperience heroExperience = null)
         {
             this.reactionDiscovery = reactionDiscovery;
             UnsubscribeInputMode();
@@ -218,10 +178,7 @@ namespace ProjectB.UI
             this.comboTracker = comboTracker;
             this.inputModeService = inputModeService;
             this.heroHealth = heroHealth;
-            this.enemySpawner = enemySpawner;
             this.heroExperience = heroExperience;
-            this.bossDirector = bossDirector;
-            this.talentTree = talentTree;
             this.deathTipCatalog = deathTipCatalog;
 
             if (this.gameManager != null)
@@ -438,11 +395,8 @@ namespace ProjectB.UI
                 }
                 else
                 {
-                    debrief.SetDeath(deathTipCatalog, heroHealth?.LastDamageSourceId, isFirstRunGameOver,
-                        enemySpawner, playSeconds, bossDirector != null ? bossDirector.BossSeconds : -1f,
-                        bestRunSecondsBeforeRun, nearBossSeconds, nearRecordSeconds);
+                    debrief.SetDeath(deathTipCatalog, heroHealth?.LastDamageSourceId);
                 }
-                RefreshUpgradeGoal();
             }
             RefreshVictory();
             RefreshAdButtons();
@@ -815,13 +769,7 @@ namespace ProjectB.UI
             }
             if (coinsLabel != null) coinsLabel.SetValue(newTotal, animate: true);
             UiAudio.Play(SfxType.CoinPickup);
-            RefreshUpgradeGoal();
             RefreshAdButtons();
-        }
-
-        private void RefreshUpgradeGoal()
-        {
-            debrief?.SetGoal(isFirstRunGameOver ? null : talentTree, saveManager?.Data?.coins ?? 0);
         }
 
         private void PopulateRunAchievements()
