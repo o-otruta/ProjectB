@@ -69,12 +69,14 @@ namespace ProjectB.EditorScripts.UiKit
 
             /// <summary>
             /// Russo One — the boss's name over its HP bar (author 16.12.2026): a black outline instead of the drop shadow,
-            /// about one screen pixel thicker at the bottom (an underlay in the outline's colour, shifted down).
+            /// about one screen pixel thicker at the bottom (an underlay in the outline's colour, shifted down). Heavier
+            /// letters than <see cref="Title"/> (author 16.12.2026): the outline eats half its width into the face, the
+            /// dilate gives it back; the underlay grows with it to stay outside the outline.
             /// </summary>
             public static readonly TextMaterialSpec OutlinedTitle = new TextMaterialSpec
             {
-                dilate = 0.02f, outline = 0.28f, shadow = true, shadowAsOutline = true,
-                shadowOffsetY = -0.6f, shadowSoftness = 0f, shadowDilate = 0.6f, shadowAlpha = 1f
+                dilate = 0.22f, outline = 0.28f, shadow = true, shadowAsOutline = true,
+                shadowOffsetY = -0.6f, shadowSoftness = 0f, shadowDilate = 0.8f, shadowAlpha = 1f
             };
 
             /// <summary>Russo One — Number: currency readouts and HUD counters (on buttons they render flat).</summary>

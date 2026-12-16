@@ -137,6 +137,26 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void BossTrack_SlicedFill_GrowsByWidthToTheRunner()
+        {
+            TrackRig rig = CreateTrack(600f, 450f, 150f, 300f);
+            rig.Fill.type = Image.Type.Sliced;
+            rig.Fill.rectTransform.anchorMax = new Vector2(0f, 1f);
+
+            rig.Clock.JumpTo(300f);
+            rig.Track.Refresh();
+            Assert.AreEqual(0.5f, rig.Track.RunnerFraction, 1f / 400f);
+            Assert.AreEqual(rig.Track.RunnerFraction, rig.Fill.rectTransform.anchorMax.x, 1e-5f, "the fill ends under the runner");
+            Assert.AreEqual(1f, rig.Fill.rectTransform.anchorMax.y);
+            Assert.IsTrue(rig.Fill.enabled);
+
+            rig.Clock.JumpTo(0f);
+            rig.Track.Refresh();
+            Assert.AreEqual(0f, rig.Fill.rectTransform.anchorMax.x, 1e-5f);
+            Assert.IsFalse(rig.Fill.enabled, "an empty bar draws no fill");
+        }
+
+        [Test]
         public void BossTrack_StepsAsideInTheBossFight_AndWithoutABoss()
         {
             TrackRig rig = CreateTrack(600f, 240f);
@@ -499,9 +519,20 @@ namespace ProjectB.Tests.EditMode
                 {
                     Assert.IsNotNull(GetPrivate(track, field) as Object, $"BossTrackUI.{field}");
                 }
+                // The fill is the frame's track with round ends, sliced like the frame, and grows by width: a filled
+                // rectangle stuck out of the frame's round left end (author 16.12.2026).
                 var trackFill = (Image)GetPrivate(track, "fill");
-                Assert.AreEqual(Image.Type.Filled, trackFill.type);
-                Assert.AreEqual(Image.FillMethod.Horizontal, trackFill.fillMethod);
+                var trackBar = trackFill.transform.parent.GetComponent<Image>();
+                Assert.AreSame(UiTheme.Current.barFillRoundSprite, trackFill.sprite);
+                Assert.AreEqual(Image.Type.Sliced, trackFill.type);
+                Assert.AreEqual(trackBar.sprite.rect.size, trackFill.sprite.rect.size, "the fill sprite matches the frame's");
+                Assert.AreEqual(trackBar.sprite.border, trackFill.sprite.border);
+                Assert.AreEqual(trackBar.pixelsPerUnitMultiplier, trackFill.pixelsPerUnitMultiplier, 1e-4f);
+                Assert.AreEqual(trackBar.sprite.rect.height * 0.5f / trackBar.pixelsPerUnitMultiplier,
+                    trackBar.rectTransform.rect.height * 0.5f, 0.01f, "the ends are half circles");
+                Assert.AreEqual(Vector2.zero, trackFill.rectTransform.anchorMin);
+                Assert.AreEqual(Vector2.zero, trackFill.rectTransform.offsetMin, "the fill starts at the frame's start");
+                Assert.AreEqual(Vector2.zero, trackFill.rectTransform.offsetMax);
                 Assert.IsNotNull(hud.Find("RunTimerHud/BossTrack/Content/BossNode/Icon"), "the boss's skull ends the bar");
                 var trackRr = track.GetComponent<ResponsiveRect>();
                 Assert.IsTrue(trackRr.HasPreset(LayoutMode.Portrait) && trackRr.HasPreset(LayoutMode.Landscape));

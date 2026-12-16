@@ -438,13 +438,18 @@ namespace ProjectB.EditorScripts.UiKit
             barRect.pivot = new Vector2(0.5f, 0.5f);
             barRect.offsetMin = new Vector2(0f, -BOSS_BAR_HEIGHT * 0.5f);
             barRect.offsetMax = new Vector2(-BOSS_NODE_SIZE * 0.5f, BOSS_BAR_HEIGHT * 0.5f);
+            // The sprite's 9-slice border is half its height: scaled to the bar's height, the ends are half circles
+            // instead of pointed half ellipses.
+            float roundEnds = bar.sprite != null ? bar.sprite.rect.height / BOSS_BAR_HEIGHT : 1f;
+            bar.pixelsPerUnitMultiplier = roundEnds;
 
-            var fill = Img(bar.transform, "Fill", UiSprite.BarFill, UiColor.Gold, 1f, false, true);
-            Stretch(Rt(fill), 2f, 2f, 2f, 2f);
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
-            fill.fillOrigin = (int)Image.OriginHorizontal.Left;
-            fill.fillAmount = 0f;
+            // The fill is the frame's track with its round ends, sliced like the frame on a rect of the frame's height, and
+            // grows by width (BossTrackUI): a filled rectangle stuck out of the round left end (author 16.12.2026).
+            var fill = Img(bar.transform, "Fill", UiSprite.BarFillRound, UiColor.Gold, 1f, false, true);
+            Stretch(Rt(fill));
+            Rt(fill).anchorMax = new Vector2(0f, 1f);
+            fill.pixelsPerUnitMultiplier = roundEnds;
+            fill.enabled = false;
 
             // A small diamond (a square turned by 45°) at each mini-boss moment. Its colours (upcoming / passed) are set
             // by BossTrackUI, so the diamond is not theme-bound.

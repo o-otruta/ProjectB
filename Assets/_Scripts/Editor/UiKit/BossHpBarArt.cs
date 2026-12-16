@@ -14,21 +14,22 @@ namespace ProjectB.EditorScripts.UiKit
     public static class BossHpBarSpec
     {
         public const float BarHeight = 44f;
-        /// <summary>Length of each pointed end of the frame.</summary>
-        public const float Tip = 12f;
-        /// <summary>Dark outer edge of the frame.</summary>
-        public const float Outline = 1.5f;
+        /// <summary>Length of each pointed end of the frame: the point's angle is 2·atan(BarHeight / 2 / Tip) ≈ 100°, as on
+        /// the mockup (author 16.12.2026; 12 gave ≈ 123°).</summary>
+        public const float Tip = 18.5f;
+        /// <summary>Black outline around the whole frame.</summary>
+        public const float Outline = 2.5f;
         /// <summary>The track (and the fill over it) starts this far in from the frame's left and right ends: past the
         /// pointed end and a steel band, so the fill never reaches into the point (author 16.12.2026).</summary>
-        public const float TrackInsetX = Tip + 6f;
+        public const float TrackInsetX = Tip + 4f;
         /// <summary>... and this far in from its top and bottom.</summary>
-        public const float TrackInsetY = 9f;
-        /// <summary>Dark line between the steel and the track.</summary>
-        public const float TrackLine = 1.5f;
-        public const float TrackCorner = 3f;
+        public const float TrackInsetY = 11f;
+        /// <summary>Black line around the track, outside it: the fill covers exactly the track, and the track has square
+        /// corners, so no corner of the fill sticks out over the line (author 16.12.2026).</summary>
+        public const float TrackLine = 2.5f;
         public const float TrackHeight = BarHeight - 2f * TrackInsetY;
-        /// <summary>Left / right 9-slice border of the frame: the pointed end and the track's corner.</summary>
-        public const float SliceBorder = TrackInsetX + TrackCorner + 1f;
+        /// <summary>Left / right 9-slice border of the frame: the pointed end and the line left of the track.</summary>
+        public const float SliceBorder = TrackInsetX + 1f;
         public const int Segments = 6;
         public const float DividerWidth = 3f;
         public const int Scale = 2;
@@ -44,9 +45,19 @@ namespace ProjectB.EditorScripts.UiKit
         /// <summary>Top share of the track lit as a bright band, bottom share in shade.</summary>
         public const float LightBand = 0.30f;
         public const float ShadeBand = 0.15f;
-        /// <summary>Steel of the frame, a vertical gradient from the top to the bottom edge (author's colours 16.12.2026).</summary>
-        public static readonly Color32 SteelTop = UiTheme.Hex(0x7E7782);
-        public static readonly Color32 SteelBottom = UiTheme.Hex(0x524E58);
+        /// <summary>Steel of the frame in two halves with a sharp step at mid height, as on the mockup (author's colours
+        /// 16.12.2026): the upper half from <see cref="SteelTop"/> at the top edge to <see cref="SteelUpperMid"/>, the lower
+        /// from <see cref="SteelLowerMid"/> to <see cref="SteelBottom"/> at the bottom edge.</summary>
+        public static readonly Color32 SteelTop = UiTheme.Hex(0x858190);
+        public static readonly Color32 SteelUpperMid = UiTheme.Hex(0x736F76);
+        public static readonly Color32 SteelLowerMid = UiTheme.Hex(0x49454F);
+        public static readonly Color32 SteelBottom = UiTheme.Hex(0x494A53);
+        /// <summary>Empty track: the upper 2/5 <see cref="TrackTop"/>, a sharp step to <see cref="TrackBottom"/> below.</summary>
+        public static readonly Color32 TrackTop = UiTheme.Hex(0x211F2B);
+        public static readonly Color32 TrackBottom = UiTheme.Hex(0x262431);
+        public const float TrackTopShare = 0.4f;
+        /// <summary>The black of the outline and of the line around the track.</summary>
+        public static readonly Color32 OutlineColor = UiTheme.Hex(0x09080C);
 
         public const string FrameName = "kit_boss_frame";
         public const string DefaultFillName = "kit_boss_fill";
@@ -112,20 +123,20 @@ namespace ProjectB.EditorScripts.UiKit
         // ------------------------------------------------------------------ frame
 
         /// <summary>
-        /// Steel frame: dark outer edge, steel band in a vertical gradient (<see cref="BossHpBarSpec.SteelTop"/> →
-        /// <see cref="BossHpBarSpec.SteelBottom"/>), dark line around a dark track with an inner top shadow. The edge
-        /// and the track take <see cref="UiTheme"/> colours (<c>background</c>, <c>surfaceSunken</c>).
+        /// Steel frame by the mockup: a black outline around the pointed silhouette, steel in two halves
+        /// (<see cref="BossHpBarSpec.SteelTop"/> … <see cref="BossHpBarSpec.SteelBottom"/>), a black line around the
+        /// square track, and the empty track in two shades (<see cref="BossHpBarSpec.TrackTop"/>,
+        /// <see cref="BossHpBarSpec.TrackBottom"/>).
         /// </summary>
         public static void DrawFrame(Color32[] buf, int w, int h)
         {
-            UiTheme theme = UiTheme.Current;
             const float s = BossHpBarSpec.Scale;
             float width = w / s, height = h / s;
-            Color edge = Mix(theme.background, Color.black, 0.45f);
-            Color track = Mix(theme.surfaceSunken, Color.black, 0.15f);
-            Color trackShadow = Mix(theme.surfaceSunken, Color.black, 0.45f);
-
+            Color edge = BossHpBarSpec.OutlineColor;
             float trackW = width - 2f * BossHpBarSpec.TrackInsetX;
+            float mid = height * 0.5f;
+            float trackStep = BossHpBarSpec.TrackInsetY + BossHpBarSpec.TrackHeight * (1f - BossHpBarSpec.TrackTopShare);
+
             for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
             {
@@ -134,25 +145,23 @@ namespace ProjectB.EditorScripts.UiKit
                 float alpha = Mathf.Clamp01(0.5f - outer * s);
                 if (alpha <= 0f) { buf[y * w + x] = default; continue; }
 
-                float inTrack = RoundedRect(ux - BossHpBarSpec.TrackInsetX, uy - BossHpBarSpec.TrackInsetY, trackW,
-                    BossHpBarSpec.TrackHeight, BossHpBarSpec.TrackCorner);
+                float inTrack = BoxSdf(ux - BossHpBarSpec.TrackInsetX, uy - BossHpBarSpec.TrackInsetY, trackW,
+                    BossHpBarSpec.TrackHeight);
                 Color c;
                 if (inTrack < 0f)
                 {
-                    float fromTop = height - BossHpBarSpec.TrackInsetY - uy;
-                    c = fromTop < 3f ? trackShadow : track;
-                }
-                else if (inTrack < BossHpBarSpec.TrackLine || -outer < BossHpBarSpec.Outline)
-                {
-                    c = edge;
+                    c = uy >= trackStep ? BossHpBarSpec.TrackTop : BossHpBarSpec.TrackBottom;
+                    c = Color.Lerp(c, edge, Mathf.Clamp01(0.5f + inTrack * s));
                 }
                 else
                 {
-                    c = Color.Lerp(BossHpBarSpec.SteelBottom, BossHpBarSpec.SteelTop, uy / height);
+                    c = uy >= mid
+                        ? Color.Lerp(BossHpBarSpec.SteelUpperMid, BossHpBarSpec.SteelTop, (uy - mid) / mid)
+                        : Color.Lerp(BossHpBarSpec.SteelBottom, BossHpBarSpec.SteelLowerMid, uy / mid);
+                    float outline = Mathf.Clamp01(0.5f - (-outer - BossHpBarSpec.Outline) * s);
+                    float line = Mathf.Clamp01(0.5f - (inTrack - BossHpBarSpec.TrackLine) * s);
+                    c = Color.Lerp(c, edge, Mathf.Max(outline, line));
                 }
-                // Anti-aliased silhouette and the dark line around the track.
-                float lineAa = Mathf.Clamp01(0.5f - Mathf.Abs(inTrack) * s);
-                if (inTrack < 0f && lineAa > 0f) c = Color.Lerp(c, edge, lineAa);
                 c.a = alpha;
                 buf[y * w + x] = c;
             }
@@ -172,12 +181,13 @@ namespace ProjectB.EditorScripts.UiKit
             return Mathf.Max(Mathf.Max(dy, dx), slant);
         }
 
-        private static float RoundedRect(float px, float py, float w, float h, float r)
+        /// <summary>Signed distance to a box from (0, 0) to (<paramref name="w"/>, <paramref name="h"/>), negative inside.</summary>
+        private static float BoxSdf(float px, float py, float w, float h)
         {
-            float cx = Mathf.Abs(px - w * 0.5f) - (w * 0.5f - r);
-            float cy = Mathf.Abs(py - h * 0.5f) - (h * 0.5f - r);
+            float cx = Mathf.Abs(px - w * 0.5f) - w * 0.5f;
+            float cy = Mathf.Abs(py - h * 0.5f) - h * 0.5f;
             float ox = Mathf.Max(cx, 0f), oy = Mathf.Max(cy, 0f);
-            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(cx, cy), 0f) - r;
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(cx, cy), 0f);
         }
 
         // ------------------------------------------------------------------ fills

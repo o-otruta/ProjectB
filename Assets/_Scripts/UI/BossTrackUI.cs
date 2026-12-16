@@ -16,13 +16,14 @@ namespace ProjectB.UI
     /// 16.12.2026) and the skull at the end is the boss. A diamond still ahead is <see cref="UiTheme.warning"/> on the
     /// empty track; a passed one is dark on the gold fill. Outside the horde phase (the boss fight, the victory) the bar steps aside for the boss's HP bar;
     /// a run without a boss shows no bar. The fill and the runner move only when the edge crosses a screen pixel, so the
-    /// canvas is not rebuilt every frame; nothing allocates per frame.
+    /// canvas is not rebuilt every frame; nothing allocates per frame. A sliced fill (<c>kit_bar_fill_round</c>) grows by
+    /// width, so its round ends stay inside the frame's round ends; a filled image is cut by <see cref="Image.fillAmount"/>.
     /// </summary>
     public class BossTrackUI : MonoBehaviour
     {
         [Tooltip("Everything the bar draws; hidden outside the horde phase.")]
         [SerializeField] private GameObject content;
-        [Tooltip("Horizontal filled image from 0:00 to the boss.")]
+        [Tooltip("Fill from 0:00 to the boss: a sliced image stretched over the bar and grown by width, or a horizontal filled image.")]
         [SerializeField] private Image fill;
         [SerializeField] private RectTransform runner;
         [Tooltip("Mini-boss diamond on the bar; copies are made for every mini-boss moment of the schedule.")]
@@ -86,12 +87,12 @@ namespace ProjectB.UI
             if (bossSeconds != laidOutForBossSeconds || schedule != laidOutForSchedule) LayOutMarks(schedule, bossSeconds);
 
             float seconds = clock.Seconds;
-            float steps = fill != null ? UiFill.PixelSteps(fill) : 1000f;
+            float steps = FillSteps();
             float fraction = Mathf.Round(Progress(seconds, bossSeconds) * steps) / steps;
             if (fraction != shownFraction)
             {
                 shownFraction = fraction;
-                if (fill != null) fill.fillAmount = fraction;
+                if (fill != null) ShowFill(fraction);
                 if (runner != null)
                 {
                     runner.anchorMin = new Vector2(fraction, runner.anchorMin.y);
@@ -113,6 +114,27 @@ namespace ProjectB.UI
                     if (marks[i] != null) marks[i].color = i < passed ? theme.background : theme.warning;
                 }
             }
+        }
+
+        private float FillSteps()
+        {
+            if (fill == null) return 1000f;
+            if (fill.type == Image.Type.Filled) return UiFill.PixelSteps(fill);
+            var bar = fill.rectTransform.parent as RectTransform;
+            return UiFill.PixelSteps(bar != null ? bar.rect.width : fill.rectTransform.rect.width, fill.canvas);
+        }
+
+        private void ShowFill(float fraction)
+        {
+            if (fill.type == Image.Type.Filled)
+            {
+                fill.fillAmount = fraction;
+                return;
+            }
+            // The fill's rect runs from the bar's start to the runner, which hides its round right end.
+            RectTransform rect = fill.rectTransform;
+            rect.anchorMax = new Vector2(fraction, rect.anchorMax.y);
+            fill.enabled = fraction > 0f;
         }
 
         private void SetVisible(bool show)

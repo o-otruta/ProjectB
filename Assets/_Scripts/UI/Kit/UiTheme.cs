@@ -98,7 +98,8 @@ namespace ProjectB.UI
         HpFrame = 27,
         HpFill = 28,
         BossHpFrame = 29,
-        BossHpFill = 30
+        BossHpFill = 30,
+        BarFillRound = 31
     }
 
     [Serializable]
@@ -263,6 +264,8 @@ namespace ProjectB.UI
         public Sprite slotFrameSprite;
         public Sprite barFrameSprite;
         public Sprite barFillSprite;
+        [Tooltip("Fill shaped as kit_bar_frame's track with its round ends (kit_bar_fill_round): for a fill that grows by width inside a bar frame of the same height.")]
+        public Sprite barFillRoundSprite;
         public Sprite solidSprite;
         public Sprite glowSprite;
         public Sprite outlineSprite;
@@ -573,6 +576,7 @@ namespace ProjectB.UI
                 case UiSprite.SlotFrame: return slotFrameSprite;
                 case UiSprite.BarFrame: return barFrameSprite;
                 case UiSprite.BarFill: return barFillSprite;
+                case UiSprite.BarFillRound: return barFillRoundSprite;
                 case UiSprite.Solid: return solidSprite;
                 case UiSprite.Glow: return glowSprite;
                 case UiSprite.Outline: return outlineSprite;
@@ -652,6 +656,7 @@ namespace ProjectB.UI
                 case UiSprite.CardHeader:
                 case UiSprite.BarFrame:
                 case UiSprite.BarFill:
+                case UiSprite.BarFillRound:
                 case UiSprite.HpFrame:
                 case UiSprite.HpFill:
                 case UiSprite.RibbonTail:
@@ -678,6 +683,7 @@ namespace ProjectB.UI
                 || sprite == cardHeaderSprite
                 || sprite == barFrameSprite
                 || sprite == barFillSprite
+                || sprite == barFillRoundSprite
                 || sprite == hpFrameSprite
                 || sprite == hpFillSprite
                 || sprite == ribbonTailSprite

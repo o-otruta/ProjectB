@@ -30,7 +30,12 @@ namespace ProjectB.UI
                 // Radial fills sweep an arc: the outer edge of a circle is about π times its diameter.
                 _ => Mathf.PI * Mathf.Max(rect.width, rect.height),
             };
-            Canvas canvas = image.canvas;
+            return PixelSteps(length, image.canvas);
+        }
+
+        /// <summary>How many screen pixels a bar <paramref name="length"/> units long spans (at least 16).</summary>
+        public static float PixelSteps(float length, Canvas canvas)
+        {
             float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
             return Mathf.Max(16f, Mathf.Ceil(length * scale));
         }
