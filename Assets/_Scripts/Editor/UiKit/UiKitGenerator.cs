@@ -370,8 +370,8 @@ namespace ProjectB.EditorScripts.UiKit
             LevelUpTab(LevelUpScreenSpec.TabRimName),
             new FrameSpec
             {
-                name = LevelUpScreenSpec.WideStripesName, width = LevelUpScreenSpec.WideStripePixelSize,
-                height = LevelUpScreenSpec.WideStripePixelSize, border = Vector4.zero
+                name = LevelUpScreenSpec.WideStripesName, width = LevelUpScreenSpec.WideStripePixelWidth,
+                height = LevelUpScreenSpec.WideStripePixelHeight, border = Vector4.zero
             },
             new FrameSpec
             {

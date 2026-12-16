@@ -40,6 +40,8 @@ namespace ProjectB.EditorScripts.UiKit
         public const float DESCRIPTION_PORTRAIT_HEIGHT = 118f;
         public const float DESCRIPTION_LANDSCAPE_BOTTOM = 28f;
         public const float NEW_TAG_TILT = 3f;
+        private const float NEW_TAG_RADIUS = 21f;
+        private const float NEW_TAG_RIM = 3f;
         private const float S = LevelUpScreenSpec.Scale;
         /// <summary>Pixels of the corner radius in kit_lu_face: an image's multiplier = this / the radius it should have.</summary>
         private const float FACE_RADIUS_PX = LevelUpScreenSpec.CardRadius * LevelUpScreenSpec.Scale;
@@ -308,10 +310,15 @@ namespace ProjectB.EditorScripts.UiKit
                 Stretch(Rt(bg));
                 bodyTint = GetOrAdd<UiVerticalTint>(bg.gameObject);
             }
+            // Wide stripes under the header, fading out by the card's title (author 17.12.2026); the fade is in the sprite,
+            // which repeats only sideways: the image is its height (plus a sliver of its transparent bottom).
             Image bodyStripes = Child(card, "BodyStripes");
             KitImage(bodyStripes, Theme.levelUpWideStripesSprite, Image.Type.Tiled);
             bodyStripes.color = Color.clear;
-            Presets(Rt(bodyStripes), Inset(8f, 8f, hh, 8f), Inset(8f, 8f, hh, 8f));
+            if (bodyStripes.TryGetComponent(out UiVerticalTint stripesTint)) Object.DestroyImmediate(stripesTint);
+            var stripesPreset = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -hh),
+                new Vector2(-rimW * 2f, LevelUpScreenSpec.WideStripeHeight + 1f));
+            Presets(Rt(bodyStripes), stripesPreset, stripesPreset);
 
             Transform shineMask = card.Find("ShineMask");
             if (shineMask != null)
@@ -343,6 +350,8 @@ namespace ProjectB.EditorScripts.UiKit
             Transform band = card.Find("Tag");
             if (band == null) return;
             KitImage(band.GetComponent<Image>(), Theme.levelUpHeaderSprite);
+            // The strip clips its stripes to its rounded top-right corner.
+            GetOrAdd<Mask>(band.gameObject).showMaskGraphic = true;
             var bandPreset = P(new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -rimW),
                 new Vector2(-rimW * 2f, hh - rimW));
             Presets(Rt(band), bandPreset, bandPreset);
@@ -350,7 +359,7 @@ namespace ProjectB.EditorScripts.UiKit
             Image headerStripes = Child(band, "Stripes");
             KitImage(headerStripes, Theme.levelUpThinStripesSprite, Image.Type.Tiled);
             headerStripes.color = Color.clear;
-            Stretch(Rt(headerStripes), 0f, LevelUpScreenSpec.HeaderLine, LevelUpScreenSpec.HeaderRadius, 0f);
+            Stretch(Rt(headerStripes), 0f, LevelUpScreenSpec.HeaderLine, 0f, 0f);
 
             Image headerLine = Child(band, "Line");
             headerLine.sprite = Theme.solidSprite;
@@ -377,7 +386,8 @@ namespace ProjectB.EditorScripts.UiKit
                 bandText.fontSizeMin = Theme.minTextSize;
                 bandText.fontSizeMax = Theme.captionSize * 1.25f;
                 GetOrAdd<ThemedText>(bandText.gameObject).Configure(UiTextStyle.Caption, 1.25f, true, true);
-                Presets(Rt(bandText), Inset(17f, 243f, 0f, 4f), Inset(15f, 189f, 0f, 4f));
+                // Two lines at the text floor still fit (21.12): 61 - 3 = 58 units ≥ 2 × 1.2 × 24.
+                Presets(Rt(bandText), Inset(17f, 243f, 0f, 3f), Inset(15f, 189f, 0f, 3f));
             }
 
             // Level badge stays inside the band, right-aligned.
@@ -645,20 +655,24 @@ namespace ProjectB.EditorScripts.UiKit
             Transform old = card.Find("NewTag");
             if (old != null) Object.DestroyImmediate(old.gameObject);
 
-            // Red capsule with a lighter rim and a soft red glow, in the right end of the header strip (mockup 16.12.2026).
-            var tag = Img(card, "NewTag", UiSprite.LevelUpFace, UiColor.Danger, 1f, false, true);
-            tag.pixelsPerUnitMultiplier = S;
-            var tagGlow = Img(tag.transform, "Glow", UiSprite.Glow, UiColor.Danger, 0.45f, false, true);
+            // Red capsule with a #EE788D rim (author 17.12.2026) and a soft red glow behind it, in the right end of the
+            // header strip: the glow, the rim's colour filling the capsule, the red fill inside it, the text.
+            var tag = Go("NewTag", card).transform;
+            var tagGlow = Img(tag, "Glow", UiSprite.Glow, UiColor.Danger, 0.45f, false, true);
             Stretch(Rt(tagGlow), -26f, -26f, -26f, -26f);
-            var tagRim = Img(tag.transform, "Rim", UiSprite.LevelUpRim, UiColor.White, 0.38f, false, true);
-            tagRim.pixelsPerUnitMultiplier = S;
+            var tagRim = Img(tag, "Rim", UiSprite.LevelUpFace, UiColor.LevelUpNewRim, 1f, false, true);
+            tagRim.pixelsPerUnitMultiplier = FACE_RADIUS_PX / NEW_TAG_RADIUS;
             Stretch(Rt(tagRim));
+            Image tagFill = AddPillFill(tagRim.transform, NEW_TAG_RADIUS, NEW_TAG_RIM, UiColor.Danger);
+            tagFill.transform.SetParent(tag, false);
+            Stretch(Rt(tagFill), NEW_TAG_RIM, NEW_TAG_RIM, NEW_TAG_RIM, NEW_TAG_RIM);
             var tagPortrait = P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-104f, -36f), new Vector2(156f, 44f));
             var tagLandscape = P(new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-88f, -36f), new Vector2(140f, 42f));
-            Presets(Rt(tag), tagPortrait, tagLandscape);
-            Rt(tag).localRotation = Quaternion.Euler(0f, 0f, NEW_TAG_TILT);
-            text = Txt(tag.transform, "Text", "NEW!", UiTextStyle.Button, UiColor.White, TextAlignmentOptions.Center, false, 0.66f);
-            Stretch(Rt(text), 10f, 10f, 10f, 2f);
+            Presets((RectTransform)tag, tagPortrait, tagLandscape);
+            tag.localRotation = Quaternion.Euler(0f, 0f, NEW_TAG_TILT);
+            // Centred on the letters' own outline, not the font's line box: caps with no descenders sit in the middle.
+            text = Txt(tag, "Text", "NEW!", UiTextStyle.Button, UiColor.White, TextAlignmentOptions.CenterGeoAligned, false, 0.66f);
+            Stretch(Rt(text), 10f, 0f, 10f, 0f);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Overflow;
             text.enableAutoSizing = true;
@@ -685,7 +699,7 @@ namespace ProjectB.EditorScripts.UiKit
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-210f, 34f), new Vector2(0f, 114f)));
 
             var barLayout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
-            barLayout.padding = new RectOffset(28, 28, 16, 24);
+            barLayout.padding = new RectOffset(28, 28, 20, 20);
             barLayout.spacing = 16f;
             barLayout.childAlignment = TextAnchor.MiddleCenter;
             barLayout.childControlWidth = true;
@@ -702,6 +716,9 @@ namespace ProjectB.EditorScripts.UiKit
             var slotsRow = Go("Slots", bar.transform);
             Rt(slotsRow).sizeDelta = new Vector2(0f, BUILD_SLOT_SIZE);
             var rowLayout = slotsRow.AddComponent<HorizontalLayoutGroup>();
+            // The HUD slot draws its frame from 6 units above its bottom edge (room for its level badge): the row drops
+            // the slots by half that, so the frames sit on the strip's middle line with the label and the divider.
+            rowLayout.padding = new RectOffset(0, 0, 6, 0);
             rowLayout.spacing = 14f;
             rowLayout.childAlignment = TextAnchor.MiddleLeft;
             rowLayout.childControlWidth = true;

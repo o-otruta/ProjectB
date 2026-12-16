@@ -53,7 +53,8 @@ namespace ProjectB.UI
         LevelUpPillRim = 47,
         LevelUpTitleOutline = 48,
         LevelUpFreeRim = 49,
-        LevelUpFreeText = 50
+        LevelUpFreeText = 50,
+        LevelUpNewRim = 51
     }
 
     /// <summary>
@@ -343,6 +344,8 @@ namespace ProjectB.UI
         public Color levelUpFreeBottom = Hex(0x52C241);
         public Color levelUpFreeRim = Hex(0x2F8A1F);
         public Color levelUpFreeText = Hex(0x164A0C);
+        [Tooltip("Rim of the red NEW! capsule on LevelUp cards (author 17.12.2026).")]
+        public Color levelUpNewRim = Hex(0xEE788D);
         [Tooltip("Key badge on the gold reroll button.")]
         public Color levelUpRerollKeyFill = Hex(0x845716);
         public Color levelUpRerollKeyRim = Hex(0x6B4310);
@@ -747,6 +750,7 @@ namespace ProjectB.UI
                 case UiColor.LevelUpTitleOutline: return levelUpTitleOutline;
                 case UiColor.LevelUpFreeRim: return levelUpFreeRim;
                 case UiColor.LevelUpFreeText: return levelUpFreeText;
+                case UiColor.LevelUpNewRim: return levelUpNewRim;
                 default: return Color.magenta;
             }
         }
@@ -771,15 +775,15 @@ namespace ProjectB.UI
             switch (rarity)
             {
                 case CardRarity.Rare:
-                    return LevelUpCardPalette.Build(0x5891D9, 0x3D9BFF, 0.42f, 0x223767, 0x272155, 0.07f,
+                    return LevelUpCardPalette.Build(0x5891D9, 0x3D9BFF, 0.15f, 0x223767, 0x272155, 0.07f,
                         0x1F3D6A, 0.17f, 0x4FBDF1, 0x2A90D0, 0x4ABAEF, 0xFFFFFF, 0xD7ECFF,
                         0x55ABEC, 0x1D3256, 0.35f, 0x1C406D, 0x539AE0, 0x8CC4F2, 0x1A1E41, 0x475280);
                 case CardRarity.Epic:
-                    return LevelUpCardPalette.Build(0xA672E6, 0xB65CFF, 0.45f, 0x33236A, 0x2A1C55, 0.07f,
+                    return LevelUpCardPalette.Build(0xA672E6, 0xB65CFF, 0.17f, 0x33236A, 0x2A1C55, 0.07f,
                         0x3A2470, 0.17f, 0xC68CFF, 0x8E4FD6, 0xBD86FF, 0xFFFFFF, 0xEBDCFF,
                         0xB47BF2, 0x2C1F5C, 0.35f, 0x3A2470, 0xA670E6, 0xC9A4F7, 0x1D1A42, 0x574A86);
                 case CardRarity.Legendary:
-                    return LevelUpCardPalette.Build(0xE8B23A, 0xFFCB32, 0.55f, 0x3A2F3A, 0x2A2046, 0.07f,
+                    return LevelUpCardPalette.Build(0xE8B23A, 0xFFCB32, 0.2f, 0x3A2F3A, 0x2A2046, 0.07f,
                         0x4A3820, 0.17f, 0xFFD66B, 0xD99A26, 0xFFD66B, 0x3A2506, 0xFFE9B0,
                         0xF2C14E, 0x392C2A, 0.4f, 0x4A3818, 0xE8B23A, 0xF5D27A, 0x221C38, 0x6A5A48);
                 default:

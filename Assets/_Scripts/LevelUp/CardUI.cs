@@ -64,7 +64,7 @@ namespace ProjectB.LevelUp
         public const float TAB_TEXT_PAD = 14f;
         public const float TAB_SLANT = 20f;
         /// <summary>Narrowest tab: its two sliced ends (LevelUpScreenSpec.TabLeftSlice + TabRightSlice).</summary>
-        private const float TAB_MIN_WIDTH = 51f;
+        private const float TAB_MIN_WIDTH = 65f;
 
         private static readonly string[] RarityKeys = { "ui.rarity.common", "ui.rarity.rare", "ui.rarity.epic", "ui.rarity.legendary" };
         private static readonly string[] RarityFallbacks = { "Common", "Rare", "Epic", "Legendary" };

@@ -24,13 +24,14 @@ namespace ProjectB.EditorScripts.UiKit
 
         /// <summary>Card corner radius (about 32 px on the 2720-wide mockup) and its rim.</summary>
         public const float CardRadius = 22f;
-        public const float CardRim = 3f;
+        /// <summary>5 px at 1920×1080 (author 17.12.2026).</summary>
+        public const float CardRim = 5f;
         public const float CardSlice = CardRadius + 1f;
         public const int CardPixelSize = (int)((CardSlice * 2f + 4f) * Scale);
 
         /// <summary>Header strip: from the card's outer top edge to the bottom of its line.</summary>
         public const float HeaderHeight = 66f;
-        public const float HeaderLine = 3f;
+        public const float HeaderLine = TabRim;
         /// <summary>The strip sits inside the card's rim, so its corners follow the rim's inner edge.</summary>
         public const float HeaderRadius = CardRadius - CardRim;
         public const float HeaderSlice = HeaderRadius + 1f;
@@ -39,23 +40,33 @@ namespace ProjectB.EditorScripts.UiKit
 
         /// <summary>
         /// Label tab: the strip's height (its bottom rim lies on the strip's line), the strip's top-left corner, a right
-        /// side leaning "/" by <see cref="TabSlant"/>, small rounded corners on the right. Sliced across, never stretched
-        /// down: its image is exactly <see cref="TabHeight"/> high.
+        /// side leaning "/" by <see cref="TabSlant"/>, a sharp top-right corner and a well rounded bottom-right one. The
+        /// rim runs only along the bottom and the right side (author 17.12.2026). Sliced across, never stretched down:
+        /// its image is exactly <see cref="TabHeight"/> high.
         /// </summary>
         public const float TabHeight = HeaderHeight - CardRim;
         public const float TabSlant = 20f;
-        public const float TabRightRadius = 6f;
-        public const float TabRim = 3f;
+        public const float TabCornerRadius = 22f;
+        /// <summary>4 px at 1920×1080 (author 17.12.2026); the strip's line under the tab is as thick.</summary>
+        public const float TabRim = 4f;
         public const float TabLeftSlice = HeaderRadius + 2f;
-        public const float TabRightSlice = TabSlant + TabRightRadius + 4f;
+        public const float TabRightSlice = TabSlant + TabCornerRadius + 4f;
         public const int TabPixelWidth = (int)((TabLeftSlice + TabRightSlice + 4f) * Scale);
         public const int TabPixelHeight = (int)(TabHeight * Scale);
 
-        /// <summary>Wide "/" stripes of rare and better bodies: one light band per seamless tile, soft edges.</summary>
+        /// <summary>
+        /// Wide "/" stripes of rare and better bodies, under the header (author 17.12.2026): the gap as wide as the band
+        /// (the period across the bands is <see cref="WideStripeTile"/> / √2), full strength down to
+        /// <see cref="WideStripeFadeStart"/> of the height, then a soft fade to nothing by the card's title. One tile across
+        /// (seamless sideways) and the whole height, so the image repeats only sideways.
+        /// </summary>
         public const float WideStripeTile = 100f;
-        public const float WideStripeWidth = 44f;
+        public const float WideStripeWidth = WideStripeTile * 0.70710678f * 0.5f;
         public const float WideStripeSoftness = 6f;
-        public const int WideStripePixelSize = (int)(WideStripeTile * Scale);
+        public const float WideStripeHeight = 262f;
+        public const float WideStripeFadeStart = 0.4f;
+        public const int WideStripePixelWidth = (int)(WideStripeTile * Scale);
+        public const int WideStripePixelHeight = (int)(WideStripeHeight * Scale);
 
         /// <summary>Thin "/" stripes of the header strip: about 13 units apart across the band on the mockup.</summary>
         public const float ThinStripeTile = 18f;
@@ -149,30 +160,57 @@ namespace ProjectB.EditorScripts.UiKit
             Fill(buf, w, h, (px, py) => Cover(RoundedRectSdf(px, py + r * 2f, w / S, height + r * 2f, r)));
         }
 
-        public static void DrawTab(Color32[] buf, int w, int h) => Fill(buf, w, h, (px, py) => Cover(TabSdf(px, py, w / S, h / S)));
-
-        public static void DrawTabRim(Color32[] buf, int w, int h) => Fill(buf, w, h, (px, py) =>
+        public static void DrawTab(Color32[] buf, int w, int h)
         {
-            float d = TabSdf(px, py, w / S, h / S);
-            return Cover(d) * (1f - Cover(d + LevelUpScreenSpec.TabRim));
-        });
+            List<Vector2> shape = TabShape(w / S, h / S);
+            Fill(buf, w, h, (px, py) => Cover(TabFaceSdf(shape, px, py, h / S)));
+        }
+
+        /// <summary>The rim follows only the bottom and the right side: the shape's top and left lie outside the texture.</summary>
+        public static void DrawTabRim(Color32[] buf, int w, int h)
+        {
+            List<Vector2> shape = TabShape(w / S, h / S);
+            Fill(buf, w, h, (px, py) =>
+            {
+                float d = PolygonSdf(new Vector2(px, py), shape);
+                return Cover(TabFaceSdf(shape, px, py, h / S)) * (1f - Cover(d + LevelUpScreenSpec.TabRim));
+            });
+        }
 
         /// <summary>
-        /// The tab's shape: the rectangle of the texture with the right side leaning "/" (bottom-right corner
-        /// <see cref="LevelUpScreenSpec.TabSlant"/> further left than the top-right one), right corners rounded by
-        /// <see cref="LevelUpScreenSpec.TabRightRadius"/>, the top-left corner by the strip's radius, the bottom-left square.
+        /// The tab's outline, counter-clockwise: the bottom edge, the bottom-right corner rounded by
+        /// <see cref="LevelUpScreenSpec.TabCornerRadius"/>, the right side leaning "/" (its bottom
+        /// <see cref="LevelUpScreenSpec.TabSlant"/> left of its top, which is the texture's sharp top-right corner) carried on
+        /// past the texture's top, and the top and left edges far outside the texture.
         /// </summary>
-        private static float TabSdf(float px, float py, float width, float height)
+        private static List<Vector2> TabShape(float width, float height)
         {
-            float r = LevelUpScreenSpec.TabRightRadius;
-            var shape = new List<Vector2>
+            const float far = 200f;
+            float r = LevelUpScreenSpec.TabCornerRadius;
+            var corner = new Vector2(width - LevelUpScreenSpec.TabSlant, 0f);
+            Vector2 side = new Vector2(LevelUpScreenSpec.TabSlant, height).normalized;
+            Vector2 sideInward = new Vector2(-side.y, side.x);
+            // Centre of the corner arc: r above the bottom edge and r inside the slanted side.
+            float t = (r - (sideInward * r).y) / side.y;
+            Vector2 centre = corner + sideInward * r + side * t;
+            float from = -90f, to = Mathf.Atan2(-sideInward.y, -sideInward.x) * Mathf.Rad2Deg;
+            var shape = new List<Vector2> { new Vector2(-far, 0f) };
+            const int steps = 24;
+            for (int i = 0; i <= steps; i++)
             {
-                new Vector2(-200f, 0f),
-                new Vector2(width - LevelUpScreenSpec.TabSlant, 0f),
-                new Vector2(width, height),
-                new Vector2(-200f, height)
-            };
-            float d = PolygonSdf(new Vector2(px, py), Shrink(shape, r)) - r;
+                float a = Mathf.Lerp(from, to, i / (float)steps) * Mathf.Deg2Rad;
+                shape.Add(centre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r);
+            }
+            Vector2 top = new Vector2(width, height) + side * far;
+            shape.Add(top);
+            shape.Add(new Vector2(-far, top.y));
+            return shape;
+        }
+
+        /// <summary>The tab's face: its shape, cut by the strip's rounded top-left corner.</summary>
+        private static float TabFaceSdf(List<Vector2> shape, float px, float py, float height)
+        {
+            float d = PolygonSdf(new Vector2(px, py), shape);
             float tl = LevelUpScreenSpec.HeaderRadius;
             if (px < tl && py > height - tl)
             {
@@ -182,9 +220,23 @@ namespace ProjectB.EditorScripts.UiKit
             return d;
         }
 
-        public static void DrawWideStripes(Color32[] buf, int w, int h) =>
+        public static void DrawWideStripes(Color32[] buf, int w, int h)
+        {
             DrawStripes(buf, w, h, LevelUpScreenSpec.WideStripeTile, LevelUpScreenSpec.WideStripeWidth,
                 LevelUpScreenSpec.WideStripeSoftness);
+            for (int y = 0; y < h; y++)
+            {
+                float fromTop = 1f - (y + 0.5f) / h;
+                float keep = 1f - Mathf.SmoothStep(0f, 1f,
+                    Mathf.InverseLerp(LevelUpScreenSpec.WideStripeFadeStart, 1f, fromTop));
+                for (int x = 0; x < w; x++)
+                {
+                    Color32 c = buf[y * w + x];
+                    c.a = (byte)Mathf.RoundToInt(c.a * keep);
+                    buf[y * w + x] = c;
+                }
+            }
+        }
 
         public static void DrawThinStripes(Color32[] buf, int w, int h) =>
             DrawStripes(buf, w, h, LevelUpScreenSpec.ThinStripeTile, LevelUpScreenSpec.ThinStripeWidth,
