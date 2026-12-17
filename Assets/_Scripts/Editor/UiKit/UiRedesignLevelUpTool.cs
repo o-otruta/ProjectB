@@ -40,6 +40,8 @@ namespace ProjectB.EditorScripts.UiKit
         public const float DESCRIPTION_PORTRAIT_HEIGHT = 118f;
         public const float DESCRIPTION_LANDSCAPE_BOTTOM = 28f;
         public const float NEW_TAG_TILT = 3f;
+        /// <summary>How far in from the card body's edges the legendary shine fades out.</summary>
+        private const int SHINE_SOFTNESS = 24;
         private const float NEW_TAG_RADIUS = 21f;
         private const float NEW_TAG_RIM = 3f;
         private const float S = LevelUpScreenSpec.Scale;
@@ -184,9 +186,10 @@ namespace ProjectB.EditorScripts.UiKit
                 titleTmp.fontSizeMin = 30f;
                 titleTmp.fontSizeMax = Theme.h1Size * 1.04f;
             }
+            // The letters (outline included) centred on the plate (author 17.12.2026).
             Presets(Rt(title),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -82f), new Vector2(670f, 102f)),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -20f), new Vector2(640f, 88f)));
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(670f, 102f)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -26f), new Vector2(640f, 88f)));
             title.SetSiblingIndex(banner.GetSiblingIndex() + 1);
         }
 
@@ -207,9 +210,10 @@ namespace ProjectB.EditorScripts.UiKit
 
             var pill = RimmedPill(content, "SubtitlePill", 26f, 3f, UiColor.LevelUpPillFill, UiColor.LevelUpPillRim);
             pill.SetSiblingIndex(index);
+            // 10 units below the plate's bottom edge (author 17.12.2026).
             Presets(pill,
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(0f, 56f)),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -121f), new Vector2(0f, 52f)));
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -212f), new Vector2(0f, 56f)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(0f, 52f)));
             var layout = GetOrAdd<HorizontalLayoutGroup>(pill.gameObject);
             layout.padding = new RectOffset(34, 34, 2, 4);
             layout.childAlignment = TextAnchor.MiddleCenter;
@@ -324,7 +328,11 @@ namespace ProjectB.EditorScripts.UiKit
             Transform shineMask = card.Find("ShineMask");
             if (shineMask != null)
             {
-                Stretch(Rt(shineMask), 14f, 18f, 14f, hh + 2f);
+                // The legendary sweep covers the whole body inside the rim and fades out at its edges, so no hard line
+                // shows where the mask cuts it (author 17.12.2026); the soft edge also hides the rect's square corners.
+                Stretch(Rt(shineMask), rimW, rimW, rimW, hh);
+                var shineClip = GetOrAdd<RectMask2D>(shineMask.gameObject);
+                shineClip.softness = new Vector2Int(SHINE_SOFTNESS, SHINE_SOFTNESS);
                 Transform shine = shineMask.Find("Shine");
                 if (shine != null)
                 {
@@ -697,7 +705,7 @@ namespace ProjectB.EditorScripts.UiKit
             bar.pixelsPerUnitMultiplier = FACE_RADIUS_PX / 18f;
             AddPillFill(bar.transform, 18f, 3f, UiColor.LevelUpPillFill);
             Presets(Rt(bar),
-                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -264f), new Vector2(0f, 114f)),
+                P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -278f), new Vector2(0f, 114f)),
                 P(new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-210f, 34f), new Vector2(0f, 114f)));
 
             var barLayout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();

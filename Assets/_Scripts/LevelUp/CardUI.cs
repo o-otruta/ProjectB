@@ -373,7 +373,9 @@ namespace ProjectB.LevelUp
                 // The sticker may tuck its padded end under the button (it sits beneath it); its word stays clear.
                 float padding = newTagText != null ? CardHeaderFit.RightPadding(newTagText.rectTransform) : 0f;
                 CardHeaderFit.KeepClearOfRight(sticker, headerRightReserve - padding);
-                occupied = Mathf.Max(occupied, CardHeaderFit.LeftEdgeFromRight(sticker));
+                // The sticker sits on the card, the label and its tab in the strip inside the card's rim: measure from
+                // the strip's right end.
+                occupied = Mathf.Max(occupied, CardHeaderFit.LeftEdgeFromRight(sticker) - BandRightInset());
             }
             if (tagText != null)
             {
@@ -410,6 +412,13 @@ namespace ProjectB.LevelUp
             FitHeaderTab(headerOccupiedRight);
         }
 
+        /// <summary>How far the strip holding the label ends short of the card's right edge (the card's rim).</summary>
+        private float BandRightInset()
+        {
+            if (tagText == null || !(tagText.rectTransform.parent is RectTransform band) || band == transform) return 0f;
+            return Mathf.Approximately(band.anchorMax.x, 1f) ? Mathf.Max(0f, -band.offsetMax.x) : 0f;
+        }
+
         private void OnRectTransformDimensionsChange()
         {
             // The card may get its final width from the layout after Setup (first LevelUp, rotation): fit again then.
@@ -417,9 +426,16 @@ namespace ProjectB.LevelUp
             if (rarityBand && tagText != null) bandFitDirty = true;
         }
 
+        private void OnEnable()
+        {
+            // Setup may run while the panel is hidden: the badge and sticker get their layout mode's place only when
+            // they are enabled, so measure the header again once the card shows.
+            if (rarityBand && tagText != null) bandFitDirty = true;
+        }
+
         private void LateUpdate()
         {
-            if (bandFitDirty) FitBandLabel();
+            if (bandFitDirty) ApplyHeaderLayout();
         }
 
         /// <summary>The "Reactions: …" line under the description, empty when the card has none (21.7e).</summary>
