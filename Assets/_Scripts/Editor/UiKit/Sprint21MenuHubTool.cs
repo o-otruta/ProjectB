@@ -183,10 +183,11 @@ namespace ProjectB.EditorScripts.UiKit
         private const float LANDSCAPE_COLUMN_WIDTH = 480f;
         /// <summary>
         /// Landscape column from the top (author 15.12.2026): the logo picture as wide as the column, then PLAY and
-        /// Constellation under it. The retention row above the nav icons tops out at -824 on a 1080-high canvas.
+        /// Constellation under it, ~36 units below the logo's art (author 17.12.2026). The retention row above the nav
+        /// icons tops out at -824 on a 1080-high canvas.
         /// </summary>
         private const float LOGO_LANDSCAPE_TOP = -24f;
-        private const float LANDSCAPE_PLAY_TOP = -310f;
+        private const float LANDSCAPE_PLAY_TOP = -340f;
         private const float LANDSCAPE_NAV_TOP = LANDSCAPE_PLAY_TOP - LANDSCAPE_PLAY_HEIGHT - 30f;
         /// <summary>Logo picture in portrait: width, top edge (under the currency and the icon row).</summary>
         private const float LOGO_PORTRAIT_WIDTH = 640f;

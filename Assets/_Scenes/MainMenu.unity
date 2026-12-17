@@ -21620,7 +21620,7 @@ MonoBehaviour:
     anchorMin: {x: 0, y: 1}
     anchorMax: {x: 0, y: 1}
     pivot: {x: 0, y: 1}
-    anchoredPosition: {x: 56, y: -310}
+    anchoredPosition: {x: 56, y: -340}
     sizeDelta: {x: 480, y: 124}
   appliedMode: 0
 --- !u!114 &686310280
@@ -70183,7 +70183,7 @@ MonoBehaviour:
     anchorMin: {x: 0, y: 1}
     anchorMax: {x: 0, y: 1}
     pivot: {x: 0, y: 1}
-    anchoredPosition: {x: 56, y: -464}
+    anchoredPosition: {x: 56, y: -494}
     sizeDelta: {x: 480, y: 98}
   appliedMode: 0
 --- !u!114 &2109614604
