@@ -124,6 +124,24 @@ namespace ProjectB.Tests.EditMode
         }
 
         [Test]
+        public void FormatCardTag_AbilityCardsNameTheSlotWithoutRepeatingTheNewBadge()
+        {
+            var active = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
+            active.type = AbilityType.Active;
+            var passive = Track(ScriptableObject.CreateInstance<StatPassiveAbilityData>());
+            passive.type = AbilityType.Passive;
+            var activeCard = Track(ScriptableObject.CreateInstance<AbilityCardData>());
+            activeCard.abilityData = active;
+            var passiveCard = Track(ScriptableObject.CreateInstance<AbilityCardData>());
+            passiveCard.abilityData = passive;
+
+            Assert.AreEqual(ProjectB.Core.Loc.Get("ui.card.active", "ACTIVE"), CardUI.FormatCardTag(activeCard));
+            Assert.AreEqual(ProjectB.Core.Loc.Get("ui.card.passive", "PASSIVE"), CardUI.FormatCardTag(passiveCard));
+            Assert.AreNotEqual(ProjectB.Core.Loc.Get("ui.card.new_active", "NEW ACTIVE"), CardUI.FormatCardTag(activeCard),
+                "the NEW! sticker already says the ability is new");
+        }
+
+        [Test]
         public void SetLevelProgress_ShowsCapPips_FilledNextAndEmpty_AndHidesAboveCapacity()
         {
             UiTheme theme = UiTheme.Current;

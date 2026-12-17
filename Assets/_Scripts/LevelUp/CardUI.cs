@@ -11,7 +11,7 @@ namespace ProjectB.LevelUp
 {
     /// <summary>
     /// One LevelUp card. Sprint 13: rarity lives in the frame, the icon frame and a soft glow (not in the whole card),
-    /// a category tag (<c>NEW ACTIVE</c> / <c>UPGRADE</c> / <c>WEAPON</c>…), a level / delta badge, a moving shine on
+    /// a category tag (<c>ACTIVE</c> / <c>UPGRADE</c> / <c>WEAPON</c>…), a level / delta badge, a moving shine on
     /// Legendary cards and an optional lock + <c>▶ AD</c> badge when a slot is ad-gated.
     /// </summary>
     public class CardUI : MonoBehaviour, IPointerClickHandler, ISubmitHandler
@@ -482,15 +482,18 @@ namespace ProjectB.LevelUp
                     || label.IndexOf('→') >= 0);
         }
 
-        /// <summary>Category chip shown on the card.</summary>
+        /// <summary>
+        /// Category chip shown on the card. Ability cards name only the slot (ACTIVE / PASSIVE): the NEW! badge
+        /// already says the ability is new (author 17.12.2026).
+        /// </summary>
         public static string FormatCardTag(CardData card)
         {
             switch (card)
             {
                 case AbilityCardData abilityCard:
                     return abilityCard.abilityData != null && abilityCard.abilityData.type == ProjectB.Abilities.AbilityType.Passive
-                        ? Loc.Get("ui.card.new_passive", "NEW PASSIVE")
-                        : Loc.Get("ui.card.new_active", "NEW ACTIVE");
+                        ? Loc.Get("ui.card.passive", "PASSIVE")
+                        : Loc.Get("ui.card.active", "ACTIVE");
                 case AbilityModifierCardData:
                     return Loc.Get("ui.card.upgrade", "UPGRADE");
                 case WeaponUpgradeCardData:
