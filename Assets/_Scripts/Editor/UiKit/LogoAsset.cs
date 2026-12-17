@@ -4,10 +4,10 @@ using UnityEngine;
 namespace ProjectB.EditorScripts.UiKit
 {
     /// <summary>
-    /// The game's logo picture (22.8, author's Gemini art 15.12.2026): <c>Assets/_UI/Logo/starlit_horde_logo.png</c>, cropped
-    /// from <c>ArtSources/Logo/</c> to the letters and 1024 px wide. Shown on the hub and the loading screen through
-    /// <see cref="ProjectB.UI.UiTheme.logoSprite"/>. Imported as a crunched sprite (Web: at most 1024 px) to keep the build
-    /// small; the art is busy enough that crunch blocks do not show.
+    /// The game's logo picture (22.8, author's Gemini art 17.12.2026): <c>Assets/_UI/Logo/starlit_horde_logo.png</c>, cropped
+    /// from <c>ArtSources/Logo/</c> to the art with a 40 px margin whose glow fades out, 1024 px wide. Shown on the hub and
+    /// the loading screen through <see cref="ProjectB.UI.UiTheme.logoSprite"/>. Imported as a crunched sprite (Web: at most
+    /// 1024 px) to keep the build small; crunch blocks do not show at hub size.
     /// </summary>
     public static class LogoAsset
     {
