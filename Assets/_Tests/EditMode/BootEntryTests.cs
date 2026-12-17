@@ -40,12 +40,23 @@ namespace ProjectB.Tests.EditMode
             Assert.NotNull(screen.GetComponent<AdaptiveCanvasScaler>(), "same canvas scaling as the game's screens");
 
             Assert.NotNull(theme.logoSprite, "the theme carries the logo picture");
-            Image logo = FindImage(screen, "Logo");
+            Image logo = FindImage(screen, "LogoImage");
             Assert.AreEqual(theme.logoSprite, logo.sprite, "the hub's logo picture");
             Assert.IsTrue(logo.preserveAspect);
+            Assert.IsFalse(logo.raycastTarget, "the glow never takes clicks");
             Assert.IsEmpty(screen.GetComponentsInChildren<TMP_Text>(true), "no text to translate");
-            Assert.Greater(((RectTransform)logo.transform).anchoredPosition.y,
+            var artBox = (RectTransform)logo.transform.parent;
+            Assert.AreEqual("Logo", artBox.name, "the image hangs under the art box");
+            Assert.Greater(artBox.anchoredPosition.y,
                 ((RectTransform)FindImage(screen, "Bar").transform).anchoredPosition.y, "logo above the bar");
+
+            // The art box covers the picture's art; the image with the glow reaches past it.
+            Rect art = theme.logoArtRect;
+            var image = (RectTransform)logo.transform;
+            Assert.That(image.anchorMin.x * art.width + art.x, Is.EqualTo(0f).Within(1e-4f));
+            Assert.That(image.anchorMin.y * art.height + art.y, Is.EqualTo(0f).Within(1e-4f));
+            Assert.That(image.anchorMax.x * art.width + art.x, Is.EqualTo(1f).Within(1e-4f));
+            Assert.That(image.anchorMax.y * art.height + art.y, Is.EqualTo(1f).Within(1e-4f));
 
             Image background = FindImage(screen, "Background");
             Assert.AreEqual(theme.GetColor(UiColor.Background), background.color);

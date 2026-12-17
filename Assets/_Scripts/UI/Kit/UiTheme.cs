@@ -607,6 +607,8 @@ namespace ProjectB.UI
         public Material bannerTitleMaterial;
         [Tooltip("The game's logo picture (hub and loading screen), drawn as is: no tint, no surface material.")]
         public Sprite logoSprite;
+        [Tooltip("The logo's art inside logoSprite (normalized, bottom-up): layouts size to it, the glow around it reaches past (UiLogoArt).")]
+        public Rect logoArtRect = new Rect(0f, 0f, 1f, 1f);
         [Tooltip("Flat plate with soft edges (kit_soft_plate), tinted with the colour behind it to knock out lines under labels.")]
         public Sprite softPlateSprite;
         [Tooltip("Bookmark ribbon with swallowtail bottom notch hanging from the full-width XP bar.")]

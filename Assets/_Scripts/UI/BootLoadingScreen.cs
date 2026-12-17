@@ -120,7 +120,7 @@ namespace ProjectB.UI
             Stretch((RectTransform)blocker.transform);
             blocker.raycastTarget = true;
 
-            if (theme != null && theme.logoSprite != null) BuildLogoImage(root, theme.logoSprite);
+            if (theme != null && theme.logoSprite != null) BuildLogoImage(root, theme.logoSprite, theme.logoArtRect);
             else BuildLogoText(root, theme);
             BuildBar(root);
         }
@@ -146,20 +146,25 @@ namespace ProjectB.UI
             NewLogoLine(logo.transform, "TitleBottom", "HORDE", LOGO_BOTTOM_SIZE, theme);
         }
 
-        private static void BuildLogoImage(Transform root, Sprite sprite)
+        /// <summary>The logo picture: the "Logo" rect is its art box, the image with the glow reaches past it (<see cref="UiLogoArt"/>).</summary>
+        private static void BuildLogoImage(Transform root, Sprite sprite, Rect art)
         {
-            var go = new GameObject("Logo", typeof(RectTransform), typeof(Image));
+            var go = new GameObject("Logo", typeof(RectTransform));
             go.transform.SetParent(root, false);
-            var image = go.GetComponent<Image>();
-            image.sprite = sprite;
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            float height = LOGO_IMAGE_WIDTH * sprite.rect.height / Mathf.Max(1f, sprite.rect.width);
+            float height = LOGO_IMAGE_WIDTH / UiLogoArt.ArtAspect(sprite, art);
             var rect = (RectTransform)go.transform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0f);
             rect.sizeDelta = new Vector2(LOGO_IMAGE_WIDTH, height);
             rect.anchoredPosition = new Vector2(0f, BAR_CENTER_Y + BAR_HEIGHT * 0.5f + LOGO_IMAGE_GAP);
+
+            var imageGo = new GameObject("LogoImage", typeof(RectTransform), typeof(Image));
+            imageGo.transform.SetParent(go.transform, false);
+            UiLogoArt.FitImageToArt((RectTransform)imageGo.transform, art);
+            var image = imageGo.GetComponent<Image>();
+            image.sprite = sprite;
+            image.preserveAspect = true;
+            image.raycastTarget = false;
         }
 
         private void BuildBar(Transform root)

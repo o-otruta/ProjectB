@@ -367,7 +367,8 @@ namespace ProjectB.EditorScripts.UiKit
         }
 
         /// <summary>
-        /// The hub's logo (22.8): <see cref="UiTheme.logoSprite"/> as one picture, its height from the art's aspect. In
+        /// The hub's logo (22.8): <see cref="UiTheme.logoSprite"/> as one picture. The block is the art box (its height from
+        /// the art's aspect); the picture's glow reaches past it and may be cut by the screen edge (<see cref="UiLogoArt"/>). In
         /// landscape it heads the left column (left edge on <see cref="LANDSCAPE_COLUMN_X"/>, above PLAY); in portrait it is
         /// centred at the top. Replaces the old STARLIT / HORDE type. Idempotent.
         /// </summary>
@@ -379,7 +380,7 @@ namespace ProjectB.EditorScripts.UiKit
                 Debug.LogError("[Sprint21MenuHubTool] UiTheme.logoSprite missing: run UiThemeApplier.EnsureThemeAsset.");
                 return;
             }
-            float aspect = sprite.rect.width / Mathf.Max(1f, sprite.rect.height);
+            float aspect = UiLogoArt.ArtAspect(sprite, Theme.logoArtRect);
             Presets(logoBlock,
                 P(new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, LOGO_PORTRAIT_TOP),
                     new Vector2(LOGO_PORTRAIT_WIDTH, LOGO_PORTRAIT_WIDTH / aspect)),
@@ -395,7 +396,7 @@ namespace ProjectB.EditorScripts.UiKit
 
             Transform existing = logoBlock.Find("LogoImage");
             GameObject imageGo = existing != null ? existing.gameObject : Go("LogoImage", logoBlock, typeof(Image));
-            Stretch(Rt(imageGo));
+            UiLogoArt.FitImageToArt(Rt(imageGo), Theme.logoArtRect);
             var image = imageGo.GetComponent<Image>();
             image.sprite = sprite;
             image.type = Image.Type.Simple;

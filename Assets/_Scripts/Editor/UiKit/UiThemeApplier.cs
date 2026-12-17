@@ -136,6 +136,7 @@ namespace ProjectB.EditorScripts.UiKit
             theme.bossHpFillSprite = UiKitGenerator.LoadFrame(BossHpBarSpec.DefaultFillName);
             AssignBossHpFills();
             theme.logoSprite = LogoAsset.Ensure();
+            theme.logoArtRect = LogoAsset.ART_RECT;
             theme.softPlateSprite = UiKitGenerator.LoadFrame("kit_soft_plate");
             theme.levelRibbonSprite = UiKitGenerator.LoadFrame("kit_level_ribbon");
             theme.surfaceMaterial = UiKitGenerator.EnsureSurfaceMaterial();

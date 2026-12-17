@@ -5065,7 +5065,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 1}
   m_AnchorMax: {x: 0.5, y: 1}
   m_AnchoredPosition: {x: 0, y: -150}
-  m_SizeDelta: {x: 640, y: 371.25}
+  m_SizeDelta: {x: 640, y: 371.50998}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!114 &151947509
 MonoBehaviour:
@@ -5085,14 +5085,14 @@ MonoBehaviour:
     anchorMax: {x: 0.5, y: 1}
     pivot: {x: 0.5, y: 1}
     anchoredPosition: {x: 0, y: -150}
-    sizeDelta: {x: 640, y: 371.25}
+    sizeDelta: {x: 640, y: 371.50998}
   landscape:
     captured: 1
     anchorMin: {x: 0, y: 1}
     anchorMax: {x: 0, y: 1}
     pivot: {x: 0, y: 1}
     anchoredPosition: {x: 56, y: -24}
-    sizeDelta: {x: 480, y: 278.4375}
+    sizeDelta: {x: 480, y: 278.63248}
   appliedMode: 0
 --- !u!1 &154963321
 GameObject:
@@ -69353,8 +69353,8 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 151947507}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMin: {x: -0, y: -0.16462143}
+  m_AnchorMax: {x: 1, y: 1.1408616}
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
